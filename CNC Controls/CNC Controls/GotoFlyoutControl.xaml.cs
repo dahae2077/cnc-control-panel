@@ -48,7 +48,7 @@ namespace CNC.Controls
         {
             InitializeComponent();
         }
-        public string MenuLabel { get { return (string)FindResource("MenuLabel"); } }
+        public string MenuLabel { get { return "이동(_G)"; } }
 
         private void btn_Close(object sender, RoutedEventArgs e)
         {

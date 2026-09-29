@@ -153,7 +153,7 @@ namespace CNC.Controls
                 }
                 catch (Exception e)
                 {
-                    MessageBox.Show(e.Message, "GCode Rotate", MessageBoxButton.OK, MessageBoxImage.Exclamation);
+                    CNC.Core.MessageBoxBridge.Show(e.Message, "GCode 회전", MessageBoxButton.OK, MessageBoxImage.Exclamation);
                 }
             }
         }

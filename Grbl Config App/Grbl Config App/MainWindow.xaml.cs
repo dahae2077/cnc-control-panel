@@ -63,8 +63,8 @@ namespace Grbl_Config_App
             Title = string.Format(Title, version);
 
             int res;
-            if ((res = AppConfig.Settings.SetupAndOpen(Title, (GrblViewModel)DataContext, App.Current.Dispatcher)) != 0)
-                Environment.Exit(res);
+            if ((res = AppConfig.Settings.SetupAndOpen(Title, (GrblViewModel)DataContext, App.Current.Dispatcher)) == 1)
+                Environment.Exit(res); // only exit on config failure, not connection failure
 
             CNC.Core.Grbl.GrblViewModel = (GrblViewModel)DataContext;
         }
@@ -73,34 +73,95 @@ namespace Grbl_Config_App
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
-            System.Threading.Thread.Sleep(50);
-            Comms.com.PurgeQueue();
-
-            using (new UIUtils.WaitCursor())
+            // Apply Korean UI if needed
+            if (CNC.Core.Resources.Locale != "en-US")
             {
-                GrblInfo.Get();
-                GrblSettings.Load();
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new System.Action(() =>
+                {
+                    ApplyLocalizedUI();
+                }));
             }
 
-            halsettings.IsEnabled = grblsettings.IsEnabled = GrblInfo.IsGrblHAL && GrblInfo.Build >= 20210819;
-            grblalarms.IsEnabled = grblerrors.IsEnabled = GrblInfo.IsGrblHAL && GrblInfo.Build >= 20210823;
+            if (Comms.com != null && Comms.com.IsOpen)
+            {
+                System.Threading.Thread.Sleep(50);
+                Comms.com.PurgeQueue();
 
-            configView.Activate(true, ViewType.Startup);
+                using (new UIUtils.WaitCursor())
+                {
+                    GrblInfo.Get();
+                    GrblSettings.Load();
+                }
+
+                halsettings.IsEnabled = grblsettings.IsEnabled = GrblInfo.IsGrblHAL && GrblInfo.Build >= 20210819;
+                grblalarms.IsEnabled = grblerrors.IsEnabled = GrblInfo.IsGrblHAL && GrblInfo.Build >= 20210823;
+
+                configView.Activate(true, ViewType.Startup);
+            }
         }
 
         private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
             configView.Activate(false, ViewType.Shutdown);
 
-            using (new UIUtils.WaitCursor()) // disconnecting from websocket may take some time...
+            if (Comms.com != null)
             {
-               Comms.com.Close();
+                using (new UIUtils.WaitCursor()) // disconnecting from websocket may take some time...
+                {
+                   Comms.com.Close();
+                }
             }
         }
 
         private void exitMenuItem_Click(object sender, RoutedEventArgs e)
         {
             Close();
+        }
+
+        private void Connection_Connect_Click(object sender, RoutedEventArgs e)
+        {
+            if (Comms.com != null && Comms.com.IsOpen)
+                return;
+
+            int res = AppConfig.Settings.OpenConnection(Title, (GrblViewModel)DataContext, App.Current.Dispatcher, true);
+            if (res == 0)
+            {
+                menuDisconnect.IsEnabled = true;
+                configView.Activate(true, ViewType.Startup);
+            }
+        }
+
+        private void Connection_Disconnect_Click(object sender, RoutedEventArgs e)
+        {
+            if (Comms.com == null || !Comms.com.IsOpen)
+                return;
+
+            configView.Activate(false, ViewType.Shutdown);
+
+            Comms.com.DataReceived -= (DataContext as GrblViewModel).DataReceived;
+            Comms.com.Close();
+            (DataContext as GrblViewModel).IsReady = false;
+            menuDisconnect.IsEnabled = false;
+        }
+
+        private void Language_Click(object sender, RoutedEventArgs e)
+        {
+            var menuItem = sender as MenuItem;
+            if (menuItem == null) return;
+
+            string lang = menuItem.Tag as string;
+            if (string.IsNullOrEmpty(lang)) return;
+
+            if (AppConfig.Settings.Base.Language == lang) return;
+
+            AppConfig.Settings.Base.Language = lang;
+            AppConfig.Settings.Save();
+
+            string msg = CNC.Core.Resources.Locale == "ko-KR"
+                ? string.Format("언어가 {0}(으)로 변경되었습니다. 변경사항을 적용하려면 애플리케이션을 다시 시작하세요.", lang)
+                : string.Format("Language changed to {0}. Please restart the application for the change to take effect.", lang);
+            CNC.Core.MessageBoxBridge.Show(msg,
+                CNC.Core.Resources.Locale == "ko-KR" ? "언어" : "Language", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         void aboutMenuItem_Click(object sender, RoutedEventArgs e)
@@ -111,6 +172,39 @@ namespace Grbl_Config_App
         }
 
         #endregion
+
+        private void ApplyLocalizedUI()
+        {
+            if (CNC.Core.Resources.Locale == "ko-KR")
+            {
+                // Top menus
+                menuFile.Header = "파일(_F)";
+                menuConnection.Header = "연결(_C)";
+                menuLanguage.Header = "언어(_L)";
+
+                // File menu items
+                SetMenuItemHeader(menuFile, 0, "정보(_A)");
+                SetMenuItemHeader(menuFile, 1, "GrblHAL 설정 정보 가져오기(_H)");
+                SetMenuItemHeader(menuFile, 2, "Grbl 설정 정보 가져오기(_G)");
+                SetMenuItemHeader(menuFile, 3, "Grbl 알람 정보 가져오기(_L)");
+                SetMenuItemHeader(menuFile, 4, "Grbl 오류 정보 가져오기(_E)");
+                SetMenuItemHeader(menuFile, 5, "종료(_X)");
+
+                // Connection menu items
+                SetMenuItemHeader(menuConnection, 0, "연결(_C)...");
+                SetMenuItemHeader(menuConnection, 1, "연결 해제(_D)");
+            }
+        }
+
+        private static void SetMenuItemHeader(MenuItem parent, int index, string header)
+        {
+            if (index < parent.Items.Count)
+            {
+                var item = parent.Items[index] as MenuItem;
+                if (item != null && header != null)
+                    item.Header = header;
+            }
+        }
 
         private void getHalSettingsItem_Click(object sender, RoutedEventArgs e)
         {
@@ -126,7 +220,7 @@ namespace Grbl_Config_App
                     AddExtension = true,
                     DefaultExt = ".txt",
                     ValidateNames = true,
-                    Title = "Save setting information in grblHAL tab separated format"
+                    Title = CNC.Core.Resources.Locale == "ko-KR" ? "GrblHAL 설정 정보를 탭으로 구분된 형식으로 저장" : "Save setting information in grblHAL tab separated format"
                 };
 
                 if (saveDialog.ShowDialog() == true)
@@ -148,7 +242,7 @@ namespace Grbl_Config_App
                     AddExtension = true,
                     DefaultExt = ".csv",
                     ValidateNames = true,
-                    Title = "Save setting information in Grbl .csv format"
+                    Title = CNC.Core.Resources.Locale == "ko-KR" ? "Grbl 설정 정보를 CSV 형식으로 저장" : "Save setting information in Grbl .csv format"
                 };
 
                 if (saveDialog.ShowDialog() == true)
@@ -170,7 +264,7 @@ namespace Grbl_Config_App
                     AddExtension = true,
                     DefaultExt = ".csv",
                     ValidateNames = true,
-                    Title = "Save alarm codes in Grbl .csv format"
+                    Title = CNC.Core.Resources.Locale == "ko-KR" ? "Grbl 알람 코드를 CSV 형식으로 저장" : "Save alarm codes in Grbl .csv format"
                 };
 
                 if (saveDialog.ShowDialog() == true)
@@ -192,7 +286,7 @@ namespace Grbl_Config_App
                     AddExtension = true,
                     DefaultExt = ".csv",
                     ValidateNames = true,
-                    Title = "Save error codes in Grbl .csv format"
+                    Title = CNC.Core.Resources.Locale == "ko-KR" ? "Grbl 오류 코드를 CSV 형식으로 저장" : "Save error codes in Grbl .csv format"
                 };
 
                 if (saveDialog.ShowDialog() == true)

@@ -39,6 +39,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
 using CNC.Core;
 
 namespace CNC.Controls
@@ -48,6 +50,12 @@ namespace CNC.Controls
         public OutlineBaseControl()
         {
             InitializeComponent();
+
+            txtOutlineInstructions.Inlines.Clear();
+            txtOutlineInstructions.Inlines.Add(new System.Windows.Documents.Run("X 및 Y 프로그램 한계까지 외곽선 이동을 실행합니다."));
+            txtOutlineInstructions.Inlines.Add(new System.Windows.Documents.LineBreak());
+            txtOutlineInstructions.Inlines.Add(new System.Windows.Documents.Run("공구 팁이 장애물로부터 떨어져 있는지 확인하십시오!") { Foreground = System.Windows.Media.Brushes.Red, FontWeight = FontWeights.Bold });
+            btnOutlineGo.Content = "이동";
         }
 
         public static readonly DependencyProperty FeedRateProperty = DependencyProperty.Register(nameof(FeedRate), typeof(int), typeof(OutlineBaseControl), new PropertyMetadata(500));

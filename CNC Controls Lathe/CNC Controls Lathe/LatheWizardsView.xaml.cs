@@ -51,6 +51,11 @@ namespace CNC.Controls.Lathe
         public LatheWizardsView()
         {
             InitializeComponent();
+
+            tabTurning.Header = "터닝";
+            tabParting.Header = "파팅";
+            tabFacing.Header = "페이싱";
+            tabThreading.Header = "나사 가공";
         }
 
         #region Methods and properties required by CNCView interface

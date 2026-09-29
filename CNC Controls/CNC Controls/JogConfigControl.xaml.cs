@@ -50,6 +50,16 @@ namespace CNC.Controls
         public JogConfigControl()
         {
             InitializeComponent();
+
+            grpJog.Header = "키보드 조그";
+            chkJogEnable.Content = "활성화";
+            nudFastFeedrate.Label = "고속 이송:";
+            nudFastDistance.Label = "고속 거리:";
+            nudSlowFeedrate.Label = "저속 이송:";
+            nudSlowDistance.Label = "저속 거리:";
+            nudStepFeedrate.Label = "스텝 이송:";
+            chkLinkStepToUi.Content = "스텝 거리를 UI 조그에 연결";
+            nudStepDistance.Label = "스텝 거리:";
         }
 
         public static readonly DependencyProperty IsGrblProperty = DependencyProperty.Register(nameof(IsGrbl), typeof(bool), typeof(JogConfigControl), new PropertyMetadata(false));

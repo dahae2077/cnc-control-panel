@@ -51,7 +51,7 @@ namespace CNC.Controls
         {
             InitializeComponent();
         }
-        public string MenuLabel { get { return (string)FindResource("MenuLabel"); } }
+        public string MenuLabel { get { return "THC 모니터(_T)"; } }
 
         private void btn_Close(object sender, RoutedEventArgs e)
         {

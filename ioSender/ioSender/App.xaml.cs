@@ -40,11 +40,14 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using System;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Markup;
 using System.Windows.Threading;
+using System.Xml;
+using CNC.Core;
 
 namespace GCode_Sender
 {
@@ -75,6 +78,13 @@ namespace GCode_Sender
 
         protected override void OnStartup(StartupEventArgs e)
         {
+            try
+            {
+            // Initialize diagnostics early
+            Diagnostics.EnableBindingTrace = true;
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            Diagnostics.Initialize(baseDir);
+
             string[] args = Environment.GetCommandLineArgs();
 
             int p = 0, lng = 0;
@@ -84,39 +94,94 @@ namespace GCode_Sender
                     if (p < args.GetLength(0))
                         lng = p;
                     break;
+                case "-diag":
+                    Diagnostics.EnableBindingTrace = true;
+                    break;
+                default: break;
             }
 
             if (lng > 0)
             {
+                SetLanguage(args[lng]);
+            }
+            else
+            {
+                // Korean is the only supported UI language
+                SetLanguage("ko-KR");
+            }
+
+            Diagnostics.Write("Startup", string.Format("Locale={0} EnableBindingTrace={1}", CNC.Core.Resources.Locale, Diagnostics.EnableBindingTrace));
+
+            base.OnStartup(e);
+            }
+            catch (Exception ex)
+            {
+                Diagnostics.FatalError("Startup Error", ex, "Fatal startup error. Check console and Logs/ for details.", exitCode: 0);
+            }
+        }
+
+        private static void SetLanguage(string culture)
+        {
+            try
+            {
+                var ci = new CultureInfo(culture);
                 Thread.CurrentThread.CurrentUICulture =
                  Thread.CurrentThread.CurrentCulture =
                   CultureInfo.DefaultThreadCurrentCulture =
-                   CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo(args[lng]); ;
+                   CultureInfo.DefaultThreadCurrentUICulture = ci;
 
-                FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(CultureInfo.CurrentCulture.IetfLanguageTag)));
+                CNC.Core.Resources.Locale = culture;
+                FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(ci.IetfLanguageTag)));
             }
+            catch { }
+        }
 
-            base.OnStartup(e);
+        private static string ReadLanguageFromIni()
+        {
+            try
+            {
+                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                string iniPath = System.IO.Path.Combine(baseDir, "App.config");
+                if (!File.Exists(iniPath))
+                {
+                    // .NET 9 renames App.config to <AssemblyName>.dll.config
+                    iniPath = System.IO.Path.Combine(baseDir, "ioSender.dll.config");
+                    if (!File.Exists(iniPath))
+                        return null;
+                }
+
+                using (var reader = XmlReader.Create(iniPath))
+                {
+                    while (reader.Read())
+                    {
+                        if (reader.NodeType == XmlNodeType.Element && reader.Name == "Language")
+                        {
+                            reader.Read();
+                            return reader.Value;
+                        }
+                    }
+                }
+            }
+            catch { }
+            return null;
         }
 
         private void CurrentDomainOnUnhandledException(object sender, UnhandledExceptionEventArgs args)
         { 
-            MessageBox.Show("Unhandled exception occured: " + (args.ExceptionObject as Exception).Message, "CurrentDomainException");
+            var ex = args.ExceptionObject as Exception;
+            Diagnostics.FatalError("CurrentDomainException", ex, "Unhandled exception (non-UI thread).", exitCode: -1);
         }
 
         private void DispatcherOnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs args)
         {
             args.Handled = true;
-
-            MessageBox.Show("Unhandled exception occured: " + (args.Exception as Exception).Message, "DispatcherException");
-            Environment.Exit(-1);
+            Diagnostics.FatalError("DispatcherException", args.Exception, "Unhandled exception on UI dispatcher thread.", exitCode: -1);
         }
 
         private void TaskSchedulerOnUnobservedTaskException(object sender, UnobservedTaskExceptionEventArgs args)
         {
             args.SetObserved();
-
-            MessageBox.Show("Unhandled exception occured: " + (args.Exception.GetBaseException() as Exception).Message, "TaskSchedulerException");
+            Diagnostics.FatalError("TaskSchedulerException", args.Exception.GetBaseException() as Exception, "Unobserved task exception.");
         }
     }
 }

@@ -68,6 +68,10 @@ namespace CNC.Controls
             JogData = new JogViewModel();
 
             Focusable = true;
+
+            grpJogDistance.Header = "거리";
+            grpJogFeedrate.Header = "이송 속도";
+            rdoContinuous.Content = "연속";
         }
 
         public static JogViewModel JogData { get; private set; }

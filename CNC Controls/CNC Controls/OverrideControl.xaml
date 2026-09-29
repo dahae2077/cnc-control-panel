@@ -35,7 +35,7 @@
         </Style>
     </UserControl.Resources>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Height="30" VerticalAlignment="Center" Width="240">
-        <Label x:Uid="lbl_override" x:Name="lblOverride" HorizontalContentAlignment="Right" Content="Override" VerticalAlignment="Center" VerticalContentAlignment="Center" Height="24" Width="75"/>
+        <Label x:Uid="lbl_override" x:Name="lblOverride" HorizontalContentAlignment="Right" Content="오버라이드" VerticalAlignment="Center" VerticalContentAlignment="Center" Height="24" Width="75"/>
         <Slider x:Name="xxx" Width="100" TickPlacement="TopLeft" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10" LostMouseCapture="Slider_LostMouseCapture" GotMouseCapture="Slider_GotMouseCapture"
                 Value="{Binding SliderValue, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                 Ticks="{Binding Ticks, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
@@ -65,6 +65,6 @@
                 </MultiBinding>
             </TextBox.Foreground>
         </TextBox>
-        <Button x:Name="btnOvReset" Content="Resources\reset.png" Focusable="False" Style="{StaticResource ResetButtonStyle}" Margin="2,0,0,0" Height="22" Width="22" Click="btnOverrideClick"/>
+        <Button x:Name="btnOvReset" Content="pack://application:,,,/CNC.Controls.WPF;Component/Resources/reset.png" Focusable="False" Style="{StaticResource ResetButtonStyle}" Margin="2,0,0,0" Height="22" Width="22" Click="btnOverrideClick"/>
     </StackPanel>
 </UserControl>

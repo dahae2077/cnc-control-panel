@@ -134,6 +134,11 @@ namespace CNC.Controls
 //            Thread.Sleep(100);
 
             Loaded += JobControl_Loaded;
+
+            btnStart.Content = "사이클 시작";
+            btnHold.Content = "이송 정지";
+            btnStop.Content = "정지";
+            btnRewind.Content = "되감기";
         }
 
         public static readonly DependencyProperty IsCycleStartEnabledProperty = DependencyProperty.Register(nameof(IsCycleStartEnabled), typeof(bool), typeof(JobControl));
@@ -327,12 +332,12 @@ namespace CNC.Controls
                             if (GCode.File.ToolChanges > 0)
                             {
                                 if (!GrblSettings.HasSetting(grblHALSetting.ToolChangeMode))
-                                    MessageBox.Show(string.Format((string)FindResource("JobToolChanges"), GCode.File.ToolChanges), "ioSender", MessageBoxButton.OK, MessageBoxImage.Warning);
+                                    CNC.Core.MessageBoxBridge.Show(string.Format((string)FindResource("JobToolChanges"), GCode.File.ToolChanges), "ioSender", MessageBoxButton.OK, MessageBoxImage.Warning);
                                 else if (GrblSettings.GetInteger(grblHALSetting.ToolChangeMode) > 0 && !model.IsTloReferenceSet)
-                                    MessageBox.Show(string.Format((string)FindResource("JobToolReference"), GCode.File.ToolChanges), "ioSender", MessageBoxButton.OK, MessageBoxImage.Warning);
+                                    CNC.Core.MessageBoxBridge.Show(string.Format((string)FindResource("JobToolReference"), GCode.File.ToolChanges), "ioSender", MessageBoxButton.OK, MessageBoxImage.Warning);
                             }
                             if (GCode.File.HasGoPredefinedPosition && (sender as GrblViewModel).IsGrblHAL && (sender as GrblViewModel).HomedState != HomedState.Homed)
-                                MessageBox.Show((string)FindResource("JobG28G30"), "ioSender", MessageBoxButton.OK, MessageBoxImage.Warning);
+                                CNC.Core.MessageBoxBridge.Show((string)FindResource("JobG28G30"), "ioSender", MessageBoxButton.OK, MessageBoxImage.Warning);
                             streamingHandler.Call(GCode.File.IsLoaded ? StreamingState.Idle : StreamingState.NoFile, false);
                         }
                     }
@@ -450,7 +455,7 @@ namespace CNC.Controls
             {
                 int id = int.Parse(key.ToString().Substring(1));
                 var macro = AppConfig.Settings.Macros.FirstOrDefault(o => o.Id == id);
-                if (macro != null && (!macro.ConfirmOnExecute || MessageBox.Show(string.Format("Run {0} macro?", macro.Name), "Run macro", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes))
+                if (macro != null && (!macro.ConfirmOnExecute || CNC.Core.MessageBoxBridge.Show(string.Format((string)FindResource("RunMacro"), macro.Name), (string)CNC.Controls.LibStrings.FindResource("DlgRunMacro"), MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes))
                 {
                     if(!Grbl.SendRealtimeCommand(macro.Code))
                         model.ExecuteCommand(macro.Code);

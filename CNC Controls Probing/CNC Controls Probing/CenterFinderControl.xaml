@@ -41,11 +41,11 @@
         <StackPanel Orientation="Vertical" Margin="5" HorizontalAlignment="Left" Width="350">
             <DockPanel>
                 <local:CsSelectControl/>
-                <GroupBox x:Uid="grp_passes" Header="Passes" ToolTip="More than one pass is usually needed to get accurate dimensions." HorizontalAlignment="Stretch">
+                <GroupBox x:Uid="grp_passes" x:Name="grpPasses" Header="Passes" ToolTip="일반적으로 여러 번의 패스가 필요합니다." HorizontalAlignment="Stretch">
                     <Controls:NumericField x:Uid="fld_passes" Label="Passes:" ColonAt="80" Value="{Binding Path=Passes, Mode=TwoWay}" Unit="" Format="0" Margin="0,5,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Style="{StaticResource ErrorStyle}"/>
                  </GroupBox>
             </DockPanel>
-            <GroupBox x:Uid="grp_dimensions" Header="Workpiece dimensions">
+            <GroupBox x:Uid="grp_dimensions" x:Name="grpWorkpieceDimensions" Header="Workpiece dimensions">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="30"/>
@@ -53,10 +53,10 @@
                     </Grid.RowDefinitions>
                     <Controls:NumericField x:Uid="fld_xSize" Grid.Row="0" Label="X size:" Format="{Binding Path=Grbl.Format}" Value="{Binding Path=WorkpieceSizeX, Mode=TwoWay}" Margin="0,5,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Style="{StaticResource ErrorStyle}"/>
                     <Controls:NumericField x:Uid="fld_ySize" Grid.Row="1" Label="Y size:" Format="{Binding Path=Grbl.Format}" Value="{Binding Path=WorkpieceSizeY, Mode=TwoWay}" Margin="0,2,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Style="{StaticResource ErrorStyle}"/>
-                    <CheckBox x:Uid="lbl_lock" Content="Lock" Grid.RowSpan="2" IsChecked="{Binding Path=WorkpiecLockXY, Mode=TwoWay}" ToolTip="Unlock and set X or Y size to 0 to probe in one direction only." Margin="170,4,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Width="100"/>
+                    <CheckBox x:Uid="lbl_lock" Content="Lock" Grid.RowSpan="2" IsChecked="{Binding Path=WorkpiecLockXY, Mode=TwoWay}" ToolTip="잠금 해제 후 X/Y 크기를 0으로 설정하여 한 방향으로만 프로빙." Margin="170,4,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Width="100"/>
                 </Grid>
             </GroupBox>
-            <StackPanel x:Uid="grd_action" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,5,0,0" ToolTip="Click to select probing action.">
+            <StackPanel x:Uid="grd_action" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,5,0,0" ToolTip="클릭하여 프로빙 동작 선택.">
                 <StackPanel.Resources>
                     <Style x:Key="RadioImage" TargetType="RadioButton">
                         <Style.Triggers>

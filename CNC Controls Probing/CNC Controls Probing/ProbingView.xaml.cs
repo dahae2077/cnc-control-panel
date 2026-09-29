@@ -65,6 +65,11 @@ namespace CNC.Controls.Probing
         public ProbingView()
         {
             InitializeComponent();
+
+            btnPrePostMacros.Content = "사전/사후 매크로";
+            mnuAdd.Header = "추가";
+            mnuUpdate.Header = "업데이트";
+            mnuDelete.Header = "삭제";
         }
 
         private void UserControl_Loaded(object sender, RoutedEventArgs e)
@@ -157,7 +162,7 @@ namespace CNC.Controls.Probing
             {
                 int id = int.Parse(key.ToString().Substring(1));
                 var macro = AppConfig.Settings.Macros.FirstOrDefault(o => o.Id == id);
-                if (macro != null && MessageBox.Show(string.Format((string)FindResource("RunMacro"), macro.Name), "Run macro", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                if (macro != null && CNC.Core.MessageBoxBridge.Show(string.Format((string)FindResource("RunMacro"), macro.Name), (string)CNC.Controls.Probing.LibStrings.FindResource("DlgRunMacro"), MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
                 {
                     model.Grbl.ExecuteMacro(macro.Code);
                     return true;

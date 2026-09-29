@@ -11,7 +11,7 @@
         <Controls:EnumValueToBooleanConverter x:Key="EnumToCheckedConverter" />
         <Controls:BoolToVisibleConverter x:Key="IsVisibleConverter" />
     </UserControl.Resources>
-    <GroupBox x:Uid="grp_action" Header="Action">
+    <GroupBox x:Uid="grp_action" x:Name="grpAction" Header="Action">
         <StackPanel Orientation="Vertical" Margin="2,3,0,0">
             <DockPanel>
                 <RadioButton x:Uid="set_coord" Content="Set coordinate system:" IsChecked="{Binding Path=CoordinateMode, Mode=TwoWay, Converter={StaticResource EnumToCheckedConverter}, ConverterParameter=G10}" VerticalAlignment="Center"/>

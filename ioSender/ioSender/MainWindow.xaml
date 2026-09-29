@@ -11,18 +11,18 @@
         xmlns:local="clr-namespace:GCode_Sender"
         mc:Ignorable="d"
         Background="#FFE5E5E5"
-        Title="Sender ({0})" Height="640" Width="925" MinHeight="685" MinWidth="1020"
+        Title="ioSender ({0})" Height="640" Width="925" MinHeight="685" MinWidth="1020"
         Loaded="Window_Load"
         SizeChanged="Window_SizeChanged"
         Closing="Window_Closing"
         Closed="Window_Closed" Icon="App.ico">
     <Window.Resources>
-        <system:String x:Uid="str_mnuRotate" x:Key="MenuRotate">Rotate</system:String>
-        <system:String x:Uid="str_mnuArcsToLines" x:Key="MenuArcsToLines">Arcs to lines</system:String>
-        <system:String x:Uid="str_mnuCompress" x:Key="MenuCompress">Compress (experimental)</system:String>
-        <system:String x:Uid="str_mnuDragKnife" x:Key="MenuDragKnife">Add drag knife moves</system:String>
-        <system:String x:Uid="str_jogStep" x:Key="JogStep">Jog step: {0}</system:String>
-        <system:String x:Uid="str_runTime" x:Key="RunTime">Run time: {0}</system:String>
+        <system:String x:Uid="str_mnuRotate" x:Key="MenuRotate">회전</system:String>
+        <system:String x:Uid="str_mnuArcsToLines" x:Key="MenuArcsToLines">원호를 직선으로</system:String>
+        <system:String x:Uid="str_mnuCompress" x:Key="MenuCompress">압축 (실험적)</system:String>
+        <system:String x:Uid="str_mnuDragKnife" x:Key="MenuDragKnife">드래그 나이프 이동 추가</system:String>
+        <system:String x:Uid="str_jogStep" x:Key="JogStep">조그 간격: {0}</system:String>
+        <system:String x:Uid="str_runTime" x:Key="RunTime">실행 시간: {0}</system:String>
         <cnccontrols:BlocksToStringConverter x:Key="BlocksToStringConverter" />
         <cnccontrols:LogicalNotConverter x:Key="BooleanConverter" />
     </Window.Resources>
@@ -32,24 +32,25 @@
 
     <DockPanel VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
         <Menu IsEnabled="{Binding Path=IsJobRunning, Converter={StaticResource BooleanConverter}}" DockPanel.Dock="Top">
-            <MenuItem x:Uid="mnu_file" x:Name="menuFile" Header="_File">
-                <MenuItem x:Uid="mnu_load" Header="_Load" Click="fileOpenMenuItem_Click"/>
-                <MenuItem x:Uid="mnu_save" x:Name="menuSaveFile" Header="_Save" IsEnabled="false" Click="fileSaveMenuItem_Click"/>
-                <MenuItem x:Uid="mnu_close" x:Name="menuCloseFile" Header="_Close" IsEnabled="false" Click="fileCloseMenuItem_Click"/>
-                <MenuItem x:Uid="mnu_transform" x:Name="menuTransform" Header="_Transform" IsEnabled="false" ItemsSource="{Binding Path=UIViewModel.TransformMenuItems, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                <MenuItem x:Uid="mnu_openConsole" x:Name="menuOpenConsole" Header="_Open Console" Click="openConsoleMenuItem_Click"/>
-                <MenuItem x:Uid="mnu_exit" Header="_Exit" Click="exitMenuItem_Click"/>
+            <MenuItem x:Uid="mnu_file" x:Name="menuFile" Header="파일(_F)">
+                <MenuItem x:Uid="mnu_load" Header="불러오기(_L)" Click="fileOpenMenuItem_Click"/>
+                <MenuItem x:Uid="mnu_save" x:Name="menuSaveFile" Header="저장(_S)" IsEnabled="false" Click="fileSaveMenuItem_Click"/>
+                <MenuItem x:Uid="mnu_close" x:Name="menuCloseFile" Header="닫기(_C)" IsEnabled="false" Click="fileCloseMenuItem_Click"/>
+                <MenuItem x:Uid="mnu_transform" x:Name="menuTransform" Header="변환(_T)" IsEnabled="false" ItemsSource="{Binding Path=UIViewModel.TransformMenuItems, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                <MenuItem x:Uid="mnu_openConsole" x:Name="menuOpenConsole" Header="콘솔 열기(_O)" Click="openConsoleMenuItem_Click"/>
+                <MenuItem x:Uid="mnu_exit" Header="종료(_E)" Click="exitMenuItem_Click"/>
             </MenuItem>
-            <MenuItem x:Uid="mnu_camera" x:Name="menuCamera" Header="_Camera">
-                <MenuItem x:Uid="mnu_open" Header="_Open" Click="CameraOpen_Click"/>
+            <MenuItem x:Uid="mnu_connection" x:Name="menuConnection" Header="연결(_C)">
+                <MenuItem x:Uid="mnu_connect" Header="연결(_C)..." Click="Connection_Connect_Click"/>
+                <MenuItem x:Uid="mnu_disconnect" x:Name="menuDisconnect" Header="연결 해제(_D)" IsEnabled="false" Click="Connection_Disconnect_Click"/>
             </MenuItem>
-            <MenuItem x:Uid="mnu_help" x:Name="menuHelp" Header="_Help">
-                <MenuItem x:Uid="mnu_wiki" Header="_Wiki" Click="aboutWikiItem_Click"/>
-                <MenuItem x:Uid="mnu_usageTips" Header="Usage _tips" Click="tipsWikiItem_Click"/>
-                <MenuItem x:Uid="mnu_briefTour" Header="A _brief tour" Click="briefTour_Click"/>
-                <MenuItem x:Uid="mnu_videoTutorials" Header="_Video tutorials" Click="videoTutorials_Click"/>
-                <MenuItem x:Uid="mnu_errorsAndAlarms" Header="_Error and alarm codes" Click="errorAndAlarms_Click"/>
-                <MenuItem x:Uid="mnu_about" Header="_About" Click="aboutMenuItem_Click"/>
+            <MenuItem x:Uid="mnu_help" x:Name="menuHelp" Header="도움말(_H)">
+                <MenuItem x:Uid="mnu_wiki" Header="위키(_W)" Click="aboutWikiItem_Click"/>
+                <MenuItem x:Uid="mnu_usageTips" Header="사용 팁(_T)" Click="tipsWikiItem_Click"/>
+                <MenuItem x:Uid="mnu_briefTour" Header="간략 둘러보기(_B)" Click="briefTour_Click"/>
+                <MenuItem x:Uid="mnu_videoTutorials" Header="비디오 튜토리얼(_V)" Click="videoTutorials_Click"/>
+                <MenuItem x:Uid="mnu_errorsAndAlarms" Header="에러 및 알람 코드(_E)" Click="errorAndAlarms_Click"/>
+                <MenuItem x:Uid="mnu_about" Header="정보(_A)" Click="aboutMenuItem_Click"/>
             </MenuItem>
         </Menu>
         <ToolBarTray IsEnabled="{Binding Path=IsMPGActive, Converter={StaticResource BooleanConverter}}" DockPanel.Dock="Top" IsLocked="True">
@@ -128,25 +129,25 @@
                 <cncviewer:Viewer x:Name="viewer"/>
             </TabItem>
             -->
-            <TabItem x:Uid="tab_probing" x:Name="tabProbing" Header="Probing">
+            <TabItem x:Uid="tab_probing" x:Name="tabProbing" Header="프로빙">
                 <cncprobingcontrols:ProbingView x:Name="probingView"/>
             </TabItem>
-            <TabItem x:Uid="tab_sdCard" x:Name="tabSDCard" Header="SD Card">
+            <TabItem x:Uid="tab_sdCard" x:Name="tabSDCard" Header="SD 카드">
                 <cnccontrols:SDCardView x:Name="SDCardView" FileSelected="SDCardView_FileSelected"/>
             </TabItem>
-            <TabItem x:Uid="tab_latheWizards" x:Name="tabLatheWizards" Header="Lathe Wizards">
+            <TabItem x:Uid="tab_latheWizards" x:Name="tabLatheWizards" Header="선반 마법사">
                 <cnclathecontrols:LatheWizardsView x:Name="latheWizards"/>
             </TabItem>
-            <TabItem x:Uid="tab_offsets" x:Name="tabOffsets" Header="Offsets">
+            <TabItem x:Uid="tab_offsets" x:Name="tabOffsets" Header="오프셋">
                 <cnccontrols:OffsetView x:Name="offsetControl"/>
             </TabItem>
-            <TabItem x:Uid="tab_tools" x:Name="tabTools" Header="Tools">
+            <TabItem x:Uid="tab_tools" x:Name="tabTools" Header="공구">
                 <cnccontrols:ToolView x:Name="toolControl"/>
             </TabItem>
-            <TabItem x:Uid="tab_grblConfig" x:Name="tabConfig" Header="Settings: Grbl">
+            <TabItem x:Uid="tab_grblConfig" x:Name="tabConfig" Header="설정: Grbl">
                 <cnccontrols:GrblConfigView x:Name="configControl"/>
             </TabItem>
-            <TabItem x:Uid="tab_appConfig" x:Name="tabAppConfig" Header="Settings: App">
+            <TabItem x:Uid="tab_appConfig" x:Name="tabAppConfig" Header="설정: 앱">
                 <cnccontrols:AppConfigView x:Name="appConfigControl"/>
             </TabItem>
         </TabControl>

@@ -58,7 +58,7 @@ namespace CNC.Controls
 
             using (new UIUtils.WaitCursor())
             {
-                toolPath.Add(new GCComment(Commands.Comment, 0, "Arcs to lines transform applied"));
+                toolPath.Add(new GCComment(Commands.Comment, 0, "원호를 직선으로 변환 적용됨"));
 
                 foreach (var cmd in emu.Execute(GCode.File.Tokens))
                 {
@@ -70,7 +70,7 @@ namespace CNC.Controls
                                 var arc = cmd.Token as GCArc;
                                 lnroffset++;
                                 lnr = arc.LineNumber;
-                                toolPath.Add(new GCComment(Commands.Comment, arc.LineNumber + lnroffset, "Arc to lines start: " + arc.ToString(), arc.BlockDelete));
+                                toolPath.Add(new GCComment(Commands.Comment, arc.LineNumber + lnroffset, "원호→직선 시작: " + arc.ToString(), arc.BlockDelete));
 
                                 List<Point3D> points = arc.GeneratePoints(emu.Plane, ToPos(cmd.Start, emu.IsImperial), arcTolerance, emu.DistanceMode == DistanceMode.Incremental); // Dynamic resolution
                                 foreach (Point3D point in points)
@@ -87,7 +87,7 @@ namespace CNC.Controls
                                 var spline = cmd.Token as GCCubicSpline;
                                 lnroffset++;
                                 lnr = spline.LineNumber;
-                                toolPath.Add(new GCComment(Commands.Comment, spline.LineNumber + lnroffset, "Spline to lines start: " + spline.ToString(), spline.BlockDelete));
+                                toolPath.Add(new GCComment(Commands.Comment, spline.LineNumber + lnroffset, "스플라인→직선 시작: " + spline.ToString(), spline.BlockDelete));
 
                                 List<Point3D> points = spline.GeneratePoints(ToPos(cmd.Start, emu.IsImperial), arcTolerance, emu.DistanceMode == DistanceMode.Incremental); // Dynamic resolution
                                 foreach (Point3D point in points)
@@ -96,7 +96,7 @@ namespace CNC.Controls
                                     toolPath.Add(new GCLinearMotion(Commands.G1, spline.LineNumber + lnroffset, ToPos(point, emu.IsImperial), AxisFlags.XYZ, spline.BlockDelete));
                                 }
                                 lnroffset++;
-                                toolPath.Add(new GCComment(Commands.Comment, lnr, "Spline to lines end", spline.BlockDelete));
+                                toolPath.Add(new GCComment(Commands.Comment, lnr, "스플라인→직선 끝", spline.BlockDelete));
                             }
                             break;
 
@@ -105,7 +105,7 @@ namespace CNC.Controls
                                 var spline = cmd.Token as GCQuadraticSpline;
                                 lnroffset++;
                                 lnr = spline.LineNumber;
-                                toolPath.Add(new GCComment(Commands.Comment, spline.LineNumber + lnroffset, "Spline to lines start: " + spline.ToString(), spline.BlockDelete));
+                                toolPath.Add(new GCComment(Commands.Comment, spline.LineNumber + lnroffset, "스플라인→직선 시작: " + spline.ToString(), spline.BlockDelete));
 
                                 List<Point3D> points = spline.GeneratePoints(ToPos(cmd.Start, emu.IsImperial), arcTolerance, emu.DistanceMode == DistanceMode.Incremental); // Dynamic resolution
                                 foreach (Point3D point in points)
@@ -114,7 +114,7 @@ namespace CNC.Controls
                                     toolPath.Add(new GCLinearMotion(Commands.G1, spline.LineNumber + lnroffset, ToPos(point, emu.IsImperial), AxisFlags.XYZ, spline.BlockDelete));
                                 }
                                 lnroffset++;
-                                toolPath.Add(new GCComment(Commands.Comment, lnr, "Spline to lines end", spline.BlockDelete));
+                                toolPath.Add(new GCComment(Commands.Comment, lnr, "스플라인→직선 끝", spline.BlockDelete));
                             }
                             break;
 

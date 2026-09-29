@@ -54,6 +54,11 @@ namespace CNC.Controls
 
             //cbxTool.SelectionChangeCommitted += new EventHandler(cbxTool_TextChanged);
             //cbxOffset.SelectionChangeCommitted += new EventHandler(cbxOffset_TextChanged);
+
+            grpWorkParams.Header = "작업 매개변수";
+            lblOffset.Content = "오프셋:";
+            lblTool.Content = "공구:";
+            lblProbe.Content = "프로브:";
         }
 
         #region Properties

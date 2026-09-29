@@ -70,6 +70,9 @@ namespace CNC.Controls.Probing
         public CenterFinderControl()
         {
             InitializeComponent();
+
+            grpPasses.Header = "패스";
+            grpWorkpieceDimensions.Header = "공작물 치수";
         }
 
         public ProbingType ProbingType { get { return ProbingType.CenterFinder; } }
@@ -117,7 +120,7 @@ namespace CNC.Controls.Probing
 
                 if (!ok)
                 {
-                    MessageBox.Show(LibStrings.FindResource("IllegalPosition"), "ioSender", MessageBoxButton.OK, MessageBoxImage.Exclamation);
+                    CNC.Core.MessageBoxBridge.Show(LibStrings.FindResource("IllegalPosition"), "ioSender", MessageBoxButton.OK, MessageBoxImage.Exclamation);
                     probing.RemoveLastPosition();
                 } else
                     probing.CanApplyTransform = probing.CameraPositions == (mode == FindMode.XY ? 4 : 2);
@@ -130,7 +133,7 @@ namespace CNC.Controls.Probing
 
             if (probing.ProbeCenter == Center.None)
             {
-                MessageBox.Show((string)FindResource("SelectType"), "Center finder", MessageBoxButton.OK, MessageBoxImage.Exclamation);
+                CNC.Core.MessageBoxBridge.Show((string)FindResource("SelectType"), (string)CNC.Controls.Probing.LibStrings.FindResource("DlgCenterFinder"), MessageBoxButton.OK, MessageBoxImage.Exclamation);
                 return false;
             }
 
@@ -447,7 +450,7 @@ namespace CNC.Controls.Probing
 
             if (probing.ProbeCenter == Center.None)
             {
-                MessageBox.Show((string)FindResource("SelectType"), "Center finder", MessageBoxButton.OK, MessageBoxImage.Exclamation);
+                CNC.Core.MessageBoxBridge.Show((string)FindResource("SelectType"), (string)CNC.Controls.Probing.LibStrings.FindResource("DlgCenterFinder"), MessageBoxButton.OK, MessageBoxImage.Exclamation);
                 return;
             }
 

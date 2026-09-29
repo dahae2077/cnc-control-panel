@@ -15,18 +15,18 @@
              FocusVisualStyle="{x:Null}"
              SizeChanged="JobView_SizeChanged">
     <UserControl.Resources>
-        <system:String x:Uid="str_msgWait" x:Key="MsgWaiting">Waiting for controller ({0})...</system:String>
-        <system:String x:Uid="str_msgNoCommAlarm" x:Key="MsgNoCommAlarm">Controller is not able to communicate due to alarm {0}, attempting a soft reset.</system:String>
-        <system:String x:Uid="str_msgResetFailed" x:Key="MsgResetFailed">Controller soft reset failed, exiting.</system:String>
-        <system:String x:Uid="str_msgEStop" x:Key="MsgEStop">E-Stop active! - clear before continuing...</system:String>
-        <system:String x:Uid="str_msgEStopExit" x:Key="MsgEStopExit">E-Stop still active, exit?</system:String>
-        <system:String x:Uid="str_msgHome" x:Key="MsgHome">Homing cycle required, &lt;Home&gt; to continue</system:String>
-        <system:String x:Uid="str_msgDoorOpen" x:Key="MsgDoorOpen">Door is open, close door and continue?</system:String>
-        <system:String x:Uid="str_msgDoorExit" x:Key="MsgDoorExit">Door is still open, exit?</system:String>
-        <system:String x:Uid="str_msgDoorPersist" x:Key="MsgDoorPersist">Door state cannot be cleared with &lt;Reset&gt;</system:String>
-        <system:String x:Uid="str_msgNoComm" x:Key="MsgNoComm">Controller is in {0} state and cannot respond, try a soft reset?</system:String>
-        <system:String x:Uid="str_msgResetExit" x:Key="MsgResetExit">Controller soft reset failed, exiting.</system:String>
-        <system:String x:Uid="str_msgNoResponse" x:Key="MsgNoResponse">Controller is not responding!</system:String>
+        <system:String x:Uid="str_msgWait" x:Key="MsgWaiting">컨트롤러 대기 중 ({0})...</system:String>
+        <system:String x:Uid="str_msgNoCommAlarm" x:Key="MsgNoCommAlarm">알람 {0}(으)로 인해 컨트롤러와 통신할 수 없습니다. 소프트 리셋을 시도합니다.</system:String>
+        <system:String x:Uid="str_msgResetFailed" x:Key="MsgResetFailed">컨트롤러 소프트 리셋 실패, 종료합니다.</system:String>
+        <system:String x:Uid="str_msgEStop" x:Key="MsgEStop">비상정지 활성화!</system:String>
+        <system:String x:Uid="str_msgEStopExit" x:Key="MsgEStopExit">비상정지가 여전히 활성화 상태입니다. 종료할까요?</system:String>
+        <system:String x:Uid="str_msgHome" x:Key="MsgHome">원점복귀 필요, 계속하려면 &lt;원점&gt;</system:String>
+        <system:String x:Uid="str_msgDoorOpen" x:Key="MsgDoorOpen">도어가 열려 있습니다. 닫고 계속할까요?</system:String>
+        <system:String x:Uid="str_msgDoorExit" x:Key="MsgDoorExit">도어가 여전히 열려 있습니다. 종료할까요?</system:String>
+        <system:String x:Uid="str_msgDoorPersist" x:Key="MsgDoorPersist">도어 상태는 &lt;리셋&gt;(으)로 해제할 수 없습니다</system:String>
+        <system:String x:Uid="str_msgNoComm" x:Key="MsgNoComm">컨트롤러가 {0} 상태입니다</system:String>
+        <system:String x:Uid="str_msgResetExit" x:Key="MsgResetExit">컨트롤러 소프트 리셋 실패, 종료합니다.</system:String>
+        <system:String x:Uid="str_msgNoResponse" x:Key="MsgNoResponse">컨트롤러가 응답하지 않습니다!</system:String>
         <cnccontrols:BoolToVisibleConverter x:Key="IsVisibleConverter" />
     </UserControl.Resources>
     <DockPanel MouseDown="outside_MouseDown" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
@@ -53,13 +53,13 @@
         <DockPanel HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="0,5,0,0">
             <cnccontrols:JobControl x:Name="GCodeSender" Margin="0,5,0,0" DockPanel.Dock="Bottom"/>
             <TabControl x:Name="tabGCode" TabStripPlacement="Bottom" DockPanel.Dock="Top" >
-                <TabItem x:Uid="tab_program" Header="Program">
+                <TabItem x:Uid="tab_program" x:Name="tabProgram" Header="프로그램">
                     <cnccontrols:GCodeListControl/>
                 </TabItem>
-                <TabItem x:Uid="tab_3DView" x:Name="tab3D" Header="3D View">
+                <TabItem x:Uid="tab_3DView" x:Name="tab3D" Header="3D 뷰">
                     <cncviewer:RenderControl x:Name="gcodeRenderer"/>
                 </TabItem>
-                <TabItem x:Uid="tab_console" x:Name="tabConsole" Header="Console">
+                <TabItem x:Uid="tab_console" x:Name="tabConsole" Header="콘솔">
                     <cnccontrols:ConsoleControl/>
                 </TabItem>
             </TabControl>

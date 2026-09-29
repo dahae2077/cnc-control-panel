@@ -1,4 +1,4 @@
-﻿/*
+/*
  * AppConfig.cs - part of CNC Controls library
  *
  * v0.47 / 2026-02-11 / Io Engineering (Terje Io)
@@ -260,6 +260,8 @@ namespace CNC.Controls
         }
         public int PollInterval { get { return _pollInterval < 100 ? 100 : _pollInterval; } set { _pollInterval = value; OnPropertyChanged(); } }
         public string PortParams { get; set; } = "COMn:115200,N,8,1";
+        /// <summary>Selected UI culture (e.g. "ko-KR"). Empty means "detect from the system".</summary>
+        public string Language { get; set; } = "";
         public int ResetDelay { get; set; } = 2000;
         public bool UseBuffering { get { return _useBuffering; } set { _useBuffering = value; OnPropertyChanged(); } }
         public bool KeepWindowSize { get { return _saveWindowSize; } set { if (_saveWindowSize != value) { _saveWindowSize = value; OnPropertyChanged(); } } }
@@ -423,6 +425,118 @@ namespace CNC.Controls
             Base.PortParams = port;
         }
 
+        public int OpenConnection(string appname, GrblViewModel model, System.Windows.Threading.Dispatcher dispatcher, bool showPortDialog = true)
+        {
+            int status = 0;
+            string port = string.Empty;
+
+            if (Comms.com == null || !Comms.com.IsOpen)
+            {
+                if (showPortDialog)
+                {
+                    PortDialog portsel = new PortDialog();
+                    port = portsel.ShowDialog(Base.PortParams);
+                    if (string.IsNullOrEmpty(port))
+                        return 2;
+                    setPort(port, string.Empty);
+                    Save(CNC.Core.Resources.IniFile);
+                }
+                else
+                {
+                    port = Base.PortParams;
+                }
+
+                if (!string.IsNullOrEmpty(port))
+                {
+#if USEWEBSOCKET
+                    if (port.ToLower().StartsWith("ws://"))
+                        new WebsocketStream(port, dispatcher);
+                    else
+#endif
+                    if (char.IsDigit(port[0]))
+                        new TelnetStream(port, dispatcher);
+                    else
+#if USEELTIMA
+                        new EltimaStream(port, Config.ResetDelay, dispatcher);
+#else
+                        new SerialStream(port, Base.ResetDelay, dispatcher);
+#endif
+                }
+            }
+
+            if (Comms.com != null && Comms.com.IsOpen)
+            {
+                Comms.com.DataReceived += model.DataReceived;
+
+                CancellationToken cancellationToken = new CancellationToken();
+
+                new Thread(() =>
+                {
+                    MPGactive = WaitFor.SingleEvent<string>(
+                    cancellationToken,
+                    null,
+                    a => model.OnRealtimeStatusProcessed += a,
+                    a => model.OnRealtimeStatusProcessed -= a,
+                    500);
+                }).Start();
+
+                while (MPGactive == null)
+                    EventUtils.DoEvents();
+
+                if (MPGactive == true)
+                {
+                    MPGactive = null;
+
+                    new Thread(() =>
+                    {
+                        MPGactive = WaitFor.SingleEvent<string>(
+                        cancellationToken,
+                        null,
+                        a => model.OnRealtimeStatusProcessed += a,
+                        a => model.OnRealtimeStatusProcessed -= a,
+                        500, () => Comms.com.WriteByte(GrblConstants.CMD_STATUS_REPORT_ALL));
+                    }).Start();
+
+                    while (MPGactive == null)
+                        EventUtils.DoEvents();
+
+                    if (MPGactive == true)
+                    {
+                        if (model.IsMPGActive != true && model.AutoReportingEnabled)
+                        {
+                            MPGactive = false;
+                            if (model.AutoReportInterval > 0)
+                            {
+                                model.AutoReportingEnabled = false;
+                                Comms.com.WriteByte(GrblConstants.CMD_AUTO_REPORTING_TOGGLE);
+                            }
+                        }
+                    }
+                }
+
+                if (MPGactive == true)
+                {
+                    MPGPending await = new MPGPending(model);
+                    await.ShowDialog();
+                    if (await.Cancelled)
+                    {
+                        Comms.com.Close();
+                        status = 2;
+                    }
+                }
+
+                model.IsReady = true;
+            }
+            else if (status != 2)
+            {
+                string reason = Comms.LastError != null ? "\n" + Comms.LastError : "";
+                MessageBox.Show(string.Format(LibStrings.FindResource("ConnectFailed"), Base.PortParams) + reason, appname, MessageBoxButton.OK, MessageBoxImage.Error);
+                status = 2;
+            }
+
+            return status;
+        }
+
         public int SetupAndOpen(string appname, GrblViewModel model, System.Windows.Threading.Dispatcher dispatcher)
         {
             int status = 0;
@@ -487,11 +601,11 @@ namespace CNC.Controls
 
             if (!Load(CNC.Core.Resources.IniFile))
             {
-                if (MessageBox.Show(LibStrings.FindResource("CreateConfig"), appname, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                if (CNC.Core.MessageBoxBridge.Show(LibStrings.FindResource("CreateConfig"), appname, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
                 {
                     if (!Save(CNC.Core.Resources.IniFile))
                     {
-                        MessageBox.Show(LibStrings.FindResource("CreateConfigFail"), appname);
+                        CNC.Core.MessageBoxBridge.Show(LibStrings.FindResource("CreateConfigFail"), appname);
                         status = 1;
                     }
                 }
@@ -508,126 +622,16 @@ namespace CNC.Controls
             if (jogMode != -1)
                 Base.Jog.Mode = (JogConfig.JogMode)jogMode;
 
-            if (!string.IsNullOrEmpty(port))
-                selectPort = false;
-
-            if (!selectPort)
+            // Auto-reconnect if there was a previous successful connection
+            // Run non-blocking so app startup is not delayed
+            if (!string.IsNullOrEmpty(Base.PortParams))
             {
-                if (!string.IsNullOrEmpty(port))
-                    setPort(port, baud);
-#if USEWEBSOCKET
-                if (Base.PortParams.ToLower().StartsWith("ws://"))
-                    new WebsocketStream(Base.PortParams, dispatcher);
-                else
-#endif
-                if (char.IsDigit(Base.PortParams[0])) // We have an IP address
-                    new TelnetStream(Base.PortParams, dispatcher);
-                else
-#if USEELTIMA
-                    new EltimaStream(Config.PortParams, Config.ResetDelay, dispatcher);
-#else
-                    new SerialStream(Base.PortParams, Base.ResetDelay, dispatcher);
-#endif
-            }
-
-            if ((Comms.com == null || !Comms.com.IsOpen) && string.IsNullOrEmpty(port))
-            {
-                PortDialog portsel = new PortDialog();
-
-                port = portsel.ShowDialog(Base.PortParams);
-                if (string.IsNullOrEmpty(port))
-                    status = 2;
-
-                else
-                {
-                    setPort(port, string.Empty);
-#if USEWEBSOCKET
-                    if (port.ToLower().StartsWith("ws://"))
-                        new WebsocketStream(Base.PortParams, dispatcher);
-                    else
-#endif
-                    if (char.IsDigit(port[0])) // We have an IP address
-                        new TelnetStream(Base.PortParams, dispatcher);
-                    else
-#if USEELTIMA
-                        new EltimaStream(Config.PortParams, Config.ResetDelay, dispatcher);
-#else
-                        new SerialStream(Base.PortParams, Base.ResetDelay, dispatcher);
-#endif
-                    Save(CNC.Core.Resources.IniFile);
-                }
-            }
-
-            if (Comms.com != null && Comms.com.IsOpen)
-            {
-                Comms.com.DataReceived += model.DataReceived;
-
-                CancellationToken cancellationToken = new CancellationToken();
-
-                // Wait 400ms to see if a MPG is polling Grbl...
-
+                var capturedModel = model;
+                var capturedDispatcher = dispatcher;
                 new Thread(() =>
                 {
-                    MPGactive = WaitFor.SingleEvent<string>(
-                    cancellationToken,
-                    null,
-                    a => model.OnRealtimeStatusProcessed += a,
-                    a => model.OnRealtimeStatusProcessed -= a,
-                    500);
+                    OpenConnection(appname, capturedModel, capturedDispatcher, false);
                 }).Start();
-
-                while (MPGactive == null)
-                    EventUtils.DoEvents();
-
-                if (MPGactive == true)
-                {
-                    MPGactive = null;
-
-                    new Thread(() =>
-                    {
-                        MPGactive = WaitFor.SingleEvent<string>(
-                        cancellationToken,
-                        null,
-                        a => model.OnRealtimeStatusProcessed += a,
-                        a => model.OnRealtimeStatusProcessed -= a,
-                        500, () => Comms.com.WriteByte(GrblConstants.CMD_STATUS_REPORT_ALL));
-                    }).Start();
-
-                    while (MPGactive == null)
-                        EventUtils.DoEvents();
-
-                    if (MPGactive == true)
-                    {
-                        if (model.IsMPGActive != true && model.AutoReportingEnabled)
-                        {
-                            MPGactive = false;
-                            if (model.AutoReportInterval > 0)
-                            {
-                                model.AutoReportingEnabled = false;
-                                Comms.com.WriteByte(GrblConstants.CMD_AUTO_REPORTING_TOGGLE);
-                            }
-                        }
-                    }
-                }
-
-                // ...if so show dialog for wait for it to stop polling and relinquish control.
-                if (MPGactive == true)
-                {
-                    MPGPending await = new MPGPending(model);
-                    await.ShowDialog();
-                    if (await.Cancelled)
-                    {
-                        Comms.com.Close(); //!!
-                        status = 2;
-                    }
-                }
-
-                model.IsReady = true;
-            }
-            else if (status != 2)
-            {
-                MessageBox.Show(string.Format(LibStrings.FindResource("ConnectFailed"), Base.PortParams), appname, MessageBoxButton.OK, MessageBoxImage.Error);
-                status = 2;
             }
 
             return status;

@@ -70,11 +70,11 @@
                 </GroupBox>
                 <GroupBox x:Uid="grp_workpieceOffset" Header="Workpiece offset" Margin="5,0,0,0" Width="280">
                     <StackPanel>
-                        <CheckBox x:Uid="lbl_addOffset" Content="Determine X0,Y0 for right angled workpiece" ToolTip="Adds a probe point on the left edge." IsChecked="{Binding Path=AddAction, Mode=TwoWay}"  Margin="5,7,0,5" VerticalAlignment="Center"/>
+                        <CheckBox x:Uid="lbl_addOffset" Content="직각 공작물의 X0,Y0 결정" ToolTip="Adds a probe point on the left edge." IsChecked="{Binding Path=AddAction, Mode=TwoWay}"  Margin="5,7,0,5" VerticalAlignment="Center"/>
                         <local:CsSelectControl IsEnabled="{Binding Path=AddAction}" Margin="5,0,0,0"/>
                     </StackPanel>
                 </GroupBox>
-                <GroupBox x:Uid="grp_RotationCenter" Header="Rotation center" HorizontalAlignment="Left" Margin="5,0" ToolTip="Click to select rotation center relative to job, if not selected X0,Y0 is used.">
+                <GroupBox x:Uid="grp_RotationCenter" Header="Rotation center" HorizontalAlignment="Left" Margin="5,0" ToolTip="클릭하여 회전 중심 선택, 선택하지 않으면 X0,Y0 사용.">
                     <StackPanel Orientation="Horizontal">
                         <Controls:OriginControl Value="{Binding Path=Origin, Mode=TwoWay}" IsEnabled="{Binding Path=Grbl.IsFileLoaded}" Margin="5,5,0,0"/>
                         <StackPanel Orientation="Vertical" Margin="8,18,5,3">
@@ -88,7 +88,7 @@
                 <CheckBox x:Uid="lbl_preview" Content="Preview" Margin="15,0,0,0" IsChecked="{Binding Path=PreviewEnable}"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal">
-                <Grid x:Name="grd_action" x:Uid="grd_action" ToolTip="Click edge to select probing action." Width="160" Height="160" Margin="5,10,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+                <Grid x:Name="grd_action" x:Uid="grd_action" ToolTip="모서리를 클릭하여 프로빙 동작 선택." Width="160" Height="160" Margin="5,10,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="80" />
                         <RowDefinition Height="80" />

@@ -117,7 +117,7 @@ namespace CNC.Controls
         private void StartHere_Click(object sender, RoutedEventArgs e)
         {
             if (grdGCode.SelectedItems.Count == 1 &&
-                 MessageBox.Show(string.Format(LibStrings.FindResource("VerifyStartFrom"), ((GCodeBlock)(grdGCode.SelectedItems[0])).LineNum),
+                 CNC.Core.MessageBoxBridge.Show(string.Format(LibStrings.FindResource("VerifyStartFrom"), ((GCodeBlock)(grdGCode.SelectedItems[0])).LineNum),
                                   "ioSender", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
             {
                 (DataContext as GrblViewModel).StartFromBlock.Execute(grdGCode.SelectedIndex);
@@ -138,7 +138,7 @@ namespace CNC.Controls
         private void SendController_Click(object sender, RoutedEventArgs e)
         {
             if (grdGCode.SelectedItems.Count >= 1 &&
-                 MessageBox.Show(LibStrings.FindResource("VerifySendController"), "ioSender",
+                 CNC.Core.MessageBoxBridge.Show(LibStrings.FindResource("VerifySendController"), "ioSender",
                                   MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
             {
                 var model = DataContext as GrblViewModel;

@@ -68,6 +68,10 @@ namespace GCode_Sender
 
             DRO.DROEnabledChanged += DRO_DROEnabledChanged;
             DataContextChanged += View_DataContextChanged;
+
+            tabProgram.Header = "프로그램";
+            tab3D.Header = "3D 뷰";
+            tabConsole.Header = "콘솔";
         }
 
         private void View_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -77,6 +81,12 @@ namespace GCode_Sender
                 model = (GrblViewModel)e.NewValue;
                 model.PropertyChanged += OnDataContextPropertyChanged;
                 DataContextChanged -= View_DataContextChanged;
+                // Wire ConnectAction so StatusControl can trigger connection
+                statusControl.ConnectAction = () =>
+                {
+                    if (MainWindow.ui != null)
+                        MainWindow.ui.DoConnect();
+                };
                 //          model.OnGrblReset += Model_OnGrblReset;
             }
         }

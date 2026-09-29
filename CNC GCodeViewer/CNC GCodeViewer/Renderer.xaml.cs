@@ -1088,7 +1088,10 @@ namespace CNC.Controls.Viewer
 
         public void Render(List<GCodeToken> tokens, bool refreshCamera = true)
         {
-            var bbox = (DataContext as GrblViewModel).ProgramLimits;
+            if (model == null) model = DataContext as GrblViewModel;
+            if (model == null || tokens == null || tokens.Count == 0) return;
+
+            var bbox = model.ProgramLimits;
 
             ClearViewport();
 

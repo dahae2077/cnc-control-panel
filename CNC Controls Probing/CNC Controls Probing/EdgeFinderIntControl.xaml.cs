@@ -61,6 +61,9 @@ namespace CNC.Controls.Probing
         public EdgeFinderIntControl()
         {
             InitializeComponent();
+
+            grpPreview.Header = "미리보기";
+            grpWorkpiece.Header = "공작물";
         }
 
         public ProbingType ProbingType { get { return ProbingType.EdgeFinderInternal; } }
@@ -82,7 +85,7 @@ namespace CNC.Controls.Probing
 
             if (probing.ProbeEdge == Edge.None)
             {
-                MessageBox.Show((string)FindResource("SelectType"), "Edge finder", MessageBoxButton.OK, MessageBoxImage.Exclamation);
+                CNC.Core.MessageBoxBridge.Show((string)FindResource("SelectType"), (string)CNC.Controls.Probing.LibStrings.FindResource("DlgEdgeFinder"), MessageBoxButton.OK, MessageBoxImage.Exclamation);
                 return;
             }
 
@@ -188,7 +191,7 @@ namespace CNC.Controls.Probing
 
             axisflags = AxisFlags.X | AxisFlags.Y;
 
-            if (XYClearance > probing.Offset && MessageBox.Show(((string)FindResource("OffsetWarning")).Replace("\\n", "\n"), "ioSender", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.No)
+            if (XYClearance > probing.Offset && CNC.Core.MessageBoxBridge.Show(((string)FindResource("OffsetWarning")).Replace("\\n", "\n"), "ioSender", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.No)
                 return false;
 
             XYClearance = Math.Min(XYClearance, probing.Offset);

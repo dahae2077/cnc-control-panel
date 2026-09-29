@@ -29,10 +29,10 @@ namespace CNC.Controls
         {
             InitializeComponent();
 
-            tsw.Click += tsw_Click;
+            tsw.Checked += tsw_Checked;
         }
 
-        private void tsw_Click(object sender, RoutedEventArgs e)
+        private void tsw_Checked(object sender, RoutedEventArgs e)
         {
             Click?.Invoke(this, e);
         }

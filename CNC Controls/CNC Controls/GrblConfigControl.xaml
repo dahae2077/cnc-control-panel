@@ -11,14 +11,14 @@
              Loaded="ConfigView_Loaded"
              SizeChanged="ConfigView_SizeChanged">
     <UserControl.Resources>
-        <system:String x:Uid="str_saveSettings" x:Key="SaveSettings">Settings changed, save now?</system:String>
-        <system:String x:Uid="str_settingsWritten" x:Key="SettingsWritten">All settings written to {0} in the sender folder.</system:String>
-        <system:String x:Uid="str_settingsError" x:Key="SettingsError">Setting {0} returned {1}, continue?</system:String>
-        <system:String x:Uid="str_settingsTimeout" x:Key="SettingsTimeout">Timed out while setting {0}, continue?</system:String>
-        <system:String x:Uid="str_settingsFail" x:Key="SettingsFail">Bummer...\nContinue loading?</system:String>
-        <system:String x:Uid="str_settingsInvalid" x:Key="SettingsInvalid">The file does not contain any settings.</system:String>
-        <system:String x:Uid="str_settingsRestore" x:Key="SettingsRestore">Restore settings from file</system:String>
-        <system:String x:Uid="str_settingsReloadMismatch" x:Key="SettingsReloadMismatch">{0} settings were ignored, not supported by the controller.</system:String>
+        <system:String x:Uid="str_saveSettings" x:Key="SaveSettings">설정이 변경되었습니다. 저장할까요?</system:String>
+        <system:String x:Uid="str_settingsWritten" x:Key="SettingsWritten">모든 설정이 {0}에 저장되었습니다.</system:String>
+        <system:String x:Uid="str_settingsError" x:Key="SettingsError">설정 {0}이(가) {1}을(를) 반환했습니다. 계속할까요?</system:String>
+        <system:String x:Uid="str_settingsTimeout" x:Key="SettingsTimeout">설정 {0} 시간 초과. 계속할까요?</system:String>
+        <system:String x:Uid="str_settingsFail" x:Key="SettingsFail">설정 로드 실패...\n계속 불러올까요?</system:String>
+        <system:String x:Uid="str_settingsInvalid" x:Key="SettingsInvalid">파일에 설정이 없습니다.</system:String>
+        <system:String x:Uid="str_settingsRestore" x:Key="SettingsRestore">파일에서 설정 복원</system:String>
+        <system:String x:Uid="str_settingsReloadMismatch" x:Key="SettingsReloadMismatch">{0}개 설정이 무시되었습니다. 컨트롤러가 지원하지 않습니다.</system:String>
         <local:LogicalNotConverter x:Key="IsNotConverter" />
         <local:GrblStateToBooleanConverter x:Key="StateToBooleanConverter" />
         <Style x:Key="NumericErrorStyle" TargetType="local:NumericTextBox">
@@ -67,7 +67,7 @@
                 <RowDefinition Height="6*"/>
                 <RowDefinition Height="96*"/>
             </Grid.RowDefinitions>
-            <local:NumericField x:Uid="fld_findSetting" x:Name="searchField" Label="Setting:" Unit="" ToolTip="Search for setting" Format="###0" ColonAt="60" Margin="10,5,0,0" VerticalAlignment="Bottom" KeyDown="searchField_KeyDown" />
+            <local:NumericField x:Uid="fld_findSetting" x:Name="searchField" Label="설정:" Unit="" ToolTip="설정 검색" Format="###0" ColonAt="60" Margin="10,5,0,0" VerticalAlignment="Bottom" KeyDown="searchField_KeyDown" />
             <TreeView x:Name="treeView" Grid.Row="1" HorizontalAlignment="Left" Margin="10,5,0,10" VerticalAlignment="Stretch" Width="390" SelectedItemChanged="treeView_SelectedItemChanged" Grid.RowSpan="2">
                 <TreeView.Resources>
                     <HierarchicalDataTemplate DataType="{x:Type cnccore:GrblSettingGroup}" ItemsSource="{Binding Settings}" >
@@ -90,17 +90,17 @@
                   SelectionMode="Single" SelectionUnit="FullRow" AutoGenerateColumns="False" Visibility="Collapsed"
                   CanUserReorderColumns="False" CanUserResizeColumns="False" CanUserResizeRows="False" CanUserSortColumns="False" CanUserAddRows="False" SelectionChanged="dgrSettings_SelectionChanged">
             <DataGrid.Columns>
-                <DataGridTextColumn x:Uid="hdr_settingId" Header="Id" Binding="{Binding Id}" Width="50"/>
-                <DataGridTextColumn x:Uid="hdr_settingValue" Header="Value" Binding="{Binding Value}" Width="70"/>
-                <DataGridTextColumn x:Uid="hdr_settingUnit" Header="Unit" Binding="{Binding Unit}" Width="80"/>
-                <DataGridTextColumn x:Uid="hdr_settingName" Header="Name" Binding="{Binding Name}" Width="*"/>
+                <DataGridTextColumn x:Uid="hdr_settingId" Header="ID" Binding="{Binding Id}" Width="50"/>
+                <DataGridTextColumn x:Uid="hdr_settingValue" Header="값" Binding="{Binding Value}" Width="70"/>
+                <DataGridTextColumn x:Uid="hdr_settingUnit" Header="단위" Binding="{Binding Unit}" Width="80"/>
+                <DataGridTextColumn x:Uid="hdr_settingName" Header="설명" Binding="{Binding Name}" Width="*"/>
             </DataGrid.Columns>
         </DataGrid>
         <DockPanel x:Name="dpan" DockPanel.Dock="Left">
             <DockPanel DockPanel.Dock="Bottom" HorizontalAlignment="Stretch" Height="Auto" Margin="10,0,10,10" VerticalAlignment="Top" Width="Auto">
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" Height="Auto" VerticalAlignment="Top">
-                    <Button x:Uid="btn_reload" x:Name="btnReload" Content="Reload" ToolTip="Reload settings from controller." HorizontalAlignment="Left" Style="{StaticResource ConfigButtonStyle}" Click="btnReload_Click"/>
-                    <Button x:Uid="btn_save" x:Name="btnSave" Content="Save" ToolTip="Save changed settings to controller." HorizontalAlignment="Left" Margin="5,0,0,0" VerticalAlignment="Top" Style="{StaticResource ConfigButtonStyle}" Click="btnSave_Click">
+                    <Button x:Uid="btn_reload" x:Name="btnReload" Content="가져오기" ToolTip="컨트롤러에서 설정 다시 불러오기" HorizontalAlignment="Left" Style="{StaticResource ConfigButtonStyle}" Click="btnReload_Click"/>
+                    <Button x:Uid="btn_save" x:Name="btnSave" Content="저장" ToolTip="변경된 설정을 컨트롤러에 저장" HorizontalAlignment="Left" Margin="5,0,0,0" VerticalAlignment="Top" Style="{StaticResource ConfigButtonStyle}" Click="btnSave_Click">
                         <!--- TODO                        <Button.IsEnabled>
                             <Binding Converter="IsNotConverter">
                             <MultiBinding Converter="{StaticResource StateToBooleanConverter}">
@@ -116,8 +116,8 @@
                     </Button>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" Height="Auto" VerticalAlignment="Top" HorizontalAlignment="Right">
-                    <Button x:Uid="btn_backup" x:Name="btnBackup" Content="Backup" HorizontalAlignment="Left" VerticalAlignment="Top" Style="{StaticResource ConfigButtonStyle}" Click="btnBackup_Click"/>
-                    <Button x:Uid="btn_restore" x:Name="btnRestore" Content="Restore" HorizontalAlignment="Right" Margin="5,0,0,0" VerticalAlignment="Top" Style="{StaticResource ConfigButtonStyle}" Click="btnRestore_Click"/>
+                    <Button x:Uid="btn_backup" x:Name="btnBackup" Content="내보내기" HorizontalAlignment="Left" VerticalAlignment="Top" Style="{StaticResource ConfigButtonStyle}" Click="btnBackup_Click"/>
+                    <Button x:Uid="btn_restore" x:Name="btnRestore" Content="실행취소" HorizontalAlignment="Right" Margin="5,0,0,0" VerticalAlignment="Top" Style="{StaticResource ConfigButtonStyle}" Click="btnRestore_Click"/>
                 </StackPanel>
             </DockPanel>
             <StackPanel x:Name="details" DockPanel.Dock="Top" HorizontalAlignment="Left" Height="Auto" Margin="5,5,0,0" VerticalAlignment="Top">

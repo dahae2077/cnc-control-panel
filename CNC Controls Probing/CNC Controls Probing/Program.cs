@@ -38,7 +38,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 using System;
+using System.IO;
 using System.Windows;
+using System.Windows.Markup;
 using System.Collections.Generic;
 using System.Threading;
 using System.Collections.Concurrent;
@@ -50,10 +52,11 @@ namespace CNC.Controls.Probing
     public class LibStrings
     {
         static ResourceDictionary resource = new ResourceDictionary();
+        static bool _diagRecorded = false;
 
         public static string FindResource(string key)
         {
-            if (resource.Source == null)
+            if (resource.Source == null && resource.Count == 0)
                 try
                 {
                     resource.Source = new Uri("pack://application:,,,/CNC.Controls.Probing;Component/LibStrings.xaml", UriKind.Absolute);

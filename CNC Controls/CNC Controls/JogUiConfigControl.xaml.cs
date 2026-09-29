@@ -49,6 +49,16 @@ namespace CNC.Controls
         public JogUiConfigControl()
         {
             InitializeComponent();
+
+            grp_uiJog.Header = "UI 조그";
+            nudDistance3.Label = "거리 3:";
+            nudDistance2.Label = "거리 2:";
+            nudDistance1.Label = "거리 1:";
+            nudDistance0.Label = "거리 0:";
+            nudFeedrate3.Label = "이송 속도 3:";
+            nudFeedrate2.Label = "이송 속도 2:";
+            nudFeedrate1.Label = "이송 속도 1:";
+            nudFeedrate0.Label = "이송 속도 0:";
         }
     }
 }

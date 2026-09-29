@@ -173,7 +173,7 @@ namespace CNC.Controls
 
         private void DownloadRun_Click(object sender, RoutedEventArgs e)
         {
-            if (currentFile != null && (int)currentFile["Size"] > 0 && !isMacro((string)currentFile["Name"]) && MessageBox.Show(string.Format((string)FindResource("DownloandRun"), (string)currentFile["Name"]), "ioSender", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes)
+            if (currentFile != null && (int)currentFile["Size"] > 0 && !isMacro((string)currentFile["Name"]) && CNC.Core.MessageBoxBridge.Show(string.Format((string)FindResource("DownloandRun"), (string)currentFile["Name"]), "ioSender", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes)
             {
                 var model = DataContext as GrblViewModel;
 
@@ -326,7 +326,7 @@ namespace CNC.Controls
 
         private void Delete_Click(object sender, RoutedEventArgs e)
         {
-            if (MessageBox.Show(string.Format((string)FindResource("DeleteFile"), (string)currentFile["Name"]), "ioSender", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes)
+            if (CNC.Core.MessageBoxBridge.Show(string.Format((string)FindResource("DeleteFile"), (string)currentFile["Name"]), "ioSender", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes)
             {
                 if(Grbl.WaitForResponse(GrblConstants.CMD_SDCARD_UNLINK + (string)currentFile["Name"]))
                     GrblSDCard.Load(DataContext as GrblViewModel, ViewAll);
@@ -341,7 +341,7 @@ namespace CNC.Controls
 
                 if ((bool)currentFile["Invalid"])
                 {
-                    MessageBox.Show(string.Format(((string)FindResource("IllegalName")).Replace("\\n", "\r\r"), (string)currentFile["Name"]), "ioSender",
+                    CNC.Core.MessageBoxBridge.Show(string.Format(((string)FindResource("IllegalName")).Replace("\\n", "\r\r"), (string)currentFile["Name"]), "ioSender",
                                      MessageBoxButton.OK, MessageBoxImage.Error);
                 }
                 else if((int)currentFile["Size"] == -1) {
@@ -359,7 +359,7 @@ namespace CNC.Controls
                             int macro;
                             if(int.TryParse(filename.Substring(pos + 1), out macro) && macro >= 100)
                             {
-                                if(MessageBox.Show(string.Format((string)FindResource("RunMacro"), macro), "ioSender",
+                                if(CNC.Core.MessageBoxBridge.Show(string.Format((string)FindResource("RunMacro"), macro), "ioSender",
                                                     MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
                                 {
                                     Comms.com.WriteCommand("G65P" + macro.ToString());

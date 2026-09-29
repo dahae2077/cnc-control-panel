@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:CNC.Controls"
         mc:Ignorable="d"
-        x:Uid="dlg_about" Title="About" Height="350" Width="450" ResizeMode="NoResize" ShowInTaskbar="False"
+        x:Uid="dlg_about" Title="정보" Height="350" Width="450" ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
         Loaded="About_Load" Icon="App.ico">
     <Window.Resources>
@@ -18,7 +18,7 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <Label x:Name="copyright" Content="©2015-2026 Io Engineering (Terje Io)" HorizontalAlignment="Left" Margin="10,0" VerticalAlignment="Top"/>
-        <GroupBox x:Name="grpGrbl" Header="grbl" HorizontalAlignment="Center" Grid.Row="1" VerticalAlignment="Top">
+        <GroupBox x:Name="grpGrbl" Header="Grbl" HorizontalAlignment="Center" Grid.Row="1" VerticalAlignment="Top">
             <StackPanel Orientation="Vertical">
                 <Label x:Name="txtGrblVersion" Content="-" HorizontalAlignment="Left" Margin="10,0,5,0" VerticalAlignment="Bottom" Height="20" Padding="0"/>
                 <Label x:Name="txtGrblOptions" Content="-" HorizontalAlignment="Left" Margin="10,0" VerticalAlignment="Bottom" Height="20" Padding="0"/>
@@ -37,8 +37,8 @@
             </StackPanel>
         </GroupBox>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Grid.Row="2" Margin="0,5,0,5">
-            <Button x:Uid="btn_ok" x:Name="btnOk" Content="Ok" HorizontalAlignment="Center" VerticalAlignment="Top" Width="85" Click="okButton_Click"/>
-            <Button x:Uid="btn_toClipboard" x:Name="btnToClipboard" Content="To Clipboard" ToolTip="Copy grbl version information and settings to clipboard" Margin="5,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Width="85" Click="clbButton_Click"/>
+            <Button x:Uid="btn_ok" x:Name="btnOk" Content="확인" HorizontalAlignment="Center" VerticalAlignment="Top" Width="85" Click="okButton_Click"/>
+            <Button x:Uid="btn_toClipboard" x:Name="btnToClipboard" Content="클립보드로 복사" ToolTip="Grbl 버전 정보와 설정을 클립보드로 복사" Margin="5,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Width="85" Click="clbButton_Click"/>
         </StackPanel>
     </Grid>
 </Window>

@@ -11,16 +11,16 @@
               CanUserSortColumns="false" CanUserResizeRows="False" IsReadOnly="true" SelectionChanged="grdGCode_SelectionChanged"
               DragEnter="grdGCode_Drag" DragOver="grdGCode_Drag" DragLeave="grdGCode_Drag" Drop="grdGCode_Drop">
         <DataGrid.Columns>
-            <DataGridTextColumn x:Uid="hdr_block" Header="Block" Binding="{Binding LineNum}" Width="60" MinWidth="60" MaxWidth="70"/>
+            <DataGridTextColumn x:Uid="hdr_block" Header="블록" Binding="{Binding LineNum}" Width="60" MinWidth="60" MaxWidth="70"/>
             <DataGridTextColumn Header="" Binding="{Binding Sent}" Width="*" MinWidth="30" MaxWidth="60"/>
-            <DataGridTextColumn x:Uid="hdr_data" Header="Data" Binding="{Binding Data}" Width="*" MinWidth="280"/>
+            <DataGridTextColumn x:Uid="hdr_data" Header="데이터" Binding="{Binding Data}" Width="*" MinWidth="280"/>
         </DataGrid.Columns>
         <DataGrid.ContextMenu>
             <ContextMenu x:Name="ctxMenu">
-                <MenuItem x:Uid="mnu_sendToController" Header="Send to controller" IsEnabled="{Binding Path=MultipleSelected}" Click="SendController_Click" />
-                <MenuItem x:Uid="mnu_startFromHere" Header="Start from here" IsEnabled="{Binding Path=SingleSelected}" Click="StartHere_Click" />
-                <MenuItem x:Uid="mnu_copyToMDI" Header="Copy to MDI" IsEnabled="{Binding Path=SingleSelected}" Click="CopyMDI_Click" />
-				<MenuItem x:Uid="mnu_ToggleBreak" Header="Toggle Break" IsEnabled="{Binding Path=SingleSelected}" Click="ToggleBreak_Click" />
+                <MenuItem x:Uid="mnu_sendToController" Header="컨트롤러로 전송" IsEnabled="{Binding Path=MultipleSelected}" Click="SendController_Click" />
+                <MenuItem x:Uid="mnu_startFromHere" Header="여기서 시작" IsEnabled="{Binding Path=SingleSelected}" Click="StartHere_Click" />
+                <MenuItem x:Uid="mnu_copyToMDI" Header="MDI로 복사" IsEnabled="{Binding Path=SingleSelected}" Click="CopyMDI_Click" />
+				<MenuItem x:Uid="mnu_ToggleBreak" Header="중단점 토글" IsEnabled="{Binding Path=SingleSelected}" Click="ToggleBreak_Click" />
 			</ContextMenu>
         </DataGrid.ContextMenu>
     </DataGrid>

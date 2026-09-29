@@ -121,7 +121,7 @@ namespace CNC.Controls.Probing
 
             if (probing.ProbeEdge == Edge.None)
             {
-                MessageBox.Show((string)FindResource("SelectType"), "Rotation", MessageBoxButton.OK, MessageBoxImage.Exclamation);
+                CNC.Core.MessageBoxBridge.Show((string)FindResource("SelectType"), (string)CNC.Controls.Probing.LibStrings.FindResource("DlgRotation"), MessageBoxButton.OK, MessageBoxImage.Exclamation);
                 return;
             }
 
@@ -427,7 +427,7 @@ namespace CNC.Controls.Probing
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(ex.Message, "GCode Rotate", MessageBoxButton.OK, MessageBoxImage.Exclamation);
+                    CNC.Core.MessageBoxBridge.Show(ex.Message, "GCode 회전", MessageBoxButton.OK, MessageBoxImage.Exclamation);
                 }
             }
         }

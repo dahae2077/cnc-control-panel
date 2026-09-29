@@ -23,6 +23,22 @@
                 <MenuItem x:Name="grblerrors"  Header="Fetch and save Grbl e_rror info" Click="getGrblErrorsItem_Click"/>
                 <MenuItem Header="_Exit" Click="exitMenuItem_Click"/>
             </MenuItem>
+            <MenuItem x:Name="menuConnection" Header="_Connection">
+                <MenuItem Header="_Connect..." Click="Connection_Connect_Click"/>
+                <MenuItem x:Name="menuDisconnect" Header="_Disconnect" IsEnabled="false" Click="Connection_Disconnect_Click"/>
+            </MenuItem>
+            <MenuItem x:Name="menuLanguage" Header="_Language">
+                <MenuItem Header="English" Click="Language_Click" Tag="en-US"/>
+                <MenuItem Header="한국어" Click="Language_Click" Tag="ko-KR"/>
+                <MenuItem Header="日本語" Click="Language_Click" Tag="ja-JP"/>
+                <MenuItem Header="中文 (简体)" Click="Language_Click" Tag="zh-CN"/>
+                <MenuItem Header="Deutsch" Click="Language_Click" Tag="de-DE"/>
+                <MenuItem Header="Français" Click="Language_Click" Tag="fr-FR"/>
+                <MenuItem Header="Italiano" Click="Language_Click" Tag="it-IT"/>
+                <MenuItem Header="Español" Click="Language_Click" Tag="es-ES"/>
+                <MenuItem Header="Português" Click="Language_Click" Tag="pt-BR"/>
+                <MenuItem Header="Русский" Click="Language_Click" Tag="ru-RU"/>
+            </MenuItem>
         </Menu>
         <Grid Background="{DynamicResource {x:Static SystemColors.ControlBrushKey}}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
             <Controls:GrblConfigView x:Name="configView" HorizontalAlignment="Left" VerticalAlignment="Top" MinHeight="545"/>

@@ -14,7 +14,7 @@
         <local:BoolToVisibleConverter x:Key="IsVisibleConverter" />
     </UserControl.Resources>
     <Grid>
-        <GroupBox x:Uid="grp_spindle" x:Name="grpSpindle" Header="Spindle" HorizontalAlignment="Left" VerticalAlignment="Top" Height="115" Width="250">
+        <GroupBox x:Uid="grp_spindle" x:Name="grpSpindle" Header="스핀들" HorizontalAlignment="Left" VerticalAlignment="Top" Height="115" Width="250">
             <Grid HorizontalAlignment="Left" Height="96" VerticalAlignment="Top" Width="240" Margin="0,0,-2,-3">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="103*"/>
@@ -36,9 +36,9 @@
                     </StackPanel>
                 </StackPanel>
                 <StackPanel Grid.Column="1" IsEnabled="{Binding Path=IsSpindleStateEnabled, RelativeSource={RelativeSource AncestorType=UserControl}}" Orientation="Vertical" Margin="10,2,0,0" Grid.RowSpan="2">
-                    <RadioButton x:Uid="lbl_off" x:Name="rbSpindleOff" Content="Off" IsChecked="{Binding Path=SpindleState[(gcode:SpindleState)Off], Mode=TwoWay}" HorizontalAlignment="Left" Height="22" Click="rbSpindle_Click"/>
-                    <RadioButton x:Uid="lbl_cw" x:Name="rbSpindleCW" Content="CW" IsChecked="{Binding Path=SpindleState[(gcode:SpindleState)CW], Mode=TwoWay}" HorizontalAlignment="Left" Height="22" Click="rbSpindle_Click"/>
-                    <RadioButton x:Uid="lbl_ccw" x:Name="rbSpindleCCW" Content="CCW" IsChecked="{Binding Path=SpindleState[(gcode:SpindleState)CCW], Mode=TwoWay}" HorizontalAlignment="Left" Click="rbSpindle_Click"/>
+                    <RadioButton x:Uid="lbl_off" x:Name="rbSpindleOff" Content="정지" IsChecked="{Binding Path=SpindleState[(gcode:SpindleState)Off], Mode=TwoWay}" HorizontalAlignment="Left" Height="22" Click="rbSpindle_Click"/>
+                    <RadioButton x:Uid="lbl_cw" x:Name="rbSpindleCW" Content="정방향" IsChecked="{Binding Path=SpindleState[(gcode:SpindleState)CW], Mode=TwoWay}" HorizontalAlignment="Left" Height="22" Click="rbSpindle_Click"/>
+                    <RadioButton x:Uid="lbl_ccw" x:Name="rbSpindleCCW" Content="역방향" IsChecked="{Binding Path=SpindleState[(gcode:SpindleState)CCW], Mode=TwoWay}" HorizontalAlignment="Left" Click="rbSpindle_Click"/>
                 </StackPanel>
                 <local:OverrideControl x:Name="overrideControl" Value="{Binding Path=RPMOverride, Mode=OneWay}" OverrideDisabled="{Binding Path=RPMOverrideDisabled, Mode=OneWay}" CommandGenerated="override_CommandGenerated" Margin="0,0,0,2" Grid.Row="1" Grid.ColumnSpan="2" VerticalAlignment="Bottom" HorizontalAlignment="Right" EncoderMode="SpindleRPM">
                 </local:OverrideControl>

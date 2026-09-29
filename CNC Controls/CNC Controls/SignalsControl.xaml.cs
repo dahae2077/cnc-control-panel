@@ -46,6 +46,8 @@ namespace CNC.Controls
         public SignalsControl()
         {
             InitializeComponent();
+
+            grpSignals.Header = "신호";
         }
     }
 }

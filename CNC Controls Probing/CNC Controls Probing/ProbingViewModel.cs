@@ -158,7 +158,7 @@ namespace CNC.Controls.Probing
             {
                 new ProbeVerify(this).ShowDialog();
                 if (!ProbeVerified)
-                    ProbeVerified = MessageBox.Show(LibStrings.FindResource("NoVerifyContinue"), "ioSender", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+                    ProbeVerified = CNC.Core.MessageBoxBridge.Show(LibStrings.FindResource("NoVerifyContinue"), "ioSender", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
 
                 if (ProbeVerified)
                     Grbl.Message = LibStrings.FindResource("VerifyStart");

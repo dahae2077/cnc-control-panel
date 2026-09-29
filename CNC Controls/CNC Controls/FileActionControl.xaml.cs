@@ -57,6 +57,11 @@ namespace CNC.Controls
         public FileActionControl()
         {
             InitializeComponent();
+
+            btnOpen.ToolTip = "파일 열기";
+            btnReload.ToolTip = "파일 다시 읽기";
+            btnEdit.ToolTip = "파일 편집";
+            btnClose.ToolTip = "파일 닫기";
         }
 
         void btnOpen_Click(object sender, RoutedEventArgs e)

@@ -134,11 +134,11 @@ namespace CNC.Controls
             string labels = string.Empty;
 
             if (GrblInfo.NumAxes == 2)
-                labels = string.Format("{0} axis,N/A,{1} axis", GrblInfo.AxisIndexToLetter(0), GrblInfo.AxisIndexToLetter(2));
+                labels = string.Format("{0} 축,해당 없음,{1} 축", GrblInfo.AxisIndexToLetter(0), GrblInfo.AxisIndexToLetter(2));
 
             else for (int i = 0; i < GrblInfo.NumAxes; i++)
             {
-                labels += (labels == string.Empty ? "" : ",") + GrblInfo.AxisIndexToLetter(i) + " axis";
+                labels += (labels == string.Empty ? "" : ",") + GrblInfo.AxisIndexToLetter(i) + " 축";
             }
 
             return labels;

@@ -51,20 +51,20 @@
             <Button x:Uid="btn_actionMenu" x:Name="btnActionMenu" ToolTip="Click for actions menu." Content="Resources\menu_22x22.png" Style="{StaticResource MenuButtonStyle}" Margin="10,0,0,0" Click="btnActionMenu_Click">
                 <Button.ContextMenu>
                     <ContextMenu x:Name="cm">
-                        <MenuItem x:Uid="mnu_add" x:Name="mnuAdd" Header="Add" IsEnabled="{Binding Path=CanAdd}" Command="{Binding AddCommand}"/>
-                        <MenuItem x:Uid="mnu_update" x:Name="mnuUpdate" Header="Update" IsEnabled="{Binding Path=CanEdit}" Command="{Binding AddCommand}"/>
-                        <MenuItem x:Uid="mnu_delete" x:Name="mnuDelete" Header="Delete" IsEnabled="{Binding Path=CanDelete}" Command="{Binding DeleteCommand}"/>
+                        <MenuItem x:Uid="mnu_add" x:Name="mnuAdd" Header="추가" IsEnabled="{Binding Path=CanAdd}" Command="{Binding AddCommand}"/>
+                        <MenuItem x:Uid="mnu_update" x:Name="mnuUpdate" Header="업데이트" IsEnabled="{Binding Path=CanEdit}" Command="{Binding AddCommand}"/>
+                        <MenuItem x:Uid="mnu_delete" x:Name="mnuDelete" Header="삭제" IsEnabled="{Binding Path=CanDelete}" Command="{Binding DeleteCommand}"/>
                     </ContextMenu>
                 </Button.ContextMenu>
             </Button>
         </StackPanel>
         <StackPanel Grid.Row="1" Grid.Column="0" Margin="5,0,2,0">
             <Label x:Uid="lbl_prejobmacro" Content="Pre job:" HorizontalAlignment="Left"/>
-            <TextBox x:Uid="txt_preprobecommands" Text="{Binding PreMacroText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Path=CanEdit}" ToolTip="Commands to run before probing starts." Height="125" TextWrapping="Wrap" AcceptsReturn="True" />
+            <TextBox x:Uid="txt_preprobecommands" Text="{Binding PreMacroText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Path=CanEdit}" ToolTip="프로빙 시작 전 실행할 명령어." Height="125" TextWrapping="Wrap" AcceptsReturn="True" />
         </StackPanel>
         <StackPanel Grid.Row="1" Grid.Column="1" Margin="2,0,5,0">
             <Label x:Uid="lbl_postjobmacro" Content="Post job:" HorizontalAlignment="Left"/>
-            <TextBox x:Uid="txt_postprobecommands" Text="{Binding PostMacroText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Path=CanEdit}" ToolTip="Commands to after before probing completes." TextWrapping="Wrap" AcceptsReturn="True" Height="125"/>
+            <TextBox x:Uid="txt_postprobecommands" Text="{Binding PostMacroText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Path=CanEdit}" ToolTip="프로빙 완료 후 실행할 명령어." TextWrapping="Wrap" AcceptsReturn="True" Height="125"/>
         </StackPanel>
         <StackPanel Margin="5,0,0,5" Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Bottom" Orientation="Horizontal">
             <Button x:Uid="btn_close" Content="Close" Width="100" Margin="0,0,10,0" Click="Button_Click"/>

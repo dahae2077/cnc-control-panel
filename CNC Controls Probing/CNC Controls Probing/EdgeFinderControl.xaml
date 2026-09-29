@@ -72,10 +72,10 @@
             </StackPanel.Resources>
             <StackPanel Orientation="Horizontal">
                 <local:CsSelectControl/>
-                <GroupBox x:Uid="grp_workpiece" Header="Workpiece">
+                <GroupBox x:Uid="grp_workpiece" x:Name="grpWorkpiece" Header="Workpiece">
                     <StackPanel Orientation="Vertical" Margin="0,5,0,5">
                         <Controls:NumericField x:Uid="lbl_height" Label="Height:" ColonAt="75" Value="{Binding Path=WorkpieceHeight, Mode=TwoWay}" IsEnabled="{Binding Path=ProbeZ}" Margin="0,2,0,0" />
-                        <Controls:NumericField x:Uid="lbl_edgeoffsetxy" ColonAt="75" Label="Edge offset:" ToolTip="Set to 0 to use 0.5 x probe/tool diameter" Value="{Binding Path=WorkpieceXYEdgeOffset, Mode=TwoWay}" Margin="0,2,0,0">
+                        <Controls:NumericField x:Uid="lbl_edgeoffsetxy" ColonAt="75" Label="Edge offset:" ToolTip="0으로 설정 시 프로브/공구 직경의 0.5배 사용" Value="{Binding Path=WorkpieceXYEdgeOffset, Mode=TwoWay}" Margin="0,2,0,0">
                             <Controls:NumericField.IsEnabled>
                                 <MultiBinding Converter="{StaticResource LogicalAndConverter}">
                                     <Binding Path="ProbeZ"/>
@@ -91,7 +91,7 @@
                 <CheckBox x:Uid="lbl_preview" Content="Preview" Margin="15,0,0,0" IsChecked="{Binding Path=PreviewEnable}"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal">
-            <Grid x:Uid="grd_action" ToolTip="Click edge, corner or center to select probing action." Width="180" Height="180" Margin="5,10,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <Grid x:Uid="grd_action" ToolTip="모서리, 코너 또는 중심을 클릭하여 프로빙 동작 선택." Width="180" Height="180" Margin="5,10,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="60" />
                     <RowDefinition Height="60" />
@@ -184,7 +184,7 @@
                     </Rectangle.Visibility>
                 </Rectangle>
             </Grid>
-                <GroupBox Header="Preview" Margin="30,0,0,0" Visibility="{Binding Path=PreviewEnable, Converter={StaticResource ToVisibleConverter}}" VerticalAlignment="Top">
+                <GroupBox x:Name="grpPreview" Header="Preview" Margin="30,0,0,0" Visibility="{Binding Path=PreviewEnable, Converter={StaticResource ToVisibleConverter}}" VerticalAlignment="Top">
                     <TextBox IsReadOnly="True" Text="{Binding Path=PreviewText, Mode=OneWay}" TextWrapping="NoWrap" Margin="0,5,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Width="245" Height="180"
                          FontSize="10" FontFamily="Verdana"
                          ScrollViewer.VerticalScrollBarVisibility="Auto"

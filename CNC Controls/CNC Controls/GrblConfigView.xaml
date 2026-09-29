@@ -8,16 +8,16 @@
              d:DesignHeight="515" d:DesignWidth="900"
              Loaded="UserControl_Loaded">
     <TabControl x:Name="tabConfig" Background="Transparent" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Width="Auto" Height="Auto" SelectionChanged="tab_SelectionChanged">
-        <TabItem x:Uid="tab_basicConfig" x:Name="tabBasicConfig" Header="Basic settings">
+        <TabItem x:Uid="tab_basicConfig" x:Name="tabBasicConfig" Header="기본 설정">
             <local:GrblConfigControl x:Name="basicConfig"/>
         </TabItem>
-        <TabItem x:Uid="tab_trinamic" x:Name="tabTrinamic" Header="Trinamic tuner">
+        <TabItem x:Uid="tab_trinamic" x:Name="tabTrinamic" Header="트라이내믹 튜너">
             <local:TrinamicView x:Name="toolTrinamic"/>
         </TabItem>
-        <TabItem x:Uid="tab_pidTuner" x:Name="tabPIDTuner" Header="PID Tuner">
+        <TabItem x:Uid="tab_pidTuner" x:Name="tabPIDTuner" Header="PID 튜너">
             <local:PIDLogView x:Name="toolPIDTuner"/>
         </TabItem>
-        <TabItem x:Uid="tab_stepperCalibration" x:Name="tabStepperCalibration" Header="Stepper calibration">
+        <TabItem x:Uid="tab_stepperCalibration" x:Name="tabStepperCalibration" Header="스테퍼 보정">
             <local:StepperCalibrationWizard x:Name="calibWizard"/>
         </TabItem>
     </TabControl>

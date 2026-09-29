@@ -8,13 +8,14 @@
              mc:Ignorable="d" 
              d:DesignHeight="36" d:DesignWidth="400">
     <UserControl.Resources>
-        <system:String x:Uid="str_toolchanges" x:Key="JobToolChanges">Job has {0} tool change(s) using M6, only a few Grbl ports supports that.</system:String>
-        <system:String x:Uid="str_toolchangeTLO" x:Key="JobToolReference">Job has {0} tool change(s), tool length reference should be established before start.</system:String>
-        <system:String x:Uid="str_g28g30" x:Key="JobG28G30">Job has G28/G30 moves and machine is not homed.</system:String>
-        <system:String x:Uid="str_stop" x:Key="JobStop">Stop</system:String>
-        <system:String x:Uid="str_pause" x:Key="JobPause">Pause</system:String>
-        <system:String x:Uid="str_checking" x:Key="Checking">Checking...</system:String>
-        <system:String x:Uid="str_transferComplete" x:Key="TransferComplete">Transfer complete</system:String>
+        <system:String x:Uid="str_toolchanges" x:Key="JobToolChanges">작업에 {0}개의 공구 교환(M6)이 있습니다...</system:String>
+        <system:String x:Uid="str_toolchangeTLO" x:Key="JobToolReference">작업에 {0}개의 공구 교환이 있습니다...</system:String>
+        <system:String x:Uid="str_g28g30" x:Key="JobG28G30">G28/G30 이동이 있고 머신이 원점복귀되지 않았습니다.</system:String>
+        <system:String x:Uid="str_stop" x:Key="JobStop">정지</system:String>
+        <system:String x:Uid="str_pause" x:Key="JobPause">일시정지</system:String>
+        <system:String x:Uid="str_checking" x:Key="Checking">검사 중...</system:String>
+        <system:String x:Uid="str_transferComplete" x:Key="TransferComplete">전송 완료</system:String>
+        <system:String x:Uid="str_runMacro" x:Key="RunMacro">{0} 매크로를 실행할까요?</system:String>
         <Style x:Key="JobButtonStyle" TargetType="Button">
             <Setter Property="MinWidth" Value="95" />
             <Setter Property="MaxWidth" Value="120" />
@@ -24,9 +25,9 @@
         </Style>
     </UserControl.Resources>
     <StackPanel Orientation="Horizontal">
-        <Button x:Uid="btn_cycleStart" x:Name="btnStart" Content="Cycle Start" ToolTip="Alt+R" Style="{StaticResource JobButtonStyle}" IsEnabled="{Binding Path=IsCycleStartEnabled, RelativeSource={RelativeSource AncestorType=UserControl}}" Click="btnStart_Click"/>
-        <Button x:Uid="btn_feedHold" x:Name="btnHold" Content="Feed Hold" ToolTip="Space" Style="{StaticResource JobButtonStyle}" IsEnabled="{Binding Path=IsFeedHoldEnabled, RelativeSource={RelativeSource AncestorType=UserControl}}" Margin="5,0,0,0" Click="btnHold_Click"/>
-        <Button x:Uid="btn_stop" x:Name="btnStop" Content="Stop" ToolTip="Alt+S" Style="{StaticResource JobButtonStyle}" IsEnabled="{Binding Path=IsStopEnabled, RelativeSource={RelativeSource AncestorType=UserControl}}" Margin="5,0,0,0" Click="btnStop_Click"/>
-        <Button x:Uid="btn_rewind" x:Name="btnRewind" Content="Rewind" Style="{StaticResource JobButtonStyle}" IsEnabled="{Binding Path=IsRewindEnabled, RelativeSource={RelativeSource AncestorType=UserControl}}" Margin="5,0,0,0" Click="btnRewind_Click"/>
+        <Button x:Uid="btn_cycleStart" x:Name="btnStart" Content="사이클 시작" ToolTip="Alt+R" Style="{StaticResource JobButtonStyle}" IsEnabled="{Binding Path=IsCycleStartEnabled, RelativeSource={RelativeSource AncestorType=UserControl}}" Click="btnStart_Click"/>
+        <Button x:Uid="btn_feedHold" x:Name="btnHold" Content="이송 정지" ToolTip="Space" Style="{StaticResource JobButtonStyle}" IsEnabled="{Binding Path=IsFeedHoldEnabled, RelativeSource={RelativeSource AncestorType=UserControl}}" Margin="5,0,0,0" Click="btnHold_Click"/>
+        <Button x:Uid="btn_stop" x:Name="btnStop" Content="정지" ToolTip="Alt+S" Style="{StaticResource JobButtonStyle}" IsEnabled="{Binding Path=IsStopEnabled, RelativeSource={RelativeSource AncestorType=UserControl}}" Margin="5,0,0,0" Click="btnStop_Click"/>
+        <Button x:Uid="btn_rewind" x:Name="btnRewind" Content="되감기" Style="{StaticResource JobButtonStyle}" IsEnabled="{Binding Path=IsRewindEnabled, RelativeSource={RelativeSource AncestorType=UserControl}}" Margin="5,0,0,0" Click="btnRewind_Click"/>
     </StackPanel>
 </UserControl>

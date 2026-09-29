@@ -8,7 +8,7 @@
              mc:Ignorable="d" 
              d:DesignHeight="550" d:DesignWidth="875">
     <UserControl.Resources>
-        <system:String x:Uid="msg_restart" x:Key="RestartMessage">A restart is required after changing settings!</system:String>
+        <system:String x:Uid="msg_restart" x:Key="RestartMessage">설정 변경 후 재시작이 필요합니다!</system:String>
         <Style x:Key="ConfigButtonStyle" TargetType="Button">
             <Setter Property="MinWidth" Value="90" />
             <Setter Property="MaxWidth" Value="150" />
@@ -19,8 +19,8 @@
     </UserControl.Resources>
     <DockPanel>
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
-            <Button x:Uid="btn_saveSettings" x:Name="btnSave" Content="Save settings" Margin="5" Padding="5,0" Click="btnSave_Click" Style="{StaticResource ConfigButtonStyle}"/>
-            <Button x:Uid="btn_saveKeyMap" x:Name="btnSaveKeyMap" Content="Save keymappings" Width="120" Margin="5" Padding="5,0" Click="btnSaveKeyMap_Click" Style="{StaticResource ConfigButtonStyle}"/>
+            <Button x:Uid="btn_saveSettings" x:Name="btnSave" Content="설정 저장" Margin="5" Padding="5,0" Click="btnSave_Click" Style="{StaticResource ConfigButtonStyle}"/>
+            <Button x:Uid="btn_saveKeyMap" x:Name="btnSaveKeyMap" Content="키 매핑 저장" Width="120" Margin="5" Padding="5,0" Click="btnSaveKeyMap_Click" Style="{StaticResource ConfigButtonStyle}"/>
         </StackPanel>
         <ItemsControl x:Name="xx" DockPanel.Dock="Top">
             <ItemsControl.ItemsPanel>

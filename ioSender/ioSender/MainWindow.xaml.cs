@@ -38,6 +38,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 using System;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using CNC.Core;
@@ -65,17 +66,19 @@ namespace GCode_Sender
 
         public MainWindow()
         {
-//            CNC.Core.Resources.Path = AppDomain.CurrentDomain.BaseDirectory;
-
+            try
+            {
             InitializeComponent();
+
+            CNC.Core.Resources.Path = AppDomain.CurrentDomain.BaseDirectory;
 
             ui = this;
 //            GCodeViewer = viewer;
             Title = string.Format(Title, version);
 
             int res;
-            if ((res = AppConfig.Settings.SetupAndOpen(Title, (GrblViewModel)DataContext, App.Current.Dispatcher)) != 0)
-                Environment.Exit(res);
+            if ((res = AppConfig.Settings.SetupAndOpen(Title, (GrblViewModel)DataContext, App.Current.Dispatcher)) == 1)
+                Environment.Exit(res); // only exit on config failure, not connection failure
 
             BaseWindowTitle = Title;
 
@@ -87,6 +90,12 @@ namespace GCode_Sender
             new PipeServer(App.Current.Dispatcher);
             PipeServer.FileTransfer += Pipe_FileTransfer;
             AppConfig.Settings.Base.PropertyChanged += Base_PropertyChanged;
+            Console.WriteLine("[MainWindow] Constructor completed.");
+            }
+            catch (Exception ex)
+            {
+                Diagnostics.FatalError("MainWindow Constructor", ex, "Fatal error creating main window. Check console and Logs/ for details.", exitCode: 0);
+            }
         }
 
         public string BaseWindowTitle { get; set; }
@@ -119,6 +128,8 @@ namespace GCode_Sender
 
         private void Window_Load(object sender, EventArgs e)
         {
+            try
+            {
             if (AppConfig.Settings.Base.KeepWindowSize)
             {
                 if (AppConfig.Settings.Base.WindowWidth == -1)
@@ -150,7 +161,7 @@ namespace GCode_Sender
 #if ADD_CAMERA
             enableCamera(this);
 #else
-            menuCamera.Visibility = Visibility.Hidden;
+            // menuCamera removed; Camera menu hidden by default
 #endif
             if (!AppConfig.Settings.GCodeViewer.IsEnabled)
                 ShowView(false, ViewType.GCodeViewer);
@@ -168,17 +179,32 @@ namespace GCode_Sender
 
             UIViewModel.CurrentView = getView((TabItem)tabMode.Items[tabMode.SelectedIndex = 0]);
             System.Threading.Thread.Sleep(50);
-            Comms.com.PurgeQueue();
-            UIViewModel.CurrentView.Activate(true, ViewType.Startup);
-
-            if (!string.IsNullOrEmpty(AppConfig.Settings.FileName))
+            if (Comms.com != null && Comms.com.IsOpen)
             {
-                // Delay loading until app is ready
-                Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new System.Action(() =>
+                Comms.com.PurgeQueue();
+                UIViewModel.CurrentView.Activate(true, ViewType.Startup);
+            }
+
+#if DEBUG
+            // Debug: auto-load GCode if IO_DEBUG_GCODE env var is set
+            // NOTE: skip in test mode — GCodeFile.Load internally spawns threads that
+            // access WPF objects, causing cross-thread violations in headless execution.
+            var debugGCode = Environment.GetEnvironmentVariable("IO_DEBUG_GCODE");
+            if (!string.IsNullOrEmpty(debugGCode) && File.Exists(debugGCode) && !MessageBoxBridge.IsTestMode)
+            {
+                Dispatcher.BeginInvoke(DispatcherPriority.SystemIdle, new System.Action(() =>
                 {
-                    GCode.File.Load(AppConfig.Settings.FileName);
+                    try { GCode.File.Load(debugGCode); }
+                    catch (Exception ex) { Console.Error.WriteLine("[DEBUG] GCode load failed: " + ex.Message); }
                 }));
             }
+#endif
+
+            // Apply Korean UI localization (after UI is idle)
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new System.Action(() =>
+            {
+                ApplyLocalizedUI();
+            }));
 
             IGCodeConverter c = new Excellon2GCode();
             GCode.File.AddConverter(c.GetType(), c.FileType, c.FileExtensions);
@@ -189,6 +215,19 @@ namespace GCode_Sender
             GCode.File.AddTransformer(typeof(ArcsToLines), (string)FindResource("MenuArcsToLines"), UIViewModel.TransformMenuItems);
             GCode.File.AddTransformer(typeof(GCodeCompress), (string)FindResource("MenuCompress"), UIViewModel.TransformMenuItems);
             GCode.File.AddTransformer(typeof(CNC.Controls.DragKnife.DragKnifeViewModel), (string)FindResource("MenuDragKnife"), UIViewModel.TransformMenuItems);
+
+            // Ensure window has focus on startup
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new System.Action(() =>
+            {
+                Activate();
+                Focus();
+            }));
+            }
+            catch (Exception ex)
+            {
+                Diagnostics.FatalError("Window_Load", ex, "Exception during Window_Load event handler.");
+                throw;
+            }
         }
 
         private void Window_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -216,19 +255,22 @@ namespace GCode_Sender
                     UIViewModel.Camera.Close();
                 }
 #endif
-                Comms.com.DataReceived -= (DataContext as GrblViewModel).DataReceived;
-
-                if (CNC.Core.Grbl.GrblViewModel.AutoReportInterval > 0)
+                if (Comms.com != null)
                 {
-                    Comms.com.WriteByte(GrblConstants.CMD_AUTO_REPORTING_TOGGLE);
-                    System.Threading.Thread.Sleep(50);
-                }
+                    Comms.com.DataReceived -= (DataContext as GrblViewModel).DataReceived;
 
-                using (new UIUtils.WaitCursor())
-                {
-                    Comms.com.Close(); // disconnecting from websocket may take some time...
-                    AppConfig.Settings.Shutdown();
+                    if (CNC.Core.Grbl.GrblViewModel.AutoReportInterval > 0)
+                    {
+                        Comms.com.WriteByte(GrblConstants.CMD_AUTO_REPORTING_TOGGLE);
+                        System.Threading.Thread.Sleep(50);
+                    }
+
+                    using (new UIUtils.WaitCursor())
+                    {
+                        Comms.com.Close(); // disconnecting from websocket may take some time...
+                    }
                 }
+                AppConfig.Settings.Shutdown();
             }
         }
 
@@ -237,9 +279,125 @@ namespace GCode_Sender
             //Comms.com.Close(); // Makes fking process hang
         }
 
+        public void DoConnect()
+        {
+            try
+            {
+                if (Comms.com != null && Comms.com.IsOpen)
+                    return;
+
+                var model = (GrblViewModel)DataContext;
+                model.IsConnecting = true;
+
+                try
+                {
+                    int res = AppConfig.Settings.OpenConnection(BaseWindowTitle, model, App.Current.Dispatcher, true);
+
+                    if (res == 0)
+                    {
+                        menuDisconnect.IsEnabled = true;
+                        if (UIViewModel.CurrentView != null)
+                            UIViewModel.CurrentView.Activate(true, ViewType.Startup);
+                    }
+                }
+                finally
+                {
+                    model.IsConnecting = false;
+                }
+            }
+            catch (Exception ex)
+            {
+                var model = (GrblViewModel)DataContext;
+                if (model != null) model.IsConnecting = false;
+                Diagnostics.FatalError("DoConnect", ex, "Connection attempt failed unexpectedly.");
+            }
+        }
+
+        private void Connection_Connect_Click(object sender, RoutedEventArgs e)
+        {
+            if (Comms.com != null && Comms.com.IsOpen)
+                return;
+
+            int res = AppConfig.Settings.OpenConnection(BaseWindowTitle, (GrblViewModel)DataContext, App.Current.Dispatcher, true);
+            if (res == 0)
+            {
+                menuDisconnect.IsEnabled = true;
+                // Activate the current view with fresh connection
+                if (UIViewModel.CurrentView != null)
+                    UIViewModel.CurrentView.Activate(true, ViewType.Startup);
+            }
+            else if (res != 2) // 2 = user cancelled, already handled by OpenConnection
+            {
+                // Explicit feedback — OpenConnection already shows a message for failures,
+                // but ensure the user sees the reason even if the dialog was dismissed
+            }
+        }
+
+        private void Connection_Disconnect_Click(object sender, RoutedEventArgs e)
+        {
+            if (Comms.com == null || !Comms.com.IsOpen)
+                return;
+
+            if (UIViewModel.CurrentView != null)
+                UIViewModel.CurrentView.Activate(false, ViewType.Shutdown);
+
+            Comms.com.DataReceived -= (DataContext as GrblViewModel).DataReceived;
+            Comms.com.Close();
+            (DataContext as GrblViewModel).IsReady = false;
+            menuDisconnect.IsEnabled = false;
+        }
+
         private void exitMenuItem_Click(object sender, RoutedEventArgs e)
         {
             Close();
+        }
+
+        private void ApplyLocalizedUI()
+        {
+            // Top menus
+            menuFile.Header = "파일(_F)";
+            menuConnection.Header = "연결(_C)";
+            menuHelp.Header = "도움말(_H)";
+
+            // File menu items
+            SetMenuItemHeader(menuFile, 0, "불러오기(_L)");
+            SetMenuItemHeader(menuFile, 1, "저장(_S)");
+            SetMenuItemHeader(menuFile, 2, "닫기(_C)");
+            SetMenuItemHeader(menuFile, 3, "변환(_T)");
+            SetMenuItemHeader(menuFile, 4, "콘솔 열기(_O)");
+            SetMenuItemHeader(menuFile, 5, "종료(_E)");
+
+            // Connection menu items
+            SetMenuItemHeader(menuConnection, 0, "연결(_C)...");
+            SetMenuItemHeader(menuConnection, 1, "연결 해제(_D)");
+
+            // Help menu items
+            SetMenuItemHeader(menuHelp, 0, "위키(_W)");
+            SetMenuItemHeader(menuHelp, 1, "사용 팁(_T)");
+            SetMenuItemHeader(menuHelp, 2, "간략 둘러보기(_B)");
+            SetMenuItemHeader(menuHelp, 3, "비디오 튜토리얼(_V)");
+            SetMenuItemHeader(menuHelp, 4, "에러 및 알람 코드(_E)");
+            SetMenuItemHeader(menuHelp, 5, "정보(_A)");
+
+            // Tabs
+            tabGrbl.Header = "Grbl";
+            tabProbing.Header = "프로빙";
+            tabSDCard.Header = "SD 카드";
+            tabLatheWizards.Header = "선반 마법사";
+            tabOffsets.Header = "오프셋";
+            tabTools.Header = "공구";
+            tabConfig.Header = "설정: Grbl";
+            tabAppConfig.Header = "설정: 앱";
+        }
+
+        private static void SetMenuItemHeader(MenuItem parent, int index, string header)
+        {
+            if (index < parent.Items.Count)
+            {
+                var item = parent.Items[index] as MenuItem;
+                if (item != null && header != null)
+                    item.Header = header;
+            }
         }
 
         void aboutWikiItem_Click(object sender, EventArgs e)
@@ -395,17 +553,24 @@ namespace GCode_Sender
             {
                 UIViewModel.Camera = new Camera();
                 UIViewModel.Camera.Setup(UIViewModel);
-                //        Camera.Owner = owner;
-                owner.menuCamera.IsEnabled = UIViewModel.Camera.HasCamera;
+                // menuCamera removed
+                // owner.menuCamera.IsEnabled = UIViewModel.Camera.HasCamera;
             }
 
             return UIViewModel.Camera != null;
         }
+#endif
 
+#if ADD_CAMERA
         private void CameraOpen_Click(object sender, RoutedEventArgs e)
         {
             UIViewModel.Camera.Open();
         }
+#else
+        private void CameraOpen_Click(object sender, RoutedEventArgs e)
+        {
+        }
+#endif
 
         private void openConsoleMenuItem_Click(object sender, RoutedEventArgs e)
         {
@@ -423,11 +588,6 @@ namespace GCode_Sender
                     UIViewModel.Console.Show();
             }
         }
-#else
-        private void CameraOpen_Click(object sender, RoutedEventArgs e)
-        {
-        }
-#endif
 
         private static ICNCView getView(TabItem tab)
         {

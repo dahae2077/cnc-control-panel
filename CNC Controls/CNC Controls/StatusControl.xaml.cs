@@ -37,6 +37,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 */
 
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -48,6 +49,8 @@ namespace CNC.Controls
     public partial class StatusControl : UserControl
     {
         private Brush HomeButtonColor;
+        public System.Action ConnectAction { get; set; }
+
         private enum StatusButton
         {
             Home,
@@ -66,6 +69,13 @@ namespace CNC.Controls
             btnReset.Tag = StatusButton.Reset;
             btnUnlock.Tag = StatusButton.Unlock;
             chkCheckMode.Tag = StatusButton.Check;
+
+            lblState.Content = "상태:";
+            lblCheck.Content = "검사";
+            btnHome.Content = "원점";
+            btnUnlock.Content = "잠금 해제";
+            btnReset.Content = "리셋";
+            btnConnect.Content = "연결";
         }
 
         void btn_Click(object sender, RoutedEventArgs e)
@@ -75,7 +85,7 @@ namespace CNC.Controls
                 case StatusButton.Reset:
                     var model = (DataContext as GrblViewModel);
                     if (model.GrblState.State == GrblStates.Alarm && model.GrblState.Substate == 10 && model.Signals.Value.HasFlag(Signals.EStop))
-                        MessageBox.Show((string)FindResource("ClearEStop"), "ioSender", MessageBoxButton.OK, MessageBoxImage.Exclamation);
+                        CNC.Core.MessageBoxBridge.Show((string)FindResource("ClearEStop"), "ioSender", MessageBoxButton.OK, MessageBoxImage.Exclamation);
                     else
                         Grbl.Reset();
                     break;
@@ -96,6 +106,21 @@ namespace CNC.Controls
                     else if (state == GrblStates.Idle && (sender as CheckBox).IsChecked == true)
                         (DataContext as GrblViewModel).ExecuteCommand(GrblConstants.CMD_CHECK);
                     break;
+            }
+        }
+
+        void Connect_Click(object sender, RoutedEventArgs e)
+        {
+            if (ConnectAction != null)
+            {
+                try
+                {
+                    ConnectAction.Invoke();
+                }
+                catch (Exception ex)
+                {
+                    CNC.Core.Diagnostics.FatalError("Connect", ex, "Connection attempt failed.");
+                }
             }
         }
     }

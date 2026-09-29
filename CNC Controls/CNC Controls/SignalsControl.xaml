@@ -121,7 +121,7 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </UserControl.Resources>
-    <GroupBox x:Uid="grp_signals" x:Name="grpSignals" Header="Signals" HorizontalAlignment="Left" VerticalAlignment="Top" Height="60" Width="216">
+    <GroupBox x:Uid="grp_signals" x:Name="grpSignals" Header="신호" HorizontalAlignment="Left" VerticalAlignment="Top" Height="60" Width="216">
         <DockPanel HorizontalAlignment="Left" VerticalAlignment="Bottom" Height="36" Width="205">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="3,0,0,0" VerticalAlignment="Center" Width="Auto" DockPanel.Dock="Left">
                 <local:SignalControl Label="X" IsSet="{Binding Path=Signals[(core:Signals)LimitX], Mode=OneWay}"/>
@@ -135,16 +135,16 @@
                 <local:SignalControl Label="W" IsSet="{Binding Path=Signals[(core:Signals)LimitW], Mode=OneWay}" Style="{StaticResource WAxisVisibleStyle}"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,3,0" VerticalAlignment="Center" DockPanel.Dock="Right">
-                <local:SignalControl x:Uid="lbl_signalMotorWarning" Label="W" ToolTip="Motor warning" IsSet="{Binding Path=Signals[(core:Signals)MotorWarning], Mode=OneWay}" Style="{StaticResource MotorWarningVisibleStyle}"/>
-                <local:SignalControl x:Uid="lbl_signalMotorFault" Label="F" ToolTip="Motor fault" IsSet="{Binding Path=Signals[(core:Signals)MotorFault], Mode=OneWay}" Style="{StaticResource MotorFaultVisibleStyle}"/>
-                <local:SignalControl x:Uid="lbl_signalBlockDelete" Label="B" ToolTip="Block delete" IsSet="{Binding Path=Signals[(core:Signals)BlockDelete], Mode=OneWay}" Style="{StaticResource BlockDeleteVisibleStyle}"/>
-                <local:SignalControl x:Uid="lbl_signalOptionalStop" Label="O" ToolTip="Optional stop" IsSet="{Binding Path=Signals[(core:Signals)OptionalStop], Mode=OneWay}" Style="{StaticResource OptionalStopVisibleStyle}"/>
-                <local:SignalControl x:Uid="lbl_signalFeedHold" Label="H" ToolTip="Feed hold" IsSet="{Binding Path=Signals[(core:Signals)Hold], Mode=OneWay}"/>
-                <local:SignalControl x:Uid="lbl_signalCycleStart" Label="S" ToolTip="Cycle start" IsSet="{Binding Path=Signals[(core:Signals)CycleStart], Mode=OneWay}"/>
-                <local:SignalControl x:Uid="lbl_signalReset" Label="R" ToolTip="Reset" IsSet="{Binding Path=Signals[(core:Signals)Reset], Mode=OneWay}" Style="{StaticResource ResetVisibleStyle}"/>
+                <local:SignalControl x:Uid="lbl_signalMotorWarning" Label="W" ToolTip="모터 경고" IsSet="{Binding Path=Signals[(core:Signals)MotorWarning], Mode=OneWay}" Style="{StaticResource MotorWarningVisibleStyle}"/>
+                <local:SignalControl x:Uid="lbl_signalMotorFault" Label="F" ToolTip="모터 고장" IsSet="{Binding Path=Signals[(core:Signals)MotorFault], Mode=OneWay}" Style="{StaticResource MotorFaultVisibleStyle}"/>
+                <local:SignalControl x:Uid="lbl_signalBlockDelete" Label="B" ToolTip="블록 삭제" IsSet="{Binding Path=Signals[(core:Signals)BlockDelete], Mode=OneWay}" Style="{StaticResource BlockDeleteVisibleStyle}"/>
+                <local:SignalControl x:Uid="lbl_signalOptionalStop" Label="O" ToolTip="선택 정지" IsSet="{Binding Path=Signals[(core:Signals)OptionalStop], Mode=OneWay}" Style="{StaticResource OptionalStopVisibleStyle}"/>
+                <local:SignalControl x:Uid="lbl_signalFeedHold" Label="H" ToolTip="이송 정지" IsSet="{Binding Path=Signals[(core:Signals)Hold], Mode=OneWay}"/>
+                <local:SignalControl x:Uid="lbl_signalCycleStart" Label="S" ToolTip="사이클 시작" IsSet="{Binding Path=Signals[(core:Signals)CycleStart], Mode=OneWay}"/>
+                <local:SignalControl x:Uid="lbl_signalReset" Label="R" ToolTip="리셋" IsSet="{Binding Path=Signals[(core:Signals)Reset], Mode=OneWay}" Style="{StaticResource ResetVisibleStyle}"/>
                 <local:SignalControl x:Uid="lbl_signalEStop" Label="E" ToolTip="E-Stop" IsSet="{Binding Path=Signals[(core:Signals)EStop], Mode=OneWay}" Style="{StaticResource EStopVisibleStyle}"/>
-                <local:SignalControl x:Uid="lbl_signalSafetyDoor" Label="D" ToolTip="Safety door" IsSet="{Binding Path=Signals[(core:Signals)SafetyDoor], Mode=OneWay}" Style="{StaticResource DoorOpenVisibleStyle}"/>
-                <local:SignalControl x:Uid="lbl_signalProbe" Label="P" ToolTip="Probe" IsSet="{Binding Path=Signals[(core:Signals)Probe], Mode=OneWay}"/>
+                <local:SignalControl x:Uid="lbl_signalSafetyDoor" Label="D" ToolTip="안전 도어" IsSet="{Binding Path=Signals[(core:Signals)SafetyDoor], Mode=OneWay}" Style="{StaticResource DoorOpenVisibleStyle}"/>
+                <local:SignalControl x:Uid="lbl_signalProbe" Label="P" ToolTip="프로브" IsSet="{Binding Path=Signals[(core:Signals)Probe], Mode=OneWay}"/>
             </StackPanel>
         </DockPanel>
     </GroupBox>

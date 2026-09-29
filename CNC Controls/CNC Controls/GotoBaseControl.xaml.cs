@@ -52,6 +52,10 @@ namespace CNC.Controls
         {
             InitializeComponent();
             GrblWorkParameters.CoordinateSystems.CollectionChanged += CoordinateSystems_CollectionChanged;
+
+            btnGotoG28.Content = "위치 1(G28)으로 이동";
+            btnGotoG30.Content = "위치 2(G30)으로 이동";
+            btnGo.Content = "이동";
         }
 
         public string CoordinateSystem { get { return _gcs; } set { _gcs = value; } }

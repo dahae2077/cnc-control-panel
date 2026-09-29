@@ -34,7 +34,7 @@
         </Grid.ColumnDefinitions>
         <StackPanel Orientation="Vertical" Margin="0,5,0,0" Width="360" HorizontalAlignment="Left" Grid.ColumnSpan="2">
             <StackPanel Orientation="Horizontal">
-                <Label x:Uid="lbl_axis" x:Name="lblTool" Content="Axis:" HorizontalContentAlignment="Right" HorizontalAlignment="Right" VerticalAlignment="Center" Height="26" Width="70"/>
+                <Label x:Uid="lbl_axis" x:Name="lblTool" Content="축:" HorizontalContentAlignment="Right" HorizontalAlignment="Right" VerticalAlignment="Center" Height="26" Width="70"/>
                 <ComboBox x:Name="cbxAxis" IsEditable="False" DisplayMemberPath="Letter" SelectedValuePath="Index" ItemsSource="{Binding Path=Axes}" SelectedValue="{Binding Path=Axis, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" HorizontalAlignment="Left" VerticalAlignment="Center" Width="60" Height="22" Margin="0,2">
                     <ComboBox.IsEnabled>
                         <MultiBinding Converter="{StaticResource StateToBooleanConverter}">
@@ -49,10 +49,10 @@
                 </ComboBox>
             </StackPanel>
             <StackPanel Orientation="Horizontal">
-                <local:NumericField x:Uid="fld_distance" Label="Distance:"
+                <local:NumericField x:Uid="fld_distance" Label="거리:"
                     Value="{Binding Distance, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Mode=TwoWay}"
                     Unit="{Binding DistanceUnit, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Mode=OneWay}"/>
-                <Button x:Uid="btn_goneg" Content="Go-" ToolTip="Press to move in the negative direction." Tag="-" Focusable="False" HorizontalAlignment="Right" Margin="3,0" VerticalAlignment="Center" Width="50" Height="22" Click="Button_Click">
+                <Button x:Uid="btn_goneg" Content="이동-" ToolTip="음의 방향으로 이동" Tag="-" Focusable="False" HorizontalAlignment="Right" Margin="3,0" VerticalAlignment="Center" Width="50" Height="22" Click="Button_Click">
                     <Button.IsEnabled>
                         <MultiBinding Converter="{StaticResource StateToBooleanConverter}">
                             <Binding Path="GrblState"/>
@@ -64,7 +64,7 @@
                         </MultiBinding>
                     </Button.IsEnabled>
                 </Button>
-                <Button x:Uid="btn_gopos" Content="Go+" ToolTip="Press to move in the positive direction." Tag="+" Focusable="False" HorizontalAlignment="Right" Margin="3,0" VerticalAlignment="Center" Width="50" Height="22" Click="Button_Click">
+                <Button x:Uid="btn_gopos" Content="이동+" ToolTip="양의 방향으로 이동" Tag="+" Focusable="False" HorizontalAlignment="Right" Margin="3,0" VerticalAlignment="Center" Width="50" Height="22" Click="Button_Click">
                     <Button.IsEnabled>
                         <MultiBinding Converter="{StaticResource StateToBooleanConverter}">
                             <Binding Path="GrblState"/>
@@ -77,17 +77,17 @@
                     </Button.IsEnabled>
                 </Button>
             </StackPanel>
-            <local:NumericField x:Uid="fld_measured" Label="Measured:" Tooltip2="Actual distance."
+            <local:NumericField x:Uid="fld_measured" Label="측정값:" Tooltip2="실제 거리"
                 IsReadOnly="{Binding CanUpdate, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Converter={StaticResource BooleanConverter}, Mode=OneWay}"
                 Value="{Binding ActualDistance, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Mode=TwoWay}"
                 Unit="{Binding DistanceUnit, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Mode=OneWay}"/>
             <StackPanel Orientation="Horizontal">
-                <local:NumericField x:Uid="fld_resolution" Label="Resolution:" IsReadOnly="True" Format="###0.000###"
+                <local:NumericField x:Uid="fld_resolution" Label="해상도:" IsReadOnly="True" Format="###0.000###"
                     Value="{Binding Resolution, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Mode=OneWay}"
                     Unit="{Binding ResolutionUnit, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Mode=OneWay}"/>
-                <Button x:Uid="btn_update" Content="Save" Tag="save" Focusable="False" IsEnabled="{Binding CanUpdate, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" HorizontalAlignment="Right" Margin="3,0" VerticalAlignment="Center" Width="50" Height="22" Click="Button_Click"/>
+                <Button x:Uid="btn_update" Content="저장" Tag="save" Focusable="False" IsEnabled="{Binding CanUpdate, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" HorizontalAlignment="Right" Margin="3,0" VerticalAlignment="Center" Width="50" Height="22" Click="Button_Click"/>
             </StackPanel>
-            <Button x:Uid="btn_stop" Tag="stop" Content="Stop" HorizontalAlignment="Right" Margin="0,5,60,0" Width="75" Click="Button_Click">
+            <Button x:Uid="btn_stop" Tag="stop" Content="정지" HorizontalAlignment="Right" Margin="0,5,60,0" Width="75" Click="Button_Click">
                 <Button.IsEnabled>
                     <MultiBinding Converter="{StaticResource StateToBooleanConverter}">
                         <Binding Path="GrblState"/>

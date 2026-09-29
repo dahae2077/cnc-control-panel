@@ -51,6 +51,9 @@ namespace CNC.Controls
         public AppConfigView()
         {
             InitializeComponent();
+
+            btnSave.Content = "설정 저장";
+            btnSaveKeyMap.Content = "키 매핑 저장";
         }
 
         ObservableCollection<UserControl> ConfigControls { get { return model == null ? null : model.ConfigControls;  } }

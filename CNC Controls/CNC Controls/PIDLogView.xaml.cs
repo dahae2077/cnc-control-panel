@@ -60,6 +60,11 @@ namespace CNC.Controls
             InitializeComponent();
 
             sldError.Value = errorScale;
+
+            btnGetPIDData.Content = "데이터 가져오기";
+            lblTarget.Content = "목표";
+            lblError.Content = "오차";
+            lblActual.Content = "실제";
         }
 
         private void PIDLogView_Loaded(object sender, RoutedEventArgs e)

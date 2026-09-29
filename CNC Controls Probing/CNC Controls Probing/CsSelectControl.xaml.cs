@@ -50,6 +50,8 @@ namespace CNC.Controls.Probing
         public CsSelectControl()
         {
             InitializeComponent();
+
+            grpAction.Header = "동작";
         }
 
         private void ClearG92_Click(object sender, RoutedEventArgs e)

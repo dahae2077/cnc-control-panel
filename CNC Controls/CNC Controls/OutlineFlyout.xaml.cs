@@ -50,7 +50,7 @@ namespace CNC.Controls
         {
             InitializeComponent();
         }
-        public string MenuLabel { get { return (string)FindResource("MenuLabel"); } }
+        public string MenuLabel { get { return "외곽선(_O)"; } }
 
 
         private void OutlineFlyout_Loaded(object sender, RoutedEventArgs e)

@@ -53,6 +53,10 @@ namespace CNC.Controls.Probing
         {
             InitializeComponent();
             DataContext = viewModel;
+
+            mnuAdd.Header = "추가";
+            mnuUpdate.Header = "업데이트";
+            mnuDelete.Header = "삭제";
         }
 
         private void btnActionMenu_Click(object sender, RoutedEventArgs e)

@@ -83,7 +83,7 @@ namespace CNC.Controls.Probing
 
             if (probing.ProbeFixture && !probing.Grbl.AxisHomed.Value.HasFlag(AxisFlags.X | AxisFlags.Y | AxisFlags.Z))
             {
-                MessageBox.Show((string)FindResource("InitFailed"), "Probing");
+                CNC.Core.MessageBoxBridge.Show((string)FindResource("InitFailed"), (string)CNC.Controls.Probing.LibStrings.FindResource("DlgProbing"));
                 return;
             }
 

@@ -40,6 +40,10 @@
                 <MenuItem x:Uid="mnu_openConsole" x:Name="menuOpenConsole" Header="_Open Console" Click="openConsoleMenuItem_Click"/>
                 <MenuItem x:Uid="mnu_exit" Header="_Exit" Click="exitMenuItem_Click"/>
             </MenuItem>
+            <MenuItem x:Uid="mnu_connection" x:Name="menuConnection" Header="_Connection">
+                <MenuItem x:Uid="mnu_connect" Header="_Connect..." Click="Connection_Connect_Click"/>
+                <MenuItem x:Uid="mnu_disconnect" x:Name="menuDisconnect" Header="_Disconnect" IsEnabled="false" Click="Connection_Disconnect_Click"/>
+            </MenuItem>
             <MenuItem x:Uid="mnu_camera" x:Name="menuCamera" Header="_Camera">
                 <MenuItem x:Uid="mnu_open" Header="_Open" Click="CameraOpen_Click"/>
             </MenuItem>
@@ -50,6 +54,18 @@
                 <MenuItem x:Uid="mnu_videoTutorials" Header="_Video tutorials" Click="videoTutorials_Click"/>
                 <MenuItem x:Uid="mnu_errorsAndAlarms" Header="_Error and alarm codes" Click="errorAndAlarms_Click"/>
                 <MenuItem x:Uid="mnu_about" Header="_About" Click="aboutMenuItem_Click"/>
+            </MenuItem>
+            <MenuItem x:Uid="mnu_language" x:Name="menuLanguage" Header="_Language">
+                <MenuItem Header="English" Click="Language_Click" Tag="en-US"/>
+                <MenuItem Header="한국어" Click="Language_Click" Tag="ko-KR"/>
+                <MenuItem Header="日本語" Click="Language_Click" Tag="ja-JP"/>
+                <MenuItem Header="中文 (简体)" Click="Language_Click" Tag="zh-CN"/>
+                <MenuItem Header="Deutsch" Click="Language_Click" Tag="de-DE"/>
+                <MenuItem Header="Français" Click="Language_Click" Tag="fr-FR"/>
+                <MenuItem Header="Italiano" Click="Language_Click" Tag="it-IT"/>
+                <MenuItem Header="Español" Click="Language_Click" Tag="es-ES"/>
+                <MenuItem Header="Português" Click="Language_Click" Tag="pt-BR"/>
+                <MenuItem Header="Русский" Click="Language_Click" Tag="ru-RU"/>
             </MenuItem>
         </Menu>
         <ToolBarTray DockPanel.Dock="Top" IsLocked="True">
