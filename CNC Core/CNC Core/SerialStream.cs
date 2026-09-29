@@ -75,7 +75,7 @@ namespace CNC.Core
 
             if (parameter.Count() < 4)
             {
-                MessageBox.Show(string.Format(LibStrings.FindResource("SerialPortError"), PortParams), "ioSender");
+                CNC.Core.MessageBoxBridge.Show(string.Format(LibStrings.FindResource("SerialPortError"), PortParams), "ioSender");
                 System.Environment.Exit(2);
             }
 
@@ -103,10 +103,12 @@ namespace CNC.Core
 
             try
             {
+                Comms.LastError = null;
                 serialPort.Open();
             }
-            catch
+            catch (Exception ex)
             {
+                Comms.LastError = ex.Message;
             }
 
             if (serialPort.IsOpen)
@@ -149,7 +151,7 @@ namespace CNC.Core
                 }
                 catch
                 {
-                    MessageBox.Show("Unable to open log file: " + Resources.DebugFile, "ioSender");
+                    CNC.Core.MessageBoxBridge.Show("Unable to open log file: " + Resources.DebugFile, "ioSender");
                 }
 #endif
             }

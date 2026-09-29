@@ -68,13 +68,26 @@ namespace CNC.Core
 
             if (parameter.Length == 2) try
             {
-                ipserver = new TcpClient(parameter[0], int.Parse(parameter[1]));
-                ipserver.NoDelay = true;
-                ipstream = ipserver.GetStream();
-                ipstream.BeginRead(buffer, 0, buffer.Length, ReadComplete, buffer);
+                Comms.LastError = null;
+                var client = new TcpClient();
+                var ar = client.BeginConnect(parameter[0], int.Parse(parameter[1]), null, null);
+                if (ar.AsyncWaitHandle.WaitOne(TimeSpan.FromSeconds(5)))
+                {
+                    client.EndConnect(ar);
+                    ipserver = client;
+                    ipserver.NoDelay = true;
+                    ipstream = ipserver.GetStream();
+                    ipstream.BeginRead(buffer, 0, buffer.Length, ReadComplete, buffer);
+                }
+                else
+                {
+                    client.Close();
+                    Comms.LastError = "Connection timed out after 5 seconds";
+                }
             }
-            catch
+            catch (Exception ex)
             {
+                Comms.LastError = ex.Message;
             }
         }
 

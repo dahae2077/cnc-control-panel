@@ -252,7 +252,7 @@ namespace CNC.Core
             }
             catch (Exception e)
             {
-                System.Windows.MessageBox.Show(e.Message, "ioSender", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Exclamation);
+                CNC.Core.MessageBoxBridge.Show(e.Message, "ioSender", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Exclamation);
             }
 
             return ok;
@@ -310,7 +310,7 @@ namespace CNC.Core
             }
             catch
             {
-                System.Windows.MessageBox.Show("keymap file is corrupt!", "ioSender", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+                CNC.Core.MessageBoxBridge.Show("키맵 파일이 손상되었습니다!", "ioSender", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
             }
 
             return ok;

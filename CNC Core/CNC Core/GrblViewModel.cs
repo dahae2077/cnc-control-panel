@@ -318,7 +318,7 @@ namespace CNC.Core
                         }
                         catch (Exception e)
                         {
-                            if (!(ok = System.Windows.MessageBox.Show(string.Format(LibStrings.FindResource("LoadError").Replace("\\n", "\r"), e.Message, i + 1, commands[i]), "ioSender", System.Windows.MessageBoxButton.YesNo) == System.Windows.MessageBoxResult.Yes))
+                            if (!(ok = CNC.Core.MessageBoxBridge.Show(string.Format(LibStrings.FindResource("LoadError").Replace("\\n", "\r"), e.Message, i + 1, commands[i]), "ioSender", System.Windows.MessageBoxButton.YesNo) == System.Windows.MessageBoxResult.Yes))
                                 break;
                         }
                     }
@@ -358,7 +358,10 @@ namespace CNC.Core
         public bool ResponseLogFilterOk { get; set; } = false;
         public bool ResponseLogShowRTAll { get; set; } = false;
 
-        public bool IsReady { get; set; } = false;
+        public bool IsReady { get { return _isReady; } set { if (_isReady != value) { _isReady = value; OnPropertyChanged(); } } }
+        private bool _isReady = false;
+        public bool IsConnecting { get { return _isConnecting; } set { if (_isConnecting != value) { _isConnecting = value; OnPropertyChanged(); } } }
+        private bool _isConnecting = false;
         public bool IsGrblHAL { get { return GrblInfo.IsGrblHAL; } }
         public string Firmware { get; set; } = string.Empty;
         public bool SuspendProcessing { get; set; } = false;

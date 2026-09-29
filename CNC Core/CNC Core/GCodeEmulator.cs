@@ -222,7 +222,7 @@ namespace CNC.Core
                     case Commands.G1:
                         {
                             var motion = token as GCLinearMotion;
-                            if (coordinateSystem.Rotation != 0d)
+                            if (coordinateSystem != null && coordinateSystem.Rotation != 0d)
                             {
                                 var move = new GCLinearMotion(motion.Command, motion.LineNumber, motion.Values.ToArray(), motion.AxisFlags, motion.BlockDelete);
                                 var target = new Vector3(move.X + coordinateSystem.X, move.Y + coordinateSystem.Y, 0d).RotateZ(0d, 0d, coordinateSystem.Rotation);
@@ -241,7 +241,7 @@ namespace CNC.Core
                     case Commands.G3:
                         {
                             var arc = token as GCArc;
-                            if (coordinateSystem.Rotation != 0d)
+                            if (coordinateSystem != null && coordinateSystem.Rotation != 0d)
                             {
                                 var move = arc.Values.ToArray();
                                 var ijk = arc.IJKvalues.ToArray();

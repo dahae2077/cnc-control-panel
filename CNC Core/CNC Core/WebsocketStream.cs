@@ -63,14 +63,16 @@ namespace CNC.Core
 
             try
             {
+                Comms.LastError = null;
                 websocket = new WebSocketSharp.WebSocket(host);
                 websocket.OnMessage += OnMessage;
                 websocket.OnOpen += OnOpen;
                 websocket.OnClose += OnClose;
                 websocket.Connect();
             }
-            catch
+            catch (Exception ex)
             {
+                Comms.LastError = ex.Message;
             }
         }
 

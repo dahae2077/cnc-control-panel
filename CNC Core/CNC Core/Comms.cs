@@ -71,6 +71,7 @@ namespace CNC.Core
         public const int TXBUFFERSIZE = 4096, RXBUFFERSIZE = 1024;
 
         public static StreamComms com = null;
+        public static string LastError = null;
     }
 
     public interface StreamComms

@@ -26,10 +26,11 @@ namespace CNC.Core
     public class LibStrings
     {
         static ResourceDictionary resource = new ResourceDictionary();
+        static bool _diagRecorded = false;
 
         public static string FindResource(string key)
         {
-            if (resource.Source == null)
+            if (resource.Source == null && resource.Count == 0)
                 try
                 {
                     resource.Source = new Uri("pack://application:,,,/CNC.Core;Component/LibStrings.xaml", UriKind.Absolute);
@@ -38,7 +39,7 @@ namespace CNC.Core
                 {
                 }
 
-            return resource.Source == null || !resource.Contains(key) ? string.Empty : (string)resource[key];
+            return resource.Source == null && !resource.Contains(key) ? string.Empty : (string)resource[key];
         }
     }
     public class ViewModelBase : INotifyPropertyChanged, INotifyDataErrorInfo

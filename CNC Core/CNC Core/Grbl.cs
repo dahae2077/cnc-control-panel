@@ -397,7 +397,7 @@ namespace CNC.Core
         static Resources()
         {
             ConfigPath = Path = @"./";
-            Locale = "en-US";
+            Locale = "ko-KR";
             IniName = "App.config";
         }
     }
@@ -1573,6 +1573,8 @@ namespace CNC.Core
 
         public static bool Get(GrblViewModel model)
         {
+            if (Comms.com == null) return false;
+
             bool? res = null;
             CancellationToken cancellationToken = new CancellationToken();
 
@@ -2187,7 +2189,7 @@ namespace CNC.Core
                 }
                 catch (Exception e)
                 {
-                    MessageBox.Show(e.Message, "ioSender", MessageBoxButton.OK, MessageBoxImage.Exclamation);
+                    CNC.Core.MessageBoxBridge.Show(e.Message, "ioSender", MessageBoxButton.OK, MessageBoxImage.Exclamation);
                 }
 
             return ok;
@@ -2578,12 +2580,84 @@ namespace CNC.Core
             Id = int.Parse(values[0]);
             ParentId = int.Parse(values[1]);
             Name = values[2];
+            if (GrblSettingGroups.GroupNameKo.TryGetValue(Name, out var ko)) Name = ko;
         }
     }
 
     public static class GrblSettingGroups
     {
         public static List<GrblSettingGroup> Groups { get; private set; } = new List<GrblSettingGroup>();
+
+        public static readonly Dictionary<string, string> GroupNameKo = new()
+        {
+            {"General", "일반"},
+            {"Spindle", "스핀들"},
+            {"Steppers", "스테퍼"},
+            {"Axes", "축"},
+            {"Homing", "원점복귀"},
+            {"Limits", "리미트"},
+            {"Probing", "프로빙"},
+            {"Control", "제어"},
+            {"Driver", "드라이버"},
+            {"Motors", "모터"},
+            {"Communication", "통신"},
+            {"Planner", "플래너"},
+            {"G54", "G54"},
+            {"G55", "G55"},
+            {"G56", "G56"},
+            {"G57", "G57"},
+            {"G58", "G58"},
+            {"G59", "G59"},
+            {"G59.1", "G59.1"},
+            {"G59.2", "G59.2"},
+            {"G59.3", "G59.3"},
+            {"Signals", "신호"},
+            {"Safety", "안전"},
+            {"I2C", "I2C"},
+            {"Ethernet", "이더넷"},
+            {"WiFi", "WiFi"},
+            {"Bluetooth", "블루투스"},
+            {"Modbus", "모드버스"},
+            {"SD Card", "SD 카드"},
+            {"UART", "UART"},
+            {"PWM", "PWM"},
+            {"PID", "PID"},
+            {"Trinamic", "트라이내믹"},
+            {"MPG", "MPG"},
+            {"Tool Change", "공구 교환"},
+            {"ATC", "ATC"},
+            {"Laser", "레이저"},
+            {"Plasma", "플라즈마"},
+            {"THC", "THC"},
+            {"Lathe", "선반"},
+            {"Encoders", "엔코더"},
+            {"ADC", "ADC"},
+            {"DAC", "DAC"},
+            {"Temperature", "온도"},
+            {"Pressure", "압력"},
+            {"Flow", "유량"},
+            {"Level", "레벨"},
+            {"Analog", "아날로그"},
+            {"Digital", "디지털"},
+            {"Inputs", "입력"},
+            {"Outputs", "출력"},
+            {"Timers", "타이머"},
+            {"Counters", "카운터"},
+            {"Interrupts", "인터럽트"},
+            {"Watchdog", "워치독"},
+            {"Debug", "디버그"},
+            {"Logging", "로깅"},
+            {"Diagnostics", "진단"},
+            {"Power", "전원"},
+            {"Battery", "배터리"},
+            {"User", "사용자"},
+            {"Custom", "사용자 정의"},
+            {"Advanced", "고급"},
+            {"Expert", "전문가"},
+            {"Hidden", "숨김"},
+            {"Reserved", "예약"},
+            {"System", "시스템"},
+        };
 
         public static GrblSettingGroup Get(int key)
         {
@@ -2752,6 +2826,10 @@ namespace CNC.Core
         };
 
         private string _value, _description = null;
+        internal bool DescriptionFromKo = false;
+        internal bool NameFromKo = false;
+        internal bool UnitFromKo = false;
+        internal string EnglishName = string.Empty;
         internal bool Silent = true;
 
         public GrblSettingDetails(string data)
@@ -2761,7 +2839,12 @@ namespace CNC.Core
             Id = int.Parse(values[0]);
             GroupId = int.Parse(values[1]);
             Name = values[2];
+            EnglishName = Name;
+            if (GrblSettings.DescriptionKo.TryGetValue(Name, out var descKo)) { _description = descKo; DescriptionFromKo = true; System.Diagnostics.Debug.WriteLine($"[DESC CTOR] Id={Id} Name={Name} KO={descKo?.Substring(0, Math.Min(descKo?.Length ?? 0, 60))}"); Console.Error.WriteLine($"[DESC CTOR] Id={Id} Name={Name} KO={descKo?.Substring(0, Math.Min(descKo?.Length ?? 0, 60))}"); }
+            else { System.Diagnostics.Debug.WriteLine($"[DESC CTOR] Id={Id} Name={Name} KO=NOT_FOUND"); Console.Error.WriteLine($"[DESC CTOR] Id={Id} Name={Name} KO=NOT_FOUND"); }
+            if (GrblSettings.SettingNameKo.TryGetValue(Name, out var ko)) { Name = ko; NameFromKo = true; }
             Unit = values[3];
+            if (GrblSettings.SettingUnitKo.TryGetValue(Unit, out var koUnit)) { Unit = koUnit; UnitFromKo = true; }
             DataType = values[4] == string.Empty ? DataTypes.TEXT : (DataTypes)int.Parse(values[4]);
             Format = values[5];
             Min = values[6] == string.Empty ? double.NaN : dbl.Parse(values[6]);
@@ -2797,18 +2880,18 @@ namespace CNC.Core
             get
             {
                 if (_value == null)
-                    return "n/a";
+                    return "없음";
 
                 switch(DataType)
                 {
                     case DataTypes.BOOL:
-                        return _value == "0" ? "false" : "true";
+                        return _value == "0" ? "꺼짐" : "켜짐";
 
                     case DataTypes.BITFIELD:
-                        return _value == "0" ? "no" : _value;
+                        return _value == "0" ? "없음" : _value;
 
                     case DataTypes.XBITFIELD:
-                        return _value == "0" ? "disabled" : string.Format("enabled ({0})", _value);
+                        return _value == "0" ? "비활성화" : string.Format("활성화 ({0})", _value);
 
                     case DataTypes.AXISMASK:
                         if(_value != "0")
@@ -2823,7 +2906,7 @@ namespace CNC.Core
                             }
                             return res;
                         }
-                        return "no";
+                        return "없음";
 
                     case DataTypes.RADIOBUTTONS:
                         return Format.Split(',')[int.Parse(_value)];
@@ -2881,6 +2964,8 @@ namespace CNC.Core
             internal set
             {
                 _description = value;
+                System.Diagnostics.Debug.WriteLine($"[DESC SET] Id={Id} Name={Name} Eng={EnglishName} FromKo={DescriptionFromKo} Val={value?.Substring(0, Math.Min(value?.Length ?? 0, 60))}");
+                Console.Error.WriteLine($"[DESC SET] Id={Id} Name={Name} Eng={EnglishName} FromKo={DescriptionFromKo} Val={value?.Substring(0, Math.Min(value?.Length ?? 0, 60))}");
             }
         }
 
@@ -2890,6 +2975,20 @@ namespace CNC.Core
             {
                 int pos = data.IndexOf('|');
                 _description = data.Substring(pos + 1).TrimEnd(']').Replace("\\n", "\r\n"); ;
+                var sedVal = _description?.Substring(0, Math.Min(_description?.Length ?? 0, 60));
+                System.Diagnostics.Debug.WriteLine($"[DESC SED] Id={Id} Name={Name} Eng={EnglishName} SED_val={sedVal}");
+                Console.Error.WriteLine($"[DESC SED] Id={Id} Name={Name} Eng={EnglishName} SED_val={sedVal}");
+
+                // Try DescriptionKo by EnglishName (set from constructor or text file)
+                if (!string.IsNullOrEmpty(EnglishName) && GrblSettings.DescriptionKo.TryGetValue(EnglishName, out var koDesc))
+                { _description = koDesc; System.Diagnostics.Debug.WriteLine($"[DESC SED] -> KO by EngName: {koDesc?.Substring(0, Math.Min(koDesc?.Length ?? 0, 60))}"); }
+                // Fallback: try DescriptionKo by Name (in case it's still English)
+                else if (!string.IsNullOrEmpty(Name) && GrblSettings.DescriptionKo.TryGetValue(Name, out koDesc))
+                { _description = koDesc; System.Diagnostics.Debug.WriteLine($"[DESC SED] -> KO by Name: {koDesc?.Substring(0, Math.Min(koDesc?.Length ?? 0, 60))}"); }
+                // Last resort: try by setting ID (works for fallback-path settings with empty Name)
+                else if (GrblSettings.DescriptionKoKeyById.TryGetValue(Id, out var engName) && GrblSettings.DescriptionKo.TryGetValue(engName, out koDesc))
+                { _description = koDesc; System.Diagnostics.Debug.WriteLine($"[DESC SED] -> KO by Id({Id}={engName}): {koDesc?.Substring(0, Math.Min(koDesc?.Length ?? 0, 60))}"); }
+                else System.Diagnostics.Debug.WriteLine($"[DESC SED] -> KO NOT FOUND (EngName='{EnglishName}' Name='{Name}' Id={Id})");
             }
         }
 
@@ -2901,6 +3000,340 @@ namespace CNC.Core
         private static List<string> responses = new List<string>();
 
         public static ObservableCollection<GrblSettingDetails> Settings { get; private set; } = new ObservableCollection<GrblSettingDetails>();
+
+        public static readonly Dictionary<string, string> SettingNameKo = new()
+        {
+            {"Status report options", "상태 보고 옵션"},
+            {"Step idle delay", "스텝 유휴 지연"},
+            {"Step pulse invert", "스텝 펄스 반전"},
+            {"Step direction invert", "스텝 방향 반전"},
+            {"Invert step enable", "스텝 활성화 반전"},
+            {"Invert limit pins", "리미트 핀 반전"},
+            {"Invert probe pin", "프로브 핀 반전"},
+            {"Junction deviation", "접합 편차"},
+            {"Arc tolerance", "원호 허용오차"},
+            {"Report inches", "인치 보고"},
+            {"Soft limits", "소프트 리미트"},
+            {"Hard limits", "하드 리미트"},
+            {"Homing cycle", "원점복귀 사이클"},
+            {"Homing direction invert", "원점복귀 방향 반전"},
+            {"Homing feed", "원점복귀 이송"},
+            {"Homing seek", "원점복귀 탐색"},
+            {"Homing debounce", "원점복귀 디바운스"},
+            {"Homing pull-off", "원점복귀 풀오프"},
+            {"Max travel", "최대 이동"},
+            {"Steps per mm", "mm당 스텝"},
+            {"Max rate", "최대 속도"},
+            {"Acceleration", "가속도"},
+            {"Max rpm", "최대 RPM"},
+            {"Min rpm", "최소 RPM"},
+            {"Laser mode", "레이저 모드"},
+            {"Spindle PWM off value", "스핀들 PWM 꺼짐 값"},
+            {"Spindle PWM min value", "스핀들 PWM 최소 값"},
+            {"Spindle PWM max value", "스핀들 PWM 최대 값"},
+            {"Spindle PWM freq", "스핀들 PWM 주파수"},
+            {"Spindle at speed tolerance", "스핀들 속도 허용오차"},
+            {"Tool change mode", "공구 교환 모드"},
+            {"Tool change probing distance", "공구 교환 프로빙 거리"},
+            {"Tool change locate feed rate", "공구 교환 위치 이송 속도"},
+            {"Tool change seek feed rate", "공구 교환 탐색 이송 속도"},
+            {"Tool change pull-off rate", "공구 교환 풀오프 속도"},
+            {"Probe pull-off distance", "프로브 풀오프 거리"},
+            {"Probe pin", "프로브 핀"},
+            {"Probe check", "프로브 확인"},
+            {"Driver ID", "드라이버 ID"},
+            {"Driver axis", "드라이버 축"},
+            {"Microsteps", "마이크로스텝"},
+            {"Stallguard", "스톨가드"},
+            {"Coolant pin", "냉각수 핀"},
+            {"Coolant delay", "냉각수 지연"},
+            {"Spindle type", "스핀들 유형"},
+            {"Number of axes", "축 개수"},
+            {"Pulse width", "펄스 폭"},
+            {"Direction delay", "방향 지연"},
+            {"Enable delay", "활성화 지연"},
+            {"Disable delay", "비활성화 지연"},
+            {"Step port invert", "스텝 포트 반전"},
+            {"Direction port invert", "방향 포트 반전"},
+            {"Limit debounce", "리미트 디바운스"},
+            {"Safety door pin", "안전 도어 핀"},
+            {"Feed enable pin", "이송 활성화 핀"},
+            {"Spindle enable pin", "스핀들 활성화 핀"},
+            {"Mist coolant pin", "미스트 냉각수 핀"},
+            {"Flood coolant pin", "플러드 냉각수 핀"},
+            {"Stepper disable pin", "스테퍼 비활성화 핀"},
+            {"Reset pin", "리셋 핀"},
+            {"Feed hold pin", "이송 정지 핀"},
+            {"Cycle start pin", "사이클 시작 핀"},
+            {"MPG mode", "MPG 모드"},
+            {"MPG steps", "MPG 스텝"},
+            {"UART baudrate", "UART 보레이트"},
+            {"UART data bits", "UART 데이터 비트"},
+            {"UART stop bits", "UART 정지 비트"},
+            {"UART parity", "UART 패리티"},
+            {"I2C address", "I2C 주소"},
+            {"Ethernet IP mode", "이더넷 IP 모드"},
+            {"Ethernet IP", "이더넷 IP"},
+            {"Ethernet mask", "이더넷 마스크"},
+            {"Ethernet gateway", "이더넷 게이트웨이"},
+            {"WiFi SSID", "WiFi SSID"},
+            {"WiFi password", "WiFi 비밀번호"},
+            {"Bluetooth name", "블루투스 이름"},
+            {"Modbus mode", "모드버스 모드"},
+            {"Modbus address", "모드버스 주소"},
+            {"Driver current", "드라이버 전류"},
+            {"Driver stealthchop", "드라이버 스텔스촙"},
+            {"Driver coolstep", "드라이버 쿨스텝"},
+            {"Driver stall", "드라이버 스톨"},
+            {"Trinamic address", "트라이내믹 주소"},
+            {"Trinamic current", "트라이내믹 전류"},
+            {"Step pulse", "스텝 펄스"},
+            {"Step pulse length", "스텝 펄스 길이"},
+            {"Direction hold", "방향 유지"},
+            {"Direction setup", "방향 설정"},
+            {"Report field options", "보고 필드 옵션"},
+            {"Status report", "상태 보고"},
+            {"Status report position", "상태 보고 위치"},
+            {"Report buffer state", "버퍼 상태 보고"},
+            {"Report line numbers", "줄 번호 보고"},
+            {"Real-time mode", "실시간 모드"},
+            {"Zero position", "영점 위치"},
+            {"Probe offset", "프로브 오프셋"},
+            {"Probe feed rate", "프로브 이송 속도"},
+            {"Probe max rate", "프로브 최대 속도"},
+            {"Probe distance", "프로브 거리"},
+            {"Probe start", "프로브 시작"},
+            {"Probe angle", "프로브 각도"},
+            {"Backlash compensation", "백래시 보정"},
+            {"Backlash", "백래시"},
+            {"Motor map", "모터 매핑"},
+            {"Motor disable", "모터 비활성화"},
+            {"Motor current", "모터 전류"},
+            {"Motor homing current", "모터 원점복귀 전류"},
+            {"Motor acceleration", "모터 가속도"},
+            {"Motor maximum speed", "모터 최대 속도"},
+            {"Homping seek rate", "원점복귀 탐색 속도"},
+            {"Homing feed rate", "원점복귀 이송 속도"},
+            {"Homing pulloff", "원점복귀 풀오프"},
+            {"Homing retract", "원점복귀 후퇴"},
+            {"Homing positioning", "원점복귀 위치 설정"},
+            {"Auto start", "자동 시작"},
+            {"Check mode", "검사 모드"},
+            {"Coordinate system", "좌표계"},
+            {"Work coordinate system", "작업 좌표계"},
+            {"Tool offset", "공구 오프셋"},
+            {"Tool table", "공구 테이블"},
+            {"Tool sensor", "공구 센서"},
+            {"Coolant mode", "냉각수 모드"},
+            {"Spindle mode", "스핀들 모드"},
+            {"Spindle direction", "스핀들 방향"},
+            {"Spindle speed", "스핀들 속도"},
+            {"Spindle at speed", "스핀들 도달 속도"},
+            {"Spindle pwm period", "스핀들 PWM 주기"},
+            {"Override enable", "오버라이드 활성화"},
+            {"Feed override", "이송 오버라이드"},
+            {"Rapid override", "급속 오버라이드"},
+            {"Spindle override", "스핀들 오버라이드"},
+            {"Limit position", "리미트 위치"},
+            {"Soft limit enable", "소프트 리미트 활성화"},
+            {"Hard limit enable", "하드 리미트 활성화"},
+            {"Limit pulloff", "리미트 풀오프"},
+            {"Limit enable", "리미트 활성화"},
+            {"Limit invert", "리미트 반전"},
+            {"Limit pin", "리미트 핀"},
+            {"Limit pullup", "리미트 풀업"},
+            {"Limit disable", "리미트 비활성화"},
+            {"Input pin", "입력 핀"},
+            {"Output pin", "출력 핀"},
+            {"Analog input", "아날로그 입력"},
+            {"Analog output", "아날로그 출력"},
+            {"PWM frequency", "PWM 주파수"},
+            {"PWM off value", "PWM 꺼짐 값"},
+            {"PWM min value", "PWM 최소 값"},
+            {"PWM max value", "PWM 최대 값"},
+            {"Relay pin", "릴레이 핀"},
+            {"Enable pin", "활성화 핀"},
+            {"Enable pullup", "활성화 풀업"},
+            {"Enable invert", "활성화 반전"},
+            {"CS pin", "CS 핀"},
+            {"Chip select pin", "칩 선택 핀"},
+            {"SPI mode", "SPI 모드"},
+            {"SPI frequency", "SPI 주파수"},
+            {"I2C frequency", "I2C 주파수"},
+            {"I2C device", "I2C 장치"},
+            {"I2C bus", "I2C 버스"},
+            {"Display type", "디스플레이 유형"},
+            {"Display contrast", "디스플레이 대비"},
+            {"Display brightness", "디스플레이 밝기"},
+            {"Keypad type", "키패드 유형"},
+            {"Keypad mapping", "키패드 매핑"},
+            {"Encoder type", "엔코더 유형"},
+            {"Encoder resolution", "엔코더 분해능"},
+            {"Jog speed", "조그 속도"},
+            {"Jog acceleration", "조그 가속도"},
+            {"Jog max speed", "조그 최대 속도"},
+            {"Jog mode", "조그 모드"},
+            {"Jog step", "조그 간격"},
+            {"Jog feed", "조그 이송"},
+            {"Parser state", "파서 상태"},
+            {"Modal state", "모달 상태"},
+            {"Machine position", "기계 좌표"},
+            {"Work position", "작업 좌표"},
+            {"Work offset", "작업 오프셋"},
+            {"Build info", "빌드 정보"},
+            {"Firmware build", "펌웨어 빌드"},
+            {"Firmware version", "펌웨어 버전"},
+            {"Protocol version", "프로토콜 버전"},
+            {"Serial number", "일련 번호"},
+            {"Board", "보드"},
+            {"Board version", "보드 버전"},
+            {"Driver type", "드라이버 유형"},
+            {"Driver voltage", "드라이버 전압"},
+            {"Driver temperature", "드라이버 온도"},
+            {"Encoder mode", "엔코더 모드"},
+            {"Encoder phase", "엔코더 위상"},
+            {"Encoder index", "엔코더 인덱스"},
+            {"Home switch", "원점 스위치"},
+            {"Home direction", "원점 방향"},
+            {"Home position", "원점 위치"},
+            {"Home offset", "원점 오프셋"},
+            {"Home switch debounce", "원점 스위치 디바운스"},
+            {"Switch type", "스위치 유형"},
+            {"Switch normally open", "스위치 노멀 오픈"},
+            {"Switch normally closed", "스위치 노멀 클로즈"},
+            {"Motor type", "모터 유형"},
+            {"Motor polarity", "모터 극성"},
+            {"Motor steps", "모터 스텝"},
+            {"Motor microsteps", "모터 마이크로스텝"},
+            {"Load to move", "이동 부하"},
+            {"Adaptive", "어댑티브"},
+            {"PID p gain", "PID P 게인"},
+            {"PID i gain", "PID I 게인"},
+            {"PID d gain", "PID D 게인"},
+            {"PID max output", "PID 최대 출력"},
+            {"PID max error", "PID 최대 오차"},
+            {"PID deadband", "PID 데드밴드"},
+            {"PID calibration", "PID 보정"},
+        };
+
+        public static readonly Dictionary<string, string> SettingUnitKo = new()
+        {
+            {"ms", "ms"},
+            {"mm", "mm"},
+            {"rpm", "rpm"},
+            {"Hz", "Hz"},
+            {"mm/min", "mm/분"},
+            {"mm/sec^2", "mm/초²"},
+            {"step/mm", "스텝/mm"},
+            {"%", "%"},
+        };
+
+        public static readonly Dictionary<string, string> DescriptionKo = new()
+        {
+            {"Status report options", "상태 보고에 사용할 비트마스크를 선택합니다."},
+            {"Step idle delay", "스텝 모터가 유휴 상태일 때의 지연 시간(ms)입니다."},
+            {"Step pulse invert", "스텝 펄스 신호를 반전시킵니다."},
+            {"Step direction invert", "스텝 방향 신호를 반전시킵니다."},
+            {"Invert step enable", "스텝 활성화 신호를 반전시킵니다."},
+            {"Invert limit pins", "리미트 스위치 핀을 반전시킵니다."},
+            {"Invert probe pin", "프로브 핀을 반전시킵니다."},
+            {"Junction deviation", "정션 편차 한계를 설정합니다. 값이 클수록 모서리를 더 날카롭게 통과합니다."},
+            {"Arc tolerance", "원호 허용 오차를 설정합니다. 값이 작을수록 더 정밀한 원호를 생성합니다."},
+            {"Report inches", "인치 단위로 보고합니다."},
+            {"Soft limits", "소프트 리미트를 활성화합니다."},
+            {"Hard limits", "하드 리미트를 활성화합니다."},
+            {"Homing cycle", "원점복귀 사이클을 활성화합니다."},
+            {"Homing direction invert", "원점복귀 방향을 반전시킵니다."},
+            {"Homing feed", "원점복귀 이송 속도(mm/min)를 설정합니다."},
+            {"Homing seek", "원점복귀 탐색 속도(mm/min)를 설정합니다."},
+            {"Homing debounce", "원점복귀 스위치 디바운스 시간(ms)을 설정합니다."},
+            {"Homing pull-off", "원점복귀 후 풀오프 거리(mm)를 설정합니다."},
+            {"Max travel", "최대 이동 거리(mm)입니다."},
+            {"Steps per mm", "mm당 스텝 수입니다."},
+            {"Max rate", "최대 속도(mm/min)입니다."},
+            {"Acceleration", "가속도(mm/sec²)입니다."},
+            {"Max rpm", "최대 스핀들 RPM입니다."},
+            {"Min rpm", "최소 스핀들 RPM입니다."},
+            {"Laser mode", "레이저 모드를 활성화합니다."},
+            {"Spindle PWM off value", "스핀들 PWM 꺼짐 값을 설정합니다."},
+            {"Spindle PWM min value", "스핀들 PWM 최소 값을 설정합니다."},
+            {"Spindle PWM max value", "스핀들 PWM 최대 값을 설정합니다."},
+            {"Spindle PWM freq", "스핀들 PWM 주파수를 설정합니다."},
+            {"Spindle at speed tolerance", "스핀들 속도 허용 오차를 설정합니다."},
+            {"Tool change mode", "공구 교환 모드를 선택합니다."},
+            {"Tool change probing distance", "공구 교환 시 프로빙 거리를 설정합니다."},
+            {"Probe pull-off distance", "프로브 접촉 후 풀오프 거리를 설정합니다."},
+            {"Probe pin", "프로브 핀을 선택합니다."},
+            {"Probe check", "프로브 연결을 확인합니다."},
+            {"Driver ID", "드라이버 ID를 설정합니다."},
+            {"Driver axis", "드라이버가 제어할 축을 선택합니다."},
+            {"Microsteps", "마이크로스텝 설정값입니다."},
+            {"Stallguard", "스톨가드 임계값을 설정합니다."},
+            {"Coolant pin", "냉각수 제어 핀을 설정합니다."},
+            {"Coolant delay", "냉각수 지연 시간(ms)을 설정합니다."},
+            {"Spindle type", "스핀들 유형을 선택합니다."},
+            {"Number of axes", "축 개수를 설정합니다."},
+            {"Pulse width", "펄스 폭(μs)을 설정합니다."},
+            {"Direction delay", "방향 전환 지연(μs)을 설정합니다."},
+            {"Driver current", "드라이버 전류(mA)를 설정합니다."},
+            {"Driver stealthchop", "스텔스촙 모드를 설정합니다."},
+            {"Driver coolstep", "쿨스텝 임계값을 설정합니다."},
+            {"Driver stall", "스톨 감지 임계값을 설정합니다."},
+            {"Trinamic address", "트라이내믹 드라이버 주소를 설정합니다."},
+            {"Trinamic current", "트라이내믹 드라이버 전류(mA)를 설정합니다."},
+        };
+
+        /// <summary>Maps Grbl/GrblHAL setting IDs to English parameter names used as keys in DescriptionKo.</summary>
+        public static readonly Dictionary<int, string> DescriptionKoKeyById = new()
+        {
+            // Standard Grbl settings
+            { 0, "Step pulse"},
+            { 1, "Step idle delay"},
+            { 2, "Step pulse invert"},
+            { 3, "Step direction invert"},
+            { 4, "Invert step enable"},
+            { 5, "Invert limit pins"},
+            { 6, "Invert probe pin"},
+            { 10, "Status report options"},
+            { 11, "Junction deviation"},
+            { 12, "Arc tolerance"},
+            { 13, "Report inches"},
+            { 20, "Soft limits"},
+            { 21, "Hard limits"},
+            { 22, "Homing cycle"},
+            { 23, "Homing direction invert"},
+            { 24, "Homing feed"},
+            { 25, "Homing seek"},
+            { 26, "Homing debounce"},
+            { 27, "Homing pull-off"},
+            // Per-axis ($100-$132)
+            { 100, "Steps per mm"}, { 101, "Steps per mm"}, { 102, "Steps per mm"},
+            { 110, "Max rate"}, { 111, "Max rate"}, { 112, "Max rate"},
+            { 120, "Acceleration"}, { 121, "Acceleration"}, { 122, "Acceleration"},
+            { 130, "Max travel"}, { 131, "Max travel"}, { 132, "Max travel"},
+            // GrblHAL extended settings
+            { 30, "Max rpm"},
+            { 31, "Min rpm"},
+            { 32, "Laser mode"},
+            { 33, "Spindle PWM freq"},
+            { 34, "Spindle PWM off value"},
+            { 35, "Spindle PWM min value"},
+            { 36, "Spindle PWM max value"},
+            { 37, "Spindle at speed tolerance"},
+            { 38, "Spindle PPR"},
+            { 39, "Tool change mode"},
+            { 40, "Tool change probing distance"},
+            { 41, "Probe pull-off distance"},
+            { 42, "Probe pin"},
+            { 43, "Probe check"},
+            // Per-axis GrblHAL
+            { 140, "Driver current"}, { 141, "Driver current"}, { 142, "Driver current"},
+            { 150, "Microsteps"}, { 151, "Microsteps"}, { 152, "Microsteps"},
+            { 160, "Stallguard"}, { 161, "Stallguard"}, { 162, "Stallguard"},
+            // GrblHAL driver config
+            { 200, "Driver ID"}, { 201, "Driver ID"}, { 202, "Driver ID"},
+            { 210, "Driver axis"}, { 211, "Driver axis"}, { 212, "Driver axis"},
+        };
 
         public static bool IsLoaded { get { return Settings.Count > 0; } }
         public static bool ReportProbeCoordinates { get; private set; }
@@ -3061,11 +3494,30 @@ namespace CNC.Core
                                             setting.DataType = GrblSettingDetails.DataTypes.TEXT;
                                         }
                                         
-                                        setting.Name = values[1];
+                                        if (!setting.NameFromKo)
+                                        {
+                                            setting.Name = values[1];
+                                            setting.EnglishName = values[1];
+                                            if (GrblSettings.SettingNameKo.TryGetValue(setting.Name, out var koName))
+                                            {
+                                                setting.Name = koName;
+                                                setting.NameFromKo = true;
+                                            }
+                                        }
                                         setting.Format = values[4];
 
                                         if (setting.DataType == GrblSettingDetails.DataTypes.INTEGER || setting.DataType == GrblSettingDetails.DataTypes.FLOAT)
-                                            setting.Unit = values[2];
+                                        {
+                                            if (!setting.UnitFromKo)
+                                            {
+                                                setting.Unit = values[2];
+                                                if (GrblSettings.SettingUnitKo.TryGetValue(setting.Unit, out var koUnit))
+                                                {
+                                                    setting.Unit = koUnit;
+                                                    setting.UnitFromKo = true;
+                                                }
+                                            }
+                                        }
 
                                         if(values.Length > 6)
                                             setting.Min = values[6] == string.Empty ? double.NaN : dbl.Parse(values[6]);
@@ -3075,13 +3527,28 @@ namespace CNC.Core
                                     }
                                     else if(Resources.Locale != "en-US")
                                     {
-                                        setting.Name = values[1];
+                                        if (!setting.NameFromKo)
+                                        {
+                                            setting.Name = values[1];
+                                            if (string.IsNullOrEmpty(setting.EnglishName))
+                                                setting.EnglishName = values[1];
+                                        }
 
                                         if (setting.DataType == GrblSettingDetails.DataTypes.INTEGER || setting.DataType == GrblSettingDetails.DataTypes.FLOAT)
-                                            setting.Unit = values[2];
+                                            if (!setting.UnitFromKo)
+                                                setting.Unit = values[2];
                                     }
 
-                                    setting.Description = values[5].Replace("\\n", "\r\n");
+                                    if (!setting.DescriptionFromKo)
+                                    {
+                                        if (GrblSettings.DescriptionKo.TryGetValue(values[1], out var koDesc))
+                                        {
+                                            setting.Description = koDesc;
+                                            setting.DescriptionFromKo = true;
+                                        }
+                                        else
+                                            setting.Description = values[5].Replace("\\n", "\r\n");
+                                    }
                                 }
                             }
                             line = file.ReadLine();
@@ -3226,7 +3693,7 @@ namespace CNC.Core
             }
             catch (Exception e)
             {
-                MessageBox.Show(e.Message, "ioSender", MessageBoxButton.OK, MessageBoxImage.Exclamation);
+                CNC.Core.MessageBoxBridge.Show(e.Message, "ioSender", MessageBoxButton.OK, MessageBoxImage.Exclamation);
             }
 
             return ok;
@@ -3317,7 +3784,8 @@ namespace CNC.Core
         internal static void Suspend()
         {
             suspend = true;
-            Comms.com.PurgeQueue();
+            if (Comms.com != null)
+                Comms.com.PurgeQueue();
         }
 
         internal static void Resume()
@@ -3351,7 +3819,7 @@ namespace CNC.Core
 
         void pollTimer_Elapsed(object sender, System.Timers.ElapsedEventArgs e)
         {
-            if(!suspend)
+            if(!suspend && Comms.com != null)
                 Comms.com.WriteByte(RTCommand);
 
             if (RTCommand == GrblConstants.CMD_STATUS_REPORT_ALL)
