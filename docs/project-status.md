@@ -17,9 +17,9 @@
 | `ioSender.slnx` (v3.0) 빌드 | ✅ **오류 0** |
 | `ioSender/ioSender.slnx` (레거시) 빌드 | ✅ **오류 0** |
 | `ioSender XL/ioSender XL.slnx` (레거시 XL) 빌드 | ✅ **오류 0** (수정 전 컴파일 불가였음) |
-| `ioSender.Core.Tests` | ✅ **149 / 149 통과** |
+| `ioSender.Core.Tests` | ✅ **152 / 152 통과** |
 | `ioSender.IntegrationTests` | ✅ **106 통과 / 0 실패 / 1 skip** (107) |
-| 전체 테스트 | ✅ **255 통과 / 0 실패 / 1 skip** |
+| 전체 테스트 | ✅ **258 통과 / 0 실패 / 1 skip** |
 | Avalonia 앱(`ioSender.Avalonia.App`) | ✅ 기동 정상, 런타임 바인딩 오류 0건 |
 | 바인딩 정합성 (View ↔ ViewModel) | ✅ 미해결 바인딩 경로 **0건** (수정 전 30건) |
 | 워킹트리 | ✅ **수정·삭제 잔여 0건** (모두 커밋됨) |
@@ -121,6 +121,8 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
 | Core 테스트 환경 의존 | `"COM1"` 사용 + xUnit 병렬 실행 경합 | 존재할 수 없는 포트명으로 교체 |
 | 중앙 서브탭이 **빈 화면** | `DataContext="{Binding Job}"` 스코프 오류 | 스코프 제거 |
 | `PositionFormatString`이 **직전 축 문자**로 생성 | `AXS` 파싱에서 `NumAxes`를 `AxisLetters`보다 먼저 대입 | 대입 순서 교정 (리포트된 축 문자가 기본값 접두와 같으면 드러나지 않던 잠재 결함) |
+| **DRO 위치가 항상 0** | `ParsePosition(string, Point6D target)`가 **구조체를 값으로** 받아 복사본을 수정. 호출부는 `report.MachinePosition` 같은 프로퍼티를 넘기므로 원본이 0으로 남았다 | `Point6D`를 반환하도록 변경하고 호출부 4곳에서 대입 (C#은 프로퍼티를 `ref`로 넘길 수 없다) |
+| **작업 좌표 부호 반대** | `ComputedWorkPosition`이 `Machine + WCO`. Grbl은 `MPos = WPos + WCO`로 보고하므로 `WPos = MPos - WCO` | `Point6D.Subtract` 추가 후 적용 (레거시 `GrblViewModel`과 동일) |
 
 ### 2.5 잡 실행 경로 통일과 코드 분리
 
@@ -129,6 +131,9 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
   같은 규칙으로 통일했다. 잡 실행 중에는 수동 전송을 거부한다.
 - **한 클래스 = 한 파일**: `GrblStateReport`, `ProbeInfo`, `NGCExprOperators`, `GrblAxisUtils` 분리.
 - **Expressions 테스트 신설**(14건) — 기존 무테스트 영역.
+- **상태 보고 파싱 테스트 확장** — 이 과정에서 위 §2.4의 두 결함(DRO가 항상 0,
+  작업 좌표 부호 반대)을 발견했다. 기존 테스트는 `State`/버퍼만 확인하고
+  **위치를 검증하지 않아** 결함이 가려져 있었다.
 
 ### 2.6 레거시 정리
 
