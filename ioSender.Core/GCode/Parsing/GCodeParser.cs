@@ -128,7 +128,7 @@ public class GCodeParser : IGCodeParser
         if (mg.HasFlag(ModalGroups.G5))
         {
             // Feed rate mode token (G93/G94/G95)
-            _tokens.Add(new GCodeToken(Commands.G94, lineNum, bd));
+            _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G5, Commands.G94), lineNum, bd));
             _modalState.FeedRateMode = FeedRateMode.UnitsPerMin;
         }
 
@@ -143,7 +143,7 @@ public class GCodeParser : IGCodeParser
         // ── Spindle RPM mode (G96/G97) ──────────────────────
         if (mg.HasFlag(ModalGroups.G14))
         {
-            _tokens.Add(new GCodeToken(Commands.G97, lineNum, bd));
+            _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G14, Commands.G97), lineNum, bd));
             _modalState.SpindleRpmMode = true;
         }
 
@@ -195,13 +195,13 @@ public class GCodeParser : IGCodeParser
             // ── Override control (M48-M56) ──────────────────
             if (mg.HasFlag(ModalGroups.M9))
             {
-                _tokens.Add(new GCodeToken(Commands.M48, lineNum, bd));
+                _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.M9, Commands.M48), lineNum, bd));
             }
 
             // ── User M commands ─────────────────────────────
             if (mg.HasFlag(ModalGroups.M10))
             {
-                _tokens.Add(new GCodeToken(Commands.UserMCommand, lineNum, bd));
+                _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.M10, Commands.UserMCommand), lineNum, bd));
             }
 
             // ── Dwell (G4) ──────────────────────────────────
@@ -212,80 +212,80 @@ public class GCodeParser : IGCodeParser
                 // For now, handle G4 dwell specifically
                 if (flags.HasFlag(WordFlags.P))
                 {
-                    _tokens.Add(new GCodeToken(Commands.G4, lineNum, bd));
+                    _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G0, Commands.G4), lineNum, bd));
                 }
             }
 
             // ── Plane (G17/G18/G19) ─────────────────────────
             if (mg.HasFlag(ModalGroups.G2))
             {
-                _tokens.Add(new GCodeToken(Commands.G17, lineNum, bd));
+                _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G2, Commands.G17), lineNum, bd));
             }
 
             // ── Lathe mode (G7/G8) ──────────────────────────
             if (mg.HasFlag(ModalGroups.G15))
             {
-                _tokens.Add(new GCodeToken(Commands.G7, lineNum, bd));
+                _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G15, Commands.G7), lineNum, bd));
             }
 
             // ── Units (G20/G21) ─────────────────────────────
             if (mg.HasFlag(ModalGroups.G6))
             {
-                _tokens.Add(new GCodeToken(Commands.G21, lineNum, bd));
+                _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G6, Commands.G21), lineNum, bd));
             }
 
             // ── Scaling (G50/G51) ───────────────────────────
             if (mg.HasFlag(ModalGroups.G11))
             {
-                _tokens.Add(new GCodeToken(Commands.G51, lineNum, bd));
+                _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G11, Commands.G51), lineNum, bd));
             }
 
             // ── Cutter radius compensation (G40) ────────────
             if (mg.HasFlag(ModalGroups.G7))
             {
-                _tokens.Add(new GCodeToken(Commands.G40, lineNum, bd));
+                _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G7, Commands.G40), lineNum, bd));
             }
 
             // ── Tool length offset (G43/G43.1/G49) ──────────
             if (mg.HasFlag(ModalGroups.G8))
             {
-                _tokens.Add(new GCodeToken(Commands.G43, lineNum, bd));
+                _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G8, Commands.G43), lineNum, bd));
             }
 
             // ── Coordinate system (G54-G59) ─────────────────
             if (mg.HasFlag(ModalGroups.G12))
             {
-                _tokens.Add(new GCodeToken(Commands.G54, lineNum, bd));
+                _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G12, Commands.G54), lineNum, bd));
             }
 
             // ── Path control (G61/G64) ──────────────────────
             if (mg.HasFlag(ModalGroups.G13))
             {
-                _tokens.Add(new GCodeToken(Commands.G64, lineNum, bd));
+                _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G13, Commands.G64), lineNum, bd));
             }
 
             // ── Distance mode (G90/G91) ─────────────────────
             if (mg.HasFlag(ModalGroups.G3))
             {
-                _tokens.Add(new GCodeToken(Commands.G90, lineNum, bd));
+                _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G3, Commands.G90), lineNum, bd));
             }
 
             // ── IJK mode (G90.1/G91.1) ──────────────────────
             if (mg.HasFlag(ModalGroups.G4))
             {
-                _tokens.Add(new GCodeToken(Commands.G90_1, lineNum, bd));
+                _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G4, Commands.G90_1), lineNum, bd));
             }
 
             // ── Return mode (G98/G99) ───────────────────────
             if (mg.HasFlag(ModalGroups.G10))
             {
-                _tokens.Add(new GCodeToken(Commands.G98, lineNum, bd));
+                _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G10, Commands.G98), lineNum, bd));
             }
 
             // ── Rotation (G68/G69) ──────────────────────────
             if (mg.HasFlag(ModalGroups.G16))
             {
-                _tokens.Add(new GCodeToken(Commands.G68, lineNum, bd));
+                _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G16, Commands.G68), lineNum, bd));
             }
 
             // ── Non-modal G commands ────────────────────────
@@ -307,8 +307,16 @@ public class GCodeParser : IGCodeParser
         }
 
         // ── Motion commands ─────────────────────────────────
-        if (result.AxisWords != AxisFlags.None || result.IJKWords != IJKFlags.None ||
-            mg.HasFlag(ModalGroups.G1))
+        // A motion G word in this block wins (G0/G1/G2/...); otherwise an axis or
+        // IJK word continues the currently active motion mode.
+        Commands explicitMotion = WordOf(result, ModalGroups.G1, Commands.Undefined);
+
+        if (explicitMotion != Commands.Undefined)
+        {
+            _tokens.Add(CreateMotionToken(explicitMotion, lineNum, result, v, bd));
+        }
+        else if (result.AxisWords != AxisFlags.None || result.IJKWords != IJKFlags.None ||
+                 mg.HasFlag(ModalGroups.G1))
         {
             Commands motionCmd = _modalState.MotionMode switch
             {
@@ -337,7 +345,7 @@ public class GCodeParser : IGCodeParser
 
             if (motionCmd != Commands.Undefined)
             {
-                _tokens.Add(new GCodeToken(motionCmd, lineNum, bd));
+                _tokens.Add(CreateMotionToken(motionCmd, lineNum, result, v, bd));
             }
         }
 
@@ -364,6 +372,58 @@ public class GCodeParser : IGCodeParser
         }
 
         return new ParseResult { Success = true, Tokens = Tokens };
+    }
+
+    /// <summary>
+    /// Build the concrete token for a motion command. The toolpath emulator casts
+    /// the token to <c>GCAxisCommand9</c> / <see cref="GCArc"/> /
+    /// <see cref="GCCannedDrill"/>, so emitting a plain <see cref="GCodeToken"/>
+    /// would make it skip the move entirely.
+    /// </summary>
+    private GCodeToken CreateMotionToken(Commands command, uint lineNum,
+                                         TokenizeResult result, GCValues v, bool bd)
+    {
+        switch (command)
+        {
+            case Commands.G0:
+            case Commands.G1:
+            case Commands.G38_2:
+            case Commands.G38_3:
+                return new GCLinearMotion(command, lineNum, v.XYZ, result.AxisWords, bd);
+
+            case Commands.G2:
+            case Commands.G3:
+                return new GCArc(command, lineNum, v.XYZ, result.AxisWords,
+                                 v.IJK, result.IJKWords, v.R, (int)v.P, _modalState.IJKMode, bd);
+
+            case Commands.G73:
+            case Commands.G81:
+            case Commands.G82:
+            case Commands.G83:
+            case Commands.G85:
+            case Commands.G86:
+            case Commands.G89:
+                return new GCCannedDrill(command, lineNum, v.XYZ, result.AxisWords,
+                                         v.R, (uint)v.L, v.P, v.Q, bd);
+
+            default:
+                return new GCodeToken(command, lineNum, bd);
+        }
+    }
+    /// <summary>
+    /// Command of the word that the tokenizer classified into
+    /// <paramref name="group"/>, or <paramref name="fallback"/> when the block has no
+    /// such word. Without this the parser would emit a fixed representative command
+    /// per modal group and the real value (G91, G20, G55, G1, ...) would be lost.
+    /// </summary>
+    private static Commands WordOf(TokenizeResult result, ModalGroups group, Commands fallback)
+    {
+        foreach (var (wordGroup, command) in result.Words)
+        {
+            if (wordGroup == group && command != Commands.Undefined)
+                return command;
+        }
+        return fallback;
     }
 
     /// <inheritdoc />

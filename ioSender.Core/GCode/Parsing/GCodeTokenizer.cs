@@ -78,6 +78,13 @@ public class TokenizeResult
     // ── Convenience ──────────────────────────────────────────────
 
     public bool HasWord(WordFlags flag) => Flags.HasFlag(flag);
+    /// <summary>
+    /// The G and M words of the block, each paired with the modal group it was
+    /// classified into and mapped to <see cref="Commands"/>. Several non-modal
+    /// commands can share a group, so this is a list rather than one value per group.
+    /// </summary>
+    public List<(ModalGroups Group, Commands Command)> Words { get; init; } = new();
+
     public bool HasModalGroup(ModalGroups group) => ModalGroups.HasFlag(group);
 }
 
@@ -114,6 +121,7 @@ public class GCodeTokenizer
         AxisFlags axisWords = AxisFlags.None;
         IJKFlags ijkWords = IJKFlags.None;
         ModalGroups modalGroups = ModalGroups.None;
+            var words = new List<(ModalGroups Group, Commands Command)>();
         string comment = string.Empty;
 
         string block = TrimBlock(line);
@@ -268,6 +276,7 @@ public class GCodeTokenizer
                         return new TokenizeResult { ErrorMessage = $"Unsupported G-code: G{iv}", Values = values, Flags = wordFlags };
                 }
 
+                words.Add((modalGroup, MapWord('G', iv, fv)));
                 wordFlag = WordFlags.G;
             }
             else if (char.ToUpperInvariant(block[pos]) == 'M')
@@ -313,6 +322,7 @@ public class GCodeTokenizer
                         break;
                 }
 
+                words.Add((modalGroup, MapWord('M', iv, fv)));
                 wordFlag = WordFlags.M;
                 values.M = value;
             }
@@ -389,6 +399,7 @@ public class GCodeTokenizer
 
         return new TokenizeResult
         {
+            Words = words,
             Values = values,
             Flags = wordFlags,
             IsComment = false,
@@ -454,6 +465,15 @@ public class GCodeTokenizer
         return sb.ToString();
     }
 
+    /// <summary>
+    /// Map a raw G/M word to its <see cref="Commands"/> value. Fractional words use
+    /// the enum's underscore form, e.g. G38 + .2 -> G38_2 and G59 + .1 -> G59_1.
+    /// </summary>
+    private static Commands MapWord(char letter, int value, int fraction)
+    {
+        string name = fraction == 0 ? $"{letter}{value}" : $"{letter}{value}_{fraction}";
+        return Enum.TryParse<Commands>(name, out var command) ? command : Commands.Undefined;
+    }
     /// <summary>
     /// Returns true if the block is a message-like comment (MSG, PRINT, DEBUG, ABORT).
     /// </summary>
