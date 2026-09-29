@@ -1,0 +1,378 @@
+/*
+ * StatusViewModel.cs - part of ioSender UI library
+ *
+ * Machine status display ViewModel.
+ *
+ * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
+ */
+
+/*
+Copyright (c) 2025, Io Engineering (Terje Io)
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+· Redistributions of source code must retain the above copyright notice, this
+list of conditions and the following disclaimer.
+
+· Redistributions in binary form must reproduce the above copyright notice, this
+list of conditions and the following disclaimer in the documentation and/or
+other materials provided with the distribution.
+
+· Neither the name of the copyright holder nor the names of its contributors may
+be used to endorse or promote products derived from this software without
+specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+*/
+
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using ioSender.Core.GCode;
+using ioSender.Core.Grbl;
+using ioSender.Core.Machine;
+
+namespace ioSender.UI.ViewModels;
+
+/// <summary>
+/// Displays parsed Grbl status: state, positions, overrides, signals, buffers.
+/// Updates via <see cref="OnStatusReportReceived"/> called by the status polling loop.
+/// </summary>
+public partial class StatusViewModel : ObservableObject
+{
+    private readonly IGrblProtocol _grbl;
+    private readonly IMachineState _machine;
+
+    public StatusViewModel(IGrblProtocol grbl, IMachineState machine)
+    {
+        _grbl = grbl;
+        _machine = machine;
+
+        // Subscribe to Grbl push events
+        _grbl.StatusReportReceived += (_, report) => OnStatusReportReceived(report);
+    }
+
+    // ── Grbl state ──────────────────────────────────────
+
+    [ObservableProperty]
+    private GrblStates _grblState = GrblStates.Unknown;
+
+    [ObservableProperty]
+    private string _message = string.Empty;
+
+    [ObservableProperty]
+    private TimeSpan _elapsedTime;
+
+    [ObservableProperty]
+    private string _jogStepText = "Jog step: 0.010";
+
+    [ObservableProperty]
+    private int _substate;
+
+    [ObservableProperty]
+    private HomedState _homedState = HomedState.Unknown;
+
+    // ── Positions (individual axis properties for XAML binding) ──
+
+    [ObservableProperty]
+    private double _posX, _posY, _posZ, _posA, _posB, _posC, _posU, _posV, _posW;
+
+    [ObservableProperty]
+    private double _mposX, _mposY, _mposZ, _mposA, _mposB, _mposC, _mposU, _mposV, _mposW;
+
+    // ── Overrides ───────────────────────────────────────
+
+    [ObservableProperty]
+    private int _feedOverride = 100;
+
+    [ObservableProperty]
+    private int _rapidOverride = 100;
+
+    [ObservableProperty]
+    private int _spindleOverride = 100;
+
+    // ── Feed / spindle ──────────────────────────────────
+
+    [ObservableProperty]
+    private double _feedRate;
+
+    [ObservableProperty]
+    private double _spindleRPM;
+
+    [ObservableProperty]
+    private double _actualSpindleRPM = double.NaN;
+
+    // ── Signals ─────────────────────────────────────────
+
+    [ObservableProperty]
+    private Signals _signals = Signals.Off;
+
+    [ObservableProperty]
+    private bool _isLimitX, _isLimitY, _isLimitZ;
+
+    [ObservableProperty]
+    private bool _isEStop;
+
+    [ObservableProperty]
+    private bool _isProbe;
+
+    [ObservableProperty]
+    private bool _isSafetyDoor;
+
+    [ObservableProperty]
+    private bool _isHold;
+
+    [ObservableProperty]
+    private bool _isCycleStart;
+
+    // ── Buffer ──────────────────────────────────────────
+
+    [ObservableProperty]
+    private int _planBufferAvailable;
+
+    [ObservableProperty]
+    private int _rxBufferAvailable;
+
+    // ── Accessory ───────────────────────────────────────
+
+    [ObservableProperty]
+    private string _accessoryState = string.Empty;
+
+    [ObservableProperty]
+    private bool _isMist;
+
+    [ObservableProperty]
+    private bool _isFlood;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSpindleOff))]
+    [NotifyPropertyChangedFor(nameof(IsSpindleCW))]
+    [NotifyPropertyChangedFor(nameof(IsSpindleCCW))]
+    private char _spindleDirection = ' ';
+
+    [ObservableProperty]
+    private int _lineNumber;
+
+    // ── Work coordinate system ──────────────────────────
+
+    [ObservableProperty]
+    private string _workCoordinateSystem = string.Empty;
+
+    // ── Check mode ─────────────────────────────────────
+
+    [ObservableProperty]
+    private bool _isCheckMode;
+
+    /// <summary>
+    /// Called when a new Grbl status report is received (e.g. from ? or auto-report).
+    /// Updates all bound properties at once.
+    /// </summary>
+    public void OnStatusReportReceived(GrblStateReport report)
+    {
+        GrblState = report.State;
+        Substate = report.Substate;
+        HomedState = report.HomedState;
+
+        // Work position (individual axes for XAML)
+        var wp = report.ComputedWorkPosition;
+        PosX = wp.X; PosY = wp.Y; PosZ = wp.Z;
+        PosA = wp.A; PosB = wp.B; PosC = wp.C;
+        PosU = wp.U; PosV = wp.V; PosW = wp.W;
+
+        // Machine position
+        var mp = report.MachinePosition;
+        MposX = mp.X; MposY = mp.Y; MposZ = mp.Z;
+        MposA = mp.A; MposB = mp.B; MposC = mp.C;
+        MposU = mp.U; MposV = mp.V; MposW = mp.W;
+
+        // Overrides
+        FeedOverride = report.FeedOverride;
+        RapidOverride = report.RapidOverride;
+        SpindleOverride = report.SpindleOverride;
+
+        // Feed / spindle
+        FeedRate = report.FeedRate;
+        SpindleRPM = report.SpindleRPM;
+        ActualSpindleRPM = report.ActualSpindleRPM;
+
+        // Signals
+        Signals = report.InputSignals;
+        IsLimitX = report.InputSignals.HasFlag(Signals.LimitX);
+        IsLimitY = report.InputSignals.HasFlag(Signals.LimitY);
+        IsLimitZ = report.InputSignals.HasFlag(Signals.LimitZ);
+        IsEStop = report.InputSignals.HasFlag(Signals.EStop);
+        IsProbe = report.InputSignals.HasFlag(Signals.Probe);
+        IsSafetyDoor = report.InputSignals.HasFlag(Signals.SafetyDoor);
+        IsHold = report.InputSignals.HasFlag(Signals.Hold);
+        IsCycleStart = report.InputSignals.HasFlag(Signals.CycleStart);
+
+        // Buffers
+        PlanBufferAvailable = report.PlanBufferAvailable;
+        RxBufferAvailable = report.RxBufferAvailable;
+
+        // Accessory
+        AccessoryState = report.AccessoryState;
+        IsMist = report.Mist;
+        IsFlood = report.Flood;
+        SpindleDirection = report.SpindleState;
+        LineNumber = report.LineNumber;
+
+        // WCS
+        WorkCoordinateSystem = report.WorkCoordinateSystem;
+    }
+
+    /// <summary>
+    /// Request an immediate status report from Grbl.
+    /// </summary>
+    [RelayCommand]
+    private async Task RefreshStatusAsync(CancellationToken ct)
+    {
+        await _grbl.StatusReportAsync(ct);
+    }
+
+    /// <summary>
+    /// Send a soft-reset (Ctrl-X) to the controller.
+    /// </summary>
+    [RelayCommand]
+    private async Task SoftResetAsync(CancellationToken ct)
+    {
+        await _grbl.SoftResetAsync(ct);
+    }
+
+    // ── Home / Unlock ──────────────────────────────────
+
+    /// <summary>$H — 원점 복귀</summary>
+    [RelayCommand]
+    private async Task HomeAsync(CancellationToken ct)
+    {
+        await _grbl.HomeAsync(ct);
+    }
+
+    /// <summary>$X — 알람 잠금 해제</summary>
+    [RelayCommand]
+    private async Task UnlockAsync(CancellationToken ct)
+    {
+        await _grbl.UnlockAsync(ct);
+    }
+
+    // ── Zero axes (G92) ────────────────────────────────
+
+    /// <summary>G92 X0 — X축 영점 설정</summary>
+    [RelayCommand]
+    private async Task ZeroXAsync(CancellationToken ct)
+    {
+        await _grbl.SendLineAsync("G92 X0", ct);
+    }
+
+    /// <summary>G92 Y0 — Y축 영점 설정</summary>
+    [RelayCommand]
+    private async Task ZeroYAsync(CancellationToken ct)
+    {
+        await _grbl.SendLineAsync("G92 Y0", ct);
+    }
+
+    /// <summary>G92 Z0 — Z축 영점 설정</summary>
+    [RelayCommand]
+    private async Task ZeroZAsync(CancellationToken ct)
+    {
+        await _grbl.SendLineAsync("G92 Z0", ct);
+    }
+
+    /// <summary>G92 X0 Y0 Z0 — 전체 축 영점 설정</summary>
+    [RelayCommand]
+    private async Task ZeroAllAsync(CancellationToken ct)
+    {
+        await _grbl.SendLineAsync("G92 X0 Y0 Z0", ct);
+    }
+
+    // ── Spindle direction ──────────────────────────────
+
+    /// <summary>M5 — 스핀들 정지</summary>
+    [RelayCommand]
+    private async Task SpindleOffAsync(CancellationToken ct)
+    {
+        await _grbl.SendLineAsync("M5", ct);
+    }
+
+    /// <summary>M3 — 스핀들 정회전 (CW)</summary>
+    [RelayCommand]
+    private async Task SpindleCWAsync(CancellationToken ct)
+    {
+        await _grbl.SendLineAsync("M3", ct);
+    }
+
+    /// <summary>M4 — 스핀들 역회전 (CCW)</summary>
+    [RelayCommand]
+    private async Task SpindleCCWAsync(CancellationToken ct)
+    {
+        await _grbl.SendLineAsync("M4", ct);
+    }
+
+    // ── Override resets ────────────────────────────────
+
+    /// <summary>이송 오버라이드 100% 리셋</summary>
+    [RelayCommand]
+    private async Task FeedOverrideResetAsync(CancellationToken ct)
+    {
+        await _grbl.FeedOverrideResetAsync(ct);
+    }
+
+    /// <summary>급이송 오버라이드 100% 리셋</summary>
+    [RelayCommand]
+    private async Task RapidOverrideResetAsync(CancellationToken ct)
+    {
+        await _grbl.RapidOverrideResetAsync(ct);
+    }
+
+    /// <summary>스핀들 오버라이드 100% 리셋</summary>
+    [RelayCommand]
+    private async Task SpindleOverrideResetAsync(CancellationToken ct)
+    {
+        await _grbl.SpindleOverrideResetAsync(ct);
+    }
+
+    // ── Coolant ────────────────────────────────────────
+
+    /// <summary>Flood 절삭유 토글 (M8/M9)</summary>
+    [RelayCommand]
+    private async Task CoolantFloodToggleAsync(CancellationToken ct)
+    {
+        await _grbl.CoolantFloodToggleAsync(ct);
+    }
+
+    /// <summary>Mist 절삭유 토글 (M7/M9)</summary>
+    [RelayCommand]
+    private async Task CoolantMistToggleAsync(CancellationToken ct)
+    {
+        await _grbl.CoolantMistToggleAsync(ct);
+    }
+
+    // ── Check mode ─────────────────────────────────────
+
+    /// <summary>$C — 검사 모드 토글</summary>
+    [RelayCommand]
+    private async Task CheckModeToggleAsync(CancellationToken ct)
+    {
+        await _grbl.CheckModeToggleAsync(ct);
+        IsCheckMode = !IsCheckMode;
+    }
+
+    // ── Spindle direction computed properties ──────────
+
+    /// <summary>스핀들이 정지 상태인가?</summary>
+    public bool IsSpindleOff => SpindleDirection == ' ';
+    /// <summary>스핀들이 정회전(CW) 상태인가?</summary>
+    public bool IsSpindleCW => SpindleDirection == 'S';
+    /// <summary>스핀들이 역회전(CCW) 상태인가?</summary>
+    public bool IsSpindleCCW => SpindleDirection == 'C';
+}

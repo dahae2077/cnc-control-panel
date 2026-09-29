@@ -1,0 +1,346 @@
+/*
+ * GCodeListViewModel.cs - part of ioSender UI library
+ *
+ * GCode list control ViewModel: display, select, send GCode blocks.
+ *
+ * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
+ */
+
+/*
+Copyright (c) 2025, Io Engineering (Terje Io)
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+· Redistributions of source code must retain the above copyright notice, this
+list of conditions and the following disclaimer.
+
+· Redistributions in binary form must reproduce the above copyright notice, this
+list of conditions and the following disclaimer in the documentation and/or
+other materials provided with the distribution.
+
+· Neither the name of the copyright holder nor the names of its contributors may
+be used to endorse or promote products derived from this software without
+specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+*/
+
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using ioSender.Core.Diagnostics;
+using ioSender.Core.Grbl;
+using ioSender.Core.Job;
+
+namespace ioSender.UI.ViewModels;
+
+/// <summary>
+/// Represents a single GCode block (line) with metadata for the list control.
+/// </summary>
+public class GCodeBlock
+{
+    /// <summary>1-based line number in the program.</summary>
+    public uint LineNum { get; set; }
+
+    /// <summary>Raw GCode data string.</summary>
+    public string Data { get; set; } = "";
+
+    /// <summary>Sent status indicator (e.g. "" or "✓").</summary>
+    public string Sent { get; set; } = "";
+
+    /// <summary>Whether execution should pause before this block.</summary>
+    public bool BreakAt { get; set; }
+
+    /// <summary>Whether this block is a comment-only line.</summary>
+    public bool IsComment { get; set; }
+}
+
+/// <summary>
+/// ViewModel for the GCode list control. Manages a collection of <see cref="GCodeBlock"/>
+/// items with selection, send-to-controller, breakpoints, and file-drop support.
+/// Uses callbacks instead of direct references to other ViewModels for loose coupling.
+/// </summary>
+public partial class GCodeListViewModel : ObservableObject
+{
+    private readonly IGrblProtocol _grbl;
+    private readonly IJobRunner _jobRunner;
+    private readonly IMessageBoxService _messageBox;
+
+    public GCodeListViewModel(
+        IGrblProtocol grbl,
+        IJobRunner jobRunner,
+        IMessageBoxService messageBox)
+    {
+        _grbl = grbl;
+        _jobRunner = jobRunner;
+        _messageBox = messageBox;
+        _blocks = new ObservableCollection<GCodeBlock>();
+    }
+
+    // ── Callbacks (set by host to decouple from other ViewModels) ──
+
+    /// <summary>
+    /// Optional callback for confirmation dialogs (title, message) → true if confirmed.
+    /// If not set, confirmation is skipped and the operation proceeds.
+    /// </summary>
+    public Func<string, string, bool>? ConfirmCallback { get; set; }
+
+    /// <summary>
+    /// Optional callback to copy text to the MDI input.
+    /// </summary>
+    public Action<string>? CopyToMDICallback { get; set; }
+
+    // ── Observable properties ───────────────────────────
+
+    /// <summary>All GCode blocks currently loaded.</summary>
+    [ObservableProperty]
+    private ObservableCollection<GCodeBlock> _blocks;
+
+    /// <summary>The single selected block (DataGrid selected item).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SingleSelected))]
+    [NotifyPropertyChangedFor(nameof(MultipleSelected))]
+    private GCodeBlock? _selectedBlock;
+
+    /// <summary>All selected blocks (DataGrid multi-select).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SingleSelected))]
+    [NotifyPropertyChangedFor(nameof(MultipleSelected))]
+    private IList<GCodeBlock>? _selectedBlocks;
+
+    // ── Computed properties ─────────────────────────────
+
+    /// <summary>True when exactly one block is selected.</summary>
+    public bool SingleSelected => SelectedBlock != null;
+
+    /// <summary>True when one or more blocks are selected.</summary>
+    public bool MultipleSelected =>
+        (SelectedBlocks != null && SelectedBlocks.Count > 0) || SelectedBlock != null;
+
+    // ── Public methods ──────────────────────────────────
+
+    /// <summary>
+    /// Replace all blocks with the given collection.
+    /// </summary>
+    public void LoadBlocks(IEnumerable<GCodeBlock> blocks)
+    {
+        Blocks.Clear();
+        foreach (var block in blocks)
+            Blocks.Add(block);
+    }
+
+    /// <summary>
+    /// Load a GCode file from disk: registers it with the job runner and
+    /// parses every line into <see cref="GCodeBlock"/> entries.
+    /// </summary>
+    public async Task HandleFileDrop(string filePath, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+        {
+            _messageBox.ShowError("File Error", $"File not found: {filePath}");
+            return;
+        }
+
+        try
+        {
+            // Load into the job runner so the job infrastructure is aware
+            await _jobRunner.LoadFileAsync(filePath, ct);
+
+            // Parse lines into GCodeBlock collection
+            string[] lines = await File.ReadAllLinesAsync(filePath, ct);
+            var blocks = new List<GCodeBlock>((int)(lines.Length * 1.1));
+
+            uint lineNum = 0;
+            foreach (string line in lines)
+            {
+                lineNum++;
+                string trimmed = line.Trim();
+
+                blocks.Add(new GCodeBlock
+                {
+                    LineNum = lineNum,
+                    Data = line,
+                    Sent = "",
+                    BreakAt = false,
+                    IsComment = trimmed.StartsWith(';') || trimmed.StartsWith('(')
+                                || trimmed.StartsWith("N") && trimmed.Contains('(')
+                });
+            }
+
+            LoadBlocks(blocks);
+        }
+        catch (OperationCanceledException)
+        {
+            // User cancelled — silently ignore
+        }
+        catch (Exception ex)
+        {
+            _messageBox.ShowError("Load Failed", $"Failed to load GCode file:\n{ex.Message}");
+        }
+    }
+
+    // ── Commands ────────────────────────────────────────
+
+    /// <summary>
+    /// Send selected blocks to the controller, ordered by line number.
+    /// </summary>
+    [RelayCommand]
+    private async Task SendToControllerAsync(CancellationToken ct)
+    {
+        var toSend = GetSelectedBlocksOrdered();
+        if (toSend.Count == 0)
+        {
+            _messageBox.ShowError("No Selection", "Select one or more GCode blocks to send.");
+            return;
+        }
+
+        try
+        {
+            foreach (var block in toSend)
+            {
+                ct.ThrowIfCancellationRequested();
+
+                if (string.IsNullOrWhiteSpace(block.Data) || block.IsComment)
+                    continue;
+
+                await _grbl.SendLineAsync(block.Data, ct);
+                block.Sent = "✓";
+            }
+
+            // Refresh the UI (ObservableCollection doesn't auto-detect property changes on items)
+            OnPropertyChanged(nameof(Blocks));
+        }
+        catch (OperationCanceledException)
+        {
+            // Send was cancelled
+        }
+        catch (Exception ex)
+        {
+            _messageBox.ShowError("Send Failed", $"Failed to send to controller:\n{ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Start job execution from the first selected line.
+    /// Requires confirmation via <see cref="ConfirmCallback"/> or <see cref="IMessageBoxService"/>.
+    /// </summary>
+    [RelayCommand]
+    private async Task StartFromHereAsync(CancellationToken ct)
+    {
+        var toSend = GetSelectedBlocksOrdered();
+        if (toSend.Count == 0)
+        {
+            _messageBox.ShowError("No Selection", "Select a starting line first.");
+            return;
+        }
+
+        uint firstLine = toSend[0].LineNum;
+        bool confirmed = ConfirmCallback?.Invoke(
+            "Start From Here",
+            $"Start job execution from line {firstLine}?")
+            ?? true; // If no callback is set, proceed
+
+        if (!confirmed)
+            return;
+
+        try
+        {
+            await _jobRunner.StartAsync(ct);
+
+            foreach (var block in toSend)
+            {
+                ct.ThrowIfCancellationRequested();
+
+                if (string.IsNullOrWhiteSpace(block.Data) || block.IsComment)
+                    continue;
+
+                await _grbl.SendLineAsync(block.Data, ct);
+                block.Sent = "✓";
+            }
+
+            OnPropertyChanged(nameof(Blocks));
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancelled
+        }
+        catch (Exception ex)
+        {
+            _messageBox.ShowError("Job Failed", $"Failed to start job from line {firstLine}:\n{ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Copy the selected block's data to the MDI input via <see cref="CopyToMDICallback"/>.
+    /// </summary>
+    [RelayCommand]
+    private void CopyToMDI()
+    {
+        if (SelectedBlock == null || string.IsNullOrWhiteSpace(SelectedBlock.Data))
+        {
+            _messageBox.ShowError("No Selection", "Select a GCode block to copy to MDI.");
+            return;
+        }
+
+        if (CopyToMDICallback != null)
+        {
+            CopyToMDICallback(SelectedBlock.Data);
+        }
+        else
+        {
+            _messageBox.ShowError("Not Available", "MDI copy callback is not configured.");
+        }
+    }
+
+    /// <summary>
+    /// Toggle the <see cref="GCodeBlock.BreakAt"/> flag on the selected block.
+    /// </summary>
+    [RelayCommand]
+    private void ToggleBreak()
+    {
+        if (SelectedBlock == null)
+        {
+            _messageBox.ShowError("No Selection", "Select a GCode block to toggle breakpoint.");
+            return;
+        }
+
+        SelectedBlock.BreakAt = !SelectedBlock.BreakAt;
+
+        // Notify the UI that the item changed
+        OnPropertyChanged(nameof(Blocks));
+    }
+
+    // ── Helpers ─────────────────────────────────────────
+
+    /// <summary>
+    /// Returns selected blocks ordered by <see cref="GCodeBlock.LineNum"/>.
+    /// Falls back to the single <see cref="SelectedBlock"/> if multi-select is empty.
+    /// </summary>
+    private List<GCodeBlock> GetSelectedBlocksOrdered()
+    {
+        if (SelectedBlocks != null && SelectedBlocks.Count > 0)
+        {
+            return SelectedBlocks
+                .OrderBy(b => b.LineNum)
+                .ToList();
+        }
+
+        if (SelectedBlock != null)
+        {
+            return new List<GCodeBlock> { SelectedBlock };
+        }
+
+        return new List<GCodeBlock>();
+    }
+}

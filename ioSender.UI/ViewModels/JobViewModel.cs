@@ -1,0 +1,253 @@
+/*
+ * JobViewModel.cs - part of ioSender UI library
+ *
+ * Job execution ViewModel: load, start, pause, stop.
+ *
+ * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
+ */
+
+/*
+Copyright (c) 2025, Io Engineering (Terje Io)
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+· Redistributions of source code must retain the above copyright notice, this
+list of conditions and the following disclaimer.
+
+· Redistributions in binary form must reproduce the above copyright notice, this
+list of conditions and the following disclaimer in the documentation and/or
+other materials provided with the distribution.
+
+· Neither the name of the copyright holder nor the names of its contributors may
+be used to endorse or promote products derived from this software without
+specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+*/
+
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using ioSender.Core.Job;
+
+namespace ioSender.UI.ViewModels;
+
+/// <summary>
+/// Manages GCode job lifecycle: load, start, pause, resume, stop.
+/// Wraps <see cref="IJobRunner"/> and exposes UI-bound state.
+/// </summary>
+public partial class JobViewModel : ObservableObject, IDisposable
+{
+    private readonly IJobRunner _runner;
+    private readonly Stopwatch _elapsed = new();
+    private bool _disposed;
+
+    public JobViewModel(IJobRunner runner)
+    {
+        _runner = runner;
+
+        // Subscribe to runner events
+        _runner.StateChanged += OnRunnerStateChanged;
+        _runner.LineCompleted += OnLineCompleted;
+    }
+
+    // ── Job state ───────────────────────────────────────
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanStart))]
+    [NotifyPropertyChangedFor(nameof(CanPause))]
+    [NotifyPropertyChangedFor(nameof(CanResume))]
+    [NotifyPropertyChangedFor(nameof(CanStop))]
+    [NotifyPropertyChangedFor(nameof(CanLoad))]
+    [NotifyPropertyChangedFor(nameof(IsNotRunning))]
+    private JobState _state = JobState.Idle;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title))]
+    private string _fileName = string.Empty;
+
+    [ObservableProperty]
+    private string _filePath = string.Empty;
+
+    [ObservableProperty]
+    private int _totalLines;
+
+    [ObservableProperty]
+    private int _currentLine;
+
+    [ObservableProperty]
+    private int _toolIndex;
+
+    // ── Elapsed time ────────────────────────────────────
+
+    [ObservableProperty]
+    private TimeSpan _elapsedTime;
+
+    // ── Progress (0.0 – 100.0) ──────────────────────────
+
+    public double ProgressPercent =>
+        TotalLines > 0 ? (double)CurrentLine / TotalLines * 100.0 : 0.0;
+
+    /// <summary>Window title fragment showing file name and progress.</summary>
+    public string Title =>
+        string.IsNullOrEmpty(FileName)
+            ? "ioSender"
+            : $"{FileName} ({ProgressPercent:F0}%)";
+
+    public bool IsNotRunning => State != JobState.Running;
+
+    // ── GCode display ───────────────────────────────────
+
+    /// <summary>GCode program lines for display.</summary>
+    public ObservableCollection<string> GCodeLines { get; } = new();
+
+    /// <summary>Console output / response log.</summary>
+    public ObservableCollection<string> ConsoleOutput { get; } = new();
+
+    public bool CanStart => State == JobState.Idle && !string.IsNullOrEmpty(FilePath);
+    public bool CanPause => State == JobState.Running;
+    public bool CanResume => State == JobState.Paused;
+    public bool CanStop => State is JobState.Running or JobState.Paused;
+    public bool CanLoad => State == JobState.Idle;
+
+    // ── Commands ────────────────────────────────────────
+
+    /// <summary>
+    /// Load a GCode file into the job runner.
+    /// </summary>
+    [RelayCommand]
+    private async Task LoadFileAsync(string? filePath, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+            return;
+
+        FilePath = filePath;
+        FileName = System.IO.Path.GetFileName(filePath);
+
+        try
+        {
+            await _runner.LoadFileAsync(filePath, ct);
+        }
+        catch (Exception)
+        {
+            FileName = string.Empty;
+            FilePath = string.Empty;
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Start or resume job execution.
+    /// </summary>
+    [RelayCommand]
+    private async Task StartJobAsync(CancellationToken ct)
+    {
+        if (State == JobState.Paused)
+        {
+            await _runner.ResumeAsync(ct);
+            _elapsed.Start();
+        }
+        else
+        {
+            _elapsed.Restart();
+            await _runner.StartAsync(ct);
+        }
+    }
+
+    /// <summary>
+    /// Pause (feed-hold) the running job.
+    /// </summary>
+    [RelayCommand]
+    private async Task PauseJobAsync(CancellationToken ct)
+    {
+        await _runner.PauseAsync(ct);
+        _elapsed.Stop();
+        ElapsedTime = _elapsed.Elapsed;
+    }
+
+    /// <summary>
+    /// Stop the current job entirely.
+    /// </summary>
+    [RelayCommand]
+    private async Task StopJobAsync(CancellationToken ct)
+    {
+        await _runner.StopAsync(ct);
+        _elapsed.Stop();
+        ElapsedTime = _elapsed.Elapsed;
+    }
+
+    /// <summary>
+    /// Unload the current file and reset state.
+    /// </summary>
+    [RelayCommand]
+    private void UnloadFile()
+    {
+        FileName = string.Empty;
+        FilePath = string.Empty;
+        CurrentLine = 0;
+        TotalLines = 0;
+        ElapsedTime = TimeSpan.Zero;
+        _elapsed.Reset();
+    }
+
+    /// <summary>
+    /// Rewind the loaded job to its first line without unloading the file.
+    /// Stops the runner first when a job is running or paused.
+    /// </summary>
+    [RelayCommand]
+    private async Task ResetAsync(CancellationToken ct)
+    {
+        if (State is JobState.Running or JobState.Paused)
+            await _runner.StopAsync(ct);
+
+        CurrentLine = 0;
+        ElapsedTime = TimeSpan.Zero;
+        _elapsed.Reset();
+        OnPropertyChanged(nameof(ProgressPercent));
+        OnPropertyChanged(nameof(Title));
+    }
+
+    // ── Event handlers ──────────────────────────────────
+
+    private void OnRunnerStateChanged(object? sender, JobState newState)
+    {
+        State = newState;
+
+        if (newState == JobState.Completed || newState == JobState.Error)
+        {
+            _elapsed.Stop();
+            ElapsedTime = _elapsed.Elapsed;
+        }
+    }
+
+    private void OnLineCompleted(object? sender, int line)
+    {
+        CurrentLine = line;
+        ElapsedTime = _elapsed.Elapsed;
+        OnPropertyChanged(nameof(ProgressPercent));
+        OnPropertyChanged(nameof(Title));
+    }
+
+    // ── IDisposable ─────────────────────────────────────
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+
+        _runner.StateChanged -= OnRunnerStateChanged;
+        _runner.LineCompleted -= OnLineCompleted;
+    }
+}
