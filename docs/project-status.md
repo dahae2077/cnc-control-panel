@@ -17,9 +17,9 @@
 | `ioSender.slnx` (v3.0) 빌드 | ✅ **오류 0** |
 | `ioSender/ioSender.slnx` (레거시) 빌드 | ✅ **오류 0** |
 | `ioSender XL/ioSender XL.slnx` (레거시 XL) 빌드 | ✅ **오류 0** (수정 전 컴파일 불가였음) |
-| `ioSender.Core.Tests` | ✅ **164 / 164 통과** |
+| `ioSender.Core.Tests` | ✅ **176 / 176 통과** |
 | `ioSender.IntegrationTests` | ✅ **106 통과 / 0 실패 / 1 skip** (107) |
-| 전체 테스트 | ✅ **270 통과 / 0 실패 / 1 skip** |
+| 전체 테스트 | ✅ **282 통과 / 0 실패 / 1 skip** |
 | Avalonia 앱(`ioSender.Avalonia.App`) | ✅ 기동 정상, 런타임 바인딩 오류 0건 |
 | 바인딩 정합성 (View ↔ ViewModel) | ✅ 미해결 바인딩 경로 **0건** (수정 전 30건) |
 | 워킹트리 | ✅ **수정·삭제 잔여 0건** (모두 커밋됨) |
@@ -134,7 +134,12 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
 - **Expressions 테스트 신설**(14건) — 기존 무테스트 영역.
 - **입력 견고화** — 컨트롤러/설정 데이터를 다루는 검증 없는 `Parse` 5곳
   (`OPT`, `PROBES`, `AR`, `$ES`, 툴 코드, 포트 파라미터)을 `TryParse`로 교체하고
-  회귀 테스트를 추가했다.
+  회귀 테스트를 추가했다.- **설정 백업/복원 테스트**(12건) — `GrblSettingSerializer`/`GrblSettingDetail`의
+  Export→Import 왕복, 이름 주석 연결, CRLF/마커 처리, grblHAL 헤더, `IsDirty`
+  추적을 고정했다. **결함은 없었다**(InvariantCulture + TryParse 사용).
+- **죽은 의존성 제거** — `StatusViewModel`/`MachinePositionViewModel`이
+  `IMachineState`를 주입받고도 한 번도 읽지 않아 제거했다(실제로는 상태 보고를
+  직접 사용한다). 남겨두면 "위치가 MachineState에서 온다"고 오해하게 만든다.
 - **상태 보고 파싱 테스트 확장** — 이 과정에서 위 §2.4의 두 결함(DRO가 항상 0,
   작업 좌표 부호 반대)을 발견했다. 기존 테스트는 `State`/버퍼만 확인하고
   **위치를 검증하지 않아** 결함이 가려져 있었다.
@@ -169,6 +174,7 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
 | 3D 뷰 / 선반 마법사 탭 | 안내 텍스트만 표시 |
 | WPF 앱(`ioSender.App`) | `WindowService` 미구현 → 기본 `NullWindowService`(경고 로그). WPF `MainWindow`에는 메뉴가 없어 회귀 없음 |
 | 스크래치 잔해 `c/` | 절대경로가 폴더명이 된 사고 흔적. 삭제: `Remove-Item -Recurse -Force c` |
+| `IMachineState` / `MachineState` | **아무도 갱신하지 않는 미연결 모델.** mutator(`SetCoordinateSystem` 등)에 호출자가 없고 Core DI에만 등록되어 있다. 소비처가 없어 지금은 무해하지만, 쓰려면 상태 보고를 받아 채우는 연결이 필요하다 |
 
 ### 3.3 정정: XL 언어 선택은 정상 동작한다
 
