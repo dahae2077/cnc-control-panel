@@ -213,6 +213,34 @@ public class MainWindowE2ETests : IDisposable
         console!.DataContext.Should().BeOfType<ConsoleViewModel>(
             "ConsoleView must bind to MainViewModel.Console");
     }
+    [AvaloniaFact]
+    public void HelpAndConnectionMenus_AreWiredToDialogCommands()
+    {
+        var window = CreateWindow();
+
+        var menuItems = window.GetLogicalDescendants().OfType<MenuItem>().ToList();
+
+        menuItems.Should().Contain(
+            m => (m.Header as string) == "\uC815\uBCF4(_A)" && m.Command != null,
+            "About menu must open the About dialog");
+        menuItems.Should().Contain(
+            m => (m.Header as string) == "\uC5D0\uB7EC/\uC54C\uB78C \uCF54\uB4DC(_E)" && m.Command != null,
+            "Error/alarm menu must open the reference dialog");
+        menuItems.Should().Contain(
+            m => (m.Header as string) == "\uC5B8\uC5B4 \uC124\uC815...(_S)" && m.Command != null,
+            "Language menu must open the language dialog");
+        menuItems.Should().Contain(
+            m => (m.Header as string) == "\uC5F0\uACB0 \uC124\uC815...(_S)" && m.Command != null,
+            "Connection settings menu must open the connection dialog");
+    }
+
+    [AvaloniaFact]
+    public void MainViewModel_Exposes_ToolWindows()
+    {
+        CreateWindow();
+
+        _vm.ToolWindows.Should().NotBeNull("MainViewModel must expose the auxiliary-window commands");
+    }
     // -- Interaction tests ------------------------------
 
     [AvaloniaFact]
