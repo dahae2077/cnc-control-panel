@@ -544,17 +544,3 @@ public class GrblFirmwareInfo
     #endregion
 }
 
-/// <summary>
-/// Simple probe descriptor used by GrblFirmwareInfo.
-/// </summary>
-public class ProbeInfo
-{
-    public int Id { get; }
-    public string Name { get; }
-
-    public ProbeInfo(int id, string name)
-    {
-        Id = id;
-        Name = name;
-    }
-}
