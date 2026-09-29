@@ -105,7 +105,7 @@ public class GrblFirmwareInfo
             for (int i = 0; i < _numAxes; i++)
             {
                 flags = (flags << 1) | 0x01;
-                PositionFormatString += AxisIndexToLetter(i) + ": {" + i + "}  ";
+                PositionFormatString += GrblAxisUtils.AxisIndexToLetter(i, AxisLetters) + ": {" + i + "}  ";
             }
             PositionFormatString = PositionFormatString.TrimEnd(' ');
             AxisFlags = (AxisFlags)flags;
@@ -133,61 +133,6 @@ public class GrblFirmwareInfo
 
     #endregion
 
-    #region Static axis utility methods
-
-    /// <summary>
-    /// Convert an axis index to its letter using the instance's AxisLetters.
-    /// Static overload uses the default GrblConstants.AXISLETTERS.
-    /// </summary>
-    public static string AxisIndexToLetter(int index, string? axisLetters = null)
-    {
-        return (axisLetters ?? GrblConstants.AXISLETTERS).Substring(index, 1);
-    }
-
-    /// <summary>
-    /// Instance helper: axis index → letter for this firmware's axis set.
-    /// </summary>
-    public string AxisIndexToLetter(int index)
-    {
-        return AxisLetters.Substring(index, 1);
-    }
-
-    public static int AxisLetterToIndex(string letter, string? axisLetters = null)
-    {
-        return (axisLetters ?? GrblConstants.AXISLETTERS).IndexOf(letter, StringComparison.Ordinal);
-    }
-
-    public static int AxisLetterToIndex(char letter, string? axisLetters = null)
-    {
-        return (axisLetters ?? GrblConstants.AXISLETTERS).IndexOf(letter);
-    }
-
-    public int AxisLetterToIndex(string letter)
-    {
-        return AxisLetters.IndexOf(letter, StringComparison.Ordinal);
-    }
-
-    public int AxisLetterToIndex(char letter)
-    {
-        return AxisLetters.IndexOf(letter);
-    }
-
-    public static AxisFlags AxisIndexToFlag(int index)
-    {
-        return (AxisFlags)(1 << index);
-    }
-
-    public static AxisFlags AxisLetterToFlag(string letter, string? axisLetters = null)
-    {
-        return (AxisFlags)(1 << (axisLetters ?? GrblConstants.AXISLETTERS).IndexOf(letter, StringComparison.Ordinal));
-    }
-
-    public static AxisFlags AxisLetterToFlag(char letter, string? axisLetters = null)
-    {
-        return (AxisFlags)(1 << (axisLetters ?? GrblConstants.AXISLETTERS).IndexOf(letter));
-    }
-
-    #endregion
 
     #region Parsing
 
@@ -294,10 +239,13 @@ public class GrblFirmwareInfo
             switch (parts[0])
             {
                 case "AXS" when parts.Length >= 3:
-                    if (int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int nAxes))
-                        NumAxes = nAxes;
+                    // AxisLetters must be set before NumAxes: the NumAxes setter builds
+                    // PositionFormatString from the axis letters, so assigning it afterwards
+                    // left the format string describing the previous (default) axis set.
                     AxisLetters = parts[2];
                     SignalLetters = AxisLetters + SignalLetters.Substring(9);
+                    if (int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int nAxes))
+                        NumAxes = nAxes;
                     break;
 
                 case "VER" when parts.Length >= 3:

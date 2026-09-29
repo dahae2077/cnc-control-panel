@@ -65,7 +65,7 @@ public class GrblFirmwareInfoTests
     [Fact]
     public void AxisIndexToLetter_0_ReturnsX()
     {
-        var result = GrblFirmwareInfo.AxisIndexToLetter(0);
+        var result = GrblAxisUtils.AxisIndexToLetter(0);
 
         result.Should().Be("X");
     }
@@ -73,7 +73,7 @@ public class GrblFirmwareInfoTests
     [Fact]
     public void AxisLetterToIndex_Y_Returns1()
     {
-        var result = GrblFirmwareInfo.AxisLetterToIndex("Y");
+        var result = GrblAxisUtils.AxisLetterToIndex("Y");
 
         result.Should().Be(1);
     }
@@ -81,8 +81,57 @@ public class GrblFirmwareInfoTests
     [Fact]
     public void AxisLetterToFlag_Z_ReturnsAxisFlagZ()
     {
-        var result = GrblFirmwareInfo.AxisLetterToFlag("Z");
+        var result = GrblAxisUtils.AxisLetterToFlag("Z");
 
         result.Should().Be(AxisFlags.Z);
+    }
+
+    [Fact]
+    public void AxisIndexToLetter_WithCustomAxisLetters_UsesThem()
+    {
+        GrblAxisUtils.AxisIndexToLetter(1, "ABC").Should().Be("B");
+    }
+
+    [Fact]
+    public void AxisLetterToIndex_WithCustomAxisLetters_UsesThem()
+    {
+        GrblAxisUtils.AxisLetterToIndex("B", "ABC").Should().Be(1);
+    }
+
+    [Fact]
+    public void AxisIndexToFlag_X_ReturnsAxisFlagX()
+    {
+        GrblAxisUtils.AxisIndexToFlag(0).Should().Be(AxisFlags.X);
+    }
+
+    [Fact]
+    public void AxisLetterToFlag_WithCustomAxisLetters_UsesThem()
+    {
+        GrblAxisUtils.AxisLetterToFlag("C", "ABC").Should().Be(AxisFlags.Z);
+    }
+
+    [Fact]
+    public void NumAxes_BuildsPositionFormatStringFromAxisLetters()
+    {
+        // PositionFormatString is produced by the NumAxes setter and must use the
+        // firmware's reported axis letters (not the default set).
+        var info = new GrblFirmwareInfo();
+        info.ParseInfoLine("[VER:1.3b.20201109:someid]");
+        info.ParseInfoExtended("[AXS:3:XYZ]");
+
+        info.NumAxes.Should().Be(3);
+        info.AxisLetters.Should().Be("XYZ");
+        info.PositionFormatString.Should().Be("X: {0}  Y: {1}  Z: {2}");
+    }
+
+    [Fact]
+    public void NumAxes_WithNonDefaultAxisLetters_UsesReportedLetters()
+    {
+        var info = new GrblFirmwareInfo();
+        info.ParseInfoLine("[VER:1.3b.20201109:someid]");
+        info.ParseInfoExtended("[AXS:2:AB]");
+
+        info.NumAxes.Should().Be(2);
+        info.PositionFormatString.Should().Be("A: {0}  B: {1}");
     }
 }
