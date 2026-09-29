@@ -260,7 +260,7 @@ namespace ioSender.Core.Expressions
             if ((status = read_real_value(line, ref pos, ref values[0])) != OpStatus.OK)
                 return status;
 
-            if ((status = read_operation(line, ref pos, ref operators[0])) != OpStatus.OK)
+            if ((status = NGCExprOperators.ReadOperation(line, ref pos, ref operators[0])) != OpStatus.OK)
                 return status;
 
             for (; operators[0] != BinaryOp.RightBracket;)
@@ -269,7 +269,7 @@ namespace ioSender.Core.Expressions
                 if ((status = read_real_value(line, ref pos, ref values[stack_index])) != OpStatus.OK)
                     return status;
 
-                if ((status = read_operation(line, ref pos, ref operators[stack_index])) != OpStatus.OK)
+                if ((status = NGCExprOperators.ReadOperation(line, ref pos, ref operators[stack_index])) != OpStatus.OK)
                     return status;
 
                 if (precedence(operators[stack_index]) > precedence(operators[stack_index - 1]))
