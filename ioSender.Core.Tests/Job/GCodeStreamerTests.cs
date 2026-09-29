@@ -1,0 +1,144 @@
+using ioSender.Core.Grbl;
+using ioSender.Core.Job;
+
+namespace ioSender.Core.Tests.Job;
+
+/// <summary>
+/// Tests for GCodeStreamer: stop-and-wait acknowledgement handling shared by
+/// job streaming and manual sends.
+/// </summary>
+public class GCodeStreamerTests
+{
+    private readonly IGrblProtocol _grbl = Substitute.For<IGrblProtocol>();
+
+    /// <summary>Answer the next SendLineAsync with the given response lines.</summary>
+    private void RespondWith(params string[] responses)
+    {
+        _grbl.When(g => g.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()))
+             .Do(_ =>
+             {
+                 foreach (string response in responses)
+                     _grbl.ResponseReceived += Raise.Event<EventHandler<string>>(_grbl, response);
+             });
+    }
+
+    private GCodeStreamer Create(TimeSpan? timeout = null) =>
+        new(_grbl, timeout ?? TimeSpan.FromSeconds(5));
+
+    [Fact]
+    public async Task ReturnsAcknowledged_OnOk()
+    {
+        RespondWith("ok");
+        var streamer = Create();
+        streamer.Attach();
+
+        var ack = await streamer.SendAndAwaitAckAsync("G21");
+
+        ack.Should().Be(GCodeStreamer.LineAck.Acknowledged);
+    }
+
+    [Fact]
+    public async Task ReturnsRejected_OnError()
+    {
+        RespondWith("error:20");
+        var streamer = Create();
+        streamer.Attach();
+
+        var ack = await streamer.SendAndAwaitAckAsync("G99");
+
+        ack.Should().Be(GCodeStreamer.LineAck.Rejected);
+    }
+
+    [Fact]
+    public async Task ReturnsRejected_OnAlarm()
+    {
+        RespondWith("ALARM:2");
+        var streamer = Create();
+        streamer.Attach();
+
+        var ack = await streamer.SendAndAwaitAckAsync("G0 Z-100");
+
+        ack.Should().Be(GCodeStreamer.LineAck.Rejected);
+    }
+
+    [Fact]
+    public async Task IgnoresLinesThatAreNotAcknowledgements()
+    {
+        // "[MSG:...]" and parser-state lines must not be mistaken for an ack.
+        RespondWith("[MSG:Probe connected]", "[GC:G0 G54]", "ok");
+        var streamer = Create();
+        streamer.Attach();
+
+        var ack = await streamer.SendAndAwaitAckAsync("G21");
+
+        ack.Should().Be(GCodeStreamer.LineAck.Acknowledged);
+    }
+
+    [Fact]
+    public async Task ReturnsTimedOut_WhenNothingArrives()
+    {
+        RespondWith();
+        var streamer = Create(TimeSpan.FromMilliseconds(60));
+        streamer.Attach();
+
+        var ack = await streamer.SendAndAwaitAckAsync("G21", keepWaitingWhenLate: () => false);
+
+        ack.Should().Be(GCodeStreamer.LineAck.TimedOut);
+    }
+
+    [Fact]
+    public async Task KeepsWaiting_WhenCallbackRequestsIt()
+    {
+        // Simulates a feed hold: the acknowledgement only arrives after the
+        // callback asked to keep waiting once.
+        int lateCallbacks = 0;
+        bool sent = false;
+
+        _grbl.When(g => g.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()))
+             .Do(_ => sent = true);
+
+        var streamer = Create(TimeSpan.FromMilliseconds(60));
+        streamer.Attach();
+
+        var ack = await streamer.SendAndAwaitAckAsync("G1 X10", keepWaitingWhenLate: () =>
+        {
+            lateCallbacks++;
+            if (lateCallbacks > 1)
+                return false;
+
+            _grbl.ResponseReceived += Raise.Event<EventHandler<string>>(_grbl, "ok");
+            return true;
+        });
+
+        ack.Should().Be(GCodeStreamer.LineAck.Acknowledged);
+        lateCallbacks.Should().Be(1);
+        sent.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Throws_WhenCancelled()
+    {
+        RespondWith();
+        var streamer = Create(TimeSpan.FromSeconds(30));
+        streamer.Attach();
+        using var cts = new CancellationTokenSource();
+        cts.CancelAfter(TimeSpan.FromMilliseconds(40));
+
+        var act = async () => await streamer.SendAndAwaitAckAsync("G21", cts.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task Detach_StopsListening()
+    {
+        RespondWith("ok");
+        var streamer = Create(TimeSpan.FromMilliseconds(60));
+        streamer.Attach();
+        streamer.Detach();
+
+        var ack = await streamer.SendAndAwaitAckAsync("G21", keepWaitingWhenLate: () => false);
+
+        ack.Should().Be(GCodeStreamer.LineAck.TimedOut);
+    }
+}

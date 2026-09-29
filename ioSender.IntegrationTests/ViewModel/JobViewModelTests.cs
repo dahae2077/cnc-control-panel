@@ -24,6 +24,7 @@ public class JobViewModelTests
             .AddSingleton<ICommunicationStream>(_mockStream)
             .AddSingleton<IGrblProtocol, GrblProtocol>()
             .AddSingleton<IMachineState, MachineState>()
+            .AddSingleton<GCodeStreamer>()
             .AddTransient<IJobRunner, JobRunner>()
             .AddTransient<JobViewModel>()
             .BuildServiceProvider();

@@ -35,7 +35,7 @@ public class JobRunnerTests
 
     private async Task<JobRunner> LoadedRunnerAsync(params string[] lines)
     {
-        var runner = new JobRunner(_grbl);
+        var runner = new JobRunner(_grbl, new GCodeStreamer(_grbl));
         await File.WriteAllLinesAsync(_file, lines);
         await runner.LoadFileAsync(_file);
         return runner;
@@ -119,7 +119,7 @@ public class JobRunnerTests
     [Fact]
     public async Task StartAsync_OnEmptyProgram_CompletesWithoutSending()
     {
-        var runner = new JobRunner(_grbl);
+        var runner = new JobRunner(_grbl, new GCodeStreamer(_grbl));
         await File.WriteAllLinesAsync(_file, Array.Empty<string>());
         await runner.LoadFileAsync(_file);
 
