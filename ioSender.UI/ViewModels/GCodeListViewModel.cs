@@ -75,15 +75,18 @@ public partial class GCodeListViewModel : ObservableObject
 {
     private readonly IGrblProtocol _grbl;
     private readonly IJobRunner _jobRunner;
+    private readonly GCodeStreamer _streamer;
     private readonly IMessageBoxService _messageBox;
 
     public GCodeListViewModel(
         IGrblProtocol grbl,
         IJobRunner jobRunner,
+        GCodeStreamer streamer,
         IMessageBoxService messageBox)
     {
         _grbl = grbl;
         _jobRunner = jobRunner;
+        _streamer = streamer;
         _messageBox = messageBox;
         _blocks = new ObservableCollection<GCodeBlock>();
     }
@@ -205,17 +208,42 @@ public partial class GCodeListViewModel : ObservableObject
             return;
         }
 
+        if (_jobRunner.State != JobState.Idle)
+        {
+            _messageBox.ShowError("Job Running",
+                "A job is running. Stop it before sending lines manually.");
+            return;
+        }
+
         try
         {
-            foreach (var block in toSend)
+            // Use the shared streamer so these lines obey the same stop-and-wait
+            // flow control as a job; writing them straight to the port would risk
+            // overrunning the controller buffers.
+            _streamer.Attach();
+            try
             {
-                ct.ThrowIfCancellationRequested();
+                foreach (var block in toSend)
+                {
+                    ct.ThrowIfCancellationRequested();
 
-                if (string.IsNullOrWhiteSpace(block.Data) || block.IsComment)
-                    continue;
+                    if (string.IsNullOrWhiteSpace(block.Data) || block.IsComment)
+                        continue;
 
-                await _grbl.SendLineAsync(block.Data, ct);
-                block.Sent = "✓";
+                    var ack = await _streamer.SendAndAwaitAckAsync(block.Data, ct);
+                    block.Sent = ack == GCodeStreamer.LineAck.Acknowledged ? "✓" : "✗";
+
+                    if (ack != GCodeStreamer.LineAck.Acknowledged)
+                    {
+                        _messageBox.ShowError("Send Failed",
+                            $"The controller did not accept line {block.LineNum}.");
+                        break;
+                    }
+                }
+            }
+            finally
+            {
+                _streamer.Detach();
             }
 
             // Refresh the UI (ObservableCollection doesn't auto-detect property changes on items)
