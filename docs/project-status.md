@@ -145,13 +145,30 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
 | 항목 | 내용 |
 |------|------|
 | `GCodeListViewModel.SendToControllerCommand` | 승인 대기 없이 라인을 연속 전송하는 수동 경로가 남아 있다. 현재 뷰에 바인딩되지 않아 **도달 불가**지만, 배선하면 버퍼 오버런 위험. 공용 스트리머 추출 권장 |
-| XL 언어 저장소 이원화 | 메뉴는 XML 설정(`Config.Language`)에 쓰고 시작 시에는 INI를 읽는다 → 선택한 언어가 재시작 후 반영되지 않는다 |
+| ~~XL 언어 저장소 이원화~~ | **해소(오진 정정)** — §3.3 참고 |
 | 카메라 메뉴 2개 | Avalonia 앱에 `CameraView`가 없어 `IsEnabled="False"` 유지 |
 | 3D 뷰 / 선반 마법사 탭 | 안내 텍스트만 표시 |
 | WPF 앱(`ioSender.App`) | `WindowService` 미구현 → 기본 `NullWindowService`(경고 로그). WPF `MainWindow`에는 메뉴가 없어 회귀 없음 |
 | 스크래치 잔해 `c/` | 절대경로가 폴더명이 된 사고 흔적. 삭제: `Remove-Item -Recurse -Force c` |
 
-### 3.3 코드 규칙
+### 3.3 정정: XL 언어 선택은 정상 동작한다
+
+앞선 보고에서 "메뉴는 XML 설정에 쓰고 시작 시에는 INI를 읽어 저장소가 이원화됐다"고
+적었으나 **잘못된 진단이었다.** 실측으로 확인했다.
+
+- `AppConfig.Save()`가 쓰는 파일은 `Resources.IniFile` = `ConfigPath + IniName`,
+  `IniName = "App.config"` → **`<BaseDir>\App.config`**
+- `ReadLanguageFromIni()`가 읽는 파일도 **같은 `<BaseDir>\App.config`**
+  (`ioSender/ioSender/bin/Debug/net9.0-windows/App.config`가 `<Config>` 루트의
+  설정 XML임을 확인)
+- 실제 어셈블리 `CNC.Controls.WPF.dll`의 `CNC.Controls.Config`를 `XmlSerializer`로
+  직렬화하니 `<Language>ko-KR</Language>`가 생성되었고,
+  `ReadLanguageFromIni`의 XmlReader 스캔 로직이 `'ko-KR'`을 그대로 반환했다
+
+즉 언어 메뉴가 저장한 값은 다음 시작 시 정상적으로 읽힌다.
+이번에 추가한 `Config.Language`가 빠져 있던 마지막 조각이었다.
+
+### 3.4 코드 규칙
 
 - 이번 세션 수정·신규 파일은 모두 **500줄 이내** (최대: `MainWindow.axaml` 483줄).
 - `ioSender.Core/Expressions/NGCExprTokenizer.cs` **546줄** — 단순 `partial` 분할은
