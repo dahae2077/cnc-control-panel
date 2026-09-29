@@ -1,0 +1,289 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
+using ioSender.Avalonia.App.Services;
+using ioSender.Avalonia.App.Views;
+using ioSender.Core.Diagnostics;
+using ioSender.Core.Extensions;
+using ioSender.Infrastructure;
+using ioSender.UI.Extensions;
+using ioSender.UI.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace ioSender.IntegrationTests.UI;
+
+/// <summary>
+/// End-to-end UI tests using Avalonia Headless XUnit.
+/// Opens MainWindow with full DI and verifies the composition that MainWindow.axaml
+/// actually declares. The Grbl tab hosts its job/spindle/feed controls inline and
+/// switches Jog/Macro/Goto/Outline panels via MainViewModel.QuickPanel, so tests
+/// inspect the logical tree and drive the quick-panel state directly.
+/// </summary>
+public class MainWindowE2ETests : IDisposable
+{
+    private readonly IHost _host;
+    private readonly MainViewModel _vm;
+
+    public MainWindowE2ETests()
+    {
+        _host = Host.CreateDefaultBuilder([])
+            .ConfigureServices((ctx, services) =>
+            {
+                services.AddIoSenderCore();
+                services.AddIoSenderInfrastructure();
+                services.AddIoSenderUI();
+                services.AddSingleton<IAppConfigService, AppConfigService>();
+                services.AddSingleton<IMessageBoxService, MessageBoxService>();
+                services.AddSingleton<IMacroEditorService, MacroEditorService>();
+                services.AddSingleton<MainWindow>();
+            })
+            .ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.None))
+            .Build();
+
+        _host.Start();
+        _vm = _host.Services.GetRequiredService<MainViewModel>();
+    }
+
+    // -- Window / layout tests --------------------------
+
+    [AvaloniaFact]
+    public void MainWindow_Opens_WithCorrectTitle()
+    {
+        var window = CreateWindow();
+        window.Title.Should().Be("ioSender");
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_Contains_TabControl()
+    {
+        var window = CreateWindow();
+        var tabControl = FindVisualDescendant<TabControl>(window);
+        tabControl.Should().NotBeNull("MainWindow must contain a TabControl");
+        tabControl!.ItemCount.Should().BeGreaterOrEqualTo(8);
+    }
+
+    [AvaloniaFact]
+    public void TabControl_FirstTab_IsGrbl()
+    {
+        var window = CreateWindow();
+        var tabControl = FindVisualDescendant<TabControl>(window)!;
+        var firstTab = (TabItem)tabControl.Items[0]!;
+        firstTab.Header.Should().Be("Grbl");
+    }
+
+    [AvaloniaFact]
+    public void GrblTab_Contains_DROControl()
+    {
+        var window = CreateWindow();
+        FindVisualDescendant<DROControl>(window).Should().NotBeNull("Grbl tab must have DROControl");
+    }
+
+    [AvaloniaFact]
+    public void GrblTab_Contains_SignalsControl()
+    {
+        var window = CreateWindow();
+        FindVisualDescendant<SignalsControl>(window).Should().NotBeNull("Grbl tab must have SignalsControl (left panel)");
+    }
+
+    [AvaloniaFact]
+    public void GrblTab_JobButtons_StartPauseStop()
+    {
+        var window = CreateWindow();
+
+        var buttonTexts = window.GetLogicalDescendants()
+            .OfType<Button>()
+            .Select(b => b.Content as string)
+            .OfType<string>()
+            .ToList();
+
+        buttonTexts.Should().Contain(t => t.StartsWith("\u25B6"), "cycle start button");
+        buttonTexts.Should().Contain(t => t.StartsWith("\u23F8"), "feed hold button");
+        buttonTexts.Should().Contain(t => t.StartsWith("\u23F9"), "stop button");
+    }
+
+    [AvaloniaFact]
+    public void GrblTab_Has_SpindleSection()
+    {
+        var window = CreateWindow();
+        TextOf(window).Should().Contain("\uC8FC\uCD95 (Spindle)", "Grbl tab must expose the spindle section");
+    }
+
+    [AvaloniaFact]
+    public void GrblTab_Has_FeedOverrideSection()
+    {
+        var window = CreateWindow();
+        TextOf(window).Should().Contain("\uC774\uC1A1 \uC18D\uB3C4 (Feed)", "Grbl tab must expose the feed override section");
+    }
+
+    [AvaloniaFact]
+    public void GrblTab_Has_CoolantSection()
+    {
+        var window = CreateWindow();
+        TextOf(window).Should().Contain("\uC808\uC0AD\uC720 (Coolant)", "Grbl tab must expose the coolant section");
+    }
+
+    // -- Quick panel tests ------------------------------
+
+    [AvaloniaFact]
+    public void QuickPanel_Jog_IsSelected_And_Hosts_JogView()
+    {
+        var window = CreateWindow();
+
+        _vm.SwitchQuickPanelCommand.Execute("Jog");
+
+        _vm.IsQuickPanelJog.Should().BeTrue("QuickPanel must switch to Jog");
+        FindLogicalDescendant<JogView>(window).Should().NotBeNull("Jog panel must host JogView");
+    }
+
+    [AvaloniaFact]
+    public void QuickPanel_Switching_Toggles_Back_To_Main()
+    {
+        CreateWindow();
+
+        _vm.SwitchQuickPanelCommand.Execute("Jog");
+        _vm.IsQuickPanelJog.Should().BeTrue();
+
+        _vm.SwitchQuickPanelCommand.Execute("Jog");
+        _vm.IsQuickPanelMain.Should().BeTrue("re-selecting the active panel returns to Main");
+    }
+
+    // -- Status bar -------------------------------------
+
+    [AvaloniaFact]
+    public void StatusBar_Has_GrblStateText()
+    {
+        var window = CreateWindow();
+        // Status bar uses inline {Binding Status.GrblState}, not a StatusView control
+        TextOf(window).Should().Contain(
+            t => t.Contains("Unknown") || t.Contains("Idle"),
+            "Status bar must display Grbl state");
+    }
+
+    // -- Standalone views -------------------------------
+
+    [AvaloniaFact]
+    public void ConnectionView_HasStreamTypeComboBox_WithThreeOptions()
+    {
+        var view = new ConnectionView { DataContext = _host.Services.GetRequiredService<ConnectionViewModel>() };
+        var host = new Window { Content = view, Width = 400, Height = 300 };
+        host.Show();
+
+        var itemCounts = host.GetLogicalDescendants().OfType<ComboBox>().Select(c => c.ItemCount).ToList();
+
+        itemCounts.Should().Contain(3, "Serial, Telnet, TCP stream types");
+    }
+
+    [AvaloniaFact]
+    public void JogView_HasAxisButtons()
+    {
+        var view = new JogView { DataContext = _host.Services.GetRequiredService<JogViewModel>() };
+        var host = new Window { Content = view, Width = 400, Height = 400 };
+        host.Show();
+
+        var buttons = host.GetLogicalDescendants().OfType<Button>().ToList();
+
+        // X+/X-, Y+/Y-, Z+/Z-, A+/A- and a Cancel button
+        buttons.Count.Should().BeGreaterOrEqualTo(9, "8 axis buttons + Cancel");
+    }
+
+    [AvaloniaFact]
+    public void SubTabs_ProgramAndConsole_ResolveAgainstMainViewModel()
+    {
+        var window = CreateWindow();
+
+        // The Grbl tab hosts an inner 3-item TabControl: program / 3D view / console.
+        var inner = window.GetLogicalDescendants()
+            .OfType<TabControl>()
+            .FirstOrDefault(t => t.ItemCount == 3);
+        inner.Should().NotBeNull("Grbl tab must host the GCode sub-tab control");
+
+        inner!.SelectedIndex = 0; // program
+        var gcodeList = FindLogicalDescendant<GCodeListView>(window);
+        gcodeList.Should().NotBeNull("program sub-tab must host GCodeListView");
+        gcodeList!.DataContext.Should().BeOfType<GCodeListViewModel>(
+            "GCodeListView must bind to MainViewModel.GCodeList, not to JobViewModel");
+
+        inner.SelectedIndex = 2; // console
+        var console = FindLogicalDescendant<ConsoleView>(window);
+        console.Should().NotBeNull("console sub-tab must host ConsoleView");
+        console!.DataContext.Should().BeOfType<ConsoleViewModel>(
+            "ConsoleView must bind to MainViewModel.Console");
+    }
+    // -- Interaction tests ------------------------------
+
+    [AvaloniaFact]
+    public void TabSwitch_GrblToSettings_ShowsSettingsView()
+    {
+        var window = CreateWindow();
+        var tabControl = FindVisualDescendant<TabControl>(window)!;
+
+        tabControl.SelectedIndex = 6; // Settings: Grbl
+
+        FindVisualDescendant<SettingsView>(window).Should().NotBeNull("Settings tab must have SettingsView");
+    }
+
+    [AvaloniaFact]
+    public void TabSwitch_GrblToOffsets_ShowsOffsetView()
+    {
+        var window = CreateWindow();
+        var tabControl = FindVisualDescendant<TabControl>(window)!;
+
+        tabControl.SelectedIndex = 4; // Offsets
+
+        FindVisualDescendant<OffsetView>(window).Should().NotBeNull("Offsets tab must have OffsetView");
+    }
+
+    // -- Helpers ----------------------------------------
+
+    private MainWindow CreateWindow()
+    {
+        var mainWindow = _host.Services.GetRequiredService<MainWindow>();
+        mainWindow.DataContext = _vm;
+        mainWindow.Show();
+        return mainWindow;
+    }
+
+    /// <summary>All TextBlock texts declared in the window logical tree.</summary>
+    private static List<string> TextOf(Window window) =>
+        window.GetLogicalDescendants()
+            .OfType<TextBlock>()
+            .Select(t => t.Text)
+            .OfType<string>()
+            .ToList();
+
+    private static T? FindVisualDescendant<T>(Control root) where T : Control
+    {
+        if (root is T match)
+            return match;
+
+        foreach (var child in root.GetVisualDescendants())
+        {
+            if (child is T t)
+                return t;
+        }
+        return default;
+    }
+
+    private static T? FindLogicalDescendant<T>(ILogical root) where T : class
+    {
+        if (root is T match)
+            return match;
+
+        foreach (var child in root.GetLogicalDescendants())
+        {
+            if (child is T t)
+                return t;
+        }
+        return default;
+    }
+
+    public void Dispose()
+    {
+        _host.StopAsync().GetAwaiter().GetResult();
+        _host.Dispose();
+    }
+}
