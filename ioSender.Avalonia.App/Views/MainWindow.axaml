@@ -24,7 +24,7 @@
                 <MenuItem Header="연결(_C)" Command="{Binding Connection.ConnectCommand}"/>
                 <MenuItem Header="연결 해제(_D)" Command="{Binding Connection.DisconnectCommand}"/>
                 <Separator/>
-                <MenuItem Header="연결 설정...(_S)"/>
+                <MenuItem Header="연결 설정...(_S)" Command="{Binding ToolWindows.OpenConnectionSettingsCommand}"/>
             </MenuItem>
             <MenuItem Header="카메라(_M)">
                 <MenuItem Header="카메라 열기(_O)" IsEnabled="False"/>
@@ -33,13 +33,12 @@
             <MenuItem Header="도움말(_H)">
                 <MenuItem Header="위키(_W)"/>
                 <MenuItem Header="사용 팁(_T)"/>
-                <MenuItem Header="에러/알람 코드(_E)"/>
+                <MenuItem Header="에러/알람 코드(_E)" Command="{Binding ToolWindows.OpenErrorsAndAlarmsCommand}"/>
                 <Separator/>
-                <MenuItem Header="정보(_A)"/>
+                <MenuItem Header="정보(_A)" Command="{Binding ToolWindows.OpenAboutCommand}"/>
             </MenuItem>
             <MenuItem Header="언어(_L)">
-                <MenuItem Header="한국어"/>
-                <MenuItem Header="English"/>
+                <MenuItem Header="언어 설정...(_S)" Command="{Binding ToolWindows.OpenLanguageCommand}"/>
             </MenuItem>
         </Menu>
 

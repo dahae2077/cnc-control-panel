@@ -45,6 +45,7 @@ using ioSender.Core.Diagnostics;
 using ioSender.Core.Extensions;
 using ioSender.Infrastructure;
 using ioSender.UI.Extensions;
+using ioSender.UI.Services;
 using ioSender.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -86,6 +87,7 @@ public partial class App : Application
                         services.AddSingleton<IAppConfigService, AppConfigService>();
                         services.AddSingleton<IMessageBoxService, MessageBoxService>();
                         services.AddSingleton<IMacroEditorService, Services.MacroEditorService>();
+                        services.AddSingleton<IWindowService, WindowService>();
 
                         // Views
                         services.AddSingleton<MainWindow>();
