@@ -256,17 +256,25 @@ public partial class GCodeListViewModel : ObservableObject
 
         try
         {
-            await _jobRunner.StartAsync(ct);
-
-            foreach (var block in toSend)
+            // Delegate to the job runner so the program is streamed with the same
+            // acknowledgement-based flow control used by the main job control.
+            // Sending the lines directly here would bypass that and risk
+            // overrunning the controller buffers.
+            void OnLineCompleted(object? sender, int line)
             {
-                ct.ThrowIfCancellationRequested();
+                int index = line - 1;
+                if (index >= 0 && index < Blocks.Count)
+                    Blocks[index].Sent = "✓";
+            }
 
-                if (string.IsNullOrWhiteSpace(block.Data) || block.IsComment)
-                    continue;
-
-                await _grbl.SendLineAsync(block.Data, ct);
-                block.Sent = "✓";
+            _jobRunner.LineCompleted += OnLineCompleted;
+            try
+            {
+                await _jobRunner.StartAsync((int)firstLine, ct);
+            }
+            finally
+            {
+                _jobRunner.LineCompleted -= OnLineCompleted;
             }
 
             OnPropertyChanged(nameof(Blocks));

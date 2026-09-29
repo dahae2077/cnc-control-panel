@@ -209,8 +209,9 @@ public partial class JobViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task ResetAsync(CancellationToken ct)
     {
-        if (State is JobState.Running or JobState.Paused)
-            await _runner.StopAsync(ct);
+        // StopAsync always returns the runner to Idle (and rewinds), so a job
+        // that already Completed or Failed can be re-run after Reset.
+        await _runner.StopAsync(ct);
 
         CurrentLine = 0;
         ElapsedTime = TimeSpan.Zero;
