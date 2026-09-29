@@ -18,7 +18,7 @@
                 <Separator/>
                 <MenuItem Header="콘솔 열기(_O)" Command="{Binding OpenConsoleCommand}"/>
                 <Separator/>
-                <MenuItem Header="종료(_E)" Command="{Binding CloseFileCommand}"/>
+                <MenuItem Header="종료(_E)" Command="{Binding ToolWindows.ExitCommand}"/>
             </MenuItem>
             <MenuItem Header="연결(_C)">
                 <MenuItem Header="연결(_C)" Command="{Binding Connection.ConnectCommand}"/>
@@ -131,22 +131,9 @@
                         <!-- 컨텐츠 영역: MDI (상단고정) + 패널 오버레이 -->
                         <DockPanel>
                             <!-- MDI 입력창 (항상 보임) -->
-                            <Border DockPanel.Dock="Top" Padding="4" Margin="0,0,0,4"
-                                    BorderBrush="#555" BorderThickness="1" CornerRadius="3"
-                                    Background="#2D2D2D"
-                                    DataContext="{Binding MDI}">
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <TextBox Grid.Column="0" Text="{Binding MdiText}"
-                                             Watermark="MDI 명령 입력... (예: G0 X10 Y20)"
-                                             FontFamily="Consolas" FontSize="14"/>
-                                    <Button Grid.Column="1" Content="Send" Width="56"
-                                            Height="28" Margin="6,0,0,0"
-                                            FontWeight="Bold" FontSize="13"
-                                            Background="#1976D2" Foreground="White"
-                                            BorderBrush="#1565C0" CornerRadius="3"
-                                            Command="{Binding SendMDICommand}"/>
-                                </Grid>
-                            </Border>
+                            <!-- MDI 입력 + Cycle Start / Feed Hold (실시간 명령 포함) -->
+                            <views:MDIView DockPanel.Dock="Top" Margin="0,0,0,4"
+                                           DataContext="{Binding MDI}"/>
                             <Grid>
                             <!-- ── 메인 패널 (기본) ── -->
                             <ScrollViewer IsVisible="{Binding IsQuickPanelMain}">
@@ -377,8 +364,8 @@
                                             FontWeight="Bold" FontSize="15"
                                             Background="#607D8B" Foreground="White"
                                             BorderBrush="#455A64" CornerRadius="3"
-                                            Command="{Binding UnloadFileCommand}"
-                                            ToolTip.Tip="처음으로 되감기"/>
+                                            Command="{Binding ResetCommand}"
+                                            ToolTip.Tip="파일을 유지한 채 첫 라인으로 되감기"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Orientation="Horizontal"
                                             VerticalAlignment="Center"
@@ -391,6 +378,21 @@
                                                Margin="6,0,0,0" MinWidth="36"
                                                VerticalAlignment="Center" FontSize="14"
                                                Foreground="#BBBBBB"/>
+                                    <TextBlock Text="{Binding CurrentLine, StringFormat='  \{0\}'}"
+                                               VerticalAlignment="Center" FontSize="14"
+                                               Foreground="#888"/>
+                                    <TextBlock Text="{Binding TotalLines, StringFormat='/\{0\}'}"
+                                               Margin="0,0,8,0"
+                                               VerticalAlignment="Center" FontSize="14"
+                                               Foreground="#888"/>
+                                    <TextBlock Text="{Binding FileName}"
+                                               VerticalAlignment="Center" FontSize="14"
+                                               MaxWidth="180" TextTrimming="CharacterEllipsis"
+                                               ToolTip.Tip="현재 파일"
+                                               Foreground="#BBB"/>
+                                    <TextBlock Text="{Binding ToolIndex, StringFormat='  T\{0\}'}"
+                                               VerticalAlignment="Center" FontSize="14"
+                                               Foreground="#888"/>
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -455,7 +457,7 @@
         <Border DockPanel.Dock="Bottom" Padding="6,3"
                 BorderBrush="#484848" BorderThickness="0,1,0,0"
                 Background="#252525">
-            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto">
                 <TextBlock Grid.Column="0" Text="상태:" FontWeight="Bold"
                            Foreground="#999" Margin="0,0,4,0" FontSize="14"/>
                 <TextBlock Grid.Column="1" Text="{Binding Status.GrblState}"
@@ -470,6 +472,17 @@
                 <Separator Grid.Column="5" Margin="4,0"/>
                 <TextBlock Grid.Column="6" Text="{Binding Status.JogStepText}"
                            Margin="4,0" Foreground="#888" FontSize="14"/>
+                <Separator Grid.Column="7" Margin="4,0"/>
+                <StackPanel Grid.Column="8" Orientation="Horizontal" Margin="4,0">
+                    <TextBlock Text="Rx:" FontWeight="Bold" Foreground="#888"
+                               Margin="0,0,2,0" FontSize="14"/>
+                    <TextBlock Text="{Binding Status.RxBufferAvailable}" Foreground="#888"
+                               Margin="0,0,8,0" FontSize="14"/>
+                    <TextBlock Text="Plan:" FontWeight="Bold" Foreground="#888"
+                               Margin="0,0,2,0" FontSize="14"/>
+                    <TextBlock Text="{Binding Status.PlanBufferAvailable}" Foreground="#888"
+                               FontSize="14"/>
+                </StackPanel>
             </Grid>
         </Border>
     </DockPanel>

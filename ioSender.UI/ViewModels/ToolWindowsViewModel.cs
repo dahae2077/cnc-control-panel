@@ -12,7 +12,8 @@ namespace ioSender.UI.ViewModels;
 
 /// <summary>
 /// Owns the commands that open the application's auxiliary windows
-/// (connection settings, language, about, error/alarm reference) and links.
+/// (connection settings, language, about, error/alarm reference), links,
+/// and application lifecycle (exit).
 /// Exposed to XAML as <see cref="MainViewModel.ToolWindows"/>.
 /// </summary>
 public partial class ToolWindowsViewModel : ObservableObject
@@ -62,4 +63,8 @@ public partial class ToolWindowsViewModel : ObservableObject
     /// <summary>Open the project wiki in the default browser.</summary>
     [RelayCommand]
     private void OpenWiki() => _urls?.Open(WikiUrl);
+
+    /// <summary>Exit the application.</summary>
+    [RelayCommand]
+    private void Exit() => _windows.Shutdown();
 }

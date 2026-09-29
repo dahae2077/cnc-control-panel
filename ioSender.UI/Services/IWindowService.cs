@@ -22,4 +22,9 @@ public interface IWindowService
     /// Show <paramref name="viewModel"/> in a modeless window.
     /// </summary>
     void Show(object viewModel);
+
+    /// <summary>
+    /// Request application shutdown (equivalent to closing the main window).
+    /// </summary>
+    void Shutdown();
 }

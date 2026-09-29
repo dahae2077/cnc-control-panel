@@ -33,6 +33,13 @@ public sealed class WindowService : IWindowService
     /// <summary>Show the view in a modeless window.</summary>
     public void Show(object viewModel) => ShowModeless(CreateWindow(viewModel));
 
+    /// <summary>Request application shutdown.</summary>
+    public void Shutdown()
+    {
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.Shutdown();
+    }
+
     private static Task ShowModeless(Window window)
     {
         window.Show();

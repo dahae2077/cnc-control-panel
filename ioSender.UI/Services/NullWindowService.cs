@@ -34,4 +34,9 @@ public sealed class NullWindowService : IWindowService
         _diagnostics?.LogWarning(
             $"WindowService: no window host registered; '{viewModel.GetType().Name}' was not shown.");
     }
+
+    public void Shutdown()
+    {
+        _diagnostics?.LogWarning("WindowService: no host registered; shutdown request ignored.");
+    }
 }
