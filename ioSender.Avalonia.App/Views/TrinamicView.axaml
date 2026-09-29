@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ioSender.Avalonia.App.Views.TrinamicView">
+
+    <StackPanel Spacing="8" Margin="6"
+                IsVisible="{Binding IsVisible}">
+
+        <!-- Header -->
+        <TextBlock Text="Trinamic 모터 드라이버 튜너 — 추후 구현"
+                   FontWeight="Bold" FontSize="14"
+                   HorizontalAlignment="Center"
+                   Margin="0,0,0,8"/>
+
+        <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8">
+            <StackPanel Spacing="8">
+
+                <!-- Axis selection -->
+                <TextBlock Text="축 선택" FontWeight="SemiBold" Margin="0,0,0,4"/>
+
+                <StackPanel Spacing="4">
+                    <RadioButton Content="X" IsChecked="{Binding AxisX}" GroupName="TrinamicAxis"/>
+                    <RadioButton Content="Y" IsChecked="{Binding AxisY}" GroupName="TrinamicAxis"/>
+                    <RadioButton Content="Z" IsChecked="{Binding AxisZ}" GroupName="TrinamicAxis"/>
+                    <RadioButton Content="A" IsChecked="{Binding AxisA}" GroupName="TrinamicAxis"/>
+                    <RadioButton Content="B" IsChecked="{Binding AxisB}" GroupName="TrinamicAxis"/>
+                    <RadioButton Content="C" IsChecked="{Binding AxisC}" GroupName="TrinamicAxis"/>
+                </StackPanel>
+
+                <!-- Placeholder read-outs -->
+                <StackPanel Spacing="4">
+                    <TextBlock>
+                        <Run Text="Stall 값: "/>
+                        <Run Text="{Binding StallValue, StringFormat={}{0:F2}}"/>
+                    </TextBlock>
+                    <TextBlock>
+                        <Run Text="축 부하: "/>
+                        <Run Text="{Binding AxisLoad, StringFormat={}{0:F2}}"/>
+                    </TextBlock>
+                </StackPanel>
+
+                <!-- Load Data -->
+                <Button Content="Load Data"
+                        Command="{Binding LoadDataCommand}"
+                        HorizontalAlignment="Center"/>
+
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

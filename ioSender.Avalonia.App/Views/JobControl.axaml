@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ioSender.Avalonia.App.Views.JobControl">
+    <!-- Job execution control: file load, start/pause/stop, progress -->
+    <Border Padding="6" BorderBrush="Gray" BorderThickness="0,1,0,0">
+        <StackPanel Spacing="4">
+            <!-- File selector + action buttons -->
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto">
+                <Button Grid.Column="0" Content="..." Width="28" Margin="0,0,4,0"
+                        Command="{Binding LoadFileCommand}"/>
+                <TextBlock Grid.Column="1" Text="{Binding FileName}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" Margin="2,0"/>
+                <Button Grid.Column="2" Content="▶" Width="36" Margin="2,0" ToolTip.Tip="Start"
+                        Command="{Binding StartJobCommand}" IsEnabled="{Binding CanStart}"/>
+                <Button Grid.Column="3" Content="⏸" Width="36" Margin="2,0" ToolTip.Tip="Pause"
+                        Command="{Binding PauseJobCommand}" IsEnabled="{Binding CanPause}"/>
+                <Button Grid.Column="4" Content="⏹" Width="36" Margin="2,0" ToolTip.Tip="Stop"
+                        Command="{Binding StopJobCommand}" IsEnabled="{Binding CanStop}"/>
+                <Button Grid.Column="5" Content="✕" Width="36" Margin="2,0" ToolTip.Tip="Unload"
+                        Command="{Binding UnloadFileCommand}" IsEnabled="{Binding CanLoad}"/>
+                <Button Grid.Column="6" Content="Rst" Width="40" Margin="4,0,0,0" ToolTip.Tip="Reset"
+                        Command="{Binding ResetCommand}"/>
+            </Grid>
+            <!-- Progress bar -->
+            <Grid ColumnDefinitions="*,Auto">
+                <ProgressBar Grid.Column="0" Height="16"
+                             Value="{Binding ProgressPercent}" Minimum="0" Maximum="100"/>
+                <TextBlock Grid.Column="1" Text="{Binding ProgressPercent, StringFormat={}{0:F0}%}"
+                           Margin="8,0,0,0" MinWidth="40" VerticalAlignment="Center"/>
+            </Grid>
+            <!-- Info line -->
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Line:" FontWeight="Bold" Margin="0,0,4,0"/>
+                <TextBlock Text="{Binding CurrentLine}" MinWidth="50"/>
+                <TextBlock Text=" / " Margin="4,0"/>
+                <TextBlock Text="{Binding TotalLines}" MinWidth="50"/>
+                <TextBlock Text="  Elapsed:" Margin="12,0,4,0" FontWeight="Bold"/>
+                <TextBlock Text="{Binding ElapsedTime, StringFormat=hh\\:mm\\:ss}"/>
+                <TextBlock Text="  Tool:" Margin="8,0,4,0" FontWeight="Bold"/>
+                <TextBlock Text="{Binding ToolIndex}"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

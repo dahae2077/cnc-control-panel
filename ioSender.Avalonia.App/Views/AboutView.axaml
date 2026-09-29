@@ -1,0 +1,30 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ioSender.Avalonia.App.Views.AboutView"
+        Width="400" Height="300"
+        Title="정보">
+    <StackPanel VerticalAlignment="Center"
+                HorizontalAlignment="Center"
+                Spacing="12"
+                Margin="24">
+        <TextBlock Text="{Binding AppName}"
+                   FontSize="20"
+                   FontWeight="Bold"
+                   HorizontalAlignment="Center"/>
+        <TextBlock Text="{Binding Version}"
+                   HorizontalAlignment="Center"/>
+        <TextBlock Text="{Binding Copyright}"
+                   HorizontalAlignment="Center"/>
+        <TextBlock Text="{Binding Description}"
+                   TextWrapping="Wrap"
+                   HorizontalAlignment="Center"/>
+        <TextBlock Text="{Binding RepositoryUrl}"
+                   Foreground="Blue"
+                   Cursor="Hand"
+                   HorizontalAlignment="Center"/>
+        <Button Content="닫기"
+                Command="{Binding CloseCommand}"
+                HorizontalAlignment="Center"
+                Width="80"/>
+    </StackPanel>
+</Window>

@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:converters="clr-namespace:ioSender.Avalonia.App.Converters"
+             x:Class="ioSender.Avalonia.App.Views.MDIView">
+    <Border Padding="8" Margin="4" BorderBrush="Gray" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- MDI input -->
+            <Grid Grid.Row="0" Margin="0,0,0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox Grid.Column="0"
+                         Text="{Binding MdiText}"
+                         IsEnabled="{Binding IsSending, Converter={StaticResource InvertBoolConverter}}"/>
+                <Button Grid.Column="1" Content="Send" Width="50" Margin="4,0,0,0"
+                        Command="{Binding SendMDICommand}"
+                        IsEnabled="{Binding IsSending, Converter={StaticResource InvertBoolConverter}}"/>
+            </Grid>
+
+            <!-- Quick actions -->
+            <StackPanel Grid.Row="1" Orientation="Horizontal">
+                <Button Content="Cycle Start" Width="80" Margin="0,0,4,0"
+                        Command="{Binding CycleStartCommand}"/>
+                <Button Content="Feed Hold" Width="80"
+                        Command="{Binding FeedHoldCommand}"/>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

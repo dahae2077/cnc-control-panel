@@ -1,0 +1,111 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ioSender.Avalonia.App.Views.MachinePositionView"
+             IsVisible="{Binding IsVisible}">
+    <!-- Machine Position flyout panel -->
+    <Border BorderBrush="DarkGray"
+            BorderThickness="1"
+            CornerRadius="3"
+            Background="#FFE5E5EA"
+            Padding="6">
+        <Grid Width="275"
+              RowDefinitions="Auto,Auto,Auto">
+
+            <!-- Row 0: Header + close button -->
+            <Grid Grid.Row="0"
+                  ColumnDefinitions="*,Auto"
+                  Margin="0,0,0,4">
+                <TextBlock Grid.Column="0"
+                           Text="Machine Position"
+                           FontWeight="Bold"
+                           FontSize="13"
+                           VerticalAlignment="Center"/>
+                <Button Grid.Column="1"
+                        Content="&#x00D7;"
+                        Width="22"
+                        Height="22"
+                        Padding="0"
+                        FontSize="14"
+                        FontWeight="Bold"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Foreground="Gray"
+                        Command="{Binding CloseCommand}"
+                        ToolTip.Tip="Close"/>
+            </Grid>
+
+            <!-- Row 1: X, Y, Z coordinates -->
+            <StackPanel Grid.Row="1"
+                        Orientation="Horizontal"
+                        Margin="0,0,0,4">
+                <TextBlock Text="X:"
+                           VerticalAlignment="Center"
+                           Margin="0,0,2,0"
+                           FontWeight="Bold"/>
+                <TextBox Text="{Binding X, StringFormat='{}{0:0.000}'}"
+                         IsReadOnly="True"
+                         Width="70"
+                         Margin="2"
+                         FontFamily="Consolas"/>
+                <TextBlock Text="Y:"
+                           VerticalAlignment="Center"
+                           Margin="0,0,2,0"
+                           FontWeight="Bold"/>
+                <TextBox Text="{Binding Y, StringFormat='{}{0:0.000}'}"
+                         IsReadOnly="True"
+                         Width="70"
+                         Margin="2"
+                         FontFamily="Consolas"
+                         IsVisible="{Binding IsYAxisVisible}"/>
+                <TextBlock Text="Z:"
+                           VerticalAlignment="Center"
+                           Margin="0,0,2,0"
+                           FontWeight="Bold"/>
+                <TextBox Text="{Binding Z, StringFormat='{}{0:0.000}'}"
+                         IsReadOnly="True"
+                         Width="70"
+                         Margin="2"
+                         FontFamily="Consolas"/>
+            </StackPanel>
+
+            <!-- Row 2: A, B, C axes (conditional) -->
+            <StackPanel Grid.Row="2"
+                        Orientation="Horizontal"
+                        Margin="0,0,0,4">
+                <TextBlock Text="A:"
+                           VerticalAlignment="Center"
+                           Margin="0,0,2,0"
+                           FontWeight="Bold"
+                           IsVisible="{Binding IsAXVisible}"/>
+                <TextBox Text="{Binding A, StringFormat='{}{0:0.000}'}"
+                         IsReadOnly="True"
+                         Width="70"
+                         Margin="2"
+                         FontFamily="Consolas"
+                         IsVisible="{Binding IsAXVisible}"/>
+                <TextBlock Text="B:"
+                           VerticalAlignment="Center"
+                           Margin="0,0,2,0"
+                           FontWeight="Bold"
+                           IsVisible="{Binding IsBVisible}"/>
+                <TextBox Text="{Binding B, StringFormat='{}{0:0.000}'}"
+                         IsReadOnly="True"
+                         Width="70"
+                         Margin="2"
+                         FontFamily="Consolas"
+                         IsVisible="{Binding IsBVisible}"/>
+                <TextBlock Text="C:"
+                           VerticalAlignment="Center"
+                           Margin="0,0,2,0"
+                           FontWeight="Bold"
+                           IsVisible="{Binding IsCVisible}"/>
+                <TextBox Text="{Binding C, StringFormat='{}{0:0.000}'}"
+                         IsReadOnly="True"
+                         Width="70"
+                         Margin="2"
+                         FontFamily="Consolas"
+                         IsVisible="{Binding IsCVisible}"/>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

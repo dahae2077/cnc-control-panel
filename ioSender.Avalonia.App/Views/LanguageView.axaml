@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ioSender.Avalonia.App.Views.LanguageView">
+    <StackPanel Spacing="8" Margin="8">
+        <TextBlock Text="언어 선택" FontWeight="Bold" FontSize="14"/>
+        <ComboBox ItemsSource="{Binding Languages}"
+                  SelectedItem="{Binding SelectedLanguage}"
+                  HorizontalAlignment="Left"
+                  MinWidth="200"/>
+        <TextBlock Text="언어 변경은 앱 재시작 시 적용됩니다."
+                   Foreground="Gray"
+                   FontStyle="Italic"/>
+    </StackPanel>
+</UserControl>

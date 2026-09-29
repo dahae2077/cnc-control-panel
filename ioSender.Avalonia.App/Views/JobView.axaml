@@ -1,0 +1,210 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ioSender.Avalonia.App.Views.JobView">
+    <DockPanel Margin="4">
+        <!-- Left panel: DRO + Signals + Status -->
+        <Border DockPanel.Dock="Left" Width="200" Padding="4" Margin="0,0,4,0"
+                BorderBrush="Gray" BorderThickness="1">
+            <StackPanel Spacing="6">
+                <!-- DRO (Work Position) -->
+                <Border Padding="4" BorderBrush="DarkGray" BorderThickness="0,0,0,1">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="작업 좌표 (WPos)" FontWeight="Bold" FontSize="13" Margin="0,0,0,4"/>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Grid.Column="0" Text="X:" FontWeight="Bold" Width="18"/>
+                            <TextBlock Grid.Column="1" Text="{Binding PosX, StringFormat={}{0:F3}}"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Grid.Column="0" Text="Y:" FontWeight="Bold" Width="18"/>
+                            <TextBlock Grid.Column="1" Text="{Binding PosY, StringFormat={}{0:F3}}"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Grid.Column="0" Text="Z:" FontWeight="Bold" Width="18"/>
+                            <TextBlock Grid.Column="1" Text="{Binding PosZ, StringFormat={}{0:F3}}"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Grid.Column="0" Text="A:" FontWeight="Bold" Width="18"/>
+                            <TextBlock Grid.Column="1" Text="{Binding PosA, StringFormat={}{0:F3}}"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Machine Position -->
+                <Border Padding="4" BorderBrush="DarkGray" BorderThickness="0,0,0,1">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="기계 좌표 (MPos)" FontWeight="Bold" FontSize="13" Margin="0,0,0,4"/>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Grid.Column="0" Text="X:" FontWeight="Bold" Width="18"/>
+                            <TextBlock Grid.Column="1" Text="{Binding MposX, StringFormat={}{0:F3}}"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Grid.Column="0" Text="Y:" FontWeight="Bold" Width="18"/>
+                            <TextBlock Grid.Column="1" Text="{Binding MposY, StringFormat={}{0:F3}}"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Grid.Column="0" Text="Z:" FontWeight="Bold" Width="18"/>
+                            <TextBlock Grid.Column="1" Text="{Binding MposZ, StringFormat={}{0:F3}}"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- State -->
+                <Border Padding="4">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="상태" FontWeight="Bold" FontSize="13" Margin="0,0,0,2"/>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Grid.Column="0" Text="상태:" Width="50"/>
+                            <TextBlock Grid.Column="1" Text="{Binding GrblState}"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Grid.Column="0" Text="WCS:" Width="50"/>
+                            <TextBlock Grid.Column="1" Text="{Binding WorkCoordinateSystem}"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- Right panel: Overrides + Spindle/Coolant -->
+        <Border DockPanel.Dock="Right" Width="220" Padding="4" Margin="4,0,0,0"
+                BorderBrush="Gray" BorderThickness="1">
+            <StackPanel Spacing="8">
+                <!-- Overrides -->
+                <Border Padding="4" BorderBrush="DarkGray" BorderThickness="0,0,0,1">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="오버라이드" FontWeight="Bold" FontSize="13" Margin="0,0,0,4"/>
+                        
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <TextBlock Grid.Column="0" Text="Feed:" Width="50"/>
+                            <Slider Grid.Column="1" Minimum="10" Maximum="200"
+                                    Value="{Binding FeedOverride}"/>
+                            <TextBlock Grid.Column="2" Text="{Binding FeedOverride, StringFormat={}{0}%}" Width="40"
+                                       TextAlignment="Right"/>
+                        </Grid>
+                        
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <TextBlock Grid.Column="0" Text="Rapid:" Width="50"/>
+                            <Slider Grid.Column="1" Minimum="25" Maximum="100"
+                                    Value="{Binding RapidOverride}"/>
+                            <TextBlock Grid.Column="2" Text="{Binding RapidOverride, StringFormat={}{0}%}" Width="40"
+                                       TextAlignment="Right"/>
+                        </Grid>
+                        
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <TextBlock Grid.Column="0" Text="Spindle:" Width="50"/>
+                            <Slider Grid.Column="1" Minimum="50" Maximum="200"
+                                    Value="{Binding SpindleOverride}"/>
+                            <TextBlock Grid.Column="2" Text="{Binding SpindleOverride, StringFormat={}{0}%}" Width="40"
+                                       TextAlignment="Right"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Spindle -->
+                <Border Padding="4" BorderBrush="DarkGray" BorderThickness="0,0,0,1">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="스핀들" FontWeight="Bold" FontSize="13" Margin="0,0,0,4"/>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Grid.Column="0" Text="RPM:" Width="50"/>
+                            <TextBlock Grid.Column="1" Text="{Binding SpindleRPM, StringFormat={}{0:F0}}"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Grid.Column="0" Text="방향:" Width="50"/>
+                            <TextBlock Grid.Column="1" Text="{Binding SpindleDirection}"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Signals -->
+                <Border Padding="4">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="신호" FontWeight="Bold" FontSize="13" Margin="0,0,0,3"/>
+                        <CheckBox IsChecked="{Binding IsMist}" IsEnabled="False">미스트</CheckBox>
+                        <CheckBox IsChecked="{Binding IsFlood}" IsEnabled="False">플러드</CheckBox>
+                        <CheckBox IsChecked="{Binding IsLimitX}" IsEnabled="False">Limit X</CheckBox>
+                        <CheckBox IsChecked="{Binding IsLimitY}" IsEnabled="False">Limit Y</CheckBox>
+                        <CheckBox IsChecked="{Binding IsLimitZ}" IsEnabled="False">Limit Z</CheckBox>
+                        <CheckBox IsChecked="{Binding IsEStop}" IsEnabled="False"
+                                  Foreground="Red">E-Stop</CheckBox>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- Bottom: Job control -->
+        <Border DockPanel.Dock="Bottom" Padding="4" BorderBrush="Gray" BorderThickness="0,1,0,0">
+            <StackPanel Spacing="4">
+                <!-- File + progress -->
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
+                    <Button Grid.Column="0" Content="..." Width="28" Margin="0,0,4,0"
+                            Command="{Binding LoadFileCommand}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding FileName}" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+                    <Button Grid.Column="2" Content="Start" Width="55" Margin="4,0"
+                            Command="{Binding StartJobCommand}" IsEnabled="{Binding CanStart}"/>
+                    <Button Grid.Column="3" Content="Pause" Width="55" Margin="0,0,4,0"
+                            Command="{Binding PauseJobCommand}" IsEnabled="{Binding CanPause}"/>
+                    <Button Grid.Column="4" Content="Stop" Width="55" Margin="0,0,4,0"
+                            Command="{Binding StopJobCommand}" IsEnabled="{Binding CanStop}"/>
+                    <Button Grid.Column="5" Content="Unload" Width="55"
+                            Command="{Binding UnloadFileCommand}" IsEnabled="{Binding CanLoad}"/>
+                </Grid>
+                
+                <!-- Progress -->
+                <Grid ColumnDefinitions="*,Auto">
+                    <ProgressBar Grid.Column="0" Height="14"
+                                 Value="{Binding ProgressPercent}" Minimum="0" Maximum="100"/>
+                    <TextBlock Grid.Column="1" Text="{Binding ProgressPercent, StringFormat={}{0:F0}%}"
+                               Margin="8,0,0,0" MinWidth="40" VerticalAlignment="Center"/>
+                </Grid>
+                
+                <!-- Info -->
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Line:" FontWeight="Bold" Margin="0,0,4,0"/>
+                    <TextBlock Text="{Binding CurrentLine}" MinWidth="50"/>
+                    <TextBlock Text=" / " Margin="4,0"/>
+                    <TextBlock Text="{Binding TotalLines}" MinWidth="50"/>
+                    <TextBlock Text="  Elapsed:" Margin="12,0,4,0" FontWeight="Bold"/>
+                    <TextBlock Text="{Binding ElapsedTime, StringFormat=hh\\:mm\\:ss}"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Center: GCode tabs -->
+        <TabControl TabStripPlacement="Bottom">
+            <TabItem Header="프로그램">
+                <Border Padding="4">
+                    <ListBox ItemsSource="{Binding GCodeLines}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" FontFamily="Consolas"
+                                           FontSize="12"/>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+            </TabItem>
+            <TabItem Header="콘솔">
+                <Border Padding="8">
+                    <StackPanel Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBox Grid.Column="0" Text="{Binding MdiText}"
+                                     Watermark="MDI 명령 입력..."/>
+                            <Button Grid.Column="1" Content="Send" Width="50" Margin="4,0,0,0"
+                                    Command="{Binding SendMDICommand}"/>
+                        </Grid>
+                        <ListBox ItemsSource="{Binding ResponseHistory}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" FontFamily="Consolas"
+                                               FontSize="11" TextWrapping="Wrap"/>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+                </Border>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

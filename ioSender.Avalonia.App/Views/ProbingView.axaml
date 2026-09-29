@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ioSender.Avalonia.App.Views.ProbingView">
+    <DockPanel Margin="8">
+        <TextBlock DockPanel.Dock="Top" Text="프로빙" FontWeight="Bold" FontSize="16" Margin="0,0,0,12"/>
+        <StackPanel Spacing="8" MaxWidth="600">
+            <!-- Basic probe controls -->
+            <Border Padding="12" BorderBrush="Gray" BorderThickness="1" CornerRadius="4">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="기본 프로빙" FontWeight="SemiBold" FontSize="14"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="축 방향:" VerticalAlignment="Center" Width="60"/>
+                        <ComboBox SelectedIndex="0" Width="80">
+                            <ComboBoxItem>Z-</ComboBoxItem>
+                            <ComboBoxItem>Z+</ComboBoxItem>
+                            <ComboBoxItem>X-</ComboBoxItem>
+                            <ComboBoxItem>X+</ComboBoxItem>
+                            <ComboBoxItem>Y-</ComboBoxItem>
+                            <ComboBoxItem>Y+</ComboBoxItem>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="이송 속도:" VerticalAlignment="Center" Width="60"/>
+                        <NumericUpDown Value="50" Minimum="1" Maximum="5000" Width="100"/>
+                        <TextBlock Text="mm/min" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="최대 거리:" VerticalAlignment="Center" Width="60"/>
+                        <NumericUpDown Value="10" Minimum="0.1" Maximum="500" Width="100" Increment="0.1"/>
+                        <TextBlock Text="mm" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="프로브 시작" Width="100" IsEnabled="False"/>
+                        <Button Content="취소" Width="70" IsEnabled="False"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="프로빙 기능은 GrblHAL 연결 후 활성화됩니다."
+                       HorizontalAlignment="Center" Foreground="Gray" FontSize="12"
+                       Margin="0,12,0,0"/>
+        </StackPanel>
+    </DockPanel>
+</UserControl>

@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ioSender.Avalonia.App.Views.PIDLogView">
+
+    <StackPanel Spacing="8" Margin="6"
+                IsVisible="{Binding IsVisible}">
+
+        <!-- Header -->
+        <TextBlock Text="PID 튜너 — 추후 구현"
+                   FontWeight="Bold" FontSize="14"
+                   HorizontalAlignment="Center"
+                   Margin="0,0,0,8"/>
+
+        <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8">
+            <StackPanel Spacing="8">
+
+                <!-- Data labels -->
+                <StackPanel Spacing="4">
+                    <TextBlock>
+                        <Run Text="Target: "/>
+                        <Run Text="{Binding Target}"/>
+                    </TextBlock>
+                    <TextBlock>
+                        <Run Text="Error: "/>
+                        <Run Text="{Binding Error}"/>
+                    </TextBlock>
+                    <TextBlock>
+                        <Run Text="Actual: "/>
+                        <Run Text="{Binding Actual}"/>
+                    </TextBlock>
+                </StackPanel>
+
+                <!-- Error scale slider -->
+                <StackPanel Spacing="2">
+                    <TextBlock>
+                        <Run Text="오차 스케일: "/>
+                        <Run Text="{Binding ErrorScale, StringFormat={}{0:F1}}"/>
+                    </TextBlock>
+                    <Slider Minimum="0" Maximum="5"
+                            Value="{Binding ErrorScale}"
+                            TickFrequency="0.1"
+                            Width="200" HorizontalAlignment="Left"/>
+                </StackPanel>
+
+                <!-- Get data -->
+                <Button Content="Get data"
+                        Command="{Binding GetDataCommand}"
+                        HorizontalAlignment="Center"/>
+
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

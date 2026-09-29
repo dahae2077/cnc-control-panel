@@ -1,0 +1,11 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ioSender.Avalonia.App.Views.CoolantControl">
+    <Border Padding="6" BorderBrush="DarkGray" BorderThickness="1" Margin="0,2">
+        <StackPanel Spacing="2">
+            <TextBlock Text="쿨런트" FontWeight="Bold" FontSize="12"/>
+            <CheckBox IsChecked="{Binding IsMist}" IsEnabled="False">미스트</CheckBox>
+            <CheckBox IsChecked="{Binding IsFlood}" IsEnabled="False">플러드</CheckBox>
+        </StackPanel>
+    </Border>
+</UserControl>

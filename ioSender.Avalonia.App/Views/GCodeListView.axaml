@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:dg="https://github.com/avaloniaui"
+             x:Class="ioSender.Avalonia.App.Views.GCodeListView">
+    <DockPanel>
+        <!-- DataGrid for GCode block list -->
+        <dg:DataGrid ItemsSource="{Binding Blocks}"
+                     SelectedItem="{Binding SelectedBlock, Mode=TwoWay}"
+                     IsReadOnly="True"
+                     AutoGenerateColumns="False"
+                     SelectionMode="Extended"
+                     CanUserResizeColumns="True"
+                     CanUserReorderColumns="False"
+                     CanUserSortColumns="False"
+                     GridLinesVisibility="Horizontal"
+                     HeadersVisibility="Column">
+            <!-- Columns -->
+            <dg:DataGrid.Columns>
+                <!-- LineNum column -->
+                <dg:DataGridTextColumn Header="Line"
+                                       Binding="{Binding LineNum}"
+                                       Width="60"
+                                       IsReadOnly="True"/>
+
+                <!-- Sent column -->
+                <dg:DataGridTextColumn Header="Sent"
+                                       Binding="{Binding Sent}"
+                                       Width="50"
+                                       IsReadOnly="True"/>
+
+                <!-- Data column -->
+                <dg:DataGridTextColumn Header="GCode"
+                                       Binding="{Binding Data}"
+                                       Width="*"
+                                       IsReadOnly="True"/>
+            </dg:DataGrid.Columns>
+
+        </dg:DataGrid>
+
+        <!-- Context menu -->
+    </DockPanel>
+</UserControl>

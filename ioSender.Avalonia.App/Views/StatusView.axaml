@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ioSender.Avalonia.App.Views.StatusView">
+    <Border Padding="2">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- State -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="4,0">
+                <TextBlock Text="State:" FontWeight="Bold" Margin="0,0,4,0"/>
+                <TextBlock Text="{Binding GrblState}"/>
+            </StackPanel>
+
+            <!-- Position -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="4,0">
+                <TextBlock Text="WPos:" FontWeight="Bold" Margin="0,0,4,0"/>
+                <TextBlock Text="X:"/>
+                <TextBlock Text="{Binding PosX, StringFormat={}{0:F3}}" Margin="0,0,4,0"/>
+                <TextBlock Text="Y:"/>
+                <TextBlock Text="{Binding PosY, StringFormat={}{0:F3}}" Margin="0,0,4,0"/>
+                <TextBlock Text="Z:"/>
+                <TextBlock Text="{Binding PosZ, StringFormat={}{0:F3}}"/>
+            </StackPanel>
+
+            <!-- Overrides -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="4,0">
+                <TextBlock Text="F:" FontWeight="Bold" Margin="0,0,2,0"/>
+                <TextBlock Text="{Binding FeedOverride, StringFormat={}{0}%}" Margin="0,0,8,0"/>
+                <TextBlock Text="S:" FontWeight="Bold" Margin="0,0,2,0"/>
+                <TextBlock Text="{Binding SpindleOverride, StringFormat={}{0}%}" Margin="0,0,8,0"/>
+                <TextBlock Text="R:" FontWeight="Bold" Margin="0,0,2,0"/>
+                <TextBlock Text="{Binding RapidOverride, StringFormat={}{0}%}"/>
+            </StackPanel>
+
+            <!-- Buffer -->
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="4,0">
+                <TextBlock Text="Rx:" FontWeight="Bold" Margin="0,0,2,0"/>
+                <TextBlock Text="{Binding RxBufferAvailable}" Margin="0,0,4,0"/>
+                <TextBlock Text="Plan:" FontWeight="Bold" Margin="0,0,2,0"/>
+                <TextBlock Text="{Binding PlanBufferAvailable}"/>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

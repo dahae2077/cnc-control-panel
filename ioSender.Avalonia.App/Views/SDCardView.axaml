@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ioSender.Avalonia.App.Views.SDCardView">
+    <DockPanel Margin="8">
+        <TextBlock DockPanel.Dock="Top" Text="SD 카드" FontWeight="Bold" FontSize="16" Margin="0,0,0,12"/>
+        <StackPanel Spacing="8" MaxWidth="600">
+            <!-- SD card controls -->
+            <Border Padding="12" BorderBrush="Gray" BorderThickness="1" CornerRadius="4">
+                <StackPanel Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="마운트" Width="80"/>
+                        <Button Content="새로고침" Width="80"/>
+                        <Button Content="업로드" Width="80"/>
+                    </StackPanel>
+
+                    <ListBox Height="200">
+                        <ListBoxItem>연결 후 파일 목록이 표시됩니다.</ListBoxItem>
+                    </ListBox>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="실행" Width="70"/>
+                        <Button Content="중지" Width="70"/>
+                        <Button Content="삭제" Width="70"/>
+                        <Button Content="되감기" Width="70"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="SD 카드 기능은 GrblHAL 연결 후 활성화됩니다."
+                       HorizontalAlignment="Center" Foreground="Gray" FontSize="12"
+                       Margin="0,8,0,0"/>
+        </StackPanel>
+    </DockPanel>
+</UserControl>

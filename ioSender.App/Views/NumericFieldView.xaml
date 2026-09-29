@@ -1,0 +1,34 @@
+<UserControl x:Class="ioSender.App.Views.NumericFieldView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Padding="2">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*" MinWidth="60"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Label -->
+            <TextBlock Grid.Column="0"
+                       Text="{Binding Label}"
+                       VerticalAlignment="Center"
+                       Margin="0,0,4,0"
+                       ToolTip="{Binding Tooltip2}"/>
+
+            <!-- Value text box -->
+            <TextBox Grid.Column="1"
+                     Text="{Binding Value, Converter={StaticResource DoubleNanConverter}, ConverterParameter={Binding Format}, UpdateSourceTrigger=PropertyChanged}"
+                     VerticalAlignment="Center"
+                     IsReadOnly="{Binding IsReadOnly}"
+                     ToolTip="{Binding Tooltip2}"/>
+
+            <!-- Unit suffix -->
+            <TextBlock Grid.Column="2"
+                       Text="{Binding Unit}"
+                       VerticalAlignment="Center"
+                       Margin="4,0,0,0"
+                       ToolTip="{Binding Tooltip2}"/>
+        </Grid>
+    </Border>
+</UserControl>
