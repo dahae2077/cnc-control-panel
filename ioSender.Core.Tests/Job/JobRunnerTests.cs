@@ -1,0 +1,195 @@
+using ioSender.Core.Grbl;
+using ioSender.Core.Job;
+
+namespace ioSender.Core.Tests.Job;
+
+/// <summary>
+/// Tests for JobRunner: stop-and-wait streaming where a line is only sent after
+/// the controller acknowledged the previous one.
+/// </summary>
+public class JobRunnerTests
+{
+    private readonly IGrblProtocol _grbl = Substitute.For<IGrblProtocol>();
+    private readonly List<string> _sent = new();
+    private readonly string _file;
+
+    /// <summary>
+    /// Responses the fake controller returns for a sent line. Reassigned per test;
+    /// the "when/do" hook itself is installed only once so it never stacks.
+    /// </summary>
+    private Func<string, IEnumerable<string>> _responder = _ => new[] { "ok" };
+
+    public JobRunnerTests()
+    {
+        _grbl.When(g => g.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()))
+             .Do(ci =>
+             {
+                 string line = ci.ArgAt<string>(0);
+                 _sent.Add(line);
+                 foreach (string response in _responder(line))
+                     _grbl.ResponseReceived += Raise.Event<EventHandler<string>>(_grbl, response);
+             });
+
+        _file = Path.Combine(Path.GetTempPath(), $"job-{Guid.NewGuid():N}.nc");
+    }
+
+    private async Task<JobRunner> LoadedRunnerAsync(params string[] lines)
+    {
+        var runner = new JobRunner(_grbl);
+        await File.WriteAllLinesAsync(_file, lines);
+        await runner.LoadFileAsync(_file);
+        return runner;
+    }
+
+    [Fact]
+    public async Task LoadFileAsync_ResetsProgressAndState()
+    {
+        var runner = await LoadedRunnerAsync("G21", "G0 X0");
+
+        runner.State.Should().Be(JobState.Idle);
+        runner.CurrentLine.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task StartAsync_SendsEveryLineInOrder_AndCompletes()
+    {
+        var runner = await LoadedRunnerAsync("G21", "G0 X0", "G1 X10");
+        var states = new List<JobState>();
+        var completed = new List<int>();
+        runner.StateChanged += (_, s) => states.Add(s);
+        runner.LineCompleted += (_, n) => completed.Add(n);
+
+        await runner.StartAsync();
+
+        _sent.Should().Equal("G21", "G0 X0", "G1 X10");
+        completed.Should().Equal(1, 2, 3);
+        runner.CurrentLine.Should().Be(3);
+        runner.State.Should().Be(JobState.Completed);
+        states.Should().ContainInOrder(JobState.Running, JobState.Completed);
+    }
+
+    [Fact]
+    public async Task StartAsync_FromLine_SkipsEarlierLines()
+    {
+        var runner = await LoadedRunnerAsync("G21", "G0 X0", "G1 X10");
+
+        await runner.StartAsync(2);
+
+        _sent.Should().Equal("G0 X0", "G1 X10");
+        runner.State.Should().Be(JobState.Completed);
+    }
+
+    [Fact]
+    public async Task StartAsync_StopsAtFirstError_AndReportsError()
+    {
+        var runner = await LoadedRunnerAsync("G21", "G99", "G0 X0");
+        _responder = line => line == "G99" ? new[] { "error:20" } : new[] { "ok" };
+
+        await runner.StartAsync();
+
+        _sent.Should().Equal("G21", "G99");
+        runner.State.Should().Be(JobState.Error);
+    }
+
+    [Fact]
+    public async Task StartAsync_StopsAtAlarm()
+    {
+        var runner = await LoadedRunnerAsync("G21", "G0 Z-100");
+        _responder = line => line == "G0 Z-100" ? new[] { "ALARM:2" } : new[] { "ok" };
+
+        await runner.StartAsync();
+
+        runner.State.Should().Be(JobState.Error);
+    }
+
+    [Fact]
+    public async Task StartAsync_IgnoresLinesThatAreNotAcknowledgements()
+    {
+        // "[MSG:...]" must not be mistaken for an acknowledgement, otherwise the
+        // stream would advance one line too early.
+        var runner = await LoadedRunnerAsync("G21", "G0 X0");
+        _responder = _ => new[] { "[MSG:Probe connected]", "[GC:G0 G54]", "ok" };
+
+        await runner.StartAsync();
+
+        _sent.Should().Equal("G21", "G0 X0");
+        runner.State.Should().Be(JobState.Completed);
+    }
+
+    [Fact]
+    public async Task StartAsync_OnEmptyProgram_CompletesWithoutSending()
+    {
+        var runner = new JobRunner(_grbl);
+        await File.WriteAllLinesAsync(_file, Array.Empty<string>());
+        await runner.LoadFileAsync(_file);
+
+        await runner.StartAsync();
+
+        _sent.Should().BeEmpty();
+        runner.State.Should().Be(JobState.Completed);
+    }
+
+    [Fact]
+    public async Task PauseAsync_SendsFeedHold_AndResumeDoesNotStartASecondLoop()
+    {
+        var runner = await LoadedRunnerAsync("G21", "G0 X0", "G1 X10");
+
+        // Withhold the acknowledgement of the first line so the loop parks while
+        // waiting for it, which is exactly the state a feed hold has to handle.
+        int answered = 0;
+        _responder = _ => answered++ == 0 ? Array.Empty<string>() : new[] { "ok" };
+
+        var run = runner.StartAsync();
+        await runner.PauseAsync();
+
+        runner.State.Should().Be(JobState.Paused);
+        await _grbl.Received(1).FeedHoldAsync(Arg.Any<CancellationToken>());
+        _sent.Should().Equal("G21");
+
+        // Release the acknowledgement, then cycle-start.
+        _grbl.ResponseReceived += Raise.Event<EventHandler<string>>(_grbl, "ok");
+        await runner.ResumeAsync();
+        await run;
+
+        await _grbl.Received(1).CycleStartAsync(Arg.Any<CancellationToken>());
+        _sent.Should().Equal("G21", "G0 X0", "G1 X10");
+        runner.State.Should().Be(JobState.Completed);
+    }
+
+    [Fact]
+    public async Task StopAsync_SendsSoftReset_AndReturnsToIdle()
+    {
+        var runner = await LoadedRunnerAsync("G21", "G0 X0", "G1 X10");
+
+        // Withhold the first acknowledgement so the loop is mid-send when stopped.
+        int answered = 0;
+        _responder = _ => answered++ == 0 ? Array.Empty<string>() : new[] { "ok" };
+
+        var run = runner.StartAsync();
+        await runner.StopAsync();
+
+        await _grbl.Received(1).SoftResetAsync(Arg.Any<CancellationToken>());
+        runner.State.Should().Be(JobState.Idle);
+        runner.CurrentLine.Should().Be(0);
+
+        await run;
+    }
+
+    [Fact]
+    public async Task Stop_AfterCompletion_AllowsRunningAgain()
+    {
+        var runner = await LoadedRunnerAsync("G21", "G0 X0");
+
+        await runner.StartAsync();
+        runner.State.Should().Be(JobState.Completed);
+
+        await runner.StopAsync();
+        runner.State.Should().Be(JobState.Idle);
+
+        _sent.Clear();
+        await runner.StartAsync();
+
+        _sent.Should().Equal("G21", "G0 X0");
+        runner.State.Should().Be(JobState.Completed);
+    }
+}
