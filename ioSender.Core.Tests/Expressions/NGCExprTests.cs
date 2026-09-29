@@ -161,6 +161,28 @@ public class NGCExprTests
     }
 
     [Fact]
+    public void GetNamedParameter_SelectedTool_WithNumericCode_ReturnsIt()
+    {
+        var machine = Substitute.For<IMachine>();
+        machine.SelectedTool.Returns(new ToolInfo { Code = "3" });
+        var e = new NGCExpr(machine);
+
+        e.GetNamedParameter(NamedParam.selected_tool).Should().Be(3.0);
+    }
+
+    [Fact]
+    public void GetNamedParameter_SelectedTool_WithNonNumericCode_ReturnsMinusOne()
+    {
+        // Tool codes come from the controller; a named tool must not abort
+        // evaluation of the surrounding expression.
+        var machine = Substitute.For<IMachine>();
+        machine.SelectedTool.Returns(new ToolInfo { Code = "probe" });
+        var e = new NGCExpr(machine);
+
+        e.GetNamedParameter(NamedParam.selected_tool).Should().Be(-1.0);
+    }
+
+    [Fact]
     public void IsStartOfExpression_DetectsBracketAndHash()
     {
         var e = Create();

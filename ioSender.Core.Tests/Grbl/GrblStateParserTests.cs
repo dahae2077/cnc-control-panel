@@ -88,6 +88,25 @@ public class GrblStateParserTests
     }
 
     [Fact]
+    public void ParseStatus_MalformedAutoReportInterval_DoesNotThrow()
+    {
+        // The "AR:" field comes from the controller; a non-numeric value must not
+        // abort status parsing.
+        var report = GrblStateParser.ParseStatus("<Idle|AR:abc>");
+
+        report.AutoReportingEnabled.Should().BeTrue();
+        report.AutoReportInterval.Should().Be(0);
+    }
+
+    [Fact]
+    public void ParseStatus_AutoReportInterval_IsParsed()
+    {
+        var report = GrblStateParser.ParseStatus("<Idle|AR:250>");
+
+        report.AutoReportInterval.Should().Be(250);
+    }
+
+    [Fact]
     public void ParseAlarmCode_Alarm1_Returns1()
     {
         var result = GrblStateParser.ParseAlarmCode("ALARM:1");

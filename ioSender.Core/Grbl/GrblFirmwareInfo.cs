@@ -337,18 +337,20 @@ public class GrblFirmwareInfo
         HasVariableSpindle = s[0].Contains('V');
         HasReversableSpindle = !s[0].Contains('D');
 
-        if (s.Length > 1)
-            PlanBufferSize = int.Parse(s[1], CultureInfo.InvariantCulture);
-        if (s.Length > 2)
-            SerialBufferSize = int.Parse(s[2], CultureInfo.InvariantCulture);
-        if (s.Length > 3 && IsGrblHAL)
+        // Controller responses are untrusted input: never let a malformed
+        // numeric field abort $I parsing with a FormatException.
+        if (s.Length > 1 && int.TryParse(s[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int planBuffer))
+            PlanBufferSize = planBuffer;
+        if (s.Length > 2 && int.TryParse(s[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int serialBuffer))
+            SerialBufferSize = serialBuffer;
+        if (s.Length > 3 && IsGrblHAL &&
+            int.TryParse(s[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int nAxes))
         {
-            int nAxes = int.Parse(s[3], CultureInfo.InvariantCulture);
             if (NumAxes != nAxes)
                 NumAxes = nAxes;
         }
-        if (s.Length > 4)
-            NumTools = int.Parse(s[4], CultureInfo.InvariantCulture);
+        if (s.Length > 4 && int.TryParse(s[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out int numTools))
+            NumTools = numTools;
     }
 
     /// <summary>
@@ -371,7 +373,8 @@ public class GrblFirmwareInfo
             }
             else if (value.StartsWith("PROBES=", StringComparison.Ordinal))
             {
-                UpdateProbes((Probes)int.Parse(value.Substring(7), CultureInfo.InvariantCulture));
+                if (int.TryParse(value.Substring(7), NumberStyles.Integer, CultureInfo.InvariantCulture, out int probes))
+                    UpdateProbes((Probes)probes);
             }
             else switch (value)
             {

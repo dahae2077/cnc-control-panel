@@ -65,20 +65,28 @@ public class GrblSettingDetail
     {
         string[] values = data.Split('|');
 
-        Id = int.Parse(values[0], CultureInfo.InvariantCulture);
-        GroupId = values.Length > 1 ? int.Parse(values[1], CultureInfo.InvariantCulture) : 0;
+        // $ES contents come from the controller: a malformed field must not abort
+        // the whole settings load, so every numeric field is parsed leniently.
+        Id = int.TryParse(values[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) ? id : 0;
+        GroupId = values.Length > 1 &&
+                  int.TryParse(values[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int groupId)
+            ? groupId
+            : 0;
         Name = values.Length > 2 ? values[2] : string.Empty;
         EnglishName = Name;
         Unit = values.Length > 3 ? values[3] : string.Empty;
-        DataType = values.Length > 4 && values[4].Length > 0
-            ? (GrblSettingDataType)int.Parse(values[4], CultureInfo.InvariantCulture)
+        DataType = values.Length > 4 && values[4].Length > 0 &&
+                   int.TryParse(values[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out int dataType)
+            ? (GrblSettingDataType)dataType
             : GrblSettingDataType.TEXT;
         Format = values.Length > 5 ? values[5] : string.Empty;
-        Min = values.Length > 6 && values[6].Length > 0
-            ? double.Parse(values[6], CultureInfo.InvariantCulture)
+        Min = values.Length > 6 && values[6].Length > 0 &&
+              double.TryParse(values[6], NumberStyles.Float, CultureInfo.InvariantCulture, out double min)
+            ? min
             : double.NaN;
-        Max = values.Length > 7 && values[7].Length > 0
-            ? double.Parse(values[7], CultureInfo.InvariantCulture)
+        Max = values.Length > 7 && values[7].Length > 0 &&
+              double.TryParse(values[7], NumberStyles.Float, CultureInfo.InvariantCulture, out double max)
+            ? max
             : double.NaN;
         RebootRequired = values.Length > 8 && values[8] == "1";
         AllowNull = values.Length > 9 && values[9] == "1";

@@ -294,7 +294,10 @@ public static class GrblStateParser
 
             case "AR":
                 report.AutoReportingEnabled = true;
-                report.AutoReportInterval = string.IsNullOrEmpty(value) ? 0 : int.Parse(value, CultureInfo.InvariantCulture);
+                report.AutoReportInterval =
+                    int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int interval)
+                        ? interval
+                        : 0;
                 break;
 
             case "THC":

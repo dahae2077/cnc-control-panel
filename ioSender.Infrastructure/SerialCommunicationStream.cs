@@ -34,6 +34,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+using System.Globalization;
 using System.IO.Ports;
 using System.Text;
 using ioSender.Core.Communication;
@@ -67,7 +68,13 @@ public class SerialCommunicationStream : ICommunicationStream
 
         string[] parameter = portName[(portName.IndexOf(':') + 1)..].Split(',');
 
-        if (parameter.Length < 4)
+        // The parameter string comes from persisted settings and may still hold
+        // the "COMn" placeholder, so validate the numeric fields instead of
+        // letting int.Parse abort construction.
+        if (parameter.Length < 4 ||
+            !int.TryParse(parameter[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int baud) ||
+            !int.TryParse(parameter[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int dataBits) ||
+            !int.TryParse(parameter[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int stopBits))
         {
             LastError = $"Invalid serial port parameters: {portName}";
             return;
@@ -76,10 +83,10 @@ public class SerialCommunicationStream : ICommunicationStream
         _serialPort = new SerialPort
         {
             PortName = portName[..portName.IndexOf(':')],
-            BaudRate = int.Parse(parameter[0]),
+            BaudRate = baud,
             Parity = ParseParity(parameter[1]),
-            DataBits = int.Parse(parameter[2]),
-            StopBits = int.Parse(parameter[3]) == 1 ? StopBits.One : StopBits.Two,
+            DataBits = dataBits,
+            StopBits = stopBits == 1 ? StopBits.One : StopBits.Two,
             ReceivedBytesThreshold = 1,
             ReadTimeout = 50,
             ReadBufferSize = CommsConstants.RxBufferSize,

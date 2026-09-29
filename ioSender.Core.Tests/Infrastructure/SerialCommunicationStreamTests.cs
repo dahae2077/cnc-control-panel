@@ -48,6 +48,17 @@ public class SerialCommunicationStreamTests
     }
 
     [Fact]
+    public void Constructor_NonNumericPortParams_DoesNotThrow()
+    {
+        // Settings may still hold the "COMn" placeholder; a bad parameter string
+        // must be reported through LastError instead of throwing.
+        var stream = new SerialCommunicationStream("COM1:abc,N,8,1");
+
+        stream.IsOpen.Should().BeFalse();
+        stream.LastError.Should().NotBeNullOrEmpty();
+    }
+
+    [Fact]
     public void PurgeQueue_NotOpen_DoesNotThrow()
     {
         var stream = new SerialCommunicationStream("COM_NONEXISTENT", 9600);

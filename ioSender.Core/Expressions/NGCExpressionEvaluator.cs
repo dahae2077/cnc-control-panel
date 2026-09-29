@@ -360,7 +360,13 @@ namespace ioSender.Core.Expressions
                     break;
 
                 case NamedParam.selected_tool:
-                    value = machine.SelectedTool == null ? -1d : double.Parse(machine.SelectedTool.Code);
+                    // Tool codes come from the controller; a non-numeric code must
+                    // not abort evaluation of the surrounding expression.
+                    value = machine.SelectedTool != null &&
+                            double.TryParse(machine.SelectedTool.Code, NumberStyles.Float,
+                                            CultureInfo.InvariantCulture, out double toolCode)
+                        ? toolCode
+                        : -1d;
                     break;
 
                 case NamedParam.current_pocket:

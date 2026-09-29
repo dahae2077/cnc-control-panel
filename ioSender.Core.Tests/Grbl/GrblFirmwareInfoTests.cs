@@ -110,6 +110,86 @@ public class GrblFirmwareInfoTests
         GrblAxisUtils.AxisLetterToFlag("C", "ABC").Should().Be(AxisFlags.Z);
     }
 
+    // ── OPT field ───────────────────────────────────────
+
+    [Fact]
+    public void ParseOptions_ReadsFeatureFlagsAndBuffers()
+    {
+        var info = new GrblFirmwareInfo();
+        info.ParseInfoLine("[OPT:VZ,15,128]");
+
+        info.HasVariableSpindle.Should().BeTrue();
+        info.ForceSetOrigin.Should().BeTrue();
+        info.PlanBufferSize.Should().Be(15);
+        info.SerialBufferSize.Should().Be(128);
+    }
+
+    [Fact]
+    public void ParseOptions_DefaultSpindleIsReversible()
+    {
+        var info = new GrblFirmwareInfo();
+        info.ParseInfoLine("[OPT:V,15,128]");
+
+        info.HasReversableSpindle.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ParseOptions_D_FlagMarksSpindleAsNotReversible()
+    {
+        var info = new GrblFirmwareInfo();
+        info.ParseInfoLine("[OPT:VD,15,128]");
+
+        info.HasReversableSpindle.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ParseOptions_PlusFlagEnablesSafetyDoor()
+    {
+        var info = new GrblFirmwareInfo();
+        info.ParseInfoLine("[OPT:+,15,128]");
+
+        info.OptionalSignals.Should().HaveFlag(Signals.SafetyDoor);
+    }
+
+    [Fact]
+    public void ParseOptions_AxisAndToolCounts_AreReadForGrblHAL()
+    {
+        // The axes element is only honoured when the firmware was identified as
+        // grblHAL, so the identity must be parsed first.
+        var info = new GrblFirmwareInfo();
+        info.ParseIdentity("[$I+:1.1f.20230401:grblHAL 20230401]");
+        info.IsGrblHAL.Should().BeTrue();
+
+        info.ParseInfoLine("[OPT:V,35,254,4,2]");
+
+        info.NumAxes.Should().Be(4);
+        info.NumTools.Should().Be(2);
+    }
+
+    [Fact]
+    public void ParseNewOptions_MalformedProbes_DoNotThrow()
+    {
+        var info = new GrblFirmwareInfo();
+
+        Action empty = () => info.ParseNewOptions("PROBES=");
+        Action text = () => info.ParseNewOptions("PROBES=abc");
+
+        empty.Should().NotThrow();
+        text.Should().NotThrow();
+    }
+
+    [Fact]
+    public void ParseOptions_MalformedNumbers_DoNotThrow()
+    {
+        // Controller responses are untrusted input; a firmware that reports
+        // non-numeric buffer sizes must not crash the application.
+        var info = new GrblFirmwareInfo();
+
+        Action act = () => info.ParseInfoLine("[OPT:V,abc,def]");
+
+        act.Should().NotThrow();
+    }
+
     [Fact]
     public void NumAxes_BuildsPositionFormatStringFromAxisLetters()
     {
