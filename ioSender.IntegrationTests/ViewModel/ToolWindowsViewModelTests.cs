@@ -60,6 +60,14 @@ public class ToolWindowsViewModelTests
     }
 
     [Fact]
+    public void ExitCommand_RequestsShutdown()
+    {
+        _vm.ExitCommand.Execute(null);
+
+        _windows.Received(1).Shutdown();
+    }
+
+    [Fact]
     public void OpenWikiCommand_OpensProjectWiki()
     {
         var urls = Substitute.For<IUrlService>();

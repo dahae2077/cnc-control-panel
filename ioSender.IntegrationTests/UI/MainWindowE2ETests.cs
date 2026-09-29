@@ -90,6 +90,34 @@ public class MainWindowE2ETests : IDisposable
     }
 
     [AvaloniaFact]
+    public void GrblTab_Contains_MDIView_WithRealTimeControls()
+    {
+        var window = CreateWindow();
+
+        var mdi = FindVisualDescendant<MDIView>(window);
+        mdi.Should().NotBeNull("Grbl tab must host MDIView");
+
+        var texts = mdi!.GetLogicalDescendants()
+            .OfType<Button>()
+            .Select(b => b.Content as string)
+            .OfType<string>()
+            .ToList();
+
+        texts.Should().Contain("Cycle Start", "MDIView must expose cycle start");
+        texts.Should().Contain("Feed Hold", "MDIView must expose feed hold");
+    }
+
+    [AvaloniaFact]
+    public void StatusBar_Has_BufferLevels()
+    {
+        var window = CreateWindow();
+
+        var texts = TextOf(window);
+
+        texts.Should().Contain("Rx:", "status bar must show the RX buffer level");
+        texts.Should().Contain("Plan:", "status bar must show the planner buffer level");
+    }
+    [AvaloniaFact]
     public void GrblTab_JobButtons_StartPauseStop()
     {
         var window = CreateWindow();
@@ -238,6 +266,9 @@ public class MainWindowE2ETests : IDisposable
         menuItems.Should().Contain(
             m => (m.Header as string) == "\uC704\uD0A4(_W)" && m.Command != null,
             "Wiki menu must open the project wiki");
+        menuItems.Should().Contain(
+            m => (m.Header as string) == "\uC885\uB8CC(_E)" && m.Command != null,
+            "Exit menu must request application shutdown");
     }
 
     [AvaloniaFact]
