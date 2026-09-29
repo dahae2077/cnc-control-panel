@@ -9,36 +9,23 @@ using ioSender.Core.Grbl;
 namespace ioSender.Core.Job;
 
 /// <summary>
-/// Streams a GCode file to the controller one line at a time.
-/// <para>
-/// Flow control is stop-and-wait: a line is only sent after the previous one was
-/// acknowledged by the controller, so no character counting is needed and the
-/// controller buffers cannot be overrun.
-/// </para>
-/// <para>
-/// Acknowledgements are matched on the <see cref="IGrblProtocol.ResponseReceived"/>
-/// stream rather than through <c>SendAndWaitAsync</c>, because the latter hands the
-/// next response line to the next waiter (FIFO) and would be satisfied by
-/// non-acknowledgement lines such as <c>[MSG:...]</c>.
-/// </para>
+/// Streams a GCode file to the controller one line at a time, driving the
+/// stop-and-wait flow control implemented by <see cref="GCodeStreamer"/>.
 /// </summary>
 public sealed class JobRunner : IJobRunner
 {
-    /// <summary>How long to wait for an "ok" before treating the job as failed.</summary>
-    private const int AckTimeoutMs = 30_000;
-
     private readonly IGrblProtocol _grbl;
+    private readonly GCodeStreamer _streamer;
     private readonly List<string> _lines = new();
 
     private int _currentLine;
     private CancellationTokenSource? _runCts;
     private Task? _runTask;
-    private TaskCompletionSource<bool>? _ack;
-    private bool _listening;
 
-    public JobRunner(IGrblProtocol grbl)
+    public JobRunner(IGrblProtocol grbl, GCodeStreamer streamer)
     {
         _grbl = grbl;
+        _streamer = streamer;
     }
 
     /// <inheritdoc />
@@ -147,7 +134,7 @@ public sealed class JobRunner : IJobRunner
         _runCts = cts;
         CancellationToken token = cts.Token;
 
-        Listen(subscribe: true);
+        _streamer.Attach();
         try
         {
             while (true)
@@ -164,7 +151,11 @@ public sealed class JobRunner : IJobRunner
                 while (State == JobState.Paused)
                     await Task.Delay(50, token).ConfigureAwait(false);
 
-                if (!await SendAndAwaitAckAsync(_lines[_currentLine], token).ConfigureAwait(false))
+                var ack = await _streamer
+                    .SendAndAwaitAckAsync(_lines[_currentLine], token, () => State == JobState.Paused)
+                    .ConfigureAwait(false);
+
+                if (ack != GCodeStreamer.LineAck.Acknowledged)
                 {
                     SetState(JobState.Error);
                     return;
@@ -180,78 +171,10 @@ public sealed class JobRunner : IJobRunner
         }
         finally
         {
-            Listen(subscribe: false);
+            _streamer.Detach();
             _runCts = null;
             _runTask = null;
         }
-    }
-
-    /// <summary>Send one line and wait for its acknowledgement.</summary>
-    private async Task<bool> SendAndAwaitAckAsync(string line, CancellationToken ct)
-    {
-        var ack = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ack = ack;
-
-        try
-        {
-            await _grbl.SendLineAsync(line, ct).ConfigureAwait(false);
-
-            while (true)
-            {
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                timeout.CancelAfter(AckTimeoutMs);
-
-                try
-                {
-                    return await ack.Task.WaitAsync(timeout.Token).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-                {
-                    // A late ack is expected while a feed hold is active (a long
-                    // move only completes after cycle start). Keep waiting in that
-                    // case, otherwise report failure.
-                    if (State == JobState.Paused)
-                        continue;
-
-                    return false;
-                }
-            }
-        }
-        finally
-        {
-            _ack = null;
-        }
-    }
-
-    // ── Protocol plumbing ───────────────────────────────
-
-    private void Listen(bool subscribe)
-    {
-        if (_listening == subscribe)
-            return;
-
-        if (subscribe)
-            _grbl.ResponseReceived += OnResponse;
-        else
-            _grbl.ResponseReceived -= OnResponse;
-
-        _listening = subscribe;
-    }
-
-    private void OnResponse(object? sender, string data)
-    {
-        string text = data.Trim();
-        if (text.Length == 0)
-            return;
-
-        if (text.Equals("ok", StringComparison.OrdinalIgnoreCase))
-            _ack?.TrySetResult(true);
-        else if (text.StartsWith("error:", StringComparison.OrdinalIgnoreCase) ||
-                 text.StartsWith("ALARM:", StringComparison.OrdinalIgnoreCase))
-            _ack?.TrySetResult(false);
-
-        // Any other line ([MSG:], [PRT:], [GC:], status reports) does not
-        // acknowledge a program line, so it is ignored here.
     }
 
     private void SetState(JobState newState)

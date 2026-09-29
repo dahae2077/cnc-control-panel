@@ -61,6 +61,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IMachineState, MachineState>();
 
         // Job
+        services.AddSingleton<GCodeStreamer>();
         services.AddSingleton<IJobRunner, JobRunner>();
 
         // Grbl
