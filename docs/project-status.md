@@ -132,6 +132,9 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
   같은 규칙으로 통일했다. 잡 실행 중에는 수동 전송을 거부한다.
 - **한 클래스 = 한 파일**: `GrblStateReport`, `ProbeInfo`, `NGCExprOperators`, `GrblAxisUtils` 분리.
 - **Expressions 테스트 신설**(14건) — 기존 무테스트 영역.
+- **입력 견고화** — 컨트롤러/설정 데이터를 다루는 검증 없는 `Parse` 5곳
+  (`OPT`, `PROBES`, `AR`, `$ES`, 툴 코드, 포트 파라미터)을 `TryParse`로 교체하고
+  회귀 테스트를 추가했다.
 - **상태 보고 파싱 테스트 확장** — 이 과정에서 위 §2.4의 두 결함(DRO가 항상 0,
   작업 좌표 부호 반대)을 발견했다. 기존 테스트는 `State`/버퍼만 확인하고
   **위치를 검증하지 않아** 결함이 가려져 있었다.
