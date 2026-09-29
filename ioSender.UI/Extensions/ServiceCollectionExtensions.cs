@@ -35,6 +35,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using ioSender.UI.Services;
 using ioSender.UI.ViewModels;
 
 namespace ioSender.UI.Extensions;
@@ -47,6 +49,9 @@ public static class ServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddIoSenderUI(this IServiceCollection services)
     {
+        // Framework-agnostic default; each app registers its own host after this call.
+        services.TryAddSingleton<IWindowService, NullWindowService>();
+
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<ConnectionViewModel>();
         services.AddSingleton<StatusViewModel>();
@@ -70,6 +75,14 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<THCMonitorViewModel>();
 
         services.AddSingleton<LanguageViewModel>();
+
+        // Auxiliary windows / dialogs
+        services.AddSingleton<AboutViewModel>();
+        services.AddSingleton<ErrorsAndAlarmsViewModel>();
+        services.AddSingleton<PIDLogViewModel>();
+        services.AddSingleton<StepperCalibrationViewModel>();
+        services.AddSingleton<TrinamicViewModel>();
+        services.AddSingleton<ToolWindowsViewModel>();
 
         // Phase 3-6: Special-purpose and dialog ViewModels
         services.AddTransient<LatheWizardsViewModel>();

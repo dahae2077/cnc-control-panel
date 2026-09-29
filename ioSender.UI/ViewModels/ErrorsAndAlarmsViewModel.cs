@@ -38,6 +38,7 @@ using System;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ioSender.UI.Services;
 
 namespace ioSender.UI.ViewModels;
 
@@ -45,7 +46,7 @@ namespace ioSender.UI.ViewModels;
 /// ViewModel for the Errors and Alarms reference window.
 /// Displays Grbl alarm codes and error codes with descriptions.
 /// </summary>
-public partial class ErrorsAndAlarmsViewModel : ObservableObject
+public partial class ErrorsAndAlarmsViewModel : ObservableObject, IClosableDialog
 {
     public ErrorsAndAlarmsViewModel()
     {

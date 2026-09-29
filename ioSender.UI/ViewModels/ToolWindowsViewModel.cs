@@ -1,0 +1,55 @@
+/*
+ * ToolWindowsViewModel.cs - part of ioSender UI library
+ *
+ * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
+ */
+
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using ioSender.UI.Services;
+
+namespace ioSender.UI.ViewModels;
+
+/// <summary>
+/// Owns the commands that open the application's auxiliary windows
+/// (connection settings, language, about, error/alarm reference).
+/// Exposed to XAML as <see cref="MainViewModel.ToolWindows"/>.
+/// </summary>
+public partial class ToolWindowsViewModel : ObservableObject
+{
+    private readonly IWindowService _windows;
+    private readonly ConnectionViewModel _connection;
+    private readonly LanguageViewModel _language;
+    private readonly AboutViewModel _about;
+    private readonly ErrorsAndAlarmsViewModel _errors;
+
+    public ToolWindowsViewModel(
+        IWindowService windows,
+        ConnectionViewModel connection,
+        LanguageViewModel language,
+        AboutViewModel about,
+        ErrorsAndAlarmsViewModel errors)
+    {
+        _windows = windows;
+        _connection = connection;
+        _language = language;
+        _about = about;
+        _errors = errors;
+    }
+
+    /// <summary>Open the connection settings dialog.</summary>
+    [RelayCommand]
+    private Task OpenConnectionSettingsAsync() => _windows.ShowDialogAsync(_connection);
+
+    /// <summary>Open the language selection dialog.</summary>
+    [RelayCommand]
+    private Task OpenLanguageAsync() => _windows.ShowDialogAsync(_language);
+
+    /// <summary>Open the About dialog.</summary>
+    [RelayCommand]
+    private Task OpenAboutAsync() => _windows.ShowDialogAsync(_about);
+
+    /// <summary>Open the Grbl error / alarm code reference dialog.</summary>
+    [RelayCommand]
+    private Task OpenErrorsAndAlarmsAsync() => _windows.ShowDialogAsync(_errors);
+}

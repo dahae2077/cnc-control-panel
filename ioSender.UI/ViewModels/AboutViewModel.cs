@@ -37,13 +37,14 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ioSender.UI.Services;
 
 namespace ioSender.UI.ViewModels;
 
 /// <summary>
 /// ViewModel for the About dialog.
 /// </summary>
-public partial class AboutViewModel : ObservableObject
+public partial class AboutViewModel : ObservableObject, IClosableDialog
 {
     /// <summary>Application name.</summary>
     public string AppName => "ioSender";

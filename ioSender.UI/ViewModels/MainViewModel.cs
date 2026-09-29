@@ -66,7 +66,8 @@ public partial class MainViewModel : ObservableObject
         MachinePositionViewModel? machinePosition = null,
         THCMonitorViewModel? thcMonitor = null,
         LanguageViewModel? language = null,
-        GCodeViewerViewModel? gcodeViewer = null)
+        GCodeViewerViewModel? gcodeViewer = null,
+        ToolWindowsViewModel? toolWindows = null)
     {
         Connection = connection;
         Status = status;
@@ -87,6 +88,7 @@ public partial class MainViewModel : ObservableObject
         THCMonitor = thcMonitor;
         Language = language;
         GCodeViewer = gcodeViewer;
+        ToolWindows = toolWindows;
     }
 
     // ── Sub-ViewModels (exposed for XAML binding) ───────
@@ -115,6 +117,9 @@ public partial class MainViewModel : ObservableObject
 
     // GCode Viewer
     public GCodeViewerViewModel? GCodeViewer { get; }
+
+    // Auxiliary windows (About / errors / connection settings / language)
+    public ToolWindowsViewModel? ToolWindows { get; }
 
     // ── Window chrome ───────────────────────────────────
 
