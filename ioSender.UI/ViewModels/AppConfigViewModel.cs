@@ -39,6 +39,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ioSender.Core.Communication;
+using ioSender.UI.Services;
 
 namespace ioSender.UI.ViewModels;
 
@@ -50,6 +51,7 @@ namespace ioSender.UI.ViewModels;
 public partial class AppConfigViewModel : ObservableObject
 {
     private readonly IAppConfigService _config;
+    private readonly IThemeService? _theme;
 
     /// <summary>Supported UI languages as BCP-47 culture tags.</summary>
     public static readonly string[] AvailableLanguages =
@@ -74,9 +76,10 @@ public partial class AppConfigViewModel : ObservableObject
         "White"
     ];
 
-    public AppConfigViewModel(IAppConfigService config)
+    public AppConfigViewModel(IAppConfigService config, IThemeService? theme = null)
     {
         _config = config;
+        _theme = theme;
         LoadConfig();
     }
 
@@ -165,7 +168,7 @@ public partial class AppConfigViewModel : ObservableObject
     private void LoadConfig()
     {
         SelectedLanguageIndex = _config.GetInt("AppConfig", "SelectedLanguageIndex", 0);
-        IsDarkTheme = _config.GetBool("AppConfig", "IsDarkTheme", false);
+        IsDarkTheme = _config.GetBool("AppConfig", "IsDarkTheme", true);
 
         string streamTypeStr = _config.GetString("AppConfig", "DefaultStreamType",
             nameof(StreamType.Serial));
@@ -192,7 +195,7 @@ public partial class AppConfigViewModel : ObservableObject
     /// </summary>
     partial void OnIsDarkThemeChanged(bool value)
     {
-        // Hook point: swap resource dictionaries at runtime.
+        _theme?.Apply(value);
     }
 
     /// <summary>

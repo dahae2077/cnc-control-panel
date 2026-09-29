@@ -121,6 +121,20 @@ public partial class MainViewModel : ObservableObject
     // Auxiliary windows (About / errors / connection settings / language)
     public ToolWindowsViewModel? ToolWindows { get; }
 
+    // ── GCode area sub-tabs (program / 3D view / console) ────────
+
+    /// <summary>Selected sub-tab of the GCode area. 2 = console.</summary>
+    [ObservableProperty]
+    private int _gcodeAreaTabIndex;
+
+    /// <summary>Select the console sub-tab.</summary>
+    [RelayCommand]
+    private void OpenConsole() => GcodeAreaTabIndex = 2;
+
+    /// <summary>Select the GCode program listing sub-tab.</summary>
+    [RelayCommand]
+    private void OpenProgram() => GcodeAreaTabIndex = 0;
+
     // ── Window chrome ───────────────────────────────────
 
     [ObservableProperty]

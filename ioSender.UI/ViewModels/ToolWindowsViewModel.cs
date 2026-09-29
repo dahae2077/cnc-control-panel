@@ -12,12 +12,16 @@ namespace ioSender.UI.ViewModels;
 
 /// <summary>
 /// Owns the commands that open the application's auxiliary windows
-/// (connection settings, language, about, error/alarm reference).
+/// (connection settings, language, about, error/alarm reference) and links.
 /// Exposed to XAML as <see cref="MainViewModel.ToolWindows"/>.
 /// </summary>
 public partial class ToolWindowsViewModel : ObservableObject
 {
+    /// <summary>Project wiki — the canonical location for usage documentation.</summary>
+    public const string WikiUrl = "https://github.com/terjeio/Grbl-GCode-Sender/wiki";
+
     private readonly IWindowService _windows;
+    private readonly IUrlService? _urls;
     private readonly ConnectionViewModel _connection;
     private readonly LanguageViewModel _language;
     private readonly AboutViewModel _about;
@@ -28,9 +32,11 @@ public partial class ToolWindowsViewModel : ObservableObject
         ConnectionViewModel connection,
         LanguageViewModel language,
         AboutViewModel about,
-        ErrorsAndAlarmsViewModel errors)
+        ErrorsAndAlarmsViewModel errors,
+        IUrlService? urls = null)
     {
         _windows = windows;
+        _urls = urls;
         _connection = connection;
         _language = language;
         _about = about;
@@ -52,4 +58,8 @@ public partial class ToolWindowsViewModel : ObservableObject
     /// <summary>Open the Grbl error / alarm code reference dialog.</summary>
     [RelayCommand]
     private Task OpenErrorsAndAlarmsAsync() => _windows.ShowDialogAsync(_errors);
+
+    /// <summary>Open the project wiki in the default browser.</summary>
+    [RelayCommand]
+    private void OpenWiki() => _urls?.Open(WikiUrl);
 }

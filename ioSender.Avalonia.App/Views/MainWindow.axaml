@@ -16,7 +16,7 @@
                 <MenuItem Header="불러오기(_L)" Command="{Binding Job.LoadFileCommand}"/>
                 <MenuItem Header="닫기(_C)" Command="{Binding Job.UnloadFileCommand}"/>
                 <Separator/>
-                <MenuItem Header="콘솔 열기(_O)"/>
+                <MenuItem Header="콘솔 열기(_O)" Command="{Binding OpenConsoleCommand}"/>
                 <Separator/>
                 <MenuItem Header="종료(_E)" Command="{Binding CloseFileCommand}"/>
             </MenuItem>
@@ -31,8 +31,7 @@
                 <MenuItem Header="캡처(_C)" IsEnabled="False"/>
             </MenuItem>
             <MenuItem Header="도움말(_H)">
-                <MenuItem Header="위키(_W)"/>
-                <MenuItem Header="사용 팁(_T)"/>
+                <MenuItem Header="위키(_W)" Command="{Binding ToolWindows.OpenWikiCommand}"/>
                 <MenuItem Header="에러/알람 코드(_E)" Command="{Binding ToolWindows.OpenErrorsAndAlarmsCommand}"/>
                 <Separator/>
                 <MenuItem Header="정보(_A)" Command="{Binding ToolWindows.OpenAboutCommand}"/>
@@ -401,7 +400,7 @@
                     <!-- NOTE: no DataContext override here — the sub-tabs resolve
                          GCodeList / Console against MainViewModel. -->
                     <DockPanel>
-                        <TabControl TabStripPlacement="Bottom" Margin="0,4,0,0">
+                        <TabControl TabStripPlacement="Bottom" Margin="0,4,0,0" SelectedIndex="{Binding GcodeAreaTabIndex}">
                             <TabItem Header="프로그램">
                                 <views:GCodeListView DataContext="{Binding GCodeList}" Margin="4"/>
                             </TabItem>

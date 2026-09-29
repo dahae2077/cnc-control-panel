@@ -88,6 +88,8 @@ public partial class App : Application
                         services.AddSingleton<IMessageBoxService, MessageBoxService>();
                         services.AddSingleton<IMacroEditorService, Services.MacroEditorService>();
                         services.AddSingleton<IWindowService, WindowService>();
+                        services.AddSingleton<IThemeService, ThemeService>();
+                        services.AddSingleton<IUrlService, UrlService>();
 
                         // Views
                         services.AddSingleton<MainWindow>();
