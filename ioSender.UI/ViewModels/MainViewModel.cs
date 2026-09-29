@@ -143,11 +143,6 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _currentView = "GRBL";
 
-    [ObservableProperty]
-    private bool _isDarkTheme;
-
-    [ObservableProperty]
-    private string _statusText = "Ready";
 
     // ── Quick panel switching (right side) ─────────────
 
@@ -184,21 +179,5 @@ public partial class MainViewModel : ObservableObject
             CurrentView = viewName;
     }
 
-    /// <summary>
-    /// Toggle between dark and light theme.
-    /// </summary>
-    [RelayCommand]
-    private void ToggleTheme()
-    {
-        IsDarkTheme = !IsDarkTheme;
-    }
-
-    /// <summary>
-    /// Close the currently open file (delegates to JobViewModel downstream).
-    /// </summary>
-    [RelayCommand]
-    private void CloseFile()
-    {
-        StatusText = "File closed.";
-    }
 }
+
