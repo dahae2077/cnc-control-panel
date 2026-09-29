@@ -1,6 +1,6 @@
 # ioSender 프로젝트 현황 (스냅샷)
 
-> **기준 리비전**: `7adaf7c` (업스트림 2.0.47) + v3.0 커밋 16건
+> **기준 리비전**: `7adaf7c` (업스트림 2.0.47) + 이번 세션 커밋 27건
 > **스냅샷 일자**: 2026-09-30
 > **워크스페이스**: `C:\SynologyDrive\Work\ioSenderMod`
 > **검증 환경**: .NET SDK (net9.0), Windows/amd64
@@ -14,20 +14,21 @@
 
 | 항목 | 상태 |
 |------|------|
-| 새 솔루션 `ioSender.slnx` 빌드 | ✅ **오류 0** |
-| 구 솔루션 `ioSender/ioSender.slnx` 빌드 | ✅ **오류 0** |
-| `ioSender.Core.Tests` | ✅ **111 / 111 통과** |
-| `ioSender.IntegrationTests` | ✅ **105 통과 / 0 실패 / 1 skip** (106) |
-| 전체 테스트 | ✅ **216 통과 / 0 실패 / 1 skip** |
+| `ioSender.slnx` (v3.0) 빌드 | ✅ **오류 0** |
+| `ioSender/ioSender.slnx` (레거시) 빌드 | ✅ **오류 0** |
+| `ioSender XL/ioSender XL.slnx` (레거시 XL) 빌드 | ✅ **오류 0** (수정 전 컴파일 불가였음) |
+| `ioSender.Core.Tests` | ✅ **121 / 121 통과** |
+| `ioSender.IntegrationTests` | ✅ **106 통과 / 0 실패 / 1 skip** (107) |
+| 전체 테스트 | ✅ **227 통과 / 0 실패 / 1 skip** |
 | Avalonia 앱(`ioSender.Avalonia.App`) | ✅ 기동 정상, 런타임 바인딩 오류 0건 |
 | 바인딩 정합성 (View ↔ ViewModel) | ✅ 미해결 바인딩 경로 **0건** (수정 전 30건) |
-| v3.0 재작성 코드 | ✅ **커밋 완료** (16건) |
-| 고아(미사용) 뷰 | 🟡 **14개 → 4개** (§3.1) |
-| 레거시 변경분 | 🟡 수정 138건 / 삭제 11건 **미커밋** (§5) |
+| 워킹트리 | ✅ **수정·삭제 잔여 0건** (모두 커밋됨) |
+| 고아(미사용) 뷰 | 🟡 **14개 → 3개** (§3.1, 남은 3개는 "추후 구현" 스텁) |
+| 잡 실행(스트리밍) | ✅ **실제로 Grbl에 전송** (수정 전 상태만 변경) |
 
 ---
 
-## 1. 솔루션 구조 — 구/신 2개 체제 병존
+## 1. 솔루션 구조
 
 | 솔루션 | 프로젝트 수 | 진입 앱 | 상태 |
 |--------|------------|---------|------|
@@ -42,8 +43,7 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
         ioSender.Infrastructure ─┘
 ```
 
-UI 계층이 프레임워크 비의존이 되도록 다음 계약을 `ioSender.UI/Services/`에 두고
-Avalonia 앱이 구현한다:
+`ioSender.UI/Services/`의 프레임워크 비의존 계약과 Avalonia 구현:
 
 | 계약 | Avalonia 구현 | 용도 |
 |------|--------------|------|
@@ -53,13 +53,15 @@ Avalonia 앱이 구현한다:
 | `IUrlService` | `UrlService` | 외부 링크 열기 |
 | (`NullWindowService`) | — | 호스트 미등록 시 안전한 기본값 |
 
-> ⚠️ `ioSender.Core`는 `Vector-master/`(RP.Math)를 `ProjectReference`로 참조한다.
-> 이 폴더는 **업스트림에 없는 로컬 클론**(자체 `.git` 보유)이라 커밋에서 제외했다.
-> 클론 없이 새로 받으면 `ioSender.Core`가 빌드되지 않는다.
+> ⚠️ **미추적 벤더 클론**: `Vector-master`, `toggle-switch-control-master`,
+> `websocket-sharp`, `helix-toolkit`, `AForge2.2.5`는 자체 `.git`을 가진 로컬
+> 클론이라 커밋에서 제외했다(그대로 add하면 깨진 gitlink가 된다).
+> `ioSender.Core`가 `Vector-master`를 참조하므로 **새 클론에서는 빌드되지 않는다.**
+> 의존성 관리 방식(커밋/submodule/문서화)을 결정해야 한다.
 
 ---
 
-## 2. 완료한 작업
+## 2. 완료한 작업 (이번 세션)
 
 ### 2.1 Avalonia 앱 진단·수정
 
@@ -69,145 +71,135 @@ Avalonia 앱이 구현한다:
 |------|--------|--------|
 | 정적 바인딩 감사 — 없는 바인딩 경로 | 30건 (5개 뷰) | **0건** |
 | 런타임 바인딩 오류 (MainWindow 전체 렌더) | 17건 | **0건** |
-| `ioSender.IntegrationTests` | 46 통과 / 15 실패 | **105 통과 / 0 실패** |
+| `ioSender.IntegrationTests` | 46 통과 / 15 실패 | **106 통과 / 0 실패** |
 
-- **E2E 하네스 복구**: 컨버터를 공용 `ResourceDictionary`로 분리해 `App.axaml`과
-  headless `TestApp`이 공유. 누락 서비스 등록, 탭 인덱스 정정.
-- **View 수정**: `JobView`(`MPosX`→`MposX`, `WPosX`→`PosX`, `StateText`→`GrblState`),
-  `ToolView`(`Number`→`ToolNumber`), `AppConfigView`(Baud `ComboBox` 타입 불일치).
-- **ViewModel 확장**: `OffsetViewModel`(SelectOffset/CancelOffset/SetToCurrent/Current*/OffsetA),
-  `AppConfigViewModel`(테마·포트·보드레이트·조그 설정 + 영속화),
-  `JobViewModel.ResetCommand`, `ToolEntry`(LengthOffset/DiameterOffset/ToolType/Comment).
-- **실제 결함**: 중앙 서브탭이 `DataContext="{Binding Job}"`로 스코프되어 GCode 프로그램 탭과
-  콘솔 탭이 `JobViewModel` 기준으로 바인딩돼 있었다 → 스코프 제거 + 회귀 테스트.
+### 2.2 잡 스트리밍 구현 (§가장 큰 공백이었음)
 
-### 2.2 테스트 인프라 결함 수정
+`JobRunner`는 `JobState`만 바꾸고 Grbl로 아무것도 전송하지 않아, Start/Pause/Stop이
+실제로 기계를 제어하지 못했다. 이제:
 
-| 문제 | 원인 | 조치 |
-|------|------|------|
-| `SerialCommunicationStream.PurgeQueue()` 예외 | 포트가 생성됐지만 **닫힌** 상태에서도 `DiscardInBuffer()` 호출 | `IsOpen` 가드 |
-| `StreamFactoryTests` 등 환경 의존 | 테스트가 `"COM1"` 사용 → **빌드 머신에 COM1 실존**, xUnit 병렬 실행으로 경합 | 존재할 수 없는 포트명으로 교체 |
+- **stop-and-wait 흐름 제어** — 이전 라인이 승인된 뒤에만 다음 라인을 보내므로
+  문자 계수 없이도 컨트롤러 버퍼를 넘치게 하지 않는다.
+- 승인 판정은 `ResponseReceived`에서 `ok` / `error:` / `ALARM:`을 직접 분류한다.
+  `SendAndWaitAsync`는 응답을 FIFO로 넘겨주므로 `[MSG:]` 같은 비승인 라인에 낚여
+  한 줄 일찍 진행할 수 있다.
+- `PauseAsync` → FeedHold, `ResumeAsync` → CycleStart, `StopAsync` → SoftReset 전송.
+- **이중 전송 버그 수정**: `ResumeAsync`가 새 루프를 시작해 남은 라인을 두 번 보내던 문제.
+- **러너 공유**: `IJobRunner`를 Transient → Singleton으로 변경.
+  `JobViewModel`과 `GCodeListViewModel`이 서로 다른 러너를 받아 한쪽에서 연 파일을
+  다른 쪽에서 실행할 수 없던 문제를 해결.
+- `GCodeListViewModel.StartFromHere`가 승인 대기 없이 라인을 밀어넣던 별도 경로를
+  제거하고 러너로 위임(전송 표시는 `LineCompleted` 이벤트로 유지).
 
-### 2.3 고아 뷰 정리 (14개 → 4개)
+### 2.3 고아 뷰 정리 (14개 → 3개)
 
-삭제/편입을 결정하기 전에 **인라인 구현과 기능을 1:1 대조**했다. 세 번 판정이 뒤집혔고,
-그때마다 근거를 확인한 뒤 방향을 수정했다.
+**판정이 세 번 뒤집혔고, 매번 근거를 확인한 뒤 방향을 수정했다.**
 
 | 판정 | 뷰 | 근거 |
 |------|----|------|
-| **제거** | `CoolantControl`, `FeedControl`, `SpindleControl` | 인라인보다 **기능이 적은 초안** (읽기 전용, 리셋/CW-CCW 커맨드 없음) |
-| **편입(교체)** | `MDIView` | 인라인보다 **풍부** — Cycle Start / Feed Hold 실시간 명령, IsSending 잠금 |
-| **편입(다이얼로그)** | `ConnectionView`, `AboutView`, `ErrorsAndAlarmsView`, `LanguageView` | 메뉴에 배선 (연결 설정 / 정보 / 에러·알람 / 언어) |
-| **흡수 후 제거** | `StatusView`, `JobControl` | 고유 정보(버퍼 레벨, 파일명·라인·툴)만 인라인에 흡수 |
+| **제거** | `CoolantControl`, `FeedControl`, `SpindleControl` | 인라인보다 **기능이 적은 초안**(읽기 전용, 커맨드 없음) |
+| **편입(교체)** | `MDIView` | 인라인보다 **풍부** — Cycle Start / Feed Hold 실시간 명령 |
+| **편입(다이얼로그)** | `ConnectionView`, `AboutView`, `ErrorsAndAlarmsView`, `LanguageView` | 메뉴에 배선 |
+| **흡수 후 제거** | `StatusView`(버퍼 레벨), `JobControl`(파일명·라인·툴), `JobView`(WCS) | 고유 정보만 인라인에 흡수 |
 
-### 2.4 이번에 고친 실제 오동작
+`JobView`는 `StatusViewModel` 전용 20개와 `JobViewModel` 전용 10개를 **한 화면에
+동시에 바인딩**하고 있었다. 단일 DataContext로 성립할 수 없으므로, 리팩터링 이전의
+모놀리식 `GrblViewModel`을 전제로 작성된 폐기 초안으로 판정했다.
+
+### 2.4 고친 실제 오동작
 
 | 증상 | 원인 | 수정 |
 |------|------|------|
-| "되감기" 클릭 시 **파일이 사라짐** | `ResetCommand`가 아니라 `UnloadFileCommand`에 연결 | `ResetCommand`로 교정 |
-| "파일 > 종료(_E)"가 **앱을 종료하지 않음** | 상태 문자열만 설정하는 `CloseFileCommand`에 연결 | `ToolWindows.ExitCommand` + `IWindowService.Shutdown` |
-| 테마 설정이 **아무 효과 없음** | `OnIsDarkThemeChanged`가 훅 스텁 | `IThemeService`로 `RequestedThemeVariant` 런타임 전환 |
-| "콘솔 열기(_O)"가 **동작하지 않음** | 커맨드 미배선 | `GcodeAreaTabIndex` 바인딩 + `OpenConsoleCommand` |
-| "위키(_W)"가 **동작하지 않음** | 커맨드 미배선 | `IUrlService`로 브라우저 열기 |
-| "사용 팁(_T)"가 **동작하지 않음** | 대상 콘텐츠 없음 | 항목 제거 |
+| 테마 설정이 **아무 효과 없음** | `OnIsDarkThemeChanged`가 훅 스텁 | `IThemeService`로 런타임 전환 |
+| "콘솔 열기(_O)" **미동작** | 커맨드 미배선 | `GcodeAreaTabIndex` + `OpenConsoleCommand` |
+| "위키(_W)" **미동작** | 커맨드 미배선 | `IUrlService`로 브라우저 열기 |
+| "종료(_E)"가 **앱을 종료하지 않음** | 상태 문자열만 설정하는 커맨드에 연결 | `IWindowService.Shutdown` |
+| "되감기" 클릭 시 **파일이 사라짐** | `UnloadFileCommand`에 연결 | `ResetCommand`로 교정 |
+| "사용 팁(_T)" **미동작** | 대상 콘텐츠 없음 | 항목 제거 |
+| `SerialCommunicationStream.PurgeQueue()` 예외 | 닫힌 포트에서 `DiscardInBuffer()` 호출 | `IsOpen` 가드 |
+| Core 테스트 환경 의존 | `"COM1"` 사용 + xUnit 병렬 실행 경합 | 존재할 수 없는 포트명으로 교체 |
+| 중앙 서브탭이 **빈 화면** | `DataContext="{Binding Job}"` 스코프 오류 | 스코프 제거 |
+
+### 2.5 레거시 정리
+
+- **`ioSender XL` 복구**: 컴파일 불가 상태였다. ①`ApplyLocalizedUI`가 두 번 닫히는
+  중복 중괄호 제거 → ②`Config.Language` 누락 보완. 두 레거시 솔루션 모두 오류 0.
+- **csproj SDK 스타일 현대화** 및 `.sln` → `.slnx` 마이그레이션.
+- **진단 인프라**(`Diagnostics.cs`, `MessageBoxBridge.cs`) + **한국어 UI** 커밋.
+- `Media/*.png` 9종 복원 → `readme.md` 이미지 깨짐 해소.
+- 커밋 전 실수를 하나 잡았다: 경로 지정자에 존재하지 않는 파일을 넣어 `git add`가
+  통째로 실패했고, `2>$null`로 stderr를 가려 원인이 보이지 않았다.
 
 ---
 
 ## 3. 남은 문제
 
-### 3.1 고아 뷰 4개
+### 3.1 고아 뷰 3개 — 모두 "추후 구현" 스텁
 
-| 뷰 | 상태 |
-|----|------|
-| `JobView` (203줄) | MainWindow Grbl 탭보다 **넓은 통합 화면**(Status+Job). 별도 화면으로 편입할지, 인라인에 흡수하고 제거할지 **제품 판단 필요** |
-| `PIDLogView` | 헤더가 "PID 튜너 — 추후 구현", `IsVisible` 기본 false |
-| `StepperCalibrationView` | "스테퍼 모터 보정 마법사 — 추후 구현" |
-| `TrinamicView` | "Trinamic 모터 드라이버 튜너 — 추후 구현" |
+`PIDLogView`, `StepperCalibrationView`, `TrinamicView`.
+헤더가 "… — 추후 구현"이고 `IsVisible` 기본값이 `false`인 자리표시자다.
+메뉴에 붙이면 죽은 메뉴가 되므로 배선하지 않았다. 실제 구현 시 배선한다.
 
-스텁 3개는 실제 구현 시 배선한다.
+### 3.2 알려진 미구현 / 잠재 위험
 
-### 3.2 ⚠️ 잡 실행이 실질 미구현 (중요)
+| 항목 | 내용 |
+|------|------|
+| `GCodeListViewModel.SendToControllerCommand` | 승인 대기 없이 라인을 연속 전송하는 수동 경로가 남아 있다. 현재 뷰에 바인딩되지 않아 **도달 불가**지만, 배선하면 버퍼 오버런 위험. 공용 스트리머 추출 권장 |
+| XL 언어 저장소 이원화 | 메뉴는 XML 설정(`Config.Language`)에 쓰고 시작 시에는 INI를 읽는다 → 선택한 언어가 재시작 후 반영되지 않는다 |
+| 카메라 메뉴 2개 | Avalonia 앱에 `CameraView`가 없어 `IsEnabled="False"` 유지 |
+| 3D 뷰 / 선반 마법사 탭 | 안내 텍스트만 표시 |
+| WPF 앱(`ioSender.App`) | `WindowService` 미구현 → 기본 `NullWindowService`(경고 로그). WPF `MainWindow`에는 메뉴가 없어 회귀 없음 |
+| 스크래치 잔해 `c/` | 절대경로가 폴더명이 된 사고 흔적. 삭제: `Remove-Item -Recurse -Force c` |
 
-`JobRunner`는 `JobState`만 바꾸고 **Grbl로 아무것도 전송하지 않는다**
-(주석: "Full implementation will integrate with IGrblProtocol for streaming").
-따라서 하단 바의 **Start / Pause / Stop은 실제로 기계를 제어하지 않는다**.
+### 3.3 코드 규칙
 
-현재 실제로 동작하는 실시간 제어는 `MDIView`의 Cycle Start / Feed Hold와
-`StatusViewModel`의 Home / Unlock / SoftReset뿐이다.
-→ 잡 스트리밍 구현은 별도 설계가 필요한 큰 작업이다.
-
-### 3.3 기타 스텁
-
-- 카메라 메뉴 2개: Avalonia 앱에 `CameraView`가 없어 `IsEnabled="False"` 유지.
-- 3D 뷰 탭 / 선반 마법사 탭: 안내 텍스트만 표시.
-- `MainViewModel.CloseFileCommand` / `StatusText`: 종료 배선 변경으로 미사용 (정리 후보).
-- WPF 앱(`ioSender.App`): `WindowService` 미구현 → 기본 `NullWindowService`(경고 로그).
-  WPF `MainWindow`에는 메뉴가 없어 회귀는 없다.
+- 이번 세션 수정·신규 파일은 모두 **500줄 이내** (최대: `MainWindow.axaml` 483줄).
+- `ioSender.Core/Expressions/NGCExprTokenizer.cs` **546줄** — 단순 `partial` 분할은
+  AGENTS.md의 "partial 지양"과 충돌하므로 하위 구성 요소 추출 설계가 필요하다.
 
 ---
 
-## 4. 코드 규칙 준수 (`AGENTS.md` 500줄 원칙)
+## 4. Git 상태
 
-- 이번 세션 수정·신규 파일 모두 **500줄 이내** (최대: `MainWindow.axaml` 476줄).
-- v3.0 잔여 초과 파일 **1건**: `ioSender.Core/Expressions/NGCExprTokenizer.cs` **546줄**.
-  단순 `partial` 분할은 AGENTS.md의 "partial 지양"과 충돌하므로 하위 구성 요소 추출 설계가 필요하다.
-
----
-
-## 5. Git 상태
-
-**이번 세션 커밋 16건** (모두 v3.0 범위, 레거시 미포함). 최신 5건:
+- 이번 세션 커밋 **27건**. 최신 8건:
 
 ```
-6734819 test: MDIView 편입 / 버퍼 표시 / 메뉴 배선 검증 추가
-6c292d9 fix(avalonia): MDIView 편입, 상태/작업 정보 보강 및 메뉴 오동작 2건 수정
-54738ca test: 테마 적용 / 링크 / 콘솔 서브탭 배선 테스트 추가
-85649e9 feat(ui): 테마 전환 실제 적용 및 도움말/콘솔 메뉴 배선
-7092992 docs: 현황 문서 갱신 (테스트 전량 통과, 커밋 체크포인트, 고아 뷰 14 -> 7)
+7d97a36 feat(legacy-ui): 한국어 UI 적용 및 레거시 화면 보강
+5f26c4d feat(cnc-core): 진단/에러처리 인프라 도입
+7be3103 build(legacy): csproj를 SDK 스타일로 현대화하고 slnx로 마이그레이션
+351c868 chore: GrblSimulator(TCP Grbl 시뮬레이터)와 테스트 GCode 추가
+64336b7 refactor(avalonia): 폐기된 JobView 제거, WCS를 상태 표시줄에 흡수
+47cbc08 feat(core): JobRunner가 실제로 GCode를 스트리밍하도록 구현
+18fde3e fix(ui): 잡 실행 경로를 단일 스트리머로 통일
+e19a4fb test: JobRunner 스트리밍 테스트 10건 추가
 ```
 
-**미커밋 잔여**:
-
-| 구분 | 건수 | 내용 |
-|------|------|------|
-| 수정(M) | 138 | 구 프로젝트 전반 (진단/에러처리 보강, csproj 정리) |
-| 삭제(D) | 11 | `Media/Sender*.png` 9종 + 구 `.sln` 2종 |
-| 미추적(??) | 18 | 벤더 로컬 클론, `GrblSimulator/`, `Locale/ko-KR/`, `c/` 등 |
-
-> 🔴 `readme.md`가 삭제된 `Media/*.png` 9개를 여전히 참조 → 이미지 깨짐.
+- **워킹트리: 수정·삭제 잔여 0건.**
+- 미추적 잔여: 벤더 로컬 클론 5종, `.reasonix/`, `c/`.
+- 원격(`origin` = `terjeio/ioSender`)은 **push하지 않았다.**
 
 ---
 
-## 6. 부속 산출물
+## 5. 부속 산출물
 
 | 경로 | 설명 |
 |------|------|
-| `GrblSimulator/` | TCP 기반 Grbl/GrblHAL 시뮬레이터 (자체 테스트 포함) |
+| `GrblSimulator/` | TCP 기반 Grbl/GrblHAL 시뮬레이터 (자체 테스트 + 프로토콜 문서) |
 | `Locale/ko-KR/` | 한국어 번역 CSV 8종 |
 | `build_iosender.bat` | 구 `ioSender.sln` MSBuild 배치 |
+| `test_gcode.nc` | Avalonia 앱 DEBUG 자동 로드용 픽스처 |
 
 ---
 
-## 7. 저장소 정리 필요 항목
+## 6. 권장 다음 작업
 
-| 항목 | 조치 |
-|------|------|
-| `c/SynologyDrive/Work/ioSenderMod/...` (절대경로가 폴더명이 된 스크래치 잔해) | 삭제 |
-| `Media/*.png` 삭제 → `readme.md` 참조 깨짐 | 복원 또는 readme 수정 |
-| `test_gcode.nc`, `Run_ioSender.lnk`, `.reasonix/` | 이전 / `.gitignore` 확인 |
-| `ioSender.UITests` (FlaUI, 솔루션 미포함) | 포함 여부 결정 |
-| 벤더 로컬 클론 4종 (`Vector-master` 등) | 의존성 관리 방식 결정 |
-
----
-
-## 8. 권장 다음 작업
-
-1. **잡 스트리밍 구현** (§3.2) — Start/Pause/Stop이 실제로 Grbl을 제어하도록 `JobRunner`를
-   `IGrblProtocol`에 연결. 현재 가장 큰 기능 공백.
-2. **고아 뷰 4개 마무리** (§3.1) — `JobView` 편입/흡수 결정, 스텁 3개 구현 시 배선.
-3. **레거시 변경분 리뷰·커밋** — 수정 138건 검토, `Media/` 복원.
-4. **미사용 코드 정리** — `CloseFileCommand`/`StatusText` 등.
+1. **고아 뷰 3개(스텁) 구현** — PID 튜너 / 스텝 교정 마법사 / Trinamic 튜너.
+2. **공용 스트리머 추출** — `JobRunner`의 승인 대기 로직을 분리해
+   `GCodeListViewModel`의 잔여 수동 전송 경로까지 통합.
+3. **XL 언어 저장소 통일** — XML 설정과 INI 중 하나로.
+4. **벤더 의존성 관리 결정** — `Vector-master` 등 로컬 클론.
 5. **`NGCExprTokenizer.cs`(546줄) 하위 구성 추출**.
+6. **`architecture-redesign.md` 정합성** — Phase 1~5 사실상 완료, 잔여는 Phase 6.
 
 ---
 
