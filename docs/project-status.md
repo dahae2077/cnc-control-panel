@@ -17,12 +17,13 @@
 | `ioSender.slnx` (v3.0) 빌드 | ✅ **오류 0** |
 | `ioSender/ioSender.slnx` (레거시) 빌드 | ✅ **오류 0** |
 | `ioSender XL/ioSender XL.slnx` (레거시 XL) 빌드 | ✅ **오류 0** (수정 전 컴파일 불가였음) |
-| `ioSender.Core.Tests` | ✅ **121 / 121 통과** |
+| `ioSender.Core.Tests` | ✅ **149 / 149 통과** |
 | `ioSender.IntegrationTests` | ✅ **106 통과 / 0 실패 / 1 skip** (107) |
-| 전체 테스트 | ✅ **227 통과 / 0 실패 / 1 skip** |
+| 전체 테스트 | ✅ **255 통과 / 0 실패 / 1 skip** |
 | Avalonia 앱(`ioSender.Avalonia.App`) | ✅ 기동 정상, 런타임 바인딩 오류 0건 |
 | 바인딩 정합성 (View ↔ ViewModel) | ✅ 미해결 바인딩 경로 **0건** (수정 전 30건) |
 | 워킹트리 | ✅ **수정·삭제 잔여 0건** (모두 커밋됨) |
+| 500줄 초과 파일 | ✅ **0개** (감사 시작 시 3개) |
 | 고아(미사용) 뷰 | 🟡 **14개 → 3개** (§3.1, 남은 3개는 "추후 구현" 스텁) |
 | 잡 실행(스트리밍) | ✅ **실제로 Grbl에 전송** (수정 전 상태만 변경) |
 
@@ -119,13 +120,14 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
 | `SerialCommunicationStream.PurgeQueue()` 예외 | 닫힌 포트에서 `DiscardInBuffer()` 호출 | `IsOpen` 가드 |
 | Core 테스트 환경 의존 | `"COM1"` 사용 + xUnit 병렬 실행 경합 | 존재할 수 없는 포트명으로 교체 |
 | 중앙 서브탭이 **빈 화면** | `DataContext="{Binding Job}"` 스코프 오류 | 스코프 제거 |
+| `PositionFormatString`이 **직전 축 문자**로 생성 | `AXS` 파싱에서 `NumAxes`를 `AxisLetters`보다 먼저 대입 | 대입 순서 교정 (리포트된 축 문자가 기본값 접두와 같으면 드러나지 않던 잠재 결함) |
 
 ### 2.5 잡 실행 경로 통일과 코드 분리
 
 - **공용 `GCodeStreamer` 추출**: `JobRunner`의 승인 대기/판정 로직을 분리하고,
   승인 대기 없이 라인을 밀어넣던 `GCodeListViewModel.SendToControllerCommand`를
   같은 규칙으로 통일했다. 잡 실행 중에는 수동 전송을 거부한다.
-- **한 클래스 = 한 파일**: `GrblStateReport`, `ProbeInfo`, `NGCExprOperators` 분리.
+- **한 클래스 = 한 파일**: `GrblStateReport`, `ProbeInfo`, `NGCExprOperators`, `GrblAxisUtils` 분리.
 - **Expressions 테스트 신설**(14건) — 기존 무테스트 영역.
 
 ### 2.6 레거시 정리
@@ -189,7 +191,7 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
 | `Grbl/GrblStateParser.cs` | 552 | **446** (+ `GrblStateReport.cs` 149) |
 | `Grbl/GrblFirmwareInfo.cs` | 560 | **546** (+ `ProbeInfo.cs` 57) |
 
-**추가 처리 (3개 → 1개)**:
+**처리 결과: 3개 → 0개**
 
 - `Expressions/NGCExprTokenizer.cs` **650 → 371줄**
   먼저 **Expressions 테스트가 전혀 없다는 점**을 확인하고 `NGCExprTests` 14건을
@@ -198,15 +200,13 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
   모두 525행 이후 public 메서드 전용) 서로를 호출하지도 않는 자기완결 구간임을
   확인하고 `NGCExprOperators.cs`(335줄)로 추출했다. 외부 호출은 3곳뿐이었다.
 
-**남은 초과 1건 — 오버로드 설계 필요**:
+- `Grbl/GrblFirmwareInfo.cs` **546 → 494줄** (+ `GrblAxisUtils.cs`)
+  앞서 미룬 이유는 `static`/`instance` 오버로드가 얽혀 있었기 때문인데,
+  확인해 보니 **인스턴스 오버로드 3종은 이 클래스 내부 한 곳에서만** 쓰이고 있었다.
+  108행의 유일한 호출부를 `GrblAxisUtils.AxisIndexToLetter(i, AxisLetters)`로
+  명시해 동작을 유지하고 죽은 인스턴스 판을 제거했다.
 
-- `Grbl/GrblFirmwareInfo.cs` **546줄**
-  축 유틸리티가 `static`/`instance` 오버로드로 얽혀 있다.
-  `AxisIndexToLetter(int)` 인스턴스판은 `SignalLetters`를 쓰는데,
-  같은 파일 **108행이 이 인스턴스판을 비한정으로 호출**한다.
-  인스턴스판을 옮기면 그 호출이 기본 축 문자를 쓰는 static 오버로드로 바인딩되어
-  **동작이 바뀐다**(`PositionFormatString`). 테스트도 없다.
-  → 오버로드 정리 + 테스트 선행 후 분리.
+**이로써 v3.0 전 파일이 500줄 이내가 되었다.**
 
 ---
 
