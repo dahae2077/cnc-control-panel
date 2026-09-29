@@ -60,6 +60,25 @@ public class ToolWindowsViewModelTests
     }
 
     [Fact]
+    public void OpenWikiCommand_OpensProjectWiki()
+    {
+        var urls = Substitute.For<IUrlService>();
+        var vm = new ToolWindowsViewModel(
+            _windows, _connection, _language, _about, _errors, urls);
+
+        vm.OpenWikiCommand.Execute(null);
+
+        urls.Received(1).Open(ToolWindowsViewModel.WikiUrl);
+    }
+
+    [Fact]
+    public void OpenWikiCommand_WithoutUrlService_DoesNotThrow()
+    {
+        // _vm was built without an IUrlService (it is an optional dependency).
+        _vm.Invoking(v => v.OpenWikiCommand.Execute(null)).Should().NotThrow();
+    }
+
+    [Fact]
     public void NullWindowService_Show_DoesNotThrow()
     {
         var nullService = new NullWindowService();

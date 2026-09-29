@@ -1,4 +1,5 @@
 using ioSender.Core.Communication;
+using ioSender.UI.Services;
 using ioSender.UI.ViewModels;
 
 namespace ioSender.IntegrationTests.ViewModel;
@@ -24,7 +25,29 @@ public class AppConfigViewModelTests
                .Returns(ci => ci.ArgAt<bool>(2));
     }
 
-    private AppConfigViewModel Create() => new(_config);
+    private AppConfigViewModel Create(IThemeService? theme = null) => new(_config, theme);
+
+    [Fact]
+    public void ThemeChange_IsAppliedThroughIThemeService()
+    {
+        var theme = Substitute.For<IThemeService>();
+        var vm = Create(theme);
+
+        vm.IsDarkTheme = true;
+        theme.Received(1).Apply(true);
+
+        vm.IsLightTheme = true;
+        theme.Received(1).Apply(false);
+    }
+
+    [Fact]
+    public void ThemeDefaults_ToDark_WhenNoConfigurationIsStored()
+    {
+        var vm = Create();
+
+        vm.IsDarkTheme.Should().BeTrue();
+        vm.IsLightTheme.Should().BeFalse();
+    }
 
     [Fact]
     public void IsLightTheme_IsInverseOf_IsDarkTheme()

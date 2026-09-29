@@ -232,6 +232,27 @@ public class MainWindowE2ETests : IDisposable
         menuItems.Should().Contain(
             m => (m.Header as string) == "\uC5F0\uACB0 \uC124\uC815...(_S)" && m.Command != null,
             "Connection settings menu must open the connection dialog");
+        menuItems.Should().Contain(
+            m => (m.Header as string) == "\uCF58\uC194 \uC5F4\uAE30(_O)" && m.Command != null,
+            "Open console menu must select the console sub-tab");
+        menuItems.Should().Contain(
+            m => (m.Header as string) == "\uC704\uD0A4(_W)" && m.Command != null,
+            "Wiki menu must open the project wiki");
+    }
+
+    [AvaloniaFact]
+    public void OpenConsoleCommand_SelectsConsoleSubTab()
+    {
+        var window = CreateWindow();
+        var inner = window.GetLogicalDescendants().OfType<TabControl>().First(t => t.ItemCount == 3);
+
+        _vm.OpenConsoleCommand.Execute(null);
+
+        _vm.GcodeAreaTabIndex.Should().Be(2);
+        inner.SelectedIndex.Should().Be(2, "the console sub-tab must be selected");
+
+        _vm.OpenProgramCommand.Execute(null);
+        _vm.GcodeAreaTabIndex.Should().Be(0);
     }
 
     [AvaloniaFact]
