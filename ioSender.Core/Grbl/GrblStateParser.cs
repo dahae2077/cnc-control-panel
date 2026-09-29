@@ -92,17 +92,17 @@ public static class GrblStateParser
         {
             case "MPos":
                 report.IsMachinePosition = true;
-                ParsePosition(value, report.MachinePosition);
+                report.MachinePosition = ParsePosition(value);
                 break;
 
             case "WPos":
                 report.IsMachinePosition = false;
-                ParsePosition(value, report.WorkPosition);
+                report.WorkPosition = ParsePosition(value);
                 break;
 
             case "WCO":
                 report.HasWorkCoordinateOffset = true;
-                ParsePosition(value, report.WorkCoordinateOffset);
+                report.WorkCoordinateOffset = ParsePosition(value);
                 break;
 
             case "A":
@@ -335,11 +335,20 @@ public static class GrblStateParser
     /// <summary>
     /// Parse a comma-separated position string into a Point6D.
     /// </summary>
-    private static void ParsePosition(string values, Point6D target)
+    /// <summary>
+    /// Parse a comma separated axis list into a <see cref="Point6D"/>.
+    /// Returns the value instead of taking an out/ref parameter because
+    /// <see cref="Point6D"/> is a struct: passing a struct property by value
+    /// would mutate a copy and silently leave the report zeroed.
+    /// </summary>
+    private static Point6D ParsePosition(string values)
     {
+        var target = new Point6D();
         double[] pos = ParseDoubleList(values);
         for (int i = 0; i < Math.Min(pos.Length, 9); i++)
             target[i] = pos[i];
+
+        return target;
     }
 
     /// <summary>
@@ -401,7 +410,7 @@ public static class GrblStateParser
         if (values.Length < 2)
             return false;
 
-        ParsePosition(values[0], position);
+        position = ParsePosition(values[0]);
 
         if (values.Length >= 2)
             success = values[1] == "1";

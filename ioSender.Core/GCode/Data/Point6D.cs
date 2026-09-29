@@ -117,4 +117,16 @@ public struct Point6D
         if (axisFlags.HasFlag(AxisFlags.V)) V += values.V;
         if (axisFlags.HasFlag(AxisFlags.W)) W += values.W;
     }
+    public void Subtract(Point6D values, AxisFlags axisFlags)
+    {
+        if (axisFlags.HasFlag(AxisFlags.X)) X -= values.X;
+        if (axisFlags.HasFlag(AxisFlags.Y)) Y -= values.Y;
+        if (axisFlags.HasFlag(AxisFlags.Z)) Z -= values.Z;
+        if (axisFlags.HasFlag(AxisFlags.A)) A -= values.A;
+        if (axisFlags.HasFlag(AxisFlags.B)) B -= values.B;
+        if (axisFlags.HasFlag(AxisFlags.C)) C -= values.C;
+        if (axisFlags.HasFlag(AxisFlags.U)) U -= values.U;
+        if (axisFlags.HasFlag(AxisFlags.V)) V -= values.V;
+        if (axisFlags.HasFlag(AxisFlags.W)) W -= values.W;
+    }
 }

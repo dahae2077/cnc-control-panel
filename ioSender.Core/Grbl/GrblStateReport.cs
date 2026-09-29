@@ -135,7 +135,7 @@ public class GrblStateReport
                     // Work = Machine - WCO
                     var result = new Point6D();
                     result.Set(MachinePosition);
-                    result.Add(WorkCoordinateOffset, AxisFlags.All);
+                    result.Subtract(WorkCoordinateOffset, AxisFlags.All);
                     return result;
                 }
                 return MachinePosition;

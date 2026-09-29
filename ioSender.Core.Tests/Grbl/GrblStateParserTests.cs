@@ -47,6 +47,47 @@ public class GrblStateParserTests
     }
 
     [Fact]
+    public void ComputedWorkPosition_MachineReport_SubtractsWorkOffset()
+    {
+        // Grbl reports WCO so that MPos = WPos + WCO, therefore
+        // WPos = MPos - WCO. Legacy GrblViewModel does the same
+        // (Position.Set(MachinePosition - WorkPositionOffset)).
+        var report = GrblStateParser.ParseStatus("<Idle|MPos:10.000,20.000,30.000|WCO:1.000,2.000,3.000>");
+
+        report.IsMachinePosition.Should().BeTrue();
+        report.HasWorkCoordinateOffset.Should().BeTrue();
+
+        var work = report.ComputedWorkPosition;
+        work.X.Should().Be(9.0);
+        work.Y.Should().Be(18.0);
+        work.Z.Should().Be(27.0);
+    }
+
+    [Fact]
+    public void ComputedWorkPosition_MachineReportWithoutOffset_ReturnsMachinePosition()
+    {
+        var report = GrblStateParser.ParseStatus("<Idle|MPos:4.000,5.000,6.000>");
+
+        var work = report.ComputedWorkPosition;
+        work.X.Should().Be(4.0);
+        work.Y.Should().Be(5.0);
+        work.Z.Should().Be(6.0);
+    }
+
+    [Fact]
+    public void ComputedWorkPosition_WorkReport_ReturnsWorkPosition()
+    {
+        var report = GrblStateParser.ParseStatus("<Idle|WPos:1.000,2.000,3.000>");
+
+        report.IsMachinePosition.Should().BeFalse();
+
+        var work = report.ComputedWorkPosition;
+        work.X.Should().Be(1.0);
+        work.Y.Should().Be(2.0);
+        work.Z.Should().Be(3.0);
+    }
+
+    [Fact]
     public void ParseAlarmCode_Alarm1_Returns1()
     {
         var result = GrblStateParser.ParseAlarmCode("ALARM:1");
