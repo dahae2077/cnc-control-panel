@@ -1,7 +1,7 @@
 # ioSender 프로젝트 현황 (스냅샷)
 
-> **기준 리비전**: `7adaf7c` — "Release 2.0.47, see changelog for details."
-> **스냅샷 일자**: 2026-09-29 (Avalonia 앱 진단·수정 + 테스트 전량 통과 반영)
+> **기준 리비전**: `7adaf7c` (업스트림 2.0.47) + v3.0 커밋 11건
+> **스냅샷 일자**: 2026-09-29
 > **워크스페이스**: `C:\SynologyDrive\Work\ioSenderMod`
 > **검증 환경**: .NET SDK (net9.0), Windows/amd64
 
@@ -17,12 +17,13 @@
 | 새 솔루션 `ioSender.slnx` 빌드 | ✅ **오류 0** |
 | 구 솔루션 `ioSender/ioSender.slnx` 빌드 | ✅ **오류 0** |
 | `ioSender.Core.Tests` | ✅ **111 / 111 통과** |
-| `ioSender.IntegrationTests` | ✅ **87 통과 / 0 실패 / 1 skip** (88) |
-| 전체 테스트 | ✅ **198 통과 / 0 실패 / 1 skip** (3회 연속 안정) |
-| Avalonia 앱(`ioSender.Avalonia.App`) | ✅ 기동 정상, **런타임 바인딩 오류 0건** |
-| 바인딩 정합성 (View ↔ ViewModel) | ✅ **미해결 바인딩 경로 0건** (수정 전 30건) |
-| v3.0 재작성 코드 | 🟡 소스 완성도 높음, **전량 미커밋** |
-| 저장소 위생 | 🔴 정리 필요 항목 존재 (아래 §7) |
+| `ioSender.IntegrationTests` | ✅ **97 통과 / 0 실패 / 1 skip** (98) |
+| 전체 테스트 | ✅ **208 통과 / 0 실패 / 1 skip** |
+| Avalonia 앱(`ioSender.Avalonia.App`) | ✅ 기동 정상, 런타임 바인딩 오류 0건 |
+| 바인딩 정합성 (View ↔ ViewModel) | ✅ 미해결 바인딩 경로 **0건** (수정 전 30건) |
+| v3.0 재작성 코드 | ✅ **커밋 완료** (11건, 체크포인트 확보) |
+| 고아(미사용) 뷰 | 🟡 **14개 → 7개** (§3.1) |
+| 레거시 변경분 | 🟡 수정 138건 / 삭제 11건 **미커밋** (§4) |
 
 ---
 
@@ -34,8 +35,6 @@
 | `ioSender/ioSender.slnx` (v2.0 레거시) | 12 | `ioSender/ioSender/ioSender.csproj` | 유지보수 |
 | `ioSender XL/ioSender XL.slnx` (레거시 XL) | 12 | `ioSender XL/ioSender XL.csproj` | 유지보수 |
 
-### v3.0 의존성 그래프
-
 ```
 ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
         └─ ioSender.UI ──┐
@@ -43,112 +42,133 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
         ioSender.Infrastructure ─┘
 ```
 
-> ⚠️ `ioSender.UITests`(FlaUI)는 `ioSender.slnx`에 포함되어 있지 않다. 포함 여부 미결.
+> ⚠️ `ioSender.Core`는 `Vector-master/`(RP.Math)를 `ProjectReference`로 참조한다.
+> 이 폴더는 **업스트림에 없는 로컬 클론**(자체 `.git` 보유)이므로 커밋에서 제외했다.
+> 클론 없이 새로 받으면 `ioSender.Core`가 빌드되지 않는다.
 
 ---
 
-## 2. Avalonia 앱 진단 및 수정 (완료)
+## 2. 이번 세션 작업 내역
 
-### 2.1 진단 결론
+### 2.1 Avalonia 앱 진단·수정
 
-앱은 **기동은 되지만 사용 불가 수준**이었다. 원인은 **View와 ViewModel의 계약 불일치**로,
-View가 참조하는 속성/커맨드가 ViewModel에 존재하지 않아 컨트롤이 조용히 죽어 있었다.
+앱은 기동은 되지만 **사용 불가 수준**이었다. 원인은 View와 ViewModel의 **계약 불일치**.
 
 | 지표 | 수정 전 | 수정 후 |
 |------|--------|--------|
-| 정적 바인딩 감사 — 존재하지 않는 바인딩 경로 | **30건** (5개 뷰) | **0건** |
-| 런타임 바인딩 오류 (MainWindow 전체 렌더) | **17건** | **0건** |
-| `ioSender.IntegrationTests` | 46 통과 / **15 실패** | **87 통과 / 0 실패** |
-| 실제 앱 기동 | 정상 | 정상 |
+| 정적 바인딩 감사 — 없는 바인딩 경로 | 30건 (5개 뷰) | **0건** |
+| 런타임 바인딩 오류 (MainWindow 전체 렌더) | 17건 | **0건** |
+| `ioSender.IntegrationTests` | 46 통과 / 15 실패 | **97 통과 / 0 실패** |
 
-### 2.2 수정 내역
+- **E2E 하네스 복구**: 컨버터를 공용 `ResourceDictionary`(`Converters/Converters.axaml`)로 분리해
+  `App.axaml`과 headless `TestApp`이 공유. 누락 서비스 등록, 탭 인덱스 정정.
+- **View 수정(이름/케이싱)**: `JobView`(`MPosX`→`MposX`, `WPosX`→`PosX`, `StateText`→`GrblState`),
+  `ToolView`(`Number`→`ToolNumber`), `AppConfigView`(Baud `ComboBox`를 `ItemsSource` 방식으로).
+- **ViewModel 확장(누락 기능)**: `OffsetViewModel`(SelectOffset/CancelOffset/SetToCurrent/
+  Current*/OffsetA/SelectedOffsetName), `AppConfigViewModel`(테마·포트·보드레이트·조그 설정 7종 +
+  영속화), `JobViewModel.ResetCommand`, `ToolEntry`(LengthOffset/DiameterOffset/ToolType/Comment).
+- **실제 결함**: 중앙 서브탭이 `<DockPanel DataContext="{Binding Job}">`로 스코프되어
+  **GCode 프로그램 탭과 콘솔 탭이 `JobViewModel` 기준으로 바인딩**돼 있었다 → 스코프 제거.
+  회귀 테스트 추가 후 버그를 재주입해 **테스트가 실제로 실패함을 확인**.
 
-**(A) E2E 하네스 복구 — 테스트를 신뢰할 수 있는 안전망으로**
-
-- `Converters/Converters.axaml` 신설: 컨버터 4종을 공용 `ResourceDictionary`로 분리.
-  `App.axaml`과 `TestApp`(headless)이 **동일한 사전을 병합** → 프로덕션과 테스트의 리소스 해석 일치.
-- `TestAppBuilder`: `TestApp`이 공용 사전 + `FluentTheme`를 로드하도록 수정.
-  (기존에는 `TestApp`이 `App.axaml`을 로드하지 않아 E2E 15건이 전부 `BoolToLedConverter not found`로 실패)
-- E2E DI에 누락 서비스 `IMacroEditorService` 등록.
-- E2E 탭 인덱스/기대값을 실제 UI에 맞게 정정 (기존 인덱스는 폐기된 레이아웃 기준).
-
-**(B) View 수정 — 이름/케이싱 불일치 (ViewModel 계약에 맞춤)**
-
-| 뷰 | 수정 |
-|----|------|
-| `JobView.axaml` | `MPosX/Y/Z` → `MposX/Y/Z`, `WPosX/Y/Z/A` → `PosX/Y/Z/A`, `StateText` → `GrblState` |
-| `ToolView.axaml` | `Number` → `ToolNumber` |
-| `AppConfigView.axaml` | Baud `ComboBox`를 `SelectedItem`+`ComboBoxItem` → `ItemsSource` 방식 (타입 불일치 해소) |
-
-**(C) ViewModel 확장 — 실제 누락 기능 구현**
-
-| 대상 | 추가된 멤버 |
-|------|------------|
-| `OffsetViewModel` | `SelectedOffsetName`, `SelectOffsetCommand`, `CancelOffsetCommand`, `SetToCurrentCommand`, `OffsetA`, `CurrentX/Y/Z/A` (+ `StatusReportReceived` 구독) |
-| `AppConfigViewModel` | `IsLightTheme`, `DefaultPort`, `DefaultBaudRate`, `AvailableBaudRates`, `DefaultJogFeedRate`, `JogStepPresets`, `DefaultJogStepIndex`, `IsJogStepMode`, `IsJogContinuousMode` (+ 영속화) |
-| `JobViewModel` | `ResetCommand` (파일을 유지한 채 첫 라인으로 되감기) |
-| `ToolEntry` | `LengthOffset`, `DiameterOffset`, `ToolType`, `Comment` |
-
-**(D) 실제 결함 1건 — 잘못된 DataContext 스코프**
-
-`MainWindow.axaml`의 중앙 서브탭을 감싸던 `<DockPanel DataContext="{Binding Job}">` 때문에
-**GCode 프로그램 목록 탭과 콘솔 탭이 `JobViewModel` 기준으로 바인딩**되어 둘 다 비어 있었다.
-→ 스코프 제거로 해결. 회귀 테스트(`SubTabs_ProgramAndConsole_ResolveAgainstMainViewModel`)를
-추가하고, 버그를 일시 재주입해 **테스트가 실제로 실패함을 확인**했다.
-
-**(E) 테스트 인프라 결함 — `ioSender.Core.Tests` 실패 2건 해결**
+### 2.2 테스트 인프라 결함 수정
 
 | 문제 | 원인 | 조치 |
 |------|------|------|
-| `SerialCommunicationStream.PurgeQueue()` 예외 | 포트가 **생성되었지만 닫힌** 상태에서도 `DiscardInBuffer()`를 호출 → `InvalidOperationException: The port is closed` (실제 버그) | `if (_serialPort?.IsOpen == true)` 가드 — 같은 클래스의 `WriteByte`/`WriteCommand`와 동일 패턴 |
-| `StreamFactoryTests` / `SerialCommunicationStreamTests` 환경 의존 | 테스트가 `"COM1"`을 사용했는데 **빌드 머신에 COM1이 실존** → 열려버림. 또 xUnit 병렬 실행으로 두 테스트 클래스가 COM1을 두고 **경합** | 존재할 수 없는 포트명(`COM_NONEXISTENT`)으로 교체, `LastError` 검증 추가 |
+| `SerialCommunicationStream.PurgeQueue()` 예외 | 포트가 생성됐지만 **닫힌** 상태에서도 `DiscardInBuffer()` 호출 | `if (_serialPort?.IsOpen == true)` 가드 (같은 클래스의 다른 메서드와 동일 패턴) |
+| `StreamFactoryTests` 등 환경 의존 | 테스트가 `"COM1"` 사용 → **빌드 머신에 COM1 실존**, xUnit 병렬 실행으로 클래스 간 **경합** | 존재할 수 없는 포트명(`COM_NONEXISTENT`)으로 교체 |
 
-두 수정 모두 버그/결함을 일시 재주입해 **테스트가 실제로 실패함을 확인**한 뒤 복원했다.
+### 2.3 고아 뷰 정리 (14개 → 7개)
 
-### 2.3 추가된 테스트 (24건)
+**제거 (3)** — 인라인 버전이 완전한 상위 집합임을 확인 후 삭제:
 
-`OffsetViewModelTests`(10), `AppConfigViewModelTests`(7), `ToolViewModelTests`(6),
-`JobViewModelTests` 확장(2), E2E 회귀(1) — 전부 통과.
+| 뷰 | 근거 |
+|----|------|
+| `CoolantControl` | `IsEnabled=False` 읽기 전용 체크박스 (인라인은 동작하는 ToggleButton + 커맨드) |
+| `FeedControl` | 슬라이더만, 리셋 커맨드 없음 |
+| `SpindleControl` | 표시 + 슬라이더, CW/CCW/Off 커맨드 없음 |
+
+**편입 (4)** — 다이얼로그 인프라 신설 후 메뉴에 배선:
+
+| 뷰 | 연결 지점 |
+|----|----------|
+| `ConnectionView` | 메뉴 "연결 > 연결 설정..." |
+| `AboutView` | 메뉴 "도움말 > 정보(_A)" |
+| `ErrorsAndAlarmsView` | 메뉴 "도움말 > 에러/알람 코드(_E)" |
+| `LanguageView` | 메뉴 "언어 > 언어 설정..." (하드코딩 항목 대체) |
+
+도입한 구조 (AGENTS.md의 "코드비하인드 로직 금지" 준수):
+
+```
+ioSender.UI/Services/IWindowService.cs      # 다이얼로그 표시 계약 (프레임워크 비의존)
+ioSender.UI/Services/IClosableDialog.cs     # 창이 스스로 닫기를 요청하는 계약
+ioSender.UI/Services/NullWindowService.cs   # 기본 안전 구현 (경고 로그)
+ioSender.UI/ViewModels/ToolWindowsViewModel.cs   # 창 열기 커맨드 4종
+ioSender.Avalonia.App/Services/WindowService.cs  # ViewModel → View 매핑 후 다이얼로그 표시
+```
 
 ---
 
 ## 3. 남은 문제
 
-### 3.1 미연결(고아) Avalonia 뷰 14개 — 결정 필요
+### 3.1 고아 뷰 7개 — 결정 필요
 
-`MainWindow.axaml`에서 **한 번도 사용되지 않는** 뷰 파일:
+**(A) 정보가 상호 보완적인 뷰 4개** — MainWindow 인라인에 **없는 정보**를 보유:
 
-```
-AboutView        ConnectionView   CoolantControl   ErrorsAndAlarmsView
-FeedControl      JobControl       JobView          LanguageView
-MDIView          PIDLogView       SpindleControl   StatusView
-StepperCalibrationView            TrinamicView
-```
+| 뷰 | 인라인에 없는 부분 |
+|----|------------------|
+| `JobControl` | `FileName`, `CurrentLine`/`TotalLines`, `ToolIndex` |
+| `StatusView` | `PlanBufferAvailable`/`RxBufferAvailable` |
+| `MDIView` | `CycleStartCommand`/`FeedHoldCommand`/`IsSending` |
+| `JobView` | Status+Job 통합 작업화면 (203줄) |
 
-Grbl 탭이 작업 시작/정지, 스핀들, 이송 오버라이드, 절삭유, MDI를 **인라인으로** 구현하고 있어
-위 뷰들이 중복·미사용 상태다. (오프셋/공구/설정/프로빙 등은 정상 연결됨)
-→ 앱 구성에 **편입할지, 제거할지 결정 필요**.
+→ 인라인에 정보를 보강해 흡수할지, 별도 탭/창으로 편입할지 결정 필요.
 
-### 3.2 UI 스텁 — 미배선
+**(B) "추후 구현" 스텁 3개** — 배선하지 않음:
 
-`MainWindow.axaml`에 `Command` 없는 `MenuItem` 10개, `IsEnabled="False"` 요소 13개,
-`Click` 핸들러 0개. 메뉴(파일/연결/카메라/도움말/언어) 대부분이 미배선 상태.
+| 뷰 | 상태 |
+|----|------|
+| `PIDLogView` | 헤더가 "PID 튜너 — 추후 구현", `IsVisible` 기본 false |
+| `StepperCalibrationViewModel`→`StepperCalibrationView` | "스테퍼 모터 보정 마법사 — 추후 구현" |
+| `TrinamicView` | "Trinamic 모터 드라이버 튜너 — 추후 구현" |
 
-### 3.3 런타임 기능 미구현 지점
+→ 스텁에 메뉴를 붙이면 죽은 메뉴가 되므로 보류. 실제 구현 시 배선 필요.
 
-- `AppConfigViewModel`의 테마 설정(`IsDarkTheme`)은 **저장만** 되고 실제 테마 전환은 미적용
-  (`OnIsDarkThemeChanged`가 훅 스텁, `App.axaml`에 `RequestedThemeVariant="Dark"` 하드코딩).
-- 3D 뷰 탭은 "추후 이식" 안내 텍스트만 표시.
+### 3.2 UI 스텁 / 미구현 지점
+
+- `MainWindow.axaml`: `Command` 없는 `MenuItem` 6개(파일 > 콘솔 열기, 카메라 2개, 도움말 > 위키/사용 팁), `IsEnabled="False"` 요소 다수.
+- 3D 뷰 탭·선반 마법사 탭은 안내 텍스트만 표시.
+- `AppConfigViewModel`의 테마 설정은 **저장만** 되고 실제 테마 전환 미적용.
+- WPF 앱(`ioSender.App`)은 `WindowService` 미구현 → 기본 `NullWindowService`(경고 로그).
+  WPF `MainWindow`에는 메뉴 자체가 없어 회귀는 없다.
 
 ---
 
-## 4. Git 상태 — v3.0 전량 미커밋
+## 4. Git 상태
+
+**이번 세션 커밋 11건** (모두 v3.0 범위, 레거시 미포함):
+
+```
+768ddd7 test: 보조 창 배선 테스트 추가
+b62a11b feat(avalonia): WindowService 추가 및 미배선 메뉴 연결
+9a9bbbb feat(ui): 다이얼로그 서비스와 보조 창 ViewModel 추가
+259e9ba refactor(ui): 미사용 고아 컨트롤 3종 제거
+c6d43ed test: Core / 통합 / UI 테스트 프로젝트 추가
+646c0e8 feat(app): WPF 및 Avalonia 앱과 DI 호스트 추가
+78ff2f8 feat(ui): ioSender.UI ViewModels 추가
+4493af2 feat(infra): ioSender.Infrastructure 통신 구현 추가
+18e1eb5 feat(core): ioSender.Core 순수 비즈니스 로직 추가
+0296931 build: v3.0 솔루션 파일(ioSender.slnx) 추가
+9ade253 docs: v3.0 아키텍처 재설계 및 프로젝트 현황 문서 추가
+```
+
+**미커밋 잔여**:
 
 | 구분 | 건수 | 내용 |
 |------|------|------|
 | 수정(M) | 138 | 구 프로젝트 전반 (진단/에러처리 보강, csproj 정리) |
 | 삭제(D) | 11 | `Media/Sender*.png` 9종 + 구 `.sln` 2종 |
-| 미추적(??) | 29+ | **v3.0 전체**, `GrblSimulator/`, `Locale/`, `docs/`, 벤더 폴더 |
+| 미추적(??) | 18 | 벤더 로컬 클론, `GrblSimulator/`, `Locale/ko-KR/`, `c/` 등 |
 
 > 🔴 `readme.md`가 삭제된 `Media/*.png` 9개를 여전히 참조 → 이미지 깨짐.
 
@@ -156,8 +176,8 @@ Grbl 탭이 작업 시작/정지, 스핀들, 이송 오버라이드, 절삭유, 
 
 ## 5. 코드 규칙 준수 (`AGENTS.md` 500줄 원칙)
 
-- 수정·신규 파일 모두 **500줄 이내** (최대: `MainWindow.axaml` 465줄).
-- v3.0 잔여 초과 파일 **1건**: `ioSender.Core/Expressions/NGCExprTokenizer.cs` **546줄** → 분할 필요.
+- 이번 세션 수정·신규 파일 모두 **500줄 이내** (최대: `MainWindow.axaml` 465줄).
+- v3.0 잔여 초과 파일 **1건**: `ioSender.Core/Expressions/NGCExprTokenizer.cs` **546줄**.
 
 ---
 
@@ -165,35 +185,33 @@ Grbl 탭이 작업 시작/정지, 스핀들, 이송 오버라이드, 절삭유, 
 
 | 경로 | 설명 |
 |------|------|
-| `GrblSimulator/` | TCP 기반 Grbl/GrblHAL 시뮬레이터 (자체 테스트 포함) — 실기 없이 통합 검증용 |
+| `GrblSimulator/` | TCP 기반 Grbl/GrblHAL 시뮬레이터 (자체 테스트 포함) |
 | `Locale/ko-KR/` | 한국어 번역 CSV 8종 |
-| `docs/architecture-redesign.md` | v3.0 재설계 문서 (Phase 1~6 로드맵 + ADR 5건) |
-| `build_iosender.bat` | 구 `ioSender.sln` MSBuild 배치 (경로 하드코딩) |
+| `build_iosender.bat` | 구 `ioSender.sln` MSBuild 배치 |
 
 ---
 
 ## 7. 저장소 정리 필요 항목
 
-| 항목 | 설명 | 조치 |
-|------|------|------|
-| `c/SynologyDrive/Work/ioSenderMod/...` | 절대경로가 폴더명이 된 스크래치 잔해 (`_translate_probing.py` 등) | 삭제 |
-| `Media/*.png` 삭제 | `readme.md` 참조 깨짐 (§4) | 복원 또는 readme 수정 |
-| `test_gcode.nc`, `Run_ioSender.lnk` | 루트 방치 | 이전/무시 |
-| `.reasonix/` | 에이전트 런타임 산출물 | `.gitignore` 확인 |
-| `ioSender.UITests` | 솔루션 미포함 | 포함 여부 결정 |
+| 항목 | 조치 |
+|------|------|
+| `c/SynologyDrive/Work/ioSenderMod/...` (절대경로가 폴더명이 된 스크래치 잔해) | 삭제 |
+| `Media/*.png` 삭제 → `readme.md` 참조 깨짐 | 복원 또는 readme 수정 |
+| `test_gcode.nc`, `Run_ioSender.lnk`, `.reasonix/` | 이전 / `.gitignore` 확인 |
+| `ioSender.UITests` (FlaUI, 솔루션 미포함) | 포함 여부 결정 |
+| 벤더 로컬 클론 4종 (`Vector-master` 등) | 의존성 관리 방식 결정 (커밋/submodule/문서화) |
 
 ---
 
 ## 8. 권장 다음 작업
 
-1. **v3.0 커밋 분리** — 미추적 상태인 신 아키텍처를 논리 단위로 커밋
-   (설계 문서 → Core → Infrastructure → UI → App → Tests). 현재 테스트가 전량 통과하므로 이력이 깨끗하게 남을 최적 시점.
-2. **고아 뷰 14개 정리 방향 결정** (§3.1) — 앱 구성에 편입 or 제거.
-3. **UI 스텁 배선** (§3.2) — 메뉴/버튼에 `Command` 연결.
-4. **레거시 변경분 리뷰** — 수정 138건 검토·커밋, `Media/` 복원.
+1. **고아 뷰 7개 정리 마무리** (§3.1) — B그룹 4개는 인라인 보강 또는 편입, 스텁 3개는 구현 시 배선.
+2. **레거시 변경분 리뷰·커밋** — 수정 138건 검토, `Media/` 복원.
+3. **UI 스텁 배선** (§3.2) — 남은 메뉴 6개에 `Command` 연결.
+4. **테마 전환 실제 적용** — `AppConfigViewModel.IsDarkTheme` → `Application.RequestedThemeVariant`.
 5. **`NGCExprTokenizer.cs`(546줄) 분할**.
-6. **로드맵 정합성** — `architecture-redesign.md` Phase 1~5는 사실상 완료. 실제 잔여 구간은 Phase 6(플러그인 이전, XL 마이그레이션, 문서화).
+6. **로드맵 정합성** — `architecture-redesign.md` Phase 1~5 사실상 완료. 잔여는 Phase 6.
 
 ---
 
-*이 문서는 스냅샷이며, 코드 변경 시 §0~§2의 검증 결과를 재실행하여 갱신할 것.*
+*이 문서는 스냅샷이며, 코드 변경 시 §0~§3의 검증 결과를 재실행하여 갱신할 것.*
