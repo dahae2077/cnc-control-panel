@@ -1,6 +1,6 @@
 # ioSender 프로젝트 현황 (스냅샷)
 
-> **기준 리비전**: `7adaf7c` (업스트림 2.0.47) + 이번 세션 커밋 27건
+> **기준 리비전**: `7adaf7c` (업스트림 2.0.47) + 이번 세션 커밋 50 건
 > **스냅샷 일자**: 2026-09-30
 > **워크스페이스**: `C:\SynologyDrive\Work\ioSenderMod`
 > **검증 환경**: .NET SDK (net9.0), Windows/amd64
@@ -300,13 +300,21 @@ e19a4fb test: JobRunner 스트리밍 테스트 10건 추가
 
 ## 6. 권장 다음 작업
 
-1. **고아 뷰 3개(스텁) 구현** — PID 튜너 / 스텝 교정 마법사 / Trinamic 튜너.
-2. **공용 스트리머 추출** — `JobRunner`의 승인 대기 로직을 분리해
-   `GCodeListViewModel`의 잔여 수동 전송 경로까지 통합.
-3. **XL 언어 저장소 통일** — XML 설정과 INI 중 하나로.
-4. **벤더 의존성 관리 결정** — `Vector-master` 등 로컬 클론.
-5. **`NGCExprTokenizer.cs`(546줄) 하위 구성 추출**.
-6. **`architecture-redesign.md` 정합성** — Phase 1~5 사실상 완료, 잔여는 Phase 6.
+1. **`GCodeParser` 정식 구현** (§3.4) — 토크나이저가 원시 G/M 워드를 보존하고
+   파서가 구체 토큰 타입을 생성하도록 재설계. **현재 가장 큰 기능 공백**이며
+   3D 툴패스 뷰어가 여기에 의존한다. `GCodeParserContractTests` 7건의 `Skip`을
+   제거해 검증할 수 있다.
+2. **3D 뷰어 경로 연결** — `GCodeViewerViewModel.Render`를 호출하는 곳이 없다.
+   Avalonia의 3D 탭도 "추후 이식" 자리표시자다.
+3. **고아 뷰 3개(스텁) 구현** — PID 튜너 / 스텝 교정 마법사 / Trinamic 튜너.
+4. **`IMachineState` 연결 또는 제거 결정** — 아무도 갱신하지 않는 모델이다(§3.2).
+5. **미검증 영역 계속 점검** — 지금까지 발견한 결함은 모두 테스트가 없던 곳에
+   있었다(`GrblStateParser`, `JobRunner`, `GrblFirmwareInfo`). 남은 곳으로는
+   `GcodeBoundingBox`, `Macro`, `GCodeValidator` 심화 등이 있다.
+6. **벤더 의존성 관리 결정** — `Vector-master` 등 로컬 클론 5종.
+7. **저장소 정리** — `c/` 스크래치 제거: `Remove-Item -Recurse -Force c`.
+8. **`architecture-redesign.md` 정합성** — Phase 1~5가 문서상 완료로 표기되지만
+   §3.4처럼 실제로는 미완인 항목이 있다. 로드맵을 실제 상태로 갱신할 것.
 
 ---
 
