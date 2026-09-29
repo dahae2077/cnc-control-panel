@@ -117,6 +117,15 @@ public class MainWindowE2ETests : IDisposable
         texts.Should().Contain("Rx:", "status bar must show the RX buffer level");
         texts.Should().Contain("Plan:", "status bar must show the planner buffer level");
     }
+
+    [AvaloniaFact]
+    public void StatusBar_Has_WorkCoordinateSystem()
+    {
+        var window = CreateWindow();
+
+        TextOf(window).Should().Contain("WCS:",
+            "status bar must show the active work coordinate system");
+    }
     [AvaloniaFact]
     public void GrblTab_JobButtons_StartPauseStop()
     {
