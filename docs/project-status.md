@@ -17,9 +17,9 @@
 | `ioSender.slnx` (v3.0) 빌드 | ✅ **오류 0** |
 | `ioSender/ioSender.slnx` (레거시) 빌드 | ✅ **오류 0** |
 | `ioSender XL/ioSender XL.slnx` (레거시 XL) 빌드 | ✅ **오류 0** (수정 전 컴파일 불가였음) |
-| `ioSender.Core.Tests` | ✅ **176 통과 / 7 skip** (183, skip은 파서 계약 테스트) |
+| `ioSender.Core.Tests` | ✅ **187 / 187 통과** |
 | `ioSender.IntegrationTests` | ✅ **106 통과 / 0 실패 / 1 skip** (107) |
-| 전체 테스트 | ✅ **282 통과 / 0 실패 / 8 skip** |
+| 전체 테스트 | ✅ **293 통과 / 0 실패 / 1 skip** |
 | Avalonia 앱(`ioSender.Avalonia.App`) | ✅ 기동 정상, 런타임 바인딩 오류 0건 |
 | 바인딩 정합성 (View ↔ ViewModel) | ✅ 미해결 바인딩 경로 **0건** (수정 전 30건) |
 | 워킹트리 | ✅ **수정·삭제 잔여 0건** (모두 커밋됨) |
@@ -124,6 +124,8 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
 | **DRO 위치가 항상 0** | `ParsePosition(string, Point6D target)`가 **구조체를 값으로** 받아 복사본을 수정. 호출부는 `report.MachinePosition` 같은 프로퍼티를 넘기므로 원본이 0으로 남았다 | `Point6D`를 반환하도록 변경하고 호출부 4곳에서 대입 (C#은 프로퍼티를 `ref`로 넘길 수 없다) |
 | **작업 좌표 부호 반대** | `ComputedWorkPosition`이 `Machine + WCO`. Grbl은 `MPos = WPos + WCO`로 보고하므로 `WPos = MPos - WCO` | `Point6D.Subtract` 추가 후 적용 (레거시 `GrblViewModel`과 동일) |
 | **컨트롤러 응답이 앱을 중단시킬 수 있음** | `$I`/`$$`/상태 보고 파싱 5곳에서 `int.Parse`/`double.Parse`를 그대로 사용. 서식이 어긋나면 `FormatException`이 전파된다. 특히 포트 기본값 `"COMn:115200,N,8,1"`의 placeholder가 설정에 남아 있으면 **연결 시 생성자가 예외** | `TryParse`로 교체하고 실패 시 기본값/`LastError`로 보고. Core·Infrastructure 전체에 검증 없는 `Parse` 호출이 없다 |
+| **`GCodeParser`가 명령을 못 읽음** | 모달 상태가 순환 의존으로 기본값에서 안 바뀌어 `G1`/`G2`/`G81`→`G0`, `G91`→`G90`, `G20`→`G21`, `G55`→`G54`. 토큰도 기반 `GCodeToken` | 토크나이저가 G/M 워드를 보존 → 파서가 실제 명령과 구체 타입(`GCLinearMotion`/`GCArc`/`GCCannedDrill`)을 생성 |
+| **`NGCExpr` 정적 상태** | 읽기전용 파라미터 목록이 `static`인데 콜백은 인스턴스 메서드 → 모든 인스턴스가 첫 인스턴스의 machine에서 읽음. 게으른 초기화가 스레드 비안전 | 인스턴스 필드로 변경. 범위 오타(`5321-5230`)도 수정 |
 
 ### 2.5 잡 실행 경로 통일과 코드 분리
 
@@ -175,7 +177,7 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
 | WPF 앱(`ioSender.App`) | `WindowService` 미구현 → 기본 `NullWindowService`(경고 로그). WPF `MainWindow`에는 메뉴가 없어 회귀 없음 |
 | 스크래치 잔해 `c/` | 절대경로가 폴더명이 된 사고 흔적. 삭제: `Remove-Item -Recurse -Force c` |
 | `IMachineState` / `MachineState` | **아무도 갱신하지 않는 미연결 모델.** mutator(`SetCoordinateSystem` 등)에 호출자가 없고 Core DI에만 등록되어 있다. 소비처가 없어 지금은 무해하지만, 쓰려면 상태 보고를 받아 채우는 연결이 필요하다 |
-| **`GCodeParser`가 명령을 파싱하지 못함** | 파서가 모션 토큰을 `GCodeModalState.MotionMode`에서 만들고, 그 상태는 **다시 그 토큰으로만** 갱신된다(토크나이저는 상태를 쓰지 않음) → 순환. 모달 상태가 기본값에서 바뀌지 않아 `G1`/`G2`/`G81`이 모두 `G0`, `G91`→`G90`, `G20`→`G21`, `G55`→`G54`. 토큰도 구체 하위 타입 대신 기반 `GCodeToken`으로 생성된다. **3D 툴패스 에뮬레이터가 이동을 하나도 만들지 못한다** | §3.5 |
+| ~~`GCodeParser`가 명령을 파싱하지 못함~~ | **해소** — §3.4 참고 |
 
 ### 3.3 정정: XL 언어 선택은 정상 동작한다
 
@@ -194,7 +196,7 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
 즉 언어 메뉴가 저장한 값은 다음 시작 시 정상적으로 읽힌다.
 이번에 추가한 `Config.Language`가 빠져 있던 마지막 조각이었다.
 
-### 3.4 `GCodeParser` — 명령 파싱이 사실상 미구현 (가장 큰 남은 공백)
+### 3.4 `GCodeParser` — 명령 파싱 수정 완료 (해결)
 
 `ioSender.Core/GCode/Parsing/GCodeParser.cs`는 **모달 그룹별 대표 명령만 하드코딩**하는
 골격이다. 정식 파서가 아니라 "어떤 모달 그룹이 발화했는지"만 표시한다.
@@ -229,10 +231,22 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
 **기존 테스트가 가린 이유**: `GCodeParserTests`는 `Commands.G0`만 확인하고,
 `ModalState.DistanceMode`는 기본값(Absolute)만 확인한다. 즉 버그에 맞춰 작성돼 있다.
 
-**수정 방향**: 토크나이저가 블록의 원시 G/M 워드를 (모달 그룹별로) 보존하고,
-파서가 그 값을 매핑해 구체 토큰 타입을 생성하도록 재설계해야 한다. 레거시
-`CNC Core/GCodeParser.cs`는 3,680줄 규모라 별도 작업이 필요하다.
-`GCodeParserContractTests`의 `Skip` 인자를 제거하면 수정 여부를 검증할 수 있다.
+**수정 완료**:
+
+- `GCodeTokenizer`가 블록의 G/M 워드를 `(모달 그룹, Commands)` 목록으로 보존한다
+  (`TokenizeResult.Words`). 소수점 워드는 하위 타입 이름 규칙으로 매핑한다
+  (G38 + .2 → `G38_2`).
+- `GCodeParser`가 그 값을 조회해 토큰을 만든다(`WordOf`). 하드코딩 대표 명령 제거.
+- 모션은 실제 명령을 쓰고, 축/IJK 워드만 있는 모달 지속 블록에서만
+  `MotionMode`로 폴백한다.
+- `CreateMotionToken`이 구체 타입을 만든다 — G0/G1/G38.x → `GCLinearMotion`,
+  G2/G3 → `GCArc`, G73/G81–G89 → `GCCannedDrill`.
+- `GCodeParserContractTests` 11건이 **skip 없이** 통과한다. 에뮬레이터가 G1
+  이동에서 `RunAction`을 만들고 요청 좌표로 끝나는 것까지 검증한다.
+
+**남은 것**: 3D 뷰어 경로 자체가 아직 미연결이다(`GCodeViewerViewModel.Render`
+호출자 없음, Avalonia의 3D 탭은 자리표시자). 또 G18/G19 평면의 아크, G65 매크로,
+O-word 흐름 제어 등은 여전히 단순 처리이므로 실기 검증이 필요하다.
 
 ### 3.5 코드 규칙 (줄 수 감사 방법 정정)
 
