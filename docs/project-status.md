@@ -17,9 +17,9 @@
 | `ioSender.slnx` (v3.0) 빌드 | ✅ **오류 0** |
 | `ioSender/ioSender.slnx` (레거시) 빌드 | ✅ **오류 0** |
 | `ioSender XL/ioSender XL.slnx` (레거시 XL) 빌드 | ✅ **오류 0** (수정 전 컴파일 불가였음) |
-| `ioSender.Core.Tests` | ✅ **176 / 176 통과** |
+| `ioSender.Core.Tests` | ✅ **176 통과 / 7 skip** (183, skip은 파서 계약 테스트) |
 | `ioSender.IntegrationTests` | ✅ **106 통과 / 0 실패 / 1 skip** (107) |
-| 전체 테스트 | ✅ **282 통과 / 0 실패 / 1 skip** |
+| 전체 테스트 | ✅ **282 통과 / 0 실패 / 8 skip** |
 | Avalonia 앱(`ioSender.Avalonia.App`) | ✅ 기동 정상, 런타임 바인딩 오류 0건 |
 | 바인딩 정합성 (View ↔ ViewModel) | ✅ 미해결 바인딩 경로 **0건** (수정 전 30건) |
 | 워킹트리 | ✅ **수정·삭제 잔여 0건** (모두 커밋됨) |
@@ -175,6 +175,7 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
 | WPF 앱(`ioSender.App`) | `WindowService` 미구현 → 기본 `NullWindowService`(경고 로그). WPF `MainWindow`에는 메뉴가 없어 회귀 없음 |
 | 스크래치 잔해 `c/` | 절대경로가 폴더명이 된 사고 흔적. 삭제: `Remove-Item -Recurse -Force c` |
 | `IMachineState` / `MachineState` | **아무도 갱신하지 않는 미연결 모델.** mutator(`SetCoordinateSystem` 등)에 호출자가 없고 Core DI에만 등록되어 있다. 소비처가 없어 지금은 무해하지만, 쓰려면 상태 보고를 받아 채우는 연결이 필요하다 |
+| **`GCodeParser`가 명령을 파싱하지 못함** | 파서가 모션 토큰을 `GCodeModalState.MotionMode`에서 만들고, 그 상태는 **다시 그 토큰으로만** 갱신된다(토크나이저는 상태를 쓰지 않음) → 순환. 모달 상태가 기본값에서 바뀌지 않아 `G1`/`G2`/`G81`이 모두 `G0`, `G91`→`G90`, `G20`→`G21`, `G55`→`G54`. 토큰도 구체 하위 타입 대신 기반 `GCodeToken`으로 생성된다. **3D 툴패스 에뮬레이터가 이동을 하나도 만들지 못한다** | §3.5 |
 
 ### 3.3 정정: XL 언어 선택은 정상 동작한다
 
@@ -193,7 +194,47 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
 즉 언어 메뉴가 저장한 값은 다음 시작 시 정상적으로 읽힌다.
 이번에 추가한 `Config.Language`가 빠져 있던 마지막 조각이었다.
 
-### 3.4 코드 규칙 (줄 수 감사 방법 정정)
+### 3.4 `GCodeParser` — 명령 파싱이 사실상 미구현 (가장 큰 남은 공백)
+
+`ioSender.Core/GCode/Parsing/GCodeParser.cs`는 **모달 그룹별 대표 명령만 하드코딩**하는
+골격이다. 정식 파서가 아니라 "어떤 모달 그룹이 발화했는지"만 표시한다.
+
+근본 원인은 **순환 의존**이다.
+
+```
+파서: 모션 토큰 = f(GCodeModalState.MotionMode)
+파서: GCodeModalState.Update(방금 만든 토큰.Command)
+토크나이저: _modalState를 전혀 건드리지 않음
+```
+
+토큰을 상태에서 만들고, 상태를 그 토큰으로 갱신하므로 상태는 **기본값에서 절대
+변하지 않는다**. 그래서 원시 G/M 워드의 실제 값이 버려진다.
+
+실측 결과 (`GCodeParserContractTests` 7건, `[Fact]`로 되돌리면 전부 실패):
+
+| 입력 | 실제 | 기대 |
+|------|------|------|
+| `G1 X5 Y5 F100` | `G0` | `G1` (`GCLinearMotion`) |
+| `G2 X10 Y10 I5 J0` | `G0` | `G2` (`GCArc`) |
+| `G81 X0 Y0 Z-5 R1` | `G0` | `G81` (`GCCannedDrill`) |
+| `G91` | `G90` | `G91` + `DistanceMode.Incremental` |
+| `G20` | `G21` | `G20` |
+| `G55` | `G54` | `G55` |
+| `G1 X10 Y20` → 에뮬레이터 | 이동 0건 | `RunAction` 1건 |
+
+**영향**: 3D 툴패스 뷰어 경로(`GCodeViewerViewModel` → `IGCodeEmulator`)가 아무것도
+그리지 못한다. 현재 이 경로는 `Render` 호출자도 없어 미연결 상태다(Avalonia의
+3D 탭도 "추후 이식" 자리표시자).
+
+**기존 테스트가 가린 이유**: `GCodeParserTests`는 `Commands.G0`만 확인하고,
+`ModalState.DistanceMode`는 기본값(Absolute)만 확인한다. 즉 버그에 맞춰 작성돼 있다.
+
+**수정 방향**: 토크나이저가 블록의 원시 G/M 워드를 (모달 그룹별로) 보존하고,
+파서가 그 값을 매핑해 구체 토큰 타입을 생성하도록 재설계해야 한다. 레거시
+`CNC Core/GCodeParser.cs`는 3,680줄 규모라 별도 작업이 필요하다.
+`GCodeParserContractTests`의 `Skip` 인자를 제거하면 수정 여부를 검증할 수 있다.
+
+### 3.5 코드 규칙 (줄 수 감사 방법 정정)
 
 **측정 방법에 오류가 있었다.** `Measure-Object -Line`은 빈 줄을 세지 않아 실제보다
 적게 나온다(예: `NGCExprTokenizer` 546 → 실제 **650**, `MainWindow.axaml` 483 → 실제
