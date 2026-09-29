@@ -25,9 +25,25 @@ public interface IJobRunner
     int CurrentLine { get; }
 
     Task LoadFileAsync(string path, CancellationToken ct = default);
+
+    /// <summary>
+    /// Run the loaded program from its first line until it completes, errors,
+    /// or is stopped. Awaits the whole run.
+    /// </summary>
     Task StartAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Run the loaded program starting at <paramref name="fromLine"/> (1-based)
+    /// until it completes, errors, or is stopped. Awaits the whole run.
+    /// </summary>
+    Task StartAsync(int fromLine, CancellationToken ct = default);
+    /// <summary>Feed-hold the running program and stop sending new lines.</summary>
     Task PauseAsync(CancellationToken ct = default);
+
+    /// <summary>Cycle-start a paused program and resume sending.</summary>
     Task ResumeAsync(CancellationToken ct = default);
+
+    /// <summary>Abort the program (soft reset) and return to <see cref="JobState.Idle"/>.</summary>
     Task StopAsync(CancellationToken ct = default);
 
     event EventHandler<JobState>? StateChanged;

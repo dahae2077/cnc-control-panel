@@ -61,7 +61,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IMachineState, MachineState>();
 
         // Job
-        services.AddTransient<IJobRunner, JobRunner>();
+        services.AddSingleton<IJobRunner, JobRunner>();
 
         // Grbl
         services.AddSingleton<ICommunicationStream, NullCommunicationStream>();
