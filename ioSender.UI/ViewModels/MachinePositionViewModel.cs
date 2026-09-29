@@ -51,12 +51,10 @@ namespace ioSender.UI.ViewModels;
 /// </summary>
 public partial class MachinePositionViewModel : ObservableObject
 {
-    private readonly IMachineState _machine;
     private readonly IGrblProtocol? _grbl;
 
-    public MachinePositionViewModel(IMachineState machine, IGrblProtocol? grbl = null)
+    public MachinePositionViewModel(IGrblProtocol? grbl = null)
     {
-        _machine = machine;
         _grbl = grbl;
 
         if (_grbl is not null)

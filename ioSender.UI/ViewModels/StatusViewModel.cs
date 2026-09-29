@@ -51,12 +51,10 @@ namespace ioSender.UI.ViewModels;
 public partial class StatusViewModel : ObservableObject
 {
     private readonly IGrblProtocol _grbl;
-    private readonly IMachineState _machine;
 
-    public StatusViewModel(IGrblProtocol grbl, IMachineState machine)
+    public StatusViewModel(IGrblProtocol grbl)
     {
         _grbl = grbl;
-        _machine = machine;
 
         // Subscribe to Grbl push events
         _grbl.StatusReportReceived += (_, report) => OnStatusReportReceived(report);
