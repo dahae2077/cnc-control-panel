@@ -144,7 +144,7 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
 
 | 항목 | 내용 |
 |------|------|
-| `GCodeListViewModel.SendToControllerCommand` | 승인 대기 없이 라인을 연속 전송하는 수동 경로가 남아 있다. 현재 뷰에 바인딩되지 않아 **도달 불가**지만, 배선하면 버퍼 오버런 위험. 공용 스트리머 추출 권장 |
+| ~~`GCodeListViewModel.SendToControllerCommand`~~ | **해소** — 공용 `GCodeStreamer`로 통일, 잡 실행 중에는 차단 |
 | ~~XL 언어 저장소 이원화~~ | **해소(오진 정정)** — §3.3 참고 |
 | 카메라 메뉴 2개 | Avalonia 앱에 `CameraView`가 없어 `IsEnabled="False"` 유지 |
 | 3D 뷰 / 선반 마법사 탭 | 안내 텍스트만 표시 |
@@ -168,11 +168,31 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
 즉 언어 메뉴가 저장한 값은 다음 시작 시 정상적으로 읽힌다.
 이번에 추가한 `Config.Language`가 빠져 있던 마지막 조각이었다.
 
-### 3.4 코드 규칙
+### 3.4 코드 규칙 (줄 수 감사 방법 정정)
 
-- 이번 세션 수정·신규 파일은 모두 **500줄 이내** (최대: `MainWindow.axaml` 483줄).
-- `ioSender.Core/Expressions/NGCExprTokenizer.cs` **546줄** — 단순 `partial` 분할은
-  AGENTS.md의 "partial 지양"과 충돌하므로 하위 구성 요소 추출 설계가 필요하다.
+**측정 방법에 오류가 있었다.** `Measure-Object -Line`은 빈 줄을 세지 않아 실제보다
+적게 나온다(예: `NGCExprTokenizer` 546 → 실제 **650**, `MainWindow.axaml` 483 → 실제
+**496**). 정확히 세면 500줄 초과는 1개가 아니라 **3개**였다.
+
+동작 변경 없이 분리 가능한 두 건은 처리했다.
+
+| 파일 | 이전 | 이후 |
+|------|------|------|
+| `Grbl/GrblStateParser.cs` | 552 | **446** (+ `GrblStateReport.cs` 149) |
+| `Grbl/GrblFirmwareInfo.cs` | 560 | **546** (+ `ProbeInfo.cs` 57) |
+
+**남은 초과 2건 — 별도 판단 필요**:
+
+- `Expressions/NGCExprTokenizer.cs` **650줄**
+  `NGCExpr`은 이미 partial로 3개 파일에 나뉘어 있고, `read_*` 메서드들은
+  인스턴스 상태를 전혀 쓰지 않아 **정적 렉서로 추출**하기 좋은 이음매다.
+  다만 **Expressions 테스트가 전혀 없어** 무검증 리팩터링은 위험하다.
+  → 테스트 선행 후 추출 권장.
+- `Grbl/GrblFirmwareInfo.cs` **546줄**
+  축 유틸리티가 `static`/`instance` 오버로드로 얽혀 있다
+  (`AxisIndexToLetter(int)` 인스턴스판이 `SignalLetters`를 사용). 인스턴스 판을
+  옮기면 클래스 내부의 비한정 호출이 기본값을 쓰는 static 오버로드로 바인딩될 수 있다.
+  → 오버로드 정리 설계 필요.
 
 ---
 
