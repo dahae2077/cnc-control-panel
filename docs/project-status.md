@@ -120,7 +120,15 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
 | Core 테스트 환경 의존 | `"COM1"` 사용 + xUnit 병렬 실행 경합 | 존재할 수 없는 포트명으로 교체 |
 | 중앙 서브탭이 **빈 화면** | `DataContext="{Binding Job}"` 스코프 오류 | 스코프 제거 |
 
-### 2.5 레거시 정리
+### 2.5 잡 실행 경로 통일과 코드 분리
+
+- **공용 `GCodeStreamer` 추출**: `JobRunner`의 승인 대기/판정 로직을 분리하고,
+  승인 대기 없이 라인을 밀어넣던 `GCodeListViewModel.SendToControllerCommand`를
+  같은 규칙으로 통일했다. 잡 실행 중에는 수동 전송을 거부한다.
+- **한 클래스 = 한 파일**: `GrblStateReport`, `ProbeInfo`, `NGCExprOperators` 분리.
+- **Expressions 테스트 신설**(14건) — 기존 무테스트 영역.
+
+### 2.6 레거시 정리
 
 - **`ioSender XL` 복구**: 컴파일 불가 상태였다. ①`ApplyLocalizedUI`가 두 번 닫히는
   중복 중괄호 제거 → ②`Config.Language` 누락 보완. 두 레거시 솔루션 모두 오류 0.
@@ -181,18 +189,24 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
 | `Grbl/GrblStateParser.cs` | 552 | **446** (+ `GrblStateReport.cs` 149) |
 | `Grbl/GrblFirmwareInfo.cs` | 560 | **546** (+ `ProbeInfo.cs` 57) |
 
-**남은 초과 2건 — 별도 판단 필요**:
+**추가 처리 (3개 → 1개)**:
 
-- `Expressions/NGCExprTokenizer.cs` **650줄**
-  `NGCExpr`은 이미 partial로 3개 파일에 나뉘어 있고, `read_*` 메서드들은
-  인스턴스 상태를 전혀 쓰지 않아 **정적 렉서로 추출**하기 좋은 이음매다.
-  다만 **Expressions 테스트가 전혀 없어** 무검증 리팩터링은 위험하다.
-  → 테스트 선행 후 추출 권장.
+- `Expressions/NGCExprTokenizer.cs` **650 → 371줄**
+  먼저 **Expressions 테스트가 전혀 없다는 점**을 확인하고 `NGCExprTests` 14건을
+  추가해 동작을 고정했다(실측으로 기대값 확정). 그 뒤 `read_operation` /
+  `read_operation_unary`가 인스턴스 상태를 쓰지 않고(`WasExpression`/`LastError`는
+  모두 525행 이후 public 메서드 전용) 서로를 호출하지도 않는 자기완결 구간임을
+  확인하고 `NGCExprOperators.cs`(335줄)로 추출했다. 외부 호출은 3곳뿐이었다.
+
+**남은 초과 1건 — 오버로드 설계 필요**:
+
 - `Grbl/GrblFirmwareInfo.cs` **546줄**
-  축 유틸리티가 `static`/`instance` 오버로드로 얽혀 있다
-  (`AxisIndexToLetter(int)` 인스턴스판이 `SignalLetters`를 사용). 인스턴스 판을
-  옮기면 클래스 내부의 비한정 호출이 기본값을 쓰는 static 오버로드로 바인딩될 수 있다.
-  → 오버로드 정리 설계 필요.
+  축 유틸리티가 `static`/`instance` 오버로드로 얽혀 있다.
+  `AxisIndexToLetter(int)` 인스턴스판은 `SignalLetters`를 쓰는데,
+  같은 파일 **108행이 이 인스턴스판을 비한정으로 호출**한다.
+  인스턴스판을 옮기면 그 호출이 기본 축 문자를 쓰는 static 오버로드로 바인딩되어
+  **동작이 바뀐다**(`PositionFormatString`). 테스트도 없다.
+  → 오버로드 정리 + 테스트 선행 후 분리.
 
 ---
 
