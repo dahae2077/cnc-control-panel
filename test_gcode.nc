@@ -1,0 +1,126 @@
+( Complex test GCode for ioSender debugging )
+( Demonstrates: arcs, pockets, drill cycles, subprograms )
+G21 (mm)
+G90 (absolute)
+G17 (XY plane)
+G0 Z10
+
+( --- Face milling --- )
+T1 M6
+S1000 M3
+G0 X-5 Y-5
+G0 Z2
+G1 Z0 F200
+G1 X55 F500
+G1 Y55
+G1 X-5
+G1 Y-5
+G0 Z5
+
+( --- Pocket: rectangular with corner radii --- )
+G0 X5 Y5
+G0 Z2
+G1 Z-1 F100
+G1 X45 F400
+G3 X50 Y10 R5
+G1 Y40
+G3 X45 Y45 R5
+G1 X10
+G3 X5 Y40 R5
+G1 Y10
+G3 X10 Y5 R5
+G1 X20
+
+( --- Inner pocket island --- )
+G0 X20 Y20
+G1 Z-1.5 F80
+G1 X30 F300
+G3 X35 Y25 R5
+G1 Y30
+G3 X30 Y35 R5
+G1 X20
+G3 X15 Y30 R5
+G1 Y25
+G3 X20 Y20 R5
+G0 Z5
+
+( --- Drill pattern: 3x3 grid --- )
+T2 M6
+S2000 M3
+G0 X15 Y15
+G81 Z-3 R2 F150
+X25
+X35
+Y25
+X25
+X15
+Y35
+X25
+X35
+G80
+G0 Z10
+
+( --- Circular pocket with spiral --- )
+T1 M6
+S1200 M3
+G0 X40 Y40
+G0 Z2
+G1 Z-2 F80
+G2 X45 Y40 R5 F250
+G2 X35 Y40 R5
+G2 X45 Y40 R10
+G2 X35 Y40 R10
+G2 X45 Y40 R15
+G2 X35 Y40 R15
+G0 Z10
+
+( --- Curved slot / S-curve --- )
+G0 X5 Y48
+G0 Z1
+G1 Z-0.8 F100
+G1 X10 Y48 F300
+G3 X20 Y48 R5
+G2 X30 Y48 R5
+G3 X40 Y48 R5
+G2 X50 Y48 R5
+G1 X55 Y48
+G0 Z10
+
+( --- Tool change & chamfer --- )
+T3 M6
+S800 M3
+G0 X-5 Y-5
+G0 Z2
+G1 Z-0.5 F150
+G1 X55 F400
+G1 Y55
+G1 X-5
+G1 Y-5
+G0 Z10
+
+( --- 3D-ish: stepped pyramid --- )
+T1 M6
+S1000 M3
+G0 X22 Y22
+G0 Z2
+G1 Z0 F100
+G1 X27 Y22 F300
+G1 X27 Y27
+G1 X22 Y27
+G1 X22 Y22
+G0 Z-1
+G1 X23 Y23 F200
+G1 X26 Y23
+G1 X26 Y26
+G1 X23 Y26
+G1 X23 Y23
+G0 Z-2
+G1 X24 Y24 F150
+G1 X25 Y24
+G1 X25 Y25
+G1 X24 Y25
+G1 X24 Y24
+G0 Z10
+
+M5
+M30
