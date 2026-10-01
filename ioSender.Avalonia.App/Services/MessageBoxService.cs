@@ -40,75 +40,140 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using ioSender.Core.Diagnostics;
+using ioSender.UI.Services;
 
 namespace ioSender.Avalonia.App.Services;
 
 /// <summary>
-/// Avalonia implementation of <see cref="IMessageBoxService"/>.
-/// Shows a simple error dialog via a popup <see cref="Window"/>.
+/// Avalonia implementation of <see cref="IMessageBoxService"/>. Shows a small dialog
+/// window built in code (no XAML dependency) and can be called from any thread. Button
+/// labels come from <see cref="ILocalizationService"/> so they follow the selected
+/// language instead of hardcoding one culture.
 /// </summary>
 public class MessageBoxService : IMessageBoxService
 {
+    private readonly ILocalizationService? _localization;
+
+    public MessageBoxService(ILocalizationService? localization = null)
+    {
+        _localization = localization;
+    }
+
     /// <inheritdoc />
     public void ShowError(string title, string message)
     {
-        if (Dispatcher.UIThread.CheckAccess())
-        {
-            ShowDialog(title, message);
-        }
-        else
-        {
-            Dispatcher.UIThread.Post(() => ShowDialog(title, message));
-        }
+        // Fire and forget: the caller keeps running while the user reads the message.
+        _ = ShowAsync(title, message, confirm: false);
     }
 
-    private static void ShowDialog(string title, string message)
+    /// <inheritdoc />
+    public async Task<bool> ConfirmAsync(string title, string message) =>
+        await ShowAsync(title, message, confirm: true);
+
+    private async Task<bool> ShowAsync(string title, string message, bool confirm)
     {
-        var window = new Window
+        if (Dispatcher.UIThread.CheckAccess())
+            return await ShowOnUiThreadAsync(title, message, confirm);
+
+        // Marshal to the UI thread and hand the result back to the caller.
+        var posted = new TaskCompletionSource<bool>();
+        Dispatcher.UIThread.Post(async () =>
         {
-            Title = title,
-            Width = 400,
-            Height = 180,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ShowInTaskbar = false,
-            Content = new StackPanel
+            try
             {
-                Margin = new Thickness(16),
-                Spacing = 12,
-                Children =
-                {
-                    new TextBlock
-                    {
-                        Text = message,
-                        TextWrapping = TextWrapping.Wrap,
-                        MaxWidth = 360
-                    },
-                    new Button
-                    {
-                        Content = "OK",
-                        HorizontalAlignment = HorizontalAlignment.Right,
-                        Width = 80
-                    }
-                }
+                posted.TrySetResult(await ShowOnUiThreadAsync(title, message, confirm));
             }
+            catch (Exception ex)
+            {
+                posted.TrySetException(ex);
+            }
+        });
+        return await posted.Task;
+    }
+
+    private async Task<bool> ShowOnUiThreadAsync(string title, string message, bool confirm)
+    {
+        var accepted = false;
+        var closed = new TaskCompletionSource();
+
+        var okButton = new Button
+        {
+            Content = Text("Common_Ok", "OK"),
+            Width = 84,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        okButton.Click += (_, _) =>
+        {
+            accepted = true;
+            closed.TrySetResult();
         };
 
-        var button = (Button)((StackPanel)window.Content!).Children[1];
-        button.Click += (_, _) => window.Close();
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Children = { okButton },
+        };
 
-        // Find the active window to use as owner
-        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
-            desktop.MainWindow is { } owner)
+        if (confirm)
         {
-            window.ShowDialog(owner);
+            var cancelButton = new Button
+            {
+                Content = Text("Common_Cancel", "Cancel"),
+                Width = 84,
+                HorizontalAlignment = HorizontalAlignment.Right,
+            };
+            cancelButton.Click += (_, _) => closed.TrySetResult();
+            buttons.Children.Insert(0, cancelButton);
         }
+
+        var window = BuildWindow(title, message, buttons);
+        window.Closed += (_, _) => closed.TrySetResult(); // window chrome / Esc
+
+        if (GetOwner() is { } owner)
+            _ = window.ShowDialog(owner); // completion is signalled through Closed
         else
-        {
             window.Show();
-        }
+
+        await closed.Task;
+        return accepted;
     }
+
+    /// <summary>Builds the dialog window; buttons carry the close behaviour.</summary>
+    private static Window BuildWindow(string title, string message, Control buttons) => new()
+    {
+        Title = title,
+        Width = 420,
+        Height = 200,
+        ShowInTaskbar = false,
+        WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        Content = new StackPanel
+        {
+            Margin = new Thickness(16),
+            Spacing = 12,
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = message,
+                    TextWrapping = TextWrapping.Wrap,
+                    MaxWidth = 380,
+                },
+                buttons,
+            },
+        },
+    };
+
+    private static Window? GetOwner() =>
+        Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
+            ? desktop.MainWindow
+            : null;
+
+    /// <summary>Localised text for a key; the fallback keeps the dialog usable without DI.</summary>
+    private string Text(string key, string fallback) =>
+        _localization?.GetString(key, fallback) ?? fallback;
 }

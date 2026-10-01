@@ -37,6 +37,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 using System.Text.Json;
+using ioSender.Core.Diagnostics;
 using ioSender.UI.ViewModels;
 
 namespace ioSender.Avalonia.App.Services;
@@ -44,29 +45,41 @@ namespace ioSender.Avalonia.App.Services;
 /// <summary>
 /// JSON file-backed configuration service. Values are kept in memory and
 /// persisted to disk on <see cref="Save"/>.
+/// <para>
+/// Access is serialised with a lock because ViewModels may read/write from the UI
+/// thread while background work (job streaming, diagnostics) does the same. A failed
+/// write is reported through <see cref="IDiagnosticsService"/> instead of crashing.
+/// </para>
 /// </summary>
 public class AppConfigService : IAppConfigService
 {
     private readonly string _filePath;
-    private Dictionary<string, Dictionary<string, string>> _data;
+    private readonly IDiagnosticsService? _diagnostics;
+    private readonly object _gate = new();
+    private readonly Dictionary<string, Dictionary<string, string>> _data;
 
-    public AppConfigService()
+    /// <param name="diagnostics">Optional sink for load/save problems.</param>
+    /// <param name="filePath">Optional path override (used by tests).</param>
+    public AppConfigService(IDiagnosticsService? diagnostics = null, string? filePath = null)
     {
-        _filePath = Path.Combine(
+        _diagnostics = diagnostics;
+        _filePath = filePath ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "ioSender",
             "appconfig.json");
-
         _data = LoadFromFile();
     }
 
     /// <inheritdoc />
     public string GetString(string section, string key, string defaultValue = "")
     {
-        if (_data.TryGetValue(section, out var keys)
-            && keys.TryGetValue(key, out var value))
-            return value;
-        return defaultValue;
+        lock (_gate)
+        {
+            if (_data.TryGetValue(section, out var keys)
+                && keys.TryGetValue(key, out var value))
+                return value;
+            return defaultValue;
+        }
     }
 
     /// <inheritdoc />
@@ -86,12 +99,15 @@ public class AppConfigService : IAppConfigService
     /// <inheritdoc />
     public void SetString(string section, string key, string value)
     {
-        if (!_data.TryGetValue(section, out var keys))
+        lock (_gate)
         {
-            keys = new Dictionary<string, string>();
-            _data[section] = keys;
+            if (!_data.TryGetValue(section, out var keys))
+            {
+                keys = new Dictionary<string, string>();
+                _data[section] = keys;
+            }
+            keys[key] = value;
         }
-        keys[key] = value;
     }
 
     /// <inheritdoc />
@@ -109,15 +125,26 @@ public class AppConfigService : IAppConfigService
     /// <inheritdoc />
     public void Save()
     {
-        var dir = Path.GetDirectoryName(_filePath);
-        if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-            Directory.CreateDirectory(dir);
-
-        var json = JsonSerializer.Serialize(_data, new JsonSerializerOptions
+        lock (_gate)
         {
-            WriteIndented = true
-        });
-        File.WriteAllText(_filePath, json);
+            try
+            {
+                var dir = Path.GetDirectoryName(_filePath);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                    Directory.CreateDirectory(dir);
+
+                var json = JsonSerializer.Serialize(_data, new JsonSerializerOptions
+                {
+                    WriteIndented = true
+                });
+                File.WriteAllText(_filePath, json);
+            }
+            catch (Exception ex)
+            {
+                _diagnostics?.LogWarning(
+                    $"AppConfigService: could not save '{_filePath}': {ex.Message}");
+            }
+        }
     }
 
     private Dictionary<string, Dictionary<string, string>> LoadFromFile()
@@ -131,10 +158,28 @@ public class AppConfigService : IAppConfigService
                        ?? new Dictionary<string, Dictionary<string, string>>();
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // Corrupt file — start fresh
+            // Unreadable/corrupt file: keep the broken file for inspection instead of
+            // silently discarding the user's settings.
+            _diagnostics?.LogWarning(
+                $"AppConfigService: '{_filePath}' could not be read ({ex.Message}); starting with defaults.");
+            BackupUnreadableFile();
         }
         return new Dictionary<string, Dictionary<string, string>>();
+    }
+
+    private void BackupUnreadableFile()
+    {
+        try
+        {
+            if (File.Exists(_filePath))
+                File.Move(_filePath, _filePath + ".invalid", overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            _diagnostics?.LogWarning(
+                $"AppConfigService: could not move aside '{_filePath}': {ex.Message}");
+        }
     }
 }

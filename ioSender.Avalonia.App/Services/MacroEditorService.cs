@@ -47,9 +47,12 @@ namespace ioSender.Avalonia.App.Services;
 /// </summary>
 public class MacroEditorService : IMacroEditorService
 {
+    /// <inheritdoc />
+    public bool IsAvailable => false;
+
     public bool? ShowEditor(ObservableCollection<Macro> macros)
     {
-        // TODO: 포팅 후 실제 매크로 편집기 창 열기
+        // TODO: 매크로 편집기 창을 Avalonia로 포팅하면 IsAvailable = true 로 바꾼다.
         return null;
     }
 }
