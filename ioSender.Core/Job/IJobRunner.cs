@@ -24,7 +24,16 @@ public interface IJobRunner
     JobState State { get; }
     int CurrentLine { get; }
 
+    /// <summary>Number of lines in the loaded program (0 when nothing is loaded).</summary>
+    int TotalLines { get; }
+
+    /// <summary>Lines of the loaded program, in file order (empty when nothing is loaded).</summary>
+    IReadOnlyList<string> Lines { get; }
+
     Task LoadFileAsync(string path, CancellationToken ct = default);
+
+    /// <summary>Discard the loaded program and return to <see cref="JobState.Idle"/>.</summary>
+    void Unload();
 
     /// <summary>
     /// Run the loaded program from its first line until it completes, errors,
@@ -48,4 +57,12 @@ public interface IJobRunner
 
     event EventHandler<JobState>? StateChanged;
     event EventHandler<int>? LineCompleted;
+
+    /// <summary>
+    /// Raised after the loaded program changes (load or unload). Consumers that mirror the
+    /// file — the progress display and the program listing — refresh from
+    /// <see cref="TotalLines"/> / <see cref="Lines"/> instead of reading the file again,
+    /// so every path that loads a file (menu, toolbar, drag-and-drop) stays in sync.
+    /// </summary>
+    event EventHandler? FileChanged;
 }

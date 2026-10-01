@@ -35,10 +35,19 @@ public sealed class JobRunner : IJobRunner
     public int CurrentLine => _currentLine;
 
     /// <inheritdoc />
+    public int TotalLines => _lines.Count;
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> Lines => _lines;
+
+    /// <inheritdoc />
     public event EventHandler<JobState>? StateChanged;
 
     /// <inheritdoc />
     public event EventHandler<int>? LineCompleted;
+
+    /// <inheritdoc />
+    public event EventHandler? FileChanged;
 
     // ── Loading ─────────────────────────────────────────
 
@@ -52,7 +61,17 @@ public sealed class JobRunner : IJobRunner
         _lines.AddRange(lines);
         _currentLine = 0;
         SetState(JobState.Idle);
+        FileChanged?.Invoke(this, EventArgs.Empty);
         return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public void Unload()
+    {
+        _lines.Clear();
+        _currentLine = 0;
+        SetState(JobState.Idle);
+        FileChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // ── Execution ───────────────────────────────────────
