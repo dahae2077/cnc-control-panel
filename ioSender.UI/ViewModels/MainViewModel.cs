@@ -135,6 +135,19 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void OpenProgram() => GcodeAreaTabIndex = 0;
 
+    // ── Main tab selection (Grbl / Probing / SD / … / settings) ──
+
+    /// <summary>Index of the selected main tab declared by <c>MainWindow.axaml</c>.</summary>
+    [ObservableProperty]
+    private int _mainTabIndex;
+
+    /// <summary>Index of the "settings: app" tab in <c>MainWindow.axaml</c>.</summary>
+    public const int AppSettingsTabIndex = 7;
+
+    /// <summary>Select the application settings tab (toolbar gear button).</summary>
+    [RelayCommand]
+    private void OpenAppSettings() => MainTabIndex = AppSettingsTabIndex;
+
     // ── Window chrome ───────────────────────────────────
 
     [ObservableProperty]
