@@ -11,7 +11,7 @@ namespace ioSender.IntegrationTests.ViewModel;
 /// Tests for OffsetViewModel: coordinate system selection, offset editing,
 /// live work-position mirroring, and the Select/Cancel/SetToCurrent commands.
 /// </summary>
-public class OffsetViewModelTests
+public class OffsetViewModelTests : IDisposable
 {
     private readonly ServiceProvider _services;
     private readonly OffsetViewModel _vm;

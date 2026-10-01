@@ -11,7 +11,7 @@ namespace ioSender.IntegrationTests.ViewModel;
 /// <summary>
 /// E2E tests for JobViewModel: file lifecycle, state transitions, progress.
 /// </summary>
-public class JobViewModelTests
+public class JobViewModelTests : IDisposable
 {
     private readonly ServiceProvider _services;
     private readonly MockCommunicationStream _mockStream;

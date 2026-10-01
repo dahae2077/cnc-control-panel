@@ -12,7 +12,7 @@ namespace ioSender.IntegrationTests.Scenarios;
 /// Full E2E scenarios simulating Grbl controller responses.
 /// Tests the complete data flow: raw status → parsing → ViewModel update.
 /// </summary>
-public class GrblResponseParsingTests
+public class GrblResponseParsingTests : IDisposable
 {
     private readonly ServiceProvider _services;
     private readonly MockCommunicationStream _mockStream;

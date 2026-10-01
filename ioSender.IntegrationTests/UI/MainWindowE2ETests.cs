@@ -3,12 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
-using ioSender.Avalonia.App.Services;
+using ioSender.Avalonia.App.Extensions;
 using ioSender.Avalonia.App.Views;
-using ioSender.Core.Diagnostics;
-using ioSender.Core.Extensions;
-using ioSender.Infrastructure;
-using ioSender.UI.Extensions;
 using ioSender.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -30,17 +26,10 @@ public class MainWindowE2ETests : IDisposable
 
     public MainWindowE2ETests()
     {
+        // Same composition root as the production app: the headless tests exercise the
+        // real WindowService/ThemeService/UrlService, not test doubles.
         _host = Host.CreateDefaultBuilder([])
-            .ConfigureServices((ctx, services) =>
-            {
-                services.AddIoSenderCore();
-                services.AddIoSenderInfrastructure();
-                services.AddIoSenderUI();
-                services.AddSingleton<IAppConfigService, AppConfigService>();
-                services.AddSingleton<IMessageBoxService, MessageBoxService>();
-                services.AddSingleton<IMacroEditorService, MacroEditorService>();
-                services.AddSingleton<MainWindow>();
-            })
+            .ConfigureServices((_, services) => services.AddIoSenderAvaloniaApp())
             .ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.None))
             .Build();
 
@@ -302,6 +291,36 @@ public class MainWindowE2ETests : IDisposable
 
         _vm.ToolWindows.Should().NotBeNull("MainViewModel must expose the auxiliary-window commands");
     }
+
+    // -- Toolbar ----------------------------------------
+
+    /// <summary>
+    /// The gear button used to have no Command at all, so clicking it did nothing and the
+    /// application settings tab was unreachable from the toolbar
+    /// (docs/avalonia-app-review.md, finding B-2).
+    /// </summary>
+    [AvaloniaFact]
+    public void ToolbarSettingsButton_Selects_TheAppSettingsTab()
+    {
+        var window = CreateWindow();
+        var mainTabs = window.GetLogicalDescendants()
+            .OfType<TabControl>()
+            .First(t => t.ItemCount >= 8);
+
+        var gear = window.GetLogicalDescendants()
+            .OfType<Button>()
+            .Single(b => (b.Content as string) == "\u2699");
+
+        gear.Command.Should().NotBeNull("the settings button must be wired to a command");
+        mainTabs.SelectedIndex.Should().Be(0);
+
+        _vm.OpenAppSettingsCommand.Execute(null);
+
+        _vm.MainTabIndex.Should().Be(MainViewModel.AppSettingsTabIndex);
+        mainTabs.SelectedIndex.Should().Be(MainViewModel.AppSettingsTabIndex,
+            "the settings tab must become the selected main tab");
+    }
+
     // -- Interaction tests ------------------------------
 
     [AvaloniaFact]

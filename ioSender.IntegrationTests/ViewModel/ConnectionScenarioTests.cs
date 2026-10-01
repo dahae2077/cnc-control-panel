@@ -13,7 +13,7 @@ namespace ioSender.IntegrationTests.ViewModel;
 /// E2E scenario: full connection lifecycle — connect → get status → disconnect.
 /// Tests ConnectionViewModel + StatusViewModel + GrblProtocol integration.
 /// </summary>
-public class ConnectionScenarioTests
+public class ConnectionScenarioTests : IDisposable
 {
     private readonly ServiceProvider _services;
     private readonly MockCommunicationStream _mockStream;

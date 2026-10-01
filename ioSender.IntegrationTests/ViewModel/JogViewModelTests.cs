@@ -10,7 +10,7 @@ namespace ioSender.IntegrationTests.ViewModel;
 /// <summary>
 /// E2E tests for JogViewModel: step selection, axis commands, cancel.
 /// </summary>
-public class JogViewModelTests
+public class JogViewModelTests : IDisposable
 {
     private readonly ServiceProvider _services;
     private readonly MockCommunicationStream _mockStream;

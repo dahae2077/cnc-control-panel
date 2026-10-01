@@ -10,7 +10,7 @@ namespace ioSender.IntegrationTests.ViewModel;
 /// <summary>
 /// E2E tests for MDIViewModel: command entry, send, response collection.
 /// </summary>
-public class MDIViewModelTests
+public class MDIViewModelTests : IDisposable
 {
     private readonly ServiceProvider _services;
     private readonly MockCommunicationStream _mockStream;

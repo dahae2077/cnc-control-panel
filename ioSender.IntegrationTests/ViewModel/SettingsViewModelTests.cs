@@ -11,7 +11,7 @@ namespace ioSender.IntegrationTests.ViewModel;
 /// <summary>
 /// E2E tests for SettingsViewModel: load, edit, save cycle.
 /// </summary>
-public class SettingsViewModelTests
+public class SettingsViewModelTests : IDisposable
 {
     private readonly ServiceProvider _services;
     private readonly MockCommunicationStream _mockStream;
