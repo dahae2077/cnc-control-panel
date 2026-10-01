@@ -18,8 +18,8 @@
 | `ioSender/ioSender.slnx` (레거시) 빌드 | ✅ **오류 0** |
 | `ioSender XL/ioSender XL.slnx` (레거시 XL) 빌드 | ✅ **오류 0** (수정 전 컴파일 불가였음) |
 | `ioSender.Core.Tests` | ✅ **236 / 236 통과** (2026-10-02 갱신) |
-| `ioSender.IntegrationTests` | ✅ **149 통과 / 0 실패 / 1 skip** (150) |
-| 전체 테스트 | ✅ **385 통과 / 0 실패 / 1 skip** |
+| `ioSender.IntegrationTests` | ✅ **155 통과 / 0 실패 / 1 skip** (156) |
+| 전체 테스트 | ✅ **391 통과 / 0 실패 / 1 skip** |
 | Avalonia 앱(`ioSender.Avalonia.App`) | ✅ 기동 정상, 런타임 바인딩 오류 0건, **컴파일 바인딩 활성** |
 | 바인딩 정합성 (View ↔ ViewModel) | ✅ 미해결 바인딩 경로 **0건** (수정 전 30건) |
 | 워킹트리 | ✅ **수정·삭제 잔여 0건** (모두 커밋됨) |

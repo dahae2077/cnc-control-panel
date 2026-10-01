@@ -591,3 +591,62 @@ dotnet test ioSender.IntegrationTests
 | Core 500줄 초과 파일 | 0개 | **0개** (`GCodeEmulator.cs` 352줄) |
 
 > §11.1의 "경고 9건, 변동 없음"은 이 절로 대체된다. 이제 전체 재빌드 기준 **경고 0**이다.
+
+---
+
+## 14. 앱 실행 검증에서 발견한 결함 3건 (2026-10-02)
+
+앱을 실제로 띄워(=GrblSimulator를 포트 2324로 기동 + Debug 자동 연결) 확인하는 과정에서
+드러난 3건을 수정했다. 모두 **테스트가 없던 곳**에서 나왔다.
+
+### 14.1 발견과 수정
+
+| ID | 증상 | 근거 | 수정 |
+|----|------|------|------|
+| **D-1** | **File ▸ 열기 / 툴바 📂가 프로그램 목록을 채우지 않는다.** 드래그&드롭으로만 목록이 채워졌다 | `MainWindow.axaml:20,54` → `Job.LoadFileCommand` → `JobRunner.LoadFileAsync`뿐. `GCodeListViewModel.Blocks`는 `HandleFileDrop`(드롭 경로)에서만 채워짐 | 러너를 단일 원본으로: `IJobRunner`에 `Lines`/`TotalLines`/`FileChanged` 추가, `GCodeListViewModel`이 이벤트로 목록 재구성 |
+| **D-2** | **진행률이 항상 0%이고 `/0`으로 표시된다** | `JobViewModel.TotalLines`에 값을 넣는 코드가 **없다**(`UnloadFile`의 0 대입뿐). 디버그 로그가 126줄 파일에 대해 `0 lines`를 찍었다 | `FileChanged`에서 러너 값으로 설정 + `ProgressPercent`/`Title` 변경 통지 연결 |
+| **D-3** | **상태 폴링이 없다** — DRO·리미트/신호·버퍼가 🔄 수동 새로고침 때만 바뀐다 | `StatusViewModel` 주석은 "the status polling loop"를 갱신원으로 적었지만 **루프가 존재하지 않음**(`DispatcherTimer`/`IHostedService`/`PeriodicTimer` 전무). 시뮬레이터 로그도 최초 1회만 `STATUS_REPORT` | `StatusPollingService`(`BackgroundService`, 250ms, 4 Hz) 추가 → `AddIoSenderAvaloniaApp()`에 등록 |
+
+부수 정리:
+
+| 대상 | 내용 |
+|------|------|
+| `JobViewModel.GCodeLines` | 참조 0건인 미사용 컬렉션 — 제거(목록은 `GCodeListViewModel.Blocks`가 담당) |
+| `IJobRunner.Unload()` | 추가. 이전에는 파일을 닫아도 러너에 프로그램이 남아 `Start`가 옛 파일을 실행할 수 있었다 |
+| `GCodeListViewModel` | `IDisposable` 구현 — 싱글톤 러너에 Transient ViewModel이 구독을 누적하지 않도록 해제 |
+
+### 14.2 실기 검증 (앱 실행 + GrblSimulator:2324)
+
+| 검증 | 결과 |
+|------|------|
+| 자동 연결 | 시뮬레이터 로그 `Client connected` + TCP `Established` |
+| **D-2** | 수정 전 로그 `[DEBUG] GCode loaded: 0 lines` → 수정 후 **`126 lines`** (126줄 픽스처) |
+| **D-3** | 시뮬레이터 로그에 **초당 4회 `RT: STATUS_REPORT` 지속**(250ms 주기와 일치) |
+| 안정성 | 폴링 도입 후 예외 로그 0건, 창·연결 유지(163 MB) |
+
+### 14.3 회귀 테스트
+
+| 테스트 | 고정하는 것 |
+|--------|------------|
+| `JobViewModelTests.JobViewModel_LoadFile_SetsTotalLines_FromTheRunner` | 실제 파일 로드 후 `TotalLines` = 4 (이전에는 리플렉션으로 값을 넣어 결함을 가렸다) |
+| `JobViewModelTests.JobViewModel_UnloadFile_ClearsTotalLines` | 언로드가 러너까지 비운다 |
+| `GCodeListViewModelTests.FileChanged_Rebuilds_The_Listing_From_The_Runner` | 메뉴 열기 경로도 목록을 채운다 |
+| `GCodeListViewModelTests.FileChanged_WithNoProgram_Clears_The_Listing` | 언로드 시 목록 비움 |
+| `StatusPollingServiceTests` (3건) | 연결 시 폴링·비연결 시 무요청·1회 실패 후 지속 |
+
+### 14.4 조치 후 실측
+
+| 항목 | §13 | §14 |
+|------|-----|-----|
+| `dotnet build ioSender.slnx` | 오류 0 / 경고 0 | **오류 0 / 경고 0** |
+| `ioSender.Core.Tests` | 236 통과 | **236 통과** |
+| `ioSender.IntegrationTests` | 149 통과 / 1 skip | **155 통과 / 1 skip** (+6) |
+| 실기 확인 | — | 자동 연결·파일 로드(126줄)·상태 폴링 4 Hz |
+
+### 14.5 남은 관찰 (미조치)
+
+| 항목 | 내용 |
+|------|------|
+| 폴링 주기 | 250ms(4 Hz)로 고정. 사용자 설정(설정 화면 노출)은 아직 없다 |
+| `JobViewModel.ConsoleOutput` | 참조 0건인 미사용 컬렉션 — 이번 범위 밖이라 유지 |
+| 실기 미검증 | 조그/스핀들/쿨런트 명령의 실제 모션, 잡 실행 중 진행률 갱신, 다이얼로그 모달 동작은 수동 확인 필요 |
