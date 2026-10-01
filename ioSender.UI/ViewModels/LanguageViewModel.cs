@@ -1,6 +1,8 @@
 /*
  * LanguageViewModel.cs - part of ioSender UI library
  *
+ * ViewModel for language selection and culture management.
+ *
  * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
  */
 
@@ -34,72 +36,65 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
-using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ioSender.UI.Services;
 
 namespace ioSender.UI.ViewModels;
 
 /// <summary>
-/// ViewModel for language selection and culture management.
+/// ViewModel for language selection. The list is driven by
+/// <see cref="ILocalizationService.SupportedCultures"/>, so the dialog can only offer
+/// languages the UI can actually display, and selecting one switches immediately.
 /// </summary>
 public partial class LanguageViewModel : ObservableObject
 {
-    public LanguageViewModel()
+    private readonly ILocalizationService? _localization;
+
+    public LanguageViewModel(ILocalizationService? localization = null)
     {
-        // Default to 한국어 (ko-KR)
-        _selectedLanguage = Languages.Find(l => l.Code == "ko-KR");
-        _currentCulture = _selectedLanguage?.Code ?? "ko-KR";
+        _localization = localization;
+
+        Languages = LanguageOption.FromCultures(localization?.SupportedCultures ?? DefaultCultures);
+        _selectedLanguage = Languages.FirstOrDefault();
+        _currentCulture = localization?.CurrentCulture ?? _selectedLanguage?.Code ?? DefaultCulture;
     }
 
-    /// <summary>Available languages.</summary>
-    public List<LanguageItem> Languages { get; } = new()
-    {
-        new LanguageItem("en-US", "English"),
-        new LanguageItem("ko-KR", "한국어"),
-        new LanguageItem("ja-JP", "日本語"),
-        new LanguageItem("de-DE", "Deutsch"),
-        new LanguageItem("fr-FR", "Français"),
-        new LanguageItem("it-IT", "Italiano"),
-        new LanguageItem("nl-NL", "Nederlands"),
-        new LanguageItem("pt-BR", "Português"),
-        new LanguageItem("ru-RU", "Русский"),
-        new LanguageItem("zh-CN", "中文"),
-    };
+    /// <summary>Cultures used when no localisation service is available.</summary>
+    private static readonly string[] DefaultCultures = [DefaultCulture];
+
+    private const string DefaultCulture = "ko-KR";
+
+    /// <summary>Available languages, in the order the localisation service supports them.</summary>
+    public IReadOnlyList<LanguageOption> Languages { get; }
 
     [ObservableProperty]
-    private LanguageItem? _selectedLanguage;
+    private LanguageOption? _selectedLanguage;
 
     [ObservableProperty]
-    private string _currentCulture = "ko-KR";
+    private string _currentCulture = DefaultCulture;
 
     /// <summary>
     /// Change the active language culture.
     /// </summary>
     [RelayCommand]
-    private void ChangeLanguage(LanguageItem lang)
+    private void ChangeLanguage(LanguageOption lang)
     {
-        if (lang is null) return;
+        if (lang is null)
+            return;
 
-        CurrentCulture = lang.Code;
         SelectedLanguage = lang;
-        // The actual culture switch will take effect on app restart.
+        CurrentCulture = lang.Code;
+        _localization?.Apply(lang.Code);
     }
 
-    /// <summary>
-    /// Represents a single language option with a culture code and display name.
-    /// </summary>
-    public partial class LanguageItem : ObservableObject
+    /// <summary>Applies the culture when the selection changes (dialog use).</summary>
+    partial void OnSelectedLanguageChanged(LanguageOption? value)
     {
-        public LanguageItem(string code, string name)
-        {
-            Code = code;
-            Name = name;
-        }
+        if (value is null || value.Code == CurrentCulture)
+            return;
 
-        public string Code { get; }
-        public string Name { get; }
-
-        public override string ToString() => $"{Name} ({Code})";
+        CurrentCulture = value.Code;
+        _localization?.Apply(value.Code);
     }
 }

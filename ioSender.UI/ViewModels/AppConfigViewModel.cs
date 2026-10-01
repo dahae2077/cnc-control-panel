@@ -52,19 +52,20 @@ public partial class AppConfigViewModel : ObservableObject
 {
     private readonly IAppConfigService _config;
     private readonly IThemeService? _theme;
+    private readonly ILocalizationService? _localization;
 
-    /// <summary>Supported UI languages as BCP-47 culture tags.</summary>
-    public static readonly string[] AvailableLanguages =
-    [
-        "en-US",
-        "ko-KR",
-        "de-DE",
-        "pt-BR",
-        "zh-CN",
-        "ru-RU",
-        "hu-HU",
-        "uk-UA"
-    ];
+    /// <summary>Cultures used when no localisation service is available.</summary>
+    private static readonly string[] DefaultCultures = ["ko-KR", "en-US"];
+
+    private readonly IReadOnlyList<LanguageOption> _languages;
+
+    /// <summary>
+    /// Languages the UI can actually display. Driven by
+    /// <see cref="ILocalizationService.SupportedCultures"/> so the settings screen cannot
+    /// offer a language the app has no strings for, and so the option order always matches
+    /// the culture that <see cref="SelectedLanguageIndex"/> applies.
+    /// </summary>
+    public IReadOnlyList<LanguageOption> Languages => _languages;
 
     /// <summary>Available theme names (matching the theme dictionary keys).</summary>
     public static readonly string[] AvailableThemes =
@@ -76,16 +77,23 @@ public partial class AppConfigViewModel : ObservableObject
         "White"
     ];
 
-    public AppConfigViewModel(IAppConfigService config, IThemeService? theme = null)
+    public AppConfigViewModel(
+        IAppConfigService config,
+        IThemeService? theme = null,
+        ILocalizationService? localization = null)
     {
         _config = config;
         _theme = theme;
+        _localization = localization;
+
+        // Built before LoadConfig so the restored language index can be applied.
+        _languages = LanguageOption.FromCultures(localization?.SupportedCultures ?? DefaultCultures);
         LoadConfig();
     }
 
     // ── Bindable properties ─────────────────────────────
 
-    /// <summary>Index into <see cref="AvailableLanguages"/>.</summary>
+    /// <summary>Index into <see cref="Languages"/>.</summary>
     [ObservableProperty]
     private int _selectedLanguageIndex;
 
@@ -183,11 +191,12 @@ public partial class AppConfigViewModel : ObservableObject
     }
 
     /// <summary>
-    /// React to language index changes (e.g. broadcast to other ViewModels).
+    /// React to language index changes by switching the UI culture immediately.
     /// </summary>
     partial void OnSelectedLanguageIndexChanged(int value)
     {
-        // Hook point: apply culture change at runtime if desired.
+        if (value >= 0 && value < _languages.Count)
+            _localization?.Apply(_languages[value].Code);
     }
 
     /// <summary>

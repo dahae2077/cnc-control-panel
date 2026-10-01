@@ -25,7 +25,8 @@ public class AppConfigViewModelTests
                .Returns(ci => ci.ArgAt<bool>(2));
     }
 
-    private AppConfigViewModel Create(IThemeService? theme = null) => new(_config, theme);
+    private AppConfigViewModel Create(IThemeService? theme = null, ILocalizationService? localization = null) =>
+        new(_config, theme, localization);
 
     [Fact]
     public void ThemeChange_IsAppliedThroughIThemeService()
@@ -142,5 +143,85 @@ public class AppConfigViewModelTests
         vm.DefaultJogFeedRate.Should().Be(800);
         vm.DefaultJogStepIndex.Should().Be(4);
         vm.IsJogContinuousMode.Should().BeTrue();
+    }
+
+    // ── Language selection ──────────────────────────────
+
+    [Fact]
+    public void Languages_MatchTheSupportedCultures_InOrder()
+    {
+        var localization = Substitute.For<ILocalizationService>();
+        localization.SupportedCultures.Returns(new[] { "ko-KR", "en-US" });
+
+        var languages = Create(localization: localization).Languages;
+
+        languages.Select(l => l.Code).Should().Equal("ko-KR", "en-US");
+        languages.Select(l => l.Name).Should().Equal("한국어", "English");
+    }
+
+    /// <summary>
+    /// The first option must apply the default culture. The app-settings combo previously
+    /// listed "English" first while index 0 applied <c>ko-KR</c>, so selecting English
+    /// switched to Korean (docs/avalonia-app-review.md, finding A-1).
+    /// </summary>
+    [Fact]
+    public void FirstLanguageOption_AppliesTheDefaultCulture()
+    {
+        var localization = Substitute.For<ILocalizationService>();
+        localization.SupportedCultures.Returns(new[] { "ko-KR", "en-US" });
+        var vm = Create(localization: localization);
+
+        vm.SelectedLanguageIndex = 1; // move away from the default
+        vm.SelectedLanguageIndex = 0; // ...and back to the first option
+
+        vm.Languages[0].Name.Should().Be("한국어");
+        localization.Received(1).Apply("ko-KR");
+    }
+
+    [Fact]
+    public void SelectingALanguage_AppliesItImmediately()
+    {
+        var localization = Substitute.For<ILocalizationService>();
+        localization.SupportedCultures.Returns(new[] { "ko-KR", "en-US" });
+        var vm = Create(localization: localization);
+
+        vm.SelectedLanguageIndex = 1;
+
+        localization.Received(1).Apply("en-US");
+    }
+
+    [Fact]
+    public void LanguageList_OffersOnlyTheSupportedCultures()
+    {
+        var localization = Substitute.For<ILocalizationService>();
+        localization.SupportedCultures.Returns(new[] { "ko-KR", "en-US" });
+
+        // Six languages used to be offered against two supported cultures.
+        Create(localization: localization).Languages.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void PersistedLanguage_IsApplied_WhenTheViewModelIsCreated()
+    {
+        _config.GetInt("AppConfig", "SelectedLanguageIndex", Arg.Any<int>()).Returns(1);
+        var localization = Substitute.For<ILocalizationService>();
+        localization.SupportedCultures.Returns(new[] { "ko-KR", "en-US" });
+
+        var vm = Create(localization: localization);
+
+        vm.SelectedLanguageIndex.Should().Be(1);
+        localization.Received(1).Apply("en-US");
+    }
+
+    [Fact]
+    public void OutOfRangeLanguageIndex_IsIgnored()
+    {
+        var localization = Substitute.For<ILocalizationService>();
+        localization.SupportedCultures.Returns(new[] { "ko-KR" });
+        var vm = Create(localization: localization);
+
+        vm.SelectedLanguageIndex = 5;
+
+        localization.DidNotReceive().Apply(Arg.Any<string>());
     }
 }
