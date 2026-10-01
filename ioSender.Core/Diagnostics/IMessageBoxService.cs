@@ -38,10 +38,17 @@ namespace ioSender.Core.Diagnostics;
 
 /// <summary>
 /// Abstraction over UI MessageBox so diagnostics can show fatal errors
-/// without taking a dependency on WPF. Registered in the App layer.
+/// without taking a dependency on the UI framework. Registered in the App layer.
 /// </summary>
 public interface IMessageBoxService
 {
     /// <summary>Show an error dialog. Returns after the user dismisses it.</summary>
     void ShowError(string title, string message);
+
+    /// <summary>
+    /// Ask the user to confirm an action.
+    /// </summary>
+    /// <returns><c>true</c> when the user accepts, <c>false</c> when the dialog is
+    /// cancelled or dismissed.</returns>
+    Task<bool> ConfirmAsync(string title, string message);
 }

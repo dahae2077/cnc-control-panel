@@ -50,6 +50,18 @@ public partial class ConnectionViewModel : ObservableObject
 {
     private readonly ICommunicationService _commService;
 
+    /// <summary>
+    /// Baud rates offered by the connection settings dialog. Items are integers so the
+    /// combo box can bind the selection straight to <see cref="BaudRate"/>.
+    /// </summary>
+    public IReadOnlyList<int> BaudRates { get; } = [9600, 38400, 115200, 230400];
+
+    /// <summary>
+    /// Stream types offered by the connection settings dialog. Items are the enum values
+    /// themselves so the combo box can bind the selection straight to <see cref="StreamType"/>.
+    /// </summary>
+    public IReadOnlyList<StreamType> StreamTypes { get; } = [StreamType.Serial, StreamType.Telnet, StreamType.Tcp];
+
     public ConnectionViewModel(ICommunicationService commService)
     {
         _commService = commService;

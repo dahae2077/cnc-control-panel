@@ -43,10 +43,16 @@ namespace ioSender.UI.ViewModels;
 
 /// <summary>
 /// Service abstraction for opening the macro editor dialog.
-/// Implemented in the App layer to decouple ViewModels from WPF Window concerns.
+/// Implemented in the App layer to decouple ViewModels from windowing concerns.
 /// </summary>
 public interface IMacroEditorService
 {
+    /// <summary>
+    /// True when the host can actually show a macro editor. Hosts without one leave this
+    /// false so the UI can disable the edit action instead of offering a dead button.
+    /// </summary>
+    bool IsAvailable { get; }
+
     /// <summary>
     /// Opens the macro editor dialog modally and returns the dialog result.
     /// </summary>

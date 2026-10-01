@@ -106,11 +106,10 @@ public partial class MacroExecuteViewModel : ObservableObject
         if (macro is null || string.IsNullOrEmpty(macro.Code))
             return;
 
-        if (macro.ConfirmOnExecute)
+        if (macro.ConfirmOnExecute &&
+            !await _messageBox.ConfirmAsync("매크로 실행", $"'{macro.Name}' 매크로를 실행하시겠습니까?"))
         {
-            _messageBox.ShowError(
-                "매크로 실행",
-                $"'{macro.Name}' 매크로를 실행하시겠습니까?");
+            return;
         }
 
         await _grbl.SendLineAsync(macro.Code, ct);
@@ -126,6 +125,12 @@ public partial class MacroExecuteViewModel : ObservableObject
     }
 
     /// <summary>
+    /// True when the host provides a macro editor. The Avalonia head does not (yet), so the
+    /// edit action is disabled rather than presenting a button that does nothing.
+    /// </summary>
+    public bool CanEditMacros => _macroEditor.IsAvailable;
+
+    /// <summary>
     /// Opens the macro editor dialog for CRUD operations on the macro list.
     /// After the dialog closes with a true result, the caller is responsible
     /// for persisting changes via <see cref="LoadMacros"/>.
@@ -133,6 +138,9 @@ public partial class MacroExecuteViewModel : ObservableObject
     [RelayCommand]
     private void EditMacros()
     {
+        if (!CanEditMacros)
+            return;
+
         _macroEditor.ShowEditor(Macros);
     }
 }

@@ -95,7 +95,7 @@ public partial class GCodeListViewModel : ObservableObject
 
     /// <summary>
     /// Optional callback for confirmation dialogs (title, message) → true if confirmed.
-    /// If not set, confirmation is skipped and the operation proceeds.
+    /// When not set, <see cref="IMessageBoxService.ConfirmAsync"/> asks the user instead.
     /// </summary>
     public Func<string, string, bool>? ConfirmCallback { get; set; }
 
@@ -116,11 +116,15 @@ public partial class GCodeListViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(MultipleSelected))]
     private GCodeBlock? _selectedBlock;
 
-    /// <summary>All selected blocks (DataGrid multi-select).</summary>
+    /// <summary>
+    /// All selected blocks (DataGrid multi-select). Typed as <c>System.Collections.IList</c>
+    /// because <c>DataGrid.SelectedItems</c> is a non-generic list; entries are filtered with
+    /// <c>OfType&lt;GCodeBlock&gt;</c> when used.
+    /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SingleSelected))]
     [NotifyPropertyChangedFor(nameof(MultipleSelected))]
-    private IList<GCodeBlock>? _selectedBlocks;
+    private System.Collections.IList? _selectedBlocks;
 
     // ── Computed properties ─────────────────────────────
 
@@ -274,10 +278,14 @@ public partial class GCodeListViewModel : ObservableObject
         }
 
         uint firstLine = toSend[0].LineNum;
-        bool confirmed = ConfirmCallback?.Invoke(
-            "Start From Here",
-            $"Start job execution from line {firstLine}?")
-            ?? true; // If no callback is set, proceed
+        string title = "여기서부터 실행";
+        string message = $"{firstLine}번 라인부터 작업을 실행하시겠습니까?";
+
+        // A host-provided callback wins (used by tests/embedding); otherwise the injected
+        // message box asks the user. Never proceed without an answer.
+        bool confirmed = ConfirmCallback is not null
+            ? ConfirmCallback(title, message)
+            : await _messageBox.ConfirmAsync(title, message);
 
         if (!confirmed)
             return;
@@ -365,17 +373,13 @@ public partial class GCodeListViewModel : ObservableObject
     /// </summary>
     private List<GCodeBlock> GetSelectedBlocksOrdered()
     {
-        if (SelectedBlocks != null && SelectedBlocks.Count > 0)
-        {
-            return SelectedBlocks
-                .OrderBy(b => b.LineNum)
-                .ToList();
-        }
+        var selected = SelectedBlocks?.OfType<GCodeBlock>().ToList() ?? [];
+
+        if (selected.Count > 0)
+            return selected.OrderBy(b => b.LineNum).ToList();
 
         if (SelectedBlock != null)
-        {
             return new List<GCodeBlock> { SelectedBlock };
-        }
 
         return new List<GCodeBlock>();
     }
