@@ -367,7 +367,7 @@ dotnet test ioSender.IntegrationTests
 
 | 항목 | 결과 |
 |------|------|
-| `dotnet build ioSender.slnx` | **오류 0 / 경고 0** `[실측]` |
+| `dotnet build ioSender.slnx` | **오류 0** / 경고 **9** — 전체 재빌드(`--no-incremental`) 기준 `[실측]` |
 | `dotnet test ioSender.Core.Tests` | **231 통과 / 0 실패** `[실측]` |
 | `dotnet test ioSender.IntegrationTests` | **141 통과 / 0 실패 / 1 skip** `[실측]` |
 | 500줄 초과 파일 | **0개** (최대 `Views/GrblTabView.axaml` 353줄) `[실측]` |
@@ -435,7 +435,7 @@ dotnet test ioSender.IntegrationTests
 
 | 항목 | §10 (조치 전) | 조치 후 |
 |------|--------------|---------|
-| `dotnet build ioSender.slnx` | 오류 0 / 경고 0 | **오류 0 / 경고 0** |
+| `dotnet build ioSender.slnx` | 오류 0 / 경고 9(전체 재빌드) | **오류 0 / 경고 9 — 변동 없음** (기존 `GCodeEmulator.cs`) |
 | `ioSender.Core.Tests` | 231 통과 | **231 통과** |
 | `ioSender.IntegrationTests` | 141 통과 / 1 skip | **150 통과 / 1 skip** (+9) |
 | 앱 설정 언어 콤보 항목 수 | 6 (지원 2개) | **2 (`SupportedCultures`에서 파생)** |
@@ -443,6 +443,13 @@ dotnet test ioSender.IntegrationTests
 | 무반응 툴바 버튼 | 1 (⚙) | **0** |
 | 코드 하드코딩 다이얼로그 문자열 | 4 | **0** (리소스 키 조회) |
 | 런타임 바인딩 경고 0건 | 수동 프로브만 | **테스트로 고정** (`BindingWarningTests`) |
+
+> ⚠️ **경고 수치 측정 주의** — 증분 빌드는 재컴파일하지 않은 프로젝트의 경고를 보고하지
+> 않으므로 "경고 0개"로 보인다. 경고 수는 `dotnet build ioSender.slnx --no-incremental`로
+> 측정해야 한다. 이번 조치로 경고는 늘지 않았고 줄지도 않았다 — 9건 모두 조치 대상이
+> 아닌 `ioSender.Core/GCode/Viewer/GCodeEmulator.cs`(2026-09-30 최초 도입, 이후 미수정)의
+> CS0649 7건 + CS0414 2건이다(미완성 흐름 제어 필드). §9.1의 "오류 0" 측정도 같은
+> 증분 빌드 조건이었을 가능성이 있다.
 
 ### 11.2 항목별 결과
 
