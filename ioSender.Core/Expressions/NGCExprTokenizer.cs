@@ -202,6 +202,8 @@ namespace ioSender.Core.Expressions
         */
         private OpStatus read_real_value(string line, ref int pos, ref double value)
         {
+            NGCExprOperators.SkipWhiteSpace(line, ref pos);
+
             char c = line[pos], c1;
 
             if (c == '\0')

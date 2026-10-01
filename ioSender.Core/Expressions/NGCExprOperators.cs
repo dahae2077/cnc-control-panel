@@ -61,8 +61,21 @@ namespace ioSender.Core.Expressions
         \param operation pointer to \ref BinaryOp enum value.
         \returns #OK enum value if processed without error, appropriate \ref OpStatus enum value if not.
         */
+        /// <summary>
+        /// Advance <paramref name="pos"/> past whitespace. NGC expressions are
+        /// normally written with spaces around the keyword operators
+        /// ("[#1 GT 5]"), so every reader has to tolerate them.
+        /// </summary>
+        internal static void SkipWhiteSpace(string line, ref int pos)
+        {
+            while (pos < line.Length - 1 && char.IsWhiteSpace(line[pos]))
+                pos++;
+        }
+
         internal static OpStatus ReadOperation(string line, ref int pos, ref BinaryOp operation)
         {
+            SkipWhiteSpace(line, ref pos);
+
             char c = line[pos];
             OpStatus status = OpStatus.OK;
 
@@ -116,14 +129,16 @@ namespace ioSender.Core.Expressions
                         status = OpStatus.ExpressionUknownOp; // Unknown operation name starting with M
                     break;
 
-                case 'R':
+                case 'O':
+                    // "OR" - was mis-cased as 'R' expecting "RR", so the operator
+                    // could never be matched.
                     if (line[pos] == 'R')
                     {
                         operation = BinaryOp.NotExclusiveOR;
                         pos++;
                     }
                     else
-                        status = OpStatus.ExpressionUknownOp; // Unknown operation name starting with R
+                        status = OpStatus.ExpressionUknownOp; // Unknown operation name starting with O
                     break;
 
                 case 'X':
