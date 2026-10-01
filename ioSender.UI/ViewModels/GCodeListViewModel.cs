@@ -71,7 +71,7 @@ public class GCodeBlock
 /// items with selection, send-to-controller, breakpoints, and file-drop support.
 /// Uses callbacks instead of direct references to other ViewModels for loose coupling.
 /// </summary>
-public partial class GCodeListViewModel : ObservableObject
+public partial class GCodeListViewModel : ObservableObject, IDisposable
 {
     private readonly IGrblProtocol _grbl;
     private readonly IJobRunner _jobRunner;
@@ -89,7 +89,45 @@ public partial class GCodeListViewModel : ObservableObject
         _streamer = streamer;
         _messageBox = messageBox;
         _blocks = new ObservableCollection<GCodeBlock>();
+
+        // Mirror whatever the runner holds. The listing used to be filled only by the
+        // drag-and-drop path, so opening a file from the File menu (which goes through
+        // JobViewModel) left the program list empty.
+        _jobRunner.FileChanged += OnRunnerFileChanged;
     }
+
+    /// <summary>Rebuild the listing from the runner's loaded program.</summary>
+    private void OnRunnerFileChanged(object? sender, EventArgs e) => RebuildFromRunner();
+
+    /// <summary>Parses the runner's lines into <see cref="GCodeBlock"/> entries.</summary>
+    private void RebuildFromRunner()
+    {
+        var lines = _jobRunner.Lines;
+        var blocks = new List<GCodeBlock>(lines.Count);
+
+        uint lineNum = 0;
+        foreach (string line in lines)
+        {
+            lineNum++;
+            string trimmed = line.Trim();
+
+            blocks.Add(new GCodeBlock
+            {
+                LineNum = lineNum,
+                Data = line,
+                Sent = "",
+                BreakAt = false,
+                IsComment = trimmed.StartsWith(';') || trimmed.StartsWith('(')
+                            || trimmed.StartsWith("N") && trimmed.Contains('(')
+            });
+        }
+
+        LoadBlocks(blocks);
+        OnPropertyChanged(nameof(Blocks));
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => _jobRunner.FileChanged -= OnRunnerFileChanged;
 
     // ── Callbacks (set by host to decouple from other ViewModels) ──
 
@@ -148,8 +186,9 @@ public partial class GCodeListViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Load a GCode file from disk: registers it with the job runner and
-    /// parses every line into <see cref="GCodeBlock"/> entries.
+    /// Load a GCode file from disk into the job runner. The listing is rebuilt from
+    /// <see cref="IJobRunner.FileChanged"/>, so this path and the File menu produce the
+    /// same result.
     /// </summary>
     public async Task HandleFileDrop(string filePath, CancellationToken ct = default)
     {
@@ -161,31 +200,8 @@ public partial class GCodeListViewModel : ObservableObject
 
         try
         {
-            // Load into the job runner so the job infrastructure is aware
+            // Loading raises FileChanged, which rebuilds the block listing.
             await _jobRunner.LoadFileAsync(filePath, ct);
-
-            // Parse lines into GCodeBlock collection
-            string[] lines = await File.ReadAllLinesAsync(filePath, ct);
-            var blocks = new List<GCodeBlock>((int)(lines.Length * 1.1));
-
-            uint lineNum = 0;
-            foreach (string line in lines)
-            {
-                lineNum++;
-                string trimmed = line.Trim();
-
-                blocks.Add(new GCodeBlock
-                {
-                    LineNum = lineNum,
-                    Data = line,
-                    Sent = "",
-                    BreakAt = false,
-                    IsComment = trimmed.StartsWith(';') || trimmed.StartsWith('(')
-                                || trimmed.StartsWith("N") && trimmed.Contains('(')
-                });
-            }
-
-            LoadBlocks(blocks);
         }
         catch (OperationCanceledException)
         {

@@ -68,11 +68,45 @@ public class JobViewModelTests : IDisposable
         vm.ProgressPercent.Should().Be(50.0);
     }
 
+    /// <summary>
+    /// Loading a file must make the total line count real. Nothing used to assign
+    /// <c>TotalLines</c>, so progress stayed at 0% (and the readout showed "/0") even
+    /// though the file had loaded — the debug auto-connect logged "0 lines" for a
+    /// 126-line fixture.
+    /// </summary>
     [Fact]
-    public void JobViewModel_GCodeLines_StartsEmpty()
+    public async Task JobViewModel_LoadFile_SetsTotalLines_FromTheRunner()
     {
         var vm = _services.GetRequiredService<JobViewModel>();
-        vm.GCodeLines.Should().BeEmpty();
+        string path = Path.Combine(Path.GetTempPath(), $"iosender-job-{Guid.NewGuid():N}.nc");
+        await File.WriteAllLinesAsync(path, ["G21", "G0 X0 Y0", "G1 Z-1 F100", "M2"]);
+
+        try
+        {
+            await vm.LoadFileCommand.ExecuteAsync(path);
+
+            vm.TotalLines.Should().Be(4);
+            vm.CurrentLine.Should().Be(0);
+            vm.ProgressPercent.Should().Be(0.0);
+            vm.FileName.Should().Be(Path.GetFileName(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void JobViewModel_UnloadFile_ClearsTotalLines()
+    {
+        var vm = _services.GetRequiredService<JobViewModel>();
+        typeof(JobViewModel).GetProperty("TotalLines")!.SetValue(vm, 42);
+
+        vm.UnloadFileCommand.Execute(null);
+
+        vm.TotalLines.Should().Be(0);
+        vm.CurrentLine.Should().Be(0);
+        vm.FileName.Should().BeEmpty();
     }
 
     [Fact]

@@ -61,6 +61,7 @@ public partial class JobViewModel : ObservableObject, IDisposable
         // Subscribe to runner events
         _runner.StateChanged += OnRunnerStateChanged;
         _runner.LineCompleted += OnLineCompleted;
+        _runner.FileChanged += OnRunnerFileChanged;
     }
 
     // ── Job state ───────────────────────────────────────
@@ -82,9 +83,13 @@ public partial class JobViewModel : ObservableObject, IDisposable
     private string _filePath = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProgressPercent))]
+    [NotifyPropertyChangedFor(nameof(Title))]
     private int _totalLines;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProgressPercent))]
+    [NotifyPropertyChangedFor(nameof(Title))]
     private int _currentLine;
 
     [ObservableProperty]
@@ -109,9 +114,6 @@ public partial class JobViewModel : ObservableObject, IDisposable
     public bool IsNotRunning => State != JobState.Running;
 
     // ── GCode display ───────────────────────────────────
-
-    /// <summary>GCode program lines for display.</summary>
-    public ObservableCollection<string> GCodeLines { get; } = new();
 
     /// <summary>Console output / response log.</summary>
     public ObservableCollection<string> ConsoleOutput { get; } = new();
@@ -189,7 +191,9 @@ public partial class JobViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Unload the current file and reset state.
+    /// Unload the current file and reset state. The runner clears the program, which
+    /// raises <see cref="IJobRunner.FileChanged"/> so the progress display and the program
+    /// listing drop the file together.
     /// </summary>
     [RelayCommand]
     private void UnloadFile()
@@ -200,6 +204,7 @@ public partial class JobViewModel : ObservableObject, IDisposable
         TotalLines = 0;
         ElapsedTime = TimeSpan.Zero;
         _elapsed.Reset();
+        _runner.Unload();
     }
 
     /// <summary>
@@ -221,6 +226,19 @@ public partial class JobViewModel : ObservableObject, IDisposable
     }
 
     // ── Event handlers ──────────────────────────────────
+
+    /// <summary>
+    /// The loaded program changed (load or unload). Taking the line count from the runner
+    /// is what makes the progress bar and the "current/total" readout real: nothing used to
+    /// set <see cref="TotalLines"/>, so progress stayed at 0% for every job.
+    /// </summary>
+    private void OnRunnerFileChanged(object? sender, EventArgs e)
+    {
+        TotalLines = _runner.TotalLines;
+        CurrentLine = _runner.CurrentLine;
+        _elapsed.Reset();
+        ElapsedTime = TimeSpan.Zero;
+    }
 
     private void OnRunnerStateChanged(object? sender, JobState newState)
     {
@@ -250,5 +268,6 @@ public partial class JobViewModel : ObservableObject, IDisposable
 
         _runner.StateChanged -= OnRunnerStateChanged;
         _runner.LineCompleted -= OnLineCompleted;
+        _runner.FileChanged -= OnRunnerFileChanged;
     }
 }

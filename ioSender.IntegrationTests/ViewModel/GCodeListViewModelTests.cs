@@ -71,5 +71,34 @@ public class GCodeListViewModelTests : IDisposable
         await _jobRunner.DidNotReceive().StartAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>
+    /// The listing mirrors the runner. It used to be filled only by the drag-and-drop path,
+    /// so opening a file from the File menu left the program list empty.
+    /// </summary>
+    [Fact]
+    public void FileChanged_Rebuilds_The_Listing_From_The_Runner()
+    {
+        var viewModel = _provider.GetRequiredService<GCodeListViewModel>();
+        _jobRunner.Lines.Returns(new[] { "G0 X0 Y0", "(roughing)" });
+
+        _jobRunner.FileChanged += Raise.Event<EventHandler>(_jobRunner, EventArgs.Empty);
+
+        viewModel.Blocks.Should().HaveCount(2);
+        viewModel.Blocks[0].LineNum.Should().Be(1);
+        viewModel.Blocks[1].IsComment.Should().BeTrue();
+    }
+
+    [Fact]
+    public void FileChanged_WithNoProgram_Clears_The_Listing()
+    {
+        var viewModel = _provider.GetRequiredService<GCodeListViewModel>();
+        viewModel.LoadBlocks([new GCodeBlock { LineNum = 1, Data = "G0 X0" }]);
+        _jobRunner.Lines.Returns(Array.Empty<string>());
+
+        _jobRunner.FileChanged += Raise.Event<EventHandler>(_jobRunner, EventArgs.Empty);
+
+        viewModel.Blocks.Should().BeEmpty();
+    }
+
     public void Dispose() => _provider.Dispose();
 }
