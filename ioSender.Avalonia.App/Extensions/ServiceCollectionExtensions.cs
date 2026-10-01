@@ -81,6 +81,9 @@ public static class ServiceCollectionExtensions
         // Views hosted directly by the shell.
         services.AddSingleton<MainWindow>();
 
+        // Background work: keeps the DRO / signals / buffer readouts live (docs §14).
+        services.AddHostedService<StatusPollingService>();
+
         return services;
     }
 }
