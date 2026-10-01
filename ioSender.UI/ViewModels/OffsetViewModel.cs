@@ -45,6 +45,8 @@ using ioSender.Core.GCode;
 using ioSender.Core.Grbl;
 using ioSender.Core.Machine;
 
+namespace ioSender.UI.ViewModels;
+
 /// <summary>
 /// View and edit Grbl work coordinate offsets:
 /// G54–G59 (work coordinate systems 1–6),
