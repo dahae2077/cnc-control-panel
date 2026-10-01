@@ -229,7 +229,8 @@ ioSender.Avalonia.App (net9.0, WinExe, Avalonia 11.2.3)
 | 다이얼로그 4종 (정보/에러코드/연결/언어) | ✅ 구현 | `WindowService` 매핑 |
 | **3D 뷰어** | ⛔ 자리표시자 | `MainWindow.axaml:409-415` "추후 이식" (`GCodeViewerViewModel.Render` 호출자 없음) |
 | **매크로 편집기** | ⛔ 무동작 스텁 | F-02 |
-| **프로빙 / SD 카드** | ⛔ 정적 스텁 | 컨트롤은 그리나 바인딩 0건, 버튼 `IsEnabled="False"` |
+| **프로빙** | ⛔ 정적 스텁 | 컨트롤은 그리나 바인딩 0건, 버튼 `IsEnabled="False"` |
+| **SD 카드** | ❌ **UI 제거** (2026-10-02, §12) | 뷰·탭·리소스 삭제. Core의 `$F*` 프로토콜/상태 파싱은 유지 |
 | **선반 마법사(Lathe)** | ⛔ 자리표시자 | `MainWindow.axaml:433-439` |
 | **카메라** | ⛔ 비활성 | 메뉴/툴바 하드코딩 `IsEnabled="False"` |
 | PID 로그 / 스텝 보정 / Trinamic | ⛔ 도달 불가 | 고아 뷰 3개 (R-4) |
@@ -476,3 +477,56 @@ dotnet test ioSender.IntegrationTests
 | `MainViewModel.CurrentView`/`SwitchViewCommand` | 동일 — 미연결 상태 유지(§10.5) |
 | §9.4의 "ViewModel 메시지 문자열 C# 리터럴" 경계 | 이번 조치 대상은 **서비스 계층** 문자열이었다. ViewModel 계층 문자열 이관은 별도 과제로 남긴다 |
 | 워킹트리 커밋 | 이 문서를 포함한 §9·§10·§11 조치 전체가 여전히 미커밋이다(`project-status.md` §4에 명시) |
+
+---
+
+## 12. SD 카드 UI 제거 (2026-10-02)
+
+**결정**: SD 카드 화면은 필요하지 않으므로 **UI 계층에서 전면 삭제**한다(사용자 지시).
+
+### 12.1 삭제 범위
+
+| 대상 | 내용 |
+|------|------|
+| 뷰 | `Views/SDCardView.axaml` + `SDCardView.axaml.cs` **삭제** |
+| 탭 | `MainWindow.axaml`의 `SD 카드` `TabItem` 제거 → 메인 탭 **8개 → 7개** |
+| 리소스 | `Main_SDCard`, `SD_Mount`, `SD_Upload`, `SD_Run`, `SD_Stop`, `SD_Rewind`, `SD_EmptyList`, `SD_RequiresConnection` — ko/en 양쪽에서 제거(키 200 → 192, 정합 유지) |
+| 테스트 | `ioSender.IntegrationTests/UI/SDCardViewTests.cs` **삭제** (IntegrationTests 150 → 149 통과) |
+| 인덱스 | `MainViewModel.AppSettingsTabIndex` **7 → 6**, 탭 순서 계약을 XML 주석으로 명시 |
+
+### 12.2 삭제하지 않은 것 (의도)
+
+| 대상 | 이유 |
+|------|------|
+| `ioSender.Core/Grbl/GrblConstants.cs`의 `CMD_SDCARD_*`(`$FM`, `$F`, `$F+`, `$FR`, `$F=`, `$FD=`, `$F<=`) | GrblHAL **프로토콜 명령**이다. UI와 무관하게 유지해야 한다 |
+| `GrblStateReport.SDCardStatus` / `SDCardMountStatus`, `GrblStateParser`의 SD 마운트 파싱, `GrblFirmwareInfo.HasSDCard` | 컨트롤러가 **보고하는 상태**를 파싱하는 경로. SD UI가 없어도 응답 파싱은 계속 유효하다 |
+| `ioSender.Core.Tests/Grbl/GrblFirmwareInfoTests.cs`의 `HasSDCard` 검증 | 위 파싱 계약을 고정하는 테스트 |
+
+> 즉 삭제는 **화면 계층 한정**이다. 실수로 프로토콜/파싱까지 지우면 컨트롤러 응답을
+> 놓치게 되므로, `SDCard` 문자열이 Core에 남아 있는 것은 정상이다.
+
+### 12.3 이 절로 대체되는 이전 항목
+
+| 이전 항목 | 상태 |
+|-----------|------|
+| §10.2 A-2 (`SDCardView` 서술 불일치) | **소멸** — 대상 뷰가 없다 |
+| §10.3 B-1 (무반응 버튼 7개) | **소멸** — 뷰 삭제 |
+| §10.4 C-2의 `SDCardView` 렌더 테스트 공백 | **소멸** |
+| §11.2의 A-2·B-1·C-2 조치(버튼 비활성화 + `SDCardViewTests`) | **폐기** — 삭제가 더 단순한 해결 |
+
+### 12.4 후속 조치 필요
+
+- **메인 탭 인덱스 취약성**: `MainViewModel.AppSettingsTabIndex`와 `MainWindowE2ETests`
+  (`SelectedIndex = 5`/`3`, `ItemCount == 7`)가 XAML의 탭 **순서에 의존**한다. 이번에
+  숫자를 갱신하고 계약을 주석으로 명시했지만, 탭을 다시 바꾸면 같은 방식으로 깨진다.
+  탭 인덱스를 상수로 승격하는 편이 안전하다(사용자 선택에서 제외되어 이번엔 미적용).
+
+### 12.5 조치 후 실측
+
+| 항목 | 결과 |
+|------|------|
+| `dotnet build ioSender.slnx` | **오류 0** / 경고 0 (증분) |
+| `ioSender.Core.Tests` | **231 통과** |
+| `ioSender.IntegrationTests` | **149 통과 / 1 skip** (`SDCardViewTests` 1건 감소) |
+| 메인 탭 수 | **7** (`MainWindow_Contains_TabControl`이 7로 고정) |
+| UI 계층의 SD 참조 | **0건** (`ioSender.Avalonia.App`·`ioSender.UI`·`ioSender.IntegrationTests`) |

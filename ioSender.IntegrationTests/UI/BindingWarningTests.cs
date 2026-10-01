@@ -49,7 +49,7 @@ public class BindingWarningTests : IDisposable
 
             var tabs = mainWindow.GetLogicalDescendants()
                 .OfType<TabControl>()
-                .First(t => t.ItemCount >= 8);
+                .First(t => t.ItemCount == 7);
 
             for (int index = 0; index < tabs.ItemCount; index++)
             {

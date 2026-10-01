@@ -29,9 +29,7 @@
     <x:String x:Key="Common_Close">닫기</x:String>
     <x:String x:Key="Menu_Close">닫기(_C)</x:String>
     <x:String x:Key="Menu_Help">도움말(_H)</x:String>
-    <x:String x:Key="SD_Rewind">되감기</x:String>
     <x:String x:Key="Grbl_Reset">리셋</x:String>
-    <x:String x:Key="SD_Mount">마운트</x:String>
     <x:String x:Key="Grbl_QuickMacro">매크로 (Macro)</x:String>
     <x:String x:Key="Macro_EditUnavailableTip">매크로 편집기 (아직 이 호스트에서 지원되지 않습니다)</x:String>
     <x:String x:Key="Console_ShowAllRealtime">모든 실시간 응답 표시</x:String>
@@ -51,7 +49,6 @@
     <x:String x:Key="Main_StepperPlaceholder">스테퍼 모터 보정 마법사 — 추후 구현</x:String>
     <x:String x:Key="Grbl_SpindleOverrideResetTip">스핀들 Override 100% 리셋</x:String>
     <x:String x:Key="Console_FilterRealtime">실시간 응답 필터</x:String>
-    <x:String x:Key="SD_Run">실행</x:String>
     <x:String x:Key="Job_StopTip">실행 정지</x:String>
     <x:String x:Key="Errors_Alarms">알람</x:String>
     <x:String x:Key="App_ApplicationSettings">애플리케이션 설정</x:String>
@@ -60,7 +57,6 @@
     <x:String x:Key="Language_Select">언어 선택</x:String>
     <x:String x:Key="Menu_LanguageSettings">언어 설정...(_S)</x:String>
     <x:String x:Key="Menu_Language">언어(_L)</x:String>
-    <x:String x:Key="SD_Upload">업로드</x:String>
     <x:String x:Key="Errors_Reference">에러/알람 코드</x:String>
     <x:String x:Key="Menu_ErrorReference">에러/알람 코드(_E)</x:String>
     <x:String x:Key="GCode_StartFromHere">여기서부터 실행</x:String>
@@ -103,7 +99,6 @@
     <x:String x:Key="Menu_Exit">종료(_E)</x:String>
     <x:String x:Key="Grbl_SpindleSection">주축 (Spindle)</x:String>
     <x:String x:Key="GCode_ToggleBreak">중단점 토글</x:String>
-    <x:String x:Key="SD_Stop">중지</x:String>
     <x:String x:Key="Console_Clear">지우기</x:String>
     <x:String x:Key="Probing_MaxDistance">최대 거리:</x:String>
     <x:String x:Key="Signals_AxisLimits">축 리미트</x:String>
@@ -137,8 +132,6 @@
     <x:String x:Key="GCode_DropHint">GCode 파일을 여기에 놓으세요</x:String>
     <x:String x:Key="GCode_CopyToMdi">MDI로 복사</x:String>
     <x:String x:Key="Main_PidPlaceholder">PID 튜너 — 추후 구현</x:String>
-    <x:String x:Key="Main_SDCard">SD 카드</x:String>
-    <x:String x:Key="SD_RequiresConnection">SD 카드 기능은 GrblHAL 연결 후 활성화됩니다.</x:String>
     <x:String x:Key="Trinamic_StallValue">Stall 값: </x:String>
     <x:String x:Key="Main_TrinamicPlaceholder">Trinamic 모터 드라이버 튜너 — 추후 구현</x:String>
     <x:String x:Key="Outline_SafetyNote">X, Y 프로그램 한계를 따라 이동합니다.&amp;#x0a;공구 팁이 장애물에 닿지 않는지 확인하세요!</x:String>
@@ -202,7 +195,6 @@
     <x:String x:Key="App_JogModeStep">Step</x:String>
     <x:String x:Key="App_JogModeContinuous">Continuous</x:String>
     <x:String x:Key="App_Baud">Baud:</x:String>
-    <x:String x:Key="SD_EmptyList">연결 후 파일 목록이 표시됩니다.</x:String>
     <x:String x:Key="Signals_CheckMode">검사 (Check mode)</x:String>
     <x:String x:Key="Common_ElapsedTime">실행 시간:</x:String>
 </ResourceDictionary>

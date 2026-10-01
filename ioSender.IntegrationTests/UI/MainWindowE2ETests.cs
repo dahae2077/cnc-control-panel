@@ -52,7 +52,8 @@ public class MainWindowE2ETests : IDisposable
         var window = CreateWindow();
         var tabControl = FindVisualDescendant<TabControl>(window);
         tabControl.Should().NotBeNull("MainWindow must contain a TabControl");
-        tabControl!.ItemCount.Should().BeGreaterOrEqualTo(8);
+        tabControl!.ItemCount.Should().Be(7,
+            "Grbl, Probing, Lathe, Offsets, Tools, Grbl settings, App settings");
     }
 
     [AvaloniaFact]
@@ -305,7 +306,7 @@ public class MainWindowE2ETests : IDisposable
         var window = CreateWindow();
         var mainTabs = window.GetLogicalDescendants()
             .OfType<TabControl>()
-            .First(t => t.ItemCount >= 8);
+            .First(t => t.ItemCount == 7);
 
         var gear = window.GetLogicalDescendants()
             .OfType<Button>()
@@ -329,7 +330,7 @@ public class MainWindowE2ETests : IDisposable
         var window = CreateWindow();
         var tabControl = FindVisualDescendant<TabControl>(window)!;
 
-        tabControl.SelectedIndex = 6; // Settings: Grbl
+        tabControl.SelectedIndex = 5; // Settings: Grbl (0 Grbl … 5 Grbl settings, 6 App settings)
 
         FindVisualDescendant<SettingsView>(window).Should().NotBeNull("Settings tab must have SettingsView");
     }
@@ -340,7 +341,7 @@ public class MainWindowE2ETests : IDisposable
         var window = CreateWindow();
         var tabControl = FindVisualDescendant<TabControl>(window)!;
 
-        tabControl.SelectedIndex = 4; // Offsets
+        tabControl.SelectedIndex = 3; // Offsets
 
         FindVisualDescendant<OffsetView>(window).Should().NotBeNull("Offsets tab must have OffsetView");
     }

@@ -141,8 +141,12 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private int _mainTabIndex;
 
-    /// <summary>Index of the "settings: app" tab in <c>MainWindow.axaml</c>.</summary>
-    public const int AppSettingsTabIndex = 7;
+    /// <summary>
+    /// Index of the "settings: app" tab. The main tab order in <c>MainWindow.axaml</c> is
+    /// 0 Grbl, 1 Probing, 2 Lathe, 3 Offsets, 4 Tools, 5 Grbl settings, 6 App settings —
+    /// adding or removing a tab means updating this constant.
+    /// </summary>
+    public const int AppSettingsTabIndex = 6;
 
     /// <summary>Select the application settings tab (toolbar gear button).</summary>
     [RelayCommand]

@@ -29,9 +29,7 @@
     <x:String x:Key="Common_Close">Close</x:String>
     <x:String x:Key="Menu_Close">_Close</x:String>
     <x:String x:Key="Menu_Help">_Help</x:String>
-    <x:String x:Key="SD_Rewind">Rewind</x:String>
     <x:String x:Key="Grbl_Reset">Reset</x:String>
-    <x:String x:Key="SD_Mount">Mount</x:String>
     <x:String x:Key="Grbl_QuickMacro">Macro</x:String>
     <x:String x:Key="Macro_EditUnavailableTip">Macro editor (not supported by this host yet)</x:String>
     <x:String x:Key="Console_ShowAllRealtime">Show all real-time responses</x:String>
@@ -51,7 +49,6 @@
     <x:String x:Key="Main_StepperPlaceholder">Stepper calibration wizard — not implemented yet</x:String>
     <x:String x:Key="Grbl_SpindleOverrideResetTip">Reset the spindle override to 100%</x:String>
     <x:String x:Key="Console_FilterRealtime">Filter real-time responses</x:String>
-    <x:String x:Key="SD_Run">Run</x:String>
     <x:String x:Key="Job_StopTip">Stop the job</x:String>
     <x:String x:Key="Errors_Alarms">Alarms</x:String>
     <x:String x:Key="App_ApplicationSettings">Application settings</x:String>
@@ -60,7 +57,6 @@
     <x:String x:Key="Language_Select">Select language</x:String>
     <x:String x:Key="Menu_LanguageSettings">_Language settings...</x:String>
     <x:String x:Key="Menu_Language">_Language</x:String>
-    <x:String x:Key="SD_Upload">Upload</x:String>
     <x:String x:Key="Errors_Reference">Error/alarm codes</x:String>
     <x:String x:Key="Menu_ErrorReference">Error/_alarm codes</x:String>
     <x:String x:Key="GCode_StartFromHere">Start from here</x:String>
@@ -103,7 +99,6 @@
     <x:String x:Key="Menu_Exit">E_xit</x:String>
     <x:String x:Key="Grbl_SpindleSection">Spindle</x:String>
     <x:String x:Key="GCode_ToggleBreak">Toggle breakpoint</x:String>
-    <x:String x:Key="SD_Stop">Stop</x:String>
     <x:String x:Key="Console_Clear">Clear</x:String>
     <x:String x:Key="Probing_MaxDistance">Maximum distance:</x:String>
     <x:String x:Key="Signals_AxisLimits">Axis limits</x:String>
@@ -137,8 +132,6 @@
     <x:String x:Key="GCode_DropHint">Drop a GCode file here</x:String>
     <x:String x:Key="GCode_CopyToMdi">Copy to MDI</x:String>
     <x:String x:Key="Main_PidPlaceholder">PID tuner — not implemented yet</x:String>
-    <x:String x:Key="Main_SDCard">SD card</x:String>
-    <x:String x:Key="SD_RequiresConnection">SD card access is enabled once GrblHAL is connected.</x:String>
     <x:String x:Key="Trinamic_StallValue">Stall value:</x:String>
     <x:String x:Key="Main_TrinamicPlaceholder">Trinamic stepper driver tuner — not implemented yet</x:String>
     <x:String x:Key="Outline_SafetyNote">Moves along the programmed X, Y limits.&amp;#x0a;Make sure the tool tip does not touch anything!</x:String>
@@ -202,7 +195,6 @@
     <x:String x:Key="App_JogModeStep">Step</x:String>
     <x:String x:Key="App_JogModeContinuous">Continuous</x:String>
     <x:String x:Key="App_Baud">Baud:</x:String>
-    <x:String x:Key="SD_EmptyList">The file list appears once connected.</x:String>
     <x:String x:Key="Signals_CheckMode">Check mode</x:String>
     <x:String x:Key="Common_ElapsedTime">Elapsed:</x:String>
 </ResourceDictionary>
