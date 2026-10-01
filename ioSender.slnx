@@ -1,6 +1,5 @@
 <Solution>
   <Project Path="ioSender.Avalonia.App/ioSender.Avalonia.App.csproj" />
-  <Project Path="ioSender.App/ioSender.App.csproj" />
   <Project Path="ioSender.Core.Tests/ioSender.Core.Tests.csproj" />
   <Project Path="ioSender.Core/ioSender.Core.csproj" />
   <Project Path="ioSender.Infrastructure/ioSender.Infrastructure.csproj" />
