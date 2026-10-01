@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ioSender.UI.ViewModels"
              x:Class="ioSender.Avalonia.App.Views.THCMonitorView"
+             x:DataType="vm:THCMonitorViewModel"
              IsVisible="{Binding IsVisible}">
 
     <!-- THC monitor panel — torch height control signal display -->
@@ -18,7 +20,7 @@
                         Orientation="Horizontal"
                         Spacing="6"
                         Margin="0,0,0,6">
-                <TextBlock Text="Arc voltage:"
+                <TextBlock Text="{DynamicResource THC_ArcVoltage}"
                            FontSize="12"
                            VerticalAlignment="Center"/>
                 <TextBlock Text="{Binding Voltage, StringFormat={}{0:##0.0}}"
@@ -41,74 +43,74 @@
             <StackPanel Grid.Row="1" Grid.Column="0"
                         Orientation="Horizontal" Spacing="4" Margin="0,3">
                 <Ellipse Width="12" Height="12"
-                         Fill="{Binding ThcEnabled, Converter={StaticResource BoolToColorConverter}}"/>
-                <TextBlock Text="THC enabled" FontSize="11" VerticalAlignment="Center"/>
+                         Fill="{Binding ThcEnabled, Converter={StaticResource BoolToLedConverter}}"/>
+                <TextBlock Text="{DynamicResource THC_Enabled}" FontSize="11" VerticalAlignment="Center"/>
             </StackPanel>
             <StackPanel Grid.Row="1" Grid.Column="1"
                         Orientation="Horizontal" Spacing="4" Margin="0,3">
                 <Ellipse Width="12" Height="12"
-                         Fill="{Binding ThcActive, Converter={StaticResource BoolToColorConverter}}"/>
-                <TextBlock Text="THC active" FontSize="11" VerticalAlignment="Center"/>
+                         Fill="{Binding ThcActive, Converter={StaticResource BoolToLedConverter}}"/>
+                <TextBlock Text="{DynamicResource THC_Active}" FontSize="11" VerticalAlignment="Center"/>
             </StackPanel>
 
             <!-- Row 2: Ohmic probe | THC up | THC down -->
             <StackPanel Grid.Row="2" Grid.Column="0"
                         Orientation="Horizontal" Spacing="4" Margin="0,3">
                 <Ellipse Width="12" Height="12"
-                         Fill="{Binding OhmicProbe, Converter={StaticResource BoolToColorConverter}}"/>
-                <TextBlock Text="Ohmic probe" FontSize="11" VerticalAlignment="Center"/>
+                         Fill="{Binding OhmicProbe, Converter={StaticResource BoolToLedConverter}}"/>
+                <TextBlock Text="{DynamicResource THC_OhmicProbe}" FontSize="11" VerticalAlignment="Center"/>
             </StackPanel>
             <StackPanel Grid.Row="2" Grid.Column="1"
                         Orientation="Horizontal" Spacing="4" Margin="0,3">
                 <Ellipse Width="12" Height="12"
-                         Fill="{Binding Up, Converter={StaticResource BoolToColorConverter}}"/>
-                <TextBlock Text="THC up" FontSize="11" VerticalAlignment="Center"/>
+                         Fill="{Binding Up, Converter={StaticResource BoolToLedConverter}}"/>
+                <TextBlock Text="{DynamicResource THC_Up}" FontSize="11" VerticalAlignment="Center"/>
             </StackPanel>
             <StackPanel Grid.Row="2" Grid.Column="2"
                         Orientation="Horizontal" Spacing="4" Margin="0,3">
                 <Ellipse Width="12" Height="12"
-                         Fill="{Binding Down, Converter={StaticResource BoolToColorConverter}}"/>
-                <TextBlock Text="THC down" FontSize="11" VerticalAlignment="Center"/>
+                         Fill="{Binding Down, Converter={StaticResource BoolToLedConverter}}"/>
+                <TextBlock Text="{DynamicResource THC_Down}" FontSize="11" VerticalAlignment="Center"/>
             </StackPanel>
 
             <!-- Row 3: Torch on | Float switch | Velocity lock -->
             <StackPanel Grid.Row="3" Grid.Column="0"
                         Orientation="Horizontal" Spacing="4" Margin="0,3">
                 <Ellipse Width="12" Height="12"
-                         Fill="{Binding TorchOn, Converter={StaticResource BoolToColorConverter}}"/>
-                <TextBlock Text="Torch on" FontSize="11" VerticalAlignment="Center"/>
+                         Fill="{Binding TorchOn, Converter={StaticResource BoolToLedConverter}}"/>
+                <TextBlock Text="{DynamicResource THC_TorchOn}" FontSize="11" VerticalAlignment="Center"/>
             </StackPanel>
             <StackPanel Grid.Row="3" Grid.Column="1"
                         Orientation="Horizontal" Spacing="4" Margin="0,3">
                 <Ellipse Width="12" Height="12"
-                         Fill="{Binding FloatSwitch, Converter={StaticResource BoolToColorConverter}}"/>
-                <TextBlock Text="Float switch" FontSize="11" VerticalAlignment="Center"/>
+                         Fill="{Binding FloatSwitch, Converter={StaticResource BoolToLedConverter}}"/>
+                <TextBlock Text="{DynamicResource THC_FloatSwitch}" FontSize="11" VerticalAlignment="Center"/>
             </StackPanel>
             <StackPanel Grid.Row="3" Grid.Column="2"
                         Orientation="Horizontal" Spacing="4" Margin="0,3">
                 <Ellipse Width="12" Height="12"
-                         Fill="{Binding VelocityLock, Converter={StaticResource BoolToColorConverter}}"/>
-                <TextBlock Text="Velocity lock" FontSize="11" VerticalAlignment="Center"/>
+                         Fill="{Binding VelocityLock, Converter={StaticResource BoolToLedConverter}}"/>
+                <TextBlock Text="{DynamicResource THC_VelocityLock}" FontSize="11" VerticalAlignment="Center"/>
             </StackPanel>
 
             <!-- Row 4: Arc ok | Breakaway | Void lock -->
             <StackPanel Grid.Row="4" Grid.Column="0"
                         Orientation="Horizontal" Spacing="4" Margin="0,3">
                 <Ellipse Width="12" Height="12"
-                         Fill="{Binding ArcOk, Converter={StaticResource BoolToColorConverter}}"/>
-                <TextBlock Text="Arc ok" FontSize="11" VerticalAlignment="Center"/>
+                         Fill="{Binding ArcOk, Converter={StaticResource BoolToLedConverter}}"/>
+                <TextBlock Text="{DynamicResource THC_ArcOk}" FontSize="11" VerticalAlignment="Center"/>
             </StackPanel>
             <StackPanel Grid.Row="4" Grid.Column="1"
                         Orientation="Horizontal" Spacing="4" Margin="0,3">
                 <Ellipse Width="12" Height="12"
-                         Fill="{Binding Breakaway, Converter={StaticResource BoolToColorConverter}}"/>
-                <TextBlock Text="Breakaway" FontSize="11" VerticalAlignment="Center"/>
+                         Fill="{Binding Breakaway, Converter={StaticResource BoolToLedConverter}}"/>
+                <TextBlock Text="{DynamicResource THC_Breakaway}" FontSize="11" VerticalAlignment="Center"/>
             </StackPanel>
             <StackPanel Grid.Row="4" Grid.Column="2"
                         Orientation="Horizontal" Spacing="4" Margin="0,3">
                 <Ellipse Width="12" Height="12"
-                         Fill="{Binding VoidLock, Converter={StaticResource BoolToColorConverter}}"/>
-                <TextBlock Text="Void lock" FontSize="11" VerticalAlignment="Center"/>
+                         Fill="{Binding VoidLock, Converter={StaticResource BoolToLedConverter}}"/>
+                <TextBlock Text="{DynamicResource THC_VoidLock}" FontSize="11" VerticalAlignment="Center"/>
             </StackPanel>
         </Grid>
     </Border>

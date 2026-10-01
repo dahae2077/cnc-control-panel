@@ -1,19 +1,21 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="ioSender.Avalonia.App.Views.GotoView">
+             xmlns:vm="using:ioSender.UI.ViewModels"
+             x:Class="ioSender.Avalonia.App.Views.GotoView"
+             x:DataType="vm:GotoViewModel">
     <StackPanel Width="250">
-        <TextBlock Text="이동" FontWeight="Bold" FontSize="13" Margin="0,0,0,4"/>
+        <TextBlock Text="{DynamicResource Common_Move}" FontWeight="Bold" FontSize="13" Margin="0,0,0,4"/>
         <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="6">
             <StackPanel Spacing="4"
                         IsEnabled="{Binding IsJobRunning, Converter={StaticResource InvertBoolConverter}}">
 
                 <!-- G28 predefined position 1 -->
-                <Button Content="위치 1로 이동 (G28)"
+                <Button Content="{DynamicResource Goto_Position1}"
                         Command="{Binding GotoG28Command}"
                         IsEnabled="{Binding IsHomed}"/>
 
                 <!-- G30 predefined position 2 -->
-                <Button Content="위치 2로 이동 (G30)"
+                <Button Content="{DynamicResource Goto_Position2}"
                         Command="{Binding GotoG30Command}"
                         IsEnabled="{Binding IsHomed}"/>
 
@@ -22,7 +24,7 @@
                     <ComboBox Width="80"
                               ItemsSource="{Binding CoordinateSystems}"
                               SelectedValue="{Binding SelectedCoordinateSystem}"/>
-                    <Button Content="이동"
+                    <Button Content="{DynamicResource Common_Move}"
                             Command="{Binding GotoSelectedCommand}"
                             IsEnabled="{Binding IsHomed}"/>
                 </StackPanel>

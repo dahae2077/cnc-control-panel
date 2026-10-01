@@ -1,12 +1,14 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="ioSender.Avalonia.App.Views.PIDLogView">
+             xmlns:vm="using:ioSender.UI.ViewModels"
+             x:Class="ioSender.Avalonia.App.Views.PIDLogView"
+             x:DataType="vm:PIDLogViewModel">
 
     <StackPanel Spacing="8" Margin="6"
                 IsVisible="{Binding IsVisible}">
 
         <!-- Header -->
-        <TextBlock Text="PID 튜너 — 추후 구현"
+        <TextBlock Text="{DynamicResource Main_PidPlaceholder}"
                    FontWeight="Bold" FontSize="14"
                    HorizontalAlignment="Center"
                    Margin="0,0,0,8"/>
@@ -17,15 +19,15 @@
                 <!-- Data labels -->
                 <StackPanel Spacing="4">
                     <TextBlock>
-                        <Run Text="Target: "/>
+                        <Run Text="{DynamicResource Common_Target}"/>
                         <Run Text="{Binding Target}"/>
                     </TextBlock>
                     <TextBlock>
-                        <Run Text="Error: "/>
+                        <Run Text="{DynamicResource Common_Error}"/>
                         <Run Text="{Binding Error}"/>
                     </TextBlock>
                     <TextBlock>
-                        <Run Text="Actual: "/>
+                        <Run Text="{DynamicResource Common_Actual}"/>
                         <Run Text="{Binding Actual}"/>
                     </TextBlock>
                 </StackPanel>
@@ -33,7 +35,7 @@
                 <!-- Error scale slider -->
                 <StackPanel Spacing="2">
                     <TextBlock>
-                        <Run Text="오차 스케일: "/>
+                        <Run Text="{DynamicResource PID_ErrorScale}"/>
                         <Run Text="{Binding ErrorScale, StringFormat={}{0:F1}}"/>
                     </TextBlock>
                     <Slider Minimum="0" Maximum="5"
@@ -43,7 +45,7 @@
                 </StackPanel>
 
                 <!-- Get data -->
-                <Button Content="Get data"
+                <Button Content="{DynamicResource PID_GetData}"
                         Command="{Binding GetDataCommand}"
                         HorizontalAlignment="Center"/>
 

@@ -36,9 +36,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="ioSender.Avalonia.App.Views.OutlineView">
+             xmlns:vm="using:ioSender.UI.ViewModels"
+             x:Class="ioSender.Avalonia.App.Views.OutlineView"
+             x:DataType="vm:OutlineViewModel">
     <StackPanel Width="250" Height="125">
-        <TextBlock Text="외곽선" FontWeight="Bold" FontSize="13" Margin="0,0,0,4"/>
+        <TextBlock Text="{DynamicResource Outline_Move}" FontWeight="Bold" FontSize="13" Margin="0,0,0,4"/>
         <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="6">
             <Grid IsEnabled="{Binding !IsJobRunning}">
                 <Grid.RowDefinitions>
@@ -49,20 +51,20 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
                 <!-- Instructions -->
                 <TextBlock Grid.Row="0"
-                           Text="X, Y 프로그램 한계를 따라 이동합니다.&#x0a;공구 팁이 장애물에 닿지 않는지 확인하세요!"
+                           Text="{DynamicResource Outline_SafetyNote}"
                            TextWrapping="Wrap"
                            Margin="4,2"/>
 
                 <!-- Feed rate -->
                 <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="4,2">
-                    <TextBlock Text="Feed rate:" VerticalAlignment="Center"/>
+                    <TextBlock Text="{DynamicResource Common_FeedRate}" VerticalAlignment="Center"/>
                     <TextBox Text="{Binding FeedRate}" Width="60" Margin="4,0"/>
                     <TextBlock Text="mm/min" VerticalAlignment="Center"/>
                 </StackPanel>
 
                 <!-- Go button -->
                 <Button Grid.Row="2"
-                        Content="이동"
+                        Content="{DynamicResource Common_Move}"
                         Width="50"
                         HorizontalAlignment="Right"
                         Margin="0,2,6,2"

@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ioSender.UI.ViewModels"
              x:Class="ioSender.Avalonia.App.Views.MachinePositionView"
+             x:DataType="vm:MachinePositionViewModel"
              IsVisible="{Binding IsVisible}">
     <!-- Machine Position flyout panel -->
     <Border BorderBrush="DarkGray"
@@ -16,7 +18,7 @@
                   ColumnDefinitions="*,Auto"
                   Margin="0,0,0,4">
                 <TextBlock Grid.Column="0"
-                           Text="Machine Position"
+                           Text="{DynamicResource MachinePos_Title}"
                            FontWeight="Bold"
                            FontSize="13"
                            VerticalAlignment="Center"/>
@@ -31,7 +33,7 @@
                         BorderThickness="0"
                         Foreground="Gray"
                         Command="{Binding CloseCommand}"
-                        ToolTip.Tip="Close"/>
+                        ToolTip.Tip="{DynamicResource Common_CloseButton}"/>
             </Grid>
 
             <!-- Row 1: X, Y, Z coordinates -->

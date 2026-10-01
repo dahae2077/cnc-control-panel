@@ -1,7 +1,9 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ioSender.UI.ViewModels"
         xmlns:views="clr-namespace:ioSender.Avalonia.App.Views"
         x:Class="ioSender.Avalonia.App.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
         x:Name="RootWindow"
         Title="{Binding WindowTitle}" Height="760" Width="1280"
         MinHeight="650" MinWidth="1050"
@@ -11,33 +13,35 @@
         상단 영역 — 메뉴바 + 아이콘 툴바 + 메인 탭
         ═══════════════════════════════════════════════════════════════ -->
         <!-- 1. 메뉴바 -->
-        <Menu DockPanel.Dock="Top" IsEnabled="{Binding Job.IsNotRunning}">
-            <MenuItem Header="파일(_F)">
-                <MenuItem Header="불러오기(_L)" Command="{Binding Job.LoadFileCommand}"/>
-                <MenuItem Header="닫기(_C)" Command="{Binding Job.UnloadFileCommand}"/>
+        <!-- Only the File menu is disabled during a job; Help/Language/Exit must stay
+             reachable (docs/avalonia-app-review.md, finding B-4). -->
+        <Menu DockPanel.Dock="Top">
+            <MenuItem Header="{DynamicResource Menu_File}" IsEnabled="{Binding Job.IsNotRunning}">
+                <MenuItem Header="{DynamicResource Menu_Open}" Command="{Binding Job.LoadFileCommand}"/>
+                <MenuItem Header="{DynamicResource Menu_Close}" Command="{Binding Job.UnloadFileCommand}"/>
                 <Separator/>
-                <MenuItem Header="콘솔 열기(_O)" Command="{Binding OpenConsoleCommand}"/>
+                <MenuItem Header="{DynamicResource Menu_OpenConsole}" Command="{Binding OpenConsoleCommand}"/>
                 <Separator/>
-                <MenuItem Header="종료(_E)" Command="{Binding ToolWindows.ExitCommand}"/>
+                <MenuItem Header="{DynamicResource Menu_Exit}" Command="{Binding ToolWindows.ExitCommand}"/>
             </MenuItem>
-            <MenuItem Header="연결(_C)">
-                <MenuItem Header="연결(_C)" Command="{Binding Connection.ConnectCommand}"/>
-                <MenuItem Header="연결 해제(_D)" Command="{Binding Connection.DisconnectCommand}"/>
+            <MenuItem Header="{DynamicResource Menu_Connect}">
+                <MenuItem Header="{DynamicResource Menu_Connect}" Command="{Binding Connection.ConnectCommand}"/>
+                <MenuItem Header="{DynamicResource Menu_Disconnect}" Command="{Binding Connection.DisconnectCommand}"/>
                 <Separator/>
-                <MenuItem Header="연결 설정...(_S)" Command="{Binding ToolWindows.OpenConnectionSettingsCommand}"/>
+                <MenuItem Header="{DynamicResource Menu_ConnectionSettings}" Command="{Binding ToolWindows.OpenConnectionSettingsCommand}"/>
             </MenuItem>
-            <MenuItem Header="카메라(_M)">
-                <MenuItem Header="카메라 열기(_O)" IsEnabled="False"/>
-                <MenuItem Header="캡처(_C)" IsEnabled="False"/>
+            <MenuItem Header="{DynamicResource Menu_CameraMenu}">
+                <MenuItem Header="{DynamicResource Menu_OpenCamera}" IsEnabled="False"/>
+                <MenuItem Header="{DynamicResource Menu_Capture}" IsEnabled="False"/>
             </MenuItem>
-            <MenuItem Header="도움말(_H)">
-                <MenuItem Header="위키(_W)" Command="{Binding ToolWindows.OpenWikiCommand}"/>
-                <MenuItem Header="에러/알람 코드(_E)" Command="{Binding ToolWindows.OpenErrorsAndAlarmsCommand}"/>
+            <MenuItem Header="{DynamicResource Menu_Help}">
+                <MenuItem Header="{DynamicResource Menu_Wiki}" Command="{Binding ToolWindows.OpenWikiCommand}"/>
+                <MenuItem Header="{DynamicResource Menu_ErrorReference}" Command="{Binding ToolWindows.OpenErrorsAndAlarmsCommand}"/>
                 <Separator/>
-                <MenuItem Header="정보(_A)" Command="{Binding ToolWindows.OpenAboutCommand}"/>
+                <MenuItem Header="{DynamicResource Menu_About}" Command="{Binding ToolWindows.OpenAboutCommand}"/>
             </MenuItem>
-            <MenuItem Header="언어(_L)">
-                <MenuItem Header="언어 설정...(_S)" Command="{Binding ToolWindows.OpenLanguageCommand}"/>
+            <MenuItem Header="{DynamicResource Menu_Language}">
+                <MenuItem Header="{DynamicResource Menu_LanguageSettings}" Command="{Binding ToolWindows.OpenLanguageCommand}"/>
             </MenuItem>
         </Menu>
 
@@ -45,408 +49,64 @@
         <Border DockPanel.Dock="Top" Padding="4,3" Background="#252525"
                 BorderBrush="#484848" BorderThickness="0,0,0,1">
             <StackPanel Orientation="Horizontal" Spacing="4">
-                <Button Content="📂" Width="34" Height="30" ToolTip.Tip="파일 열기"
+                <Button Content="📂" Width="34" Height="30" ToolTip.Tip="{DynamicResource Main_OpenFile}"
                         Background="Transparent" BorderThickness="0" FontSize="16"
                         Command="{Binding Job.LoadFileCommand}"/>
-                <Button Content="🔄" Width="34" Height="30" ToolTip.Tip="새로고침"
+                <Button Content="🔄" Width="34" Height="30" ToolTip.Tip="{DynamicResource Common_Refresh}"
                         Background="Transparent" BorderThickness="0" FontSize="16"
                         Command="{Binding Status.RefreshStatusCommand}"/>
                 <Separator Width="8" Background="Transparent"/>
-                <Button Content="📷" Width="34" Height="30" ToolTip.Tip="카메라"
+                <Button Content="📷" Width="34" Height="30" ToolTip.Tip="{DynamicResource Menu_Camera}"
                         Background="Transparent" BorderThickness="0" FontSize="16"
                         IsEnabled="False"/>
-                <Button Content="⚙" Width="34" Height="30" ToolTip.Tip="설정"
-                        Background="Transparent" BorderThickness="0" FontSize="16"/>
+                <Button Content="⚙" Width="34" Height="30" ToolTip.Tip="{DynamicResource Main_Settings}"
+                        Background="Transparent" BorderThickness="0" FontSize="16"
+                        Command="{Binding OpenAppSettingsCommand}"/>
                 <Separator Width="8" Background="Transparent"/>
-                <Button Content="🔌" Width="34" Height="30" ToolTip.Tip="연결"
+                <Button Content="🔌" Width="34" Height="30" ToolTip.Tip="{DynamicResource Main_Connection}"
                         Background="Transparent" BorderThickness="0" FontSize="16"
                         Command="{Binding Connection.ConnectCommand}"/>
-                <Button Content="🔒" Width="34" Height="30" ToolTip.Tip="연결 해제"
+                <Button Content="🔒" Width="34" Height="30" ToolTip.Tip="{DynamicResource Main_Disconnect}"
                         Background="Transparent" BorderThickness="0" FontSize="16"
                         Command="{Binding Connection.DisconnectCommand}"/>
             </StackPanel>
         </Border>
 
         <!-- 3. 메인 기능 전환 탭 -->
-        <TabControl>
+        <TabControl SelectedIndex="{Binding MainTabIndex}">
             <!-- ═══════════════════════════════════════════════════════════
             Grbl 탭 — 메인 CNC 인터페이스
             ════════════════════════════════════════════════════════════ -->
             <TabItem Header="Grbl">
-                <DockPanel Margin="4">
-                    <!-- ── 좌측 영역: DRO + Signals ── -->
-                    <Border DockPanel.Dock="Left" Width="228" Padding="6"
-                            Margin="0,0,6,0"
-                            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
-                            Background="#2D2D2D">
-                        <ScrollViewer>
-                            <StackPanel Spacing="0" DataContext="{Binding Status}">
-                                <views:DROControl/>
-                                <Separator Margin="0,6" Background="#444"/>
-                                <views:SignalsControl/>
-                            </StackPanel>
-                        </ScrollViewer>
-                    </Border>
-
-                    <!-- ── 우측 영역: 제어 패널 + 세로 퀵 탭 ── -->
-                    <DockPanel DockPanel.Dock="Right" Width="420" Margin="6,0,0,0">
-                        <!-- 우측 가장자리 세로 퀵 탭 버튼 -->
-                        <Border DockPanel.Dock="Right" Width="40"
-                                Background="#2D2D2D"
-                                BorderBrush="#555" BorderThickness="1,1,1,1">
-                        <StackPanel Spacing="0">
-                            <ToggleButton Content="J" Height="36" Width="38"
-                                          FontWeight="Bold" FontSize="15"
-                                          ToolTip.Tip="조그 (Jog)"
-                                          IsChecked="{Binding IsQuickPanelJog}"
-                                          Command="{Binding SwitchQuickPanelCommand}"
-                                          CommandParameter="Jog"/>
-                            <ToggleButton Content="M" Height="36" Width="38"
-                                          FontWeight="Bold" FontSize="15"
-                                          ToolTip.Tip="매크로 (Macro)"
-                                          IsChecked="{Binding IsQuickPanelMacro}"
-                                          Command="{Binding SwitchQuickPanelCommand}"
-                                          CommandParameter="Macro"/>
-                            <ToggleButton Content="G" Height="36" Width="38"
-                                          FontWeight="Bold" FontSize="15"
-                                          ToolTip.Tip="이동 (Goto)"
-                                          IsChecked="{Binding IsQuickPanelGoto}"
-                                          Command="{Binding SwitchQuickPanelCommand}"
-                                          CommandParameter="Goto"/>
-                            <ToggleButton Content="O" Height="36" Width="38"
-                                          FontWeight="Bold" FontSize="15"
-                                          ToolTip.Tip="외곽선 (Outline)"
-                                          IsChecked="{Binding IsQuickPanelOutline}"
-                                          Command="{Binding SwitchQuickPanelCommand}"
-                                          CommandParameter="Outline"/>
-                            <ToggleButton Content="MP" Height="36" Width="38"
-                                          FontWeight="Bold" FontSize="11"
-                                          ToolTip.Tip="기계 위치 (Machine Pos)"
-                                          IsChecked="{Binding IsQuickPanelMachinePos}"
-                                          Command="{Binding SwitchQuickPanelCommand}"
-                                          CommandParameter="MachinePos"/>
-                        </StackPanel>
-                        </Border>
-
-                        <!-- 컨텐츠 영역: MDI (상단고정) + 패널 오버레이 -->
-                        <DockPanel>
-                            <!-- MDI 입력창 (항상 보임) -->
-                            <!-- MDI 입력 + Cycle Start / Feed Hold (실시간 명령 포함) -->
-                            <views:MDIView DockPanel.Dock="Top" Margin="0,0,0,4"
-                                           DataContext="{Binding MDI}"/>
-                            <Grid>
-                            <!-- ── 메인 패널 (기본) ── -->
-                            <ScrollViewer IsVisible="{Binding IsQuickPanelMain}">
-                                <StackPanel Spacing="0">
-                                    <Border Padding="6" Margin="0,0,0,4"
-                                            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
-                                            Background="#2D2D2D">
-                                        <views:WorkParametersView DataContext="{Binding WorkParameters}"/>
-                                    </Border>
-                                    <Border Padding="6" Margin="0,0,0,4"
-                                            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
-                                            Background="#2D2D2D"
-                                            DataContext="{Binding Status}">
-                                        <StackPanel Spacing="4">
-                                            <TextBlock Text="절삭유 (Coolant)" FontWeight="Bold" FontSize="15" Foreground="#E8E8E8"/>
-                                            <Grid ColumnDefinitions="*,*">
-                                                <Border Grid.Column="0" Padding="4" Margin="0,0,4,0"
-                                                        BorderBrush="#505050" BorderThickness="1" CornerRadius="2">
-                                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                                        <TextBlock Text="Flood" VerticalAlignment="Center" FontSize="15" Width="40"/>
-                                                        <ToggleButton IsChecked="{Binding IsFlood}"
-                                                                      Command="{Binding CoolantFloodToggleCommand}"
-                                                                      Width="44" Height="26" FontSize="11" FontWeight="SemiBold">
-                                                            <ToggleButton.Styles>
-                                                                <Style Selector="ToggleButton:checked">
-                                                                    <Setter Property="Background" Value="#4CAF50"/>
-                                                                    <Setter Property="Foreground" Value="White"/>
-                                                                    <Setter Property="Content" Value="ON"/>
-                                                                </Style>
-                                                                <Style Selector="ToggleButton:not(:checked)">
-                                                                    <Setter Property="Background" Value="#444"/>
-                                                                    <Setter Property="Foreground" Value="#666"/>
-                                                                    <Setter Property="Content" Value="OFF"/>
-                                                                </Style>
-                                                            </ToggleButton.Styles>
-                                                        </ToggleButton>
-                                                    </StackPanel>
-                                                </Border>
-                                                <Border Grid.Column="1" Padding="4" Margin="4,0,0,0"
-                                                        BorderBrush="#505050" BorderThickness="1" CornerRadius="2">
-                                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                                        <TextBlock Text="Mist" VerticalAlignment="Center" FontSize="15" Width="40"/>
-                                                        <ToggleButton IsChecked="{Binding IsMist}"
-                                                                      Command="{Binding CoolantMistToggleCommand}"
-                                                                      Width="44" Height="26" FontSize="11" FontWeight="SemiBold">
-                                                            <ToggleButton.Styles>
-                                                                <Style Selector="ToggleButton:checked">
-                                                                    <Setter Property="Background" Value="#2196F3"/>
-                                                                    <Setter Property="Foreground" Value="White"/>
-                                                                    <Setter Property="Content" Value="ON"/>
-                                                                </Style>
-                                                                <Style Selector="ToggleButton:not(:checked)">
-                                                                    <Setter Property="Background" Value="#444"/>
-                                                                    <Setter Property="Foreground" Value="#666"/>
-                                                                    <Setter Property="Content" Value="OFF"/>
-                                                                </Style>
-                                                            </ToggleButton.Styles>
-                                                        </ToggleButton>
-                                                    </StackPanel>
-                                                </Border>
-                                            </Grid>
-                                        </StackPanel>
-                                    </Border>
-                                    <Border Padding="6" Margin="0,0,0,4"
-                                            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
-                                            Background="#2D2D2D"
-                                            DataContext="{Binding Status}">
-                                        <StackPanel Spacing="6">
-                                            <TextBlock Text="주축 (Spindle)" FontWeight="Bold" FontSize="15" Foreground="#E8E8E8"/>
-                                            <Grid ColumnDefinitions="Auto,*">
-                                                <TextBlock Grid.Column="0" Text="RPM" Width="32" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                                                <Border Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
-                                                        CornerRadius="2" Padding="4,3" Margin="4,0">
-                                                    <TextBlock Text="{Binding SpindleRPM, StringFormat={}{0:F0}}" FontSize="14" TextAlignment="Center"/>
-                                                </Border>
-                                            </Grid>
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <TextBlock Text="방향:" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                                                <Button Content="Off" Width="48" Height="28" FontSize="14" FontWeight="SemiBold"
-                                                        Command="{Binding SpindleOffCommand}"
-                                                        Background="#444" Foreground="#BBBBBB" BorderBrush="#999" CornerRadius="2"/>
-                                                <Button Content="CW" Width="48" Height="28" FontSize="14" FontWeight="SemiBold"
-                                                        Command="{Binding SpindleCWCommand}"
-                                                        Background="#444" Foreground="#BBBBBB" BorderBrush="#999" CornerRadius="2"/>
-                                                <Button Content="CCW" Width="48" Height="28" FontSize="14" FontWeight="SemiBold"
-                                                        Command="{Binding SpindleCCWCommand}"
-                                                        Background="#444" Foreground="#BBBBBB" BorderBrush="#999" CornerRadius="2"/>
-                                            </StackPanel>
-                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,2,0,0">
-                                                <TextBlock Grid.Column="0" Text="S:" Width="22" VerticalAlignment="Center"/>
-                                                <Slider Grid.Column="1" Minimum="50" Maximum="200" Value="{Binding SpindleOverride}" Margin="4,0"/>
-                                                <TextBlock Grid.Column="2" Text="{Binding SpindleOverride, StringFormat={}{0}%}"
-                                                           Width="40" TextAlignment="Right" VerticalAlignment="Center"
-                                                           FontWeight="SemiBold" FontSize="15"/>
-                                                <Button Grid.Column="3" Content="↺" Width="26" Height="24" Margin="6,0,0,0" FontSize="14"
-                                                        Background="#404040" BorderBrush="#505050"
-                                                        Command="{Binding SpindleOverrideResetCommand}"
-                                                        ToolTip.Tip="스핀들 Override 100% 리셋"/>
-                                            </Grid>
-                                        </StackPanel>
-                                    </Border>
-                                    <Border Padding="6" Margin="0,0,0,4"
-                                            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
-                                            Background="#2D2D2D"
-                                            DataContext="{Binding Status}">
-                                        <StackPanel Spacing="6">
-                                            <TextBlock Text="이송 속도 (Feed)" FontWeight="Bold" FontSize="15" Foreground="#E8E8E8"/>
-                                            <Border BorderBrush="#505050" BorderThickness="1" CornerRadius="2" Padding="4,3">
-                                                <TextBlock Text="{Binding FeedRate, StringFormat={}{0:F0} mm/min}" FontSize="15" TextAlignment="Center"/>
-                                            </Border>
-                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                                                <TextBlock Grid.Column="0" Text="F:" Width="22" VerticalAlignment="Center"/>
-                                                <Slider Grid.Column="1" Minimum="10" Maximum="200" Value="{Binding FeedOverride}" Margin="4,0"/>
-                                                <TextBlock Grid.Column="2" Text="{Binding FeedOverride, StringFormat={}{0}%}"
-                                                           Width="40" TextAlignment="Right" VerticalAlignment="Center"
-                                                           FontWeight="SemiBold" FontSize="15"/>
-                                                <Button Grid.Column="3" Content="↺" Width="26" Height="24" Margin="6,0,0,0" FontSize="14"
-                                                        Background="#404040" BorderBrush="#505050"
-                                                        Command="{Binding FeedOverrideResetCommand}"
-                                                        ToolTip.Tip="이송 Override 100% 리셋"/>
-                                            </Grid>
-                                            <TextBlock Text="급이송 (Rapids)" FontWeight="SemiBold" FontSize="14" Foreground="#CCCCCC" Margin="0,2,0,0"/>
-                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                                                <TextBlock Grid.Column="0" Text="R:" Width="22" VerticalAlignment="Center"/>
-                                                <Slider Grid.Column="1" Minimum="25" Maximum="100" Value="{Binding RapidOverride}" Margin="4,0"/>
-                                                <TextBlock Grid.Column="2" Text="{Binding RapidOverride, StringFormat={}{0}%}"
-                                                           Width="40" TextAlignment="Right" VerticalAlignment="Center"
-                                                           FontWeight="SemiBold" FontSize="15"/>
-                                                <Button Grid.Column="3" Content="↺" Width="26" Height="24" Margin="6,0,0,0" FontSize="14"
-                                                        Background="#404040" BorderBrush="#505050"
-                                                        Command="{Binding RapidOverrideResetCommand}"
-                                                        ToolTip.Tip="급이송 Override 100% 리셋"/>
-                                            </Grid>
-                                        </StackPanel>
-                                    </Border>
-                                    <views:THCMonitorView DataContext="{Binding THCMonitor}" Margin="0,4,0,0"/>
-                                </StackPanel>
-                            </ScrollViewer>
-
-                            <!-- ── Jog 패널 ── -->
-                            <ScrollViewer IsVisible="{Binding IsQuickPanelJog}">
-                                <StackPanel Margin="4">
-                                    <views:JogView DataContext="{Binding Jog}"/>
-                                </StackPanel>
-                            </ScrollViewer>
-
-                            <!-- ── Macro 패널 ── -->
-                            <ScrollViewer IsVisible="{Binding IsQuickPanelMacro}">
-                                <StackPanel Margin="4">
-                                    <views:MacroExecuteView DataContext="{Binding MacroExecute}"/>
-                                </StackPanel>
-                            </ScrollViewer>
-
-                            <!-- ── Goto 패널 ── -->
-                            <ScrollViewer IsVisible="{Binding IsQuickPanelGoto}">
-                                <StackPanel Margin="4">
-                                    <views:GotoView DataContext="{Binding Goto}"/>
-                                </StackPanel>
-                            </ScrollViewer>
-
-                            <!-- ── Outline 패널 ── -->
-                            <ScrollViewer IsVisible="{Binding IsQuickPanelOutline}">
-                                <StackPanel Margin="4">
-                                    <views:OutlineView DataContext="{Binding Outline}"/>
-                                </StackPanel>
-                            </ScrollViewer>
-
-                            <!-- ── Machine Position 패널 ── -->
-                            <ScrollViewer IsVisible="{Binding IsQuickPanelMachinePos}">
-                                <StackPanel Margin="4">
-                                    <views:MachinePositionView DataContext="{Binding MachinePosition}"/>
-                                </StackPanel>
-                            </ScrollViewer>
-                        </Grid>
-                        </DockPanel>
-                    </DockPanel>
-
-                    <!-- ── 하단 제어 바 ── -->
-                    <DockPanel DockPanel.Dock="Bottom">
-                        <Border Padding="6,5" BorderBrush="#555"
-                                BorderThickness="0,1,0,0" Background="#252525">
-                            <Grid ColumnDefinitions="Auto,*,Auto">
-                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4">
-                                    <Button Content="원점 (Home)" Width="90" Height="34"
-                                            FontWeight="Bold" FontSize="15"
-                                            Background="#444" Foreground="#E8E8E8"
-                                            BorderBrush="#999" CornerRadius="3"
-                                            Command="{Binding Status.HomeCommand}"
-                                            ToolTip.Tip="$H — 원점 복귀"/>
-                                    <Button Content="잠금 해제" Width="80" Height="34"
-                                            FontWeight="Bold" FontSize="15"
-                                            Background="#444" Foreground="#E8E8E8"
-                                            BorderBrush="#999" CornerRadius="3"
-                                            Command="{Binding Status.UnlockCommand}"
-                                            ToolTip.Tip="$X — 알람 잠금 해제"/>
-                                    <Button Content="리셋" Width="72" Height="34"
-                                            FontWeight="Bold" FontSize="15"
-                                            Background="#FF0000" Foreground="White"
-                                            BorderBrush="#D00000" CornerRadius="3"
-                                            Command="{Binding Status.SoftResetCommand}"
-                                            ToolTip.Tip="Ctrl-X — 소프트 리셋"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal"
-                                            HorizontalAlignment="Center" Spacing="4"
-                                            DataContext="{Binding Job}">
-                                    <Button Content="▶ 사이클 시작" Width="120" Height="34"
-                                            FontWeight="Bold" FontSize="15"
-                                            Background="#4CAF50" Foreground="White"
-                                            BorderBrush="#388E3C" CornerRadius="3"
-                                            Command="{Binding StartJobCommand}"
-                                            IsEnabled="{Binding CanStart}"
-                                            ToolTip.Tip="G-code 실행 시작"/>
-                                    <Button Content="⏸ 피드 홀드" Width="110" Height="34"
-                                            FontWeight="Bold" FontSize="15"
-                                            Background="#FF9800" Foreground="White"
-                                            BorderBrush="#F57C00" CornerRadius="3"
-                                            Command="{Binding PauseJobCommand}"
-                                            IsEnabled="{Binding CanPause}"
-                                            ToolTip.Tip="일시 정지"/>
-                                    <Button Content="⏹ 정지" Width="90" Height="34"
-                                            FontWeight="Bold" FontSize="15"
-                                            Background="#F44336" Foreground="White"
-                                            BorderBrush="#D32F2F" CornerRadius="3"
-                                            Command="{Binding StopJobCommand}"
-                                            IsEnabled="{Binding CanStop}"
-                                            ToolTip.Tip="실행 정지"/>
-                                    <Button Content="⏮ 되감기" Width="100" Height="34"
-                                            FontWeight="Bold" FontSize="15"
-                                            Background="#607D8B" Foreground="White"
-                                            BorderBrush="#455A64" CornerRadius="3"
-                                            Command="{Binding ResetCommand}"
-                                            ToolTip.Tip="파일을 유지한 채 첫 라인으로 되감기"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal"
-                                            VerticalAlignment="Center"
-                                            DataContext="{Binding Job}">
-                                    <ProgressBar Width="100" Height="14"
-                                                 Value="{Binding ProgressPercent}"
-                                                 Minimum="0" Maximum="100"
-                                                 VerticalAlignment="Center"/>
-                                    <TextBlock Text="{Binding ProgressPercent, StringFormat={}{0:F0}%}"
-                                               Margin="6,0,0,0" MinWidth="36"
-                                               VerticalAlignment="Center" FontSize="14"
-                                               Foreground="#BBBBBB"/>
-                                    <TextBlock Text="{Binding CurrentLine, StringFormat='  \{0\}'}"
-                                               VerticalAlignment="Center" FontSize="14"
-                                               Foreground="#888"/>
-                                    <TextBlock Text="{Binding TotalLines, StringFormat='/\{0\}'}"
-                                               Margin="0,0,8,0"
-                                               VerticalAlignment="Center" FontSize="14"
-                                               Foreground="#888"/>
-                                    <TextBlock Text="{Binding FileName}"
-                                               VerticalAlignment="Center" FontSize="14"
-                                               MaxWidth="180" TextTrimming="CharacterEllipsis"
-                                               ToolTip.Tip="현재 파일"
-                                               Foreground="#BBB"/>
-                                    <TextBlock Text="{Binding ToolIndex, StringFormat='  T\{0\}'}"
-                                               VerticalAlignment="Center" FontSize="14"
-                                               Foreground="#888"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                    </DockPanel>
-
-                    <!-- ── 중앙: GCode 서브탭 ── -->
-                    <!-- NOTE: no DataContext override here — the sub-tabs resolve
-                         GCodeList / Console against MainViewModel. -->
-                    <DockPanel>
-                        <TabControl TabStripPlacement="Bottom" Margin="0,4,0,0" SelectedIndex="{Binding GcodeAreaTabIndex}">
-                            <TabItem Header="프로그램">
-                                <views:GCodeListView DataContext="{Binding GCodeList}" Margin="4"/>
-                            </TabItem>
-                            <TabItem Header="3D 뷰">
-                                <Border Padding="20">
-                                    <TextBlock Text="3D GCode Viewer — 추후 이식"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                                               Foreground="Gray" FontSize="16"/>
-                                </Border>
-                            </TabItem>
-                            <TabItem Header="콘솔">
-                                <views:ConsoleView DataContext="{Binding Console}" Margin="4"/>
-                            </TabItem>
-                        </TabControl>
-                    </DockPanel>
-                </DockPanel>
+                <views:GrblTabView/>
             </TabItem>
 
             <!-- ═══════════════════════════════════════════════════════════
             나머지 탭들
             ════════════════════════════════════════════════════════════ -->
-            <TabItem Header="프로빙">
+            <TabItem Header="{DynamicResource Menu_Probing}">
                 <views:ProbingView/>
             </TabItem>
-            <TabItem Header="SD 카드">
+            <TabItem Header="{DynamicResource Main_SDCard}">
                 <views:SDCardView/>
             </TabItem>
-            <TabItem Header="선반 마법사">
+            <TabItem Header="{DynamicResource Menu_LatheWizards}">
                 <Border Padding="20">
-                    <TextBlock Text="선반 마법사 (Lathe Wizards) — 추후 이식"
+                    <TextBlock Text="{DynamicResource Main_LathePlaceholder}"
                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                Foreground="Gray" FontSize="16"/>
                 </Border>
             </TabItem>
-            <TabItem Header="오프셋">
+            <TabItem Header="{DynamicResource Menu_Offsets}">
                 <views:OffsetView DataContext="{Binding Offsets}"/>
             </TabItem>
-            <TabItem Header="공구">
+            <TabItem Header="{DynamicResource Menu_Tools}">
                 <views:ToolView DataContext="{Binding Tools}"/>
             </TabItem>
-            <TabItem Header="설정: Grbl">
+            <TabItem Header="{DynamicResource Main_TabGrblSettings}">
                 <views:SettingsView DataContext="{Binding Settings}"/>
             </TabItem>
-            <TabItem Header="설정: 앱">
+            <TabItem Header="{DynamicResource Main_TabAppSettings}">
                 <views:AppConfigView DataContext="{Binding AppConfig}"/>
             </TabItem>
         </TabControl>
@@ -454,43 +114,6 @@
         <!-- ══════════════════════════════════════════════════════════════
         최하단 상태 표시줄
         ═══════════════════════════════════════════════════════════════ -->
-        <Border DockPanel.Dock="Bottom" Padding="6,3"
-                BorderBrush="#484848" BorderThickness="0,1,0,0"
-                Background="#252525">
-            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
-                <TextBlock Grid.Column="0" Text="상태:" FontWeight="Bold"
-                           Foreground="#999" Margin="0,0,4,0" FontSize="14"/>
-                <TextBlock Grid.Column="1" Text="{Binding Status.GrblState}"
-                           Foreground="#999" MinWidth="70" FontSize="14"/>
-                <TextBlock Grid.Column="2" Text="{Binding Status.Message}"
-                           TextTrimming="CharacterEllipsis" Margin="8,0"
-                           Foreground="#888" FontSize="14"/>
-                <Separator Grid.Column="3" Margin="4,0"/>
-                <TextBlock Grid.Column="4"
-                           Text="{Binding Job.ElapsedTime, StringFormat='실행 시간: {0:hh\\:mm\\:ss}'}"
-                           Margin="4,0" Foreground="#888" FontSize="14"/>
-                <Separator Grid.Column="5" Margin="4,0"/>
-                <TextBlock Grid.Column="6" Text="{Binding Status.JogStepText}"
-                           Margin="4,0" Foreground="#888" FontSize="14"/>
-                <Separator Grid.Column="7" Margin="4,0"/>
-                <StackPanel Grid.Column="8" Orientation="Horizontal" Margin="4,0">
-                    <TextBlock Text="Rx:" FontWeight="Bold" Foreground="#888"
-                               Margin="0,0,2,0" FontSize="14"/>
-                    <TextBlock Text="{Binding Status.RxBufferAvailable}" Foreground="#888"
-                               Margin="0,0,8,0" FontSize="14"/>
-                    <TextBlock Text="Plan:" FontWeight="Bold" Foreground="#888"
-                               Margin="0,0,2,0" FontSize="14"/>
-                    <TextBlock Text="{Binding Status.PlanBufferAvailable}" Foreground="#888"
-                               FontSize="14"/>
-                </StackPanel>
-                <Separator Grid.Column="9" Margin="4,0"/>
-                <StackPanel Grid.Column="10" Orientation="Horizontal" Margin="4,0">
-                    <TextBlock Text="WCS:" FontWeight="Bold" Foreground="#888"
-                               Margin="0,0,2,0" FontSize="14"/>
-                    <TextBlock Text="{Binding Status.WorkCoordinateSystem}" Foreground="#888"
-                               FontSize="14"/>
-                </StackPanel>
-            </Grid>
-        </Border>
+        <views:StatusBarView DockPanel.Dock="Bottom"/>
     </DockPanel>
 </Window>

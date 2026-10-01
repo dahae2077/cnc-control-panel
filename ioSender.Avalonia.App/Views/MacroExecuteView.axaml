@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ioSender.UI.ViewModels"
              x:Class="ioSender.Avalonia.App.Views.MacroExecuteView"
+             x:DataType="vm:MacroExecuteViewModel"
              x:Name="Root">
     <Border BorderBrush="DarkGray" BorderThickness="1" CornerRadius="3"
             Background="#FFE5E5EA" Width="315" Height="220">
@@ -19,7 +21,7 @@
                         <Button Width="140" Height="25" Focusable="False"
                                 Margin="5,3,0,0" VerticalAlignment="Top"
                                 Content="{Binding Name}" Tag="{Binding Id}"
-                                Command="{Binding DataContext.ExecuteMacroCommand, ElementName=Root}"
+                                Command="{Binding $parent[UserControl].((vm:MacroExecuteViewModel)DataContext).ExecuteMacroCommand}"
                                 CommandParameter="{Binding}"/>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -27,16 +29,18 @@
 
             <!-- Empty-collection message -->
             <TextBlock
-                Text="정의된 매크로가 없습니다. 편집 버튼으로 추가하세요."
+                Text="{DynamicResource Macro_EmptyList}"
                 TextWrapping="Wrap"
                 IsVisible="{Binding IsMessageVisible}"
                 HorizontalAlignment="Center"
                 Margin="0,80,0,0" Width="290" VerticalAlignment="Top"/>
 
             <!-- Edit button (bottom-right) -->
-            <Button Content="Edit" Padding="5,0" MinWidth="60"
+            <Button Content="{DynamicResource Macro_EditButton}" Padding="5,0" MinWidth="60"
                     Height="25" HorizontalAlignment="Right"
                     Margin="0,0,8,8" VerticalAlignment="Bottom"
+                    IsEnabled="{Binding CanEditMacros}"
+                    ToolTip.Tip="{DynamicResource Macro_EditUnavailableTip}"
                     Command="{Binding EditMacrosCommand}"/>
 
             <!-- Close button (top-right) -->

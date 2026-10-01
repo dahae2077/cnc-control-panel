@@ -1,15 +1,17 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="ioSender.Avalonia.App.Views.SettingsView">
+             xmlns:vm="using:ioSender.UI.ViewModels"
+             x:Class="ioSender.Avalonia.App.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
     <DockPanel Margin="8">
         <!-- Top bar: status + Export/Import (small, right) -->
         <Grid DockPanel.Dock="Top" Margin="0,0,0,4" ColumnDefinitions="*,Auto,Auto">
             <TextBlock Grid.Column="0" Text="{Binding StatusMessage}"
                        VerticalAlignment="Center" FontSize="11" Foreground="Gray"/>
-            <Button Grid.Column="1" Content="내보내기" Width="70" Height="24"
+            <Button Grid.Column="1" Content="{DynamicResource Settings_Export}" Width="70" Height="24"
                     FontSize="10" Margin="0,0,4,0"
                     Command="{Binding ExportSettingsCommand}"/>
-            <Button Grid.Column="2" Content="가져오기" Width="70" Height="24"
+            <Button Grid.Column="2" Content="{DynamicResource Settings_Import}" Width="70" Height="24"
                     FontSize="10"
                     Command="{Binding ImportSettingsCommand}"/>
         </Grid>
@@ -17,10 +19,10 @@
         <!-- Bottom bar: Save / Restore -->
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal"
                     Margin="0,4,0,0" Spacing="4">
-            <Button Content="저장" Width="60"
+            <Button Content="{DynamicResource Common_Save}" Width="60"
                     Command="{Binding SaveAllCommand}"
                     IsEnabled="{Binding HasUnsavedChanges}"/>
-            <Button Content="원상복구" Width="80"
+            <Button Content="{DynamicResource Settings_RestoreDefaults}" Width="80"
                     Command="{Binding RestoreCommand}"/>
         </StackPanel>
 

@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="ioSender.Avalonia.App.Views.WorkParametersView">
+             xmlns:vm="using:ioSender.UI.ViewModels"
+             x:Class="ioSender.Avalonia.App.Views.WorkParametersView"
+             x:DataType="vm:WorkParametersViewModel">
     <!--
     WorkParametersView.axaml - part of ioSender Avalonia app
 
@@ -11,7 +13,7 @@
     BSD 3-clause license (see accompanying LICENSE file).
     -->
     <StackPanel Width="250" IsEnabled="{Binding !IsJobRunning}">
-        <TextBlock Text="작업 매개변수" FontWeight="Bold" FontSize="13" Margin="0,0,0,4"/>
+        <TextBlock Text="{DynamicResource Work_Parameters}" FontWeight="Bold" FontSize="13" Margin="0,0,0,4"/>
         <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="6">
             <Grid ColumnDefinitions="Auto,*"
                   RowDefinitions="Auto,Auto,Auto"
@@ -21,7 +23,7 @@
                       ColumnDefinitions="Auto,*,Auto,*"
                       Margin="0,0,0,4">
                     <TextBlock Grid.Column="0"
-                               Text="오프셋:"
+                               Text="{DynamicResource Work_Offsets}"
                                VerticalAlignment="Center"
                                Margin="0,0,4,0"/>
                     <ComboBox Grid.Column="1"
@@ -36,7 +38,7 @@
                     </ComboBox>
 
                     <TextBlock Grid.Column="2"
-                               Text="공구:"
+                               Text="{DynamicResource Work_Tool}"
                                VerticalAlignment="Center"
                                Margin="8,0,4,0"/>
                     <ComboBox Grid.Column="3"
@@ -61,7 +63,7 @@
                                 CornerRadius="6"
                                 Background="{Binding IsToolOffsetActive,
                                     Converter={StaticResource BoolToLedConverter}}"/>
-                        <TextBlock Text="TLO"
+                        <TextBlock Text="{DynamicResource Signals_Tlo}"
                                    VerticalAlignment="Center"
                                    FontSize="11"/>
                     </StackPanel>
@@ -70,7 +72,7 @@
                                 CornerRadius="6"
                                 Background="{Binding IsTloReferenceSet,
                                     Converter={StaticResource BoolToLedConverter}}"/>
-                        <TextBlock Text="TLO ref'd"
+                        <TextBlock Text="{DynamicResource Signals_TloRef}"
                                    VerticalAlignment="Center"
                                    FontSize="11"/>
                     </StackPanel>
@@ -81,7 +83,7 @@
                       ColumnDefinitions="Auto,*"
                       IsVisible="{Binding MultiProbe}">
                     <TextBlock Grid.Column="0"
-                               Text="프로브:"
+                               Text="{DynamicResource Work_Probe}"
                                VerticalAlignment="Center"
                                Margin="0,0,4,0"/>
                     <ComboBox Grid.Column="1"

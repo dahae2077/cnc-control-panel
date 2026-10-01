@@ -1,21 +1,23 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ioSender.UI.ViewModels"
         x:Class="ioSender.Avalonia.App.Views.ErrorsAndAlarmsView"
+             x:DataType="vm:ErrorsAndAlarmsViewModel"
         Width="500" Height="400"
-        Title="에러/알람 코드">
+        Title="{DynamicResource Errors_Reference}">
     <DockPanel Margin="12">
-        <Button Content="닫기"
+        <Button Content="{DynamicResource Common_Close}"
                 Command="{Binding CloseCommand}"
                 DockPanel.Dock="Bottom"
                 HorizontalAlignment="Right"
                 Width="80"
                 Margin="0,8,0,0"/>
         <TabControl>
-            <TabItem Header="알람">
+            <TabItem Header="{DynamicResource Errors_Alarms}">
                 <ListBox ItemsSource="{Binding Alarms}"
                          Margin="4"/>
             </TabItem>
-            <TabItem Header="오류">
+            <TabItem Header="{DynamicResource Errors_Errors}">
                 <ListBox ItemsSource="{Binding Errors}"
                          Margin="4"/>
             </TabItem>

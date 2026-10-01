@@ -1,7 +1,9 @@
 /*
  * ConsoleView.axaml.cs - part of ioSender App (Avalonia)
  *
- * Console output with filtering, MDI input, and auto-scroll.
+ * Console output with auto-scroll. The auto-scroll hook is the only view concern here;
+ * it is attached and detached with the view so a singleton ViewModel cannot keep views
+ * alive (or scroll several of them) after they leave the tree.
  *
  * v0.01 / 2025-06-20 / Io Engineering (Terje Io)
  */
@@ -37,6 +39,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 using System.Collections.Specialized;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using ioSender.UI.ViewModels;
@@ -48,6 +51,8 @@ namespace ioSender.Avalonia.App.Views;
 /// </summary>
 public partial class ConsoleView : UserControl
 {
+    private ConsoleViewModel? _viewModel;
+
     public ConsoleView()
     {
         InitializeComponent();
@@ -55,23 +60,44 @@ public partial class ConsoleView : UserControl
         DataContextChanged += OnDataContextChanged;
     }
 
-    private void OnDataContextChanged(object? sender, EventArgs e)
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (DataContext is ConsoleViewModel vm)
-        {
-            vm.OutputLog.CollectionChanged += OnOutputLogChanged;
-        }
+        base.OnAttachedToVisualTree(e);
+        Subscribe(DataContext as ConsoleViewModel);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        Subscribe(null);
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnDataContextChanged(object? sender, EventArgs e) =>
+        Subscribe(DataContext as ConsoleViewModel);
+
+    /// <summary>Attaches/detaches the auto-scroll hook exactly once per ViewModel.</summary>
+    private void Subscribe(ConsoleViewModel? viewModel)
+    {
+        if (ReferenceEquals(_viewModel, viewModel))
+            return;
+
+        if (_viewModel is not null)
+            _viewModel.OutputLog.CollectionChanged -= OnOutputLogChanged;
+
+        _viewModel = viewModel;
+
+        if (_viewModel is not null)
+            _viewModel.OutputLog.CollectionChanged += OnOutputLogChanged;
     }
 
     private void OnOutputLogChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         // Auto-scroll to the last item when new entries are added
-        if (e.Action == NotifyCollectionChangedAction.Add && OutputListBox.ItemCount > 0)
-        {
-            Dispatcher.UIThread.Post(() =>
-            {
-                OutputListBox.ScrollIntoView(OutputListBox.ItemCount - 1);
-            }, DispatcherPriority.Background);
-        }
+        if (e.Action != NotifyCollectionChangedAction.Add || OutputListBox.ItemCount == 0)
+            return;
+
+        Dispatcher.UIThread.Post(
+            () => OutputListBox.ScrollIntoView(OutputListBox.ItemCount - 1),
+            DispatcherPriority.Background);
     }
 }

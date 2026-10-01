@@ -1,12 +1,14 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="ioSender.Avalonia.App.Views.ToolView">
+             xmlns:vm="using:ioSender.UI.ViewModels"
+             x:Class="ioSender.Avalonia.App.Views.ToolView"
+             x:DataType="vm:ToolViewModel">
     <!-- Tool table management -->
     <DockPanel Margin="8">
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="0,0,0,8">
-            <Button Content="공구 추가" Width="80" Command="{Binding AddToolCommand}"/>
-            <Button Content="삭제" Width="60" Command="{Binding RemoveToolCommand}"/>
-            <Button Content="저장" Width="60" Command="{Binding SaveToolsCommand}"/>
+            <Button Content="{DynamicResource Tool_Add}" Width="80" Command="{Binding AddToolCommand}"/>
+            <Button Content="{DynamicResource Common_Delete}" Width="60" Command="{Binding RemoveToolCommand}"/>
+            <Button Content="{DynamicResource Common_Save}" Width="60" Command="{Binding SaveToolsCommand}"/>
         </StackPanel>
 
         <ScrollViewer>

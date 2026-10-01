@@ -1,17 +1,19 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="ioSender.Avalonia.App.Views.ConsoleView">
+             xmlns:vm="using:ioSender.UI.ViewModels"
+             x:Class="ioSender.Avalonia.App.Views.ConsoleView"
+             x:DataType="vm:ConsoleViewModel">
     <DockPanel>
         <!-- Top toolbar: filter checkboxes + Clear -->
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,4">
-            <CheckBox Content="상세" IsChecked="{Binding IsVerbose}"/>
-            <CheckBox Content="실시간 응답 필터"
+            <CheckBox Content="{DynamicResource Console_Verbose}" IsChecked="{Binding IsVerbose}"/>
+            <CheckBox Content="{DynamicResource Console_FilterRealtime}"
                       IsChecked="{Binding FilterRealTime}"
                       IsEnabled="{Binding IsVerbose}"/>
-            <CheckBox Content="모든 실시간 응답 표시"
+            <CheckBox Content="{DynamicResource Console_ShowAllRealtime}"
                       IsChecked="{Binding ShowAllRealTime}"
                       IsEnabled="{Binding IsVerbose}"/>
-            <Button Content="지우기" Command="{Binding ClearCommand}"
+            <Button Content="{DynamicResource Console_Clear}" Command="{Binding ClearCommand}"
                     HorizontalAlignment="Right"/>
         </StackPanel>
 

@@ -2,6 +2,8 @@
  * GCodeListView.axaml.cs - part of ioSender App (Avalonia)
  *
  * Code-behind for the GCode list DataGrid view with file drag-and-drop.
+ * Only view concerns live here: the drag overlay and handing the dropped file
+ * to the ViewModel.
  *
  * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
  */
@@ -36,10 +38,9 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Media;
-using Avalonia.Threading;
 using ioSender.UI.ViewModels;
 
 namespace ioSender.Avalonia.App.Views;
@@ -49,9 +50,6 @@ namespace ioSender.Avalonia.App.Views;
 /// </summary>
 public partial class GCodeListView : UserControl
 {
-    private Border? _dropOverlay;
-    private bool _isDragOver;
-
     public GCodeListView()
     {
         InitializeComponent();
@@ -60,114 +58,73 @@ public partial class GCodeListView : UserControl
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
         AddHandler(DragDrop.DropEvent, OnDrop);
+
+        BlocksGrid.SelectionChanged += OnSelectionChanged;
+    }
+
+    // ── Selection (view → ViewModel) ────────────────────
+
+    /// <summary>
+    /// Mirrors the grid's multi-selection into the ViewModel. <c>DataGrid.SelectedItems</c>
+    /// is read-only (no public setter), so it cannot be bound; the list commands
+    /// (send / copy / toggle breakpoint) would otherwise only ever see one line.
+    /// </summary>
+    private void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is GCodeListViewModel viewModel)
+            viewModel.SelectedBlocks = BlocksGrid.SelectedItems?.OfType<GCodeBlock>().ToList();
     }
 
     // ── Drag & Drop ─────────────────────────────────────
 
     private void OnDragEnter(object? sender, DragEventArgs e)
     {
-        if (HasFileDrop(e))
-        {
-            e.DragEffects = DragDropEffects.Copy;
-            _isDragOver = true;
-            ShowDropOverlay();
-        }
-        else
-        {
-            e.DragEffects = DragDropEffects.None;
-        }
+        bool accepts = HasFileDrop(e);
+        e.DragEffects = accepts ? DragDropEffects.Copy : DragDropEffects.None;
+        DropOverlay.IsVisible = accepts;
     }
 
-    private void OnDragOver(object? sender, DragEventArgs e)
-    {
-        if (HasFileDrop(e))
-        {
-            e.DragEffects = DragDropEffects.Copy;
-        }
-        else
-        {
-            e.DragEffects = DragDropEffects.None;
-        }
-    }
+    private void OnDragOver(object? sender, DragEventArgs e) =>
+        e.DragEffects = HasFileDrop(e) ? DragDropEffects.Copy : DragDropEffects.None;
 
-    private void OnDragLeave(object? sender, DragEventArgs e)
-    {
-        _isDragOver = false;
-        HideDropOverlay();
-    }
+    private void OnDragLeave(object? sender, DragEventArgs e) =>
+        DropOverlay.IsVisible = false;
 
     private async void OnDrop(object? sender, DragEventArgs e)
     {
-        _isDragOver = false;
-        HideDropOverlay();
+        DropOverlay.IsVisible = false;
 
-        if (DataContext is not GCodeListViewModel vm)
-            return;
+        try
+        {
+            if (DataContext is not GCodeListViewModel viewModel)
+                return;
 
-        var files = e.Data.GetFiles();
-        if (files is null)
-            return;
+            string? path = GetDroppedPath(e);
+            if (path is null)
+                return;
 
-        // Only accept the first file
-        var file = files.FirstOrDefault();
-        if (file is null)
-            return;
-
-        string? path = file.Path.LocalPath ?? file.Path.AbsolutePath;
-        if (string.IsNullOrWhiteSpace(path))
-            return;
-
-        await vm.HandleFileDrop(path);
+            await viewModel.HandleFileDrop(path);
+        }
+        catch (Exception ex)
+        {
+            // An async void handler must not let exceptions escape; HandleFileDrop already
+            // reports user-visible problems, so a trace entry is enough here.
+            Trace.TraceError($"GCodeListView: drop failed: {ex}");
+        }
     }
 
     // ── Helpers ─────────────────────────────────────────
 
-    private static bool HasFileDrop(DragEventArgs e)
+    private static bool HasFileDrop(DragEventArgs e) => e.Data.Contains(DataFormats.Files);
+
+    /// <summary>Path of the first dropped file, or null when the drop carries none.</summary>
+    private static string? GetDroppedPath(DragEventArgs e)
     {
-        return e.Data.Contains(DataFormats.Files);
-    }
+        var file = e.Data.GetFiles()?.FirstOrDefault();
+        if (file is null)
+            return null;
 
-    private void ShowDropOverlay()
-    {
-        if (_dropOverlay != null)
-            return;
-
-        _dropOverlay = new Border
-        {
-            Background = new SolidColorBrush(Color.FromArgb(40, 0, 120, 215)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(180, 0, 120, 215)),
-            BorderThickness = new global::Avalonia.Thickness(2),
-            IsHitTestVisible = false,
-            Child = new TextBlock
-            {
-                Text = "📁 Drop GCode file here",
-                FontSize = 18,
-                FontWeight = FontWeight.Bold,
-                Foreground = new SolidColorBrush(Color.FromArgb(200, 0, 80, 180)),
-                HorizontalAlignment = global::Avalonia.Layout.HorizontalAlignment.Center,
-                VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Center
-            }
-        };
-
-        // Inject overlay into the visual tree
-        if (Content is DockPanel panel)
-        {
-            var host = new Panel();
-            host.Children.Add(panel);
-            host.Children.Add(_dropOverlay);
-            Content = host;
-        }
-    }
-
-    private void HideDropOverlay()
-    {
-        if (_dropOverlay?.Parent is Panel host)
-        {
-            host.Children.Remove(_dropOverlay);
-            if (host.Children.Count > 0)
-                Content = host.Children[0];
-        }
-
-        _dropOverlay = null;
+        string? path = file.Path.LocalPath ?? file.Path.AbsolutePath;
+        return string.IsNullOrWhiteSpace(path) ? null : path;
     }
 }
