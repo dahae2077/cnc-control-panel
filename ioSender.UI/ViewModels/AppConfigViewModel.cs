@@ -67,16 +67,6 @@ public partial class AppConfigViewModel : ObservableObject
     /// </summary>
     public IReadOnlyList<LanguageOption> Languages => _languages;
 
-    /// <summary>Available theme names (matching the theme dictionary keys).</summary>
-    public static readonly string[] AvailableThemes =
-    [
-        "Standard",
-        "Black",
-        "Dark",
-        "Light",
-        "White"
-    ];
-
     public AppConfigViewModel(
         IAppConfigService config,
         IThemeService? theme = null,

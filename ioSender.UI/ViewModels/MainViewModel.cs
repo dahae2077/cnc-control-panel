@@ -157,10 +157,6 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _windowTitle = "ioSender";
 
-    [ObservableProperty]
-    private string _currentView = "GRBL";
-
-
     // ── Quick panel switching (right side) ─────────────
 
     [ObservableProperty]
@@ -185,16 +181,5 @@ public partial class MainViewModel : ObservableObject
     {
         QuickPanel = panel == QuickPanel ? "Main" : panel;
     }
-
-    /// <summary>
-    /// Switch the active tool view by name (e.g. "GRBL", "Probing", "Settings").
-    /// </summary>
-    [RelayCommand]
-    private void SwitchView(string viewName)
-    {
-        if (!string.IsNullOrWhiteSpace(viewName))
-            CurrentView = viewName;
-    }
-
 }
 
