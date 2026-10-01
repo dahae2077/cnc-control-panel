@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
-    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <RootNamespace>ioSender.Avalonia.App</RootNamespace>
     <AssemblyName>ioSender.Avalonia.App</AssemblyName>
   </PropertyGroup>
@@ -25,5 +25,14 @@
     <ProjectReference Include="..\ioSender.Core\ioSender.Core.csproj" />
     <ProjectReference Include="..\ioSender.Infrastructure\ioSender.Infrastructure.csproj" />
     <ProjectReference Include="..\ioSender.UI\ioSender.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <!-- GCode fixture loaded by DebugAutoConnect (Simulator:AutoLoadFile). -->
+    <None Include="..\test_gcode.nc" Link="test_gcode.nc" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

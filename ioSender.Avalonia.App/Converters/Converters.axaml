@@ -3,11 +3,9 @@
                     xmlns:converters="clr-namespace:ioSender.Avalonia.App.Converters">
     <!--
     Shared value converters.
-    Merged by App.axaml (production) and TestApp (headless E2E) so that both
-    resolve the same StaticResource keys.
+    Installed by AppThemes.Install() so the production app and the headless test
+    application resolve the same StaticResource keys.
     -->
     <converters:InvertBoolConverter x:Key="InvertBoolConverter"/>
-    <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
-    <converters:BoolToColorConverter x:Key="BoolToColorConverter"/>
     <converters:BoolToLedConverter x:Key="BoolToLedConverter"/>
 </ResourceDictionary>

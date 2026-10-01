@@ -2,18 +2,15 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="ioSender.Avalonia.App.App"
              RequestedThemeVariant="Dark">
+    <!--
+    Styles come from AppThemes.Install (Fluent theme + DataGrid control theme +
+    shared converter resources) so that the production app and the headless test
+    app always load the same resources. Only app-specific tweaks live here.
+    -->
     <Application.Styles>
-        <FluentTheme />
         <Style Selector="Window">
             <Setter Property="FontFamily" Value="Segoe UI, Malgun Gothic, sans-serif"/>
             <Setter Property="Background" Value="#1E1E1E"/>
         </Style>
     </Application.Styles>
-    <Application.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <ResourceInclude Source="avares://ioSender.Avalonia.App/Converters/Converters.axaml"/>
-            </ResourceDictionary.MergedDictionaries>
-        </ResourceDictionary>
-    </Application.Resources>
 </Application>

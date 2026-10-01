@@ -39,14 +39,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using ioSender.Avalonia.App.Extensions;
 using ioSender.Avalonia.App.Services;
 using ioSender.Avalonia.App.Views;
 using ioSender.Core.Diagnostics;
-using ioSender.Core.Extensions;
-using ioSender.Infrastructure;
-using ioSender.UI.Extensions;
 using ioSender.UI.Services;
 using ioSender.UI.ViewModels;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -54,138 +53,48 @@ using Microsoft.Extensions.Logging;
 namespace ioSender.Avalonia.App;
 
 /// <summary>
-/// Avalonia application entry point. Builds the Generic Host, registers services,
-/// and launches the MainWindow.
+/// Avalonia application entry point. Builds the Generic Host through the shared
+/// composition root (<see cref="Extensions.ServiceCollectionExtensions"/>), then
+/// shows the main window.
 /// </summary>
 public partial class App : Application
 {
-    private IHost _host = null!;
+    private IHost? _host;
+    private Task? _hostStartup;
 
     public override void Initialize()
     {
+        // Themes/resources first so the styles declared in App.axaml keep precedence.
+        AppThemes.Install(this);
         AvaloniaXamlLoader.Load(this);
     }
 
     public override void OnFrameworkInitializationCompleted()
     {
-        // ── Wire unhandled-exception handlers ────────────────
-        AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
-        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+        RegisterExceptionHandlers();
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             try
             {
-                _host = Host.CreateDefaultBuilder(desktop.Args ?? [])
-                    .ConfigureServices((ctx, services) =>
-                    {
-                        services.AddIoSenderCore();
-                        services.AddIoSenderInfrastructure();
-                        services.AddIoSenderUI();
+                _host = BuildHost(desktop.Args ?? []);
+                _hostStartup = StartHostAsync(_host);
 
-                        // App-layer services
-                        services.AddSingleton<IAppConfigService, AppConfigService>();
-                        services.AddSingleton<IMessageBoxService, MessageBoxService>();
-                        services.AddSingleton<IMacroEditorService, Services.MacroEditorService>();
-                        services.AddSingleton<IWindowService, WindowService>();
-                        services.AddSingleton<IThemeService, ThemeService>();
-                        services.AddSingleton<IUrlService, UrlService>();
+                // Default language first: creating the ViewModels applies the user's
+                // persisted selection (AppConfig), which must win over appsettings.
+                ApplyConfiguredCulture();
+                ShowMainWindow(desktop);
+                DebugAutoConnect.Schedule(
+                    _host.Services.GetRequiredService<IConfiguration>(),
+                    _host.Services.GetRequiredService<MainViewModel>(),
+                    _host.Services,
+                    _host.Services.GetRequiredService<IDiagnosticsService>());
 
-                        // Views
-                        services.AddSingleton<MainWindow>();
-                    })
-                    .ConfigureLogging(logging =>
-                    {
-                        logging.AddDebug();
-                    })
-                    .Build();
-
-                _host.StartAsync().GetAwaiter().GetResult();
-
-                // Log startup for agent diagnosis
-                var diag = _host.Services.GetRequiredService<IDiagnosticsService>();
-                diag.LogTrace("ioSender Avalonia App started.");
-
-                var mainWindow = _host.Services.GetRequiredService<MainWindow>();
-                var mainVm = _host.Services.GetRequiredService<MainViewModel>();
-                mainWindow.DataContext = mainVm;
-                desktop.MainWindow = mainWindow;
-
-#if DEBUG
-                // ── Debug: auto-connect to GrblSimulator + load test GCode ──
-                _ = Task.Run(async () =>
-                {
-                    try
-                    {
-                        await Task.Delay(2000);
-
-                        await global::Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(async () =>
-                        {
-                            try
-                            {
-                                var connVm = mainVm.Connection;
-                                var jobVm = mainVm.Job;
-                                var commSvc = _host.Services.GetRequiredService<ioSender.Infrastructure.ICommunicationService>();
-
-                                // Configure and connect via service directly (avoid AsyncRelayCommand threading issue)
-                                connVm.StreamType = ioSender.Core.Communication.StreamType.Tcp;
-                                connVm.ConnectionString = "localhost:2324";
-
-                                diag.LogTrace("[DEBUG] Auto-connecting to GrblSimulator...");
-                                await commSvc.ConnectAsync(connVm.StreamType, connVm.ConnectionString, CancellationToken.None);
-
-                                connVm.IsConnected = commSvc.ActiveStream?.IsOpen == true;
-                                if (connVm.IsConnected)
-                                {
-                                    diag.LogTrace("[DEBUG] Connected to GrblSimulator.");
-
-                                    // Request initial status report
-                                    var grbl = _host.Services.GetRequiredService<ioSender.Core.Grbl.IGrblProtocol>();
-                                    await grbl.StatusReportAsync(CancellationToken.None);
-                                    diag.LogTrace("[DEBUG] Status report requested.");
-
-                                    var gcodePath = System.IO.Path.GetFullPath(
-                                        System.IO.Path.Combine(
-                                            System.AppContext.BaseDirectory,
-                                            "..", "..", "..", "..", "..", "test_gcode.nc"));
-
-                                    if (System.IO.File.Exists(gcodePath))
-                                    {
-                                        diag.LogTrace($"[DEBUG] Loading test GCode: {gcodePath}");
-                                        await jobVm.LoadFileCommand.ExecuteAsync(gcodePath);
-                                        diag.LogTrace($"[DEBUG] GCode loaded: {jobVm.TotalLines} lines");
-                                    }
-                                }
-                            }
-                            catch (Exception ex)
-                            {
-                                diag.LogTrace($"[DEBUG] Auto-connect failed: {ex.Message}");
-                            }
-                        });
-                    }
-                    catch { }
-                });
-#endif
-
-                desktop.Exit += async (s, e) =>
-                {
-                    var d = _host.Services.GetService<IDiagnosticsService>();
-                    d?.LogTrace("ioSender Avalonia App shutting down.");
-
-                    if (_host is not null)
-                    {
-                        await _host.StopAsync();
-                        _host.Dispose();
-                    }
-                };
+                desktop.Exit += OnDesktopExit;
             }
             catch (Exception ex)
             {
-                if (_host is not null)
-                {
-                    var diag = _host.Services.GetService<IDiagnosticsService>();
-                    diag?.FatalError("Startup failed", ex, "Application cannot start.");
-                }
+                ReportStartupFailure(ex);
                 throw;
             }
         }
@@ -193,15 +102,108 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
+    // ── Host lifecycle ─────────────────────────────────
+
+    /// <summary>
+    /// Composition root shared with the end-to-end tests, so both run against the
+    /// exact same container.
+    /// </summary>
+    private static IHost BuildHost(string[] args) =>
+        Host.CreateDefaultBuilder(args)
+            .ConfigureServices((_, services) => services.AddIoSenderAvaloniaApp())
+            .ConfigureLogging(logging => logging.AddDebug())
+            .Build();
+
+    /// <summary>
+    /// Applies the UI language from appsettings (<c>App:Locale</c>). Unknown values fall
+    /// back to the default culture inside <see cref="LocalizationService"/>.
+    /// </summary>
+    private void ApplyConfiguredCulture()
+    {
+        var configuration = _host!.Services.GetRequiredService<IConfiguration>();
+        var localization = _host.Services.GetRequiredService<ILocalizationService>();
+        localization.Apply(configuration.GetValue("App:Locale", LocalizationService.DefaultCulture));
+    }
+
+    /// <summary>
+    /// Starts the host without blocking the UI thread. A failing start is reported
+    /// through <see cref="IDiagnosticsService"/> instead of being swallowed or
+    /// deadlocking the dispatcher.
+    /// </summary>
+    private static async Task StartHostAsync(IHost host)
+    {
+        var diagnostics = host.Services.GetRequiredService<IDiagnosticsService>();
+        try
+        {
+            await host.StartAsync();
+            diagnostics.LogTrace("ioSender Avalonia App started.");
+        }
+        catch (Exception ex)
+        {
+            diagnostics.FatalError("Host start failed", ex,
+                "Background services may not be running.");
+        }
+    }
+
+    /// <summary>Wires the main window with its ViewModel and hands it to the lifetime.</summary>
+    private void ShowMainWindow(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        var mainWindow = _host!.Services.GetRequiredService<MainWindow>();
+        mainWindow.DataContext = _host.Services.GetRequiredService<MainViewModel>();
+        desktop.MainWindow = mainWindow;
+    }
+
+    /// <summary>
+    /// Tears the host down. This is the last point at which the host can be disposed,
+    /// so teardown is deliberately synchronous (the process exits right afterwards).
+    /// </summary>
+    private void OnDesktopExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
+    {
+        var diagnostics = _host?.Services.GetService<IDiagnosticsService>();
+        diagnostics?.LogTrace("ioSender Avalonia App shutting down.");
+
+        if (_host is null)
+            return;
+
+        try
+        {
+            _hostStartup?.GetAwaiter().GetResult();
+            _host.StopAsync().GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            diagnostics?.LogWarning($"Shutdown failed: {ex.Message}");
+        }
+        finally
+        {
+            _host.Dispose();
+        }
+    }
+
     // ── Exception handlers (route to IDiagnosticsService) ─────────
+
+    private void RegisterExceptionHandlers()
+    {
+        AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+    }
+
+    private void ReportStartupFailure(Exception ex)
+    {
+        var diagnostics = _host?.Services.GetService<IDiagnosticsService>();
+        if (diagnostics is not null)
+            diagnostics.FatalError("Startup failed", ex, "Application cannot start.");
+        else
+            System.Diagnostics.Trace.Fail($"Startup failed (no DI): {ex}");
+    }
 
     private void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
     {
         var ex = e.ExceptionObject as Exception;
-        var diag = _host?.Services.GetService<IDiagnosticsService>();
-        if (diag is not null)
+        var diagnostics = _host?.Services.GetService<IDiagnosticsService>();
+        if (diagnostics is not null)
         {
-            diag.FatalError("AppDomain Unhandled Exception", ex,
+            diagnostics.FatalError("AppDomain Unhandled Exception", ex,
                 e.IsTerminating ? "Application will terminate." : "Non-terminal.");
         }
         else
@@ -212,8 +214,8 @@ public partial class App : Application
 
     private void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
     {
-        var diag = _host?.Services.GetService<IDiagnosticsService>();
-        diag?.FatalError("Unobserved Task Exception", e.Exception,
+        var diagnostics = _host?.Services.GetService<IDiagnosticsService>();
+        diagnostics?.FatalError("Unobserved Task Exception", e.Exception,
             "A task threw an exception that was never observed.");
         e.SetObserved();
     }

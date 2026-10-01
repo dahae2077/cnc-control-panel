@@ -1,7 +1,7 @@
 /*
  * ValueConverters.cs - part of ioSender App (Avalonia)
  *
- * Common Avalonia value converters used across views.
+ * Value converters shared by the Avalonia views.
  *
  * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
  */
@@ -37,91 +37,37 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 using System.Globalization;
+using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
 
 namespace ioSender.Avalonia.App.Converters;
 
 /// <summary>
-/// Inverts a boolean value.  true → false, false → true.
-/// Supports null/unsupported → false.
+/// Inverts a boolean value.  true → false, false → true (null/unsupported → false).
 /// </summary>
 public sealed class InvertBoolConverter : IValueConverter
 {
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        if (value is bool b)
-            return !b;
-        return false;
-    }
+        => value is bool b ? !b : false;
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        if (value is bool b)
-            return !b;
-        return false;
-    }
+        => value is bool b ? !b : false;
 }
 
 /// <summary>
-/// Converts a boolean to a LED-like Brush: true → Green, false → Gray.
-/// Used for TLO / TLO-ref'd indicators.
+/// Converts a boolean to an indicator brush: true → green, false → gray.
+/// Used for limit switches, control signals and the THC monitor LEDs.
+/// One-way only; writing a brush back into a signal flag is meaningless.
 /// </summary>
 public sealed class BoolToLedConverter : IValueConverter
 {
-    private static readonly SolidColorBrush GreenBrush = new(Colors.LimeGreen);
-    private static readonly SolidColorBrush GrayBrush = new(Colors.Gray);
+    private static readonly SolidColorBrush OnBrush = new(Colors.LimeGreen);
+    private static readonly SolidColorBrush OffBrush = new(Colors.Gray);
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        if (value is bool b && b)
-            return GreenBrush;
-        return GrayBrush;
-    }
+        => value is bool b && b ? OnBrush : OffBrush;
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        return value is SolidColorBrush brush && brush == GreenBrush;
-    }
-}
-
-/// <summary>
-/// Converts a boolean to a color Brush: true → Green, false → Gray.
-/// Used for THC monitor LED indicators and other signal displays.
-/// </summary>
-public sealed class BoolToColorConverter : IValueConverter
-{
-    private static readonly SolidColorBrush GreenBrush = new(Colors.Green);
-    private static readonly SolidColorBrush GrayBrush = new(Colors.Gray);
-
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        if (value is bool b && b)
-            return GreenBrush;
-        return GrayBrush;
-    }
-
-    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        return value is SolidColorBrush brush && brush == GreenBrush;
-    }
-}
-
-/// <summary>
-/// Converts a boolean to IsVisible.  true → true, false → false by default.
-/// Use ConverterParameter="Invert" to invert the logic.
-/// </summary>
-public sealed class BoolToVisibilityConverter : IValueConverter
-{
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        bool b = value is bool v && v;
-        bool invert = parameter is string s && s.Equals("Invert", StringComparison.OrdinalIgnoreCase);
-        return invert ? !b : b;
-    }
-
-    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        return value is bool b && b;
-    }
+        => BindingOperations.DoNothing;
 }
