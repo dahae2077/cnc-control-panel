@@ -530,3 +530,64 @@ dotnet test ioSender.IntegrationTests
 | `ioSender.IntegrationTests` | **149 통과 / 1 skip** (`SDCardViewTests` 1건 감소) |
 | 메인 탭 수 | **7** (`MainWindow_Contains_TabControl`이 7로 고정) |
 | UI 계층의 SD 참조 | **0건** (`ioSender.Avalonia.App`·`ioSender.UI`·`ioSender.IntegrationTests`) |
+
+---
+
+## 13. Core 경고 정리와 그 과정에서 드러난 결함 (2026-10-02)
+
+**목표**: §11.1이 남긴 Core 빌드 경고 9건(`ioSender.Core/GCode/Viewer/GCodeEmulator.cs`)을 정리하고,
+참조 0건인 죽은 멤버 3건을 제거한다.
+
+### 13.1 경고 9건의 실제 내용
+
+| 경고 | 대상 | 성격 |
+|------|------|------|
+| CS0414 ×2 | `_spindleState`, `_retractPosition` | 상수만 대입되고 **읽히지 않음** |
+| CS0649 ×7 | `FlowStackEntry.{Label,Op,Expr,Repeats,Skip,Handled}`, `Subroutine.Label` | **한 번도 대입되지 않음** (O-word 흐름 제어 미구현 스캐폴딩) |
+
+> 같은 블록의 `_feedrate`/`_spindleRpm`/`_coolantState`는 경고가 **없었다.** CS0414는
+> *상수만* 대입되는 필드에만 발생하고, `_coolantState`는 `|=`(읽기 포함)로만 갱신되기 때문이다.
+> 즉 경고는 "죽은 코드"가 아니라 **"읽는 쪽이 없는 상태"**를 가리키고 있었다.
+
+### 13.2 조치
+
+| 대상 | 조치 |
+|------|------|
+| `_spindleState` | 그대로 두고 **읽는 공개 프로퍼티**를 추가 → 경고 소멸 + 상태가 관측 가능해짐 |
+| `_feedrate`, `_spindleRpm`, `_coolantState` | 함께 `Feedrate`/`SpindleRpm`/`CoolantState` 프로퍼티로 노출(집합의 일관성) |
+| `_retractPosition` | **삭제** — R-plane 값은 이미 `RunAction.IsRetract`로 전달되며 읽는 곳이 없다. `G80` 케이스는 주석과 함께 no-op으로 정리 |
+| `FlowStackEntry`, `Subroutine` | 필드 → **프로퍼티**로 바꾸고 "흐름 제어 미구현" 주석 명시 (값과 의도를 유지하면서 CS0649 제거) |
+
+### 13.3 그 과정에서 **새로 발견한 결함** (테스트가 잡아냄)
+
+| ID | 증상 | 근거 |
+|----|------|------|
+| **N-10** | **에뮬레이터가 피드·스핀들 속도를 절대 알 수 없었다.** 파서는 F/S에 **기본 `GCodeToken`**을 만들었고(`GCodeParser.cs:140,153`), 에뮬레이터는 **`GCFeedrate`/`GCSpindleRPM` 타입**을 패턴 매칭했다(`GCodeEmulator.cs:239,242`). `new GCFeedrate(...)`/`new GCSpindleRPM(...)` **생성처가 리포지토리에 0건**이라 두 타입은 죽은 코드였고, 매칭은 영원히 실패했다 |
+
+**왜 지금까지 안 보였나**: 기존 에뮬레이터 테스트는 **좌표만** 확인했다
+(`Emulator_G1Move_EndsAtRequestedCoordinates`). 피드·스핀들 상태를 확인하는 테스트가 없었다 —
+§2.5에서 DRO 위치 결함이 가려졌던 것과 같은 유형이다.
+
+**수정**: 파서가 구체 타입을 생성하도록 변경(`GCFeedrate`/`GCSpindleRPM`). 스핀들 인덱스
+(`S…$n`)는 아직 파싱하지 않으므로 `-1`(미지정)을 전달한다.
+회귀 테스트 `GCodeEmulatorStateTests` 5건이 `F`/`S`/`M3`/`M4`/`M5`/`M7`/`M8`/`M9`/`G18`/`G91`의
+상태 반영과 런 간 초기화를 고정한다.
+
+### 13.4 죽은 멤버 3건 제거
+
+| 대상 | 위치 | 근거 |
+|------|------|------|
+| `AvailableThemes` (public static) | `AppConfigViewModel` | 리포지토리 전체 참조 0건. 테마 선택은 라디오 버튼(`IsDarkTheme`)이 담당 |
+| `CurrentView` | `MainViewModel` | 참조 0건 |
+| `SwitchView` → `SwitchViewCommand` | `MainViewModel` | 위 프로퍼티만 갱신하는 폐루프. 호출자 0건 |
+
+### 13.5 조치 후 실측
+
+| 항목 | §12 | §13 |
+|------|-----|-----|
+| `dotnet build ioSender.slnx --no-incremental` | 오류 0 / 경고 9 | **오류 0 / 경고 0** |
+| `ioSender.Core.Tests` | 231 통과 | **236 통과** (+5: `GCodeEmulatorStateTests`) |
+| `ioSender.IntegrationTests` | 149 통과 / 1 skip | **149 통과 / 1 skip** |
+| Core 500줄 초과 파일 | 0개 | **0개** (`GCodeEmulator.cs` 352줄) |
+
+> §11.1의 "경고 9건, 변동 없음"은 이 절로 대체된다. 이제 전체 재빌드 기준 **경고 0**이다.
