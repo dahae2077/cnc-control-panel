@@ -56,6 +56,22 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크�
 | **View 배선도 테스트로 고정** (headless `[AvaloniaFact]`) | "무반응 버튼" 같은 무음 실패 방지 |
 | `dotnet test` 통과 후에만 작업 완료 | CI 파이프라인 |
 
+### E2E 테스트 · 디버그 시스템
+
+`ioSender.E2ETests`는 **실기 경로**를 검증한다. GrblSimulator를 테스트 프로세스 안에서 임시 포트로
+띄우고, 실제 앱 호스트(`AddIoSenderAvaloniaApp()`)의 창을 headless로 렌더한 뒤 **실제 TCP**로 연결한다.
+통신 모의는 `ioSender.IntegrationTests`에만 둔다.
+
+| 규칙 | 내용 |
+|------|------|
+| 시나리오 작성 | `E2ETestBase.RunScenario("이름", session => { ... })` |
+| UI 조작 | `E2EInput`(클릭·타이핑·프레임 펌프) + `VisualQuery`(렌더 트리/텍스트 조회). 명령 직접 호출보다 **사용자 입력 재현**을 우선한다 |
+| 대기 | 비동기 호출을 UI 스레드에서 블로킹하지 않는다. 명령을 띄워 두고 `E2EInput.WaitFor(...)`로 디스패처를 펌프하며 기다린다 |
+| 병렬 실행 | 시나리오 클래스는 `[Collection(E2ECollection.Name)]`으로 직렬화한다 (전역 `Logger.Sink`·창·호스트 공유) |
+| 로그 | `LogCapture`가 Avalonia 경고↑ + 앱 진단(Trace) + 시뮬레이터 로그를 한곳에 모은다 |
+| **실패 시 디버그 번들** | 자동 생성: `failure.txt` + `log.txt` + `state.txt`(VM 스냅샷) + `screen.png`(실제 렌더). 위치 `%TEMP%\iosender-e2e\…` 또는 `IOSENDER_E2E_ARTIFACTS`, 경로가 테스트 출력에 찍힌다 |
+| 수동 디버깅 | `pwsh tools/run-app-with-simulator.ps1` (시뮬레이터+앱 동시 실행, 로그 파일, `-Stop`으로 정리) |
+
 ### 에이전트 작업 흐름
 
 ```
@@ -119,7 +135,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크�
 ## 프로젝트
 
 - **스택**: C# / .NET 9.0, Avalonia 11. **단일 UI 헤드** — WPF 헤드(`ioSender.App`)와 FlaUI UI 테스트(`ioSender.UITests`)는 2026-10-02에 폐기
-- **새 솔루션**: `ioSender.slnx` (6개 프로젝트, 재작성 완료)
+- **새 솔루션**: `ioSender.slnx` (7개 프로젝트, 재작성 완료)
 - **구 솔루션**: `ioSender/ioSender.slnx` (레거시 v2), `ioSender XL/ioSender XL.slnx` (레거시 XL)
 - **소스**: https://github.com/terjeio/ioSender
 
@@ -132,9 +148,13 @@ dotnet build ioSender.slnx
 # 앱 실행 (Avalonia)
 dotnet run --project ioSender.Avalonia.App
 
-# 테스트 — Core 단위 + Avalonia headless 통합/E2E
+# 테스트 — 단위(Core) + headless 통합(모의 통신) + E2E(실기 시뮬레이터)
 dotnet test ioSender.Core.Tests
 dotnet test ioSender.IntegrationTests
+dotnet test ioSender.E2ETests
+
+# 수동 디버깅 — 시뮬레이터 + 앱을 함께 띄우고 로그를 남긴다 (-Stop으로 정리)
+pwsh tools/run-app-with-simulator.ps1
 
 # 구 메인 솔루션 빌드/실행 (레거시 v2)
 dotnet build ioSender/ioSender.slnx
@@ -173,8 +193,10 @@ ioSender.slnx                      # 새 솔루션
 │   ├── Extensions/                # AddIoSenderAvaloniaApp() — 유일한 컴포지션 루트
 │   ├── App.axaml(.cs)             # Generic Host 구성
 │   └── appsettings.json           # 배포됨 — Simulator/Logging 설정
-├── ioSender.Core.Tests/           # 단위 테스트 (231)
-└── ioSender.IntegrationTests/     # Avalonia headless 통합/E2E 테스트 (141 + 1 skip)
+├── ioSender.Core.Tests/           # 단위 테스트 (236)
+├── ioSender.IntegrationTests/     # Avalonia headless 통합 테스트 — 모의 통신 (155 + 1 skip)
+└── ioSender.E2ETests/             # E2E — in-process GrblSimulator + 실제 TCP (10)
+    └── Support/                   # E2ESession, LogCapture(통합 로그), E2EArtifacts(디버그 번들)
 ```
 
 ### 의존성 그래프

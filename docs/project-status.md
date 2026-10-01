@@ -19,7 +19,9 @@
 | `ioSender XL/ioSender XL.slnx` (레거시 XL) 빌드 | ✅ **오류 0** (수정 전 컴파일 불가였음) |
 | `ioSender.Core.Tests` | ✅ **236 / 236 통과** (2026-10-02 갱신) |
 | `ioSender.IntegrationTests` | ✅ **155 통과 / 0 실패 / 1 skip** (156) |
-| 전체 테스트 | ✅ **391 통과 / 0 실패 / 1 skip** |
+| `ioSender.E2ETests` | ✅ **10 / 10 통과** (실기 경로: in-process 시뮬레이터 + 실제 TCP, §15) |
+| 전체 테스트 | ✅ **401 통과 / 0 실패 / 1 skip** |
+| 디버그 시스템 | ✅ 실패 시 스크린샷·통합 로그·VM 상태 번들 자동 생성 (§15.4) |
 | Avalonia 앱(`ioSender.Avalonia.App`) | ✅ 기동 정상, 런타임 바인딩 오류 0건, **컴파일 바인딩 활성** |
 | 바인딩 정합성 (View ↔ ViewModel) | ✅ 미해결 바인딩 경로 **0건** (수정 전 30건) |
 | 워킹트리 | ✅ **수정·삭제 잔여 0건** (모두 커밋됨) |
@@ -35,7 +37,7 @@
 
 | 솔루션 | 프로젝트 수 | 진입 앱 | 상태 |
 |--------|------------|---------|------|
-| `ioSender.slnx` (v3.0 재작성) | 6 | `ioSender.Avalonia.App` | 주 개발 대상 |
+| `ioSender.slnx` (v3.0 재작성) | 7 | `ioSender.Avalonia.App` | 주 개발 대상 |
 | `ioSender/ioSender.slnx` (v2.0 레거시) | 12 | `ioSender/ioSender/ioSender.csproj` | 유지보수 |
 | `ioSender XL/ioSender XL.slnx` (레거시 XL) | 12 | `ioSender XL/ioSender XL.csproj` | 유지보수 |
 

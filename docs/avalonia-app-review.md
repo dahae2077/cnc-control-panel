@@ -650,3 +650,100 @@ dotnet test ioSender.IntegrationTests
 | 폴링 주기 | 250ms(4 Hz)로 고정. 사용자 설정(설정 화면 노출)은 아직 없다 |
 | `JobViewModel.ConsoleOutput` | 참조 0건인 미사용 컬렉션 — 이번 범위 밖이라 유지 |
 | 실기 미검증 | 조그/스핀들/쿨런트 명령의 실제 모션, 잡 실행 중 진행률 갱신, 다이얼로그 모달 동작은 수동 확인 필요 |
+
+---
+
+## 15. E2E 테스트 환경과 디버그 시스템 (2026-10-02)
+
+**목표**: 실제 통신 경로를 도는 자동화 UI 테스트와, 실패를 즉시 진단할 수 있는 디버그 시스템.
+
+### 15.1 확정된 방향
+
+| 결정 | 선택 | 근거 |
+|------|------|------|
+| E2E 통신 경로 | **in-process 시뮬레이터 + 실제 TCP** | 외부 의존 없이 실제 `TelnetCommunicationStream`·소켓·프로토콜을 검증 |
+| 디버그 시스템 | **테스트 아티팩트 + 통합 로그 싱크** | 실패 1건을 파일만 보고 재현 없이 진단 |
+| 프로젝트 구성 | **새 `ioSender.E2ETests`** | 느린 실기 경로 테스트를 모의 기반 통합 테스트와 분리 |
+
+### 15.2 구성
+
+```
+ioSender.E2ETests/                      # net9.0, GrblSimulator·앱·UI·Core 참조
+├── TestApp.axaml / TestAppBuilder.cs   # headless + Skia(스크린샷용) — 실제 앱과 동일 테마/리소스
+├── E2ECollection.cs                    # 시나리오 직렬화 (전역 Logger.Sink·창·호스트 공유)
+├── Support/
+│   ├── SimulatorFixture.cs             # TcpGrblServer를 임시 포트로 in-process 기동
+│   ├── E2ESession.cs                   # 시뮬레이터 + 실제 호스트 + 창, 연결·상태 덤프·스크린샷
+│   ├── E2EInput.cs                     # 클릭·타이핑·프레임 펌프·WaitFor
+│   ├── VisualQuery.cs                  # 렌더 트리 조회(TextBlock 텍스트 등)
+│   ├── LogCapture.cs                   # 통합 로그 싱크(Avalonia 경고↑ + 앱 Trace + 시뮬레이터)
+│   ├── CaptureLogger.cs                # 카테고리를 붙이는 MEL 어댑터
+│   ├── E2EArtifacts.cs                 # 실패 시 디버그 번들 작성
+│   └── E2ETestBase.cs                  # RunScenario — 세션 수명 + 실패 시 번들
+└── Scenarios/                          # Connect / ProgramList / Jog / Mdi / Language / Artifact
+```
+
+### 15.3 자동화 UI 시나리오 (10건, 약 6초)
+
+| 시나리오 | 검증하는 것 |
+|----------|-------------|
+| `ConnectE2ETests.ToolbarConnect_…` | 툴바 🔌 **클릭** → 실제 TCP 연결 → 상태 보고 수신 |
+| `ConnectE2ETests.ConnectedState_IsRendered…` | 상태 표시줄에 `Idle`이 **렌더**됨 |
+| `ConnectE2ETests.DisconnectedRun_…` | 연결하지 않으면 `Unknown` 유지(가짜 활성 상태 방지) |
+| `ProgramListE2ETests.LoadingAFile_…` | 파일 로드 → 진행률 총계 + 목록 + **렌더된 그리드에 라인 표시** |
+| `ProgramListE2ETests.UnloadingAFile_…` | 언로드가 목록·총계를 함께 비움 |
+| `JogE2ETests.XPlusClick_MovesTheMachine_…` | 조그 토글 클릭 → **X+ 클릭** → `$J=` 전송 → DRO가 따라옴 |
+| `MdiE2ETests.TypingInTheMdiBox_…` | MDI **타이핑** → 전송 클릭 → 시뮬레이터가 라인 수신 + 응답 이력 |
+| `LanguageE2ETests.SwitchingLanguage_…` | 언어 전환이 **화면 문자열**을 다시 렌더 |
+| `ArtifactE2ETests.Bundle_Contains…` | 디버그 번들에 예외·로그·상태·**실제 PNG** 포함 |
+| `ArtifactE2ETests.FailingScenario_…` | 실패 시 번들이 남고 **원래 예외가 그대로** 전파 |
+
+### 15.4 디버그 시스템
+
+**통합 로그 싱크(`LogCapture`)** — 한 파일에 세 스트림을 모은다:
+Avalonia 프레임워크(경고↑, Layout/폰트 잡음 제외) · 앱 진단(`IDiagnosticsService`, Trace까지) · 시뮬레이터 프로토콜 로그.
+연속 중복은 `(xN)`으로 접는다.
+
+**실패 시 디버그 번들** (`E2ETestBase.RunScenario`가 자동 작성, 경로는 테스트 출력에 표시):
+
+| 파일 | 내용 | 크기 예 |
+|------|------|--------|
+| `failure.txt` | 예외 전체(스택) | 1 KB |
+| `state.txt` | 연결·Grbl 상태·기계/작업 좌표·신호·버퍼·잡 진행·목록 개수·언어 | 0.4 KB |
+| `log.txt` | 통합 로그 | ~1 KB (필터링 전 1.8 MB → 노이즈 제거) |
+| `screen.png` | 실패 시점의 **실제 렌더 프레임**(Skia) | 56 KB |
+
+위치: `%TEMP%\iosender-e2e\<시나리오>-<시각>` (또는 `IOSENDER_E2E_ARTIFACTS`), 최신 경로는 `LATEST.txt`.
+
+**수동 디버깅 런처**: `pwsh tools/run-app-with-simulator.ps1` —
+시뮬레이터(기본 2324) → 앱 순으로 띄우고 `simulator.log`/`app.log`를 남기며, `-Stop`으로 정리한다.
+(§14에서 수동으로 알아낸 "시뮬레이터 먼저 + 앱 stdout 리다이렉트" 절차를 자동화한 것.)
+
+### 15.5 이 환경이 실제로 회귀를 잡는지 검증
+
+`AddHostedService<StatusPollingService>()` 등록을 **일부러 주석 처리**하고 E2E를 실행:
+
+| 상태 | 결과 |
+|------|------|
+| 폴링 정상 | 10/10 통과 (6초) |
+| 폴링 비활성 | **3건 실패** — 연결·상태 렌더·조그(DRO 의존). 각 10초 타임아웃 후 디버그 번들 생성 |
+
+즉 시나리오는 "명령을 호출했는지"가 아니라 **"기계가 움직이고 화면이 바뀌었는지"**를 본다.
+복구 후 재실행 10/10 통과.
+
+### 15.6 실행
+
+```bash
+dotnet test ioSender.E2ETests                 # 외부 준비 없음 (시뮬레이터 in-process)
+pwsh tools/run-app-with-simulator.ps1         # 수동 디버깅
+pwsh tools/run-app-with-simulator.ps1 -Stop   # 정리
+```
+
+### 15.7 남은 것
+
+| 항목 | 내용 |
+|------|------|
+| 실기 한계 | 시뮬레이터는 이상적 응답만 한다. 실기 펌웨어·시리얼 타임아웃·알람 복구는 여전히 수동 영역 |
+| 미검증 UI | 파일 선택 대화상자, 콤보 팝업, 모달 다이얼로그는 headless에서 다루지 않았다 |
+| 스크린샷 시각 비교 | PNG를 저장만 하고 기준 이미지와 비교하지 않는다(픽셀 diff는 CI 인프라 필요) |
+| 시뮬레이터 위치 | `GrblSimulator`는 여전히 솔루션 미포함(참조로만 빌드). 솔루션 편입 여부는 별도 결정 |
