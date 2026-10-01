@@ -17,15 +17,17 @@
 | `ioSender.slnx` (v3.0) 빌드 | ✅ **오류 0** |
 | `ioSender/ioSender.slnx` (레거시) 빌드 | ✅ **오류 0** |
 | `ioSender XL/ioSender XL.slnx` (레거시 XL) 빌드 | ✅ **오류 0** (수정 전 컴파일 불가였음) |
-| `ioSender.Core.Tests` | ✅ **187 / 187 통과** |
-| `ioSender.IntegrationTests` | ✅ **106 통과 / 0 실패 / 1 skip** (107) |
-| 전체 테스트 | ✅ **293 통과 / 0 실패 / 1 skip** |
-| Avalonia 앱(`ioSender.Avalonia.App`) | ✅ 기동 정상, 런타임 바인딩 오류 0건 |
+| `ioSender.Core.Tests` | ✅ **231 / 231 통과** |
+| `ioSender.IntegrationTests` | ✅ **141 통과 / 0 실패 / 1 skip** (142) |
+| 전체 테스트 | ✅ **372 통과 / 0 실패 / 1 skip** |
+| Avalonia 앱(`ioSender.Avalonia.App`) | ✅ 기동 정상, 런타임 바인딩 오류 0건, **컴파일 바인딩 활성** |
 | 바인딩 정합성 (View ↔ ViewModel) | ✅ 미해결 바인딩 경로 **0건** (수정 전 30건) |
 | 워킹트리 | ✅ **수정·삭제 잔여 0건** (모두 커밋됨) |
 | 500줄 초과 파일 | ✅ **0개** (감사 시작 시 3개) |
 | 고아(미사용) 뷰 | 🟡 **14개 → 3개** (§3.1, 남은 3개는 "추후 구현" 스텁) |
 | 잡 실행(스트리밍) | ✅ **실제로 Grbl에 전송** (수정 전 상태만 변경) |
+| UI 헤드 | ✅ **Avalonia 단일** (WPF 헤드 제거 — §2.7) |
+| 지역화 | ✅ 리소스 사전 기반, **재시작 없이 전환**(ko-KR/en-US) |
 
 ---
 
@@ -33,12 +35,12 @@
 
 | 솔루션 | 프로젝트 수 | 진입 앱 | 상태 |
 |--------|------------|---------|------|
-| `ioSender.slnx` (v3.0 재작성) | 7 | `ioSender.App`(WPF) / `ioSender.Avalonia.App`(Avalonia) | 주 개발 대상 |
+| `ioSender.slnx` (v3.0 재작성) | 6 | `ioSender.Avalonia.App` | 주 개발 대상 |
 | `ioSender/ioSender.slnx` (v2.0 레거시) | 12 | `ioSender/ioSender/ioSender.csproj` | 유지보수 |
 | `ioSender XL/ioSender XL.slnx` (레거시 XL) | 12 | `ioSender XL/ioSender XL.csproj` | 유지보수 |
 
 ```
-ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
+ioSender.Avalonia.App (Avalonia)
         └─ ioSender.UI ──┐
                          ├─ ioSender.Core            (net9.0, 순수 .NET)
         ioSender.Infrastructure ─┘
@@ -52,6 +54,7 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
 | `IClosableDialog` | — | 창이 스스로 닫기를 요청 |
 | `IThemeService` | `ThemeService` | 라이트/다크 런타임 전환 |
 | `IUrlService` | `UrlService` | 외부 링크 열기 |
+| `ILocalizationService` | `LocalizationService` | 리소스 사전 교체로 언어 즉시 전환 |
 | (`NullWindowService`) | — | 호스트 미등록 시 안전한 기본값 |
 
 > ⚠️ **미추적 벤더 클론**: `Vector-master`, `toggle-switch-control-master`,
@@ -155,6 +158,33 @@ ioSender.App (WPF)  /  ioSender.Avalonia.App (Avalonia)
 - `Media/*.png` 9종 복원 → `readme.md` 이미지 깨짐 해소.
 - 커밋 전 실수를 하나 잡았다: 경로 지정자에 존재하지 않는 파일을 넣어 `git add`가
   통째로 실패했고, `2>$null`로 stderr를 가려 원인이 보이지 않았다.
+
+### 2.7 Avalonia 앱 코드 리뷰 조치 (2026-10-02)
+
+`docs/avalonia-app-review.md`의 권고 P0~P2를 전부 조치했다. 상세 근거·재현 방법은 그 문서의 §9 조치 이력을 참조.
+
+| 항목 | 조치 | 검증 |
+|------|------|------|
+| 보레이트 콤보 미연결 | 아이템을 `int`로 바꿔 `SelectedItem` 바인딩 교정 | `ConnectionViewTests` 2건 (읽기/쓰기 왕복) |
+| 컴파일 바인딩 부재 | `AvaloniaUseCompiledBindingsByDefault=true` + 27개 뷰 `x:DataType` | 컴파일 오류 1건(매크로 `$parent`) 발견·수정 |
+| DataGrid 미표시 (신규 발견) | DataGrid 컨트롤 테마 누락 → `AppThemes.Install()`로 단일화 | `GCodeListViewTests`(행 렌더링) |
+| 부팅 DI 3중 중복 | `AddIoSenderAvaloniaApp()` 단일 컴포지션 루트 | E2E가 프로덕션과 동일 컨테이너 사용 |
+| 매크로 편집 무반응 | `IMacroEditorService.IsAvailable` + 버튼 비활성 | `MacroExecuteViewTests` 2건 |
+| 매크로 실행 확인 무시 | `IMessageBoxService.ConfirmAsync` 신설, 결과 반영 | `MacroExecuteViewModelTests` 3건 |
+| "여기서부터 실행" 확인 생략 | 콜백 미설정 시 메시지박스로 확인 | `GCodeListViewModelTests` 3건 |
+| WindowService 미매핑 VM 예외 | 로그 후 무시(강등) | `WindowServiceTests` 3건 |
+| appsettings 미배포/하드코딩 | 배포 + `Simulator` 섹션 기반 자동연결 | `DebugAutoConnect`, 픽스처 경로 제거 |
+| 부팅 메서드 126줄 | 50줄 이하 메서드로 분리, 비블로킹 시작 | `App.axaml.cs` |
+| OffsetViewModel 전역 네임스페이스 | 네임스페이스 추가 | 바인딩 감사에서 정상 해석 |
+| 지역화 미적용 | 리소스 사전 195키 × 2언어 + `ILocalizationService` | `LocalizationServiceTests` 3건, 리소스 정합성 3건 |
+| ConsoleView 구독 누수 | attach/detach 수명주기로 해제 | 코드 리뷰 |
+| GCodeListView 오버레이 | XAML 선언 + 데드 필드 제거, 컨텍스트 메뉴 배선(DataContext 명시) + 다중 선택 전달 | `GCodeListViewTests` 4건 |
+| MainWindow 496줄 | `GrblTabView`/`StatusBarView` 분리 → 116줄 | E2E 전량 통과 |
+| WPF 헤드 중복 | `ioSender.App`·`ioSender.UITests` 삭제, 솔루션 6개 프로젝트 | 빌드 경고 `NU1701` 소멸 |
+
+**신규 발견(리뷰에서 놓쳤던 것)**: DataGrid 테마 누락으로 프로그램 목록이 빈 화면이었고,
+매크로 실행 확인이 결과와 무관하게 진행되며, 시작 라인 확인이 아예 생략됐다. 세 가지 모두
+테스트로 고정했다.
 
 ---
 
@@ -295,7 +325,11 @@ O-word 흐름 제어 등은 여전히 단순 처리이므로 실기 검증이 �
 e19a4fb test: JobRunner 스트리밍 테스트 10건 추가
 ```
 
-- **워킹트리: 수정·삭제 잔여 0건.**
+- **워킹트리: 미커밋 변경 다수.** §2.7(Avalonia 앱 리뷰 조치)과
+  `docs/avalonia-app-review.md` §10(재평가 조치)이 아직 커밋되지 않았다 — `ioSender.App`/
+  `ioSender.UITests` 삭제, `ioSender.Avalonia.App`·`ioSender.UI`·테스트 수정/신규 파일,
+  문서 3종(`AGENTS.md`, `architecture-redesign.md`, 본 문서)이 모두 워킹트리에 있다.
+  커밋 전이므로 "잔여 0건"이 아니다.
 - 미추적 잔여: 벤더 로컬 클론 5종, `.reasonix/`, `c/`.
 - 원격(`origin` = `terjeio/ioSender`)은 **push하지 않았다.**
 

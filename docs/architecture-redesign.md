@@ -2,7 +2,15 @@
 
 > **목표**: DeepSeek 등 AI 코딩 에이전트가 이해·수정·테스트하기 쉬운 구조로 전면 재작성.
 > **전략**: CNC Core 완전 재작성 → UI 레이어를 새 코어에 점진적 연결.
-> **스택**: .NET 9, CommunityToolkit.Mvvm, Microsoft.Extensions.DI, xUnit + NSubstitute.
+> **스택**: .NET 9, Avalonia 11, CommunityToolkit.Mvvm, Microsoft.Extensions.DI, xUnit + NSubstitute.
+
+> **⚠️ 2026-10-02 갱신 — UI 헤드 확정**: 재설계 초기에는 WPF(`ioSender.App`)와 Avalonia
+> (`ioSender.Avalonia.App`) 두 헤드를 병행했으나 **Avalonia 단일 헤드로 전환**했다.
+> WPF 헤드와 FlaUI 기반 `ioSender.UITests`는 삭제되었고, `ioSender.UI`는 `net9.0`
+> (UI 프레임워크 무의존) ViewModel 공유 계층으로 유지된다.
+> UI 문구는 `ioSender.Avalonia.App/Locale/Strings.<culture>.axaml` 리소스 사전 +
+> `ILocalizationService`로 관리하며, 언어 전환은 재시작 없이 즉시 적용된다.
+> 조치 배경·근거는 `docs/avalonia-app-review.md`, 현재 상태는 `docs/project-status.md` 참조.
 
 ---
 

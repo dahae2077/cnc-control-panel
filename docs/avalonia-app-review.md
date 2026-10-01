@@ -1,0 +1,471 @@
+# ioSender Avalonia 앱(`ioSender.Avalonia.App`) 코드 평가 보고서
+
+> **평가 리비전**: `master` @ `1c5df33` (평가 시점 워크트리: `ioSender.Core/Expressions/NGCExpr*.cs` 2건 수정 + 신규 테스트 2건 미추적)
+> **평가 일자**: 2026-10-02
+> **평가 범위**: `ioSender.Avalonia.App` (65 파일 / 3,847 LOC) + 이 앱이 소비하는 공유 계층 `ioSender.UI` (48 파일 / 6,942 LOC)
+> **평가 방법**: 빌드·테스트 실행, 정적 구조 대조, **기계적 바인딩 감사 도구**(직접 작성) 실행, **headless 런타임 프로브**(Avalonia.Headless.XUnit) 실행
+> **근거 등급**: `[실측]` 실행 결과로 확인 · `[정적]` 소스/구조 대조로 확인 · `[추정]` 코드 근거 기반 추론(미실행)
+
+---
+
+## 0. 종합 평가
+
+| 항목 | 평가 |
+|------|------|
+| 종합 등급 | **B+** — 구조·계약 설계는 상위권, 실사용 결함 1건과 검증/배선 공백이 등급을 제한 |
+| 빌드 | ✅ `ioSender.slnx` 오류 0 / 경고 2 (모두 `ioSender.App`의 `NU1701`) `[실측]` |
+| 테스트 | ✅ Core 231/231, IntegrationTests 106/106 (1 skip) `[실측]` |
+| 바인딩 정합성 | ✅ 감사 대상 294개 경로 중 미해결 **0건** `[실측]` |
+| 런타임 바인딩 경고 | ✅ MainWindow 전체 렌더 + 쓰기 유발 시 Warning+ **0건** `[실측]` |
+| 아키텍처 규칙 준수 | 🟡 파일 500줄 초과 0개, DI 전용 — 단 **메서드 50줄·네임스페이스 규칙 위반 각 1건** `[정적]` |
+| 실사용 결함 | 🔴 **1건 확정** — 시리얼 보레이트 콤보가 ViewModel과 연결되지 않음 (§4 F-01) `[실측]` |
+| 최대 구조 리스크 | 컴파일타임 바인딩 검증 부재(§4 F-03), 앱 부팅 DI 3중 중복(§4 F-04) |
+
+**핵심 3줄 요약**
+
+1. **기반은 건강하다.** 계층 분리(프레임워크 비의존 `ioSender.UI` 공유), DI 전용 구성, 코드비하인드 최소화, headless E2E 인프라까지 갖춰져 있고, 수치로 확인 가능한 바인딩 정합성은 실제로 0건이다.
+2. **그러나 "무결"은 아니다.** 감사 도구가 잡지 못하는 유형(컴파일 검증·타입 불일치)에 실제 결함이 남아 있다. 보레이트 콤보는 UI에서 값을 고르지도, 고른 값을 전달하지도 못한다(재현 확정).
+3. **다음 단계의 값어치는 "결함 수정"보다 "재발 방지 장치"에 있다.** `AvaloniaUseCompiledBindingsByDefault=false`를 끄는 것 하나가 이 프로젝트가 이미 겪은 "없는 바인딩 30건" 부류의 문제를 컴파일 타임으로 끌어올린다.
+
+---
+
+## 1. 평가 범위와 방법
+
+### 1.1 대상 구성
+
+```
+ioSender.Avalonia.App (net9.0, WinExe, Avalonia 11.2.3)
+├─ Program.cs / App.axaml(.cs)     진입점 + Generic Host DI
+├─ Views/        26 axaml + 26 코드비하인드
+├─ Converters/   ValueConverters(4종) + Converters.axaml
+├─ Services/     AppConfigService, MessageBoxService, MacroEditorService,
+│                ThemeService, UrlService, WindowService
+└─ appsettings.json
+```
+
+참조: `ioSender.Core`(순수 .NET) · `ioSender.Infrastructure` · `ioSender.UI`
+즉 **ViewModel/서비스 계약은 WPF 헤드(`ioSender.App`, 53 파일)와 공유**하고, View만 프레임워크별로 이중 구현하는 구조다.
+
+### 1.2 수행한 검증
+
+| # | 검증 | 방법 |
+|---|------|------|
+| V1 | 솔루션 빌드 | `dotnet build ioSender.slnx` |
+| V2 | 단위/통합 테스트 | `dotnet test ioSender.Core.Tests`, `dotnet test ioSender.IntegrationTests` |
+| V3 | **바인딩 경로 전수 감사** | XAML에서 `{Binding}` 추출 → View↔ViewModel 이름 규약 매핑 → 리플렉션으로 경로 해석 (임시 도구, 저장소 외부) |
+| V4 | **런타임 바인딩 경고 수집** | Avalonia Headless + `Avalonia.Logging.Logger.Sink` 커스텀 싱크로 Warning+ 전량 수집 |
+| V5 | **의심 결함 재현** | `ConnectionView`를 headless 창에 올리고 콤보 상태·VM 값·로그를 실측 |
+
+---
+
+## 2. 검증 결과 (실측)
+
+| 항목 | 결과 |
+|------|------|
+| `ioSender.slnx` 빌드 | **오류 0**, 경고 2 — 둘 다 `ioSender.App`의 `NU1701: HelixToolkit.Wpf 2.27.3`(net9.0-windows7.0 미지원 → .NETFramework 복원). Avalonia 앱 자체 경고는 0 |
+| `ioSender.Core.Tests` | **231 통과 / 0 실패** (문서 기재 187건은 스냅샷 이후 갱신 필요) |
+| `ioSender.IntegrationTests` | **106 통과 / 0 실패 / 1 skip** (`SettingsViewModelTests.HasCommands`) |
+| 바인딩 감사 | 검사 294 · 미해결 **0** · 템플릿 내부로 제외 25 (§8 한계) |
+| 런타임 경고 | MainWindow 렌더 + `ToggleButton.IsChecked` 쓰기 유발 → **0건** |
+| 의심 결함 재현 | 보레이트 콤보 **읽기 실패 + 쓰기 실패** (§4 F-01) |
+| `StreamType` 콤보(enum↔int) | **정상 동작** — `SelectedIndex`가 `Tcp`에서 2로 반영 `[실측]` |
+| 500줄 초과 파일 | **0개** (`ioSender.Avalonia.App`, `ioSender.UI` 전체). 최대는 `Views/MainWindow.axaml` 496줄 |
+
+---
+
+## 3. 아키텍처·규칙 준수 평가
+
+### 3.1 잘 지켜진 것
+
+| 규칙(AGENTS.md) | 평가 |
+|---|---|
+| 계층 격리 (Core 순수 .NET) | ✅ `ioSender.Core`는 Avalonia/WPF 무의존. `ioSender.UI`도 Avalonia/WPF 무의존(net9.0) — 덕분에 두 헤드가 ViewModel을 공유 |
+| 인터페이스 기반 소비 + DI | ✅ 앱의 모든 서비스가 `IXxx` + 생성자 주입. `new`로 서비스 생성하는 곳 없음 |
+| 정적 싱글톤 금지 | ✅ `Comms.com`류 전역 상태 없음. `NullWindowService` 폴백까지 계약으로 처리 |
+| 코드비하인드 최소화 | ✅ 26개 코드비하인드 중 **24개가 헤더 + `InitializeComponent()`뿐**. 실제 로직은 `ConsoleView`(77줄), `GCodeListView`(173줄) 2곳 |
+| ViewModel 로직 소유 | ✅ 바인딩 294개 전량 해석 성공, QuickPanel/탭 전환/미터 오버라이드 등 모두 VM 상태 기반 |
+| 테스트 | ✅ Avalonia 헤드를 대상으로 하는 headless E2E 106건 + ViewModel 단위 테스트 다수 |
+
+### 3.2 규칙 위반·드리프트 `[정적]`
+
+| ID | 내용 | 근거 |
+|----|------|------|
+| R-1 | **메서드 50줄 초과** — `App.OnFrameworkInitializationCompleted`가 **126줄** (69~194행). 호스트 빌더 구성, DEBUG 자동연결, 종료 핸들러가 한 메서드에 뒤섞임 | 규칙 "메서드 50줄 이하" |
+| R-2 | **네임스페이스 규칙 위반** — `OffsetViewModel`이 **전역 네임스페이스**에 선언됨(`OffsetViewModel.cs`에 `namespace` 선언 없음). UI 계층에서 유일 | 규칙 "네임스페이스: `ioSender.UI.ViewModels`". 도구·감사·정적 필터가 네임스페이스 기준일 때 **이 타입을 조용히 건너뛴다**(본 감사 1차 실행에서 실제로 누락됨) |
+| R-3 | **문서 드리프트** — `AGENTS.md`는 `ioSender.UI`를 `net9.0-windows`/CommunityToolkit.Mvvm으로 기술하나 실제는 `net9.0`. 현재 구성이 Avalonia 이식에 유리하므로 **문서를 코드에 맞춰 갱신**해야 함 | `ioSender.UI/ioSender.UI.csproj` |
+| R-4 | **고아 뷰 3개 잔존** — `PIDLogView`, `StepperCalibrationView`, `TrinamicView`: XAML 호스트도, `WindowService` 매핑도 없어 **도달 불가** (해당 VM은 DI에 등록되어 있음) | `views:*` 참조 전수 확인 |
+
+---
+
+## 4. 결함 목록
+
+### F-01 🔴 보레이트 콤보가 ViewModel과 연결되지 않음 (재현 확정)
+
+| 항목 | 내용 |
+|---|---|
+| 위치 | `Views/ConnectionView.axaml:30-37` ↔ `ioSender.UI/ViewModels/ConnectionViewModel.cs:66` |
+| 코드 | `<ComboBox SelectedItem="{Binding BaudRate}">` + 항목이 **문자열 `ComboBoxItem`** / VM 속성은 **`int BaudRate`** |
+| 재현 | headless 창에 `ConnectionView`를 올린 뒤 실측 `[실측]` |
+| 실측 결과 | ① 초기 상태: `SelectedIndex=-1, SelectedItem=null` 인데 `VM.BaudRate=115200` → **현재 값이 화면에 표시되지 않음**<br>② UI에서 `"9600"` 선택: `VM.BaudRate`가 **115200 그대로** → **선택이 반영되지 않음**<br>③ 위 두 실패 동안 Avalonia 로그 **0건**(Warning 이상) → **완전 무음 실패** |
+| 영향 | 시리얼 연결 시 보레이트를 바꿀 수 없고, 현재 값도 확인 불가. 통신 실패의 원인을 UI에서 찾을 수 없는 형태의 결함 |
+| 권고 | `SelectedItem` 대신 `SelectedIndex`+정수 목록, 또는 `ComboBox`에 `int` 바인딩 아이템(`ItemTemplate`/`SelectedItem="{Binding BaudRate}"` + `ItemsSource` 정수 배열) 사용. **동일 유형 검사(§7 P0-2)와 함께 처리 권장** |
+
+> 참고: 같은 화면의 `SelectedIndex="{Binding StreamType}"`(enum↔int)은 실측 결과 **정상 동작**했다. 컴파일 검증이 없어 "우연히 되는" 형태이므로 함께 명시적 형태로 정리하는 편이 좋다(F-13).
+
+### F-02 🟠 매크로 편집이 아무 동작도 하지 않음
+
+| 항목 | 내용 |
+|---|---|
+| 위치 | `Services/MacroEditorService.cs:50-54` (상시 `null` 반환 스텁) ↔ `ioSender.UI/ViewModels/MacroExecuteViewModel.cs:136` |
+| 근거 | `_macroEditor.ShowEditor(Macros);` — **반환값을 사용하지 않음**. 스텁이 `null`만 반환하므로 사용자 관점에서 "편집" 버튼이 무반응 |
+| 권고 | (a) 실제 편집기 창 포팅, 또는 (b) 미구현이면 `IMessageBoxService`로 "미지원" 안내 + 버튼 비활성화. **"눌러도 아무 일이 없는 버튼"은 이 앱이 이미 정리한 결함 유형**(문서 §2.4) |
+
+### F-03 🟠 컴파일타임 바인딩 검증 부재 (구조 리스크)
+
+| 항목 | 내용 |
+|---|---|
+| 위치 | `ioSender.Avalonia.App.csproj:8` → `<AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>` |
+| 근거 | 모든 XAML에 `x:DataType`이 없어 **바인딩 오타·경로 오류·타입 불일치가 컴파일에서 잡히지 않는다**. 이 프로젝트는 실제로 "없는 바인딩 경로 30건"과 "런타임 오류 17건"(docs/project-status.md §2.1)을 겪었고, 그 잔여 위험이 F-01과 같은 형태로 남아 있다 |
+| 반증 아님 | 현재 런타임 경고가 0건이라는 점은 **현재 코드가 맞다**는 뜻일 뿐, 회귀 방지 장치가 있다는 뜻은 아니다 |
+| 권고 | `AvaloniaUseCompiledBindingsByDefault=true` + 각 뷰에 `x:DataType="vm:XxxViewModel"`. 이 과정에서 F-01이 컴파일 오류/경고로 즉시 드러난다 |
+
+### F-04 🟠 앱 부팅 DI가 3곳에 중복되고, E2E 테스트는 프로덕션과 다른 컨테이너를 쓴다
+
+| 항목 | 내용 |
+|---|---|
+| 위치 | `App.axaml.cs:79-101`(프로덕션) · `ioSender.IntegrationTests/UI/MainWindowE2ETests.cs:33-45`(E2E) · `ioSender.App/App.xaml.cs:75-85`(WPF) |
+| 근거 | E2E는 `IWindowService` / `IThemeService` / `IUrlService`를 **등록하지 않는다**. 따라서 테스트의 다이얼로그 호출은 `NullWindowService`(no-op)로 흡수되어 **`WindowService` 매핑·실제 창 표시·테마/링크 경로를 전혀 검증하지 못한다** |
+| 부작용 | 프로덕션에는 있고 테스트에는 없는 서비스가 생기면(또는 반대) 테스트가 통과해도 앱이 깨질 수 있다. WPF 헤드는 `IWindowService`를 아예 등록하지 않아 **공유 ViewModel의 다이얼로그 커맨드가 무반응**(별도 헤드 이슈) |
+| 권고 | `AddIoSenderAvaloniaApp()` 확장 메서드 하나로 부팅 구성을 단일화하고, 프로덕션·E2E·(가능하면) WPF가 이를 공유 |
+
+### F-05 🟠 `appsettings.json`이 배포되지도, 읽히지도 않는다
+
+| 항목 | 내용 |
+|---|---|
+| 근거 | `[실측]` `bin/Debug/net9.0/`에 `appsettings.json` 없음(csproj에 `Content`/`CopyToOutputDirectory` 항목 없음). `[정적]` 앱 전체에 `IConfiguration`/`GetSection` 사용처 **0건** |
+| 불일치 | 파일에는 `Simulator.AutoConnect: true`, `Host: localhost`, `Port: 2324`, `AutoLoadFile: test_gcode.nc`, `App.Locale: ko-KR`, `Connection.DefaultBaudRate: 115200`이 선언돼 있으나, 실제 동작은 `App.axaml.cs`의 DEBUG 블록에 **하드코딩**(`"localhost:2324"`, `"..\..\..\..\..\test_gcode.nc"`) |
+| 영향 | ① 설정 파일이 죽은 자산 → 값 변경이 무효 ② 기본 로케일/보레이트/시뮬레이터 설정이 연결되지 않음 ③ 상대경로 5단계 상향은 디렉터리 구조/실행 위치가 바뀌면 조용히 실패 |
+| 권고 | (a) csproj에 `<Content Include="appsettings.json" CopyToOutputDirectory="PreserveNewest">` 추가, (b) 자동연결 코드를 `IConfiguration` 기반으로 전환(및 `#if DEBUG` + 환경변수 게이트 유지), (c) 픽스처 경로는 `AppContext.BaseDirectory` 기준이 아니라 설정값/`FilePicker`로 |
+
+### F-06 🟠 `WindowService`에 매핑 없는 ViewModel은 예외를 던진다
+
+| 항목 | 내용 |
+|---|---|
+| 위치 | `Services/WindowService.cs:54-71` — `switch`로 4개 VM만 매핑(`About/ErrorsAndAlarms/Connection/Language`), 그 외 `NotSupportedException` |
+| 근거 | `[정적]` 현재 `ShowDialogAsync` 호출 지점은 매핑된 4개뿐이라 **잠재 위험**. 그러나 DI에는 창/다이얼로그 성격 VM이 17개 등록돼 있고(`MacroEditorViewModel`, `CameraViewModel`, `PortDialogViewModel`, `LatheWizardsViewModel`, `GCodeViewerConfigViewModel`, `JobParametersViewModel` …), 그중 하나를 메뉴/버튼에 연결하는 순간 런타임 예외가 된다 |
+| 권고 | 미매핑 VM에 대해 `NullWindowService`와 동일하게 **로그 + 사용자 안내로 강등**하고, 매핑 누락을 테스트로 고정(등록된 VM ↔ View 매핑 전수 검사 1건) |
+
+### F-07 🟠 앱 부팅 코드의 품질 문제 (F-04와 동일 위치)
+
+| 항목 | 근거 |
+|---|---|
+| 동기 블로킹 | `_host.StartAsync().GetAwaiter().GetResult()` (`App.axaml.cs:103`) — 시작 경로의 sync-over-async. 현재는 디스패처 루프 이전이라 실패가 관측되지 않지만, `IDiagnosticsService`/호스트 서비스가 UI 스레드를 요구하는 순간 교착으로 바뀐다 |
+| `async void` 핸들러 | `desktop.Exit += async (s, e) => { ... }` (`:170-180`) — 예외가 관측되지 않는다 |
+| 예외 삼킴 | DEBUG 자동연결의 `catch { }` (`:166`) 및 내부 `catch (Exception ex) { diag.LogTrace(...) }` — 오류를 Trace로만 남겨 진단 경로에서 사라짐 |
+| 관심사 혼합 | 126줄 메서드(R-1) + 하드코딩 시뮬레이터 접속(F-05) |
+
+**권고**: 부팅 로직을 `AvaloniaAppBootstrapper`(호스트 구성) / `DebugAutoConnect`(개발 편의) / `ExitHandler`로 분리하고, `StartAsync`는 `OnFrameworkInitializationCompleted`에서 블로킹하지 않는 방식(예: `desktop.ShutdownMode` 조정 후 `StartAsync()` 결과를 `Exit`에서 정리)으로 정리.
+
+### F-08 🟡 `ConsoleView` 코드비하인드가 이벤트 구독을 해제하지 않는다
+
+- 위치: `Views/ConsoleView.axaml.cs:58-64` — `DataContextChanged`에서 `vm.OutputLog.CollectionChanged += ...`만 하고 `-=`가 없다.
+- 근거: `[정적]` Avalonia 앱 Views 전체에서 `-=` 사용처 **0건**.
+- 영향: `ConsoleViewModel`은 싱글톤이고 `ConsoleView`는 탭 전환/재생성 시 여러 번 만들어질 수 있으므로 **중복 구독 → 중복 스크롤** 및 뷰 수명 누수.
+
+### F-09 🟡 `GCodeListView` 드래그 오버레이 구현의 취약점
+
+| 항목 | 근거 |
+|---|---|
+| `Content` 런타임 교체 | `ShowDropOverlay()`가 `Content`를 새 `Panel`로 갈아끼우고 `HideDropOverlay()`가 `host.Children[0]`을 복원 (`:130-172`). 중첩/중복 호출이나 상위 XAML 재구성 시 원본 트리와 어긋난다. XAML 선언적 오버레이(`IsVisible` 바인딩)가 안전 |
+| 데드 필드 | `_isDragOver` (`:53`)는 대입만 되고 읽히지 않는다. `partial` 클래스라 컴파일러 경고(CS0414)도 억제되어 조용히 남는다 |
+| `async void` | `OnDrop` (`:99`) — 예외가 관측되지 않음. `HandleFileDrop` 내부가 자체 `try/catch`를 갖고 있어 실위험은 낮음 |
+| 지역화 불일치 | 오버레이 문구만 영어(`"📁 Drop GCode file here"`) — 나머지 UI는 한국어 |
+
+### F-10 🟡 서비스 계층 세부 결함
+
+| ID | 위치 | 내용 |
+|----|------|------|
+| F-10a | `Services/MessageBoxService.cs:100-101` | `((StackPanel)window.Content!).Children[1]` 캐스팅으로 버튼을 찾아 클릭을 연결 — 레이아웃을 한 줄만 바꿔도 즉시 깨진다. 버튼 인스턴스를 변수로 잡아 연결할 것 |
+| F-10b | `Services/AppConfigService.cs:110-121` | `Save()`에 예외 처리가 없다(디스크/권한 실패 시 앱 크래시). `_data`는 무잠금 `Dictionary`이며 UI/백그라운드에서 동시 접근 시 위험 |
+| F-10c | `Services/AppConfigService.cs:123-139` | 손상된 JSON을 `catch {}`로 **로그 없이 폐기** → 사용자 설정이 조용히 초기화된다. 백업/로그 필요 |
+| F-10d | `Converters/ValueConverters.cs` | `BoolToLedConverter`와 `BoolToColorConverter`가 색만 다른 중복 구현. 두 `ConvertBack`은 의미 없는 역변환(브러시 동등 비교). `BoolToVisibilityConverter`는 **XAML 사용처 0건(죽은 리소스)** |
+| F-10e | 다수 XAML | `StringFormat={}`(no-op) 8곳, `ToggleButton.IsChecked`와 `Command`를 동시에 쓰는 이중 상태 패턴(동작 무해, 가독성 저하) |
+
+### F-11 🟡 지역화 미적용
+
+- `[정적]` 모든 사용자 문구가 XAML/코드에 한국어로 하드코딩되어 있고 `Locale/` 리소스를 쓰지 않는다. `LanguageView`/`LanguageViewModel`과 메뉴는 존재하므로 **화면은 바뀌지만 문자열은 바뀌지 않는다.**
+- 권고: 최소한 Avalonia 앱의 View 문자열을 리소스 사전으로 승격(또는 언어 메뉴를 "미지원"으로 숨김) — 미완성 UI를 노출하는 것보다 낫다.
+
+### F-12 🟡 `MainWindow.axaml` 496줄 (규칙 한계까지 4줄)
+
+- 상한 500줄 규칙은 지켰지만 여유가 4줄이다. 파일 하나가 메뉴/툴바/좌측 DRO·Signals/우측 6개 퀵패널/하단 제어바/상태바를 모두 담는다.
+- 권고: `StatusBarView`, `GrblTabView`, `QuickPanelHost` 정도로 분할 — 후속 기능 추가 시 즉시 규칙 위반이 되므로 **선제 분할** 권장.
+
+### F-13 🟡 죽은 테스트 프로젝트 / 검증 공백
+
+- `ioSender.UITests`(FlaUI WPF 자동화)는 **솔루션에 포함되지 않았고** Avalonia 헤드를 대상으로 하지 않는다 → 실질적으로 사장된 자산.
+- Avalonia 앱의 **서비스 5종**(`AppConfigService`/`MessageBoxService`/`MacroEditorService`/`ThemeService`/`UrlService`/`WindowService`)에 대한 단위 테스트가 없다(F-06의 예외 경로가 그래서 남아 있다).
+
+---
+
+## 5. 강점 (유지해야 할 자산)
+
+1. **ViewModel 공유가 실제로 성립한다.** `ioSender.UI`가 `net9.0`(프레임워크 비의존)이고 Avalonia/WPF 참조가 없어, 두 헤드가 6,942 LOC의 UI 로직을 그대로 공유한다. 이 결정이 WPF → Avalonia 이행 비용을 View 계층으로 국한시켰다.
+2. **headless E2E 인프라가 이미 제대로 만들어져 있다.** `TestAppBuilder`/`TestApp`이 **프로덕션 `Converters.axaml`을 `avares://`로 공유**해 `StaticResource` 해석까지 실제와 동일하게 검증한다(`ioSender.IntegrationTests/TestAppBuilder.cs:31`). 106건이 실패 없이 돌아간다는 것은 이 앱이 "기동만 되는 상태"가 아님을 뜻한다.
+3. **계약 우선 설계.** `IWindowService`/`IThemeService`/`IUrlService` + `NullWindowService` 폴백으로 헤드 미등록 상황을 안전하게 흡수한다. `IClosableDialog`로 창 닫기 요청을 ViewModel에서 분리한 것도 좋다.
+4. **바인딩 정합성 유지.** 감사 294개 경로 미해결 0건 + 런타임 경고 0건. `docs/project-status.md`가 주장한 수치를 **독립적으로 재현**했다.
+5. **코드비하인드 규율.** 26개 중 24개가 순수 부트스트랩이며, 실로직 2곳 모두 View 전용 관심사(스크롤, 드래그&드롭)에 한정된다.
+6. **500줄 규칙 준수.** Avalonia 앱·UI 계층 전체에서 초과 파일 0개.
+
+---
+
+## 6. 이식 완성도 (기능 격차)
+
+| 영역 | 상태 | 근거 |
+|------|------|------|
+| Grbl 탭 (DRO/Signals/MDI/스핀들/급이송/쿨런트/THC/작업 파라미터) | ✅ 구현 | `MainWindow.axaml` 인라인 + `views:*` |
+| 프로그램 목록 / 콘솔 | ✅ 구현 (드래그&드롭, 필터, 자동스크롤) | `GCodeListView`, `ConsoleView` |
+| 좌표계 오프셋 / 공구 / 설정(Grbl·앱) | ✅ 구현 | 탭 배선 확인 |
+| 다이얼로그 4종 (정보/에러코드/연결/언어) | ✅ 구현 | `WindowService` 매핑 |
+| **3D 뷰어** | ⛔ 자리표시자 | `MainWindow.axaml:409-415` "추후 이식" (`GCodeViewerViewModel.Render` 호출자 없음) |
+| **매크로 편집기** | ⛔ 무동작 스텁 | F-02 |
+| **프로빙 / SD 카드** | ⛔ 정적 스텁 | 컨트롤은 그리나 바인딩 0건, 버튼 `IsEnabled="False"` |
+| **선반 마법사(Lathe)** | ⛔ 자리표시자 | `MainWindow.axaml:433-439` |
+| **카메라** | ⛔ 비활성 | 메뉴/툴바 하드코딩 `IsEnabled="False"` |
+| PID 로그 / 스텝 보정 / Trinamic | ⛔ 도달 불가 | 고아 뷰 3개 (R-4) |
+| 지역화 | 🟡 화면만 존재 | F-11 |
+
+---
+
+## 7. 권고 로드맵
+
+### P0 — 실사용/재발 방지 (1일 이내)
+
+1. **F-01 수정**: 보레이트 콤보를 `int` 바인딩으로 교정하고 회귀 테스트 추가(현재 값을 화면에 표시하고, 선택이 VM에 반영되는지 검증). `StreamType`도 같은 형태로 명시화.
+2. **F-03 조치**: `x:DataType` + 컴파일 바인딩 활성화. 이 작업만으로 §4의 나머지 바인딩 부류 결함이 컴파일 오류로 승격된다.
+3. **F-04 조치**: `AddIoSenderAvaloniaApp()` 단일 부팅 확장 도입 → 프로덕션/E2E가 같은 컨테이너를 쓰도록 변경(E2E에 `WindowService`/`ThemeService`/`UrlService` 등록).
+4. **R-2 조치**: `OffsetViewModel`에 `namespace ioSender.UI.ViewModels;` 추가(1줄).
+
+### P1 — 신뢰성·일관성 (2~3일)
+
+5. F-06: `WindowService` 미매핑 VM 강등 처리 + "등록된 VM 전부 View 매핑 보유" 테스트.
+6. F-05: `appsettings.json` 배포 + 자동연결/기본값을 설정 기반으로 전환, 픽스처 상대경로 제거.
+7. F-07 + R-1: 부팅 로직 3분할, `StartAsync` 비블로킹화, `async void` 핸들러 정리.
+8. F-02 + F-13: 미구현 기능의 **명시적 비활성화/안내**(무반응 버튼 제거), 사장된 `ioSender.UITests` 정리 또는 Avalonia 대응으로 전환.
+
+### P2 — 품질 (여유 시)
+
+9. F-08(구독 해제), F-09(오버레이 XAML화·데드 필드·문구), F-10(서비스 견고화·컨버터 중복 제거), F-12(`MainWindow.axaml` 분할), F-11(지역화 또는 메뉴 숨김), R-3(문서 갱신).
+10. WPF 헤드(`ioSender.App`)의 `IWindowService` 미등록 문제 해결 또는 **폐기 결정** — 두 View 계층을 계속 유지할지에 대한 방침을 먼저 정하는 것이 장기 비용에 가장 크게 작용한다.
+
+---
+
+## 8. 부록 — 재현 방법과 감사 한계
+
+### 8.1 재현 명령
+
+```bash
+dotnet build ioSender.slnx
+dotnet test ioSender.Core.Tests
+dotnet test ioSender.IntegrationTests
+```
+
+### 8.2 이번 평가에 쓴 추가 검증(저장소 외부 임시 프로젝트)
+
+- **바인딩 감사 도구**: `ioSender.UI`를 ProjectReference로 참조하는 콘솔 앱.
+  ① XAML에서 `x:Class`로 View 이름 추출 → ② 규약(`XxxView`→`XxxViewModel`, `MainWindow`/`DROControl`/`SignalsControl`은 명시 매핑)으로 VM 결정 → ③ `{Binding}` 확장을 중괄호 깊이 기반으로 추출(`StringFormat` 내부 중괄호 안전) → ④ 리플렉션으로 경로 세그먼트 해석 → ⑤ 루트에서 실패한 경로는 다른 VM에서 성공하면 `DataContext="{Binding X}"` 오버라이드로 분류.
+- **런타임 프로브**: `Avalonia.Headless.XUnit` + `AvaloniaTestApplication`, `Logger.Sink`에 커스텀 `ILogSink`(Warning+) 장착, `MainWindow` 렌더 및 `ToggleButton.IsChecked` 쓰기 유발 후 로그 0건 확인. `ConnectionView`를 headless 창에 올려 콤보 `ItemCount/SelectedIndex/SelectedItem`과 VM 값을 출력(F-01의 근거).
+- 위 도구는 저장소를 오염시키지 않도록 작업 후 삭제했으며, 본 보고서에 방법을 남긴다.
+
+### 8.3 감사가 놓친 영역(한계 명시)
+
+| 한계 | 설명 |
+|------|------|
+| 템플릿 내부 25건 | `DataTemplate`/`DataGrid` 컬럼 내부 바인딩은 아이템 타입 기준으로 해석해야 하므로 기계 검사에서 제외(수동 확인 결과 `GCodeBlock` 3개 컬럼은 정상) |
+| **타입 불일치 미검출** | 경로 해석만 하므로 **F-01(문자열 아이템 ↔ int 속성)을 잡지 못했다.** 그래서 별도 런타임 프로브로 확인했다 — 이 유형은 사람 리뷰 또는 컴파일 바인딩(F-03)으로만 잡힌다 |
+| 검증 범위 | 정적/headless 검증이며 실물 Grbl 컨트롤러 연결, 실제 창 표시(모달 동작), 시리얼 포트 열기 경로는 미검증 |
+| 리비전 | 평가 시점 워크트리에 `ioSender.Core/Expressions` 수정이 있어, 해당 파일은 평가 대상 밖이다 |
+
+---
+
+## 9. 조치 이력 (2026-10-02) — P0~P2 전량 수행
+
+확정된 방향: ① Avalonia 단일 헤드(WPF 헤드·FlaUI UI 테스트 폐기), ② 지역화를 리소스 사전으로 승격(ko-KR/en-US), ③ `ioSender.UITests` 삭제.
+
+### 9.1 조치 후 실측
+
+| 항목 | 조치 전 | 조치 후 |
+|------|--------|--------|
+| `ioSender.slnx` 빌드 | 오류 0 / 경고 2 (`NU1701`) | **오류 0** (WPF 제거로 `NU1701` 소멸) |
+| `ioSender.Core.Tests` | 231 통과 | **231 통과** |
+| `ioSender.IntegrationTests` | 106 통과 / 1 skip | **141 통과 / 1 skip** (+35: 회귀·배선·서비스·지역화 테스트) |
+| 솔루션 프로젝트 수 | 7 | **6** (Avalonia 단일 헤드) |
+| `MainWindow.axaml` | 496줄 | **116줄** (`GrblTabView` 353 + `StatusBarView` 44로 분리) |
+| 컴파일 바인딩 | 비활성 | **활성** (`x:DataType` 27개 뷰) |
+| 지역화 | 하드코딩 | **리소스 사전 201키 × 2언어**, 재시작 없이 전환 |
+| 런타임 바인딩 경고 | 0건 | **0건** (headless 재측정) |
+
+### 9.2 항목별 결과
+
+| ID | 조치 | 검증 근거 |
+|----|------|-----------|
+| F-01 보레이트 콤보 | 항목을 `int`로, `SelectedItem` 바인딩 교정 | `ConnectionViewTests` — 값 표시 + 선택 반영 왕복 |
+| F-02 매크로 편집 무동작 | `IMacroEditorService.IsAvailable` 도입, 미지원 시 버튼 비활성 + 툴팁 | `MacroExecuteViewTests` 2건 |
+| F-03 컴파일 바인딩 | 플래그 활성 + `x:DataType` 전 뷰 적용 | 빌드가 오류 1건을 즉시 검출(매크로 `$parent` 바인딩) → 수정 |
+| F-04 부팅 DI 중복 | `AddIoSenderAvaloniaApp()` 단일 컴포지션 루트, E2E도 동일 사용 | E2E가 실제 `WindowService`/`ThemeService`/`UrlService`로 동작 |
+| F-05 appsettings | `<None CopyToOutputDirectory>` + `Simulator` 섹션 기반 자동연결, 픽스처 상대경로 제거 | `App.axaml.cs`/`DebugAutoConnect` |
+| F-06 WindowService 예외 | 미매핑 VM은 로그 후 무시(강등) | `WindowServiceTests` 3건 |
+| F-07/R-1 부팅 코드 | 50줄 이하 메서드로 분리, 호스트 비블로킹 시작, `async void` 제거 | `App.axaml.cs` |
+| F-08 ConsoleView 구독 | attach/detach + DataContext 변경 시 해제 | 코드 리뷰 |
+| F-09 GCodeListView | 오버레이 XAML 선언, 데드 필드 제거, 문구 한국어화, 컨텍스트 메뉴 배선 | DataGrid 렌더링 테스트, 컨텍스트 메뉴 커맨드 연결 |
+| F-10 서비스 견고화 | `ConfirmAsync` 재설계(버튼 인스턴스 사용), `AppConfigService` 잠금 + 저장 실패 로그 + 손상 파일 `.invalid` 보존, 컨버터 중복 제거 | `AppConfigServiceTests` 3건, `MessageBoxService` 재작성 |
+| F-11 지역화 | `Locale/Strings.{ko-KR,en-US}.axaml` + `ILocalizationService` + `AppThemes`/`LocalizationService` 단일 설치 | `LocalizationServiceTests` 3건, 리소스 정합성 3건 |
+| F-12 MainWindow 비대 | `GrblTabView`/`StatusBarView` 분리 | E2E 21건 전량 통과 |
+| F-13 죽은 테스트 자산 | `ioSender.UITests` 삭제, 미테스트 서비스에 테스트 추가 | 서비스 테스트 12건 신규 |
+| R-2 전역 네임스페이스 | `OffsetViewModel`에 네임스페이스 추가 | 바인딩 감사에서 정상 해석 |
+| R-3 문서 드리프트 | `AGENTS.md`/`project-status.md`/본 문서 갱신 | 문서 diff |
+| R-4 고아 뷰 | 의도된 "추후 구현" 스텁으로 유지(삭제 대신 명시) | `project-status.md` §3.1 |
+
+### 9.3 조치 중 **새로 발견**한 결함 (감사가 놓친 유형)
+
+| ID | 증상 | 근거 | 조치 |
+|----|------|------|------|
+| N-1 | **프로그램 목록이 빈 화면** — `Avalonia.Controls.DataGrid` 컨트롤 테마가 App.axaml에 없어 DataGrid가 아무것도 그리지 않음 | headless 렌더링 테스트가 `TextBlock` 0개를 반환 → 테마 추가 후 통과 | `AppThemes.Install()`로 Fluent + DataGrid 테마 단일 설치, `GCodeListViewTests`로 고정 |
+| N-2 | 매크로 실행 확인창이 **결과와 무관하게 실행** (`ShowError`로 질문, 반환값 무시) | `MacroExecuteViewModel.ExecuteMacroAsync` | `IMessageBoxService.ConfirmAsync` 신설 + 거절 시 중단 |
+| N-3 | "여기서부터 실행"이 확인 콜백 미설정 시 **확인 없이 실행** | `GCodeListViewModel.StartFromHereAsync`. 결함 | 메시지박스 폴백으로 변경, 거절 테스트 추가 |
+| N-4 | GCode 목록의 전송/복사/중단점 커맨드가 **UI에서 도달 불가**(컨텍스트 메뉴 주석만 존재) | `GCodeListView.axaml` | 컨텍스트 메뉴 4개 배선 |
+| N-5 | 앱 설정의 언어 목록이 ViewModel 배열(8개)과 ComboBox 항목(6개)이 **순서·개수 불일치** | `AppConfigViewModel.AvailableLanguages` vs `AppConfigView.axaml` | `SupportedCultures` 기반 `ItemsSource`로 일원화 |
+| N-6 | 테스트 클래스 7곳이 `public Dispose()`를 두고 `IDisposable` 미구현 → **xUnit이 정리 로직을 호출하지 않음** | 빌드 경고 `xUnit1013` | `: IDisposable` 추가(경고 소멸, 정리 실제 수행) |
+
+**N-1~N-6 검증 중 추가로 드러난 3건** (N-7은 배선 검증 테스트가, N-8·N-9는 그 검증 중 발견):
+
+| ID | 증상 | 근거 | 조치 |
+|----|------|------|------|
+| N-7 | 컨텍스트 메뉴 4개 항목의 `Command`가 **런타임에 `null`** — `ContextMenu`는 논리 트리에 없어 DataContext를 상속받지 않는다. 즉 **N-4는 "컴파일만 통과한 미해결"이었다** | `ContextMenu_Items_AreBoundToTheViewModelCommands` 최초 실행 실패: `not to contain <null>s, but found several at indices {0,1,2,3}` | `DataContext="{Binding #BlocksGrid.DataContext}"` + `x:DataType` 명시 → 통과. 팝업 계열(`ContextMenu`/`Flyout`) 사용처가 앱 전체에서 이 1곳뿐임을 전수 확인 |
+| N-8 | DataGrid가 `SelectionMode="Extended"`인데 선택 목록이 VM에 전달되지 않아 **다중 선택 전송/복사가 항상 1줄만 처리** | `DataGrid.SelectedItems`에는 공개 setter가 없어 바인딩 불가(N-4 조치 중 발견) | `BlocksGrid.SelectionChanged` → `vm.SelectedBlocks` 스냅샷 전달, `SelectedBlocks`를 비제네릭 `IList?`로 변경. 다중 선택 테스트 2건 |
+| N-9 | 앱 시작 시 **언어 우선순위 역전** — appsettings를 나중에 적용해 사용자가 저장한 언어 선택을 매번 덮어씀 | `App.axaml.cs` 호출 순서(`ShowMainWindow` → `ApplyConfiguredCulture`) | 기본값(appsettings)을 ViewModel 생성 **이전**에 적용 → 저장된 선택이 최종 승자. `PersistedLanguage_IsApplied_WhenTheViewModelIsCreated` 등 4건 |
+
+### 9.4 의도적으로 남긴 경계
+
+| 항목 | 이유 |
+|------|------|
+| ViewModel의 `IMessageBoxService` 메시지 문자열(약 20곳)은 C# 리터럴 | 서비스 계약에 키를 넘기려면 인터페이스 변경이 필요하다. 다음 단계에서 `ILocalizationService`를 ViewModel에 주입해 이관하는 것이 자연스럽다 |
+| XAML의 기술 토큰(축·프로토콜·단위: `X:`, `G28`, `mm/min`, `WCS:`, `Rx:`, 상태 기호)은 인라인 유지 | 번역 대상이 아니며, 남은 인라인 목록은 `LocalizationResourceTests`가 아니라 §9.4에 명시 |
+| `PIDLogView`/`StepperCalibrationView`/`TrinamicView` 3개는 여전히 도달 불가 스텁 | 삭제 대신 "추후 구현"으로 명시 유지(이전 세션 결정 존중) |
+| 모달 다이얼로그의 실제 표시·시리얼 포트 열기 | headless로 검증 불가 — 실기 확인 필요 |
+
+---
+
+## 10. 재평가 (2026-10-02, 워킹 트리)
+
+> **대상**: 커밋되지 않은 워킹 트리 (`HEAD = 1c5df33` + §9 조치 미커밋분, `git status` 145건)
+> **범위**: `ioSender.Avalonia.App` (66 파일) + 소비 계층 `ioSender.UI`
+> **방법**: `dotnet build`/`dotnet test` 재실행, 소스 전수 대조, 리소스 키 기계 감사, 무반응 컨트롤 스캔
+> **근거 등급**: `[실측]` 실행 결과 · `[정적]` 소스 대조 · `[추정]` 추론
+
+### 10.1 실측 재현
+
+| 항목 | 결과 |
+|------|------|
+| `dotnet build ioSender.slnx` | **오류 0 / 경고 0** `[실측]` |
+| `dotnet test ioSender.Core.Tests` | **231 통과 / 0 실패** `[실측]` |
+| `dotnet test ioSender.IntegrationTests` | **141 통과 / 0 실패 / 1 skip** `[실측]` |
+| 500줄 초과 파일 | **0개** (최대 `Views/GrblTabView.axaml` 353줄) `[실측]` |
+| 코드비하인드 실로직 | **2곳** (`ConsoleView` 103줄, `GCodeListView` 130줄) — 나머지 17개는 헤더+부트스트랩 50줄 `[실측]` |
+| 리소스 키 정합성 | ko-KR 203 = en-US 203, XAML `{DynamicResource}` 사용 키 **누락 0** `[실측]` |
+| DI 단일 컴포지션 루트 | 프로덕션·E2E가 `AddIoSenderAvaloniaApp()` 공유 `[정적]` |
+| `appsettings.json` 배포 | `bin/Debug/net9.0/`에 존재 `[실측]` |
+
+§9의 조치 대부분은 코드에 실제로 살아 있음을 확인했다 — `ConsoleView` 구독 해제, `AppConfigService` 잠금·저장 실패 로그·손상 파일 `.invalid` 보존, 컨버터 중복 제거, 컴파일 바인딩 + `x:DataType`, `AppThemes` DataGrid 테마, `WindowService` 강등, `DebugAutoConnect` 설정 기반화, GCode 컨텍스트 메뉴 4개 배선.
+
+### 10.2 문서 ↔ 코드 불일치 (조치 미반영)
+
+| ID | 내용 | 근거 |
+|----|------|------|
+| **A-1** | **§9.3 N-5 "수정 완료"가 코드에 없다.** `AppConfigView`의 언어 콤보는 여전히 **6개 하드코딩 `ComboBoxItem` + `SelectedIndex="{Binding SelectedLanguageIndex}"`** 인데, `AvailableLanguages`는 `SupportedCultures`에서 오는 **2개**뿐이다. 결과: ① 인덱스 0 = "English"인데 `AvailableLanguages[0]` = `ko-KR` → **영어를 고르면 한국어가 적용**(앞의 두 항목이 뒤바뀜) ② 인덱스 2~5(日本語/中文/Deutsch/Français)는 `OnSelectedLanguageIndexChanged`의 범위 검사로 **무음 무시**되지만 `SelectedLanguageIndex`는 저장 → 재시작 시에도 무효 인덱스가 복원됨 ③ 뷰를 렌더하는 테스트가 없어 회귀가 고정되지 않음(`AppConfigViewModelTests`는 ViewModel만 검증) | `Views/AppConfigView.axaml:14-21`, `ioSender.UI/ViewModels/AppConfigViewModel.cs:62-63,188-193`, `Services/LocalizationService.cs:57` `[정적]` |
+| **A-2** | **§6의 "SD 카드 … 버튼 `IsEnabled=\"False\"`"이 사실과 다르다.** `SDCardView`의 버튼 7개에는 `Command`도 `IsEnabled`도 없다 → 탭은 도달 가능하고 **버튼이 눌리지만 아무 일도 일어나지 않는다.** 실제로 비활성인 것은 `ProbingView`뿐 | `Views/SDCardView.axaml:11-13,21-24`, `Views/ProbingView.axaml:33-34` `[정적]` |
+| **A-3** | `project-status.md` §4 "워킹트리: 수정·삭제 잔여 0건"은 실제와 다르다 — 현재 145건(수정·삭제·미추적). 본 문서의 §9 조치 전체가 미커밋 상태다 | `git status --short` `[실측]` |
+
+### 10.3 실사용 결함
+
+| ID | 증상 | 근거 | 권고 |
+|----|------|------|------|
+| **B-1** | **SD 카드 탭의 무반응 버튼 7개** (마운트/새로고침/업로드/실행/중지/삭제/되감기) — 눌러도 완전 무음 | `Views/SDCardView.axaml` `[정적]` | `ProbingView`처럼 `IsEnabled="False"` + "연결 후 활성화" 안내로 통일, 또는 커맨드 배선 |
+| **B-2** | **툴바 ⚙(설정) 버튼이 무반응** — `Command` 없음. `MainViewModel`에 메인 탭 선택 커맨드가 없고 메인 `TabControl`도 `SelectedIndex`가 미바인딩이라 현재 상태로는 배선할 대상 자체가 없다 | `Views/MainWindow.axaml:60,73`, `ioSender.UI/ViewModels/MainViewModel.cs` `[정적]` | `MainTabIndex`(int) 추가 → `TabControl.SelectedIndex` 바인딩 + ⚙ → 설정 탭 |
+| **B-3** | **지역화 누락(코드 생성 UI)** — `en-US`로 전환해도 다이얼로그 제목·버튼이 한국어로 남는다: `WindowService` 제목 "연결 설정"/"언어 설정", `MessageBoxService` 버튼 "확인"/"취소". 대응 리소스 키도 없다 | `Services/WindowService.cs:87,90`, `Services/MessageBoxService.cs:94,116` `[정적]` | `Window_ConnectionSettings` 등 키 추가 후 주입된 `ILocalizationService`로 조회 (§9.4에서 한 번 미룬 항목) |
+| **B-4** | **잡 실행 중 메뉴바 전체가 비활성** — `<Menu IsEnabled="{Binding Job.IsNotRunning}">`가 File/Camera/Help/Language를 모두 감싼다 → 실행 중에는 위키·정보·**종료**도 열 수 없다 | `Views/MainWindow.axaml:16` `[정적]` | 비활성 범위를 파일 계열로 좁히고 Exit/Help는 항상 활성 |
+
+### 10.4 검증 공백
+
+| ID | 내용 |
+|----|------|
+| C-1 | **"런타임 바인딩 경고 0건"이 테스트로 고정되지 않았다** — `Avalonia.Logging.Logger.Sink`/`ILogSink` 검사가 통합 테스트에 없다(§8.2의 프로브는 저장소 밖 임시 도구였다). 컴파일 바인딩이 오타·경로 오류는 막지만, `DataTemplate` 내부(아이템 타입 기준) 경로는 여전히 런타임에만 드러난다 |
+| C-2 | **뷰 렌더 테스트 공백** — UI 테스트는 Connection/GCodeList/MacroExecute/MainWindow/WindowService 5종뿐. `AppConfigView`·`SDCardView`·`ProbingView`·`WorkParametersView`·`THCMonitorView`·`MachinePositionView`는 렌더 검증이 없다(A-1·A-2·B-1이 정확히 이 공백에 해당) |
+| C-3 | 리소스에는 6개 언어 키(`App_Japanese`/`App_German`/…)가 남아 있는데 서비스 `SupportedCultures`는 2개다 → "지원 언어"의 단일 진실 공급원이 갈렸다(A-1과 같은 뿌리) |
+
+### 10.5 죽은 코드 / 미연결 (기존 문서와 일치)
+
+- `MainViewModel.CurrentView` + `SwitchViewCommand` — Avalonia XAML 사용처 **0건** `[정적]`
+- `MainViewModel.GCodeViewer`는 노출되지만 3D 서브탭은 자리표시자(`Render` 호출자 없음) `[정적]`
+- 고아 뷰 3개(`PIDLogView`/`StepperCalibrationView`/`TrinamicView`) — XAML·`WindowService` 참조 **0건**, `project-status.md` §3.1 결정대로 유지 `[정적]`
+
+### 10.6 종합
+
+| 항목 | 이전(§9) | 재평가 |
+|------|-----------|--------|
+| 종합 등급 | B+ | **B+ 유지** — 기반·검증·테스트 수치는 실측 재현되나 "P0~P2 전량 수행"은 과대 기술 |
+| 조치 반영률 | 100% (문서 주장) | **N-5 미반영 + §6 서술 오류** (§10.2) |
+| 새로 확인된 실사용 결함 | — | **B-1~B-4** (모두 "무반응 컨트롤 / 문자열 고정" 계열) |
+
+**권고 순서**
+
+1. **A-1 (= N-5 실제 적용)**: `AppConfigView` 언어 콤보를 `ItemsSource="{Binding AvailableLanguages}"` + culture→표시명 `ItemTemplate`으로 교체하고, `AppConfigViewTests` 1건(선택 왕복: 인덱스 0 → `ko-KR` 적용, index 0 표시명 = "한국어") 추가.
+2. **B-1·B-2**: SD 카드 버튼 비활성화(또는 배선), ⚙ 버튼 → `MainTabIndex` 배선.
+3. **B-3**: 다이얼로그 제목/버튼 문자열 리소스화.
+4. **C-1**: `ILogSink` 기반 "바인딩 경고 0건" 테스트를 통합 테스트에 고정.
+5. **B-4**: 메뉴 비활성 범위 축소, **A-3**: `project-status.md` 워킹트리 상태 갱신.
+
+---
+
+## 11. 재평가 후 조치 이력 (2026-10-02)
+
+§10의 권고를 전량 수행했다. 아래 수치는 조치 후 **재측정**한 값이다.
+
+### 11.1 조치 후 실측
+
+| 항목 | §10 (조치 전) | 조치 후 |
+|------|--------------|---------|
+| `dotnet build ioSender.slnx` | 오류 0 / 경고 0 | **오류 0 / 경고 0** |
+| `ioSender.Core.Tests` | 231 통과 | **231 통과** |
+| `ioSender.IntegrationTests` | 141 통과 / 1 skip | **150 통과 / 1 skip** (+9) |
+| 앱 설정 언어 콤보 항목 수 | 6 (지원 2개) | **2 (`SupportedCultures`에서 파생)** |
+| SD 카드 탭 활성 버튼 수 | 7 (전부 무반응) | **0** |
+| 무반응 툴바 버튼 | 1 (⚙) | **0** |
+| 코드 하드코딩 다이얼로그 문자열 | 4 | **0** (리소스 키 조회) |
+| 런타임 바인딩 경고 0건 | 수동 프로브만 | **테스트로 고정** (`BindingWarningTests`) |
+
+### 11.2 항목별 결과
+
+| ID | 조치 | 검증 |
+|----|------|------|
+| A-1 | `LanguageOption`(Code+Name) 신설 → `AppConfigViewModel.Languages`·`LanguageViewModel.Languages`가 `SupportedCultures`에서 파생. `AppConfigView` 콤보를 `ItemsSource="{Binding Languages}"` + `SelectedIndex`로 교체(하드코딩 6개 제거) | `AppConfigViewTests` 3건(항목 수 = 문화권 수, index 0 = "한국어", 선택 왕복 → `Apply("en-US")`), `AppConfigViewModelTests` 3건 |
+| A-2 | §6의 SD 카드 서술을 사실로 정정(아래 B-1 조치와 동일 근거) | `SDCardViewTests` |
+| A-3 | `project-status.md` §4를 "미커밋 변경 다수"로 정정 | 문서 diff |
+| B-1 | `SDCardView` 버튼 7개 + 목록을 `IsEnabled="False"`로 비활성화(미구현 명시 주석) | `SDCardViewTests` — 모든 버튼이 비활성 |
+| B-2 | `MainViewModel.MainTabIndex` + `OpenAppSettingsCommand`(=`AppSettingsTabIndex`) 추가, 메인 `TabControl.SelectedIndex` 바인딩, ⚙ 버튼에 커맨드 연결 | `MainWindowE2ETests.ToolbarSettingsButton_Selects_TheAppSettingsTab`(커맨드 비-널 + 실제 탭 전환) |
+| B-3 | `ILocalizationService.GetString` 추가(Avalonia 구현은 `TryFindResource`), `WindowService`/`MessageBoxService`가 주입된 서비스로 제목·버튼 문자열 조회. 키 `Window_ConnectionSettings`/`Window_LanguageSettings`/`Common_Ok` 신설 | 두 서비스는 폴백 유지(무 DI 상황 안전), 키는 ko/en 양쪽에 존재 → 리소스 정합 테스트 통과 |
+| B-4 | `<Menu IsEnabled=...>`를 제거하고 File 메뉴 항목으로 한정 → 실행 중에도 Help/Language/Exit 사용 가능 | 계획대로 동작(수동 근거: 바인딩 대상 축소) |
+| C-1 | `CollectingLogSink`(`ILogSink`) + `BindingWarningTests` — MainWindow의 8개 탭을 모두 렌더하며 `LogArea.Binding` Warning↑ 수집. **자기점검 테스트**(깨진 바인딩을 실제로 잡는지) 포함 | 2건 통과 |
+| C-2 | `AppConfigViewTests`(3) / `SDCardViewTests`(1) 신규 — A-1·B-1을 회귀 고정 | 통과 |
+| C-3 | 미사용 언어 리소스 키 6개(`App_English`/`App_Korean`/`App_Japanese`/`App_ChineseSimplified`/`App_German`/`App_French`) 제거 → 지원 언어의 단일 진실 공급원은 `SupportedCultures` | `Cultures_Define_The_Same_Keys`·`Every_View_Key_Exists_In_Every_Culture` 통과 |
+
+부수 정리: `Locale/Strings.*.axaml`에서 한 줄에 두 `<x:String>`이 붙어 있던 항목을 분리(가독성).
+
+### 11.3 남긴 것
+
+| 항목 | 이유 |
+|------|------|
+| `AppConfigViewModel.AvailableThemes`(public static) | 참조 0건인 기존 죽은 멤버. 이번 결함과 무관해 삭제하지 않고 §10.5에 기록만 한다 |
+| `MainViewModel.CurrentView`/`SwitchViewCommand` | 동일 — 미연결 상태 유지(§10.5) |
+| §9.4의 "ViewModel 메시지 문자열 C# 리터럴" 경계 | 이번 조치 대상은 **서비스 계층** 문자열이었다. ViewModel 계층 문자열 이관은 별도 과제로 남긴다 |
+| 워킹트리 커밋 | 이 문서를 포함한 §9·§10·§11 조치 전체가 여전히 미커밋이다(`project-status.md` §4에 명시) |

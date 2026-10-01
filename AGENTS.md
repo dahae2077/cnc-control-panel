@@ -1,6 +1,6 @@
 # ioSender — Grbl/GrblHAL GCode 송신기
 
-Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# WPF 데스크톱 애플리케이션.
+Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크톱 애플리케이션 (UI: Avalonia).
 
 ---
 
@@ -30,19 +30,22 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# WPF 데스크톱 애�
 
 | 계층 | TFM | 허용 의존성 |
 |------|-----|------------|
-| `ioSender.Core` | `net9.0` | **순수 .NET만** (WPF·WinForms·System.Drawing 금지) |
+| `ioSender.Core` | `net9.0` | **순수 .NET만** (UI 프레임워크·System.Drawing 금지) |
 | `ioSender.Infrastructure` | `net9.0` | System.IO.Ports, System.Net.Sockets |
-| `ioSender.UI` | `net9.0-windows` | CommunityToolkit.Mvvm |
-| `ioSender.App` | `net9.0-windows` | WPF Views + Generic Host |
+| `ioSender.UI` | `net9.0` | **UI 프레임워크 무의존** — CommunityToolkit.Mvvm만 (ViewModel 공유 계층) |
+| `ioSender.Avalonia.App` | `net9.0` | Avalonia 11 + Generic Host (단일 UI 헤드) |
 
-### WPF / MVVM
+### UI (Avalonia) / MVVM
 
 | 규칙 | 근거 |
 |------|------|
 | **코드비하인드는 `InitializeComponent()`만** (15줄 이하) | ViewModel이 모든 로직 소유 |
+| **예외**: View 전용 관심사(자동 스크롤, 드래그&드롭)만 허용 | `ConsoleView`, `GCodeListView` 2곳뿐 — 그 외 금지 |
 | **`CommunityToolkit.Mvvm` 필수 사용** | `[ObservableProperty]`, `[RelayCommand]` 소스 제너레이터 |
-| **XAML 바인딩만 사용** (`{Binding ...}`) | 코드비하인드에서 컨트롤 참조 금지 |
+| **XAML 바인딩 + 컴파일 바인딩** (`x:DataType` 필수) | 바인딩 오류를 컴파일 타임에 검출 (`AvaloniaUseCompiledBindingsByDefault=true`) |
 | **ViewModel은 생성자 주입으로 모든 의존성 획득** | `new` 키워드로 ViewModel 생성 금지 |
+| **등록은 `AddIoSenderAvaloniaApp()` 한 곳에서만** | 프로덕션·E2E 테스트가 동일 DI 컨테이너를 쓰도록 |
+| **테마/리소스는 `AppThemes.Install()` 한 곳에서만** | 누락 시 컨트롤(예: DataGrid)이 아무것도 그리지 않음 |
 
 ### 테스트 — 필수
 
@@ -50,6 +53,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# WPF 데스크톱 애�
 |------|------|
 | **모든 public 메서드에 단위 테스트 작성** | xUnit + NSubstitute + FluentAssertions |
 | **비즈니스 로직 수정 시 테스트 먼저 작성** (Red → Green) | 회귀 방지 |
+| **View 배선도 테스트로 고정** (headless `[AvaloniaFact]`) | "무반응 버튼" 같은 무음 실패 방지 |
 | `dotnet test` 통과 후에만 작업 완료 | CI 파이프라인 |
 
 ### 에이전트 작업 흐름
@@ -61,19 +65,50 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# WPF 데스크톱 애�
 4. dotnet build → 오류 0 확인
 5. dotnet test  → 전량 통과 확인
 6. 변경된 파일만 diff 검토
+7. 의미 있는 수정이면 커밋 (아래 "커밋 — 자동" 참조)
 ```
+
+### 커밋 — 자동
+
+**의미 있는 수정을 완료하면 자동으로 커밋한다.** 사용자에게 매번 허락을 묻지 않는다.
+단 **push는 하지 않는다** — 원격(`origin` = `terjeio/ioSender`) 반영 여부는 사용자가 판단한다.
+
+| 규칙 | 내용 |
+|------|------|
+| **커밋 시점** | 빌드·테스트가 통과하고 diff 검토를 마친 뒤. 파일이 실제로 바뀌지 않았거나(공백·주석만) 동작·계약·테스트·문서에 의미 있는 변화가 없으면 커밋하지 않는다 |
+| **커밋 단위** | 하나의 논리적 변경 = 하나의 커밋. 서로 무관한 수정을 한 커밋에 섞지 않는다 |
+| **스테이징** | **이번 작업에서 변경한 파일만 명시적 경로로 지정**한다 (`git add <path> …`). `git add -A` / `git add .` / `git add -u` **금지** |
+| **검증** | 커밋 직전 `git status --short`로 **의도한 파일만** 스테이징됐는지 확인한다 |
+| **push** | ❌ 하지 않는다. 커밋까지만 |
+| **메시지** | Conventional Commits + 한국어: `type(scope): 설명` |
+
+**커밋 금지 대상** (미추적 상태로 남긴다)
+
+- **벤더 로컬 클론** — `Vector-master/`, `toggle-switch-control-master/`, `websocket-sharp/`, `helix-toolkit/`, `AForge2.2.5/`.
+  자체 `.git`을 가진 클론이라 그대로 `add`하면 **깨진 gitlink**가 된다
+- **스크래치/도구 잔해** — `c/`, `.reasonix/`
+- **빌드 산출물** — `bin/`, `obj/` (`.gitignore`에 포함됨)
+
+**커밋 타입·scope** (기존 이력과 동일하게)
+
+- 타입: `feat` · `fix` · `refactor` · `test` · `docs` · `build` · `chore` · `perf` · `style`
+- scope 예: `core`, `infra`, `ui`, `avalonia`, `tests`, `docs`, `legacy`
+- 예시:
+  - `fix(ui): SD 카드 버튼이 눌려도 아무 동작도 하지 않던 문제`
+  - `fix(avalonia): 앱 설정 언어 콤보가 지원하지 않는 6개 언어를 나열하던 문제`
+  - `test(ui): 바인딩 경고 0건을 회귀 테스트로 고정`
 
 ### 금지 패턴
 
 - ❌ `public static class` + 전역 상태 (Diagnostics, MessageBoxBridge 제외 — 인프라스트럭처)
 - ❌ `new`로 서비스 직접 생성 (예: `new GrblProtocol()`)
-- ❌ `Dispatcher.Invoke` / `DoEvents()` 블로킹 호출
+- ❌ 블로킹 대기 (`Dispatcher.Invoke`, `DoEvents()`, UI 스레드에서 `Task.GetAwaiter().GetResult()`)
 - ❌ 코드비하인드에 비즈니스 로직 작성
 - ❌ 500줄 넘는 파일 신규 생성 (기존 파일 분할 시 500줄 이하 목표)
 
 ### 네이밍
 
-- 네임스페이스: `ioSender.Core.GCode`, `ioSender.Infrastructure`, `ioSender.UI.ViewModels`, `ioSender.App.Views`
+- 네임스페이스: `ioSender.Core.GCode`, `ioSender.Infrastructure`, `ioSender.UI.ViewModels`, `ioSender.Avalonia.App.Views`
 - 인터페이스: `IXxx` (예: `IGCodeParser`, `IGrblProtocol`)
 - 구현체: `Xxx` (예: `GCodeParser`, `GrblProtocol`)
 - ViewModel: `XxxViewModel` (예: `JobViewModel`)
@@ -83,9 +118,9 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# WPF 데스크톱 애�
 
 ## 프로젝트
 
-- **스택**: C# / .NET 9.0, WPF (Windows 전용)
+- **스택**: C# / .NET 9.0, Avalonia 11. **단일 UI 헤드** — WPF 헤드(`ioSender.App`)와 FlaUI UI 테스트(`ioSender.UITests`)는 2026-10-02에 폐기
 - **새 솔루션**: `ioSender.slnx` (6개 프로젝트, 재작성 완료)
-- **구 솔루션**: `ioSender/ioSender.slnx` (10개 프로젝트, 레거시)
+- **구 솔루션**: `ioSender/ioSender.slnx` (레거시 v2), `ioSender XL/ioSender XL.slnx` (레거시 XL)
 - **소스**: https://github.com/terjeio/ioSender
 
 ## 명령어
@@ -94,13 +129,15 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# WPF 데스크톱 애�
 # 새 솔루션 빌드
 dotnet build ioSender.slnx
 
-# 새 솔루션 테스트 실행 (단위 테스트)
+# 앱 실행 (Avalonia)
+dotnet run --project ioSender.Avalonia.App
+
+# 테스트 — Core 단위 + Avalonia headless 통합/E2E
 dotnet test ioSender.Core.Tests
+dotnet test ioSender.IntegrationTests
 
-# 구 메인 솔루션 빌드 (레거시)
+# 구 메인 솔루션 빌드/실행 (레거시 v2)
 dotnet build ioSender/ioSender.slnx
-
-# 구 메인 앱 실행
 dotnet run --project ioSender/ioSender/ioSender.csproj
 ```
 
@@ -115,31 +152,39 @@ ioSender.slnx                      # 새 솔루션
 │   ├── Communication/             # ICommunicationStream 인터페이스
 │   ├── Machine/                   # IMachineState + MachineState
 │   ├── Job/                       # IJobRunner
-│   └── Diagnostics/               # IDiagnosticsService
+│   └── Diagnostics/               # IDiagnosticsService, IMessageBoxService
 ├── ioSender.Infrastructure/       # 통신 구현체 (net9.0)
 │   ├── SerialCommunicationStream.cs
 │   ├── TelnetCommunicationStream.cs
 │   ├── WebSocketCommunicationStream.cs
 │   ├── StreamFactory.cs
 │   └── CommunicationService.cs    # Comms.com 대체
-├── ioSender.UI/                   # ViewModels (net9.0-windows)
-│   ├── ViewModels/                # Main, Connection, Status, Jog, Job, MDI, Settings
-│   └── Converters/
-├── ioSender.App/                  # WPF Views + DI Host (WinExe)
-│   ├── Views/                     # MainWindow, ConnectionView, StatusView, ...
-│   ├── App.xaml(.cs)              # Generic Host 구성
-│   └── appsettings.json
-└── ioSender.Core.Tests/           # 단위 테스트 (93+ tests)
+├── ioSender.UI/                   # ViewModels + 서비스 계약 (net9.0, UI 프레임워크 무의존)
+│   ├── ViewModels/                # Main, Connection, Status, Job, MDI, Settings, ...
+│   ├── Services/                  # IWindowService, IThemeService, IUrlService, IClosableDialog
+│   ├── Localization/              # ILocalizationService (문화권 전환 계약)
+│   └── Extensions/                # AddIoSenderUI()
+├── ioSender.Avalonia.App/         # Avalonia Views + DI Host (WinExe, net9.0)
+│   ├── Views/                     # MainWindow, DROControl, GCodeListView, ConsoleView, ...
+│   ├── Services/                  # WindowService, MessageBoxService, ThemeService, DebugAutoConnect, ...
+│   ├── Converters/                # IValueConverter 구현 + Converters.axaml
+│   ├── Locale/                    # Strings.ko-KR.axaml / Strings.en-US.axaml
+│   ├── AppThemes.cs               # Fluent + DataGrid 테마 + 변환기 리소스(단일 진입)
+│   ├── Extensions/                # AddIoSenderAvaloniaApp() — 유일한 컴포지션 루트
+│   ├── App.axaml(.cs)             # Generic Host 구성
+│   └── appsettings.json           # 배포됨 — Simulator/Logging 설정
+├── ioSender.Core.Tests/           # 단위 테스트 (231)
+└── ioSender.IntegrationTests/     # Avalonia headless 통합/E2E 테스트 (141 + 1 skip)
 ```
 
 ### 의존성 그래프
 
 ```
-ioSender.App ──────── ioSender.UI ──────── ioSender.Core
-    │                      │                      │
-    └──────────────────────┼── ioSender.Infrastructure
-                           │         │
-                           └─────────┘
+ioSender.Avalonia.App ──── ioSender.UI ──── ioSender.Core
+        │                      │                  │
+        └──────────────────────┼── ioSender.Infrastructure
+                               │         │
+                               └─────────┘
 ```
 
 ## 구 아키텍처 (v2.0, 레거시)
@@ -160,7 +205,7 @@ ioSender/                         # 구 메인 솔루션 루트
 - **파일 헤더**: 모든 소스 파일은 `/* Name.cs - part of ioSender Core library * vX.XX / YYYY-MM-DD / Io Engineering (Terje Io) */`로 시작하며 BSD 라이선스 블록이 뒤따름
 - **네이밍**: 타입/메서드는 PascalCase, private 필드는 `_` 접두어
 - **조건부 컴파일**: `USEWEBSOCKET`, `ADD_CAMERA`, `RESPONSELOG` (Debug 전용, 구 프로젝트만)
-- **지역화**: `Locale/` 디렉터리의 리소스 파일, 기본 문화권 `ko-KR`
+- **지역화**: Avalonia 앱은 `ioSender.Avalonia.App/Locale/Strings.<culture>.axaml` 리소스 사전 + `ILocalizationService`로 전환(기본 문화권 `ko-KR`, `en-US` 제공). 새 문구는 반드시 리소스에 추가하고 XAML에는 키만 둔다
 - **에러 처리 인프라**:
   - `IDiagnosticsService.FatalError(title, ex, message)` — 치명적 예외 처리
   - `IMessageBoxService` — MessageBox 추상화 (테스트 시 모의 가능)
@@ -168,5 +213,6 @@ ioSender/                         # 구 메인 솔루션 루트
 ## 참고
 
 - 저장소 루트의 `changelog.md`가 버전을 추적하며, 최신 릴리스: 2.0.47
-- `docs/architecture-redesign.md` — v3.0 전체 재설계 문서
-- 새 아키텍처로의 마이그레이션은 점진적 진행 중
+- `docs/architecture-redesign.md` — v3.0 전체 재설계 문서 (UI 헤드는 Avalonia 단일로 확정)
+- `docs/avalonia-app-review.md` — Avalonia 앱 코드 평가 보고서 (발견·조치 이력)
+- `docs/project-status.md` — 현재 상태 스냅샷
