@@ -137,7 +137,10 @@ public class GCodeParser : IGCodeParser
         {
             double fr = _modalState.IsImperial ? v.F * 25.4d : v.F;
             _modalState.FeedRate = fr;
-            _tokens.Add(new GCodeToken(Commands.Feedrate, lineNum, bd));
+
+            // Typed token: consumers (the toolpath emulator) read the value from
+            // GCFeedrate, so emitting a bare GCodeToken silently dropped the feed rate.
+            _tokens.Add(new GCFeedrate(Commands.Feedrate, lineNum, fr, bd));
         }
 
         // ── Spindle RPM mode (G96/G97) ──────────────────────
@@ -150,7 +153,9 @@ public class GCodeParser : IGCodeParser
         // ── Spindle speed (S word) ──────────────────────────
         if (flags.HasFlag(WordFlags.S))
         {
-            _tokens.Add(new GCodeToken(Commands.SpindleRPM, lineNum, bd));
+            // Spindle index (S…$n) is not parsed yet; -1 means "not specified" and keeps
+            // GCSpindleRPM.ToString free of a bogus $0 suffix.
+            _tokens.Add(new GCSpindleRPM(Commands.SpindleRPM, lineNum, v.S, -1, bd));
         }
 
         // ── Tool select (T word) ────────────────────────────

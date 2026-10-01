@@ -69,7 +69,6 @@ public partial class GCodeEmulator : IGCodeEmulator
     private double _rotation;                        // degrees, XY plane
 
     // ── canned cycle state ──
-    private double _retractPosition;    // R-plane Z
     private bool _retractOldZ = true;   // G98=false, G99=true
 
     // ── reused action ──
@@ -84,6 +83,21 @@ public partial class GCodeEmulator : IGCodeEmulator
 
     /// <summary>True when in incremental distance mode (G91).</summary>
     public bool IsRelative => _isRelative;
+
+    /// <summary>
+    /// Last programmed feed rate (F word). Part of the modal machine state the emulator
+    /// tracks so a viewer can annotate moves; nothing consumes it yet.
+    /// </summary>
+    public double Feedrate => _feedrate;
+
+    /// <summary>Last programmed spindle speed (S word).</summary>
+    public double SpindleRpm => _spindleRpm;
+
+    /// <summary>Spindle direction from the last M3/M4/M5 (modal state).</summary>
+    public SpindleState SpindleState => _spindleState;
+
+    /// <summary>Active coolant outputs from the last M7/M8/M9 (modal state).</summary>
+    public CoolantState CoolantState => _coolantState;
 
     /// <inheritdoc/>
     public void SetStartPosition(Point3D position)
@@ -210,8 +224,9 @@ public partial class GCodeEmulator : IGCodeEmulator
                     continue;
 
                 // ── canned cycle cancel ──
+                // No persistent canned-cycle state to clear yet (the R plane is carried on
+                // the emitted moves); G80 is filtered out of the yield below.
                 case Commands.G80:
-                    _retractPosition = 0;
                     break;
 
                 // ── threading (simplified — pass through) ──
@@ -306,20 +321,31 @@ public partial class GCodeEmulator : IGCodeEmulator
 
     #region internal types
 
+    // O-word flow control (IF/ELSEIF/ELSE/ENDIF/WHILE, subroutines) is not implemented yet:
+    // the stack and subroutine list are only cleared between runs, so these holders are
+    // declared as properties — they are scaffolding with a documented default, not fields
+    // that some code forgot to assign (CS0649).
     internal struct FlowStackEntry
     {
-        public uint Label;
-        public string Op;       // IF, ELSEIF, ELSE, ENDIF
-        public string Expr;
-        public int Repeats;
-        public bool Skip;
-        public bool Handled;
+        public uint Label { get; set; }
+
+        /// <summary>IF, ELSEIF, ELSE or ENDIF.</summary>
+        public string? Op { get; set; }
+
+        public string? Expr { get; set; }
+
+        public int Repeats { get; set; }
+
+        public bool Skip { get; set; }
+
+        public bool Handled { get; set; }
     }
 
     internal class Subroutine
     {
-        public uint Label;
-        public List<GCodeToken> Tokens = new();
+        public uint Label { get; set; }
+
+        public List<GCodeToken> Tokens { get; } = new();
     }
 
     #endregion
