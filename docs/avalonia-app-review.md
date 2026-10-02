@@ -799,3 +799,55 @@ pwsh tools/run-app-with-simulator.ps1 -Stop   # 정리
 | 주석 줄 | 빈 줄과 달리 `( ... )` 주석은 그대로 전송한다. 펌웨어는 `ok`를 주므로 동작하지만, 전송량 절감(§"strip comments") 옵션은 없다 |
 | `JobViewModel.State` 표시 | 잡 상태(`Completed`/`Error`)를 화면에 텍스트로 보여 주는 곳이 없다. 진행률·`/126` 표시로만 유추할 수 있다 |
 | 실기 한계 | 시뮬레이터는 이상적 응답만 한다. 위 검증도 시뮬레이터 기준이다 |
+
+---
+
+## 17. 수동 공구 교체(M6) 지원 (2026-10-03)
+
+§16.5에 미조치로 남겨 둔 **공구 교체**를 구현하고, 그 과정에서 드러난 결함 2건을 함께 고쳤다.
+착수 계기는 E2E로 잡 실행 경로를 돌리면서였다.
+
+### 17.1 만든 것 (D-6)
+
+| 계층 | 내용 |
+|------|------|
+| Core | `JobRunner`가 상태 보고(`GrblStates.Tool`)를 보면 `JobState.AwaitingToolChange`로 정지. 그 상태에서는 ack 대기를 타임아웃으로 끝내지 않고 계속 기다린다(`keepWaitingWhenLate`). `ResumeAsync`가 이 상태를 처리해 **공구 ack(0xA3, `ToolAckAsync`)** 를 보낸다 |
+| UI | 잡 바에 `Job_ToolChangePrompt`("⚠ 공구를 교체한 뒤 사이클 시작을 누르세요") 표시. `CanStart`·`CanStop`이 공구 교체 대기 상태를 포함하고, `IsNotRunning`(파일 메뉴)은 이 상태를 진행 중으로 본다 |
+| 시뮬레이터 | M6에서 `Tool` 상태로 들어가 **ok를 보류**하고, 0xA3을 받아야 ok를 보낸다(grblHAL과 동일) |
+| 문자열 | `Locale/Strings.ko-KR.axaml`, `Strings.en-US.axaml` |
+
+원리는 실기 grblHAL과 같다: 컨트롤러가 M6 줄을 붙잡고 있는 동안 ack가 오지 않아 stop-and-wait가
+자연히 멈추고, 운전자가 공구를 바꾼 뒤 사이클 시작을 누르면 앱이 0xA3을 보내 그 줄이 풀린다.
+
+### 17.2 그 과정에서 나온 결함 2건 (D-6 후속)
+
+| ID | 증상 | 근거 | 수정 |
+|----|------|------|------|
+| **D-6a** | **공구 교체 중 사이클 시작 버튼이 눌리지 않는다** — 눌러야 ack가 나가는데 그 버튼이 죽는다 | E2E 실측 `IsEnabled=True`인데 `IsEffectivelyEnabled=False`. `StartJobAsync`는 **잡 전체 실행을 await**하는데 `[RelayCommand]`(취소 가능)이라 실행 중에는 `AsyncRelayCommand.CanExecute`가 false → 버튼이 비활성 | `[RelayCommand(AllowConcurrentExecutions = true)]` |
+| **D-6b** | **그 버튼을 누르면 재개가 아니라 잡이 중단된다**(정지 후 진행률 40%에서 영구 정지) | `GCodeStreamer` 임시 추적으로 확인: M6 전송 200ms 뒤 `Detach()`가 `JobRunner.RunAsync`의 `finally`에서 실행됨 = **실행 루프가 취소로 종료**. 취소 가능한 `AsyncRelayCommand`는 **다시 호출될 때 이전 실행의 토큰을 취소**하므로, 그 토큰을 그대로 러너에 넘기면 두 번째 사이클 시작(= ack)이 자기가 이어야 할 잡을 죽인다 | 잡 패널 명령(시작·일시정지·정지·되감기)에서 **호출별 토큰을 러너에 넘기지 않는다**(`CancellationToken.None`). 잡 수명은 러너가 소유하고 `StopAsync`가 끝낸다 |
+
+### 17.3 실기 검증 (E2E 시나리오 1건 + 확인용 하네스 개선)
+
+| 검증 | 결과 |
+|------|------|
+| E2E `ToolChangeE2ETests` | 파일 로드 → 사이클 시작 → **AwaitingToolChange 정지**(상태 `Tool`, 안내 문구 표시, 정지 버튼 사용 가능) → 다시 사이클 시작 → `TOOL_ACK` → **5/5줄 완주** |
+| 하네스 | 잡 바 버튼이 시각적 중심과 hit test가 어긋나 클릭이 창에 먹히던 문제를 `E2EInput.HitPoint`(hit test로 클릭 지점 결정)로 해결. 시뮬레이터 로그에 툴 ack 분기 결과를 남긴다 |
+| 회귀 테스트 | Core 3건(정지·재개·정지 중 중단), 시뮬레이터 1건(0xA3 전에는 ok 없음), 통합 5건(VM 파생 속성·재개 라우팅·버튼 가용성·실행 취소 금지·프로토콜 스택 시나리오), E2E 1건 |
+
+### 17.4 조치 후 실측
+
+| 항목 | §16 | §17 |
+|------|-----|-----|
+| `ioSender.Core.Tests` | 238 통과 | **241 통과** (+3) |
+| `ioSender.IntegrationTests` | 158 통과 / 1 skip | **163 통과 / 1 skip** (+5) |
+| `GrblSimulator.Tests` | 87 통과 | **88 통과** (+1) |
+| `ioSender.E2ETests` | 10 통과 | **11 통과** (+1) |
+
+### 17.5 남은 관찰 (미조치)
+
+| 항목 | 내용 |
+|------|------|
+| **D-7 (새 결함, 미조치)** | **연결 직후 설정 동기화 중에 잡을 시작하면 ack가 뒤바뀐다.** 앱은 연결하면 `$I+`·`$ES`·`$$`·`$EG`를 연달아 보내는데, 이들도 `ok`로 응답한다. `GCodeStreamer`는 "아무 ok"나 대기 중인 줄의 ack으로 세므로, 그 사이에 잡을 시작하면 설정 응답의 `ok`가 프로그램 줄의 ack가 되어 스트림이 한 줄 앞서 나간다. 실측: `$$`의 ok 직후 `G0 X5`가 전송됨(픽스처는 M6에서 정지 중이었다). 고치려면 잡 스트리밍 중에는 다른 명령 트래픽을 직렬화해야 하는데, 어떤 방식이 좋은지는 결정이 필요하다. 현재 E2E는 사람처럼 설정 동기화가 끝나기를 기다린 뒤 잡을 시작한다 |
+| 공구 번호 안내 | 안내 문구에 교체할 공구 번호는 넣지 않았다(프로그램 목록과 상태 표시로 알 수 있다) |
+| M6 이외 공구 흐름 | `M61`(현재 공구 설정)·ATC 등은 다루지 않는다. `GrblFirmwareInfo.ManualToolChange`도 아직 쓰지 않는다 |
+| `JobViewModel.State` 표시 | 공구 교체 대기 외의 상태(완료/오류)를 텍스트로 보여 주는 곳은 여전히 없다 |
