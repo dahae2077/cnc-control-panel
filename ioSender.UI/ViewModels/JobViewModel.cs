@@ -79,7 +79,13 @@ public partial class JobViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(Title))]
     private string _fileName = string.Empty;
 
+    /// <summary>
+    /// Path of the loaded program. Loading sets this while the runner stays in
+    /// <c>Idle</c>, so <see cref="CanStart"/> has to be notified from here as well —
+    /// otherwise the cycle-start button stays disabled after a file is loaded.
+    /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanStart))]
     private string _filePath = string.Empty;
 
     [ObservableProperty]

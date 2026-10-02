@@ -96,6 +96,73 @@ public class JobViewModelTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// Loading a file must re-evaluate <see cref="JobViewModel.CanStart"/>. The job panel binds
+    /// the "▶ 사이클 시작" button's IsEnabled to it, and a binding only re-reads its source when
+    /// the property raises PropertyChanged: <c>FilePath</c> is assigned during the load, and the
+    /// runner stays in <c>Idle</c> (so the State setter raised nothing either). Without the
+    /// notification the button stayed greyed out after a program was loaded, so a job could not
+    /// be started from the job panel at all — found by running the Avalonia app against the
+    /// simulator.
+    /// </summary>
+    [Fact]
+    public async Task JobViewModel_LoadFile_NotifiesCanStart()
+    {
+        var vm = _services.GetRequiredService<JobViewModel>();
+        var changed = new List<string>();
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is not null)
+                changed.Add(e.PropertyName);
+        };
+
+        string path = Path.Combine(Path.GetTempPath(), $"iosender-canstart-{Guid.NewGuid():N}.nc");
+        await File.WriteAllLinesAsync(path, ["G21", "M2"]);
+
+        try
+        {
+            await vm.LoadFileCommand.ExecuteAsync(path);
+
+            vm.CanStart.Should().BeTrue("a loaded program can be started");
+            changed.Should().Contain(nameof(JobViewModel.CanStart),
+                "the start button's IsEnabled binding only updates on this notification");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task JobViewModel_UnloadFile_NotifiesCanStart()
+    {
+        var vm = _services.GetRequiredService<JobViewModel>();
+        string path = Path.Combine(Path.GetTempPath(), $"iosender-canstart-{Guid.NewGuid():N}.nc");
+        await File.WriteAllLinesAsync(path, ["G21", "M2"]);
+
+        try
+        {
+            await vm.LoadFileCommand.ExecuteAsync(path);
+
+            var changed = new List<string>();
+            vm.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is not null)
+                    changed.Add(e.PropertyName);
+            };
+
+            vm.UnloadFileCommand.Execute(null);
+
+            vm.CanStart.Should().BeFalse();
+            changed.Should().Contain(nameof(JobViewModel.CanStart),
+                "unloading must disable the start button again");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Fact]
     public void JobViewModel_UnloadFile_ClearsTotalLines()
     {

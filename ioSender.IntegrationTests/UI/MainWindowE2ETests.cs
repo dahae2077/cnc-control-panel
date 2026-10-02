@@ -132,6 +132,43 @@ public class MainWindowE2ETests : IDisposable
         buttonTexts.Should().Contain(t => t.StartsWith("\u23F9"), "stop button");
     }
 
+    /// <summary>
+    /// The job panel's cycle-start button must become clickable once a program is loaded. Its
+    /// IsEnabled is bound to <see cref="JobViewModel.CanStart"/>, which depends on FilePath — and
+    /// FilePath raised no change notification, so the button stayed greyed out for the whole
+    /// session and a loaded job could not be started from the job panel. Spotted by running the
+    /// Avalonia app against the GrblSimulator (a 126-line program was loaded and the machine was
+    /// Idle, yet the button reported IsEnabled = false).
+    /// </summary>
+    [AvaloniaFact]
+    public async Task GrblTab_CycleStartButton_EnablesAfterFileLoad()
+    {
+        var window = CreateWindow();
+
+        // Distinct(): Avalonia yields a templated control twice from GetLogicalDescendants.
+        var start = window.GetLogicalDescendants()
+            .OfType<Button>()
+            .Distinct()
+            .Single(b => (b.Content as string)?.StartsWith("\u25B6") == true);
+
+        start.IsEnabled.Should().BeFalse("nothing is loaded yet");
+
+        string path = Path.Combine(Path.GetTempPath(), $"iosender-canstart-ui-{Guid.NewGuid():N}.nc");
+        await File.WriteAllLinesAsync(path, ["G21", "G0 X0 Y0", "M2"]);
+
+        try
+        {
+            await _vm.Job.LoadFileCommand.ExecuteAsync(path);
+
+            start.IsEnabled.Should().BeTrue(
+                "a loaded program must make the cycle-start button clickable");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [AvaloniaFact]
     public void GrblTab_Has_SpindleSection()
     {
