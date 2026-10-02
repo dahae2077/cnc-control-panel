@@ -216,8 +216,23 @@ public class GrblSession : IDisposable
 
             case GrblCommands.CMD_TOOL_ACK: // 0xA3
                 _logger.Log("  ← RT: TOOL_ACK");
-                if (_machine.State == GrblState.Tool)
+                if (_machine.ToolChangePending)
+                {
+                    // Releases the parked M6 line: the controller is idle again.
+                    _machine.ToolChangePending = false;
                     _machine.SetState(GrblState.Idle);
+                    SendLine("ok");
+                    _logger.Log("  → tool change acknowledged");
+                }
+                else if (_machine.State == GrblState.Tool)
+                {
+                    _machine.SetState(GrblState.Idle);
+                    _logger.Log("  → tool ack with no pending change");
+                }
+                else
+                {
+                    _logger.Log($"  → tool ack ignored (state {_machine.State})");
+                }
                 break;
 
             case GrblCommands.CMD_PROBE_CONNECTED_TOGGLE: // 0xA4
@@ -317,6 +332,14 @@ public class GrblSession : IDisposable
         try
         {
             var (response, delayMs) = await _interpreter.ExecuteLineAsync(line, ct);
+
+            // A manual tool change withholds the acknowledgement until the operator confirms it.
+            if (_machine.ToolChangePending && string.IsNullOrEmpty(response))
+            {
+                _logger.Log("  → (manual tool change pending — waiting for tool ack 0xA3)");
+                return;
+            }
+
             SendLine(response);
             _logger.Log($"  → {response} (delay: {delayMs:F0}ms)");
         }

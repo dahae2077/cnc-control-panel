@@ -326,6 +326,34 @@ public class GrblSessionIntegrationTests : IAsyncLifetime
         var response = await ReadLineAsync(conn.Reader);
         Assert.Equal("ok", response);
     }
+
+    /// <summary>
+    /// A manual tool change (M6) parks the controller: like grblHAL, the line is not
+    /// acknowledged while the change is pending, the status report shows the Tool state, and the
+    /// "ok" only follows the operator's tool acknowledgement (real-time command 0xA3).
+    /// </summary>
+    [Fact]
+    public async Task ManualToolChange_M6_IsAcknowledgedOnlyAfterToolAck()
+    {
+        using var conn = await ConnectAsync();
+        await ReadLineAsync(conn.Reader); // welcome
+
+        await conn.Writer.WriteLineAsync("T1 M6");
+        await Task.Delay(200); // give the controller time to (wrongly) acknowledge the line
+
+        // The first line after the status query must be the report: a premature "ok" would
+        // arrive before it and fail the assertion below.
+        conn.Stream.WriteByte(0x80); // CMD_STATUS_REPORT
+        var report = await ReadLineAsync(conn.Reader);
+        Assert.StartsWith("<", report);
+        Assert.Contains("Tool", report);
+
+        conn.Stream.WriteByte(0xA3); // CMD_TOOL_ACK
+        Assert.Equal("ok", await ReadLineAsync(conn.Reader));
+
+        conn.Stream.WriteByte(0x80);
+        Assert.Contains("Idle", await ReadLineAsync(conn.Reader));
+    }
 }
 
 /// <summary>Test logger that discards output.</summary>

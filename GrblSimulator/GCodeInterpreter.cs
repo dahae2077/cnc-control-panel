@@ -112,6 +112,10 @@ public class GCodeInterpreter
                         case 3: _machine.SetSpindleState(cw: true, ccw: false); break;
                         case 4: _machine.SetSpindleState(cw: false, ccw: true); break;
                         case 5: _machine.SetSpindleState(cw: false, ccw: false); break;
+                        case 6: // Tool change — manual, waits for the operator (see ToolChangePending)
+                            _machine.ToolChangePending = true;
+                            _machine.SetState(GrblState.Tool);
+                            break;
                         case 7: _machine.MistCoolant = true; break;
                         case 8: _machine.FloodCoolant = true; break;
                         case 9:
@@ -152,6 +156,11 @@ public class GCodeInterpreter
                     break;
             }
         }
+
+        // A pending manual tool change blocks the line: like a real controller, the block is not
+        // executed (and not acknowledged) until the operator confirms the change.
+        if (_machine.ToolChangePending)
+            return (string.Empty, 0);
 
         // Handle G4 dwell
         if (dwellSeconds.HasValue)

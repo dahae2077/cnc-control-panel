@@ -37,6 +37,13 @@ public class VirtualMachine
     public bool IsHomed { get; set; }
     public bool IsHoming { get; set; }
 
+    /// <summary>
+    /// A manual tool change (M6) is waiting for the operator. While set, the controller stays in
+    /// the <see cref="GrblState.Tool"/> state and does not acknowledge the M6 line; the
+    /// acknowledgement (real-time command 0xA3) is what releases it, like grblHAL.
+    /// </summary>
+    public bool ToolChangePending { get; set; }
+
     // --- State (centralized, use SetState to transition) ---
     public GrblState State
     {
