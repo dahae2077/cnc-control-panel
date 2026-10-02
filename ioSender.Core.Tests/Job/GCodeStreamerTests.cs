@@ -74,6 +74,26 @@ public class GCodeStreamerTests
         ack.Should().Be(GCodeStreamer.LineAck.Acknowledged);
     }
 
+    /// <summary>
+    /// A blank line is a valid program line (files are full of them) but
+    /// <c>GrblProtocol.SendLineAsync</c> does not transmit it, so no acknowledgement can ever
+    /// arrive. Waiting for one stalled the stream for the whole ack timeout and then failed the
+    /// job on it — the app died at line 7 of the test fixture (blank), right after "G0 Z10".
+    /// </summary>
+    [Fact]
+    public async Task BlankLine_IsAcknowledged_WithoutWaiting()
+    {
+        // Nothing is transmitted, so no "ok" will arrive.
+        RespondWith();
+        var streamer = Create(TimeSpan.FromMilliseconds(60));
+        streamer.Attach();
+
+        var ack = await streamer.SendAndAwaitAckAsync("   ", keepWaitingWhenLate: () => false);
+
+        ack.Should().Be(GCodeStreamer.LineAck.Acknowledged);
+        await _grbl.DidNotReceive().SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task ReturnsTimedOut_WhenNothingArrives()
     {

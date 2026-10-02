@@ -93,6 +93,13 @@ public sealed class GCodeStreamer : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
+        // GrblProtocol.SendLineAsync does not transmit a blank line, so no acknowledgement can
+        // ever arrive for one. Waiting for it parked the job on the first blank line of the file
+        // until the ack timeout fired and then failed it. Sending a blank line is a no-op for the
+        // controller, so answer it here instead of on the wire.
+        if (string.IsNullOrWhiteSpace(line))
+            return LineAck.Acknowledged;
+
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {

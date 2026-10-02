@@ -129,6 +129,28 @@ public class JobRunnerTests
         runner.State.Should().Be(JobState.Completed);
     }
 
+    /// <summary>
+    /// Blank lines are ordinary program lines, but the protocol never transmits them, so no
+    /// acknowledgement follows. Waiting for one failed the job at the first blank line — the app
+    /// stopped at line 7 of test_gcode.nc (blank) right after "G0 Z10" when run against the
+    /// simulator: 6 of 126 lines streamed, then the job died.
+    /// </summary>
+    [Fact]
+    public async Task StartAsync_BlankLines_DoNotStallTheJob()
+    {
+        var runner = new JobRunner(_grbl, new GCodeStreamer(_grbl, TimeSpan.FromMilliseconds(60)));
+        await File.WriteAllLinesAsync(_file, ["G21", "", "G0 Z10", "", "G1 X10"]);
+        await runner.LoadFileAsync(_file);
+
+        // A real controller never answers a line that was never transmitted.
+        _responder = line => string.IsNullOrEmpty(line) ? Array.Empty<string>() : new[] { "ok" };
+
+        await runner.StartAsync();
+
+        _sent.Should().Equal("G21", "G0 Z10", "G1 X10");
+        runner.State.Should().Be(JobState.Completed);
+    }
+
     [Fact]
     public async Task PauseAsync_SendsFeedHold_AndResumeDoesNotStartASecondLoop()
     {
