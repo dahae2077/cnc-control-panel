@@ -13,10 +13,10 @@ namespace ioSender.E2ETests.Support;
 /// </summary>
 public static class E2EInput
 {
-    /// <summary>Left-clicks the centre of <paramref name="control"/>.</summary>
+    /// <summary>Left-clicks <paramref name="control"/>.</summary>
     public static void Click(Window window, Control control)
     {
-        Point point = CentreOf(window, control);
+        Point point = HitPoint(window, control);
         window.MouseDown(point, MouseButton.Left);
         window.MouseUp(point, MouseButton.Left);
         PumpFrame();
@@ -83,5 +83,60 @@ public static class E2EInput
             throw new InvalidOperationException($"{control.GetType().Name} is not attached to the window.");
 
         return point;
+    }
+
+    /// <summary>
+    /// A point inside <paramref name="control"/> that the hit test actually resolves to it.
+    /// <para>
+    /// The centre is preferred, which is what the toolbar and panel buttons answer to. The buttons
+    /// in the job bar do not: that bar is docked in the space left between the side panels, so its
+    /// transform and the hit test disagree — a click aimed at the visual centre lands beside the
+    /// button and the window swallows it. Its rectangle is scanned (closest point to the centre
+    /// first), so scenarios keep driving real mouse input instead of calling commands directly.
+    /// </para>
+    /// </summary>
+    private static Point HitPoint(Window window, Control control)
+    {
+        Point centre = CentreOf(window, control);
+        if (Hits(window, centre, control))
+            return centre;
+
+        if (control.TranslatePoint(new Point(0, 0), window) is not { } origin)
+            return centre;
+
+        Point best = centre;
+        double bestDistance = double.MaxValue;
+
+        for (int y = 0; y < control.Bounds.Height; y += 2)
+        {
+            for (int x = 0; x < control.Bounds.Width; x += 2)
+            {
+                var candidate = new Point(origin.X + x, origin.Y + y);
+                double distance = Math.Abs(x - control.Bounds.Width / 2)
+                                  + Math.Abs(y - control.Bounds.Height / 2);
+
+                if (distance < bestDistance && Hits(window, candidate, control))
+                {
+                    best = candidate;
+                    bestDistance = distance;
+                }
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>Whether the hit test at <paramref name="point"/> resolves on <paramref name="control"/>.</summary>
+    private static bool Hits(Window window, Point point, Control control)
+    {
+        for (Visual? visual = window.InputHitTest(point) as Visual;
+             visual is not null;
+             visual = visual.Parent as Visual)
+        {
+            if (ReferenceEquals(visual, control))
+                return true;
+        }
+
+        return false;
     }
 }

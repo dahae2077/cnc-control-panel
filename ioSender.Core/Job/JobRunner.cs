@@ -82,7 +82,9 @@ public sealed class JobRunner : IJobRunner
     /// <inheritdoc />
     public Task StartAsync(int fromLine, CancellationToken ct = default)
     {
-        if (State is JobState.Running or JobState.Paused)
+        // A job that is running, feed-held, or parked on a tool change is not started again —
+        // only resumed (see ResumeAsync).
+        if (State is JobState.Running or JobState.Paused or JobState.AwaitingToolChange)
             return Task.CompletedTask;
 
         _currentLine = Math.Clamp(fromLine - 1, 0, _lines.Count);
@@ -94,14 +96,25 @@ public sealed class JobRunner : IJobRunner
     /// <inheritdoc />
     public async Task ResumeAsync(CancellationToken ct = default)
     {
-        if (State != JobState.Paused)
+        if (State == JobState.AwaitingToolChange)
+        {
+            // The controller parked on a manual tool change and is holding the acknowledgement of
+            // the M6 line: releasing it is what lets the program continue.
+            SetState(JobState.Running);
+            await _grbl.ToolAckAsync(ct).ConfigureAwait(false);
+        }
+        else if (State == JobState.Paused)
+        {
+            SetState(JobState.Running);
+            await _grbl.CycleStartAsync(ct).ConfigureAwait(false);
+        }
+        else
+        {
             return;
+        }
 
-        // Release the feed hold, then let the parked loop continue. Never start a
-        // second loop - that would stream every remaining line twice.
-        SetState(JobState.Running);
-        await _grbl.CycleStartAsync(ct).ConfigureAwait(false);
-
+        // Release the parked loop and let it continue. Never start a second loop - that would
+        // stream every remaining line twice.
         Task? run = _runTask;
         if (run is not null)
             await run.ConfigureAwait(false);
@@ -120,7 +133,7 @@ public sealed class JobRunner : IJobRunner
     /// <inheritdoc />
     public async Task StopAsync(CancellationToken ct = default)
     {
-        bool wasActive = State is JobState.Running or JobState.Paused;
+        bool wasActive = State is JobState.Running or JobState.Paused or JobState.AwaitingToolChange;
 
         _runCts?.Cancel();
 
@@ -154,6 +167,7 @@ public sealed class JobRunner : IJobRunner
         CancellationToken token = cts.Token;
 
         _streamer.Attach();
+        _grbl.StatusReportReceived += OnStatusReport;
         try
         {
             while (true)
@@ -166,12 +180,14 @@ public sealed class JobRunner : IJobRunner
                     return;
                 }
 
-                // Honour a feed hold before sending anything new.
-                while (State == JobState.Paused)
+                // Honour a feed hold before sending anything new. A pending tool change parks here
+                // too: the controller answers the M6 line only after the operator confirms it.
+                while (State is JobState.Paused or JobState.AwaitingToolChange)
                     await Task.Delay(50, token).ConfigureAwait(false);
 
                 var ack = await _streamer
-                    .SendAndAwaitAckAsync(_lines[_currentLine], token, () => State == JobState.Paused)
+                    .SendAndAwaitAckAsync(_lines[_currentLine], token,
+                        () => State is JobState.Paused or JobState.AwaitingToolChange)
                     .ConfigureAwait(false);
 
                 if (ack != GCodeStreamer.LineAck.Acknowledged)
@@ -190,10 +206,23 @@ public sealed class JobRunner : IJobRunner
         }
         finally
         {
+            _grbl.StatusReportReceived -= OnStatusReport;
             _streamer.Detach();
             _runCts = null;
             _runTask = null;
         }
+    }
+
+    /// <summary>
+    /// A manual tool change shows up as the Tool state in the status reports, and the controller
+    /// holds back the acknowledgement of the M6 line until it is confirmed. Mirror that in the job
+    /// state so the UI can tell the operator what to do and so the acknowledgement wait stays alive
+    /// instead of timing out and failing the job.
+    /// </summary>
+    private void OnStatusReport(object? sender, GrblStateReport report)
+    {
+        if (report.State == GrblStates.Tool && State == JobState.Running)
+            SetState(JobState.AwaitingToolChange);
     }
 
     private void SetState(JobState newState)

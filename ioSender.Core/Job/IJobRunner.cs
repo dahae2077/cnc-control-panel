@@ -11,7 +11,14 @@ public enum JobState
     Idle,
     Running,
     Paused,
+
+    /// <summary>
+    /// The controller parked on a manual tool change (M6): it withholds the acknowledgement of
+    /// that line until the operator confirms the change. <see cref="IJobRunner.ResumeAsync"/>
+    /// (cycle start) releases it.
+    /// </summary>
     AwaitingToolChange,
+
     Completed,
     Error
 }
@@ -49,7 +56,11 @@ public interface IJobRunner
     /// <summary>Feed-hold the running program and stop sending new lines.</summary>
     Task PauseAsync(CancellationToken ct = default);
 
-    /// <summary>Cycle-start a paused program and resume sending.</summary>
+    /// <summary>
+    /// Cycle-start a program that is paused or parked on a manual tool change, and resume sending.
+    /// A pending tool change is acknowledged to the controller, which is what releases the line it
+    /// is holding back.
+    /// </summary>
     Task ResumeAsync(CancellationToken ct = default);
 
     /// <summary>Abort the program (soft reset) and return to <see cref="JobState.Idle"/>.</summary>

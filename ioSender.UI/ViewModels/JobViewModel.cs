@@ -73,6 +73,7 @@ public partial class JobViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(CanStop))]
     [NotifyPropertyChangedFor(nameof(CanLoad))]
     [NotifyPropertyChangedFor(nameof(IsNotRunning))]
+    [NotifyPropertyChangedFor(nameof(IsAwaitingToolChange))]
     private JobState _state = JobState.Idle;
 
     [ObservableProperty]
@@ -117,17 +118,36 @@ public partial class JobViewModel : ObservableObject, IDisposable
             ? "ioSender"
             : $"{FileName} ({ProgressPercent:F0}%)";
 
-    public bool IsNotRunning => State != JobState.Running;
+    /// <summary>
+    /// A job is in flight — running, feed-held, or parked on a manual tool change. The file menu
+    /// keys off this, so a program cannot be swapped in while the controller is mid-job.
+    /// </summary>
+    private bool IsJobInFlight =>
+        State is JobState.Running or JobState.Paused or JobState.AwaitingToolChange;
+
+    public bool IsNotRunning => !IsJobInFlight;
+
+    /// <summary>
+    /// The controller is holding the program at a manual tool change (M6). The job bar prompts the
+    /// operator, and cycle start (see <see cref="CanStart"/>) acknowledges the change.
+    /// </summary>
+    public bool IsAwaitingToolChange => State == JobState.AwaitingToolChange;
 
     // ── GCode display ───────────────────────────────────
 
     /// <summary>Console output / response log.</summary>
     public ObservableCollection<string> ConsoleOutput { get; } = new();
 
-    public bool CanStart => State == JobState.Idle && !string.IsNullOrEmpty(FilePath);
+    /// <summary>
+    /// Cycle start is available at the start of a job and while a manual tool change is pending —
+    /// pressing it there is what tells the controller that the tool has been changed.
+    /// </summary>
+    public bool CanStart =>
+        (State is JobState.Idle or JobState.AwaitingToolChange) && !string.IsNullOrEmpty(FilePath);
+
     public bool CanPause => State == JobState.Running;
     public bool CanResume => State == JobState.Paused;
-    public bool CanStop => State is JobState.Running or JobState.Paused;
+    public bool CanStop => State is JobState.Running or JobState.Paused or JobState.AwaitingToolChange;
     public bool CanLoad => State == JobState.Idle;
 
     // ── Commands ────────────────────────────────────────
@@ -157,20 +177,29 @@ public partial class JobViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Start or resume job execution.
+    /// Start the loaded program, or cycle-start one that is paused / waiting for a tool change.
+    /// <para>
+    /// Concurrent executions are allowed because this command awaits the whole run: an
+    /// <see cref="AsyncRelayCommand"/> that waits disables itself while it executes, so the
+    /// button went grey exactly when a manual tool change had to be acknowledged with it.
+    /// </para>
     /// </summary>
-    [RelayCommand]
-    private async Task StartJobAsync(CancellationToken ct)
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task StartJobAsync()
     {
-        if (State == JobState.Paused)
+        // No per-invocation token: a cancelable async command cancels its previous execution when
+        // it is invoked again, and this one awaits the whole run — that turned the second cycle
+        // start (the one that acknowledges a tool change) into an abort of the job it was meant to
+        // resume. The run's lifetime belongs to the runner, which StopAsync ends.
+        if (State is JobState.Paused or JobState.AwaitingToolChange)
         {
-            await _runner.ResumeAsync(ct);
+            await _runner.ResumeAsync(CancellationToken.None);
             _elapsed.Start();
         }
         else
         {
             _elapsed.Restart();
-            await _runner.StartAsync(ct);
+            await _runner.StartAsync(CancellationToken.None);
         }
     }
 
@@ -178,20 +207,21 @@ public partial class JobViewModel : ObservableObject, IDisposable
     /// Pause (feed-hold) the running job.
     /// </summary>
     [RelayCommand]
-    private async Task PauseJobAsync(CancellationToken ct)
+    private async Task PauseJobAsync()
     {
-        await _runner.PauseAsync(ct);
+        await _runner.PauseAsync(CancellationToken.None);
         _elapsed.Stop();
         ElapsedTime = _elapsed.Elapsed;
     }
 
     /// <summary>
-    /// Stop the current job entirely.
+    /// Stop the current job entirely. Not cancelable: it waits for the run to unwind, and
+    /// cancelling it half way would leave the job state behind.
     /// </summary>
     [RelayCommand]
-    private async Task StopJobAsync(CancellationToken ct)
+    private async Task StopJobAsync()
     {
-        await _runner.StopAsync(ct);
+        await _runner.StopAsync(CancellationToken.None);
         _elapsed.Stop();
         ElapsedTime = _elapsed.Elapsed;
     }
@@ -218,11 +248,11 @@ public partial class JobViewModel : ObservableObject, IDisposable
     /// Stops the runner first when a job is running or paused.
     /// </summary>
     [RelayCommand]
-    private async Task ResetAsync(CancellationToken ct)
+    private async Task ResetAsync()
     {
         // StopAsync always returns the runner to Idle (and rewinds), so a job
         // that already Completed or Failed can be re-run after Reset.
-        await _runner.StopAsync(ct);
+        await _runner.StopAsync(CancellationToken.None);
 
         CurrentLine = 0;
         ElapsedTime = TimeSpan.Zero;

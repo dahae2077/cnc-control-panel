@@ -151,6 +151,95 @@ public class JobRunnerTests
         runner.State.Should().Be(JobState.Completed);
     }
 
+    /// <summary>
+    /// A manual tool change parks the job: the controller reports the Tool state and withholds the
+    /// acknowledgement of the M6 line until the operator confirms the change, and only then does
+    /// the program continue. Without this the job sat on the M6 line until the acknowledgement
+    /// timeout fired and then failed — with nothing telling the operator why
+    /// (see docs/avalonia-app-review.md, finding D-6).
+    /// </summary>
+    [Fact]
+    public async Task ManualToolChange_ParksTheJob_AndResumesAfterTheOperatorAcknowledges()
+    {
+        var runner = new JobRunner(_grbl, new GCodeStreamer(_grbl, TimeSpan.FromMilliseconds(60)));
+        await File.WriteAllLinesAsync(_file, ["G21", "T1 M6", "G0 X10"]);
+        await runner.LoadFileAsync(_file);
+
+        // The controller does not answer the M6 line until the change is acknowledged.
+        _responder = line => line.Contains("M6") ? Array.Empty<string>() : new[] { "ok" };
+
+        var states = new List<JobState>();
+        runner.StateChanged += (_, s) => states.Add(s);
+
+        Task run = runner.StartAsync();
+
+        // What the status reports carry while the change is pending.
+        _grbl.StatusReportReceived += Raise.Event<EventHandler<GrblStateReport>>(
+            _grbl, new GrblStateReport { State = GrblStates.Tool });
+
+        runner.State.Should().Be(JobState.AwaitingToolChange);
+        states.Should().Contain(JobState.AwaitingToolChange);
+        _sent.Should().Equal("G21", "T1 M6");
+
+        // The operator changed the tool and pressed cycle start. ResumeAsync waits for the run to
+        // finish, so the acknowledgement it triggers is released from here.
+        Task resuming = runner.ResumeAsync();
+
+        await _grbl.Received(1).ToolAckAsync(Arg.Any<CancellationToken>());
+        runner.State.Should().Be(JobState.Running);
+
+        // The controller answers the parked line and the program finishes.
+        _grbl.ResponseReceived += Raise.Event<EventHandler<string>>(_grbl, "ok");
+        await resuming;
+        await run;
+
+        _sent.Should().Equal("G21", "T1 M6", "G0 X10");
+        runner.State.Should().Be(JobState.Completed);
+    }
+
+    [Fact]
+    public async Task StopAsync_WhileAwaitingToolChange_AbortsTheJob()
+    {
+        var runner = new JobRunner(_grbl, new GCodeStreamer(_grbl, TimeSpan.FromMilliseconds(60)));
+        await File.WriteAllLinesAsync(_file, ["G21", "T1 M6", "G0 X10"]);
+        await runner.LoadFileAsync(_file);
+        _responder = line => line.Contains("M6") ? Array.Empty<string>() : new[] { "ok" };
+
+        Task run = runner.StartAsync();
+        _grbl.StatusReportReceived += Raise.Event<EventHandler<GrblStateReport>>(
+            _grbl, new GrblStateReport { State = GrblStates.Tool });
+        runner.State.Should().Be(JobState.AwaitingToolChange);
+
+        await runner.StopAsync();
+
+        await _grbl.Received(1).SoftResetAsync(Arg.Any<CancellationToken>());
+        runner.State.Should().Be(JobState.Idle);
+        await run;
+    }
+
+    [Fact]
+    public async Task StatusReport_OtherStates_DoNotChangeTheJobState()
+    {
+        var runner = new JobRunner(_grbl, new GCodeStreamer(_grbl, TimeSpan.FromMilliseconds(60)));
+        await File.WriteAllLinesAsync(_file, ["G21", "G0 X10"]);
+        await runner.LoadFileAsync(_file);
+
+        _responder = line => line == "G0 X10" ? Array.Empty<string>() : new[] { "ok" };
+        Task run = runner.StartAsync();
+
+        foreach (GrblStates state in new[] { GrblStates.Run, GrblStates.Idle, GrblStates.Hold })
+        {
+            _grbl.StatusReportReceived += Raise.Event<EventHandler<GrblStateReport>>(
+                _grbl, new GrblStateReport { State = state });
+        }
+
+        runner.State.Should().Be(JobState.Running, "only a pending tool change parks the job");
+
+        _grbl.ResponseReceived += Raise.Event<EventHandler<string>>(_grbl, "ok");
+        await run;
+        runner.State.Should().Be(JobState.Completed);
+    }
+
     [Fact]
     public async Task PauseAsync_SendsFeedHold_AndResumeDoesNotStartASecondLoop()
     {

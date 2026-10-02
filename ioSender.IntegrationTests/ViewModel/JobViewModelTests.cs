@@ -203,6 +203,110 @@ public class JobViewModelTests : IDisposable
         vm.State.Should().Be(JobState.Idle);
     }
 
+    /// <summary>
+    /// A manual tool change must not be a dead end: cycle start is what acknowledges it to the
+    /// controller, and the operator has to be able to abort it. Both buttons used to be disabled in
+    /// that state, so the job could not be continued or stopped from the panel
+    /// (docs/avalonia-app-review.md, finding D-6).
+    /// </summary>
+    [Fact]
+    public async Task JobViewModel_AwaitingToolChange_KeepsCycleStartAndStopUsable()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var vm = new JobViewModel(runner);
+        await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
+
+        runner.StateChanged +=
+            Raise.Event<EventHandler<JobState>>(runner, JobState.AwaitingToolChange);
+
+        vm.IsAwaitingToolChange.Should().BeTrue();
+        vm.CanStart.Should().BeTrue("cycle start is what acknowledges the tool change");
+        vm.CanStop.Should().BeTrue("the operator must be able to abort a tool change");
+        vm.CanPause.Should().BeFalse("nothing is moving");
+        vm.IsNotRunning.Should().BeFalse("the job is still in flight");
+        vm.CanLoad.Should().BeFalse("the program cannot be swapped mid-job");
+    }
+
+    /// <summary>
+    /// Cycle start while the controller waits for a tool change resumes the program (and
+    /// acknowledges the change) instead of restarting it from the first line.
+    /// </summary>
+    [Fact]
+    public async Task JobViewModel_CycleStart_WhileAwaitingToolChange_Resumes()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var vm = new JobViewModel(runner);
+        await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
+        runner.StateChanged +=
+            Raise.Event<EventHandler<JobState>>(runner, JobState.AwaitingToolChange);
+
+        await vm.StartJobCommand.ExecuteAsync(null);
+
+        await runner.Received(1).ResumeAsync(Arg.Any<CancellationToken>());
+        await runner.DidNotReceive().StartAsync(Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// Cycle start must stay usable while the run it started is parked on a tool change — that
+    /// button is what acknowledges the change. An async command that awaits the whole run disables
+    /// itself while it executes, so the button went grey at exactly the moment it was needed and
+    /// the parked job could not be continued from the panel at all.
+    /// </summary>
+    [Fact]
+    public async Task JobViewModel_CycleStart_StaysUsable_WhileTheRunIsParked()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var parkedRun = new TaskCompletionSource();
+        runner.StartAsync(Arg.Any<CancellationToken>()).Returns(parkedRun.Task);
+
+        var vm = new JobViewModel(runner);
+        await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
+
+        // The run neither completes nor fails (it is parked), so the command stays in flight.
+        Task executing = vm.StartJobCommand.ExecuteAsync(null);
+
+        vm.StartJobCommand.CanExecute(null).Should().BeTrue(
+            "the operator acknowledges a tool change with this button");
+
+        parkedRun.SetResult();
+        await executing;
+    }
+
+    /// <summary>
+    /// Pressing cycle start a second time (which is how a manual tool change is acknowledged, and
+    /// how a feed hold is released) must not cancel the run the first press started. The command's
+    /// per-invocation token used to be handed to the runner, and a cancelable async command cancels
+    /// its previous execution — so the resume aborted the job it was meant to continue, leaving it
+    /// parked on the M6 line forever.
+    /// </summary>
+    [Fact]
+    public async Task JobViewModel_CycleStart_DoesNotCancelTheRunItStarted()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var parkedRun = new TaskCompletionSource();
+        CancellationToken runToken = default;
+        runner.StartAsync(Arg.Do<CancellationToken>(token => runToken = token))
+              .Returns(parkedRun.Task);
+
+        var vm = new JobViewModel(runner);
+        await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
+
+        Task first = vm.StartJobCommand.ExecuteAsync(null);
+
+        // Cycle start again, while the first run is parked on a tool change.
+        runner.StateChanged +=
+            Raise.Event<EventHandler<JobState>>(runner, JobState.AwaitingToolChange);
+        Task second = vm.StartJobCommand.ExecuteAsync(null);
+        await runner.Received(1).ResumeAsync(Arg.Any<CancellationToken>());
+
+        runToken.IsCancellationRequested.Should().BeFalse(
+            "the parked run must survive the cycle start that acknowledges the tool change");
+
+        parkedRun.SetResult();
+        await first;
+        await second;
+    }
+
     public void Dispose()
     {
         _services.Dispose();

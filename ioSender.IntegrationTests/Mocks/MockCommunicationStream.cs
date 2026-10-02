@@ -34,6 +34,12 @@ public class MockCommunicationStream : ICommunicationStream
         DataReceived?.Invoke(this, report);
     }
 
+    /// <summary>Deliver a controller line (for example "ok") as if it came from Grbl.</summary>
+    public void SimulateResponse(string response)
+    {
+        DataReceived?.Invoke(this, response);
+    }
+
     // ── ICommunicationStream implementation ──────────────
 
     public void Open()

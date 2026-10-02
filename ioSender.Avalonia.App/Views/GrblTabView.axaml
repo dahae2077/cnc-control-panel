@@ -324,6 +324,13 @@
                     <TextBlock Text="{Binding ToolIndex, StringFormat='  T\{0\}'}"
                                VerticalAlignment="Center" FontSize="14"
                                Foreground="#888"/>
+                    <!-- Manual tool change: the controller is holding the program until the
+                         operator confirms the change with cycle start. -->
+                    <TextBlock Text="{DynamicResource Job_ToolChangePrompt}"
+                               IsVisible="{Binding IsAwaitingToolChange}"
+                               Margin="10,0,0,0"
+                               VerticalAlignment="Center" FontSize="14" FontWeight="Bold"
+                               Foreground="#FFB300"/>
                 </StackPanel>
             </Grid>
         </Border>
