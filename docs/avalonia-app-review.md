@@ -747,3 +747,55 @@ pwsh tools/run-app-with-simulator.ps1 -Stop   # 정리
 | 미검증 UI | 파일 선택 대화상자, 콤보 팝업, 모달 다이얼로그는 headless에서 다루지 않았다 |
 | 스크린샷 시각 비교 | PNG를 저장만 하고 기준 이미지와 비교하지 않는다(픽셀 diff는 CI 인프라 필요) |
 | 시뮬레이터 위치 | `GrblSimulator`는 여전히 솔루션 미포함(참조로만 빌드). 솔루션 편입 여부는 별도 결정 |
+
+---
+
+## 16. 잡 실행 실기 검증에서 발견한 결함 2건 (2026-10-03)
+
+§14.5가 "실기 미검증"으로 남겨 둔 **잡 실행 경로**를 실제로 돌려 본 결과다.
+시뮬레이터를 2324 포트로 띄우고 Debug 자동 연결 후 UI를 직접 클릭·타이핑해 확인했다.
+
+### 16.1 발견과 수정
+
+| ID | 증상 | 근거 | 수정 |
+|----|------|------|------|
+| **D-4** | **프로그램을 열어도 `▶ 사이클 시작` 버튼이 비활성이라 잡 패널에서 잡을 시작할 수 없다** | 파일 로드 후 UI Automation 실측 `enabled=False`(상태 Idle, 126줄 로드 완료). `Button.IsEnabled`는 `Job.CanStart`(= `State == Idle && FilePath != ""`)에 바인딩되는데, `FilePath`가 `[ObservableProperty]`이면서 **`CanStart` 변경 통지를 갖지 않았다**. 로드는 `FilePath`만 채우고 러너는 Idle 그대로라 `State` setter도 아무것도 올리지 않는다 → 바인딩이 다시 평가되지 않음 | `JobViewModel._filePath`에 `[NotifyPropertyChangedFor(nameof(CanStart))]` 추가 |
+| **D-5** | **빈 줄이 있는 프로그램은 그 줄에서 잡이 죽는다**(진행률 5%에서 정지) | 시뮬레이터 로그: 픽스처 6줄(`G0 Z10`까지) 전송 후 **더 이상 `LINE` 없음**. 7번째 줄이 빈 줄인데 `GrblProtocol.SendLineAsync`가 `IsNullOrEmpty`면 **전송하지 않고 반환**한다. 그런데 `GCodeStreamer`는 `ok`를 30초 대기하다 `TimedOut` → `JobState.Error`. 실기 grbl은 빈 줄에도 `ok`를 주므로(동기화 목적) 파일 쪽은 정상이다 | `GCodeStreamer.SendAndAwaitAckAsync`가 공백 줄을 **전송 없이 `Acknowledged`로 처리** |
+
+### 16.2 실기 검증 (앱 실행 + GrblSimulator:2324)
+
+| 검증 | 결과 |
+|------|------|
+| 자동 연결 | 시뮬레이터 `Client connected` + 초당 4회 `RT: STATUS_REPORT` 유지 |
+| MDI 왕복 | UI에 `G0 X10` 입력 → Send → 시뮬레이터 `LINE: G0 X10` → `ok` → **DRO X 0.000 → 10.000** |
+| **D-4** | 수정 후 UI Automation `▶ 사이클 시작 enabled=True` |
+| **D-5** | 버튼 클릭 → 126줄 전량 스트리밍(시뮬레이터 수신 121줄 = 126 − 빈 줄 5) → 진행률 **126/126**, 마지막 줄 `M30`까지 전송 |
+| 최종 상태 | DRO X 24.000 / Y 24.000 / Z 10.000, 주축 1000 RPM, `상태: Idle` (스크린샷으로 확인) |
+
+### 16.3 회귀 테스트
+
+| 테스트 | 고정하는 것 |
+|--------|------------|
+| `JobViewModelTests.JobViewModel_LoadFile_NotifiesCanStart` | 로드가 `CanStart` 통지를 올린다 |
+| `JobViewModelTests.JobViewModel_UnloadFile_NotifiesCanStart` | 언로드가 버튼을 다시 끈다 |
+| `MainWindowE2ETests.GrblTab_CycleStartButton_EnablesAfterFileLoad` | 실제 뷰 배선에서 로드 후 `IsEnabled == true` (headless) |
+| `GCodeStreamerTests.BlankLine_IsAcknowledged_WithoutWaiting` | 공백 줄은 전송도 대기도 하지 않는다 |
+| `JobRunnerTests.StartAsync_BlankLines_DoNotStallTheJob` | 빈 줄 섞인 프로그램이 완주한다 |
+
+### 16.4 조치 후 실측
+
+| 항목 | §14/§15 | §16 |
+|------|---------|-----|
+| `dotnet build ioSender.slnx` | 오류 0 / 경고 0 | **오류 0 / 경고 0** |
+| `ioSender.Core.Tests` | 236 통과 | **238 통과** (+2) |
+| `ioSender.IntegrationTests` | 155 통과 / 1 skip | **158 통과 / 1 skip** (+3) |
+| `ioSender.E2ETests` | 10 통과 | **10 통과** |
+
+### 16.5 남은 관찰 (미조치)
+
+| 항목 | 내용 |
+|------|------|
+| **공구 교체(M6)** | `JobState.AwaitingToolChange`가 선언만 되어 있고 구현·참조가 없다. 픽스처의 `T1 M6`은 시뮬레이터가 그냥 `ok`로 넘어가지만, 실기에서 수동 공구 교체를 요구하는 펌웨어(`$341`)에서는 같은 방식의 정지가 예상된다 |
+| 주석 줄 | 빈 줄과 달리 `( ... )` 주석은 그대로 전송한다. 펌웨어는 `ok`를 주므로 동작하지만, 전송량 절감(§"strip comments") 옵션은 없다 |
+| `JobViewModel.State` 표시 | 잡 상태(`Completed`/`Error`)를 화면에 텍스트로 보여 주는 곳이 없다. 진행률·`/126` 표시로만 유추할 수 있다 |
+| 실기 한계 | 시뮬레이터는 이상적 응답만 한다. 위 검증도 시뮬레이터 기준이다 |
