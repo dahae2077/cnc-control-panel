@@ -45,11 +45,100 @@ namespace GrblPilot.UI.ViewModels;
 /// </summary>
 public partial class GCodeViewerConfigViewModel : ObservableObject
 {
-    private readonly IGCodeViewerConfig _config;
+    /// <summary>Section these settings live in.</summary>
+    private const string Section = "GCodeViewer";
 
-    public GCodeViewerConfigViewModel(IGCodeViewerConfig config)
+    private readonly IGCodeViewerConfig _config;
+    private readonly IAppConfigService _appConfig;
+
+    public GCodeViewerConfigViewModel(IGCodeViewerConfig config, IAppConfigService appConfig)
     {
         _config = config;
+        _appConfig = appConfig;
+
+        LoadFromStorage();
+
+        // The panel and the renderer change the same object; saving from the change event keeps
+        // one place responsible for persistence.
+        _config.PropertyChanged += (_, _) => SaveToStorage();
+    }
+
+    /// <summary>Restore the settings the user last chose.</summary>
+    private void LoadFromStorage()
+    {
+        _config.IsEnabled = _appConfig.GetBool(Section, nameof(_config.IsEnabled), _config.IsEnabled);
+        _config.ArcResolution = _appConfig.GetDouble(Section, nameof(_config.ArcResolution), _config.ArcResolution);
+        _config.MinDistance = _appConfig.GetDouble(Section, nameof(_config.MinDistance), _config.MinDistance);
+        _config.ToolDiameter = _appConfig.GetDouble(Section, nameof(_config.ToolDiameter), _config.ToolDiameter);
+        _config.ShowGrid = _appConfig.GetBool(Section, nameof(_config.ShowGrid), _config.ShowGrid);
+        _config.ShowAxes = _appConfig.GetBool(Section, nameof(_config.ShowAxes), _config.ShowAxes);
+        _config.ShowBoundingBox = _appConfig.GetBool(Section, nameof(_config.ShowBoundingBox), _config.ShowBoundingBox);
+        _config.ShowWorkEnvelope = _appConfig.GetBool(Section, nameof(_config.ShowWorkEnvelope), _config.ShowWorkEnvelope);
+        _config.ShowViewCube = _appConfig.GetBool(Section, nameof(_config.ShowViewCube), _config.ShowViewCube);
+        _config.ShowCoordinateSystem = _appConfig.GetBool(Section, nameof(_config.ShowCoordinateSystem), _config.ShowCoordinateSystem);
+        _config.ShowTextOverlay = _appConfig.GetBool(Section, nameof(_config.ShowTextOverlay), _config.ShowTextOverlay);
+        _config.RenderExecuted = _appConfig.GetBool(Section, nameof(_config.RenderExecuted), _config.RenderExecuted);
+        _config.BlackBackground = _appConfig.GetBool(Section, nameof(_config.BlackBackground), _config.BlackBackground);
+        _config.ToolAutoScale = _appConfig.GetBool(Section, nameof(_config.ToolAutoScale), _config.ToolAutoScale);
+        _config.ViewMode = _appConfig.GetInt(Section, nameof(_config.ViewMode), _config.ViewMode);
+        _config.ToolVisualizer = _appConfig.GetInt(Section, nameof(_config.ToolVisualizer), _config.ToolVisualizer);
+
+        _config.CutMotionColor = _appConfig.GetUInt(Section, nameof(_config.CutMotionColor), _config.CutMotionColor);
+        _config.RapidMotionColor = _appConfig.GetUInt(Section, nameof(_config.RapidMotionColor), _config.RapidMotionColor);
+        _config.RetractMotionColor = _appConfig.GetUInt(Section, nameof(_config.RetractMotionColor), _config.RetractMotionColor);
+        _config.ToolOriginColor = _appConfig.GetUInt(Section, nameof(_config.ToolOriginColor), _config.ToolOriginColor);
+        _config.GridColor = _appConfig.GetUInt(Section, nameof(_config.GridColor), _config.GridColor);
+        _config.HighlightColor = _appConfig.GetUInt(Section, nameof(_config.HighlightColor), _config.HighlightColor);
+
+        _config.CameraPosX = _appConfig.GetDouble(Section, nameof(_config.CameraPosX), _config.CameraPosX);
+        _config.CameraPosY = _appConfig.GetDouble(Section, nameof(_config.CameraPosY), _config.CameraPosY);
+        _config.CameraPosZ = _appConfig.GetDouble(Section, nameof(_config.CameraPosZ), _config.CameraPosZ);
+        _config.CameraLookDirX = _appConfig.GetDouble(Section, nameof(_config.CameraLookDirX), _config.CameraLookDirX);
+        _config.CameraLookDirY = _appConfig.GetDouble(Section, nameof(_config.CameraLookDirY), _config.CameraLookDirY);
+        _config.CameraLookDirZ = _appConfig.GetDouble(Section, nameof(_config.CameraLookDirZ), _config.CameraLookDirZ);
+        _config.CameraUpDirX = _appConfig.GetDouble(Section, nameof(_config.CameraUpDirX), _config.CameraUpDirX);
+        _config.CameraUpDirY = _appConfig.GetDouble(Section, nameof(_config.CameraUpDirY), _config.CameraUpDirY);
+        _config.CameraUpDirZ = _appConfig.GetDouble(Section, nameof(_config.CameraUpDirZ), _config.CameraUpDirZ);
+    }
+
+    /// <summary>Store the current settings.</summary>
+    private void SaveToStorage()
+    {
+        _appConfig.SetBool(Section, nameof(_config.IsEnabled), _config.IsEnabled);
+        _appConfig.SetDouble(Section, nameof(_config.ArcResolution), _config.ArcResolution);
+        _appConfig.SetDouble(Section, nameof(_config.MinDistance), _config.MinDistance);
+        _appConfig.SetDouble(Section, nameof(_config.ToolDiameter), _config.ToolDiameter);
+        _appConfig.SetBool(Section, nameof(_config.ShowGrid), _config.ShowGrid);
+        _appConfig.SetBool(Section, nameof(_config.ShowAxes), _config.ShowAxes);
+        _appConfig.SetBool(Section, nameof(_config.ShowBoundingBox), _config.ShowBoundingBox);
+        _appConfig.SetBool(Section, nameof(_config.ShowWorkEnvelope), _config.ShowWorkEnvelope);
+        _appConfig.SetBool(Section, nameof(_config.ShowViewCube), _config.ShowViewCube);
+        _appConfig.SetBool(Section, nameof(_config.ShowCoordinateSystem), _config.ShowCoordinateSystem);
+        _appConfig.SetBool(Section, nameof(_config.ShowTextOverlay), _config.ShowTextOverlay);
+        _appConfig.SetBool(Section, nameof(_config.RenderExecuted), _config.RenderExecuted);
+        _appConfig.SetBool(Section, nameof(_config.BlackBackground), _config.BlackBackground);
+        _appConfig.SetBool(Section, nameof(_config.ToolAutoScale), _config.ToolAutoScale);
+        _appConfig.SetInt(Section, nameof(_config.ViewMode), _config.ViewMode);
+        _appConfig.SetInt(Section, nameof(_config.ToolVisualizer), _config.ToolVisualizer);
+
+        _appConfig.SetUInt(Section, nameof(_config.CutMotionColor), _config.CutMotionColor);
+        _appConfig.SetUInt(Section, nameof(_config.RapidMotionColor), _config.RapidMotionColor);
+        _appConfig.SetUInt(Section, nameof(_config.RetractMotionColor), _config.RetractMotionColor);
+        _appConfig.SetUInt(Section, nameof(_config.ToolOriginColor), _config.ToolOriginColor);
+        _appConfig.SetUInt(Section, nameof(_config.GridColor), _config.GridColor);
+        _appConfig.SetUInt(Section, nameof(_config.HighlightColor), _config.HighlightColor);
+
+        _appConfig.SetDouble(Section, nameof(_config.CameraPosX), _config.CameraPosX);
+        _appConfig.SetDouble(Section, nameof(_config.CameraPosY), _config.CameraPosY);
+        _appConfig.SetDouble(Section, nameof(_config.CameraPosZ), _config.CameraPosZ);
+        _appConfig.SetDouble(Section, nameof(_config.CameraLookDirX), _config.CameraLookDirX);
+        _appConfig.SetDouble(Section, nameof(_config.CameraLookDirY), _config.CameraLookDirY);
+        _appConfig.SetDouble(Section, nameof(_config.CameraLookDirZ), _config.CameraLookDirZ);
+        _appConfig.SetDouble(Section, nameof(_config.CameraUpDirX), _config.CameraUpDirX);
+        _appConfig.SetDouble(Section, nameof(_config.CameraUpDirY), _config.CameraUpDirY);
+        _appConfig.SetDouble(Section, nameof(_config.CameraUpDirZ), _config.CameraUpDirZ);
+
+        _appConfig.Save();
     }
 
     // ── Delegated properties ──

@@ -234,6 +234,19 @@ public interface IAppConfigService
     /// <summary>Write a boolean value.</summary>
     void SetBool(string section, string key, bool value);
 
+    /// <summary>Read a floating point value. Stored with the invariant culture, so a
+    /// configuration file moves between locales unchanged.</summary>
+    double GetDouble(string section, string key, double defaultValue = 0d);
+
+    /// <summary>Write a floating point value.</summary>
+    void SetDouble(string section, string key, double value);
+
+    /// <summary>Read an unsigned 32-bit value (colours are stored as ARGB).</summary>
+    uint GetUInt(string section, string key, uint defaultValue = 0u);
+
+    /// <summary>Write an unsigned 32-bit value.</summary>
+    void SetUInt(string section, string key, uint value);
+
     /// <summary>Persist all pending changes to backing storage.</summary>
     void Save();
 }

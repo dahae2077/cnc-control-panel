@@ -36,6 +36,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+using System.Globalization;
 using System.Text.Json;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.UI.ViewModels;
@@ -95,6 +96,32 @@ public class AppConfigService : IAppConfigService
         var str = GetString(section, key);
         return bool.TryParse(str, out var val) ? val : defaultValue;
     }
+
+    /// <inheritdoc />
+    public double GetDouble(string section, string key, double defaultValue = 0d)
+    {
+        var str = GetString(section, key);
+        return double.TryParse(str, NumberStyles.Float, CultureInfo.InvariantCulture, out var val)
+            ? val
+            : defaultValue;
+    }
+
+    /// <inheritdoc />
+    public uint GetUInt(string section, string key, uint defaultValue = 0u)
+    {
+        var str = GetString(section, key);
+        return uint.TryParse(str, NumberStyles.Integer, CultureInfo.InvariantCulture, out var val)
+            ? val
+            : defaultValue;
+    }
+
+    /// <inheritdoc />
+    public void SetDouble(string section, string key, double value) =>
+        SetString(section, key, value.ToString("R", CultureInfo.InvariantCulture));
+
+    /// <inheritdoc />
+    public void SetUInt(string section, string key, uint value) =>
+        SetString(section, key, value.ToString(CultureInfo.InvariantCulture));
 
     /// <inheritdoc />
     public void SetString(string section, string key, string value)
