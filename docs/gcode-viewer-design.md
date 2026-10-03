@@ -1,8 +1,8 @@
 # 3D G-Code Viewer 구현 설계
 
-> 대상: `GrblPilot.Avalonia.App`의 3D 툴패스 뷰어 (현재 `GrblTabView`의 "추후 이식" 자리표시자)
-> 관련 문서: `docs/architecture-redesign.md`, `docs/project-status.md` §3.4 / §6.1
-> 상태: **설계 확정 · 단계 1~2(Core 기하·카메라·투영) 구현 완료, 3~7 미착수** — §6.1 참고
+> 대상: `GrblPilot.Avalonia.App`의 3D 툴패스 뷰어 (`GrblTabView` 프로그램 탭의 오른쪽 패널)
+> 관련 문서: `docs/architecture-redesign.md`, `docs/project-status.md` §3.4 / §3.6 / §6
+> 상태: **단계 1~7 구현 완료** (남은 항목은 §7.2) — §6.1 참고
 
 ---
 
@@ -370,28 +370,32 @@ for (int i = 0; i < geometry.SegmentCount; i++)
 
 ### 6.1 진행 상태
 
-| 단계 | 상태 | 커밋 |
+| 단계 | 상태 | 비고 |
 |------|------|------|
-| 1 (Core 기하) | ✅ 완료 | `feat(core): 툴패스 기하 빌더와 뷰어 카메라/투영 계층` |
-| 2 (Core 카메라·투영) | ✅ 완료 | 위와 동일 |
-| 3 (UI ViewModel) | ✅ 완료 | 뷰어 VM을 불변 스냅샷 기반으로 재작성 (View 배선은 단계 4) |
-| 발견 결함 조치 | ✅ 완료 | §7.0 — 파서·에뮬레이터·VM 결함 9종 + 실기 픽스처 회귀 테스트 |
-| 4~7 | 미착수 | — |
+| 1 (Core 기하) | ✅ 완료 | `GCodeGeometryBuilder`·`ToolpathGeometry`·`ToolpathAccumulator` |
+| 2 (Core 카메라·투영) | ✅ 완료 | `ViewerCamera`·`ViewportSize`·`ToolpathProjector` |
+| 3 (UI ViewModel) | ✅ 완료 | 불변 스냅샷 + 카메라 + 진행 하이라이트 + 카메라 save/restore |
+| 4 (뷰 + 렌더러) | ✅ 완료 | `ToolpathCanvas`(그리기·입력) + `ToolpathRenderer` + `ToolpathView` |
+| 5 (장식) | ⚠️ 부분 | 그리드·축·경계·공구·오버레이 완료. **작업 영역(envelope)** 은 기계 한계를 아는 곳이 없어 미구현(§7.2) |
+| 6 (DnD·뷰 모드·설정·영속화) | ✅ 완료 | 캔버스 드롭 → 작업 로더, 뷰 모드 4종, 설정 패널 + `IAppConfigService` 영속화 |
+| 7 (테스트·문서) | ✅ 완료 | 통합 테스트 287(+1 skip) · E2E 16(실픽셀 확인 포함) · 이 문서 |
+| 발견 결함 조치 | ✅ 완료 | §7.0 — 15종 + 좌표계·오프셋 연결 |
 
 구현하며 설계와 달라진 점:
 
-- `RunAction`에 **`UnitFactor`**(프로그램 단위 → mm)를 둔다. 설정 `MinDistance`가 mm 기준이므로
-  인치 프로그램도 같은 자로 비교해야 한다.
-- 아크·스플라인 전개는 Core의 별도 전개기가 아니라 **에뮬레이터 안**(`GCodeEmulator.Curves.cs`)에
-  있다(§4.2 참고). `Execute(tokens, arcResolution)`로 해상도를 받는다.
-- `IGCodeEmulator`는 **transient로 전환**하고 빌더가 빌드마다 새 인스턴스를 받는다(§7.1 #1).
-- 뷰포트 크기는 Avalonia `Size`가 아니라 Core의 `ViewportSize`로 넘긴다(Core는 프레임워크 무의존).
-- 2D 평면 뷰에서도 **기하는 3D로 유지**하고 카메라만 평면 방향으로 고정한다. 레거시는 점 목록을
-  좌표 변환해 만들었지만, 그러면 뷰를 바꿀 때마다 기하를 다시 만들어야 한다.
-- 카메라는 레거시처럼 `Position/LookDirection/UpDirection`을 *상태*로 두지 않고
-  `target/yaw/pitch/distance`를 상태로 두고 세 벡터를 파생시킨다. 극점(정확한 상면도)에서 퇴화하지
-  않고 롤이 끼지 않는다. 설정 복원은 `SetView(position, look, up, viewMode)`로 역산한다(레거시가
-  저장하던 `(0,1,1)` 비직교 up 힌트도 같은 화면 방향으로 복원됨을 테스트로 고정).
+- **곡선 전개 위치**: 렌더러가 아니라 에뮬레이터 안(`GCodeEmulator.Curves.cs`)에 있다(§4.2).
+- **좌표계 모델**: 프로그램/기계 프레임을 분리했다(§7.2). 회전·스케일은 프로그램 원점 기준이다.
+- **작업 오프셋**: `IWorkOffsetSource`/`WorkOffsetSource` 로 컨트롤러의 `$#` 값을 받아
+  기하 생성 시 에뮬레이터에 넘긴다(오프셋 패널이 publish).
+- **UI 스레드**: `JobRunner` 는 진행 상황을 스트리밍 스레드에서 알린다. VM 이 바인딩된 상태를
+  거기서 고치면 안 되므로(실제로 툴체인지 잡이 멈췄다) `IUiDispatcher` 를 두고 UI 계층은
+  인터페이스만, Avalonia 구현은 앱 계층에 둔다.
+- **뷰포트 크기**: Avalonia `Size` 가 아니라 Core 의 `ViewportSize` 로 넘긴다(Core는 프레임워크 무의존).
+- **2D 평면 뷰에서도 기하는 3D로 유지**하고 카메라만 평면 방향으로 고정한다.
+- **카메라 표현**: 레거시처럼 벡터 3개를 *상태*로 두지 않고 `target/yaw/pitch/distance` 를 상태로
+  두고 벡터를 파생시킨다(극점에서 퇴화하지 않는다). 복원은 `SetView(..., viewMode)` 로 역산한다.
+- **그리기 경로**: 지금은 이동 종류별 `StreamGeometry` 한 개씩 그린다(설계 §4.5의 폴백 경로).
+  아주 큰 프로그램에서는 Skia 배치 경로가 필요하다(미구현).
 
 ---
 
@@ -426,7 +430,7 @@ for (int i = 0; i < geometry.SegmentCount; i++)
 | 1 | `IGCodeEmulator`가 **싱글턴** (`Core/Extensions/ServiceCollectionExtensions.cs:75`) | ✅ **해소** — `Transient` 로 전환하고 빌더가 빌드마다 새 인스턴스를 받는다. `GCodeEmulator`는 `_machinePos`·모달 상태를 가진 가변 객체라 백그라운드에서 파일 A를 에뮬레이션하는 동안 파일 B가 시작되면 상태가 섞인다 |
 | 2 | `GCodeViewerViewModel.BoundingBox`가 **절대 대입되지 않음** | ✅ **해소** — 스냅샷 기반 재작성으로 `Bounds`가 실제 값을 돌려준다(`Render_ExposesRealBounds`) |
 | 3 | `GCodeViewerViewModel`의 `ObservableCollection<ToolpathSegment>` 3종 | ✅ **해소** — 불변 `float[]` 스냅샷으로 교체. `ToolpathSegment` 타입은 삭제하고 `ToolpathMoveType`만 `ToolpathGeometry`로 옮겼다 |
-| 4 | `IGCodeViewerConfig` 카메라 필드 미사용 | ✅ **해소** — VM의 `SaveView`/`RestoreView`가 9개 필드를 왕복한다(디스크 영속화는 단계 6) |
+| 4 | `IGCodeViewerConfig` 카메라 필드 미사용 | ✅ **해소** — VM의 `SaveView`/`RestoreView`가 9개 필드를 왕복하고, `IAppConfigService`로 디스크에 저장된다 |
 | 5 | `GCodeEmulator.Run`의 **yield 필터 연산자 우선순위** | ✅ **해소** — 이동 명령 화이트리스트로 바꿔 `a && b \|\| c` 함정을 없앴다 |
 | 6 | 레거시 `Renderer.AddCutMove`의 **동일 방향 병합 분기가 죽은 코드** (`Renderer.xaml.cs:1297-1340`) | 레거시 WPF 파일은 건드리지 않는다. 구현은 실효 동작(`MinDistance` 필터만)을 따랐다. 대용량 파일에서 세그먼트 수를 줄이려면 병합을 *제대로* 구현하되, 병합 구간이 여러 원행을 덮으므로 시작/끝 행 번호를 함께 저장해야 한다(진행 하이라이트 입자도가 거칠어지는 대가) |
 | 7 | 파서의 **비모달 G·다중 G/M 워드** 처리 | ✅ **해소** — 뷰어가 아니라 파서 결함이라 §7.0에 조치 내역을 따로 정리했다 |
@@ -435,10 +439,24 @@ for (int i = 0; i < geometry.SegmentCount; i++)
 
 - ✅ **G20/G21**: `GCodeEmulator`가 단위를 추적하고 `UnitFactor`로 내보낸다. 기하 계층이 mm로 변환한다.
 - ✅ **`ArcResolution` 의미**: `> 1`은 한 바퀴당 점 개수, `<= 1`은 현 공차(프로그램 단위). 기본값을 현 공차 0.01mm로 바꿨다.
-- ✅ **곡선과 워크 오프셋/회전/스케일**: 아크·스플라인 전개를 에뮬레이터로 옮겨 선형 이동과 같은 `SetEndPosition` 변환을 통과한다.
-- ⚠️ **회전·스케일의 기준점**: `SetEndPosition`은 G68 회전과 G51 스케일을 **직전 기계 위치** 기준으로 적용하고, 지정되지 않은 축에는 현재 기계값을 그대로 쓴다(프로그램 좌표계 원점 기준이 아니다). 회전·스케일을 쓰는 프로그램에서는 이동량이 실제 기계와 다를 수 있다. 곡선도 이제 같은 규칙을 쓰므로 **선형/곡선 사이의 불일치는 없지만 정확도는 남은 과제**다. 실기(GrblSimulator·컨트롤러)와의 대조로 확정할 것.
-- ⚠️ **워크 좌표계**: `_offsets`(G54~G59)는 영구 저장소에서 오는데 에뮬레이터는 0으로 둔다. `IMachineState`는 아무도 갱신하지 않으므로(`project-status.md` §3.2), 뷰어의 위치가 실제 기계 위치와 다를 수 있다. G92·G43.1은 파일 안 토큰으로 반영된다.
-- ⚠️ G18/G19 평면 아크, G65 매크로, O-word 흐름 제어는 여전히 단순 처리다(§3.4). `M30 M9`처럼 흐름 제어와 다른 M 워드가 겹치는 블록은 이제 정확히 판정한다(`ProgramEnd`).
+- ✅ **좌표계 분리**: 프로그램 좌표계와 기계 좌표계를 따로 둔다 —
+  `machine = R(회전)·S(스케일)·program + 작업오프셋 + G92 + 공구장`. 미지정 축이 밀리지 않고,
+  회전·스케일은 **프로그램 원점 기준**이며, 곡선도 선형 이동과 같은 변환을 통과한다.
+  `SetStartPosition` 도 실행 초기화에 지워지지 않는다.
+- ✅ **워크 좌표계(G54~G59)**: 컨트롤러의 `$#` 값을 `WorkOffsetSource` 로 받아 기하 생성 시
+  에뮬레이터에 넘긴다. `G55` 같은 좌표계 선택은 공구를 움직이지 않고 위치를 다시 표현한다.
+- ⚠️ **G68 회전 중심**: `G68 X.. Y.. R..` 의 중심을 모델링하지 않아 회전은 항상 프로그램 원점
+  기준이다(원점이 중심인 경우가 대부분이지만, 중심을 주는 프로그램은 다르게 보인다).
+- ⚠️ **작업 영역(envelope) 표시**: 기계 travel(`MaxTravel`)을 아는 곳이 아직 없다.
+  `ShowWorkEnvelope` 옵션은 있으나 그리지 않는다 — 기계 한계를 받아오는 연결이 필요하다.
+- ⚠️ **G54~G59 이외 좌표계**: `IMachineState.ActiveCoordinateSystem` 외에는 어디에도 저장되지
+  않는다. `#` 파라미터로 다른 좌표계를 읽는 프로그램은 0으로 본다(`MachineStateView` 문서 참고).
+- ⚠️ **기계 위치**: `IMachineState` 에 위치가 없어 `IMachine` 뷰의 위치 계열 멤버는 0을 돌려준다.
+  공구 표시는 상태 보고의 `MachinePosition` 을 직접 쓴다.
+- ⚠️ **대용량 드로잉**: 이동 종류별 `StreamGeometry` 한 개로 그린다. 수십만 세그먼트에는
+  Skia 배치 경로(`ISkiaSharpApiLeaseFeature`)나 LOD가 필요하다(설계 §4.5).
+- ⚠️ G18/G19 평면 아크, G65 매크로, O-word 흐름 제어는 여전히 단순 처리다(§3.4). `M30 M9`처럼
+  흐름 제어와 다른 M 워드가 겹치는 블록은 이제 정확히 판정한다(`ProgramEnd`).
 - ✅ 레거시 `RefreshView`의 `Mode2DYZ` 카메라 버그는 구현하지 않았다(올바른 YZ 뷰를 넣었다).
 
 ### 7.3 열어 둘 질문
@@ -453,8 +471,10 @@ for (int i = 0; i < geometry.SegmentCount; i++)
 
 **저장소 내부**
 - `CNC GCodeViewer/CNC GCodeViewer/Renderer.xaml(.cs)` — 레거시 뷰어(기능 명세 원본)
-- `GrblPilot.Core/GCode/Viewer/` — 파서·에뮬레이터·설정 계약(이미 이식)
-- `docs/project-status.md` §3.4(파서 수정 이력), §6.1(권장 다음 작업: 3D 뷰어 경로 연결)
+- `GrblPilot.Core/GCode/Viewer/` — 파서·에뮬레이터·기하·카메라·투영(구현 본체)
+- `GrblPilot.Avalonia.App/Controls/ToolpathCanvas.cs`, `Rendering/` — 뷰포트 컨트롤과 그리기
+- `docs/project-status.md` §3.4(파서 수정 이력), §3.6(결함 조치·뷰어 연결)
+- `GrblPilot.E2ETests/Scenarios/ViewerE2ETests.cs` — 실픽셀로 확인하는 뷰어 시나리오
 - `GrblPilot.E2ETests/TestAppBuilder.cs` — `UseSkia()` + `UseHeadlessDrawing = false`
 
 **외부**
@@ -468,4 +488,5 @@ for (int i = 0; i < geometry.SegmentCount; i++)
 
 ---
 
-*작성: 2026-10-04 · 갱신: 2026-10-04(단계 1~2 구현 및 구현 중 발견한 결함 §7.1/§7.2 반영). 채택안은 4번(Avalonia/Skia 2D 투영)으로 확정됐고, 다음은 §6 단계 3(UI ViewModel 재작성)이다.*
+*작성: 2026-10-04 · 갱신: 2026-10-04(단계 1~7 구현 및 구현 중 발견한 결함 조치 §7.0 반영).
+채택안은 4번(Avalonia/Skia 2D 투영)이고 뷰어는 앱에 연결됐다. 남은 항목은 §7.2.*

@@ -205,7 +205,8 @@ GrblPilot.Avalonia.App (Avalonia)
 | ~~`GCodeListViewModel.SendToControllerCommand`~~ | **해소** — 공용 `GCodeStreamer`로 통일, 잡 실행 중에는 차단 |
 | ~~XL 언어 저장소 이원화~~ | **해소(오진 정정)** — §3.3 참고 |
 | 카메라 메뉴 2개 | Avalonia 앱에 `CameraView`가 없어 `IsEnabled="False"` 유지 |
-| 3D 뷰 / 선반 마법사 탭 | 안내 텍스트만 표시 |
+| ~~3D 뷰~~ | **해소(2026-10-04)** — 툴패스 캔버스가 붙었다(§3.6). 선반 마법사 탭은 안내 텍스트 유지 |
+| ~~뷰어 `GCodeViewerViewModel` / 뷰 배선 / 좌표계·워크 오프셋~~ | **해소(2026-10-04)** — 아래 §3.6 참고 |
 | WPF 앱(`ioSender.App`) | `WindowService` 미구현 → 기본 `NullWindowService`(경고 로그). WPF `MainWindow`에는 메뉴가 없어 회귀 없음 |
 | 스크래치 잔해 `c/` | 절대경로가 폴더명이 된 사고 흔적. 삭제: `Remove-Item -Recurse -Force c` |
 | `IMachineState` / `MachineState` | **아무도 갱신하지 않는 미연결 모델.** mutator(`SetCoordinateSystem` 등)에 호출자가 없고 Core DI에만 등록되어 있다. 소비처가 없어 지금은 무해하지만, 쓰려면 상태 보고를 받아 채우는 연결이 필요하다 |
@@ -331,11 +332,22 @@ O-word 흐름 제어 등은 여전히 단순 처리이므로 실기 검증이 �
 | 에뮬레이터 | 곡선을 렌더러가 전개 → **워크 오프셋·회전·스케일 불일치**(끝점 점프) | 전개를 에뮬레이터로 이동, 선형 이동과 같은 변환 적용 |
 | 뷰어 VM | `Bounds` 미대입, 이동별 컬렉션 통지, Core와 중복된 분류 로직 | 불변 `ToolpathGeometry` 스냅샷 + `ViewerCamera`로 재작성, 카메라 save/restore 배선 |
 
-**검증**: Core 310 · Integration 284(+1 skip) · E2E 15 통과. 실기 픽스처(`test_gcode.nc`) 전체를
-파싱·렌더하는 회귀 테스트를 추가했다.
+**좌표계·뷰어 연결 (같은 날 두 번째 묶음)**
 
-**남은 것**: Avalonia View 배선(`docs/gcode-viewer-design.md` 단계 4~7), 회전·스케일의 기준점
-정확도, G54~G59 오프셋을 기계에서 읽어오는 연결.
+| 계층 | 결함 | 조치 |
+|------|------|------|
+| 파서 | G68/G51/G43.1이 **값 없는 일반 토큰**으로 나와 회전·스케일·공구장이 전혀 적용되지 않음 | `GCRotate`/`GCScaling`/`GCToolOffsets` 로 방출 |
+| 에뮬레이터 | 프로그램 좌표계와 기계 좌표계를 구분하지 않아, 오프셋이 **지정되지 않은 축에 매 이동마다** 더해지고(축 밀림) 회전·스케일은 직전 기계 위치 기준이었음 | 두 좌표계를 분리(`GCodeEmulator.Coordinates.cs`). `machine = R·S·program + 오프셋`. G92는 위치를 움직이지 않고 프로그램 값을 바꾸며, `SetStartPosition` 이 실행 초기화에 지워지지 않는다 |
+| 에뮬레이터 | 좌표계 선택(G54~G59)이 no-op | `SetWorkOffset` 으로 컨트롤러 값을 받고, 선택 시 공구를 움직이지 않고 위치를 다시 표현 |
+| 뷰어 | 프로그램이 항상 원점 주위에 그려져 **기계 좌표와 어긋남** | `WorkOffsetSource`(+오프셋 패널의 `$#` 파싱 publish) → 기하 생성 시 적용 |
+| 뷰어 | View 배선 없음(자리표시자) | `ToolpathCanvas`(그리기·입력·드롭) + 렌더러 + `ToolpathView` 도구 모음, `GrblTabView` 3D 패널에 호스팅 |
+| 뷰어 | 진행 상황이 **UI 스레드 밖**에서 전달되어 바인딩된 상태를 건드림(툴체인지 잡이 80%에서 멈춤) | `IUiDispatcher` 도입(UI 계층은 계약만, Avalonia 구현은 앱 계층) |
+
+**검증**: Core 327 · Integration 287(+1 skip) · E2E 16 통과. 실기 픽스처(`test_gcode.nc`) 회귀
+테스트에 더해, E2E 가 실제 Skia 프레임에서 절삭선 **픽셀**을 확인한다.
+
+**남은 것**: 작업 영역(envelope) 표시(기계 travel 미연결), G68 회전 중심, `IMachineState` 위치
+연결, 대용량용 Skia 배치 드로잉 — 자세한 목록은 `docs/gcode-viewer-design.md` §7.2.
 
 ---
 
@@ -377,11 +389,9 @@ e19a4fb test: JobRunner 스트리밍 테스트 10건 추가
 
 ## 6. 권장 다음 작업
 
-1. **3D 뷰어 경로 연결** — 파서 수정으로 기반은 갖춰졌지만
-   `GCodeViewerViewModel.Render`를 호출하는 곳이 없다. Avalonia의 3D 탭도
-   "추후 이식" 자리표시자다. 여기까지 연결하면 툴패스가 실제로 그려진다.
-   *(2026-10-04 갱신: 기하·카메라·뷰어 VM은 §3.6에서 완료. 남은 것은 Avalonia View 배선이며
-   계획은 `docs/gcode-viewer-design.md` 단계 4~7에 있다.)*
+1. ~~**3D 뷰어 경로 연결**~~ — **완료(2026-10-04, §3.6)**. 파서·에뮬레이터·기하·카메라·뷰포트가
+   모두 연결됐다. 남은 세부 항목은 `docs/gcode-viewer-design.md` §7.2(작업 영역 표시, G68 회전
+   중심, 기계 위치 연결, 대용량 드로잉).
 2. **파서 실기 검증** — G18/G19 평면 아크, G65 매크로, O-word 흐름 제어,
    G43 공구장 보정 등은 아직 단순 처리다. GrblSimulator와 대조 검증이 필요하다.
 3. **고아 뷰 3개(스텁) 구현** — PID 튜너 / 스텝 교정 마법사 / Trinamic 튜너.
