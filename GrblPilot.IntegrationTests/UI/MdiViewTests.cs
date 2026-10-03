@@ -46,10 +46,49 @@ public class MdiViewTests : IDisposable
         MdiInput.CommandForKey(_mdi, Key.Up).Should().BeSameAs(_mdi.RecallPreviousCommand);
         MdiInput.CommandForKey(_mdi, Key.Down).Should().BeSameAs(_mdi.RecallNextCommand);
         MdiInput.CommandForKey(_mdi, Key.Tab).Should().BeSameAs(_mdi.AcceptSuggestionCommand);
-        MdiInput.CommandForKey(_mdi, Key.Enter).Should().BeNull("Enter is not an MDI shortcut");
+        MdiInput.CommandForKey(_mdi, Key.Enter).Should().BeNull(
+            "Enter is decided by the caret, not a fixed command");
 
-        MdiInput.GetTarget(Find<TextBox>(view, "MdiInput")).Should().BeSameAs(_mdi,
-            "the box has to find the ViewModel");
+        var input = Find<TextBox>(view, "MdiInput");
+
+        MdiInput.GetTarget(input).Should().BeSameAs(_mdi, "the box has to find the ViewModel");
+        input.AcceptsReturn.Should().BeTrue("a command may be written over several lines");
+    }
+
+    /// <summary>
+    /// Enter opens a line; a second Enter on the empty line it opened sends. This is the rule the
+    /// view applies, so it is pinned here without driving key events.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("G0 X10", 6, false)]         // pressed while writing the command
+    [InlineData("G0 X10", 3, false)]         // even in the middle of it
+    [InlineData("G0 X10\n", 7, true)]        // on the empty line the first Enter opened
+    [InlineData("G0 X10\r\n", 8, true)]      // the same with Windows line endings
+    [InlineData("G0 X10\nG1 Y0", 14, false)] // a second command line has content of its own
+    [InlineData("G0 X10\n\n", 8, true)]      // a deliberately blank line also sends
+    [InlineData("G0 X10\n   ", 11, true)]    // whitespace alone is still an empty line
+    [InlineData("", 0, false)]               // nothing to send: Enter just opens the line
+    [InlineData("   ", 3, false)]
+    [InlineData("G0 X10\n", 0, false)]       // the first line holds the command
+    public void Enter_Sends_OnlyFromAnEmptyLineThatHasSomethingAboveIt(string text, int caret, bool sends)
+    {
+        MdiInput.EnterSends(text, caret).Should().Be(sends);
+    }
+
+    /// <summary>
+    /// While a multi-line command is being written, ↑/↓ move the caret; only at the ends of the
+    /// text do they walk the history instead.
+    /// </summary>
+    [AvaloniaFact]
+    public void Arrows_WalkTheHistory_OnlyFromTheEndsOfTheText()
+    {
+        const string text = "G0 X10\nG1 Y0\nM3";
+
+        MdiInput.IsOnFirstLine(text, 3).Should().BeTrue("the caret is in the first line");
+        MdiInput.IsOnFirstLine(text, 8).Should().BeFalse("and now it is in the second");
+
+        MdiInput.IsOnLastLine(text, 8).Should().BeFalse("the second line is not the last one");
+        MdiInput.IsOnLastLine(text, 17).Should().BeTrue("the third line is");
     }
 
     [AvaloniaFact]

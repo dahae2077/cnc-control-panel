@@ -23,6 +23,9 @@
                 <TextBox Grid.Column="0" Name="MdiInput"
                          controls:MdiInput.Target="{Binding}"
                          Text="{Binding MdiText}"
+                         AcceptsReturn="True"
+                         MinHeight="52" MaxHeight="92"
+                         Watermark="{DynamicResource MDI_InputWatermark}"
                          IsEnabled="{Binding IsSending, Converter={StaticResource InvertBoolConverter}}"/>
                 <Button Grid.Column="1" Content="{DynamicResource Common_SendButton}" Width="50" Margin="4,0,0,0"
                         Command="{Binding SendMDICommand}"

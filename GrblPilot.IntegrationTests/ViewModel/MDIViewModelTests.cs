@@ -17,7 +17,7 @@ public class MDIViewModelTests : IDisposable
 
     public MDIViewModelTests()
     {
-        _mockStream = new MockCommunicationStream();
+        _mockStream = new MockCommunicationStream { AutoRespond = true };
 
         _services = new ServiceCollection()
             .AddSingleton<ICommunicationStream>(_mockStream)
@@ -182,18 +182,32 @@ public class MDIViewModelTests : IDisposable
         vm.MdiText.Should().Be("M3");
     }
 
-    /// <summary>
-    /// Sends a command through the ViewModel and answers it like the controller would — without
-    /// that the protocol sits on its five second timeout before the history records anything.
-    /// </summary>
+    /// <summary>Sends a command through the ViewModel; the mock answers each line on its own.</summary>
     private async Task Send(MDIViewModel vm, string command)
     {
         vm.MdiText = command;
+        await vm.SendMDICommand.ExecuteAsync(null);
+    }
 
-        Task sending = vm.SendMDICommand.ExecuteAsync(null);
-        _mockStream.SimulateResponse("ok");
+    /// <summary>
+    /// A multi-line block is sent line by line, and every line becomes recallable on its own —
+    /// which is what lets a written-out sequence be replayed from ↑.
+    /// </summary>
+    [Fact]
+    public async Task MDIViewModel_MultiLineText_SendsEveryLine()
+    {
+        var vm = _services.GetRequiredService<MDIViewModel>();
 
-        await sending;
+        await Send(vm, "G0 X10\nG0 Y10\nM3");
+
+        _mockStream.SentCommands.Should().Contain(["G0 X10", "G0 Y10", "M3"]);
+        vm.ResponseHistory.Should().Contain(["> G0 X10", "> G0 Y10", "> M3"]);
+
+        vm.RecallPreviousCommand.Execute(null);
+        vm.MdiText.Should().Be("M3");
+
+        vm.RecallPreviousCommand.Execute(null);
+        vm.MdiText.Should().Be("G0 Y10");
     }
 
     public void Dispose()

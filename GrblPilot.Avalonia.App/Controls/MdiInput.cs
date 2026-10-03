@@ -45,7 +45,8 @@ namespace GrblPilot.Avalonia.App.Controls;
 
 /// <summary>
 /// Gives the MDI box its command line manners: ↑ and ↓ walk back and forward through the commands
-/// sent from there, and Tab takes the completion hint into the box.
+/// sent from there, Tab takes the completion hint into the box, and a second Enter — on the empty
+/// line the first one opened — sends what has been typed.
 /// <para>
 /// The keys are taken on the way down (tunnel), so neither the text box's own key handling nor
 /// focus navigation can consume them first. Anything with a modifier is left alone — Shift+Tab
@@ -78,6 +79,42 @@ public static class MdiInput
     public static ICommand? CommandForKey(MDIViewModel mdi, Key key) =>
         Keys.TryGetValue(key, out var select) ? select(mdi) : null;
 
+    /// <summary>
+    /// True when Enter means "send" rather than "new line": the caret sits on an empty line and
+    /// there is something to send. The operator types a command, presses Enter to open a new line,
+    /// and the second Enter on that empty line sends the lot. An empty box has nothing to send, so
+    /// Enter there just opens the line.
+    /// </summary>
+    public static bool EnterSends(string text, int caretIndex) =>
+        !string.IsNullOrWhiteSpace(text) && IsOnAnEmptyLine(text, caretIndex);
+
+    /// <summary>True when the line the caret is on holds nothing at all.</summary>
+    public static bool IsOnAnEmptyLine(string text, int caretIndex)
+    {
+        (int start, int end) = LineAround(text, caretIndex);
+        return string.IsNullOrWhiteSpace(text[start..end]);
+    }
+
+    /// <summary>True when the caret is on the first line — where ↑ belongs to the history.</summary>
+    public static bool IsOnFirstLine(string text, int caretIndex) =>
+        !text[..Caret(text, caretIndex)].Contains('\n');
+
+    /// <summary>True when the caret is on the last line — where ↓ belongs to the history.</summary>
+    public static bool IsOnLastLine(string text, int caretIndex) =>
+        !text[Caret(text, caretIndex)..].Contains('\n');
+
+    private static int Caret(string text, int caretIndex) => Math.Clamp(caretIndex, 0, text.Length);
+
+    /// <summary>The bounds of the line the caret sits on.</summary>
+    private static (int Start, int End) LineAround(string text, int caretIndex)
+    {
+        int caret = Caret(text, caretIndex);
+        int start = caret == 0 ? 0 : text.LastIndexOf('\n', caret - 1) + 1;
+        int end = text.IndexOf('\n', caret);
+
+        return (start, end < 0 ? text.Length : end);
+    }
+
     private static void OnTargetChanged(Control input, AvaloniaPropertyChangedEventArgs args)
     {
         if (args.OldValue is MDIViewModel)
@@ -89,10 +126,33 @@ public static class MdiInput
 
     private static void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (sender is not Control input || e.Handled || e.KeyModifiers != KeyModifiers.None)
+        if (sender is not TextBox input || e.Handled || e.KeyModifiers != KeyModifiers.None)
             return;
 
-        if (GetTarget(input) is { } mdi && CommandForKey(mdi, e.Key) is { } command)
+        if (GetTarget(input) is not { } mdi)
+            return;
+
+        string text = input.Text ?? string.Empty;
+
+        // A second Enter on the empty line the first one opened is the operator saying "go".
+        if (e.Key == Key.Enter && EnterSends(text, input.CaretIndex))
+        {
+            e.Handled = true;
+            mdi.SendMDICommand.Execute(null);
+            return;
+        }
+
+        // ↑/↓ belong to the caret while a multi-line command is being written: only at the ends of
+        // the text do they walk the command history.
+        bool acts = e.Key switch
+        {
+            Key.Tab => true,
+            Key.Up => IsOnFirstLine(text, input.CaretIndex),
+            Key.Down => IsOnLastLine(text, input.CaretIndex),
+            _ => false,
+        };
+
+        if (acts && CommandForKey(mdi, e.Key) is { } command)
         {
             e.Handled = true;
             command.Execute(null);
@@ -101,9 +161,5 @@ public static class MdiInput
     }
 
     /// <summary>Recalling or completing replaces the whole text, so the caret belongs at its end.</summary>
-    private static void MoveCaretToEnd(Control input)
-    {
-        if (input is TextBox box)
-            box.CaretIndex = box.Text?.Length ?? 0;
-    }
+    private static void MoveCaretToEnd(TextBox input) => input.CaretIndex = input.Text?.Length ?? 0;
 }

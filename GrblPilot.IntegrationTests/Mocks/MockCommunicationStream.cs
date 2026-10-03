@@ -17,6 +17,13 @@ public class MockCommunicationStream : ICommunicationStream
     public CommandState State { get; set; }
     public string? LastError { get; set; }
 
+    /// <summary>
+    /// When true, a written line is answered with "ok" straight away, the way a controller that is
+    /// ready answers. Without it every <c>SendAndWaitAsync</c> sits on its five second timeout, and
+    /// a multi-line send — one "ok" per line — cannot be exercised at all.
+    /// </summary>
+    public bool AutoRespond { get; set; }
+
     public event EventHandler<string>? DataReceived;
 
     /// <summary>Queue a Grbl response to be delivered on next read.</summary>
@@ -72,6 +79,9 @@ public class MockCommunicationStream : ICommunicationStream
     public void WriteCommand(string command)
     {
         _sentCommands.Add(command);
+
+        if (AutoRespond)
+            SimulateResponse("ok");
     }
 
     public void PurgeQueue()

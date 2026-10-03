@@ -81,6 +81,19 @@ public class MdiE2ETests(ITestOutputHelper output) : E2ETestBase(output)
             E2EInput.WaitFor(() => mdi.ResponseHistory.Count(r => r == "> G4 P0") == 2, DefaultTimeout)
                 .Should().BeTrue(
                     "the recalled command must reach the controller again\n" + session.DumpState());
+
+            // A command may be written over several lines; sending takes them one by one.
+            mdi.MdiText = "G4 P0\nG4 P1";
+            mdi.SendMDICommand.Execute(null);
+
+            E2EInput.WaitFor(() => mdi.ResponseHistory.Contains("> G4 P1"), DefaultTimeout)
+                .Should().BeTrue(
+                    "every line of a multi-line command must be sent\n" + session.DumpState());
+            session.Log.Contains("G4 P1").Should().BeTrue(
+                "and they must reach the controller\n" + session.DumpState());
+
+            mdi.RecallPreviousCommand.Execute(null);
+            mdi.MdiText.Should().Be("G4 P1", "each sent line is recallable on its own");
         });
     }
 }
