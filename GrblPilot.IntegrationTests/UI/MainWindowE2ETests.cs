@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using GrblPilot.Avalonia.App.Controls;
 using GrblPilot.Avalonia.App.Extensions;
 using GrblPilot.Avalonia.App.Views;
+using GrblPilot.Core.Grbl;
 using GrblPilot.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -259,6 +260,26 @@ public class MainWindowE2ETests : IDisposable
 
     // -- Status bar -------------------------------------
 
+    /// <summary>
+    /// The status bar has to span the bottom of the window. A DockPanel fills with its last
+    /// child, so a docked child declared after the tab control never got its edge: the tab stuck
+    /// to the left and the status bar was pushed off the right side as a narrow column — which is
+    /// also why the machine state looked like it sat in a column of its own.
+    /// </summary>
+    [AvaloniaFact]
+    public void StatusBar_IsLaidOut_AcrossTheBottom()
+    {
+        var window = CreateWindow();
+
+        var statusBar = FindLogicalDescendant<StatusBarView>(window)!;
+
+        statusBar.Bounds.Width.Should().BeGreaterThan(window.Bounds.Width * 0.9,
+            "the status bar spans the window");
+        statusBar.Bounds.Height.Should().BeInRange(16, 60, "it is a bar, not a column");
+        (statusBar.Bounds.Y + statusBar.Bounds.Height).Should().BeApproximately(window.Bounds.Height, 1.0,
+            "and it sits along the bottom edge");
+    }
+
     [AvaloniaFact]
     public void StatusBar_Has_GrblStateText()
     {
@@ -267,6 +288,36 @@ public class MainWindowE2ETests : IDisposable
         TextOf(window).Should().Contain(
             t => t.Contains("Unknown") || t.Contains("Idle"),
             "Status bar must display Grbl state");
+    }
+
+    /// <summary>
+    /// The machine state is shown in the status bar, by a lamp that follows it — the left column
+    /// used to carry its own box for the same state, which was a second home for one value.
+    /// </summary>
+    [AvaloniaFact]
+    public void StatusBar_StateLamp_FollowsTheMachineState()
+    {
+        var window = CreateWindow();
+
+        var lamp = window.GetLogicalDescendants()
+            .OfType<Border>()
+            .Single(b => b.Name == "StateLamp");
+
+        Color before = ((ISolidColorBrush)lamp.Background!).Color;
+
+        _vm.Status.OnStatusReportReceived(new GrblStateReport { State = GrblStates.Run });
+        Dispatcher.UIThread.RunJobs();
+        ((ISolidColorBrush)lamp.Background!).Color.Should().Be(Color.Parse("#2196F3"));
+
+        _vm.Status.OnStatusReportReceived(new GrblStateReport { State = GrblStates.Alarm });
+        Dispatcher.UIThread.RunJobs();
+        ((ISolidColorBrush)lamp.Background!).Color.Should().Be(Color.Parse("#F44336"),
+            "an alarm must be visible on the lamp, not only in the console");
+
+        _vm.Status.OnStatusReportReceived(new GrblStateReport { State = GrblStates.Idle });
+        Dispatcher.UIThread.RunJobs();
+        ((ISolidColorBrush)lamp.Background!).Color.Should().Be(Color.Parse("#4CAF50"))
+            .And.NotBe(before);
     }
 
     /// <summary>

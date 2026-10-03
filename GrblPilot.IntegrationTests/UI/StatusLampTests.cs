@@ -63,24 +63,23 @@ public class StatusLampTests : IDisposable
             .Should().Be(Color.Parse("#555555"));
     }
 
+    /// <summary>
+    /// The lamp lives in the status bar now, next to the other machine status. The left column
+    /// keeps what is left of that box — the check mode toggle — and not a second state readout.
+    /// </summary>
     [AvaloniaFact]
-    public void Lamp_InTheSignalsPanel_FollowsTheState()
+    public void Lamp_IsInTheStatusBar_AndNoLongerInTheLeftColumn()
     {
         var status = _services.GetRequiredService<StatusViewModel>();
-        var view = new SignalsControl { DataContext = status };
-        var host = new Window { Content = view, Width = 300, Height = 420 };
+        var signals = new SignalsControl { DataContext = status };
+        var host = new Window { Content = signals, Width = 300, Height = 420 };
         host.Show();
         Dispatcher.UIThread.RunJobs();
 
-        var lamp = view.GetLogicalDescendants().OfType<Border>().Single(b => b.Name == "StateLamp");
-        Color idle = ((ISolidColorBrush)lamp.Background!).Color;
-
-        status.OnStatusReportReceived(new GrblStateReport { State = GrblStates.Alarm });
-        Dispatcher.UIThread.RunJobs();
-
-        ((ISolidColorBrush)lamp.Background!).Color.Should().NotBe(idle,
-            "an alarm must be visible on the lamp, not only in the console");
-        ((ISolidColorBrush)lamp.Background!).Color.Should().Be(Color.Parse("#F44336"));
+        signals.GetLogicalDescendants()
+            .OfType<Border>()
+            .Should().NotContain(b => b.Name == "StateLamp",
+                "the machine state was merged into the status bar");
     }
 
     public void Dispose() => _services.Dispose();

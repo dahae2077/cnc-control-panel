@@ -38,7 +38,7 @@
     <x:String x:Key="Menu_Open">_Open</x:String>
     <x:String x:Key="Common_Delete">Delete</x:String>
     <x:String x:Key="Console_Verbose">Verbose</x:String>
-    <x:String x:Key="Signals_State">State</x:String>
+    <x:String x:Key="Signals_Mode">Mode</x:String>
     <x:String x:Key="Common_State">State:</x:String>
     <x:String x:Key="Common_Refresh">Refresh</x:String>
     <x:String x:Key="Menu_LatheWizards">Lathe wizards</x:String>

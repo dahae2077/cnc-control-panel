@@ -38,7 +38,7 @@
     <x:String x:Key="Menu_Open">불러오기(_L)</x:String>
     <x:String x:Key="Common_Delete">삭제</x:String>
     <x:String x:Key="Console_Verbose">상세</x:String>
-    <x:String x:Key="Signals_State">상태</x:String>
+    <x:String x:Key="Signals_Mode">모드</x:String>
     <x:String x:Key="Common_State">상태:</x:String>
     <x:String x:Key="Common_Refresh">새로고침</x:String>
     <x:String x:Key="Menu_LatheWizards">선반 마법사</x:String>
