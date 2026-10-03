@@ -44,7 +44,7 @@ namespace GrblPilot.Core.GCode.Viewer;
 public partial class GCodeEmulator
 {
     /// <summary>
-    /// Process a motion token (G0, G1, G2, G3, G5, G5.1, G33, G38.x, G76).
+    /// Process a straight motion token (G0, G1, G33, G38.x, G76).
     /// Updates _machinePos and _action.
     /// </summary>
     private void ProcessMotion(GCodeToken token)
@@ -57,32 +57,6 @@ public partial class GCodeEmulator
                  or Commands.G38_4 or Commands.G38_5:
                 if (token is GCAxisCommand9 motion)
                     SetEndPosition(motion.Values, motion.AxisFlags);
-                break;
-
-            case Commands.G2:
-            case Commands.G3:
-                if (token is GCArc arc)
-                {
-                    ResolveArcEndpoint(arc);
-                    // Keep the original arc token so the renderer can tessellate it
-                    _action.Token = token;
-                }
-                break;
-
-            case Commands.G5:
-                if (token is GCCubicSpline spline)
-                {
-                    SetEndPosition(spline.Values, spline.AxisFlags);
-                    _action.Token = token;
-                }
-                break;
-
-            case Commands.G5_1:
-                if (token is GCQuadraticSpline qspline)
-                {
-                    SetEndPosition(qspline.Values, qspline.AxisFlags);
-                    _action.Token = token;
-                }
                 break;
 
             case Commands.G33:
@@ -148,30 +122,21 @@ public partial class GCodeEmulator
         }
     }
 
+    /// <summary>Current position as a point, for building the moves of a decomposed token.</summary>
+    private Point3D MachinePosition() => new(_machinePos[0], _machinePos[1], _machinePos[2]);
+
     /// <summary>
-    /// Resolve the endpoint of an arc token.
-    /// For G2/G3 the arc token is passed through to the renderer;
-    /// we only compute the final endpoint position.
+    /// The current position expressed in the active coordinate system, i.e. with the work
+    /// offset, G92 and tool offset removed. Arc and spline tokens describe their geometry in
+    /// these coordinates.
     /// </summary>
-    private void ResolveArcEndpoint(GCArc arc)
+    private double[] ProgramPosition()
     {
-        AxisFlags flags = arc.AxisFlags;
-        double[] vals = arc.Values;
+        double[] program = new double[9];
 
-        for (int i = 0; i < 3; i++)
-        {
-            AxisFlags flag = GCodeTokenHelper.AxisFlag[i];
-            if (flags.HasFlag(flag))
-            {
-                if (_isRelative)
-                    _machinePos[i] += vals[i];
-                else
-                    _machinePos[i] = vals[i];
-            }
-        }
+        for (int i = 0; i < 9; i++)
+            program[i] = _machinePos[i] - _offsets[i] - _g92Offsets[i] - _toolOffsets[i];
 
-        // Apply offsets
-        for (int i = 0; i < 3; i++)
-            _machinePos[i] += _offsets[i] + _g92Offsets[i] + _toolOffsets[i];
+        return program;
     }
 }

@@ -52,10 +52,14 @@ namespace GrblPilot.Core.GCode.Viewer;
 /// </summary>
 public partial class GCodeEmulator : IGCodeEmulator
 {
+    /// <summary>Millimetres per inch, the factor G20 selects.</summary>
+    private const double InchToMillimetre = 25.4d;
+
     // ── machine state ──
     private double[] _machinePos = new double[9];
     private bool _isRelative;            // G90=false, G91=true
     private Plane _plane = Plane.XY;     // G17
+    private double _unitFactor = 1d;     // G20 = 25.4 (inch program), G21 = 1
     private double _feedrate;
     private double _spindleRpm;
     private SpindleState _spindleState;
@@ -85,6 +89,12 @@ public partial class GCodeEmulator : IGCodeEmulator
     public bool IsRelative => _isRelative;
 
     /// <summary>
+    /// Program-unit to millimetre factor (25.4 after G20, else 1). GCode positions stay in the
+    /// units the program was written in; consumers that display millimetres apply this.
+    /// </summary>
+    public double UnitFactor => _unitFactor;
+
+    /// <summary>
     /// Last programmed feed rate (F word). Part of the modal machine state the emulator
     /// tracks so a viewer can annotate moves; nothing consumes it yet.
     /// </summary>
@@ -108,10 +118,11 @@ public partial class GCodeEmulator : IGCodeEmulator
     }
 
     /// <inheritdoc/>
-    public IEnumerable<RunAction> Execute(IReadOnlyList<GCodeToken> tokens)
+    public IEnumerable<RunAction> Execute(IReadOnlyList<GCodeToken> tokens,
+                                          double arcResolution = GCodeViewerConfig.DefaultArcResolution)
     {
         ResetState();
-        return Run(tokens);
+        return Run(tokens, arcResolution);
     }
 
     /// <summary>Reset all mutable state before a fresh emulation run.</summary>
@@ -127,6 +138,7 @@ public partial class GCodeEmulator : IGCodeEmulator
         }
         _isRelative = false;
         _plane = Plane.XY;
+        _unitFactor = 1d;
         _feedrate = 0;
         _spindleRpm = 0;
         _spindleState = SpindleState.Off;
@@ -139,18 +151,22 @@ public partial class GCodeEmulator : IGCodeEmulator
     }
 
     /// <summary>Main token-processing loop.</summary>
-    private IEnumerable<RunAction> Run(IReadOnlyList<GCodeToken> tokens)
+    private IEnumerable<RunAction> Run(IReadOnlyList<GCodeToken> tokens, double arcResolution)
     {
         for (int i = 0; i < tokens.Count; i++)
         {
             GCodeToken token = tokens[i];
+            Point3D current = MachinePosition();
+
             _action = new RunAction
             {
-                Start = new Point3D(_machinePos[0], _machinePos[1], _machinePos[2]),
+                // End starts where the block begins: a block that turns out not to move the tool
+                // must not look like a move to (0, 0, 0), which is what the default value meant.
+                Start = current,
+                End = current,
                 Token = token,
                 Rotation = _rotation,
-                Plane = _plane,
-                IsRelative = _isRelative,
+                UnitFactor = _unitFactor,
                 LineNumber = token.LineNumber
             };
 
@@ -162,6 +178,8 @@ public partial class GCodeEmulator : IGCodeEmulator
                 case Commands.G17: _plane = Plane.XY; break;
                 case Commands.G18: _plane = Plane.XZ; break;
                 case Commands.G19: _plane = Plane.YZ; break;
+                case Commands.G20: _unitFactor = InchToMillimetre; break;
+                case Commands.G21: _unitFactor = 1d; break;
 
                 // ── coordinate system selection ──
                 case Commands.G54 or Commands.G55 or Commands.G56 or Commands.G57
@@ -204,18 +222,28 @@ public partial class GCodeEmulator : IGCodeEmulator
                     }
                     break;
 
-                // ── motion commands (handled in Motion partial) ──
+                // ── straight motion (handled in the Motion partial) ──
                 case Commands.G0:
                 case Commands.G1:
-                case Commands.G2:
-                case Commands.G3:
-                case Commands.G5:
-                case Commands.G5_1:
                 case Commands.G33:
                 case Commands.G38_2 or Commands.G38_3 or Commands.G38_4
                      or Commands.G38_5:
                     ProcessMotion(token);
                     break;
+
+                // ── curved motion (handled in the Curves partial) ──
+                // Subdivided here rather than by the renderer: the coordinate-system transform
+                // (work offsets, G68 rotation, G51 scaling) is modal state only this class has,
+                // and a curve tessellated outside it would disagree with the straight moves
+                // before and after it.
+                case Commands.G2:
+                case Commands.G3:
+                case Commands.G5:
+                case Commands.G5_1:
+                    foreach (RunAction curve in ProcessCurve(token, arcResolution))
+                        yield return curve;
+
+                    continue;
 
                 // ── canned cycles ──
                 case Commands.G73 or Commands.G81 or Commands.G82 or Commands.G83
@@ -280,22 +308,45 @@ public partial class GCodeEmulator : IGCodeEmulator
                     break;
             }
 
-            // Yield the action if it produced a meaningful move
-            if (_action.Token.Command != Commands.Undefined
-                && _action.Token.Command != Commands.G80
-                && _action.Token.Command != Commands.G50
-                && _action.Token.Command != Commands.G69
-                && _action.Start.X != _action.End.X
-                || _action.Start.Y != _action.End.Y
-                || _action.Start.Z != _action.End.Z)
-            {
+            // Report the move only when the block really produced one.
+            if (IsReportableMove(_action))
                 yield return _action;
-            }
 
             // Next move starts where this one ended
-            _action.Start = new Point3D(_machinePos[0], _machinePos[1], _machinePos[2]);
+            _action.Start = MachinePosition();
         }
     }
+
+    /// <summary>
+    /// True when a processed block produced a move a consumer should see: its command moves the
+    /// tool and it changed the position.
+    /// </summary>
+    /// <remarks>
+    /// The test is a whitelist of moving commands rather than a list of the state-only ones to
+    /// skip. The block that only rewrites state is exactly the block that does not move, and any
+    /// future modal command would otherwise have to be added to an exclusion list to stay
+    /// invisible. Written as one boolean expression the displacement test must also cover all
+    /// the commands: `a &amp;&amp; b || c` binds as `(a &amp;&amp; b) || c`, which is how a move
+    /// away from the origin used to slip through with only a Y or Z component.
+    /// </remarks>
+    private static bool IsReportableMove(in RunAction action)
+    {
+        if (!IsMotionCommand(action.Token.Command))
+            return false;
+
+        return action.Start.X != action.End.X
+            || action.Start.Y != action.End.Y
+            || action.Start.Z != action.End.Z;
+    }
+
+    /// <summary>Commands that move the tool along a path.</summary>
+    private static bool IsMotionCommand(Commands command) => command is
+        Commands.G0 or Commands.G1
+        or Commands.G2 or Commands.G3          // subdivided by ProcessCurve, so they never get here
+        or Commands.G5 or Commands.G5_1
+        or Commands.G33
+        or Commands.G38_2 or Commands.G38_3 or Commands.G38_4 or Commands.G38_5
+        or Commands.G76;
 
     // ── helper: apply G92 offsets ──
     private void ApplyG92(GCAxisCommand9 cmd)

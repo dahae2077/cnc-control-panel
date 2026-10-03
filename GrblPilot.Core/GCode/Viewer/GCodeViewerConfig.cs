@@ -46,12 +46,23 @@ namespace GrblPilot.Core.GCode.Viewer;
 /// </summary>
 public partial class GCodeViewerConfig : ObservableObject, IGCodeViewerConfig
 {
+    /// <summary>
+    /// Default arc/spline resolution: a chord tolerance of 0.01 mm (see
+    /// <see cref="IGCodeViewerConfig.ArcResolution"/>).
+    /// </summary>
+    /// <remarks>
+    /// A chord tolerance rather than a point count because it is scale independent: a
+    /// "points per circle" value low enough to be cheap on a small arc turns a large one into
+    /// a visible polygon.
+    /// </remarks>
+    public const double DefaultArcResolution = 0.01d;
+
     // ── View options ──
     [ObservableProperty]
     private bool _isEnabled = true;
 
     [ObservableProperty]
-    private int _arcResolution = 10;
+    private double _arcResolution = DefaultArcResolution;
 
     [ObservableProperty]
     private double _minDistance = 0.05;

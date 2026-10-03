@@ -93,16 +93,18 @@ public partial class GCodeEmulator
                 xyVals[axis1] = cycle.Values[axis1];
                 xyFlags |= (AxisFlags)(1 << axis0);
                 xyFlags |= (AxisFlags)(1 << axis1);
+                Point3D from = MachinePosition();
                 SetEndPosition(xyVals, xyFlags);
-                yield return MakeAction(Commands.G0);
+                yield return MakeAction(Commands.G0, from);
             }
 
             // 2. Rapid to R plane
             {
                 double[] rVals = new double[9];
                 rVals[linAxis] = r;
+                Point3D from = MachinePosition();
                 SetEndPosition(rVals, (AxisFlags)(1 << linAxis));
-                yield return MakeAction(Commands.G0);
+                yield return MakeAction(Commands.G0, from);
             }
 
             // 3. Feed to Z depth (with peck if G73/G83)
@@ -116,8 +118,9 @@ public partial class GCodeEmulator
             {
                 double[] zVals = new double[9];
                 zVals[linAxis] = zTarget;
+                Point3D from = MachinePosition();
                 SetEndPosition(zVals, (AxisFlags)(1 << linAxis));
-                yield return MakeAction(Commands.G1);
+                yield return MakeAction(Commands.G1, from);
             }
 
             // 4. Dwell (G82) — skipped for viewer (no motion)
@@ -127,8 +130,9 @@ public partial class GCodeEmulator
                 double retractZ = _retractOldZ ? originalZ : r;
                 double[] retVals = new double[9];
                 retVals[linAxis] = retractZ;
+                Point3D from = MachinePosition();
                 SetEndPosition(retVals, (AxisFlags)(1 << linAxis));
-                var retAction = MakeAction(Commands.G0);
+                var retAction = MakeAction(Commands.G0, from);
                 retAction.IsRetract = true;
                 yield return retAction;
             }
@@ -155,8 +159,9 @@ public partial class GCodeEmulator
             // Feed to next depth
             double[] vals = new double[9];
             vals[linAxis] = nextZ;
+            Point3D down = MachinePosition();
             SetEndPosition(vals, (AxisFlags)(1 << linAxis));
-            yield return MakeAction(Commands.G1);
+            yield return MakeAction(Commands.G1, down);
             currentZ = _machinePos[linAxis];
 
             // Retract slightly
@@ -164,23 +169,31 @@ public partial class GCodeEmulator
             {
                 double[] retVals = new double[9];
                 retVals[linAxis] = currentZ + (downward ? retractAmount : -retractAmount);
+                Point3D up = MachinePosition();
                 SetEndPosition(retVals, (AxisFlags)(1 << linAxis));
-                yield return MakeAction(Commands.G0);
+                yield return MakeAction(Commands.G0, up);
                 currentZ = _machinePos[linAxis];
             }
         }
     }
 
-    /// <summary>Build a RunAction with current machine position.</summary>
-    private RunAction MakeAction(Commands command)
+    /// <summary>
+    /// Build a RunAction for a move that has just been applied to the machine position.
+    /// </summary>
+    /// <param name="command">Command that describes the move to the viewer.</param>
+    /// <param name="from">
+    /// Where the move started. The caller has to pass the position from before the move: these
+    /// moves are produced in a loop, so the current machine position is already the destination
+    /// (which used to leave every decomposed move with Start equal to End).
+    /// </param>
+    private RunAction MakeAction(Commands command, Point3D from)
     {
         return new RunAction
         {
-            Start = new Point3D(_machinePos[0], _machinePos[1], _machinePos[2]),
+            Start = from,
             End = new Point3D(_machinePos[0], _machinePos[1], _machinePos[2]),
             Token = new GCodeToken(command, 0, false),
-            Plane = _plane,
-            IsRelative = _isRelative,
+            UnitFactor = _unitFactor,
             LineNumber = _action.LineNumber
         };
     }

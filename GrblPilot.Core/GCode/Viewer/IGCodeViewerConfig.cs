@@ -46,7 +46,13 @@ public interface IGCodeViewerConfig
 {
     // ── View options ──
     bool IsEnabled { get; set; }
-    int ArcResolution { get; set; }
+
+    /// <summary>
+    /// How finely arcs and splines are subdivided. Above 1 the value is points per full
+    /// circle; 1 or below it is a chord tolerance in program units.
+    /// </summary>
+    double ArcResolution { get; set; }
+
     double MinDistance { get; set; }
     double ToolDiameter { get; set; }
     bool ShowGrid { get; set; }

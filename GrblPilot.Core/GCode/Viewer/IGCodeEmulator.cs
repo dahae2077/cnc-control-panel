@@ -63,16 +63,14 @@ public struct RunAction
     /// <summary>Rotation angle in degrees applied to XY plane.</summary>
     public double Rotation;
 
-    /// <summary>Active work plane (G17/G18/G19) when this move was produced.</summary>
+    /// <summary>
+    /// Program-unit to millimetre factor in effect for this move (25.4 after G20, else 1).
+    /// </summary>
     /// <remarks>
-    /// The renderer needs this to tessellate arcs and splines: the geometry of those
-    /// moves lives in the active plane, which is modal state owned by the emulator.
+    /// GCode keeps everything in the units the program was written in; the viewer needs
+    /// millimetres to match the rest of the UI (DRO, jog steps).
     /// </remarks>
-    public Plane Plane;
-
-    /// <summary>True when incremental distance mode (G91) was active for this move.</summary>
-    /// <remarks>Arcs and splines are programmed relative to the previous block in G91 mode.</remarks>
-    public bool IsRelative;
+    public double UnitFactor;
 
     /// <summary>Source line number in the GCode file.</summary>
     public uint LineNumber;
@@ -88,8 +86,16 @@ public interface IGCodeEmulator
     /// Execute the emulation over a list of tokens.
     /// </summary>
     /// <param name="tokens">Parsed GCode tokens from the parser.</param>
-    /// <returns>Stream of resolved moves.</returns>
-    IEnumerable<RunAction> Execute(IReadOnlyList<GCodeToken> tokens);
+    /// <param name="arcResolution">
+    /// How finely arcs and splines are subdivided: above 1 means points per full circle,
+    /// 1 or below means a chord tolerance in program units.
+    /// </param>
+    /// <returns>
+    /// Stream of resolved moves. Curved moves arrive as the straight moves they are made of,
+    /// so consumers never have to reproduce the coordinate-system transforms themselves.
+    /// </returns>
+    IEnumerable<RunAction> Execute(IReadOnlyList<GCodeToken> tokens,
+                                   double arcResolution = GCodeViewerConfig.DefaultArcResolution);
 
     /// <summary>
     /// Set the initial tool position before emulation begins.

@@ -36,9 +36,9 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
-using GrblPilot.Core.GCode.Tokens;
-
 namespace GrblPilot.Core.GCode.Viewer;
+
+using GrblPilot.Core.GCode.Tokens;
 
 /// <summary>
 /// Collects emulated moves into the flat arrays of a <see cref="ToolpathGeometry"/>.
@@ -62,27 +62,39 @@ internal sealed class ToolpathAccumulator
     private readonly List<byte> _kinds = [];
     private readonly List<uint> _lineNumbers = [];
     private readonly GcodeBoundingBox _bounds = new();
-    private readonly double _minDistanceSquared;
 
+    /// <summary>Minimum spacing between kept cutting points, in millimetres.</summary>
+    private readonly double _minDistance;
+
+    /// <summary>Last kept point, in the units the program was written in.</summary>
     private Point3D _point0;
+
     private ToolpathMoveType _lastType = ToolpathMoveType.None;
 
     /// <param name="minDistance">
-    /// Minimum spacing between kept cutting points in machine units. Zero or negative
-    /// disables the filter.
+    /// Minimum spacing between kept cutting points, in millimetres (the viewer's display unit).
+    /// Zero or negative disables the filter.
     /// </param>
     public ToolpathAccumulator(double minDistance)
     {
-        _minDistanceSquared = minDistance > 0d ? minDistance * minDistance : 0d;
+        _minDistance = minDistance > 0d ? minDistance : 0d;
     }
 
     /// <summary>Append a move that ends at <paramref name="point"/>.</summary>
-    public void AddMove(Point3D point, uint lineNumber, ToolpathMoveType moveType)
+    /// <param name="point">End of the move, in the units the program was written in.</param>
+    /// <param name="lineNumber">Source line of the block that produced the move.</param>
+    /// <param name="moveType">How the viewer colours the move.</param>
+    /// <param name="unitFactor">
+    /// Program-unit to millimetre factor (25.4 after G20); geometry is stored in millimetres so
+    /// it matches every other length in the UI.
+    /// </param>
+    public void AddMove(Point3D point, uint lineNumber, ToolpathMoveType moveType,
+                        double unitFactor = 1d)
     {
-        if (IsTooCloseToLastKeptCut(point))
+        if (IsTooCloseToLastKeptCut(point, unitFactor))
             return;
 
-        AddSegment(_point0, point, moveType, lineNumber);
+        AddSegment(Scale(_point0, unitFactor), Scale(point, unitFactor), moveType, lineNumber);
 
         _point0 = point;
         _lastType = moveType;
@@ -101,16 +113,21 @@ internal sealed class ToolpathAccumulator
     /// thousands of near-identical points does not flood the renderer. Only applies while
     /// already cutting, matching the legacy viewer.
     /// </summary>
-    private bool IsTooCloseToLastKeptCut(Point3D point)
+    /// <remarks>
+    /// The comparison happens in millimetres, like the setting itself, so an inch program
+    /// behaves the same as the same program written in millimetres.
+    /// </remarks>
+    private bool IsTooCloseToLastKeptCut(Point3D point, double unitFactor)
     {
-        if (_lastType != ToolpathMoveType.Cut || _minDistanceSquared <= 0d)
+        if (_lastType != ToolpathMoveType.Cut || _minDistance <= 0d)
             return false;
 
+        double threshold = _minDistance / (unitFactor > 0d ? unitFactor : 1d);
         double dx = point.X - _point0.X;
         double dy = point.Y - _point0.Y;
         double dz = point.Z - _point0.Z;
 
-        return dx * dx + dy * dy + dz * dz < _minDistanceSquared;
+        return dx * dx + dy * dy + dz * dz < threshold * threshold;
     }
 
     private void AddSegment(Point3D start, Point3D end, ToolpathMoveType moveType, uint lineNumber)
@@ -131,4 +148,8 @@ internal sealed class ToolpathAccumulator
         _bounds.AddPoint(start);
         _bounds.AddPoint(end);
     }
+
+    private static Point3D Scale(Point3D point, double unitFactor) => unitFactor == 1d
+        ? point
+        : new Point3D(point.X * unitFactor, point.Y * unitFactor, point.Z * unitFactor);
 }

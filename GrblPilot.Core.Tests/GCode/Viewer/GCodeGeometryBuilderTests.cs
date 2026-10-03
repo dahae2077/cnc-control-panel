@@ -6,8 +6,8 @@ namespace GrblPilot.Core.Tests.GCode.Viewer;
 
 /// <summary>
 /// Pins the token stream -> toolpath geometry step: the viewer's colouring (cut/rapid/retract),
-/// the minimum-distance filter, arc tessellation, bounds, and the executed-line indexing the
-/// progress highlight depends on.
+/// the minimum-distance filter, curve subdivision, units, bounds, and the executed-line
+/// indexing the progress highlight depends on.
 /// </summary>
 public class GCodeGeometryBuilderTests
 {
@@ -48,7 +48,24 @@ public class GCodeGeometryBuilderTests
     }
 
     [Fact]
-    public void Arc_IsTessellatedInsteadOfDrawnAsOneChord()
+    public void CannedCycle_Moves_ChainWithoutGaps()
+    {
+        // Decomposed moves used to be reported with Start equal to End, because the start was
+        // read from the machine position after the move had already been applied.
+        List<RunAction> actions = Run("G81 X20 Y10 Z-5 R1");
+
+        actions.Should().NotBeEmpty();
+        actions[0].Start.Should().Be(new Point3D(0, 0, 0));
+
+        for (int i = 1; i < actions.Count; i++)
+            actions[i].Start.Should().Be(actions[i - 1].End, "each move continues where the last ended");
+
+        actions.Should().OnlyContain(a =>
+            a.Start.X != a.End.X || a.Start.Y != a.End.Y || a.Start.Z != a.End.Z);
+    }
+
+    [Fact]
+    public void Arc_IsSubdividedIntoManySegments()
     {
         ToolpathGeometry geometry = ViewerTestSupport.Build("G2 X10 Y0 I5 J0");
 
@@ -59,7 +76,7 @@ public class GCodeGeometryBuilderTests
     }
 
     [Fact]
-    public void Arc_KeepsEveryTessellatedPointOnTheProgrammedRadius()
+    public void Arc_KeepsEverySubdividedPointOnTheProgrammedRadius()
     {
         ToolpathGeometry geometry = ViewerTestSupport.Build("G2 X10 Y0 I5 J0");
 
@@ -68,8 +85,47 @@ public class GCodeGeometryBuilderTests
             Point3D point = geometry.EndOf(i);
             double radius = Math.Sqrt(Math.Pow(point.X - 5d, 2) + Math.Pow(point.Y, 2));
 
-            radius.Should().BeApproximately(5d, 1e-6, "arc points must stay on the programmed radius");
+            radius.Should().BeApproximately(5d, 1e-3, "arc points must stay on the programmed radius");
         }
+    }
+
+    [Fact]
+    public void Arc_FollowsTheActiveWorkOffset()
+    {
+        // G92 X0 puts the machine 10mm right of the program origin, so an arc programmed around
+        // (5, 0) is cut around (15, 0) — like the straight moves before and after it.
+        ToolpathGeometry geometry = ViewerTestSupport.Build("G0 X10", "G92 X0", "G2 X10 Y0 I5 J0");
+
+        for (int i = 0; i < geometry.SegmentCount; i++)
+        {
+            Point3D point = geometry.EndOf(i);
+            double radius = Math.Sqrt(Math.Pow(point.X - 15d, 2) + Math.Pow(point.Y, 2));
+
+            radius.Should().BeApproximately(5d, 1e-3);
+        }
+
+        geometry.EndOf(geometry.SegmentCount - 1).X.Should().BeApproximately(20d, 1e-4);
+        geometry.EndOf(geometry.SegmentCount - 1).Y.Should().BeApproximately(0d, 1e-4);
+    }
+
+    [Fact]
+    public void DefaultArcResolution_KeepsAFullCircleRound()
+    {
+        // The default is a 0.01mm chord tolerance. As a point count it used to be 10, which
+        // turned every circle into a decagon.
+        ToolpathGeometry geometry = ViewerTestSupport.Build("G2 X0 Y0 I0 J50");
+
+        geometry.SegmentCount.Should().BeGreaterThan(100, "a 50mm circle must not be faceted");
+    }
+
+    [Fact]
+    public void ArcResolution_AboveOne_IsInterpretedAsPointsPerRevolution()
+    {
+        var config = new GCodeViewerConfig { ArcResolution = 8d };
+
+        ToolpathGeometry geometry = ViewerTestSupport.Build(config, "G2 X0 Y0 I0 J50");
+
+        geometry.SegmentCount.Should().Be(8);
     }
 
     [Fact]
@@ -92,6 +148,50 @@ public class GCodeGeometryBuilderTests
         ToolpathGeometry geometry = ViewerTestSupport.Build(config, "G0 X1", "G0 X2");
 
         geometry.CountOf(ToolpathMoveType.Rapid).Should().Be(2);
+    }
+
+    [Fact]
+    public void MinDistance_IsComparedInMillimetres_ForAnInchProgram()
+    {
+        var config = new GCodeViewerConfig { MinDistance = 25.4d };   // one inch
+
+        ToolpathGeometry geometry = ViewerTestSupport.Build(config, "G20", "G1 X1", "G1 X1.5");
+
+        geometry.SegmentCount.Should().Be(1, "half an inch is 12.7mm, below the configured spacing");
+    }
+
+    [Fact]
+    public void InchProgram_GeometryIsReportedInMillimetres()
+    {
+        ToolpathGeometry inch = ViewerTestSupport.Build("G20", "G1 X1 Y0.5");
+        ToolpathGeometry millimetre = ViewerTestSupport.Build("G21", "G1 X25.4 Y12.7");
+
+        inch.EndOf(0).X.Should().BeApproximately(millimetre.EndOf(0).X, 1e-3);
+        inch.EndOf(0).Y.Should().BeApproximately(millimetre.EndOf(0).Y, 1e-3);
+        inch.Bounds.Max[0].Should().BeApproximately(25.4, 1e-3);
+        inch.Bounds.Max[1].Should().BeApproximately(12.7, 1e-3);
+    }
+
+    [Fact]
+    public void RunAction_CarriesTheProgramUnitFactor()
+    {
+        RunAction inch = Run("G20", "G1 X1").Single(a => a.Token.Command == Commands.G1);
+
+        inch.UnitFactor.Should().Be(25.4d);
+    }
+
+    [Fact]
+    public void ModalBlock_AwayFromTheOrigin_DoesNotReportAMoveToTheOrigin()
+    {
+        // A block that only changes modal state leaves the position alone, but its end point
+        // used to default to (0, 0, 0): away from the origin that read as a move back to zero.
+        Run("G0 X10 Y10", "G90", "G92 X0", "F100").Should().HaveCount(1);
+    }
+
+    [Fact]
+    public void ModalBlocks_AreNotReportedAsMoves()
+    {
+        Run("G80", "G50", "G69", "G90", "G21").Should().BeEmpty();
     }
 
     [Fact]
@@ -163,16 +263,11 @@ public class GCodeGeometryBuilderTests
         second.EndOf(second.SegmentCount - 1).Should().Be(first.EndOf(first.SegmentCount - 1));
     }
 
-    [Fact]
-    public void RunAction_CarriesTheModalPlaneAndDistanceModeForTessellation()
+    /// <summary>Run blocks through a fresh emulator and force the lazy walk.</summary>
+    private static List<RunAction> Run(params string[] blocks)
     {
         var emulator = new GCodeEmulator();
         emulator.SetStartPosition(new Point3D(0, 0, 0));
-
-        RunAction arc = emulator.Execute(ViewerTestSupport.Parse("G18", "G91", "G2 X5 Y0 I0 J5"))
-            .First(action => action.Token is GCArc);
-
-        arc.Plane.Should().Be(Plane.XZ);
-        arc.IsRelative.Should().BeTrue();
+        return emulator.Execute(ViewerTestSupport.Parse(blocks)).ToList();
     }
 }

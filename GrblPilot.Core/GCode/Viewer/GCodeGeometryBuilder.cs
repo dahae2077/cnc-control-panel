@@ -76,31 +76,33 @@ public sealed class GCodeGeometryBuilder : IGCodeGeometryBuilder
         // list must always be emulated from the same start position.)
         emulator.SetStartPosition(new Point3D(0d, 0d, 0d));
 
-        foreach (RunAction action in emulator.Execute(tokens))
+        // Curves are already subdivided by the emulator, which owns the coordinate-system
+        // transform; this layer only classifies and accumulates.
+        foreach (RunAction action in emulator.Execute(tokens, config.ArcResolution))
         {
             // Modal-only blocks carry no motion. The emulator filters most of them, but the
             // geometry path must not depend on that filter staying exactly as it is.
             if (action.Token.Command == Commands.Undefined)
                 continue;
 
-            ToolpathMoveType moveType = ClassifyMove(action);
-
-            if (GCodeCurveTessellator.TryTessellate(action, config.ArcResolution, out List<Point3D> curve))
-            {
-                foreach (Point3D point in curve)
-                    accumulator.AddMove(point, action.LineNumber, moveType);
-
+            if (!HasExtent(action))
                 continue;
-            }
 
-            accumulator.AddMove(action.End, action.LineNumber, moveType);
+            accumulator.AddMove(
+                action.End, action.LineNumber, ClassifyMove(action), action.UnitFactor);
         }
 
         return accumulator.ToGeometry();
     }
 
+    /// <summary>True when the move actually changes the position.</summary>
+    private static bool HasExtent(in RunAction action) =>
+        action.Start.X != action.End.X
+        || action.Start.Y != action.End.Y
+        || action.Start.Z != action.End.Z;
+
     /// <summary>Classify a resolved move the way the viewer colours it.</summary>
-    private static ToolpathMoveType ClassifyMove(RunAction action)
+    private static ToolpathMoveType ClassifyMove(in RunAction action)
     {
         if (action.IsRetract)
             return ToolpathMoveType.Retract;

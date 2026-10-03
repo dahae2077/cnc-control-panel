@@ -60,7 +60,7 @@ public partial class GCodeViewerConfigViewModel : ObservableObject
         set => _config.IsEnabled = value;
     }
 
-    public int ArcResolution
+    public double ArcResolution
     {
         get => _config.ArcResolution;
         set
