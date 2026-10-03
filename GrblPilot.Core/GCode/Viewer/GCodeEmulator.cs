@@ -149,6 +149,8 @@ public partial class GCodeEmulator : IGCodeEmulator
                 Start = new Point3D(_machinePos[0], _machinePos[1], _machinePos[2]),
                 Token = token,
                 Rotation = _rotation,
+                Plane = _plane,
+                IsRelative = _isRelative,
                 LineNumber = token.LineNumber
             };
 

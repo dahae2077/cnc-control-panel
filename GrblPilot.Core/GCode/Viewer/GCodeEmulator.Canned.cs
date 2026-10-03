@@ -179,6 +179,8 @@ public partial class GCodeEmulator
             Start = new Point3D(_machinePos[0], _machinePos[1], _machinePos[2]),
             End = new Point3D(_machinePos[0], _machinePos[1], _machinePos[2]),
             Token = new GCodeToken(command, 0, false),
+            Plane = _plane,
+            IsRelative = _isRelative,
             LineNumber = _action.LineNumber
         };
     }

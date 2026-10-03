@@ -72,7 +72,12 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDiagnosticsService, DiagnosticsService>();
 
         // GCode Viewer
-        services.AddSingleton<IGCodeEmulator, GCodeEmulator>();
+        // The emulator keeps per-run modal state (machine position, plane, distance mode), so
+        // it is registered transient and the geometry builder takes a fresh instance per
+        // build — the viewer builds geometry off the UI thread while the user keeps working.
+        services.AddTransient<IGCodeEmulator, GCodeEmulator>();
+        services.AddSingleton<IGCodeGeometryBuilder>(provider =>
+            new GCodeGeometryBuilder(provider.GetRequiredService<IGCodeEmulator>));
         services.AddSingleton<IGCodeViewerConfig, GCodeViewerConfig>();
 
         return services;

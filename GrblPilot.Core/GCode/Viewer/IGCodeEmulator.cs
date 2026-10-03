@@ -63,6 +63,17 @@ public struct RunAction
     /// <summary>Rotation angle in degrees applied to XY plane.</summary>
     public double Rotation;
 
+    /// <summary>Active work plane (G17/G18/G19) when this move was produced.</summary>
+    /// <remarks>
+    /// The renderer needs this to tessellate arcs and splines: the geometry of those
+    /// moves lives in the active plane, which is modal state owned by the emulator.
+    /// </remarks>
+    public Plane Plane;
+
+    /// <summary>True when incremental distance mode (G91) was active for this move.</summary>
+    /// <remarks>Arcs and splines are programmed relative to the previous block in G91 mode.</remarks>
+    public bool IsRelative;
+
     /// <summary>Source line number in the GCode file.</summary>
     public uint LineNumber;
 }

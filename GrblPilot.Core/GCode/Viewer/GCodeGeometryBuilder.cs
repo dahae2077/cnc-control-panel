@@ -1,0 +1,116 @@
+/*
+ * GCodeGeometryBuilder.cs - part of ioSender Core library
+ *
+ * v0.01 / 2026-10-04 / Io Engineering (Terje Io)
+ */
+
+/*
+BSD 3-Clause License
+
+Copyright (c) 2017-2025, Io Engineering (Terje Io)
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+*/
+
+using GrblPilot.Core.GCode.Tokens;
+
+namespace GrblPilot.Core.GCode.Viewer;
+
+/// <summary>
+/// Default <see cref="IGCodeGeometryBuilder"/>: emulates the program from the origin and
+/// collects the resolved moves, expanding arcs and splines along the way.
+/// </summary>
+/// <remarks>
+/// The emulator is obtained from <paramref name="emulatorFactory"/> for every build. It holds
+/// per-run modal state (machine position, plane, distance mode), so a shared instance would
+/// interleave two builds — and the viewer builds geometry on a background thread.
+/// </remarks>
+public sealed class GCodeGeometryBuilder : IGCodeGeometryBuilder
+{
+    private readonly Func<IGCodeEmulator> _emulatorFactory;
+
+    public GCodeGeometryBuilder(Func<IGCodeEmulator> emulatorFactory)
+    {
+        _emulatorFactory = emulatorFactory
+            ?? throw new ArgumentNullException(nameof(emulatorFactory));
+    }
+
+    /// <inheritdoc/>
+    public ToolpathGeometry Build(IReadOnlyList<GCodeToken> tokens, IGCodeViewerConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(tokens);
+        ArgumentNullException.ThrowIfNull(config);
+
+        if (tokens.Count == 0)
+            return ToolpathGeometry.Empty;
+
+        var accumulator = new ToolpathAccumulator(config.MinDistance);
+        IGCodeEmulator emulator = _emulatorFactory();
+
+        // Always emulate from the origin: the viewer shows the program as written, not where
+        // the machine happens to sit. (Arcs cache their centre on first use, so the same token
+        // list must always be emulated from the same start position.)
+        emulator.SetStartPosition(new Point3D(0d, 0d, 0d));
+
+        foreach (RunAction action in emulator.Execute(tokens))
+        {
+            // Modal-only blocks carry no motion. The emulator filters most of them, but the
+            // geometry path must not depend on that filter staying exactly as it is.
+            if (action.Token.Command == Commands.Undefined)
+                continue;
+
+            ToolpathMoveType moveType = ClassifyMove(action);
+
+            if (GCodeCurveTessellator.TryTessellate(action, config.ArcResolution, out List<Point3D> curve))
+            {
+                foreach (Point3D point in curve)
+                    accumulator.AddMove(point, action.LineNumber, moveType);
+
+                continue;
+            }
+
+            accumulator.AddMove(action.End, action.LineNumber, moveType);
+        }
+
+        return accumulator.ToGeometry();
+    }
+
+    /// <summary>Classify a resolved move the way the viewer colours it.</summary>
+    private static ToolpathMoveType ClassifyMove(RunAction action)
+    {
+        if (action.IsRetract)
+            return ToolpathMoveType.Retract;
+
+        return action.Token.Command switch
+        {
+            Commands.G1 or Commands.G2 or Commands.G3
+                or Commands.G5 or Commands.G5_1
+                or Commands.G33 or Commands.G76 => ToolpathMoveType.Cut,
+            _ => ToolpathMoveType.Rapid
+        };
+    }
+}
