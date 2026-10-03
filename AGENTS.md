@@ -65,7 +65,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크�
 | 규칙 | 내용 |
 |------|------|
 | 시나리오 작성 | `E2ETestBase.RunScenario("이름", session => { ... })` |
-| UI 조작 | `E2EInput`(클릭·타이핑·프레임 펌프) + `VisualQuery`(렌더 트리/텍스트 조회). 명령 직접 호출보다 **사용자 입력 재현**을 우선한다 |
+| UI 조작 | 기본은 `E2EInput`(클릭·타이핑·프레임 펌프) + `VisualQuery`(렌더 트리/텍스트 조회). 단 **누름/뗌처럼 입력 이벤트를 흉내 내야만 재현되는 동작(조그 홀드 등)은 키보드/마우스를 주입하지 않는다** — 버튼이 배선된 ViewModel 명령을 직접 실행하고 결과는 시뮬레이터가 받은 라인·상태로 확인한다. 배선 자체는 headless 뷰 테스트(`IntegrationTests`)가 고정한다 |
 | 대기 | 비동기 호출을 UI 스레드에서 블로킹하지 않는다. 명령을 띄워 두고 `E2EInput.WaitFor(...)`로 디스패처를 펌프하며 기다린다 |
 | 병렬 실행 | 시나리오 클래스는 `[Collection(E2ECollection.Name)]`으로 직렬화한다 (전역 `Logger.Sink`·창·호스트 공유) |
 | 로그 | `LogCapture`가 Avalonia 경고↑ + 앱 진단(Trace) + 시뮬레이터 로그를 한곳에 모은다 |
