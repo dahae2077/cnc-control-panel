@@ -1,7 +1,7 @@
 # GrblHAL Protocol Reference
 
 > GrblSimulator가 구현하는 GrblHAL 통신 프로토콜 명세.
-> ioSender (`ioSender.Core` + `ioSender.Infrastructure`) 소스에서 추출.
+> GrblPilot (`GrblPilot.Core` + `GrblPilot.Infrastructure`) 소스에서 추출.
 >
 > **버전**: 1.1 / 2025-06-20
 
@@ -11,7 +11,7 @@
 
 ### 1.1 TCP 프레이밍
 
-ioSender는 `TelnetCommunicationStream` (실제로는 raw TCP)을 통해 연결한다.
+GrblPilot는 `TelnetCommunicationStream` (실제로는 raw TCP)을 통해 연결한다.
 
 ```
 클라이언트 → 서버: ASCII 텍스트 + "\r" (CR) 또는 raw 바이트
@@ -27,7 +27,7 @@ ioSender는 `TelnetCommunicationStream` (실제로는 raw TCP)을 통해 연결�
 GCode 스트리밍은 **버퍼 관리 기반 흐름 제어**로 동작한다:
 
 ```
-송신자 (ioSender)                           수신자 (컨트롤러/시뮬레이터)
+송신자 (GrblPilot)                           수신자 (컨트롤러/시뮬레이터)
      │                                              │
      ├─ GCode line 1 → "G0 X10\r"                  │
      │                                    ┌─ Plan 버퍼에 추가
@@ -45,7 +45,7 @@ GCode 스트리밍은 **버퍼 관리 기반 흐름 제어**로 동작한다:
 
 ### 1.3 CommandState
 
-ioSender가 응답 라인을 분류하는 enum:
+GrblPilot가 응답 라인을 분류하는 enum:
 
 ```csharp
 enum CommandState {
@@ -598,7 +598,7 @@ ok
 
 ## 9. GrblSimulator 구현 매핑
 
-| ioSender 소스 | GrblSimulator 파일 | 설명 |
+| GrblPilot 소스 | GrblSimulator 파일 | 설명 |
 |---|---|---|
 | `GrblConstants.cs` | `GrblCommands.cs` | RT 명령 바이트 + 시스템 명령 |
 | `GrblEnums.cs` | `VirtualMachine.cs` (GrblState) | 상태 enum |

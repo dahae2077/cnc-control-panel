@@ -1,9 +1,0 @@
-<Solution>
-  <Project Path="ioSender.Avalonia.App/ioSender.Avalonia.App.csproj" />
-  <Project Path="ioSender.Core.Tests/ioSender.Core.Tests.csproj" />
-  <Project Path="ioSender.Core/ioSender.Core.csproj" />
-  <Project Path="ioSender.E2ETests/ioSender.E2ETests.csproj" />
-  <Project Path="ioSender.Infrastructure/ioSender.Infrastructure.csproj" />
-  <Project Path="ioSender.IntegrationTests/ioSender.IntegrationTests.csproj" />
-  <Project Path="ioSender.UI/ioSender.UI.csproj" />
-</Solution>

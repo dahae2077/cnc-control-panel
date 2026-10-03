@@ -1,6 +1,0 @@
-<Application xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="ioSender.E2ETests.TestApp">
-    <!-- Themes/resources are installed in code (AppThemes.Install) so the E2E host loads
-         exactly what the production app loads; nothing app-specific belongs here. -->
-</Application>

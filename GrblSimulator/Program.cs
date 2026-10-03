@@ -94,7 +94,7 @@ Options:
 
 Description:
   Listens for incoming TCP connections and presents itself as a grblHAL
-  CNC controller. ioSender can connect via Telnet → localhost:<port>.
+  CNC controller. GrblPilot can connect via Telnet → localhost:<port>.
 
   Supports real-time commands, system commands ($I, $$, $G, $X, $H, ...),
   GCode streaming (G0/G1/G2/G3/G4, M3/M5/M7/M8/M9, G90/G91, G54-G59, ...),

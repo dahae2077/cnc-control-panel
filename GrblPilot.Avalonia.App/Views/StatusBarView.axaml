@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GrblPilot.UI.ViewModels"
+             x:Class="GrblPilot.Avalonia.App.Views.StatusBarView"
+             x:DataType="vm:MainViewModel">
+<Border DockPanel.Dock="Bottom" Padding="6,3"
+        BorderBrush="#484848" BorderThickness="0,1,0,0"
+        Background="#252525">
+    <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+        <TextBlock Grid.Column="0" Text="{DynamicResource Common_State}" FontWeight="Bold"
+                   Foreground="#999" Margin="0,0,4,0" FontSize="14"/>
+        <TextBlock Grid.Column="1" Text="{Binding Status.GrblState}"
+                   Foreground="#999" MinWidth="70" FontSize="14"/>
+        <TextBlock Grid.Column="2" Text="{Binding Status.Message}"
+                   TextTrimming="CharacterEllipsis" Margin="8,0"
+                   Foreground="#888" FontSize="14"/>
+        <Separator Grid.Column="3" Margin="4,0"/>
+        <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="4,0">
+            <TextBlock Text="{DynamicResource Common_ElapsedTime}" FontWeight="Bold"
+                       Foreground="#999" Margin="0,0,4,0" FontSize="14"/>
+            <TextBlock Text="{Binding Job.ElapsedTime, StringFormat='{}{0:hh\\:mm\\:ss}'}"
+                       Foreground="#888" FontSize="14"/>
+        </StackPanel>
+        <Separator Grid.Column="5" Margin="4,0"/>
+        <TextBlock Grid.Column="6" Text="{Binding Status.JogStepText}"
+                   Margin="4,0" Foreground="#888" FontSize="14"/>
+        <Separator Grid.Column="7" Margin="4,0"/>
+        <StackPanel Grid.Column="8" Orientation="Horizontal" Margin="4,0">
+            <TextBlock Text="Rx:" FontWeight="Bold" Foreground="#888"
+                       Margin="0,0,2,0" FontSize="14"/>
+            <TextBlock Text="{Binding Status.RxBufferAvailable}" Foreground="#888"
+                       Margin="0,0,8,0" FontSize="14"/>
+            <TextBlock Text="Plan:" FontWeight="Bold" Foreground="#888"
+                       Margin="0,0,2,0" FontSize="14"/>
+            <TextBlock Text="{Binding Status.PlanBufferAvailable}" Foreground="#888"
+                       FontSize="14"/>
+        </StackPanel>
+        <Separator Grid.Column="9" Margin="4,0"/>
+        <StackPanel Grid.Column="10" Orientation="Horizontal" Margin="4,0">
+            <TextBlock Text="WCS:" FontWeight="Bold" Foreground="#888"
+                       Margin="0,0,2,0" FontSize="14"/>
+            <TextBlock Text="{Binding Status.WorkCoordinateSystem}" Foreground="#888"
+                       FontSize="14"/>
+        </StackPanel>
+    </Grid>
+</Border>
+</UserControl>

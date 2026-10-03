@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-    Starts the GrblSimulator and the ioSender Avalonia app for manual debugging, and stops
+    Starts the GrblSimulator and the GrblPilot Avalonia app for manual debugging, and stops
     both again.
 
 .DESCRIPTION
     The app's DEBUG build auto-connects to a simulator on the port configured in
-    ioSender.Avalonia.App/appsettings.json ("Simulator:Port", default 2324) about two
+    GrblPilot.Avalonia.App/appsettings.json ("Simulator:Port", default 2324) about two
     seconds after start-up, so the simulator must be listening first — this script starts
     them in that order and keeps their output in log files.
 
@@ -17,7 +17,7 @@
 #>
 [CmdletBinding()]
 param(
-    # Must match "Simulator:Port" in ioSender.Avalonia.App/appsettings.json for auto-connect.
+    # Must match "Simulator:Port" in GrblPilot.Avalonia.App/appsettings.json for auto-connect.
     [int]$Port = 2324,
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug',
     [switch]$Stop
@@ -26,10 +26,10 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $repo = Split-Path -Parent $PSScriptRoot
-$logDir = if ($env:IOSENDER_E2E_ARTIFACTS) {
-    Join-Path $env:IOSENDER_E2E_ARTIFACTS 'manual'
+$logDir = if ($env:GRBLPILOT_E2E_ARTIFACTS) {
+    Join-Path $env:GRBLPILOT_E2E_ARTIFACTS 'manual'
 } else {
-    Join-Path $env:TEMP 'iosender-e2e\manual'
+    Join-Path $env:TEMP 'grblpilot-e2e\manual'
 }
 $pidFile = Join-Path $logDir 'pids.txt'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
@@ -62,11 +62,11 @@ if ($Stop) {
 }
 
 Write-Host "Building $Configuration..."
-dotnet build (Join-Path $repo 'ioSender.slnx') -c $Configuration -v q --nologo
+dotnet build (Join-Path $repo 'GrblPilot.slnx') -c $Configuration -v q --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 
 $simulatorExe = Join-Path $repo "GrblSimulator\bin\$Configuration\net9.0\GrblSimulator.exe"
-$appExe = Join-Path $repo "ioSender.Avalonia.App\bin\$Configuration\net9.0\ioSender.Avalonia.App.exe"
+$appExe = Join-Path $repo "GrblPilot.Avalonia.App\bin\$Configuration\net9.0\GrblPilot.Avalonia.App.exe"
 
 foreach ($exe in @($simulatorExe, $appExe)) {
     if (-not (Test-Path $exe)) { throw "Not found: $exe" }

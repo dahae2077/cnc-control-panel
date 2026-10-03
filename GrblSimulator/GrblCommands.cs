@@ -1,7 +1,7 @@
 namespace GrblSimulator;
 
 /// <summary>
-/// Grbl real-time command constants (matching ioSender.Core.Grbl.GrblConstants).
+/// Grbl real-time command constants (matching GrblPilot.Core.Grbl.GrblConstants).
 /// </summary>
 public static class GrblCommands
 {

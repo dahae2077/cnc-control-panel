@@ -1,0 +1,95 @@
+using GrblPilot.Core.Communication;
+using GrblPilot.Core.GCode;
+using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Machine;
+using GrblPilot.Infrastructure;
+using GrblPilot.IntegrationTests.Mocks;
+using GrblPilot.UI.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace GrblPilot.IntegrationTests.ViewModel;
+
+/// <summary>
+/// E2E scenario: full connection lifecycle — connect → get status → disconnect.
+/// Tests ConnectionViewModel + StatusViewModel + GrblProtocol integration.
+/// </summary>
+public class ConnectionScenarioTests : IDisposable
+{
+    private readonly ServiceProvider _services;
+    private readonly MockCommunicationStream _mockStream;
+
+    public ConnectionScenarioTests()
+    {
+        _mockStream = new MockCommunicationStream();
+
+        _services = new ServiceCollection()
+            .AddSingleton<ICommunicationStream>(_mockStream)
+            .AddSingleton<IGrblProtocol, GrblProtocol>()
+            .AddSingleton<IMachineState, MachineState>()
+            .AddSingleton<ConnectionViewModel>()
+            .AddSingleton<StatusViewModel>()
+            .AddSingleton<ICommunicationService, CommunicationService>()
+            .AddSingleton<IStreamFactory, StreamFactory>()
+            .BuildServiceProvider();
+    }
+
+    [Fact]
+    public void ConnectionViewModel_InitialState_IsDisconnected()
+    {
+        var vm = _services.GetRequiredService<ConnectionViewModel>();
+        vm.IsConnected.Should().BeFalse();
+        vm.StreamType.Should().Be(StreamType.Serial);
+    }
+
+    [Fact]
+    public void ConnectionViewModel_SwitchToTcp_UpdatesConnectionString()
+    {
+        var vm = _services.GetRequiredService<ConnectionViewModel>();
+        vm.StreamType = StreamType.Tcp;
+        vm.ConnectionString.Should().Contain("192.168");
+    }
+
+    [Fact]
+    public void StatusViewModel_ReceivesStatusReport_UpdatesPositions()
+    {
+        var vm = _services.GetRequiredService<StatusViewModel>();
+
+        var report = new GrblStateReport
+        {
+            State = GrblStates.Idle,
+            MachinePosition = new Point6D { X = 10.0, Y = 20.0, Z = 30.0 },
+            FeedOverride = 100,
+            SpindleOverride = 100,
+            RapidOverride = 100,
+        };
+
+        vm.OnStatusReportReceived(report);
+
+        vm.GrblState.Should().Be(GrblStates.Idle);
+        vm.MposX.Should().Be(10.0);
+        vm.MposY.Should().Be(20.0);
+        vm.MposZ.Should().Be(30.0);
+    }
+
+    [Fact]
+    public void StatusViewModel_EStop_IsReflected()
+    {
+        var vm = _services.GetRequiredService<StatusViewModel>();
+
+        var report = new GrblStateReport
+        {
+            State = GrblStates.Alarm,
+            InputSignals = Signals.EStop,
+        };
+
+        vm.OnStatusReportReceived(report);
+
+        vm.IsEStop.Should().BeTrue();
+        vm.GrblState.Should().Be(GrblStates.Alarm);
+    }
+
+    public void Dispose()
+    {
+        _services.Dispose();
+    }
+}

@@ -1,0 +1,123 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GrblPilot.UI.ViewModels"
+             x:Class="GrblPilot.Avalonia.App.Views.SignalsControl"
+             x:DataType="vm:StatusViewModel">
+    <!--
+    Signals & Status — 리미트 스위치, 제어 신호, 상태 표시, Check mode
+    -->
+    <StackPanel Spacing="6">
+        <!-- ── 축 리미트 (X Y Z) ── -->
+        <Border Padding="6" BorderBrush="LightGray" BorderThickness="1" CornerRadius="3">
+            <StackPanel Spacing="2">
+                <TextBlock Text="{DynamicResource Signals_AxisLimits}" FontWeight="Bold" FontSize="12" Foreground="#CCCCCC"
+                           Margin="0,0,0,3"/>
+                <!-- X -->
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Grid.Column="0" Text="X" FontWeight="Bold" Width="16"
+                               Foreground="#D32F2F" VerticalAlignment="Center"/>
+                    <Border Grid.Column="1" Width="16" Height="16" CornerRadius="3"
+                            Margin="4,0" VerticalAlignment="Center"
+                            Background="{Binding IsLimitX,
+                                Converter={StaticResource BoolToLedConverter}}"/>
+                    <TextBlock Grid.Column="2" Text="{Binding IsLimitX}" 
+                               FontSize="10" Foreground="#999" VerticalAlignment="Center"/>
+                </Grid>
+                <!-- Y -->
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Grid.Column="0" Text="Y" FontWeight="Bold" Width="16"
+                               Foreground="#388E3C" VerticalAlignment="Center"/>
+                    <Border Grid.Column="1" Width="16" Height="16" CornerRadius="3"
+                            Margin="4,0" VerticalAlignment="Center"
+                            Background="{Binding IsLimitY,
+                                Converter={StaticResource BoolToLedConverter}}"/>
+                    <TextBlock Grid.Column="2" Text="{Binding IsLimitY}"
+                               FontSize="10" Foreground="#999" VerticalAlignment="Center"/>
+                </Grid>
+                <!-- Z -->
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Grid.Column="0" Text="Z" FontWeight="Bold" Width="16"
+                               Foreground="#1976D2" VerticalAlignment="Center"/>
+                    <Border Grid.Column="1" Width="16" Height="16" CornerRadius="3"
+                            Margin="4,0" VerticalAlignment="Center"
+                            Background="{Binding IsLimitZ,
+                                Converter={StaticResource BoolToLedConverter}}"/>
+                    <TextBlock Grid.Column="2" Text="{Binding IsLimitZ}"
+                               FontSize="10" Foreground="#999" VerticalAlignment="Center"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ── 제어 신호 (H S P) ── -->
+        <Border Padding="6" BorderBrush="LightGray" BorderThickness="1" CornerRadius="3">
+            <StackPanel Spacing="3">
+                <TextBlock Text="{DynamicResource Signals_ControlSignals}" FontWeight="Bold" FontSize="12" Foreground="#CCCCCC"
+                           Margin="0,0,0,3"/>
+                <!-- Hold -->
+                <Grid ColumnDefinitions="Auto,Auto,*">
+                    <Border Grid.Column="0" Width="14" Height="14" CornerRadius="3"
+                            VerticalAlignment="Center"
+                            Background="{Binding IsHold,
+                                Converter={StaticResource BoolToLedConverter}}"/>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource Signals_Hold}" Margin="6,0,0,0"
+                               VerticalAlignment="Center" FontSize="12"/>
+                    <TextBlock Grid.Column="2" Text="{Binding IsHold}"
+                               FontSize="10" Foreground="#999" TextAlignment="Right"
+                               VerticalAlignment="Center"/>
+                </Grid>
+                <!-- Cycle Start -->
+                <Grid ColumnDefinitions="Auto,Auto,*">
+                    <Border Grid.Column="0" Width="14" Height="14" CornerRadius="3"
+                            VerticalAlignment="Center"
+                            Background="{Binding IsCycleStart,
+                                Converter={StaticResource BoolToLedConverter}}"/>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource Common_StartButton}" Margin="6,0,0,0"
+                               VerticalAlignment="Center" FontSize="12"/>
+                    <TextBlock Grid.Column="2" Text="{Binding IsCycleStart}"
+                               FontSize="10" Foreground="#999" TextAlignment="Right"
+                               VerticalAlignment="Center"/>
+                </Grid>
+                <!-- Probe -->
+                <Grid ColumnDefinitions="Auto,Auto,*">
+                    <Border Grid.Column="0" Width="14" Height="14" CornerRadius="3"
+                            VerticalAlignment="Center"
+                            Background="{Binding IsProbe,
+                                Converter={StaticResource BoolToLedConverter}}"/>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource Signals_Probe}" Margin="6,0,0,0"
+                               VerticalAlignment="Center" FontSize="12"/>
+                    <TextBlock Grid.Column="2" Text="{Binding IsProbe}"
+                               FontSize="10" Foreground="#999" TextAlignment="Right"
+                               VerticalAlignment="Center"/>
+                </Grid>
+                <!-- E-Stop -->
+                <Grid ColumnDefinitions="Auto,Auto,*">
+                    <Border Grid.Column="0" Width="14" Height="14" CornerRadius="3"
+                            VerticalAlignment="Center"
+                            Background="{Binding IsEStop,
+                                Converter={StaticResource BoolToLedConverter}}"/>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource Signals_EStop}" Margin="6,0,0,0"
+                               VerticalAlignment="Center" FontSize="12" Foreground="Red"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ── 상태 표시 ── -->
+        <Border Padding="6" BorderBrush="LightGray" BorderThickness="1" CornerRadius="3">
+            <StackPanel Spacing="4">
+                <TextBlock Text="{DynamicResource Signals_State}" FontWeight="Bold" FontSize="12" Foreground="#CCCCCC"/>
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Grid.Column="0" Text="{DynamicResource Common_State}" Width="36" VerticalAlignment="Center"
+                               FontWeight="SemiBold" FontSize="12"/>
+                    <Border Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
+                            CornerRadius="2" Padding="4,3" Margin="6,0">
+                        <TextBlock Text="{Binding GrblState}" FontSize="13"
+                                   TextAlignment="Center" FontWeight="SemiBold"/>
+                    </Border>
+                </Grid>
+                <CheckBox IsChecked="{Binding IsCheckMode}" Margin="0,2,0,0"
+                          FontSize="12"
+                          Content="{DynamicResource Signals_CheckMode}"/>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

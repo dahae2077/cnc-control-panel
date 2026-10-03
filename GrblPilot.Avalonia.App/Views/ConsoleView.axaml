@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GrblPilot.UI.ViewModels"
+             x:Class="GrblPilot.Avalonia.App.Views.ConsoleView"
+             x:DataType="vm:ConsoleViewModel">
+    <DockPanel>
+        <!-- Top toolbar: filter checkboxes + Clear -->
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,4">
+            <CheckBox Content="{DynamicResource Console_Verbose}" IsChecked="{Binding IsVerbose}"/>
+            <CheckBox Content="{DynamicResource Console_FilterRealtime}"
+                      IsChecked="{Binding FilterRealTime}"
+                      IsEnabled="{Binding IsVerbose}"/>
+            <CheckBox Content="{DynamicResource Console_ShowAllRealtime}"
+                      IsChecked="{Binding ShowAllRealTime}"
+                      IsEnabled="{Binding IsVerbose}"/>
+            <Button Content="{DynamicResource Console_Clear}" Command="{Binding ClearCommand}"
+                    HorizontalAlignment="Right"/>
+        </StackPanel>
+
+        <!-- Output area -->
+        <ListBox ItemsSource="{Binding OutputLog}" Margin="0"
+                 FontFamily="Consolas" FontSize="11"
+                 Name="OutputListBox">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</UserControl>

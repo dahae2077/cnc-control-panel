@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GrblPilot.UI.ViewModels"
+             x:Class="GrblPilot.Avalonia.App.Views.StepperCalibrationView"
+             x:DataType="vm:StepperCalibrationViewModel">
+
+    <StackPanel Spacing="8" Margin="6"
+                IsVisible="{Binding IsVisible}">
+
+        <!-- Header -->
+        <TextBlock Text="{DynamicResource Main_StepperPlaceholder}"
+                   FontWeight="Bold" FontSize="14"
+                   HorizontalAlignment="Center"
+                   Margin="0,0,0,8"/>
+
+        <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8">
+            <StackPanel Spacing="8">
+
+                <!-- Axis selection -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="{DynamicResource Common_SelectAxis}" FontWeight="SemiBold"/>
+                    <ComboBox ItemsSource="{Binding Axes}"
+                              SelectedValue="{Binding SelectedAxis}"
+                              Width="120" HorizontalAlignment="Left"/>
+                </StackPanel>
+
+                <!-- Distance input -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="{DynamicResource Stepper_TravelDistance}" FontWeight="SemiBold"/>
+                    <TextBox Text="{Binding Distance}"
+                             Width="120" HorizontalAlignment="Left"/>
+                </StackPanel>
+
+                <!-- Measured distance input -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="{DynamicResource Stepper_MeasuredDistance}" FontWeight="SemiBold"/>
+                    <TextBox Text="{Binding MeasuredDistance}"
+                             Width="120" HorizontalAlignment="Left"/>
+                </StackPanel>
+
+                <!-- Jog buttons -->
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                    <Button Content="{DynamicResource Offset_GoPlus}"
+                            Command="{Binding GoPositiveCommand}"
+                            Width="80"/>
+                    <Button Content="{DynamicResource Offset_GoMinus}"
+                            Command="{Binding GoNegativeCommand}"
+                            Width="80"/>
+                    <Button Content="{DynamicResource Common_SaveButton}"
+                            Command="{Binding SaveCommand}"
+                            Width="80"/>
+                </StackPanel>
+
+                <!-- Current step indicator -->
+                <Border BorderBrush="Gray" BorderThickness="0,1,0,0" Margin="0,4,0,0" Padding="0,4,0,0">
+                    <TextBlock HorizontalAlignment="Center" FontWeight="SemiBold">
+                        <Run Text="{DynamicResource Stepper_CurrentStep}"/>
+                        <Run Text="{Binding CurrentStep}"/><Run Text="/7"/>
+                    </TextBlock>
+                </Border>
+
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

@@ -1,6 +1,6 @@
 # GrblSimulator — 가상 GrblHAL CNC 머신
 
-ioSender의 동작 검증을 위한 TCP 기반 3축 카테시안 CNC 시뮬레이터.
+GrblPilot의 동작 검증을 위한 TCP 기반 3축 카테시안 CNC 시뮬레이터.
 grblHAL 펌웨어 통신 명세를 구현하며, 모션은 이동 거리/속도에 비례한 시간 지연으로 모사한다.
 
 ## 빠른 시작
@@ -16,15 +16,15 @@ dotnet run
 dotnet run -- --port 2324
 ```
 
-## ioSender 연결
+## GrblPilot 연결
 
-1. ioSender 실행
+1. GrblPilot 실행
 2. 연결 유형: **Telnet** 선택
 3. 호스트: `localhost` (또는 `127.0.0.1`)
 4. 포트: `2323` (기본값)
 5. 연결 클릭
 
-연결되면 ioSender 콘솔에 웰컴 메시지가 출력된다:
+연결되면 GrblPilot 콘솔에 웰컴 메시지가 출력된다:
 
 ```
 grblHAL 20230401 ['$' or '$I' for help]
@@ -170,7 +170,7 @@ grblHAL 20230401 ['$' or '$I' for help]
 
 ## 멀티 클라이언트
 
-여러 ioSender 인스턴스(또는 다른 클라이언트)가 동시에 접속 가능.
+여러 GrblPilot 인스턴스(또는 다른 클라이언트)가 동시에 접속 가능.
 각 연결은 독립된 가상 머신 인스턴스(`GrblSession`)를 갖는다.
 
 ## 테스트 실행
@@ -213,4 +213,4 @@ GrblSimulator/
 
 ## 라이선스
 
-BSD 3-clause — ioSender 프로젝트의 라이선스를 따른다.
+BSD 3-clause — GrblPilot 프로젝트의 라이선스를 따른다.

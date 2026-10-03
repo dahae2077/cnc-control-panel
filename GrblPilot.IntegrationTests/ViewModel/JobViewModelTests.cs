@@ -1,0 +1,314 @@
+using GrblPilot.Core.Communication;
+using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Job;
+using GrblPilot.Core.Machine;
+using GrblPilot.IntegrationTests.Mocks;
+using GrblPilot.UI.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace GrblPilot.IntegrationTests.ViewModel;
+
+/// <summary>
+/// E2E tests for JobViewModel: file lifecycle, state transitions, progress.
+/// </summary>
+public class JobViewModelTests : IDisposable
+{
+    private readonly ServiceProvider _services;
+    private readonly MockCommunicationStream _mockStream;
+
+    public JobViewModelTests()
+    {
+        _mockStream = new MockCommunicationStream();
+
+        _services = new ServiceCollection()
+            .AddSingleton<ICommunicationStream>(_mockStream)
+            .AddSingleton<IGrblProtocol, GrblProtocol>()
+            .AddSingleton<IMachineState, MachineState>()
+            .AddSingleton<GCodeStreamer>()
+            .AddTransient<IJobRunner, JobRunner>()
+            .AddTransient<JobViewModel>()
+            .BuildServiceProvider();
+    }
+
+    [Fact]
+    public void JobViewModel_InitialState_Idle()
+    {
+        var vm = _services.GetRequiredService<JobViewModel>();
+        vm.State.Should().Be(JobState.Idle);
+        vm.FileName.Should().BeEmpty();
+        vm.CanStart.Should().BeFalse();
+        vm.CanStop.Should().BeFalse();
+    }
+
+    [Fact]
+    public void JobViewModel_UnloadedFile_CanLoadIsTrue()
+    {
+        var vm = _services.GetRequiredService<JobViewModel>();
+        vm.CanLoad.Should().BeTrue();
+    }
+
+    [Fact]
+    public void JobViewModel_FileName_IsSetAfterLoad()
+    {
+        var vm = _services.GetRequiredService<JobViewModel>();
+        // Simulate setting file info directly
+        typeof(JobViewModel).GetProperty("FileName")!.SetValue(vm, "test.nc");
+        typeof(JobViewModel).GetProperty("FilePath")!.SetValue(vm, "/path/test.nc");
+
+        vm.FileName.Should().Be("test.nc");
+    }
+
+    [Fact]
+    public void JobViewModel_ProgressPercent_CalculatesCorrectly()
+    {
+        var vm = _services.GetRequiredService<JobViewModel>();
+        typeof(JobViewModel).GetProperty("TotalLines")!.SetValue(vm, 1000);
+        typeof(JobViewModel).GetProperty("CurrentLine")!.SetValue(vm, 500);
+
+        vm.ProgressPercent.Should().Be(50.0);
+    }
+
+    /// <summary>
+    /// Loading a file must make the total line count real. Nothing used to assign
+    /// <c>TotalLines</c>, so progress stayed at 0% (and the readout showed "/0") even
+    /// though the file had loaded — the debug auto-connect logged "0 lines" for a
+    /// 126-line fixture.
+    /// </summary>
+    [Fact]
+    public async Task JobViewModel_LoadFile_SetsTotalLines_FromTheRunner()
+    {
+        var vm = _services.GetRequiredService<JobViewModel>();
+        string path = Path.Combine(Path.GetTempPath(), $"grblpilot-job-{Guid.NewGuid():N}.nc");
+        await File.WriteAllLinesAsync(path, ["G21", "G0 X0 Y0", "G1 Z-1 F100", "M2"]);
+
+        try
+        {
+            await vm.LoadFileCommand.ExecuteAsync(path);
+
+            vm.TotalLines.Should().Be(4);
+            vm.CurrentLine.Should().Be(0);
+            vm.ProgressPercent.Should().Be(0.0);
+            vm.FileName.Should().Be(Path.GetFileName(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    /// Loading a file must re-evaluate <see cref="JobViewModel.CanStart"/>. The job panel binds
+    /// the "▶ 사이클 시작" button's IsEnabled to it, and a binding only re-reads its source when
+    /// the property raises PropertyChanged: <c>FilePath</c> is assigned during the load, and the
+    /// runner stays in <c>Idle</c> (so the State setter raised nothing either). Without the
+    /// notification the button stayed greyed out after a program was loaded, so a job could not
+    /// be started from the job panel at all — found by running the Avalonia app against the
+    /// simulator.
+    /// </summary>
+    [Fact]
+    public async Task JobViewModel_LoadFile_NotifiesCanStart()
+    {
+        var vm = _services.GetRequiredService<JobViewModel>();
+        var changed = new List<string>();
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is not null)
+                changed.Add(e.PropertyName);
+        };
+
+        string path = Path.Combine(Path.GetTempPath(), $"grblpilot-canstart-{Guid.NewGuid():N}.nc");
+        await File.WriteAllLinesAsync(path, ["G21", "M2"]);
+
+        try
+        {
+            await vm.LoadFileCommand.ExecuteAsync(path);
+
+            vm.CanStart.Should().BeTrue("a loaded program can be started");
+            changed.Should().Contain(nameof(JobViewModel.CanStart),
+                "the start button's IsEnabled binding only updates on this notification");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task JobViewModel_UnloadFile_NotifiesCanStart()
+    {
+        var vm = _services.GetRequiredService<JobViewModel>();
+        string path = Path.Combine(Path.GetTempPath(), $"grblpilot-canstart-{Guid.NewGuid():N}.nc");
+        await File.WriteAllLinesAsync(path, ["G21", "M2"]);
+
+        try
+        {
+            await vm.LoadFileCommand.ExecuteAsync(path);
+
+            var changed = new List<string>();
+            vm.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is not null)
+                    changed.Add(e.PropertyName);
+            };
+
+            vm.UnloadFileCommand.Execute(null);
+
+            vm.CanStart.Should().BeFalse();
+            changed.Should().Contain(nameof(JobViewModel.CanStart),
+                "unloading must disable the start button again");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void JobViewModel_UnloadFile_ClearsTotalLines()
+    {
+        var vm = _services.GetRequiredService<JobViewModel>();
+        typeof(JobViewModel).GetProperty("TotalLines")!.SetValue(vm, 42);
+
+        vm.UnloadFileCommand.Execute(null);
+
+        vm.TotalLines.Should().Be(0);
+        vm.CurrentLine.Should().Be(0);
+        vm.FileName.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task JobViewModel_ResetCommand_RewindsProgressAndElapsedTime()
+    {
+        var vm = _services.GetRequiredService<JobViewModel>();
+        typeof(JobViewModel).GetProperty("TotalLines")!.SetValue(vm, 100);
+        typeof(JobViewModel).GetProperty("CurrentLine")!.SetValue(vm, 40);
+
+        await vm.ResetCommand.ExecuteAsync(null);
+
+        vm.CurrentLine.Should().Be(0);
+        vm.ElapsedTime.Should().Be(TimeSpan.Zero);
+        vm.ProgressPercent.Should().Be(0.0);
+    }
+
+    [Fact]
+    public async Task JobViewModel_ResetCommand_KeepsFileLoaded()
+    {
+        var vm = _services.GetRequiredService<JobViewModel>();
+        typeof(JobViewModel).GetProperty("FileName")!.SetValue(vm, "part.nc");
+        typeof(JobViewModel).GetProperty("FilePath")!.SetValue(vm, "/tmp/part.nc");
+
+        await vm.ResetCommand.ExecuteAsync(null);
+
+        vm.FileName.Should().Be("part.nc");
+        vm.State.Should().Be(JobState.Idle);
+    }
+
+    /// <summary>
+    /// A manual tool change must not be a dead end: cycle start is what acknowledges it to the
+    /// controller, and the operator has to be able to abort it. Both buttons used to be disabled in
+    /// that state, so the job could not be continued or stopped from the panel
+    /// (docs/avalonia-app-review.md, finding D-6).
+    /// </summary>
+    [Fact]
+    public async Task JobViewModel_AwaitingToolChange_KeepsCycleStartAndStopUsable()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var vm = new JobViewModel(runner);
+        await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
+
+        runner.StateChanged +=
+            Raise.Event<EventHandler<JobState>>(runner, JobState.AwaitingToolChange);
+
+        vm.IsAwaitingToolChange.Should().BeTrue();
+        vm.CanStart.Should().BeTrue("cycle start is what acknowledges the tool change");
+        vm.CanStop.Should().BeTrue("the operator must be able to abort a tool change");
+        vm.CanPause.Should().BeFalse("nothing is moving");
+        vm.IsNotRunning.Should().BeFalse("the job is still in flight");
+        vm.CanLoad.Should().BeFalse("the program cannot be swapped mid-job");
+    }
+
+    /// <summary>
+    /// Cycle start while the controller waits for a tool change resumes the program (and
+    /// acknowledges the change) instead of restarting it from the first line.
+    /// </summary>
+    [Fact]
+    public async Task JobViewModel_CycleStart_WhileAwaitingToolChange_Resumes()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var vm = new JobViewModel(runner);
+        await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
+        runner.StateChanged +=
+            Raise.Event<EventHandler<JobState>>(runner, JobState.AwaitingToolChange);
+
+        await vm.StartJobCommand.ExecuteAsync(null);
+
+        await runner.Received(1).ResumeAsync(Arg.Any<CancellationToken>());
+        await runner.DidNotReceive().StartAsync(Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// Cycle start must stay usable while the run it started is parked on a tool change — that
+    /// button is what acknowledges the change. An async command that awaits the whole run disables
+    /// itself while it executes, so the button went grey at exactly the moment it was needed and
+    /// the parked job could not be continued from the panel at all.
+    /// </summary>
+    [Fact]
+    public async Task JobViewModel_CycleStart_StaysUsable_WhileTheRunIsParked()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var parkedRun = new TaskCompletionSource();
+        runner.StartAsync(Arg.Any<CancellationToken>()).Returns(parkedRun.Task);
+
+        var vm = new JobViewModel(runner);
+        await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
+
+        // The run neither completes nor fails (it is parked), so the command stays in flight.
+        Task executing = vm.StartJobCommand.ExecuteAsync(null);
+
+        vm.StartJobCommand.CanExecute(null).Should().BeTrue(
+            "the operator acknowledges a tool change with this button");
+
+        parkedRun.SetResult();
+        await executing;
+    }
+
+    /// <summary>
+    /// Pressing cycle start a second time (which is how a manual tool change is acknowledged, and
+    /// how a feed hold is released) must not cancel the run the first press started. The command's
+    /// per-invocation token used to be handed to the runner, and a cancelable async command cancels
+    /// its previous execution — so the resume aborted the job it was meant to continue, leaving it
+    /// parked on the M6 line forever.
+    /// </summary>
+    [Fact]
+    public async Task JobViewModel_CycleStart_DoesNotCancelTheRunItStarted()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var parkedRun = new TaskCompletionSource();
+        CancellationToken runToken = default;
+        runner.StartAsync(Arg.Do<CancellationToken>(token => runToken = token))
+              .Returns(parkedRun.Task);
+
+        var vm = new JobViewModel(runner);
+        await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
+
+        Task first = vm.StartJobCommand.ExecuteAsync(null);
+
+        // Cycle start again, while the first run is parked on a tool change.
+        runner.StateChanged +=
+            Raise.Event<EventHandler<JobState>>(runner, JobState.AwaitingToolChange);
+        Task second = vm.StartJobCommand.ExecuteAsync(null);
+        await runner.Received(1).ResumeAsync(Arg.Any<CancellationToken>());
+
+        runToken.IsCancellationRequested.Should().BeFalse(
+            "the parked run must survive the cycle start that acknowledges the tool change");
+
+        parkedRun.SetResult();
+        await first;
+        await second;
+    }
+
+    public void Dispose()
+    {
+        _services.Dispose();
+    }
+}

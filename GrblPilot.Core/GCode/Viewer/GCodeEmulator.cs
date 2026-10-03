@@ -1,0 +1,352 @@
+/*
+ * GCodeEmulator.cs - part of ioSender Core library
+ *
+ * v0.01 / 2025-06-21 / Io Engineering (Terje Io)
+ */
+
+/*
+BSD 3-Clause License
+
+Copyright (c) 2017-2025, Io Engineering (Terje Io)
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+*/
+
+using GrblPilot.Core.GCode;
+using GrblPilot.Core.GCode.Tokens;
+
+namespace GrblPilot.Core.GCode.Viewer;
+
+/// <summary>
+/// Walks parsed GCode tokens and resolves them into a flat stream
+/// of absolute-coordinate <see cref="RunAction"/> moves.
+///
+/// Implementation is split across partial files:
+/// - GCodeEmulator.cs          (this file)   — state, main loop, modal commands
+/// - GCodeEmulator.Motion.cs   — G0/G1/G2/G3/G5/G33/G38/G76 handling
+/// - GCodeEmulator.Canned.cs   — G73-G89 canned cycle decomposition
+/// </summary>
+public partial class GCodeEmulator : IGCodeEmulator
+{
+    // ── machine state ──
+    private double[] _machinePos = new double[9];
+    private bool _isRelative;            // G90=false, G91=true
+    private Plane _plane = Plane.XY;     // G17
+    private double _feedrate;
+    private double _spindleRpm;
+    private SpindleState _spindleState;
+    private CoolantState _coolantState;
+
+    // ── offsets ──
+    private double[] _offsets = new double[9];       // G54-G59 active offset
+    private double[] _g92Offsets = new double[9];    // G92 offsets
+    private double[] _toolOffsets = new double[9];   // G43 length offsets
+    private double[] _scaleFactors = { 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+    private double _rotation;                        // degrees, XY plane
+
+    // ── canned cycle state ──
+    private bool _retractOldZ = true;   // G98=false, G99=true
+
+    // ── reused action ──
+    private RunAction _action;
+
+    // ── flow-control ──
+    private readonly Stack<FlowStackEntry> _flowStack = new();
+    private readonly List<Subroutine> _subroutines = new();
+
+    /// <summary>Current active work plane (G17/G18/G19).</summary>
+    public Plane Plane => _plane;
+
+    /// <summary>True when in incremental distance mode (G91).</summary>
+    public bool IsRelative => _isRelative;
+
+    /// <summary>
+    /// Last programmed feed rate (F word). Part of the modal machine state the emulator
+    /// tracks so a viewer can annotate moves; nothing consumes it yet.
+    /// </summary>
+    public double Feedrate => _feedrate;
+
+    /// <summary>Last programmed spindle speed (S word).</summary>
+    public double SpindleRpm => _spindleRpm;
+
+    /// <summary>Spindle direction from the last M3/M4/M5 (modal state).</summary>
+    public SpindleState SpindleState => _spindleState;
+
+    /// <summary>Active coolant outputs from the last M7/M8/M9 (modal state).</summary>
+    public CoolantState CoolantState => _coolantState;
+
+    /// <inheritdoc/>
+    public void SetStartPosition(Point3D position)
+    {
+        _machinePos[0] = position.X;
+        _machinePos[1] = position.Y;
+        _machinePos[2] = position.Z;
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<RunAction> Execute(IReadOnlyList<GCodeToken> tokens)
+    {
+        ResetState();
+        return Run(tokens);
+    }
+
+    /// <summary>Reset all mutable state before a fresh emulation run.</summary>
+    private void ResetState()
+    {
+        for (int i = 0; i < 9; i++)
+        {
+            _machinePos[i] = 0;
+            _offsets[i] = 0;
+            _g92Offsets[i] = 0;
+            _toolOffsets[i] = 0;
+            _scaleFactors[i] = 1;
+        }
+        _isRelative = false;
+        _plane = Plane.XY;
+        _feedrate = 0;
+        _spindleRpm = 0;
+        _spindleState = SpindleState.Off;
+        _coolantState = CoolantState.Off;
+        _rotation = 0;
+        _retractOldZ = true;
+        _flowStack.Clear();
+        _subroutines.Clear();
+        _action = default;
+    }
+
+    /// <summary>Main token-processing loop.</summary>
+    private IEnumerable<RunAction> Run(IReadOnlyList<GCodeToken> tokens)
+    {
+        for (int i = 0; i < tokens.Count; i++)
+        {
+            GCodeToken token = tokens[i];
+            _action = new RunAction
+            {
+                Start = new Point3D(_machinePos[0], _machinePos[1], _machinePos[2]),
+                Token = token,
+                Rotation = _rotation,
+                LineNumber = token.LineNumber
+            };
+
+            switch (token.Command)
+            {
+                // ── modal state commands ──
+                case Commands.G90: _isRelative = false; break;
+                case Commands.G91: _isRelative = true; break;
+                case Commands.G17: _plane = Plane.XY; break;
+                case Commands.G18: _plane = Plane.XZ; break;
+                case Commands.G19: _plane = Plane.YZ; break;
+
+                // ── coordinate system selection ──
+                case Commands.G54 or Commands.G55 or Commands.G56 or Commands.G57
+                     or Commands.G58 or Commands.G59:
+                    // coordinate offsets are loaded from persistent store;
+                    // for pure emulation we keep the array as-is
+                    break;
+
+                // ── distance mode ──
+                case Commands.G90_1:
+                    // absolute arc distance mode (default)
+                    break;
+                case Commands.G91_1:
+                    // incremental arc distance mode — handled by token
+                    break;
+
+                // ── return mode for canned cycles ──
+                case Commands.G98: _retractOldZ = true; break;
+                case Commands.G99: _retractOldZ = false; break;
+
+                // ── G92 offsets ──
+                case Commands.G92:
+                    if (token is GCAxisCommand9 g92)
+                        ApplyG92(g92);
+                    break;
+                case Commands.G92_1:
+                    for (int a = 0; a < 9; a++) _g92Offsets[a] = 0;
+                    break;
+
+                // ── tool length offset ──
+                case Commands.G43:
+                    // G43 H-word selects tool offset from table;
+                    // offset values are managed externally
+                    break;
+                case Commands.G43_1:
+                    if (token is GCToolOffsets g43_1)
+                    {
+                        int linAxis = _plane.AxisLinear();
+                        _toolOffsets[linAxis] += g43_1.Values[linAxis];
+                    }
+                    break;
+
+                // ── motion commands (handled in Motion partial) ──
+                case Commands.G0:
+                case Commands.G1:
+                case Commands.G2:
+                case Commands.G3:
+                case Commands.G5:
+                case Commands.G5_1:
+                case Commands.G33:
+                case Commands.G38_2 or Commands.G38_3 or Commands.G38_4
+                     or Commands.G38_5:
+                    ProcessMotion(token);
+                    break;
+
+                // ── canned cycles ──
+                case Commands.G73 or Commands.G81 or Commands.G82 or Commands.G83
+                     or Commands.G85 or Commands.G86 or Commands.G89:
+                    foreach (var a in ProcessCannedCycle(token))
+                        yield return a;
+                    _action.Token = new GCodeToken(Commands.Undefined, 0, false);
+                    continue;
+
+                // ── canned cycle cancel ──
+                // No persistent canned-cycle state to clear yet (the R plane is carried on
+                // the emitted moves); G80 is filtered out of the yield below.
+                case Commands.G80:
+                    break;
+
+                // ── threading (simplified — pass through) ──
+                case Commands.G76:
+                    ProcessMotion(token);
+                    break;
+
+                // ── feed / spindle / tool ──
+                case Commands.Feedrate:
+                    if (token is GCFeedrate fr) _feedrate = fr.Feedrate;
+                    break;
+                case Commands.SpindleRPM:
+                    if (token is GCSpindleRPM sr) _spindleRpm = sr.SpindleRPM;
+                    break;
+                case Commands.M3: _spindleState = SpindleState.CW; break;
+                case Commands.M4: _spindleState = SpindleState.CCW; break;
+                case Commands.M5: _spindleState = SpindleState.Off; break;
+                case Commands.M7:
+                    _coolantState |= CoolantState.Mist;
+                    break;
+                case Commands.M8:
+                    _coolantState |= CoolantState.Flood;
+                    break;
+                case Commands.M9:
+                    _coolantState = CoolantState.Off;
+                    break;
+
+                // ── scaling ──
+                case Commands.G51:
+                    if (token is GCScaling scl)
+                        ApplyScaling(scl);
+                    break;
+                case Commands.G50:
+                    for (int a = 0; a < 9; a++) _scaleFactors[a] = 1;
+                    _rotation = 0;
+                    break;
+
+                // ── rotation ──
+                case Commands.G68:
+                    if (token is GCRotate rot)
+                        _rotation = rot.R;
+                    break;
+                case Commands.G69:
+                    _rotation = 0;
+                    break;
+
+                // ── flow control (simplified — skip) ──
+                default:
+                    break;
+            }
+
+            // Yield the action if it produced a meaningful move
+            if (_action.Token.Command != Commands.Undefined
+                && _action.Token.Command != Commands.G80
+                && _action.Token.Command != Commands.G50
+                && _action.Token.Command != Commands.G69
+                && _action.Start.X != _action.End.X
+                || _action.Start.Y != _action.End.Y
+                || _action.Start.Z != _action.End.Z)
+            {
+                yield return _action;
+            }
+
+            // Next move starts where this one ended
+            _action.Start = new Point3D(_machinePos[0], _machinePos[1], _machinePos[2]);
+        }
+    }
+
+    // ── helper: apply G92 offsets ──
+    private void ApplyG92(GCAxisCommand9 cmd)
+    {
+        AxisFlags flags = cmd.AxisFlags;
+        double[] vals = cmd.Values;
+        for (int i = 0; i < 9; i++)
+        {
+            if (flags.HasFlag(GCodeTokenHelper.AxisFlag[i]))
+                _g92Offsets[i] = _machinePos[i] - vals[i];
+        }
+    }
+
+    // ── helper: apply scaling ──
+    private void ApplyScaling(GCScaling cmd)
+    {
+        var vals = cmd.Values;
+        var flags = cmd.AxisFlags;
+        for (int i = 0; i < 9; i++)
+        {
+            if (flags.HasFlag(GCodeTokenHelper.AxisFlag[i]))
+                _scaleFactors[i] = vals[i];
+        }
+    }
+
+    #region internal types
+
+    // O-word flow control (IF/ELSEIF/ELSE/ENDIF/WHILE, subroutines) is not implemented yet:
+    // the stack and subroutine list are only cleared between runs, so these holders are
+    // declared as properties — they are scaffolding with a documented default, not fields
+    // that some code forgot to assign (CS0649).
+    internal struct FlowStackEntry
+    {
+        public uint Label { get; set; }
+
+        /// <summary>IF, ELSEIF, ELSE or ENDIF.</summary>
+        public string? Op { get; set; }
+
+        public string? Expr { get; set; }
+
+        public int Repeats { get; set; }
+
+        public bool Skip { get; set; }
+
+        public bool Handled { get; set; }
+    }
+
+    internal class Subroutine
+    {
+        public uint Label { get; set; }
+
+        public List<GCodeToken> Tokens { get; } = new();
+    }
+
+    #endregion
+}

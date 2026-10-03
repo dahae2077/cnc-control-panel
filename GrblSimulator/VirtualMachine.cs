@@ -266,7 +266,7 @@ public class VirtualMachine
     }
 }
 
-/// <summary>Mirrors ioSender.Core.Grbl.GrblStates.</summary>
+/// <summary>Mirrors GrblPilot.Core.Grbl.GrblStates.</summary>
 public enum GrblState
 {
     Unknown = 0,

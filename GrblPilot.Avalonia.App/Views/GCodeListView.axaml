@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GrblPilot.UI.ViewModels"
+             xmlns:dg="https://github.com/avaloniaui"
+             x:Class="GrblPilot.Avalonia.App.Views.GCodeListView"
+             x:DataType="vm:GCodeListViewModel">
+    <Panel>
+        <DockPanel>
+            <!-- DataGrid for the GCode block list. Column bindings target the row item,
+                 which is why they stay outside the view's compiled-binding scope.
+                 DataGrid.SelectedItems has no public setter, so the multi-selection is
+                 mirrored into the ViewModel from the SelectionChanged handler. -->
+            <dg:DataGrid Name="BlocksGrid"
+                         ItemsSource="{Binding Blocks}"
+                         SelectedItem="{Binding SelectedBlock, Mode=TwoWay}"
+                         IsReadOnly="True"
+                         AutoGenerateColumns="False"
+                         SelectionMode="Extended"
+                         CanUserResizeColumns="True"
+                         CanUserReorderColumns="False"
+                         CanUserSortColumns="False"
+                         GridLinesVisibility="Horizontal"
+                         HeadersVisibility="Column">
+                <dg:DataGrid.ContextMenu>
+                    <!-- A context menu is not part of the logical tree, so its DataContext is
+                         not inherited from the grid; bind it explicitly or every command is null. -->
+                    <ContextMenu DataContext="{Binding #BlocksGrid.DataContext}"
+                                 x:DataType="vm:GCodeListViewModel">
+                        <MenuItem Header="{DynamicResource GCode_SendSelected}" Command="{Binding SendToControllerCommand}"/>
+                        <MenuItem Header="{DynamicResource GCode_StartFromHere}" Command="{Binding StartFromHereCommand}"/>
+                        <Separator/>
+                        <MenuItem Header="{DynamicResource GCode_CopyToMdi}" Command="{Binding CopyToMDICommand}"/>
+                        <MenuItem Header="{DynamicResource GCode_ToggleBreak}" Command="{Binding ToggleBreakCommand}"/>
+                    </ContextMenu>
+                </dg:DataGrid.ContextMenu>
+
+                <dg:DataGrid.Columns>
+                    <!-- LineNum column -->
+                    <dg:DataGridTextColumn Header="{DynamicResource GCode_ColumnLine}"
+                                           Binding="{Binding LineNum}"
+                                           Width="60"
+                                           IsReadOnly="True"/>
+
+                    <!-- Sent column -->
+                    <dg:DataGridTextColumn Header="{DynamicResource GCode_ColumnSent}"
+                                           Binding="{Binding Sent}"
+                                           Width="50"
+                                           IsReadOnly="True"/>
+
+                    <!-- Data column -->
+                    <dg:DataGridTextColumn Header="{DynamicResource GCode_ColumnGCode}"
+                                           Binding="{Binding Data}"
+                                           Width="*"
+                                           IsReadOnly="True"/>
+                </dg:DataGrid.Columns>
+            </dg:DataGrid>
+        </DockPanel>
+
+        <!-- Drop target overlay (declared here instead of being injected at runtime). -->
+        <Border Name="DropOverlay"
+                IsVisible="False"
+                IsHitTestVisible="False"
+                Background="#280078D7"
+                BorderBrush="#B40078D7"
+                BorderThickness="2">
+            <TextBlock Text="{DynamicResource GCode_DropHint}"
+                       FontSize="18"
+                       FontWeight="Bold"
+                       Foreground="#B40050B4"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"/>
+        </Border>
+    </Panel>
+</UserControl>

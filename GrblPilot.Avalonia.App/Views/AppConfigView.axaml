@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GrblPilot.UI.ViewModels"
+             x:Class="GrblPilot.Avalonia.App.Views.AppConfigView"
+             x:DataType="vm:AppConfigViewModel">
+    <!-- Application settings -->
+    <DockPanel Margin="12">
+        <StackPanel Spacing="12" MaxWidth="500">
+            <TextBlock Text="{DynamicResource App_ApplicationSettings}" FontWeight="Bold" FontSize="16" Margin="0,0,0,8"/>
+            
+            <Border Padding="8" BorderBrush="Gray" BorderThickness="1">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="{DynamicResource App_Language}" FontWeight="Bold" FontSize="13"/>
+                    <!-- Options come from the ViewModel (SupportedCultures), never a
+                         hardcoded list: the first item must apply the default culture. -->
+                    <ComboBox ItemsSource="{Binding Languages}"
+                              SelectedIndex="{Binding SelectedLanguageIndex}"
+                              HorizontalAlignment="Left"
+                              MinWidth="160"/>
+                </StackPanel>
+            </Border>
+
+            <Border Padding="8" BorderBrush="Gray" BorderThickness="1">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="{DynamicResource App_Theme}" FontWeight="Bold" FontSize="13"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <RadioButton GroupName="Theme" IsChecked="{Binding IsLightTheme}" Content="{DynamicResource App_ThemeLight}"/>
+                        <RadioButton GroupName="Theme" IsChecked="{Binding IsDarkTheme}" Content="{DynamicResource App_ThemeDark}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Padding="8" BorderBrush="Gray" BorderThickness="1">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="{DynamicResource App_DefaultConnection}" FontWeight="Bold" FontSize="13"/>
+                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource App_Port}" VerticalAlignment="Center" Margin="0,0,8,4"/>
+                        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding DefaultPort}" Width="120" Margin="0,0,0,4"/>
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource App_Baud}" VerticalAlignment="Center"/>
+                        <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding AvailableBaudRates}"
+                                  SelectedItem="{Binding DefaultBaudRate}" Width="100"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Padding="8" BorderBrush="Gray" BorderThickness="1">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="{DynamicResource App_JogSettings}" FontWeight="Bold" FontSize="13"/>
+                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource App_DefaultFeed}" VerticalAlignment="Center" Margin="0,0,8,4"/>
+                        <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding DefaultJogFeedRate}" Width="100" Margin="0,0,0,4"/>
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource App_DefaultStep}" VerticalAlignment="Center" Margin="0,0,8,4"/>
+                        <ComboBox Grid.Row="1" Grid.Column="1" SelectedIndex="{Binding DefaultJogStepIndex}" Width="100" Margin="0,0,0,4">
+                            <ComboBoxItem Content="0.001"/>
+                            <ComboBoxItem Content="0.01"/>
+                            <ComboBoxItem Content="0.1"/>
+                            <ComboBoxItem Content="1.0"/>
+                            <ComboBoxItem Content="10.0"/>
+                        </ComboBox>
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource App_JogMode}" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                            <RadioButton GroupName="JogMode" IsChecked="{Binding IsJogStepMode}" Content="{DynamicResource App_JogModeStep}"/>
+                            <RadioButton GroupName="JogMode" IsChecked="{Binding IsJogContinuousMode}" Content="{DynamicResource App_JogModeContinuous}"/>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </DockPanel>
+</UserControl>
