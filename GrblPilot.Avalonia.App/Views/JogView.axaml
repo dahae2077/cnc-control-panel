@@ -22,7 +22,7 @@
                  match JogViewModel.JogSteps one for one, so the index is the item order. -->
             <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,6">
                 <TextBlock Text="{DynamicResource Common_Step}" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                <ComboBox Width="70" SelectedIndex="{Binding JogStepIndex}">
+                <ComboBox Width="84" SelectedIndex="{Binding JogStepIndex}">
                     <ComboBoxItem Content="{DynamicResource Grbl_JogContinuous}"/>
                     <ComboBoxItem Content="0.001"/>
                     <ComboBoxItem Content="0.01"/>
