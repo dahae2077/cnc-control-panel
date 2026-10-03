@@ -6,6 +6,24 @@
     this dictionary at runtime, so no restart is needed.
     -->
     <x:String x:Key="Job_Rewind">⏮ Rewind</x:String>
+
+    <!-- 3D viewer -->
+    <x:String x:Key="Viewer_Fit">Fit</x:String>
+    <x:String x:Key="Viewer_FitTip">Frame the whole toolpath</x:String>
+    <x:String x:Key="Viewer_Save">Save view</x:String>
+    <x:String x:Key="Viewer_SaveTip">Store the current camera</x:String>
+    <x:String x:Key="Viewer_Restore">Restore view</x:String>
+    <x:String x:Key="Viewer_RestoreTip">Go back to the stored camera</x:String>
+    <x:String x:Key="Viewer_Grid">Grid</x:String>
+    <x:String x:Key="Viewer_Axes">Axes</x:String>
+    <x:String x:Key="Viewer_Bounds">Bounds</x:String>
+    <x:String x:Key="Viewer_Tool">Tool</x:String>
+    <x:String x:Key="Viewer_Executed">Executed</x:String>
+    <x:String x:Key="Viewer_Overlay">Position</x:String>
+    <x:String x:Key="Viewer_View3DTip">Free view — drag with the left button, wheel to zoom</x:String>
+    <x:String x:Key="Viewer_ViewXYTip">Top view (XY plane)</x:String>
+    <x:String x:Key="Viewer_ViewXZTip">Front view (XZ plane)</x:String>
+    <x:String x:Key="Viewer_ViewYZTip">Side view (YZ plane)</x:String>
     <x:String x:Key="Job_FeedHold">⏸ Feed Hold</x:String>
     <x:String x:Key="Job_Stop">⏹ Stop</x:String>
     <x:String x:Key="Job_CycleStart">▶ Cycle Start</x:String>

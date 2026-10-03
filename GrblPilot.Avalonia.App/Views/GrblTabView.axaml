@@ -347,18 +347,8 @@
                                   Background="#484848"
                                   HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
 
-                    <Border x:Name="Viewer3DPane" Grid.Column="2" Padding="12" Margin="4"
-                            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
-                            Background="#2D2D2D">
-                        <StackPanel Spacing="6" VerticalAlignment="Center">
-                            <TextBlock Text="{DynamicResource Grbl_Tab3DView}"
-                                       HorizontalAlignment="Center"
-                                       Foreground="#CCCCCC" FontSize="15" FontWeight="Bold"/>
-                            <TextBlock Text="{DynamicResource Grbl_ViewerPlaceholder}"
-                                       HorizontalAlignment="Center"
-                                       Foreground="Gray" FontSize="14"/>
-                        </StackPanel>
-                    </Border>
+                    <views:ToolpathView x:Name="Viewer3DPane" Grid.Column="2" Margin="4"
+                                        DataContext="{Binding GCodeViewer}"/>
                 </Grid>
             </TabItem>
             <TabItem Header="{DynamicResource Grbl_ConsoleTab}">

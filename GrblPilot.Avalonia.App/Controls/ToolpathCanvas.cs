@@ -1,0 +1,223 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using GrblPilot.Avalonia.App.Rendering;
+using GrblPilot.Core.GCode.Tokens;
+using GrblPilot.Core.GCode.Viewer;
+using GrblPilot.UI.ViewModels;
+
+namespace GrblPilot.Avalonia.App.Controls;
+
+/// <summary>
+/// Draws a toolpath and lets the user look at it: orbit with the left button, pan with the
+/// middle or right button, zoom with the wheel.
+/// </summary>
+/// <remarks>
+/// This is the view's rendering and input concern, not business logic: the geometry, the camera
+/// and the projection all live in Core (<see cref="ViewerCamera"/>,
+/// <see cref="ToolpathProjector"/>). The control only turns them into pixels and gestures.
+/// </remarks>
+public sealed class ToolpathCanvas : Control
+{
+    private readonly ToolpathRenderer _toolpath = new();
+    private readonly ViewportDecorRenderer _decor = new();
+
+    private bool _isOrbiting;
+    private bool _isPanning;
+
+    public ToolpathCanvas()
+    {
+        Focusable = true;
+        DragDrop.SetAllowDrop(this, true);
+
+        // Drag and drop arrives as routed events, not as overridable methods.
+        AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DropEvent, OnDrop);
+    }
+
+    /// <summary>Raised when a file is dropped on the canvas, with its path.</summary>
+    public event EventHandler<string>? FileDropped;
+
+    private GCodeViewerViewModel? ViewModel => DataContext as GCodeViewerViewModel;
+
+    private GCodeViewerViewModel? _observed;
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+
+        // Repaint when the snapshot, the progress or a viewer option changes.
+        if (_observed != null)
+        {
+            _observed.PropertyChanged -= OnViewModelChanged;
+            _observed.Config.PropertyChanged -= OnViewModelChanged;
+        }
+
+        _observed = ViewModel;
+
+        if (_observed != null)
+        {
+            _observed.PropertyChanged += OnViewModelChanged;
+            _observed.Config.PropertyChanged += OnViewModelChanged;
+        }
+
+        InvalidateVisual();
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        Size size = base.ArrangeOverride(finalSize);
+
+        // Fitting needs the aspect ratio, and the control is the only one who knows it.
+        ViewModel?.SetViewport(new ViewportSize(size.Width, size.Height));
+
+        return size;
+    }
+
+    private void OnViewModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) =>
+        InvalidateVisual();
+
+    /// <summary>Ask for a repaint; called when the snapshot or the progress changed.</summary>
+    public void Refresh() => InvalidateVisual();
+
+    public override void Render(DrawingContext context)
+    {
+        base.Render(context);
+
+        GCodeViewerViewModel? viewModel = ViewModel;
+
+        if (viewModel == null || viewModel.Config.BlackBackground)
+            context.FillRectangle(new SolidColorBrush(Color.FromRgb(0x1E, 0x1E, 0x1E)), new Rect(Bounds.Size));
+        else
+            context.FillRectangle(Brushes.WhiteSmoke, new Rect(Bounds.Size));
+
+        if (viewModel == null)
+            return;
+
+        var viewport = new ViewportSize(Bounds.Width, Bounds.Height);
+
+        _decor.Render(context, viewModel.Bounds, viewModel.Camera, viewport, viewModel.Config,
+            viewModel.ToolPosition, Readout(viewModel));
+
+        if (viewModel.HasToolpath)
+        {
+            _toolpath.Render(context, viewModel.Geometry, viewModel.Camera, viewport,
+                viewModel.Config, viewModel.ExecutedSegmentCount);
+        }
+    }
+
+    /// <summary>Machine position and counters, shown over the lower left corner.</summary>
+    private static string Readout(GCodeViewerViewModel viewModel)
+    {
+        Point3D tool = viewModel.ToolPosition;
+
+        string position = string.Format(CultureInfo.InvariantCulture,
+            "X {0:F3}  Y {1:F3}  Z {2:F3}", tool.X, tool.Y, tool.Z);
+
+        if (!viewModel.HasToolpath)
+            return position;
+
+        return string.Format(CultureInfo.InvariantCulture,
+            "{0}\n{1} moves  (cut {2} / rapid {3} / retract {4})",
+            position, viewModel.SegmentCount, viewModel.CutCount, viewModel.RapidCount,
+            viewModel.RetractCount);
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+
+        PointerPoint point = e.GetCurrentPoint(this);
+        _isOrbiting = point.Properties.IsLeftButtonPressed;
+        _isPanning = point.Properties.IsMiddleButtonPressed || point.Properties.IsRightButtonPressed;
+
+        if (_isOrbiting || _isPanning)
+        {
+            e.Pointer.Capture(this);
+            Focus();
+        }
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+
+        GCodeViewerViewModel? viewModel = ViewModel;
+
+        if (viewModel == null || (!_isOrbiting && !_isPanning))
+            return;
+
+        Point position = e.GetPosition(this);
+        double dx = position.X - _lastPointer.X;
+        double dy = position.Y - _lastPointer.Y;
+        _lastPointer = position;
+
+        if (_isOrbiting && !viewModel.Camera.IsPlaneLocked)
+            viewModel.Camera.Orbit(dx, dy);
+        else if (_isPanning)
+            viewModel.Camera.Pan(dx, dy, new ViewportSize(Bounds.Width, Bounds.Height));
+
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+
+        _isOrbiting = false;
+        _isPanning = false;
+        e.Pointer.Capture(null);
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+
+        if (ViewModel is { } viewModel)
+        {
+            viewModel.Camera.Zoom(e.Delta.Y);
+            InvalidateVisual();
+            e.Handled = true;
+        }
+    }
+
+    private Point _lastPointer;
+
+    protected override void OnPointerEntered(PointerEventArgs e)
+    {
+        base.OnPointerEntered(e);
+        _lastPointer = e.GetPosition(this);
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        _isOrbiting = false;
+        _isPanning = false;
+    }
+
+    /// <summary>Accept a GCode file dropped on the viewport.</summary>
+    private void OnDragOver(object? sender, DragEventArgs e) =>
+        e.DragEffects = e.Data.Contains(DataFormats.Files)
+            ? DragDropEffects.Copy
+            : DragDropEffects.None;
+
+    /// <summary>Hand a dropped file to whoever owns loading (see <see cref="FileDropped"/>).</summary>
+    private void OnDrop(object? sender, DragEventArgs e)
+    {
+        var file = e.Data.GetFiles()?.FirstOrDefault();
+
+        if (file is null)
+            return;
+
+        string? path = file.Path.LocalPath;
+
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+
+        e.Handled = true;
+        FileDropped?.Invoke(this, path);
+    }
+}

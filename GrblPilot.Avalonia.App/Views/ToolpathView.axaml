@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GrblPilot.UI.ViewModels"
+             xmlns:controls="clr-namespace:GrblPilot.Avalonia.App.Controls"
+             x:Class="GrblPilot.Avalonia.App.Views.ToolpathView"
+             x:DataType="vm:GCodeViewerViewModel">
+    <DockPanel>
+        <!-- ── 뷰어 도구 모음 ── -->
+        <Border DockPanel.Dock="Top" Padding="4,3" Background="#252525"
+                BorderBrush="#484848" BorderThickness="0,0,0,1">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button Content="{DynamicResource Viewer_Fit}" Height="28" Padding="8,0"
+                        Command="{Binding FitToViewCommand}"
+                        ToolTip.Tip="{DynamicResource Viewer_FitTip}"/>
+                <Button Content="{DynamicResource Viewer_Save}" Height="28" Padding="8,0"
+                        Command="{Binding SaveViewCommand}"
+                        ToolTip.Tip="{DynamicResource Viewer_SaveTip}"/>
+                <Button Content="{DynamicResource Viewer_Restore}" Height="28" Padding="8,0"
+                        IsEnabled="{Binding CanRestoreView}"
+                        Command="{Binding RestoreViewCommand}"
+                        ToolTip.Tip="{DynamicResource Viewer_RestoreTip}"/>
+
+                <Separator Width="8" Background="Transparent"/>
+
+                <Button Content="3D" Height="28" Width="38"
+                        Command="{Binding SetViewModeCommand}" CommandParameter="0"
+                        ToolTip.Tip="{DynamicResource Viewer_View3DTip}"/>
+                <Button Content="XY" Height="28" Width="38"
+                        Command="{Binding SetViewModeCommand}" CommandParameter="1"
+                        ToolTip.Tip="{DynamicResource Viewer_ViewXYTip}"/>
+                <Button Content="XZ" Height="28" Width="38"
+                        Command="{Binding SetViewModeCommand}" CommandParameter="2"
+                        ToolTip.Tip="{DynamicResource Viewer_ViewXZTip}"/>
+                <Button Content="YZ" Height="28" Width="38"
+                        Command="{Binding SetViewModeCommand}" CommandParameter="3"
+                        ToolTip.Tip="{DynamicResource Viewer_ViewYZTip}"/>
+
+                <Separator Width="8" Background="Transparent"/>
+
+                <CheckBox Content="{DynamicResource Viewer_Grid}" IsChecked="{Binding Config.ShowGrid}"
+                          VerticalAlignment="Center"/>
+                <CheckBox Content="{DynamicResource Viewer_Axes}" IsChecked="{Binding Config.ShowAxes}"
+                          VerticalAlignment="Center"/>
+                <CheckBox Content="{DynamicResource Viewer_Bounds}" IsChecked="{Binding Config.ShowBoundingBox}"
+                          VerticalAlignment="Center"/>
+                <CheckBox Content="{DynamicResource Viewer_Tool}"
+                          IsChecked="{Binding ShowToolCone}" VerticalAlignment="Center"/>
+                <CheckBox Content="{DynamicResource Viewer_Executed}" IsChecked="{Binding Config.RenderExecuted}"
+                          VerticalAlignment="Center"/>
+                <CheckBox Content="{DynamicResource Viewer_Overlay}" IsChecked="{Binding Config.ShowTextOverlay}"
+                          VerticalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+
+        <!-- ── 3D 뷰포트 ── -->
+        <controls:ToolpathCanvas x:Name="Viewport" Margin="0"/>
+    </DockPanel>
+</UserControl>

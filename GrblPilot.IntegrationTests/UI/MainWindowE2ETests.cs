@@ -565,11 +565,16 @@ public class MainWindowE2ETests : IDisposable
         var listing = FindLogicalDescendant<GCodeListView>(window)!;
 
         var viewer = window.GetLogicalDescendants()
-            .OfType<Border>()
+            .OfType<ToolpathView>()
             .Distinct()
-            .SingleOrDefault(b => b.Name == "Viewer3DPane");
+            .SingleOrDefault(v => v.Name == "Viewer3DPane");
         viewer.Should().NotBeNull("the 3D view must be on screen next to the program");
         viewer!.IsVisible.Should().BeTrue();
+
+        var canvas = viewer.GetLogicalDescendants()
+            .OfType<ToolpathCanvas>()
+            .FirstOrDefault();
+        canvas.Should().NotBeNull("and the toolpath canvas must be what fills it");
 
         var splitter = window.GetLogicalDescendants()
             .OfType<GridSplitter>()
