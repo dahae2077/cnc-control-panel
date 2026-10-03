@@ -3,7 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
+using GrblPilot.Avalonia.App.Controls;
 using GrblPilot.Avalonia.App.Extensions;
 using GrblPilot.Avalonia.App.Views;
 using GrblPilot.UI.ViewModels;
@@ -264,6 +266,96 @@ public class MainWindowE2ETests : IDisposable
         TextOf(window).Should().Contain(
             t => t.Contains("Unknown") || t.Contains("Idle"),
             "Status bar must display Grbl state");
+    }
+
+    /// <summary>
+    /// The status bar used to show a fixed "Jog step: 0.010" that no code ever updated, so it
+    /// disagreed with the panel as soon as the step was changed.
+    /// </summary>
+    [AvaloniaFact]
+    public void StatusBar_Shows_TheJogStepFromThePanel()
+    {
+        var window = CreateWindow();
+
+        _vm.Jog.JogStepIndex = 4; // 1.0mm
+        TextOf(window).Should().Contain("1 mm", "the status bar must follow the jog step selector");
+
+        _vm.Jog.JogStepIndex = JogViewModel.ContinuousIndex;
+        _vm.Jog.IsContinuous.Should().BeTrue();
+        TextOf(window).Should().Contain("연속", "continuous mode must be named, not shown as a distance");
+    }
+
+    // -- Jog panel wiring -------------------------------
+
+    /// <summary>
+    /// Every axis button must separate press from release: a plain Button only fires Click on
+    /// release, which is what made "hold to jog" impossible.
+    /// </summary>
+    [AvaloniaFact]
+    public void JogPanel_AxisButtons_DrivePressAndReleaseCommands()
+    {
+        var window = CreateWindow();
+
+        var buttons = FindLogicalDescendant<JogView>(window)!
+            .GetLogicalDescendants()
+            .OfType<JogButton>()
+            .ToList();
+
+        buttons.Should().HaveCount(8, "X, Y, Z and A need a minus and a plus button");
+        buttons.Should().OnlyContain(b => b.PressCommand != null && b.ReleaseCommand != null,
+            "both edges of the press must be wired to the ViewModel");
+        buttons.Should().Contain(b => ReferenceEquals(b.PressCommand, _vm.Jog.JogXPlusCommand));
+        buttons.Should().Contain(b => ReferenceEquals(b.PressCommand, _vm.Jog.JogAMinusCommand));
+        buttons.Should().OnlyContain(b => ReferenceEquals(b.ReleaseCommand, _vm.Jog.JogStopCommand));
+    }
+
+    /// <summary>The keyboard jog is attached to the window, not to the jog panel's focus.</summary>
+    [AvaloniaFact]
+    public void MainWindow_HasKeyboardJogAttached()
+    {
+        var window = CreateWindow();
+
+        JogKeyboard.GetTarget(window).Should().BeSameAs(_vm.Jog);
+    }
+
+    /// <summary>
+    /// The axis buttons have to be real button-sized targets. A Button subclass without
+    /// <c>StyleKeyOverride</c> is themed as an unknown type and collapses to a bare text-sized
+    /// box — 12 px high and unstyled — which is what the jog panel first rendered as.
+    /// </summary>
+    [AvaloniaFact]
+    public void JogPanel_AxisButtons_AreButtonSized()
+    {
+        var window = CreateWindow();
+
+        var buttons = FindLogicalDescendant<JogView>(window)!
+            .GetLogicalDescendants()
+            .OfType<JogButton>()
+            .Distinct()
+            .ToList();
+
+        buttons.Should().HaveCount(8);
+        buttons.Should().OnlyContain(b => b.Bounds.Height >= 24,
+            "a jog button must be a usable click target, not a text-sized box");
+        buttons.Select(b => b.Bounds.Height).Distinct().Should().HaveCount(1,
+            "every jog button must come out the same size");
+    }
+
+    /// <summary>
+    /// The pinned panel keeps its natural height: a short window scrolls it rather than
+    /// squashing the buttons into unusable slivers.
+    /// </summary>
+    [AvaloniaFact]
+    public void JogPanel_KeepsItsHeight_WhenTheWindowIsShort()
+    {
+        var window = CreateWindow();
+        window.Height = window.MinHeight;
+        Dispatcher.UIThread.RunJobs();
+
+        var jog = FindLogicalDescendant<JogView>(window)!;
+
+        jog.Bounds.Height.Should().BeGreaterOrEqualTo(jog.DesiredSize.Height,
+            "the panel must be laid out at its natural height, never squeezed");
     }
 
     // -- Standalone views -------------------------------

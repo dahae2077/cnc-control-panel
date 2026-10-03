@@ -692,7 +692,10 @@ GrblPilot.E2ETests/                      # net9.0, GrblSimulator·앱·UI·Core 
 | `ConnectE2ETests.DisconnectedRun_…` | 연결하지 않으면 `Unknown` 유지(가짜 활성 상태 방지) |
 | `ProgramListE2ETests.LoadingAFile_…` | 파일 로드 → 진행률 총계 + 목록 + **렌더된 그리드에 라인 표시** |
 | `ProgramListE2ETests.UnloadingAFile_…` | 언로드가 목록·총계를 함께 비움 |
-| `JogE2ETests.XPlusClick_MovesTheMachine_…` | 상시 표시된 조그 패널에서 **X+ 클릭** → `$J=` 전송 → DRO가 따라옴 |
+| `JogE2ETests.JogXPlus_MovesTheMachine_…` | 배선된 누름 명령 실행 → **`$J=` 전송** → DRO가 따라옴 |
+| `JogE2ETests.HoldingTheButton_JogsContinuously_…` | 누름 → 상태 `Jog` 유지(연속 이동) → 뗌 명령 → `JOG_CANCEL`로 정지 |
+| `JogE2ETests.HoldingTheButton_InStepMode_…` | 1 mm 스텝에서 누름 3회(홀드/키 반복) → 이동은 **1회**, 뗌에도 취소 없음 |
+| `JogE2ETests.StepSelector_MapsToTheStepDistances` | 콤보 첫 항목 = 연속, 마지막 항목 = 10 mm |
 | `MdiE2ETests.TypingInTheMdiBox_…` | MDI **타이핑** → 전송 클릭 → 시뮬레이터가 라인 수신 + 응답 이력 |
 | `LanguageE2ETests.SwitchingLanguage_…` | 언어 전환이 **화면 문자열**을 다시 렌더 |
 | `ArtifactE2ETests.Bundle_Contains…` | 디버그 번들에 예외·로그·상태·**실제 PNG** 포함 |

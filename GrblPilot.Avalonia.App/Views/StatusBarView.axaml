@@ -22,8 +22,16 @@
                        Foreground="#888" FontSize="14"/>
         </StackPanel>
         <Separator Grid.Column="5" Margin="4,0"/>
-        <TextBlock Grid.Column="6" Text="{Binding Status.JogStepText}"
-                   Margin="4,0" Foreground="#888" FontSize="14"/>
+        <!-- Jog step: the panel's selector drives both texts, so the status bar always shows
+             the step the jog buttons will use (continuous has no distance to show). -->
+        <StackPanel Grid.Column="6" Orientation="Horizontal" Margin="4,0">
+            <TextBlock Text="{DynamicResource Common_Step}" FontWeight="Bold"
+                       Foreground="#999" Margin="0,0,4,0" FontSize="14"/>
+            <TextBlock Text="{Binding Jog.StepText}" Foreground="#888" FontSize="14"
+                       IsVisible="{Binding !Jog.IsContinuous}"/>
+            <TextBlock Text="{DynamicResource Grbl_JogContinuous}" Foreground="#C8A03C" FontSize="14"
+                       IsVisible="{Binding Jog.IsContinuous}"/>
+        </StackPanel>
         <Separator Grid.Column="7" Margin="4,0"/>
         <StackPanel Grid.Column="8" Orientation="Horizontal" Margin="4,0">
             <TextBlock Text="Rx:" FontWeight="Bold" Foreground="#888"

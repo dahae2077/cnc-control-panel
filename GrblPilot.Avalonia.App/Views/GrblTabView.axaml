@@ -60,9 +60,11 @@
             <!-- MDI 입력 + Cycle Start / Feed Hold (실시간 명령 포함) -->
             <views:MDIView DockPanel.Dock="Top" Margin="0,0,0,4"
                            DataContext="{Binding MDI}"/>
-            <!-- 조그 — 가장 자주 쓰는 수동 제어라 퀵 탭 뒤에 숨기지 않고 항상 노출한다. -->
-            <views:JogView DockPanel.Dock="Bottom" Margin="0,4,0,0"
-                           DataContext="{Binding Jog}"/>
+            <!-- 조그 — 가장 자주 쓰는 수동 제어라 퀵 탭 뒤에 숨기지 않고 항상 노출한다.
+                 ScrollViewer 로 감싸 창이 낮아도 버튼이 찌그러지는 대신 스크롤되게 한다. -->
+            <ScrollViewer DockPanel.Dock="Bottom" Margin="0,4,0,0">
+                <views:JogView DataContext="{Binding Jog}"/>
+            </ScrollViewer>
             <Grid>
             <!-- ── 메인 패널 (기본) ── -->
             <ScrollViewer IsVisible="{Binding IsQuickPanelMain}">

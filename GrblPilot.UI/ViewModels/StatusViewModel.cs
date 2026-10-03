@@ -72,9 +72,6 @@ public partial class StatusViewModel : ObservableObject
     private TimeSpan _elapsedTime;
 
     [ObservableProperty]
-    private string _jogStepText = "Jog step: 0.010";
-
-    [ObservableProperty]
     private int _substate;
 
     [ObservableProperty]

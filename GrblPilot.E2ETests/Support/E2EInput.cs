@@ -75,6 +75,20 @@ public static class E2EInput
         return condition();
     }
 
+    /// <summary>
+    /// Pumps frames for <paramref name="duration"/> with no condition to wait for — used to
+    /// observe what a held button does while time passes.
+    /// </summary>
+    public static void PumpFor(TimeSpan duration)
+    {
+        var deadline = DateTime.UtcNow + duration;
+        while (DateTime.UtcNow < deadline)
+        {
+            PumpFrame();
+            Thread.Sleep(25);
+        }
+    }
+
     /// <summary>Centre of a control in window coordinates, for input dispatch.</summary>
     private static Point CentreOf(Window window, Control control)
     {

@@ -182,7 +182,7 @@
     <x:String x:Key="PID_LoadData">Load data</x:String>
     <x:String x:Key="Offset_GoMinus">Go -</x:String>
     <x:String x:Key="Offset_GoPlus">Go +</x:String>
-    <x:String x:Key="Console_Continuation">Cont.</x:String>
+    <x:String x:Key="Grbl_JogContinuous">Cont.</x:String>
     <x:String x:Key="Common_FeedRate">Feed rate:</x:String>
     <x:String x:Key="Common_Step">Step:</x:String>
     <x:String x:Key="Common_Target">Target:</x:String>

@@ -39,23 +39,46 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Utilities;
 
 namespace GrblPilot.UI.ViewModels;
 
 /// <summary>
 /// Jog control — step distance selection, feed rate, per-axis jog commands.
 /// Sends $J= GCode lines via <see cref="IGrblProtocol"/>.
+/// <para>
+/// Jogging is a press/release pair, not a click: holding <c>X+</c> in continuous mode keeps
+/// the machine moving and releasing stops it, while a fixed step moves once per press no
+/// matter how long the button (or key) is held. The stop of a continuous jog is a real-time
+/// jog cancel, so it does not wait behind the planner queue.
+/// </para>
 /// </summary>
 public partial class JogViewModel : ObservableObject
 {
     private readonly IGrblProtocol _grbl;
 
-    /// <summary>Predefined jog step distances in mm.</summary>
+    /// <summary>Predefined jog step distances in mm, in the order the step selector shows them.</summary>
     public static readonly double[] JogSteps = [0.001, 0.01, 0.1, 1.0, 10.0];
 
-    /// <summary>Index into <see cref="JogSteps"/> or -1 for continuous jogging.</summary>
-    public const int ContinuousIndex = -1;
+    /// <summary>
+    /// Step selector index that means "move while held". The selector lists it first, so the
+    /// index is the item order declared by <c>JogView.axaml</c> — see <see cref="JogStepIndex"/>.
+    /// </summary>
+    public const int ContinuousIndex = 0;
 
+    /// <summary>
+    /// Distance of a continuous jog, in mm. Its end is the jog cancel sent on release, not the
+    /// distance, so it only has to outrun any axis' travel.
+    /// </summary>
+    private const double ContinuousJogDistance = 1000.0;
+
+    /// <summary>Axes held down right now (mouse button or key), named like "X+" or "Z-".</summary>
+    private readonly HashSet<string> _heldAxes = [];
+
+    /// <summary>
+    /// The only constructor. <paramref name="grbl"/> is the protocol service — the ViewModel
+    /// never opens a stream itself, so tests can substitute the protocol.
+    /// </summary>
     public JogViewModel(IGrblProtocol grbl)
     {
         _grbl = grbl;
@@ -63,8 +86,15 @@ public partial class JogViewModel : ObservableObject
 
     // ── Jog parameters ──────────────────────────────────
 
+    /// <summary>
+    /// Index into the step selector: <see cref="ContinuousIndex"/> for continuous jogging,
+    /// otherwise the position of the distance in <see cref="JogSteps"/> plus one.
+    /// </summary>
     [ObservableProperty]
-    private int _jogStepIndex;
+    [NotifyPropertyChangedFor(nameof(CurrentStepDistance))]
+    [NotifyPropertyChangedFor(nameof(IsContinuous))]
+    [NotifyPropertyChangedFor(nameof(StepText))]
+    private int _jogStepIndex = 1;
 
     [ObservableProperty]
     private double _jogFeedRate = 1000.0;
@@ -77,25 +107,31 @@ public partial class JogViewModel : ObservableObject
 
     /// <summary>Current step distance in mm, or 0 for continuous.</summary>
     public double CurrentStepDistance =>
-        JogStepIndex >= 0 && JogStepIndex < JogSteps.Length
-            ? JogSteps[JogStepIndex]
+        JogStepIndex >= 1 && JogStepIndex <= JogSteps.Length
+            ? JogSteps[JogStepIndex - 1]
             : 0.0;
 
     /// <summary>True when continuous jog mode is selected.</summary>
     public bool IsContinuous => JogStepIndex == ContinuousIndex;
+
+    /// <summary>
+    /// Selected step for the status bar. Continuous jogging has no distance to show, so the
+    /// wording for it lives in the localized resources instead of here.
+    /// </summary>
+    public string StepText => $"{CurrentStepDistance:0.###} mm";
 
     // ── X axis ──────────────────────────────────────────
 
     [RelayCommand]
     private async Task JogXPlusAsync(CancellationToken ct)
     {
-        await SendJogAsync("X", positive: true, ct);
+        await PressJogAsync("X", positive: true, ct);
     }
 
     [RelayCommand]
     private async Task JogXMinusAsync(CancellationToken ct)
     {
-        await SendJogAsync("X", positive: false, ct);
+        await PressJogAsync("X", positive: false, ct);
     }
 
     // ── Y axis ──────────────────────────────────────────
@@ -103,13 +139,13 @@ public partial class JogViewModel : ObservableObject
     [RelayCommand]
     private async Task JogYPlusAsync(CancellationToken ct)
     {
-        await SendJogAsync("Y", positive: true, ct);
+        await PressJogAsync("Y", positive: true, ct);
     }
 
     [RelayCommand]
     private async Task JogYMinusAsync(CancellationToken ct)
     {
-        await SendJogAsync("Y", positive: false, ct);
+        await PressJogAsync("Y", positive: false, ct);
     }
 
     // ── Z axis ──────────────────────────────────────────
@@ -117,13 +153,13 @@ public partial class JogViewModel : ObservableObject
     [RelayCommand]
     private async Task JogZPlusAsync(CancellationToken ct)
     {
-        await SendJogAsync("Z", positive: true, ct);
+        await PressJogAsync("Z", positive: true, ct);
     }
 
     [RelayCommand]
     private async Task JogZMinusAsync(CancellationToken ct)
     {
-        await SendJogAsync("Z", positive: false, ct);
+        await PressJogAsync("Z", positive: false, ct);
     }
 
     // ── A axis (rotary) ─────────────────────────────────
@@ -131,56 +167,87 @@ public partial class JogViewModel : ObservableObject
     [RelayCommand]
     private async Task JogAPlusAsync(CancellationToken ct)
     {
-        await SendJogAsync("A", positive: true, ct);
+        await PressJogAsync("A", positive: true, ct);
     }
 
     [RelayCommand]
     private async Task JogAMinusAsync(CancellationToken ct)
     {
-        await SendJogAsync("A", positive: false, ct);
+        await PressJogAsync("A", positive: false, ct);
     }
 
-    // ── Cancel ──────────────────────────────────────────
+    // ── Release / Cancel ────────────────────────────────
 
+    /// <summary>
+    /// Releasing a jog button or key. Every held axis is dropped — letting go must always
+    /// stop the machine. Only a continuous jog needs the stop command: a fixed step already
+    /// moved on press, and cancelling it here would cut that step short.
+    /// </summary>
+    [RelayCommand]
+    private async Task JogStopAsync(CancellationToken ct)
+    {
+        // Nothing of ours is down: never cancel a move this panel did not start.
+        if (_heldAxes.Count == 0)
+            return;
+
+        bool stopContinuous = IsJogging && IsContinuous;
+
+        _heldAxes.Clear();
+        IsJogging = false;
+        JogAxis = string.Empty;
+
+        if (stopContinuous)
+            await _grbl.SendRealTimeCommandAsync(GrblConstants.CMD_JOG_CANCEL, ct);
+    }
+
+    /// <summary>Cancel button — stops jogging whatever is held, and also clears a stuck axis.</summary>
     [RelayCommand]
     private async Task JogCancelAsync(CancellationToken ct)
     {
-        await _grbl.SendRealTimeCommandAsync(GrblConstants.CMD_JOG_CANCEL, ct);
+        _heldAxes.Clear();
         IsJogging = false;
         JogAxis = string.Empty;
+
+        await _grbl.SendRealTimeCommandAsync(GrblConstants.CMD_JOG_CANCEL, ct);
     }
 
     // ── Internal ────────────────────────────────────────
 
     /// <summary>
+    /// Press of a jog button or key. A held key repeats at the OS rate, and holding must not
+    /// turn into repeated jogs, so the axis is remembered until it is released.
+    /// </summary>
+    private async Task PressJogAsync(string axis, bool positive, CancellationToken ct)
+    {
+        if (!_heldAxes.Add(positive ? $"{axis}+" : $"{axis}-"))
+            return;
+
+        await SendJogAsync(axis, positive, ct);
+    }
+
+    /// <summary>
     /// Build and send a $J= GCode jog command.
-    /// Format: $J=G91 X10.000 F1000 (step) or $J=G91 X100 F1000 (continuous)
+    /// Format: $J=G91 X10.000 F1000 (step) or $J=G91 X1000 F1000 (continuous)
     /// </summary>
     private async Task SendJogAsync(string axis, bool positive, CancellationToken ct)
     {
-        double distance = CurrentStepDistance;
         string sign = positive ? "" : "-";
-
-        string jogLine;
-        if (IsContinuous)
-        {
-            // Continuous jog: move a large distance, cancel with JogCancel
-            jogLine = $"$J=G91 {axis}{sign}1000 F{JogFeedRate:F0}";
-        }
-        else
-        {
-            jogLine = $"$J=G91 {axis}{sign}{distance:F3} F{JogFeedRate:F0}";
-        }
+        string distance = IsContinuous
+            ? ContinuousJogDistance.ToInvariantString("F0")
+            : CurrentStepDistance.ToInvariantString("F3");
 
         JogAxis = axis;
         IsJogging = true;
 
         try
         {
-            await _grbl.SendLineAsync(jogLine, ct);
+            // Invariant: a GCode line never follows the machine operator's number format.
+            await _grbl.SendLineAsync(
+                $"$J=G91 {axis}{sign}{distance} F{JogFeedRate.ToInvariantString("F0")}", ct);
         }
         finally
         {
+            // A continuous jog is still running: its end is the release, not the send.
             if (!IsContinuous)
             {
                 IsJogging = false;
