@@ -1,8 +1,7 @@
 using GrblPilot.Avalonia.App.Extensions;
-using GrblPilot.Core.Expressions;
-using GrblPilot.Core.GCode.Parsing;
 using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
+using GrblPilot.Core.Job;
 using GrblPilot.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -22,22 +21,12 @@ public class GCodeViewerViewModelTests
         _provider = new ServiceCollection().AddGrblPilotAvaloniaApp().BuildServiceProvider();
     }
 
-    private static List<GCodeToken> Parse(params string[] blocks)
-    {
-        var parser = new GCodeParser(new NGCExpr(Substitute.For<IMachine>()));
-        var tokens = new List<GCodeToken>();
-
-        foreach (string block in blocks)
-            tokens.AddRange(parser.ParseBlock(block).Tokens);
-
-        return tokens;
-    }
-
     private GCodeViewerViewModel CreateViewModel() =>
         _provider.GetRequiredService<GCodeViewerViewModel>();
 
-    private static void Load(GCodeViewerViewModel viewModel, params string[] blocks) =>
-        viewModel.RenderCommand.Execute(Parse(blocks));
+    /// <summary>Load program lines the way the file-does: straight into the viewer.</summary>
+    private static void Load(GCodeViewerViewModel viewModel, params string[] lines) =>
+        viewModel.RenderCommand.Execute(lines);
 
     [Fact]
     public void Render_ExposesTheToolpathSnapshot()
@@ -222,6 +211,29 @@ public class GCodeViewerViewModelTests
     }
 
     [Fact]
+    public async Task LoadFromFile_ThroughTheJobRunner_ProducesTheToolpath()
+    {
+        // The path the app takes: the job runner loads a file, the viewer hears about it and
+        // builds the toolpath off the UI thread. Covers the whole chain, not just the VM.
+        string path = Path.Combine(AppContext.BaseDirectory, "test_gcode.nc");
+        File.Exists(path).Should().BeTrue("the debug fixture is copied next to the test assembly");
+
+        var viewModel = CreateViewModel();
+        IJobRunner jobRunner = _provider.GetRequiredService<IJobRunner>();
+
+        await jobRunner.LoadFileAsync(path);
+
+        WaitFor(() => viewModel.HasToolpath);
+
+        viewModel.RapidCount.Should().BeGreaterThan(10);
+        viewModel.CutCount.Should().BeGreaterThan(50);
+        ((double)viewModel.Bounds.Min[0]).Should().BeApproximately(-5d, 1e-3);
+        ((double)viewModel.Bounds.Max[0]).Should().BeApproximately(55d, 1e-3);
+        ((double)viewModel.Bounds.Min[2]).Should().BeApproximately(-3d, 1e-3);
+        ((double)viewModel.Bounds.Max[2]).Should().BeApproximately(10d, 1e-3);
+    }
+
+    [Fact]
     public void Render_OnTheDebugFixture_ProducesACompleteToolpath()
     {
         // The program the app auto-loads while debugging: facing, a pocket with corner radii,
@@ -230,18 +242,8 @@ public class GCodeViewerViewModelTests
         string path = Path.Combine(AppContext.BaseDirectory, "test_gcode.nc");
         File.Exists(path).Should().BeTrue("the debug fixture is copied next to the test assembly");
 
-        var parser = new GCodeParser(new NGCExpr(Substitute.For<IMachine>()));
-        var tokens = new List<GCodeToken>();
-
-        foreach (string line in File.ReadAllLines(path))
-        {
-            var parsed = parser.ParseBlock(line);
-            parsed.Success.Should().BeTrue($"'{line}' must parse");
-            tokens.AddRange(parsed.Tokens);
-        }
-
         var viewModel = CreateViewModel();
-        viewModel.RenderCommand.Execute(tokens);
+        viewModel.RenderCommand.Execute(File.ReadAllLines(path));
 
         viewModel.HasToolpath.Should().BeTrue();
         viewModel.RapidCount.Should().BeGreaterThan(10);
@@ -250,6 +252,17 @@ public class GCodeViewerViewModelTests
         ((double)viewModel.Bounds.Max[0]).Should().BeApproximately(55d, 1e-3);
         ((double)viewModel.Bounds.Min[2]).Should().BeApproximately(-3d, 1e-3);
         ((double)viewModel.Bounds.Max[2]).Should().BeApproximately(10d, 1e-3);
+    }
+
+    /// <summary>Wait for a background load to finish (the viewer builds off the UI thread).</summary>
+    private static void WaitFor(Func<bool> condition, int timeoutMs = 5000)
+    {
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+
+        while (!condition() && stopwatch.ElapsedMilliseconds < timeoutMs)
+            System.Threading.Thread.Sleep(10);
+
+        condition().Should().BeTrue("the toolpath must be built within {0}ms", timeoutMs);
     }
 
     [Fact]

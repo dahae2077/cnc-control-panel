@@ -27,6 +27,9 @@ public interface IMachineState
     SpindleState SpindleState { get; }
     CoolantState CoolantState { get; }
 
+    /// <summary>Coordinate system the program is working in (G54…G59).</summary>
+    CoordinateSystem ActiveCoordinateSystem { get; }
+
     // Offsets / scaling
     Point6D GetG92Offset();
     Point6D GetToolOffset();

@@ -37,6 +37,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using Microsoft.Extensions.DependencyInjection;
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Diagnostics;
+using GrblPilot.Core.Expressions;
 using GrblPilot.Core.GCode.Parsing;
 using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Grbl;
@@ -55,10 +56,15 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddGrblPilotCore(this IServiceCollection services)
     {
         // GCode
-        services.AddSingleton<IGCodeParser, GCodeParser>();
+        // Transient: a parser holds the modal state of the block it last read, so callers that
+        // parse a whole program (the viewer) take a fresh instance per load.
+        services.AddTransient<IGCodeParser, GCodeParser>();
 
         // Machine
         services.AddSingleton<IMachineState, MachineState>();
+        services.AddSingleton<IMachine, MachineStateView>();
+        services.AddTransient<INGCExpressionEvaluator>(provider =>
+            new NGCExpr(provider.GetRequiredService<IMachine>()));
 
         // Job
         services.AddSingleton<GCodeStreamer>();
@@ -84,6 +90,10 @@ public static class ServiceCollectionExtensions
                 () => provider.GetRequiredService<IGCodeEmulator>(),
                 provider.GetRequiredService<IWorkOffsetSource>()));
         services.AddSingleton<IGCodeViewerConfig, GCodeViewerConfig>();
+        services.AddSingleton<IViewerProgramLoader>(provider =>
+            new ViewerProgramLoader(
+                () => provider.GetRequiredService<IGCodeParser>(),
+                provider.GetRequiredService<IGCodeGeometryBuilder>()));
 
         return services;
     }
