@@ -132,4 +132,93 @@ public class GCodeParserContractTests
         move.End.X.Should().Be(10.0);
         move.End.Y.Should().Be(20.0);
     }
+
+    [Fact]
+    public void G92_ProducesCoordinateOffsetTokenWithItsAxisWords()
+    {
+        var result = CreateParser().ParseBlock("G92 X0 Y0");
+
+        result.Tokens.Should().Contain(t => t is GCAxisCommand9 && t.Command == Commands.G92);
+    }
+
+    [Fact]
+    public void G92_DoesNotTurnAxisWordsIntoAMotion()
+    {
+        // The non-modal group used to be emitted as a fixed G0, so the axis words of the very
+        // same block also became a G0 move to those coordinates.
+        var result = CreateParser().ParseBlock("G92 X0 Y0");
+
+        result.Tokens.Should().NotContain(t =>
+            t.Command == Commands.G0 || t.Command == Commands.G1);
+    }
+
+    [Fact]
+    public void G92_DoesNotResetTheActiveMotionMode()
+    {
+        var parser = CreateParser();
+        parser.ParseBlock("G1 X5");
+        parser.ParseBlock("G92 X0");
+        var result = parser.ParseBlock("Y10");
+
+        result.Tokens.Should().Contain(t => t.Command == Commands.G1,
+            "the block after G92 continues the cut, it does not become a rapid");
+    }
+
+    [Fact]
+    public void G4_ProducesADwellToken()
+    {
+        var result = CreateParser().ParseBlock("G4 P100");
+
+        result.Tokens.Should().Contain(t => t.Command == Commands.G4);
+        result.Tokens.Should().NotContain(t => t.Command == Commands.G0);
+    }
+
+    [Fact]
+    public void G53_KeepsTheMotionWordOfTheSameBlock()
+    {
+        var result = CreateParser().ParseBlock("G53 G0 X0");
+
+        result.Tokens.Should().Contain(t => t.Command == Commands.G53);
+        result.Tokens.Should().Contain(t => t.Command == Commands.G0);
+    }
+
+    [Fact]
+    public void BlockWithTwoGWords_ProducesBothCommands()
+    {
+        // Two G words used to be rejected as a repeated word, so blocks like `G90 G0 X10` —
+        // which post processors emit all the time — parsed into nothing at all.
+        var result = CreateParser().ParseBlock("G90 G0 X10");
+
+        result.Success.Should().BeTrue();
+        result.Tokens.Should().Contain(t => t.Command == Commands.G90);
+        result.Tokens.Should().Contain(t => t.Command == Commands.G0);
+    }
+
+    [Fact]
+    public void BlockWithTwoMWords_ProducesBothCommands()
+    {
+        var result = CreateParser().ParseBlock("M3 M8");
+
+        result.Success.Should().BeTrue();
+        result.Tokens.Should().Contain(t => t.Command == Commands.M3);
+        result.Tokens.Should().Contain(t => t.Command == Commands.M8);
+    }
+
+    [Fact]
+    public void TwoCodesFromTheSameModalGroup_AreStillRejected()
+    {
+        var result = CreateParser().ParseBlock("G0 G1 X10");
+
+        result.Success.Should().BeFalse();
+        result.ErrorMessage.Should().Contain("Modal group conflict");
+    }
+
+    [Fact]
+    public void RepeatedAxisWord_IsStillRejected()
+    {
+        var result = CreateParser().ParseBlock("G1 X10 X20");
+
+        result.Success.Should().BeFalse();
+        result.ErrorMessage.Should().Contain("Repeated word");
+    }
 }

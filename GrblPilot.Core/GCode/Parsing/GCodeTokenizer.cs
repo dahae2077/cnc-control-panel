@@ -383,7 +383,11 @@ public class GCodeTokenizer
             }
 
             // ── Check for repeated words ────────────────────────
-            if (wordFlag != WordFlags.None && wordFlags.HasFlag(wordFlag))
+            // G and M are exempt: a block may carry several of them as long as they belong to
+            // different modal groups, which is what `G90 G0 X10` or `M3 M8` do. Two codes from
+            // the same group are still rejected by the modal-group check below.
+            if (wordFlag != WordFlags.None && wordFlag != WordFlags.G && wordFlag != WordFlags.M
+                && wordFlags.HasFlag(wordFlag))
             {
                 return new TokenizeResult { ErrorMessage = $"Repeated word: {wordFlag}", Values = values, Flags = wordFlags };
             }

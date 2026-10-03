@@ -178,23 +178,27 @@ public class GCodeParser : IGCodeParser
             // ── Spindle control (M3/M4/M5) ──────────────────
             if (mg.HasFlag(ModalGroups.M7))
             {
-                if (v.M == 3) _modalState.SpindleState = SpindleState.CW;
-                else if (v.M == 4) _modalState.SpindleState = SpindleState.CCW;
+                // Read the command of the word in this group: a block may carry several M words
+                // (M3 M8), and the single M value holds only the last of them.
+                Commands spindle = WordOf(result, ModalGroups.M7, Commands.M5);
+
+                if (spindle == Commands.M3) _modalState.SpindleState = SpindleState.CW;
+                else if (spindle == Commands.M4) _modalState.SpindleState = SpindleState.CCW;
                 else _modalState.SpindleState = SpindleState.Off;
-                _tokens.Add(new GCodeToken(
-                    v.M == 3 ? Commands.M3 : (v.M == 4 ? Commands.M4 : Commands.M5),
-                    lineNum, bd));
+
+                _tokens.Add(new GCodeToken(spindle, lineNum, bd));
             }
 
             // ── Coolant (M7/M8/M9) ──────────────────────────
             if (mg.HasFlag(ModalGroups.M8))
             {
-                if (v.M == 7) _modalState.CoolantState = CoolantState.Mist;
-                else if (v.M == 8) _modalState.CoolantState = CoolantState.Flood;
+                Commands coolant = WordOf(result, ModalGroups.M8, Commands.M9);
+
+                if (coolant == Commands.M7) _modalState.CoolantState = CoolantState.Mist;
+                else if (coolant == Commands.M8) _modalState.CoolantState = CoolantState.Flood;
                 else _modalState.CoolantState = CoolantState.Off;
-                _tokens.Add(new GCodeToken(
-                    v.M == 7 ? Commands.M7 : (v.M == 8 ? Commands.M8 : Commands.M9),
-                    lineNum, bd));
+
+                _tokens.Add(new GCodeToken(coolant, lineNum, bd));
             }
 
             // ── Override control (M48-M56) ──────────────────
@@ -209,15 +213,21 @@ public class GCodeParser : IGCodeParser
                 _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.M10, Commands.UserMCommand), lineNum, bd));
             }
 
-            // ── Dwell (G4) ──────────────────────────────────
-            if (mg.HasFlag(ModalGroups.G0) && flags.HasFlag(WordFlags.G))
+            // ── Non-modal G commands (G4, G10, G28, G30, G53, G92, G92.1) ──
+            if (mg.HasFlag(ModalGroups.G0))
             {
-                // G4 detected during tokenization — we know G is present
-                // Need to determine which non-modal G command it is
-                // For now, handle G4 dwell specifically
-                if (flags.HasFlag(WordFlags.P))
+                // This used to emit a fixed G0 token, which both lost the command and told the
+                // modal state that the motion mode had become G0 — a G92 block after G1 turned
+                // every following axis-only block into a rapid.
+                Commands nonModal = WordOf(result, ModalGroups.G0, Commands.Undefined);
+
+                if (nonModal != Commands.Undefined)
                 {
-                    _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G0, Commands.G4), lineNum, bd));
+                    // G92 says which axes it offsets, so it needs the typed token the emulator
+                    // reads the axis words from.
+                    _tokens.Add(nonModal == Commands.G92
+                        ? new GCAxisCommand9(nonModal, lineNum, v.XYZ, result.AxisWords, bd)
+                        : new GCodeToken(nonModal, lineNum, bd));
                 }
             }
 
@@ -292,17 +302,6 @@ public class GCodeParser : IGCodeParser
             {
                 _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G16, Commands.G68), lineNum, bd));
             }
-
-            // ── Non-modal G commands ────────────────────────
-            if (mg.HasFlag(ModalGroups.G0) && !mg.HasFlag(ModalGroups.G1))
-            {
-                // G10, G28, G30, G53, G92, G65 etc.
-                // Simplified: add a generic token
-                if (flags.HasFlag(WordFlags.G))
-                {
-                    _tokens.Add(new GCodeToken(Commands.G0, lineNum, bd));
-                }
-            }
         }
 
         // ── Cancel canned cycle (G80) ───────────────────────
@@ -312,16 +311,20 @@ public class GCodeParser : IGCodeParser
         }
 
         // ── Motion commands ─────────────────────────────────
-        // A motion G word in this block wins (G0/G1/G2/...); otherwise an axis or
-        // IJK word continues the currently active motion mode.
+        // A motion G word in this block wins (G0/G1/G2/...). A block without any G word
+        // continues the active motion mode when it carries axis or IJK words.
+        //
+        // A block whose G word is not a motion command (G92, G53, G10, ...) programs that
+        // command and nothing more: its axis words belong to it, not to a move. Treating them
+        // as motion used to draw a move towards the origin wherever a program changed G92.
         Commands explicitMotion = WordOf(result, ModalGroups.G1, Commands.Undefined);
 
         if (explicitMotion != Commands.Undefined)
         {
             _tokens.Add(CreateMotionToken(explicitMotion, lineNum, result, v, bd));
         }
-        else if (result.AxisWords != AxisFlags.None || result.IJKWords != IJKFlags.None ||
-                 mg.HasFlag(ModalGroups.G1))
+        else if (!flags.HasFlag(WordFlags.G)
+                 && (result.AxisWords != AxisFlags.None || result.IJKWords != IJKFlags.None))
         {
             Commands motionCmd = _modalState.MotionMode switch
             {
@@ -357,14 +360,9 @@ public class GCodeParser : IGCodeParser
         // ── Program flow (M0/M1/M2/M30) ─────────────────────
         if (mg.HasFlag(ModalGroups.M4))
         {
-            Commands flowCmd = v.M switch
-            {
-                0 => Commands.M0,
-                1 => Commands.M1,
-                2 => Commands.M2,
-                30 => Commands.M30,
-                _ => Commands.M0
-            };
+            // As with spindle and coolant, the block's last M word is not necessarily this one:
+            // `M30 M9` used to report no program end because v.M held the M9.
+            Commands flowCmd = WordOf(result, ModalGroups.M4, Commands.M0);
             ProgramEnd = flowCmd is Commands.M2 or Commands.M30;
             _tokens.Add(new GCodeToken(flowCmd, lineNum, bd));
         }
