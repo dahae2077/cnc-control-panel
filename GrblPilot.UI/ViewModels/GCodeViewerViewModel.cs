@@ -37,8 +37,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using System.Numerics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GrblPilot.Core.GCode;
 using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
+using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Job;
+using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.ViewModels;
 
@@ -52,23 +56,43 @@ namespace GrblPilot.UI.ViewModels;
 /// program with hundreds of thousands of moves would otherwise drown the UI thread in events
 /// before the first pixel is drawn.
 /// </remarks>
-public partial class GCodeViewerViewModel : ObservableObject
+public partial class GCodeViewerViewModel : ObservableObject, IDisposable
 {
-    private readonly IGCodeGeometryBuilder _builder;
+    private readonly IViewerProgramLoader _loader;
+    private readonly IJobRunner _jobRunner;
+    private readonly IGrblProtocol _grbl;
+    private readonly IUiDispatcher _dispatcher;
     private readonly IGCodeViewerConfig _config;
 
     private ViewportSize _viewport;
+    private int _loadGeneration;
 
-    public GCodeViewerViewModel(IGCodeGeometryBuilder builder, IGCodeViewerConfig config)
+    public GCodeViewerViewModel(IViewerProgramLoader loader, IJobRunner jobRunner,
+                                IGrblProtocol grbl, IUiDispatcher dispatcher,
+                                IGCodeViewerConfig config)
     {
-        _builder = builder ?? throw new ArgumentNullException(nameof(builder));
+        _loader = loader ?? throw new ArgumentNullException(nameof(loader));
+        _jobRunner = jobRunner ?? throw new ArgumentNullException(nameof(jobRunner));
+        _grbl = grbl ?? throw new ArgumentNullException(nameof(grbl));
+        _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
         _config = config ?? throw new ArgumentNullException(nameof(config));
 
         Camera = new ViewerCamera { MinDistance = config.MinDistance };
+
+        // The viewer follows the loaded program: a new file becomes a new toolpath, and each
+        // completed line moves the progress highlight.
+        _jobRunner.FileChanged += OnFileChanged;
+        _jobRunner.LineCompleted += OnLineCompleted;
+
+        // The tool indicator follows the machine, not the program.
+        _grbl.StatusReportReceived += OnStatusReportReceived;
     }
 
     /// <summary>Camera the view projects with.</summary>
     public ViewerCamera Camera { get; }
+
+    /// <summary>Viewer options (colours, toggles, tool shape) the view and the renderer read.</summary>
+    public IGCodeViewerConfig Config => _config;
 
     /// <summary>
     /// The toolpath snapshot. Replaced as a whole; bound properties below are notified from it.
@@ -90,6 +114,10 @@ public partial class GCodeViewerViewModel : ObservableObject
     [ObservableProperty]
     private bool _canRestoreView;
 
+    /// <summary>Machine position of the tool, as last reported by the controller.</summary>
+    [ObservableProperty]
+    private Point3D _toolPosition;
+
     /// <summary>Bounds of the loaded toolpath, in millimetres. Zeroed when no program is loaded.</summary>
     public GcodeBoundingBox Bounds => Geometry.Bounds;
 
@@ -109,13 +137,31 @@ public partial class GCodeViewerViewModel : ObservableObject
     public int RetractCount => Geometry.CountOf(ToolpathMoveType.Retract);
 
     /// <summary>
-    /// Build the toolpath for <paramref name="tokens"/>. CPU bound: the caller runs this away
-    /// from the UI thread and marshals back for the assignment that follows.
+    /// Draw the tool as a marker with a cone at its tip. Kept as a toggle because the cone is
+    /// only useful for checking clearances up close.
     /// </summary>
-    [RelayCommand]
-    private void Render(IReadOnlyList<GCodeToken>? tokens)
+    public bool ShowToolCone
     {
-        Geometry = _builder.Build(tokens ?? [], _config);
+        get => _config.ToolVisualizer == 1;
+        set
+        {
+            if (_config.ToolVisualizer == (value ? 1 : 0))
+                return;
+
+            _config.ToolVisualizer = value ? 1 : 0;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// Build the toolpath for a whole program. CPU bound: the caller runs this away from the UI
+    /// thread and marshals back for the assignment that follows.
+    /// </summary>
+    /// <param name="lines">Program lines, as read from the file.</param>
+    [RelayCommand]
+    private void Render(IReadOnlyList<string>? lines)
+    {
+        Geometry = _loader.Load(lines ?? [], _config);
         ExecutedSegmentCount = 0;
 
         if (HasToolpath)
@@ -198,4 +244,82 @@ public partial class GCodeViewerViewModel : ObservableObject
     /// </summary>
     public void SetProgress(uint lineNumber) =>
         ExecutedSegmentCount = Geometry.ExecutedSegmentCount(lineNumber);
+
+    /// <summary>
+    /// A new program was loaded: build its toolpath off the UI thread, then show it.
+    /// </summary>
+    private async void OnFileChanged(object? sender, EventArgs e)
+    {
+        IReadOnlyList<string> lines = _jobRunner.Lines;
+
+        if (lines.Count == 0)
+        {
+            _dispatcher.Post(Clear);
+            return;
+        }
+
+        // Two loads in flight must not race: the later file wins, and the earlier one is
+        // dropped when it finishes.
+        int generation = ++_loadGeneration;
+
+        ToolpathGeometry geometry;
+        try
+        {
+            geometry = await Task.Run(() => _loader.Load(lines, _config));
+        }
+        catch (Exception)
+        {
+            // A program that cannot be turned into geometry must not take the app down; the
+            // viewer simply keeps showing what it had.
+            return;
+        }
+
+        if (generation != _loadGeneration)
+            return;
+
+        // This runs on the streaming thread: bound state is only touched on the UI thread.
+        _dispatcher.Post(() =>
+        {
+            Geometry = geometry;
+            ExecutedSegmentCount = 0;
+
+            if (HasToolpath)
+                FitToView();
+        });
+    }
+
+    /// <summary>A line finished: move the highlight up to it.</summary>
+    private void OnLineCompleted(object? sender, int number)
+    {
+        // Reported from the job runner's streaming task, so the update is marshalled.
+        _dispatcher.Post(() =>
+        {
+            try
+            {
+                SetProgress((uint)Math.Max(0, number));
+            }
+            catch (Exception ex)
+            {
+                // A redraw must never take the app down; trace it and carry on.
+                System.Diagnostics.Trace.TraceError($"GCodeViewerViewModel: progress update failed: {ex}");
+            }
+        });
+    }
+
+    /// <summary>
+    /// Track the machine position for the tool indicator. The report carries the machine frame,
+    /// which is the frame the toolpath is drawn in.
+    /// </summary>
+    private void OnStatusReportReceived(object? sender, GrblStateReport report)
+    {
+        Point6D position = report.MachinePosition;
+        ToolPosition = new Point3D(position.X, position.Y, position.Z);
+    }
+
+    public void Dispose()
+    {
+        _jobRunner.FileChanged -= OnFileChanged;
+        _jobRunner.LineCompleted -= OnLineCompleted;
+        _grbl.StatusReportReceived -= OnStatusReportReceived;
+    }
 }

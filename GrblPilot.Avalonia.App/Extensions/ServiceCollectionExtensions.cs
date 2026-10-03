@@ -76,6 +76,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IWindowService, WindowService>();
         services.AddSingleton<IThemeService, ThemeService>();
         services.AddSingleton<IUrlService, UrlService>();
+        services.AddSingleton<IUiDispatcher, AvaloniaUiDispatcher>();
         services.AddSingleton<ILocalizationService, LocalizationService>();
 
         // Views hosted directly by the shell.

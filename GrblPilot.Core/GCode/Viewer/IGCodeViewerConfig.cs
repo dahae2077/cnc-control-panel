@@ -36,13 +36,19 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+using System.ComponentModel;
+
 namespace GrblPilot.Core.GCode.Viewer;
 
 /// <summary>
 /// Viewer configuration contract consumed by ViewModels and renderers.
 /// The implementation may be persisted as JSON or user settings.
 /// </summary>
-public interface IGCodeViewerConfig
+/// <remarks>
+/// Observable: the renderer redraws when a colour or a toggle changes, and the settings panel
+/// binds straight to these properties.
+/// </remarks>
+public interface IGCodeViewerConfig : INotifyPropertyChanged
 {
     // ── View options ──
     bool IsEnabled { get; set; }

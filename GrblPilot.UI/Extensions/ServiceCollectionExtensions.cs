@@ -51,6 +51,7 @@ public static class ServiceCollectionExtensions
     {
         // Framework-agnostic default; each app registers its own host after this call.
         services.TryAddSingleton<IWindowService, NullWindowService>();
+        services.TryAddSingleton<IUiDispatcher, ImmediateUiDispatcher>();
 
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<ConnectionViewModel>();
