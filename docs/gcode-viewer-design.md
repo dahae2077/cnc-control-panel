@@ -218,16 +218,19 @@ JobRunner.Lines ─► IGCodeParser.ParseBlock (블록별, 모달 상태 유지)
 GCode/Viewer/
 ├── IGCodeGeometryBuilder.cs      # 새 인터페이스
 ├── GCodeGeometryBuilder.cs       # RunAction → ToolpathGeometry (분류·누적)
-├── ToolpathAccumulator.cs        # 이동 누적 + MinDistance 필터 (internal)
-├── GCodeCurveTessellator.cs      # 아크·스플라인 전개 (internal)
+├── ToolpathAccumulator.cs        # 이동 누적 + MinDistance 필터 + mm 변환 (internal)
 ├── ToolpathGeometry.cs           # 불변 스냅샷: float[] + Kinds[] + LineNumbers[] + Bounds
 ├── ViewportSize.cs               # 뷰포트 크기 (UI 타입 무의존)
 ├── ViewerCamera.cs               # orbit/pan/zoom · FitToBox · Project · 뷰 모드
 ├── ToolpathProjection.cs         # 화면 좌표 선분 버퍼(프레임 간 재사용)
 ├── ToolpathProjector.cs          # 투영 + 근평면·뷰포트·서브픽셀 컬링
-├── GCodeViewerConfig.cs / IGCodeViewerConfig.cs          # (기존) — 유지
-└── IGCodeEmulator.cs / GCodeEmulator*.cs                 # (기존) — RunAction 확장
+├── GCodeViewerConfig.cs / IGCodeViewerConfig.cs          # (기존) — 해상도 타입·기본값 조정
+└── IGCodeEmulator.cs / GCodeEmulator*.cs                 # 곡선 전개(Curves) + 단위 추적
 ```
+
+**곡선 전개 위치**: 아크·스플라인 세분화는 렌더러가 아니라 `GCodeEmulator.Curves.cs`에 있다.
+워크 오프셋·G68 회전·G51 스케일은 에뮬레이터만 아는 모달 상태이므로, 밖에서 전개한 곡선은 앞뒤의
+선형 이동과 다른 자리에 놓인다 — 초기 구현이 그랬고, 워크 오프셋이 걸린 원호 끝점에서 점프로 드러났다.
 
 - 수학은 `System.Numerics`(`Vector3`/`Matrix4x4`, 순수 .NET·SIMD)로 통일한다. Core가 이미 참조하는 `Vector-master/RP.Math.Vector3`에는 행렬 타입이 없어 투영에 부족하다.
 - `ViewerCamera`를 Core에 두는 이유: 카메라 수학은 UI가 아니라 **검증 대상**이다(투영 결과 골든값 테스트 가능).
@@ -370,46 +373,73 @@ for (int i = 0; i < geometry.SegmentCount; i++)
 | 단계 | 상태 | 커밋 |
 |------|------|------|
 | 1 (Core 기하) | ✅ 완료 | `feat(core): 툴패스 기하 빌더와 뷰어 카메라/투영 계층` |
-| 2 (Core 카메라·투영) | ✅ 완료 | 위와 동일 (Core.Tests 293건, Integration 271건, E2E 15건 통과) |
-| 3~7 | 미착수 | — |
+| 2 (Core 카메라·투영) | ✅ 완료 | 위와 동일 |
+| 3 (UI ViewModel) | ✅ 완료 | 뷰어 VM을 불변 스냅샷 기반으로 재작성 (View 배선은 단계 4) |
+| 발견 결함 조치 | ✅ 완료 | §7.0 — 파서·에뮬레이터·VM 결함 9종 + 실기 픽스처 회귀 테스트 |
+| 4~7 | 미착수 | — |
 
 구현하며 설계와 달라진 점:
 
-- `RunAction`에 **`Plane`·`IsRelative`를 추가**해야 했다. 아크·스플라인을 전개하려면 그 이동 시점의
-  평면과 거리 모드가 필요한데, 둘 다 에뮬레이터만 아는 모달 상태다(`Rotation`과 같은 이유).
+- `RunAction`에 **`UnitFactor`**(프로그램 단위 → mm)를 둔다. 설정 `MinDistance`가 mm 기준이므로
+  인치 프로그램도 같은 자로 비교해야 한다.
+- 아크·스플라인 전개는 Core의 별도 전개기가 아니라 **에뮬레이터 안**(`GCodeEmulator.Curves.cs`)에
+  있다(§4.2 참고). `Execute(tokens, arcResolution)`로 해상도를 받는다.
 - `IGCodeEmulator`는 **transient로 전환**하고 빌더가 빌드마다 새 인스턴스를 받는다(§7.1 #1).
-- 아크·스플라인 전개는 `GCodeGeometryBuilder`가 아니라 `GCodeCurveTessellator`로 분리했다(파일 크기 규칙).
 - 뷰포트 크기는 Avalonia `Size`가 아니라 Core의 `ViewportSize`로 넘긴다(Core는 프레임워크 무의존).
 - 2D 평면 뷰에서도 **기하는 3D로 유지**하고 카메라만 평면 방향으로 고정한다. 레거시는 점 목록을
   좌표 변환해 만들었지만, 그러면 뷰를 바꿀 때마다 기하를 다시 만들어야 한다.
 - 카메라는 레거시처럼 `Position/LookDirection/UpDirection`을 *상태*로 두지 않고
   `target/yaw/pitch/distance`를 상태로 두고 세 벡터를 파생시킨다. 극점(정확한 상면도)에서 퇴화하지
-  않고 롤이 끼지 않는다. 설정 복원은 `SetView(position, look, up)`로 역산한다(레거시가 저장하던
-  `(0,1,1)` 비직교 up 힌트도 같은 화면 방향으로 복원됨을 테스트로 고정).
+  않고 롤이 끼지 않는다. 설정 복원은 `SetView(position, look, up, viewMode)`로 역산한다(레거시가
+  저장하던 `(0,1,1)` 비직교 up 힌트도 같은 화면 방향으로 복원됨을 테스트로 고정).
 
 ---
 
 ## 7. 미해결·검증 필요 항목
+
+### 7.0 이번 조치 내역 (2026-10-04)
+
+§7.1/§7.2에서 "미해결"로 남겼던 결함 중 코드로 고칠 수 있는 것을 모두 조치했다. 커밋 단위는 3개다.
+
+| 결함 | 조치 | 고정한 테스트 |
+|------|------|---------------|
+| 비모달 G 명령을 **고정 `Commands.G0`** 으로 방출 (`G92` → G0, 모달 모션 모드까지 G0로 오염) | 실제 명령 토큰으로 방출. `G92`는 에뮬레이터가 축 워드를 읽도록 `GCAxisCommand9` | `G92_ProducesCoordinateOffsetTokenWithItsAxisWords`, `G92_DoesNotResetTheActiveMotionMode`, `G4_ProducesADwellToken` |
+| 비모달 G 블록의 **축 워드가 팬텀 G0 이동**이 됨 (`G92 X0` → 원점 방향 이동) | G 워드가 모션 명령이 아니면 모션 토큰을 만들지 않는다 | `G92_DoesNotTurnAxisWordsIntoAMotion`, `Arc_FollowsTheActiveWorkOffset`, `ModalBlock_AwayFromTheOrigin_DoesNotReportAMoveToTheOrigin` |
+| 블록에 G(또는 M) 워드가 **둘 이상이면 "Repeated word"로 블록 전체 거부** (`G90 G0 X10`, `M3 M8`) | G/M 워드를 반복 검사에서 제외(같은 그룹 충돌은 별도 검사가 잡는다) | `BlockWithTwoGWords_ProducesBothCommands`, `BlockWithTwoMWords_ProducesBothCommands`, `TwoCodesFromTheSameModalGroup_AreStillRejected`, `RepeatedAxisWord_IsStillRejected` |
+| M 워드가 여러 개면 **마지막 값 하나(`v.M`)** 로 명령을 결정 (`M30 M9` → 프로그램 끝을 못 봄) | 그룹별로 실제 명령을 조회(`WordOf`) | `BlockWithTwoMWords_ProducesBothCommands` |
+| yield 필터의 **연산자 우선순위** (`a && b \|\| c` = `(a && b) \|\| c`) | 이동 명령 화이트리스트 + 별도 조건으로 분리 | `ModalBlocks_AreNotReportedAsMoves`, `ModalBlock_AwayFromTheOrigin_...` |
+| 모달 블록이 `_action.End` **기본값 (0,0,0)** 때문에 원점으로 가는 가짜 이동을 보고 | `End`를 블록 시작 위치로 초기화 | `ModalBlock_AwayFromTheOrigin_...` |
+| 캔드 사이클 분해 이동이 **Start == End** (시작점을 이동 후 위치에서 읽음) | 이동 전 위치를 인자로 전달 | `CannedCycle_Moves_ChainWithoutGaps` |
+| **G20/G21 미처리** → 인치 프로그램이 25.4배 작게 표시 | `IGCodeEmulator.UnitFactor` + `RunAction.UnitFactor`, 기하 계층에서 mm 변환(MinDistance 비교도 mm 기준) | `InchProgram_GeometryIsReportedInMillimetres`, `MinDistance_IsComparedInMillimetres_ForAnInchProgram`, `RunAction_CarriesTheProgramUnitFactor` |
+| `ArcResolution` 기본 10 = **한 바퀴당 10점(10각형)** | 기본값을 현 공차 0.01mm로 변경(스케일 독립). 계약 타입도 `int` → `double` | `DefaultArcResolution_KeepsAFullCircleRound`, `ArcResolution_AboveOne_IsInterpretedAsPointsPerRevolution` |
+| 곡선을 **렌더러가 전개** → 워크 오프셋·회전·스케일이 선형 이동과 불일치(끝점 점프) | 전개를 에뮬레이터 안으로 옮겨 모든 점을 선형 이동과 같은 변환(`SetEndPosition`)으로 통과시킨다 | `Arc_FollowsTheActiveWorkOffset`, `Arc_KeepsEverySubdividedPointOnTheProgrammedRadius` |
+| 뷰어 VM: `BoundingBox` **미대입**, 이동별 `ObservableCollection` 통지, Core와 **중복된 분류 로직** | `ToolpathGeometry` 불변 스냅샷 + `ViewerCamera` 기반으로 재작성. 파생 속성은 스냅샷 교체 시 1회만 통지 | `Render_ExposesRealBounds`, `Render_NotifiesOncePerSnapshotInsteadOfPerMove` |
+| `IGCodeViewerConfig` **카메라 필드 미사용** | `SaveView`/`RestoreView` 커맨드가 9개 필드를 읽고 쓴다(+ `ViewerCamera.SetView(..., viewMode)`) | `SaveAndRestoreView_RoundTripsTheCameraThroughTheSettings` |
+| — | 실기 프로그램(`test_gcode.nc`) 전체를 파싱·렌더하는 회귀 테스트 추가 | `Render_OnTheDebugFixture_ProducesACompleteToolpath` |
+
+**테스트**: Core 310 / Integration 284(+1 skip) / E2E 15 전량 통과.
 
 ### 7.1 기존 결함 (선행 수정 권장)
 
 | # | 항목 | 내용 |
 |---|------|------|
 | 1 | `IGCodeEmulator`가 **싱글턴** (`Core/Extensions/ServiceCollectionExtensions.cs:75`) | ✅ **해소** — `Transient` 로 전환하고 빌더가 빌드마다 새 인스턴스를 받는다. `GCodeEmulator`는 `_machinePos`·모달 상태를 가진 가변 객체라 백그라운드에서 파일 A를 에뮬레이션하는 동안 파일 B가 시작되면 상태가 섞인다 |
-| 2 | `GCodeViewerViewModel.BoundingBox`가 **절대 대입되지 않음** | `Clear()`의 `= null`만 존재. `MinX..MaxZ`도 `double.MaxValue`/`MinValue`로 초기화되어 빈 파일 경로에서 새어 나갈 수 있다. 단계 3에서 VM을 재작성하며 함께 정리한다 |
-| 3 | `GCodeViewerViewModel`의 `ObservableCollection<ToolpathSegment>` 3종 | 이동 1건마다 `CollectionChanged` 통지 → 수십만 건 프로그램에서 UI 스레드 폭주. §4.2대로 **불변 `float[]` 스냅샷**(`ToolpathGeometry`)으로 대체 — 단계 3 |
-| 4 | `IGCodeViewerConfig` 카메라 필드 미사용 | 계약은 있으나 저장/복원 배선 없음. 단계 6 |
-| 5 | `GCodeEmulator.Run`의 **yield 필터 연산자 우선순위** (`GCodeEmulator.cs:282-288`) | `A && B && C && D && Δx≠0 \|\| Δy≠0 \|\| Δz≠0` 로 파싱된다(`&&`가 `\|\|`보다 강함). 의도는 네 조건이 이동 검사 전체에 걸리는 것. **현재는 잠복**한다 — 비모션 토큰은 시작=끝이라 `Δy`/`Δz`가 0이고, 위치를 바꾸는 토큰은 모두 모션 명령이기 때문이다. 그래도 기하 경로가 이 필터에 의존하지 않도록 빌더에서 `Commands.Undefined`를 따로 거른다. 괄호 수정 + 회귀 테스트를 권장 |
-| 6 | 레거시 `Renderer.AddCutMove`의 **동일 방향 병합 분기가 죽은 코드** (`Renderer.xaml.cs:1297-1340`) | `delta0`는 인출/급속에서 0으로만 초기화되고 `!sameDir` 분기의 `delta0 = delta`는 주석 처리되어 있다(1345행). 따라서 `cross(delta, 0)` = 0 → `sameDir`는 항상 false → **병합이 실제로는 일어나지 않는다.** 구현은 코드가 아니라 실효 동작(`MinDistance` 필터만)을 따랐다. 대용량 파일에서 세그먼트 수를 줄이려면 병합을 *제대로* 구현하되, 병합 구간이 여러 원행을 덮으므로 시작/끝 행 번호를 함께 저장해야 한다(진행 하이라이트 입자도가 거칠어지는 대가) |
+| 2 | `GCodeViewerViewModel.BoundingBox`가 **절대 대입되지 않음** | ✅ **해소** — 스냅샷 기반 재작성으로 `Bounds`가 실제 값을 돌려준다(`Render_ExposesRealBounds`) |
+| 3 | `GCodeViewerViewModel`의 `ObservableCollection<ToolpathSegment>` 3종 | ✅ **해소** — 불변 `float[]` 스냅샷으로 교체. `ToolpathSegment` 타입은 삭제하고 `ToolpathMoveType`만 `ToolpathGeometry`로 옮겼다 |
+| 4 | `IGCodeViewerConfig` 카메라 필드 미사용 | ✅ **해소** — VM의 `SaveView`/`RestoreView`가 9개 필드를 왕복한다(디스크 영속화는 단계 6) |
+| 5 | `GCodeEmulator.Run`의 **yield 필터 연산자 우선순위** | ✅ **해소** — 이동 명령 화이트리스트로 바꿔 `a && b \|\| c` 함정을 없앴다 |
+| 6 | 레거시 `Renderer.AddCutMove`의 **동일 방향 병합 분기가 죽은 코드** (`Renderer.xaml.cs:1297-1340`) | 레거시 WPF 파일은 건드리지 않는다. 구현은 실효 동작(`MinDistance` 필터만)을 따랐다. 대용량 파일에서 세그먼트 수를 줄이려면 병합을 *제대로* 구현하되, 병합 구간이 여러 원행을 덮으므로 시작/끝 행 번호를 함께 저장해야 한다(진행 하이라이트 입자도가 거칠어지는 대가) |
+| 7 | 파서의 **비모달 G·다중 G/M 워드** 처리 | ✅ **해소** — 뷰어가 아니라 파서 결함이라 §7.0에 조치 내역을 따로 정리했다 |
 
 ### 7.2 에뮬레이터 정확도 (뷰어 신뢰성 직결)
 
-- **단위(G20/G21)**: `GCodeEmulator.Run`은 `Commands.G20`/`G21`을 처리하지 않는다(모달 상태에 단위가 없다). 인치 프로그램은 **25.4배 작게** 그려진다. 레거시는 앱 계층 `UnitFactor`로 보정했다. → 뷰어 설정에 단위 계수를 두거나 에뮬레이터가 G20/G21을 추적해야 한다. **미해결.**
-- **`ArcResolution`의 의미**: `GCArc.GeneratePoints`에서 `> 1`은 *한 바퀴당 점 개수*, `<= 1`은 *현(chord) 공차(mm)*로 해석된다. 기본값 10이면 완전한 원이 10각형이 된다(레거시 기본값은 5). 도면처럼 보이려면 72~360을 권장한다. 현재 동작은 테스트로 고정했으므로 기본값 변경은 별도 판단. **미해결.**
-- **회전·스케일과 원호의 불일치**: `SetEndPosition`은 G68 회전과 G51 스케일을 적용하지만 `ResolveArcEndpoint`는 적용하지 않는다. 회전/스케일이 활성인 프로그램에서 원호의 끝점과 전개된 호가 어긋난다. 드문 조합이라 **미해결로 남긴다.**
-- **워크 좌표계**: `_offsets`/`_g92Offsets`/`_toolOffsets`는 **파일 안 토큰으로만** 채워진다. G54~G59 오프셋은 영구 저장소에서 오는데 에뮬레이터는 0으로 둔다. `IMachineState`는 현재 아무도 갱신하지 않으므로(`project-status.md` §3.2), 뷰어의 위치가 실제 기계 위치와 다를 수 있다 → 기계 오프셋 오버레이는 후속 단계로 분리한다.
-- G18/G19 평면 아크, G65 매크로, O-word 흐름 제어는 여전히 단순 처리다(§3.4).
-- 레거시 `RefreshView`의 `Mode2DYZ` 카메라는 X/Y 중심값을 X/Y축에 섞어 배치하는 버그가 있었다(603~611행). 구현은 **올바른 YZ 뷰**(+X에서 -X 방향, Z가 화면 위)로 넣었다.
+- ✅ **G20/G21**: `GCodeEmulator`가 단위를 추적하고 `UnitFactor`로 내보낸다. 기하 계층이 mm로 변환한다.
+- ✅ **`ArcResolution` 의미**: `> 1`은 한 바퀴당 점 개수, `<= 1`은 현 공차(프로그램 단위). 기본값을 현 공차 0.01mm로 바꿨다.
+- ✅ **곡선과 워크 오프셋/회전/스케일**: 아크·스플라인 전개를 에뮬레이터로 옮겨 선형 이동과 같은 `SetEndPosition` 변환을 통과한다.
+- ⚠️ **회전·스케일의 기준점**: `SetEndPosition`은 G68 회전과 G51 스케일을 **직전 기계 위치** 기준으로 적용하고, 지정되지 않은 축에는 현재 기계값을 그대로 쓴다(프로그램 좌표계 원점 기준이 아니다). 회전·스케일을 쓰는 프로그램에서는 이동량이 실제 기계와 다를 수 있다. 곡선도 이제 같은 규칙을 쓰므로 **선형/곡선 사이의 불일치는 없지만 정확도는 남은 과제**다. 실기(GrblSimulator·컨트롤러)와의 대조로 확정할 것.
+- ⚠️ **워크 좌표계**: `_offsets`(G54~G59)는 영구 저장소에서 오는데 에뮬레이터는 0으로 둔다. `IMachineState`는 아무도 갱신하지 않으므로(`project-status.md` §3.2), 뷰어의 위치가 실제 기계 위치와 다를 수 있다. G92·G43.1은 파일 안 토큰으로 반영된다.
+- ⚠️ G18/G19 평면 아크, G65 매크로, O-word 흐름 제어는 여전히 단순 처리다(§3.4). `M30 M9`처럼 흐름 제어와 다른 M 워드가 겹치는 블록은 이제 정확히 판정한다(`ProgramEnd`).
+- ✅ 레거시 `RefreshView`의 `Mode2DYZ` 카메라 버그는 구현하지 않았다(올바른 YZ 뷰를 넣었다).
 
 ### 7.3 열어 둘 질문
 
