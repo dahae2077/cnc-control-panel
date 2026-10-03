@@ -2,7 +2,7 @@
 
 > 대상: `GrblPilot.Avalonia.App`의 3D 툴패스 뷰어 (현재 `GrblTabView`의 "추후 이식" 자리표시자)
 > 관련 문서: `docs/architecture-redesign.md`, `docs/project-status.md` §3.4 / §6.1
-> 상태: **설계안 (미구현)** — 이 문서는 라이브러리 조사 결과와 권장 구조를 확정한다.
+> 상태: **설계 확정 · 단계 1~2(Core 기하·카메라·투영) 구현 완료, 3~7 미착수** — §6.1 참고
 
 ---
 
@@ -217,13 +217,16 @@ JobRunner.Lines ─► IGCodeParser.ParseBlock (블록별, 모달 상태 유지)
 ```
 GCode/Viewer/
 ├── IGCodeGeometryBuilder.cs      # 새 인터페이스
-├── GCodeGeometryBuilder.cs       # RunAction → ToolpathGeometry (+ 아크 테셀레이션 분할 파일)
-├── GCodeGeometryBuilder.Arcs.cs
-├── ToolpathGeometry.cs           # 불변 스냅샷: float[] 3종 + LineNumbers + Bounds + 진행 인덱스
-├── GCodeViewerConfig.cs          # (기존) — 유지
-├── IGCodeViewerConfig.cs         # (기존) — 유지
-├── IGCodeEmulator.cs / GCodeEmulator*.cs / ToolpathSegment.cs   # (기존) — 유지
-└── ViewerCamera.cs               # orbit/pan/zoom · FitToBox · Project(Point3D)→Point2D · 뷰 모드
+├── GCodeGeometryBuilder.cs       # RunAction → ToolpathGeometry (분류·누적)
+├── ToolpathAccumulator.cs        # 이동 누적 + MinDistance 필터 (internal)
+├── GCodeCurveTessellator.cs      # 아크·스플라인 전개 (internal)
+├── ToolpathGeometry.cs           # 불변 스냅샷: float[] + Kinds[] + LineNumbers[] + Bounds
+├── ViewportSize.cs               # 뷰포트 크기 (UI 타입 무의존)
+├── ViewerCamera.cs               # orbit/pan/zoom · FitToBox · Project · 뷰 모드
+├── ToolpathProjection.cs         # 화면 좌표 선분 버퍼(프레임 간 재사용)
+├── ToolpathProjector.cs          # 투영 + 근평면·뷰포트·서브픽셀 컬링
+├── GCodeViewerConfig.cs / IGCodeViewerConfig.cs          # (기존) — 유지
+└── IGCodeEmulator.cs / GCodeEmulator*.cs                 # (기존) — RunAction 확장
 ```
 
 - 수학은 `System.Numerics`(`Vector3`/`Matrix4x4`, 순수 .NET·SIMD)로 통일한다. Core가 이미 참조하는 `Vector-master/RP.Math.Vector3`에는 행렬 타입이 없어 투영에 부족하다.
@@ -274,38 +277,47 @@ public interface IToolpathRenderer
 
 이음새가 있으면 나중에 ③(Silk.NET)이나 ①(Windows 전용 경로)을 추가할 때 **Core·UI·VM·테스트는 그대로** 두고 렌더러만 늘릴 수 있다. `IToolpathRenderer`가 Avalonia 타입(`DrawingContext`)을 쓰므로 인터페이스는 App 계층에 둔다(③을 위해 별도 프로젝트 `GrblPilot.Avalonia.Viewer`로 분리하는 것도 가능하나, ④에서는 불필요한 복잡도다).
 
-### 4.4 핵심 수학 (스케치)
+### 4.4 핵심 수학 (구현 기준)
 
 ```csharp
-// Core/GCode/Viewer/ViewerCamera.cs  — 레거시 카메라 상태와 1:1
+// Core/GCode/Viewer/ViewerCamera.cs — 기계 좌표계(Z 위) 궤도 카메라
 public sealed class ViewerCamera
 {
-    public Vector3 Position, LookDirection, UpDirection;   // IGCodeViewerConfig의 9개 필드와 동일
-    public double Distance = 500, MinDistance = 0.05;
-    public bool Orthographic = true;
+    // 상태: target/yaw/pitch/distance. Position·LookDirection·UpDirection·Forward·Right 는 파생값.
+    public Vector3 Target { get; }
+    public double Yaw, Pitch, Distance;
+    public double MinDistance = 0.05;
+    public bool Orthographic = true;                       // 레거시 HelixViewport3D Orthographic="True"
     public int ViewMode;                                   // 0=3D, 1=XY, 2=XZ, 3=YZ
 
-    public void Orbit(double dx, double dy);               // 마우스 좌드래그
-    public void Pan(double dx, double dy, Size viewport);  // 중간/우드래그
-    public void Zoom(double delta);                        // 휠, MinDistance 클램프
-    public void FitToBox(GcodeBoundingBox b, double margin = 1.15);
-    public void SetPlane(int viewMode);                    // XY/XZ/YZ 슬롯
+    public void Orbit(double dxPixels, double dyPixels);
+    public void Pan(double dxPixels, double dyPixels, ViewportSize viewport);
+    public void Zoom(double notches);                      // MinDistance 클램프
+    public void FitToBox(GcodeBoundingBox b, ViewportSize viewport, double margin = 1.15);
+    public void SetViewMode(int viewMode);                 // 평면 방향으로 스냅
+    public void SetView(Vector3 position, Vector3 look, Vector3 up);  // 설정 복원(역산)
 
-    /// 뷰 변환. near/ortho 처리는 구현 세부.
-    public Matrix4x4 GetViewProjection(Size viewport, bool orthographic);
+    public Matrix4x4 GetViewMatrix();
+    public bool Project(Vector3 world, ViewportSize viewport, out Vector2 screen, out double depth);
 }
 ```
 
-투영은 프레임당 뷰포트 행렬을 한 번 만들고 세그먼트 루프에서는 곱셈·클립만 수행한다(할당 없음):
+`SetViewMode(3D)`는 레거시 기본값과 같은 **상면도**다(카메라가 부품 위, 화면 위 = +Y, 화면 오른쪽 = +X).
+레거시가 저장하던 `UpDirection=(0,1,1)`은 직교 기저가 아니지만 투영 후 화면 방향이 같으므로,
+`SetView`는 up 힌트를 재직교화해 동일한 방향을 복원한다(테스트로 고정).
+
+투영은 프레임당 세그먼트 루프에서 뷰 행렬 곱셈·컬링만 수행한다(할당 없음):
 
 ```csharp
-// Rendering/ToolpathProjection.cs (개념)
-for (int i = 0; i < lines.Length; i += 6)
+// Core/GCode/Viewer/ToolpathProjector.cs (개념)
+for (int i = 0; i < geometry.SegmentCount; i++)
 {
-    var (a, b) = Transform(lines, i, viewProj);       // Vector4 변환
-    if (!ClipNearAndBounds(a, b, viewport)) continue; // 근평면·뷰포트 컬링
-    if (SubPixel(a, b)) continue;                     // MinDistance 감쇄
-    scratch[count++] = ToScreen(a); scratch[count++] = ToScreen(b);
+    if (!camera.Project(start, viewport, out var a, out _)) continue;  // 근평면 뒤
+    if (!camera.Project(end,   viewport, out var b, out _)) continue;
+    if (IsOffScreen(a, b, viewport)) continue;   // 두 끝점이 같은 변 밖 → 가지치기
+    if (IsSubPixel(a, b)) continue;              // 0.01px 미만 → 그리지 않음
+    projection.Add((ToolpathMoveType)geometry.Kinds[i], a, b);
+    if (i < executed) projection.AddExecuted(a, b);   // 진행 하이라이트
 }
 ```
 
@@ -353,6 +365,28 @@ for (int i = 0; i < lines.Length; i += 6)
 
 각 단계는 독립 커밋 대상이다(AGENTS.md "하나의 논리적 변경 = 하나의 커밋").
 
+### 6.1 진행 상태
+
+| 단계 | 상태 | 커밋 |
+|------|------|------|
+| 1 (Core 기하) | ✅ 완료 | `feat(core): 툴패스 기하 빌더와 뷰어 카메라/투영 계층` |
+| 2 (Core 카메라·투영) | ✅ 완료 | 위와 동일 (Core.Tests 293건, Integration 271건, E2E 15건 통과) |
+| 3~7 | 미착수 | — |
+
+구현하며 설계와 달라진 점:
+
+- `RunAction`에 **`Plane`·`IsRelative`를 추가**해야 했다. 아크·스플라인을 전개하려면 그 이동 시점의
+  평면과 거리 모드가 필요한데, 둘 다 에뮬레이터만 아는 모달 상태다(`Rotation`과 같은 이유).
+- `IGCodeEmulator`는 **transient로 전환**하고 빌더가 빌드마다 새 인스턴스를 받는다(§7.1 #1).
+- 아크·스플라인 전개는 `GCodeGeometryBuilder`가 아니라 `GCodeCurveTessellator`로 분리했다(파일 크기 규칙).
+- 뷰포트 크기는 Avalonia `Size`가 아니라 Core의 `ViewportSize`로 넘긴다(Core는 프레임워크 무의존).
+- 2D 평면 뷰에서도 **기하는 3D로 유지**하고 카메라만 평면 방향으로 고정한다. 레거시는 점 목록을
+  좌표 변환해 만들었지만, 그러면 뷰를 바꿀 때마다 기하를 다시 만들어야 한다.
+- 카메라는 레거시처럼 `Position/LookDirection/UpDirection`을 *상태*로 두지 않고
+  `target/yaw/pitch/distance`를 상태로 두고 세 벡터를 파생시킨다. 극점(정확한 상면도)에서 퇴화하지
+  않고 롤이 끼지 않는다. 설정 복원은 `SetView(position, look, up)`로 역산한다(레거시가 저장하던
+  `(0,1,1)` 비직교 up 힌트도 같은 화면 방향으로 복원됨을 테스트로 고정).
+
 ---
 
 ## 7. 미해결·검증 필요 항목
@@ -361,16 +395,21 @@ for (int i = 0; i < lines.Length; i += 6)
 
 | # | 항목 | 내용 |
 |---|------|------|
-| 1 | `IGCodeEmulator`가 **싱글턴** (`Core/Extensions/ServiceCollectionExtensions.cs:75`) | `GCodeEmulator`는 `_machinePos`·모달 상태를 가진 **가변 객체**다. 백그라운드에서 파일 A를 에뮬레이션하는 동안 파일 B가 시작되면 상태가 섞인다. `Transient`로 바꾸거나 빌더가 인스턴스를 소유하게 한다 |
-| 2 | `GCodeViewerViewModel.BoundingBox`가 **절대 대입되지 않음** | `Clear()`의 `= null`만 존재. `MinX..MaxZ`도 `double.MaxValue`/`MinValue`로 초기화되어 빈 파일 경로에서 새어 나갈 수 있다 |
-| 3 | `GCodeViewerViewModel`의 `ObservableCollection<ToolpathSegment>` 3종 | 이동 1건마다 `CollectionChanged` 통지 → 수십만 건 프로그램에서 UI 스레드 폭주. §4.2대로 **불변 `float[]` 스냅샷**으로 대체 |
-| 4 | `IGCodeViewerConfig` 카메라 필드 미사용 | 계약은 있으나 저장/복원 배선 없음 |
+| 1 | `IGCodeEmulator`가 **싱글턴** (`Core/Extensions/ServiceCollectionExtensions.cs:75`) | ✅ **해소** — `Transient` 로 전환하고 빌더가 빌드마다 새 인스턴스를 받는다. `GCodeEmulator`는 `_machinePos`·모달 상태를 가진 가변 객체라 백그라운드에서 파일 A를 에뮬레이션하는 동안 파일 B가 시작되면 상태가 섞인다 |
+| 2 | `GCodeViewerViewModel.BoundingBox`가 **절대 대입되지 않음** | `Clear()`의 `= null`만 존재. `MinX..MaxZ`도 `double.MaxValue`/`MinValue`로 초기화되어 빈 파일 경로에서 새어 나갈 수 있다. 단계 3에서 VM을 재작성하며 함께 정리한다 |
+| 3 | `GCodeViewerViewModel`의 `ObservableCollection<ToolpathSegment>` 3종 | 이동 1건마다 `CollectionChanged` 통지 → 수십만 건 프로그램에서 UI 스레드 폭주. §4.2대로 **불변 `float[]` 스냅샷**(`ToolpathGeometry`)으로 대체 — 단계 3 |
+| 4 | `IGCodeViewerConfig` 카메라 필드 미사용 | 계약은 있으나 저장/복원 배선 없음. 단계 6 |
+| 5 | `GCodeEmulator.Run`의 **yield 필터 연산자 우선순위** (`GCodeEmulator.cs:282-288`) | `A && B && C && D && Δx≠0 \|\| Δy≠0 \|\| Δz≠0` 로 파싱된다(`&&`가 `\|\|`보다 강함). 의도는 네 조건이 이동 검사 전체에 걸리는 것. **현재는 잠복**한다 — 비모션 토큰은 시작=끝이라 `Δy`/`Δz`가 0이고, 위치를 바꾸는 토큰은 모두 모션 명령이기 때문이다. 그래도 기하 경로가 이 필터에 의존하지 않도록 빌더에서 `Commands.Undefined`를 따로 거른다. 괄호 수정 + 회귀 테스트를 권장 |
+| 6 | 레거시 `Renderer.AddCutMove`의 **동일 방향 병합 분기가 죽은 코드** (`Renderer.xaml.cs:1297-1340`) | `delta0`는 인출/급속에서 0으로만 초기화되고 `!sameDir` 분기의 `delta0 = delta`는 주석 처리되어 있다(1345행). 따라서 `cross(delta, 0)` = 0 → `sameDir`는 항상 false → **병합이 실제로는 일어나지 않는다.** 구현은 코드가 아니라 실효 동작(`MinDistance` 필터만)을 따랐다. 대용량 파일에서 세그먼트 수를 줄이려면 병합을 *제대로* 구현하되, 병합 구간이 여러 원행을 덮으므로 시작/끝 행 번호를 함께 저장해야 한다(진행 하이라이트 입자도가 거칠어지는 대가) |
 
 ### 7.2 에뮬레이터 정확도 (뷰어 신뢰성 직결)
 
-- **단위(G20 인치)**: `_scaleFactors`가 G20/G21에 맞게 갱신되는지 확인하고, 인치 프로그램 렌더가 mm와 일치하는지 테스트로 고정한다.
-- **워크 좌표계**: `_offsets`/`_g92Offsets`/`_toolOffsets`는 **파일 안 토큰으로만** 채워진다. `IMachineState`는 현재 아무도 갱신하지 않으므로(`project-status.md` §3.2), 뷰어의 위치가 실제 기계 위치와 다를 수 있다 → 기계 오프셋 오버레이는 후속 단계로 분리한다.
+- **단위(G20/G21)**: `GCodeEmulator.Run`은 `Commands.G20`/`G21`을 처리하지 않는다(모달 상태에 단위가 없다). 인치 프로그램은 **25.4배 작게** 그려진다. 레거시는 앱 계층 `UnitFactor`로 보정했다. → 뷰어 설정에 단위 계수를 두거나 에뮬레이터가 G20/G21을 추적해야 한다. **미해결.**
+- **`ArcResolution`의 의미**: `GCArc.GeneratePoints`에서 `> 1`은 *한 바퀴당 점 개수*, `<= 1`은 *현(chord) 공차(mm)*로 해석된다. 기본값 10이면 완전한 원이 10각형이 된다(레거시 기본값은 5). 도면처럼 보이려면 72~360을 권장한다. 현재 동작은 테스트로 고정했으므로 기본값 변경은 별도 판단. **미해결.**
+- **회전·스케일과 원호의 불일치**: `SetEndPosition`은 G68 회전과 G51 스케일을 적용하지만 `ResolveArcEndpoint`는 적용하지 않는다. 회전/스케일이 활성인 프로그램에서 원호의 끝점과 전개된 호가 어긋난다. 드문 조합이라 **미해결로 남긴다.**
+- **워크 좌표계**: `_offsets`/`_g92Offsets`/`_toolOffsets`는 **파일 안 토큰으로만** 채워진다. G54~G59 오프셋은 영구 저장소에서 오는데 에뮬레이터는 0으로 둔다. `IMachineState`는 현재 아무도 갱신하지 않으므로(`project-status.md` §3.2), 뷰어의 위치가 실제 기계 위치와 다를 수 있다 → 기계 오프셋 오버레이는 후속 단계로 분리한다.
 - G18/G19 평면 아크, G65 매크로, O-word 흐름 제어는 여전히 단순 처리다(§3.4).
+- 레거시 `RefreshView`의 `Mode2DYZ` 카메라는 X/Y 중심값을 X/Y축에 섞어 배치하는 버그가 있었다(603~611행). 구현은 **올바른 YZ 뷰**(+X에서 -X 방향, Z가 화면 위)로 넣었다.
 
 ### 7.3 열어 둘 질문
 
@@ -399,4 +438,4 @@ for (int i = 0; i < lines.Length; i += 6)
 
 ---
 
-*작성: 2026-10-04 · 상태: 설계안(미구현). 채택안이 정해지면 §6 단계별 작업을 이슈/커밋 단위로 확정할 것.*
+*작성: 2026-10-04 · 갱신: 2026-10-04(단계 1~2 구현 및 구현 중 발견한 결함 §7.1/§7.2 반영). 채택안은 4번(Avalonia/Skia 2D 투영)으로 확정됐고, 다음은 §6 단계 3(UI ViewModel 재작성)이다.*
