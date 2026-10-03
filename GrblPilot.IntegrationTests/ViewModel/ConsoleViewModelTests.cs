@@ -1,3 +1,8 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
+using GrblPilot.Avalonia.App.Views;
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
 using GrblPilot.IntegrationTests.Mocks;
@@ -57,7 +62,7 @@ public class ConsoleViewModelTests : IDisposable
         Report("<Run|WPos:2.000,0.000,0.000|Bf:15,128|FS:500,0>");
 
         _console.OutputLog.Should().HaveCount(2, "Idle → Run is news, Run → Run is not");
-        _console.OutputLog[1].Should().StartWith("<Run");
+        _console.OutputLog[1].Text.Should().StartWith("<Run");
     }
 
     [Fact]
@@ -91,7 +96,7 @@ public class ConsoleViewModelTests : IDisposable
         Report("ALARM:1");
         Report("error:9");
 
-        _console.OutputLog.Should().Equal("ALARM:1", "error:9");
+        _console.OutputLog.Select(line => line.Text).Should().Equal("ALARM:1", "error:9");
     }
 
     [Fact]
@@ -122,7 +127,7 @@ public class ConsoleViewModelTests : IDisposable
     {
         await _services.GetRequiredService<IGrblProtocol>().FeedHoldAsync();
 
-        _console.OutputLog.Should().ContainSingle().Which.Should().StartWith("[RT:0x82]");
+        _console.OutputLog.Should().ContainSingle().Which.Text.Should().StartWith("[RT:0x82]");
     }
 
     /// <summary>Clearing the log also forgets the last state, so the next report is news again.</summary>
@@ -134,6 +139,68 @@ public class ConsoleViewModelTests : IDisposable
         Report(IdleReport);
 
         _console.OutputLog.Should().ContainSingle();
+    }
+
+    // -- Line numbers -----------------------------------
+
+    [Fact]
+    public void Lines_AreNumberedFromOne()
+    {
+        Report("ok");
+        Report("ok");
+        Report("ALARM:1");
+
+        _console.OutputLog.Select(line => line.Number).Should().Equal(1, 2, 3);
+    }
+
+    /// <summary>
+    /// The log keeps only its most recent lines. Renumbering everything as old lines fall off
+    /// would move the numbers under the reader's eyes, so the count runs on instead.
+    /// </summary>
+    [Fact]
+    public void LineNumbers_KeepCounting_WhenOldLinesFallOffTheLog()
+    {
+        for (int i = 0; i < 250; i++)
+            Report($"ALARM:{i}");
+
+        _console.OutputLog.Should().HaveCount(200, "the log keeps its most recent lines");
+        _console.OutputLog[0].Number.Should().Be(51, "line 51 is the oldest one still held");
+        _console.OutputLog[^1].Number.Should().Be(250);
+    }
+
+    [Fact]
+    public void Clear_StartsANewCount()
+    {
+        Report("ok");
+        _console.ClearCommand.Execute(null);
+        Report("ok");
+
+        _console.OutputLog.Should().ContainSingle().Which.Number.Should().Be(1);
+    }
+
+    /// <summary>
+    /// The numbers have to reach the screen, not just the collection: the item template is what
+    /// puts them to the left of every line.
+    /// </summary>
+    [AvaloniaFact]
+    public void ConsoleView_RendersTheLineNumbers()
+    {
+        Report("ok");
+        Report("ALARM:1");
+
+        var view = new ConsoleView { DataContext = _console };
+        var host = new Window { Content = view, Width = 600, Height = 300 };
+        host.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var texts = host.GetLogicalDescendants()
+            .OfType<TextBlock>()
+            .Select(text => text.Text)
+            .ToList();
+
+        texts.Should().Contain("1");
+        texts.Should().Contain("2");
+        texts.Should().Contain("ALARM:1");
     }
 
     public void Dispose() => _services.Dispose();

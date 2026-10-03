@@ -76,6 +76,9 @@ public partial class ConsoleViewModel : ObservableObject
     /// </summary>
     private GrblStates? _lastState;
 
+    /// <summary>Number the next appended line gets; it runs on across the capped log.</summary>
+    private int _nextLineNumber = 1;
+
     public ConsoleViewModel(IGrblProtocol grbl)
     {
         _grbl = grbl;
@@ -106,16 +109,17 @@ public partial class ConsoleViewModel : ObservableObject
     /// The console output log — commands, chatter and machine state changes.
     /// Capped at <see cref="MaxLines"/> entries (oldest removed).
     /// </summary>
-    public ObservableCollection<string> OutputLog { get; } = new();
+    public ObservableCollection<ConsoleLine> OutputLog { get; } = new();
 
     // ── Commands ───────────────────────────────────────
 
-    /// <summary>Clear the output log.</summary>
+    /// <summary>Clear the output log; the next line starts a new count.</summary>
     [RelayCommand]
     private void Clear()
     {
         OutputLog.Clear();
         _lastState = null;
+        _nextLineNumber = 1;
     }
 
     // ── Event handlers ─────────────────────────────────
@@ -202,6 +206,6 @@ public partial class ConsoleViewModel : ObservableObject
         while (OutputLog.Count >= MaxLines)
             OutputLog.RemoveAt(0);
 
-        OutputLog.Add(line);
+        OutputLog.Add(new ConsoleLine(_nextLineNumber++, line));
     }
 }
