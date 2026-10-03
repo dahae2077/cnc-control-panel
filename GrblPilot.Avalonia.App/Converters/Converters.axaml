@@ -8,4 +8,5 @@
     -->
     <converters:InvertBoolConverter x:Key="InvertBoolConverter"/>
     <converters:BoolToLedConverter x:Key="BoolToLedConverter"/>
+    <converters:GrblStateToLedConverter x:Key="GrblStateToLedConverter"/>
 </ResourceDictionary>

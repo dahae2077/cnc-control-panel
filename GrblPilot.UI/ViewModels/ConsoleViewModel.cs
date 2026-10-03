@@ -48,9 +48,14 @@ using GrblPilot.Core.Grbl;
 namespace GrblPilot.UI.ViewModels;
 
 /// <summary>
-/// Authoritative console log: records every command sent to and every
-/// response received from the Grbl controller. Supports verbosity
-/// filtering and Clear.
+/// Console log: records the commands sent to and the answers received from the Grbl controller.
+/// <para>
+/// The status poll runs several times a second, so logging every report would bury everything
+/// else under a column of identical <c>&lt;Idle|...&gt;</c> lines. A report is therefore logged
+/// when the machine state changes — the state itself is shown by the status lamp — and the poll
+/// requests themselves are left out entirely. <see cref="ShowAllRealTime"/> brings the raw
+/// polling trace back, <see cref="FilterRealTime"/> hides the reports altogether.
+/// </para>
 /// </summary>
 public partial class ConsoleViewModel : ObservableObject
 {
@@ -58,9 +63,16 @@ public partial class ConsoleViewModel : ObservableObject
     private readonly SynchronizationContext? _syncContext;
     private const int MaxLines = 200;
 
+    /// <summary>The poll requests, which are the app's own heartbeat rather than operator input.</summary>
+    private static readonly string[] StatusRequestMarkers =
+    [
+        $"[RT:0x{GrblConstants.CMD_STATUS_REPORT:X2}]",
+        $"[RT:0x{GrblConstants.CMD_STATUS_REPORT_ALL:X2}]",
+    ];
+
     /// <summary>
-    /// Tracks the last status report state to suppress unchanged RT reports
-    /// when <see cref="IsVerbose"/> is false and <see cref="ShowAllRealTime"/> is false.
+    /// Last state seen in a status report, so a repeated report (the polling echo) can be told
+    /// from a report that actually says something new.
     /// </summary>
     private GrblStates? _lastState;
 
@@ -76,7 +88,7 @@ public partial class ConsoleViewModel : ObservableObject
 
     // ── Observable properties ─────────────────────────
 
-    /// <summary>When true, all responses are logged (subject to filters).</summary>
+    /// <summary>When true, chatter other than status reports is logged (ok, welcome, [MSG:...]).</summary>
     [ObservableProperty]
     private bool _isVerbose = true;
 
@@ -84,15 +96,14 @@ public partial class ConsoleViewModel : ObservableObject
     [ObservableProperty]
     private bool _filterRealTime;
 
-    /// <summary>Show real-time statuses even when state hasn't changed
-    /// (only relevant when Verbose is off).</summary>
+    /// <summary>Show every status report and poll request, including the unchanged ones.</summary>
     [ObservableProperty]
     private bool _showAllRealTime;
 
     // ── The main output log ────────────────────────────
 
     /// <summary>
-    /// The console output log — complete protocol trace.
+    /// The console output log — commands, chatter and machine state changes.
     /// Capped at <see cref="MaxLines"/> entries (oldest removed).
     /// </summary>
     public ObservableCollection<string> OutputLog { get; } = new();
@@ -115,8 +126,11 @@ public partial class ConsoleViewModel : ObservableObject
     /// </summary>
     private void OnCommandSent(object? sender, string data)
     {
-        // data is either a line command ("> G0 X10") or a real-time marker ("[RT:0x87]")
-        // Always show sent commands when verbose
+        // The status poll is a heartbeat, not an operator action: four requests a second would
+        // be most of the log. ShowAllRealTime asks for the raw trace anyway.
+        if (!ShowAllRealTime && StatusRequestMarkers.Contains(data))
+            return;
+
         if (IsVerbose)
             AppendLine(data);
     }
@@ -125,7 +139,7 @@ public partial class ConsoleViewModel : ObservableObject
     {
         string trimmed = data.Trim();
 
-        // Always show alarms and errors
+        // Always show alarms and errors — they are why a console is open.
         if (trimmed.StartsWith("ALARM:", StringComparison.OrdinalIgnoreCase) ||
             trimmed.StartsWith("error:", StringComparison.OrdinalIgnoreCase))
         {
@@ -136,19 +150,7 @@ public partial class ConsoleViewModel : ObservableObject
         // Status report: <...>
         if (trimmed.StartsWith('<') && trimmed.EndsWith('>'))
         {
-            if (IsVerbose && !FilterRealTime)
-            {
-                AppendLine(trimmed);
-            }
-            else if (!IsVerbose)
-            {
-                // Parse to check state change
-                var report = GrblStateParser.ParseStatus(trimmed);
-                bool stateChanged = _lastState != report.State;
-                _lastState = report.State;
-                if (ShowAllRealTime || stateChanged)
-                    AppendLine(trimmed);
-            }
+            LogStatusReport(trimmed);
             return;
         }
 
@@ -158,6 +160,23 @@ public partial class ConsoleViewModel : ObservableObject
     }
 
     // ── Helpers ────────────────────────────────────────
+
+    /// <summary>
+    /// Logs a status report only when it says something new. The machine state it carries is
+    /// what the operator watches, and that is read from the status lamp rather than from a log.
+    /// </summary>
+    private void LogStatusReport(string report)
+    {
+        var parsed = GrblStateParser.ParseStatus(report);
+        bool stateChanged = _lastState != parsed.State;
+        _lastState = parsed.State;
+
+        if (FilterRealTime)
+            return;
+
+        if (ShowAllRealTime || stateChanged)
+            AppendLine(report);
+    }
 
     /// <summary>
     /// Append a line to the output log, maintaining the cap.

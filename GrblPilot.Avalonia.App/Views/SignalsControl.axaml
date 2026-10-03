@@ -105,11 +105,14 @@
         <Border Padding="6" BorderBrush="LightGray" BorderThickness="1" CornerRadius="3">
             <StackPanel Spacing="4">
                 <TextBlock Text="{DynamicResource Signals_State}" FontWeight="Bold" FontSize="12" Foreground="#CCCCCC"/>
+                <!-- 상태 램프: 기계 상태는 콘솔에 줄줄이 찍히는 대신 이 램프로 읽는다. -->
                 <Grid ColumnDefinitions="Auto,*,Auto">
-                    <TextBlock Grid.Column="0" Text="{DynamicResource Common_State}" Width="36" VerticalAlignment="Center"
-                               FontWeight="SemiBold" FontSize="12"/>
+                    <Border x:Name="StateLamp" Grid.Column="0" Width="16" Height="16"
+                            CornerRadius="3" Margin="0,0,6,0" VerticalAlignment="Center"
+                            Background="{Binding GrblState,
+                                Converter={StaticResource GrblStateToLedConverter}}"/>
                     <Border Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
-                            CornerRadius="2" Padding="4,3" Margin="6,0">
+                            CornerRadius="2" Padding="4,3" Margin="0,0,6,0">
                         <TextBlock Text="{Binding GrblState}" FontSize="13"
                                    TextAlignment="Center" FontWeight="SemiBold"/>
                     </Border>
