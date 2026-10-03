@@ -1,0 +1,177 @@
+using GrblPilot.Core.GCode;
+using GrblPilot.Core.GCode.Tokens;
+using GrblPilot.Core.GCode.Viewer;
+
+namespace GrblPilot.Core.Tests.GCode.Viewer;
+
+/// <summary>
+/// Pins the two coordinate systems the emulator keeps apart. A program position is what the
+/// blocks name; a machine position is where the tool ends up after the work offset, G92, tool
+/// length, G51 scaling and G68 rotation. Getting this wrong is what used to make an
+/// unspecified axis drift, a work offset step the path, and a curve disagree with the straight
+/// moves around it.
+/// </summary>
+public class GCodeEmulatorCoordinatesTests
+{
+    private static GCodeEmulator Emulator(params string[] blocks)
+    {
+        var emulator = new GCodeEmulator();
+        emulator.SetStartPosition(new Point3D(0, 0, 0));
+        return emulator;
+    }
+
+    private static List<RunAction> Run(GCodeEmulator emulator, params string[] blocks) =>
+        emulator.Execute(ViewerTestSupport.Parse(blocks)).ToList();
+
+    [Fact]
+    public void UnprogrammedAxes_KeepTheirProgramValue_WhenAnOffsetIsActive()
+    {
+        // Every move used to add the offset to the axes the block did not mention, so a program
+        // with a G92 offset drifted on Y at every single block.
+        var emulator = Emulator();
+        emulator.SetWorkOffset(1, new Point3D(10d, 20d, 0d));
+
+        List<RunAction> moves = Run(emulator, "G0 X0 Y0", "G1 X5", "G1 X10", "G1 X15");
+
+        moves.Should().HaveCount(4);
+        moves.Should().OnlyContain(m => m.End.Y == 20d);
+        moves[^1].End.X.Should().Be(25d, "program X15 plus the 10mm work offset");
+    }
+
+    [Fact]
+    public void WorkCoordinateSystem_IsAppliedWhereTheProgramSelectsIt()
+    {
+        var emulator = Emulator();
+        emulator.SetWorkOffset(1, new Point3D(100d, 0d, 0d));   // G54
+        emulator.SetWorkOffset(2, new Point3D(200d, 0d, 0d));   // G55
+
+        List<RunAction> moves = Run(emulator, "G0 X10", "G55", "G0 X10", "G54", "G0 X10");
+
+        moves.Should().HaveCount(3);
+        moves[0].End.X.Should().Be(110d, "G54 is the default coordinate system");
+        moves[1].End.X.Should().Be(210d, "after G55 the same program point is 200mm out");
+        moves[2].End.X.Should().Be(110d, "and back under G54");
+    }
+
+    [Fact]
+    public void SelectingACoordinateSystem_DoesNotMoveTheTool()
+    {
+        var emulator = Emulator();
+        emulator.SetWorkOffset(1, new Point3D(100d, 0d, 0d));
+        emulator.SetWorkOffset(2, new Point3D(200d, 0d, 0d));
+
+        List<RunAction> moves = Run(emulator, "G0 X10", "G55");
+
+        moves.Should().HaveCount(1, "G55 only re-expresses the position, it is not a move");
+    }
+
+    [Fact]
+    public void G92_ReReadsThePositionWithoutMovingTheTool()
+    {
+        var emulator = Emulator();
+
+        List<RunAction> moves = Run(emulator, "G0 X10 Y5", "G92 X0 Y0", "G1 X5", "G1 Y5");
+
+        moves.Should().HaveCount(3);
+        moves[^2].End.X.Should().Be(15d, "after G92 the program reads 0 at machine X10");
+        moves[^1].End.Y.Should().Be(10d, "and machine Y5 is program Y0");
+    }
+
+    [Fact]
+    public void Rotation_RotatesTheProgramFrameAboutItsOrigin()
+    {
+        var emulator = Emulator();
+
+        List<RunAction> moves = Run(emulator, "G68 R90", "G0 X10 Y0");
+
+        moves.Single().End.X.Should().BeApproximately(0d, 1e-9);
+        moves.Single().End.Y.Should().BeApproximately(10d, 1e-9);
+    }
+
+    [Fact]
+    public void Rotation_AppliesToArcsToo()
+    {
+        // A rotation used to be applied to straight moves only, so an arc cut in a rotated
+        // frame was drawn somewhere else entirely.
+        var emulator = Emulator();
+
+        List<RunAction> moves = Run(emulator, "G68 R90", "G2 X10 Y0 I5 J0");
+
+        moves.Should().NotBeEmpty();
+        moves[^1].End.X.Should().BeApproximately(0d, 1e-6);
+        moves[^1].End.Y.Should().BeApproximately(10d, 1e-6);
+
+        // Every subdivided point sits on the rotated circle around machine (0, 5).
+        foreach (RunAction move in moves)
+        {
+            double radius = Math.Sqrt(Math.Pow(move.End.X, 2) + Math.Pow(move.End.Y - 5d, 2));
+            radius.Should().BeApproximately(5d, 1e-3);
+        }
+    }
+
+    [Fact]
+    public void Scaling_ScalesTheProgramFrameAboutItsOrigin()
+    {
+        var emulator = Emulator();
+
+        List<RunAction> moves = Run(emulator, "G51 X2 Y3", "G0 X10 Y10");
+
+        moves.Single().End.X.Should().BeApproximately(20d, 1e-9);
+        moves.Single().End.Y.Should().BeApproximately(30d, 1e-9);
+    }
+
+    [Fact]
+    public void ScalingCancel_RestoresTheUnscaledFrame()
+    {
+        var emulator = Emulator();
+
+        List<RunAction> moves = Run(emulator, "G51 X2", "G50", "G0 X10");
+
+        moves.Single().End.X.Should().BeApproximately(10d, 1e-9);
+    }
+
+    [Fact]
+    public void ScalingAndOffset_CombineInTheExpectedOrder()
+    {
+        var emulator = Emulator();
+        emulator.SetWorkOffset(1, new Point3D(5d, 0d, 0d));
+
+        List<RunAction> moves = Run(emulator, "G51 X2", "G0 X10");
+
+        moves.Single().End.X.Should().BeApproximately(25d, 1e-9, "the frame scales, then the offset translates");
+    }
+
+    [Fact]
+    public void StartPosition_SurvivesTheRunReset()
+    {
+        var emulator = new GCodeEmulator();
+        emulator.SetStartPosition(new Point3D(100d, 50d, 10d));
+
+        List<RunAction> moves = Run(emulator, "G0 X110");
+
+        moves.Single().Start.Should().Be(new Point3D(100d, 50d, 10d));
+        moves.Single().End.Should().Be(new Point3D(110d, 50d, 10d));
+    }
+
+    [Fact]
+    public void SetWorkOffset_ForAnUnusedSystem_LeavesTheActiveOneAlone()
+    {
+        var emulator = Emulator();
+        emulator.SetWorkOffset(1, new Point3D(10d, 0d, 0d));
+
+        emulator.SetWorkOffset(3, new Point3D(999d, 0d, 0d));
+
+        Run(emulator, "G0 X1").Single().End.X.Should().Be(11d);
+    }
+
+    [Fact]
+    public void SetWorkOffset_ForTheActiveSystem_MovesTheFrame()
+    {
+        var emulator = Emulator();
+        emulator.SetWorkOffset(1, new Point3D(10d, 0d, 0d));
+
+        emulator.SetWorkOffset(1, new Point3D(30d, 0d, 0d));
+
+        Run(emulator, "G0 X1").Single().End.X.Should().Be(31d);
+    }
+}

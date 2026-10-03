@@ -101,7 +101,16 @@ public interface IGCodeEmulator
     /// Set the initial tool position before emulation begins.
     /// Typically (X=0, Y=0, Z=0) unless the machine has been homed.
     /// </summary>
+    /// <remarks>The position survives the state reset that <see cref="Execute"/> performs.</remarks>
     void SetStartPosition(Point3D position);
+
+    /// <summary>
+    /// Store a work coordinate system offset read from the machine, so a program that selects it
+    /// (G54 = 1 … G59 = 6) is placed where it will actually be cut.
+    /// </summary>
+    /// <param name="coordinateSystem">1 for G54 through 6 for G59.</param>
+    /// <param name="offset">Machine coordinates of that system's origin.</param>
+    void SetWorkOffset(int coordinateSystem, Point3D offset);
 
     /// <summary>Current active work plane (G17/G18/G19).</summary>
     Plane Plane { get; }

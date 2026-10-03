@@ -73,70 +73,12 @@ public partial class GCodeEmulator
         _action.End = new Point3D(_machinePos[0], _machinePos[1], _machinePos[2]);
     }
 
-    /// <summary>
-    /// Compute the new absolute machine position from axis values and flags,
-    /// respecting G90/G91, offsets, G92, tool offsets, scaling, and rotation.
-    /// </summary>
-    private void SetEndPosition(double[] values, AxisFlags axisFlags)
-    {
-        double[] target = new double[9];
-        for (int i = 0; i < 9; i++)
-        {
-            AxisFlags flag = GCodeTokenHelper.AxisFlag[i];
-
-            if (axisFlags.HasFlag(flag))
-            {
-                if (_isRelative)
-                    target[i] = _machinePos[i] + values[i];
-                else
-                    target[i] = values[i];
-            }
-            else
-            {
-                target[i] = _machinePos[i];
-            }
-        }
-
-        // Apply rotation to XY plane if needed
-        if (_rotation != 0 && (axisFlags.HasFlag(AxisFlags.X) || axisFlags.HasFlag(AxisFlags.Y)))
-        {
-            double cos = Math.Cos(_rotation * Math.PI / 180.0);
-            double sin = Math.Sin(_rotation * Math.PI / 180.0);
-            double dx = target[0] - _machinePos[0];
-            double dy = target[1] - _machinePos[1];
-            target[0] = _machinePos[0] + dx * cos - dy * sin;
-            target[1] = _machinePos[1] + dx * sin + dy * cos;
-        }
-
-        // Apply scaling
-        for (int i = 0; i < 9; i++)
-        {
-            if (_scaleFactors[i] != 1)
-                target[i] = _machinePos[i] + (target[i] - _machinePos[i]) * _scaleFactors[i];
-        }
-
-        // Apply coordinate system offset, G92, tool offset
-        for (int i = 0; i < 9; i++)
-        {
-            _machinePos[i] = target[i] + _offsets[i] + _g92Offsets[i] + _toolOffsets[i];
-        }
-    }
-
     /// <summary>Current position as a point, for building the moves of a decomposed token.</summary>
     private Point3D MachinePosition() => new(_machinePos[0], _machinePos[1], _machinePos[2]);
 
     /// <summary>
-    /// The current position expressed in the active coordinate system, i.e. with the work
-    /// offset, G92 and tool offset removed. Arc and spline tokens describe their geometry in
-    /// these coordinates.
+    /// A copy of the current position in the active coordinate system. Arc and spline tokens
+    /// describe their geometry in these coordinates, so curve subdivision starts here.
     /// </summary>
-    private double[] ProgramPosition()
-    {
-        double[] program = new double[9];
-
-        for (int i = 0; i < 9; i++)
-            program[i] = _machinePos[i] - _offsets[i] - _g92Offsets[i] - _toolOffsets[i];
-
-        return program;
-    }
+    private double[] ProgramPosition() => (double[])_programPos.Clone();
 }

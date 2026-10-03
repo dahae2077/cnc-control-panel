@@ -57,6 +57,8 @@ public partial class GCodeEmulator : IGCodeEmulator
 
     // ── machine state ──
     private double[] _machinePos = new double[9];
+    private double[] _programPos = new double[9];    // position in the active coordinate system
+    private double[] _startPosition = new double[9]; // where a run begins (homed position)
     private bool _isRelative;            // G90=false, G91=true
     private Plane _plane = Plane.XY;     // G17
     private double _unitFactor = 1d;     // G20 = 25.4 (inch program), G21 = 1
@@ -66,11 +68,16 @@ public partial class GCodeEmulator : IGCodeEmulator
     private CoolantState _coolantState;
 
     // ── offsets ──
-    private double[] _offsets = new double[9];       // G54-G59 active offset
+    private double[] _offsets = new double[9];       // active G54-G59 offset
     private double[] _g92Offsets = new double[9];    // G92 offsets
     private double[] _toolOffsets = new double[9];   // G43 length offsets
     private double[] _scaleFactors = { 1, 1, 1, 1, 1, 1, 1, 1, 1 };
     private double _rotation;                        // degrees, XY plane
+
+    /// <summary>Work offsets read from the machine, indexed 1..6 for G54..G59.</summary>
+    private readonly Point3D[] _workOffsets = new Point3D[CoordinateSystemCount + 1];
+
+    private int _activeCoordinateSystem = 1;         // G54
 
     // ── canned cycle state ──
     private bool _retractOldZ = true;   // G98=false, G99=true
@@ -110,11 +117,38 @@ public partial class GCodeEmulator : IGCodeEmulator
     public CoolantState CoolantState => _coolantState;
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// The position is remembered and re-applied by every run, so it survives
+    /// <see cref="Execute"/>'s state reset. The viewer uses the origin; a homed machine would
+    /// pass its machine position here to see the program where it will actually be cut.
+    /// </remarks>
     public void SetStartPosition(Point3D position)
     {
+        _startPosition[0] = position.X;
+        _startPosition[1] = position.Y;
+        _startPosition[2] = position.Z;
+
         _machinePos[0] = position.X;
         _machinePos[1] = position.Y;
         _machinePos[2] = position.Z;
+
+        UpdateProgramPosition();
+    }
+
+    /// <inheritdoc/>
+    public void SetWorkOffset(int coordinateSystem, Point3D offset)
+    {
+        // 1..6 is G54..G59; anything else is not a work coordinate system.
+        if (coordinateSystem < 1 || coordinateSystem > CoordinateSystemCount)
+            return;
+
+        _workOffsets[coordinateSystem] = offset;
+
+        if (coordinateSystem == _activeCoordinateSystem)
+        {
+            LoadActiveWorkOffset();
+            UpdateMachinePosition();
+        }
     }
 
     /// <inheritdoc/>
@@ -130,12 +164,15 @@ public partial class GCodeEmulator : IGCodeEmulator
     {
         for (int i = 0; i < 9; i++)
         {
-            _machinePos[i] = 0;
+            _machinePos[i] = _startPosition[i];
             _offsets[i] = 0;
             _g92Offsets[i] = 0;
             _toolOffsets[i] = 0;
             _scaleFactors[i] = 1;
         }
+        _activeCoordinateSystem = 1;   // G54 is the default coordinate system
+        LoadActiveWorkOffset();
+        UpdateProgramPosition();
         _isRelative = false;
         _plane = Plane.XY;
         _unitFactor = 1d;
@@ -182,11 +219,14 @@ public partial class GCodeEmulator : IGCodeEmulator
                 case Commands.G21: _unitFactor = 1d; break;
 
                 // ── coordinate system selection ──
-                case Commands.G54 or Commands.G55 or Commands.G56 or Commands.G57
-                     or Commands.G58 or Commands.G59:
-                    // coordinate offsets are loaded from persistent store;
-                    // for pure emulation we keep the array as-is
-                    break;
+                // The stored offsets come from the machine (see SetWorkOffset); selecting one
+                // re-expresses the current position in it without moving the tool.
+                case Commands.G54: SelectCoordinateSystem(1); break;
+                case Commands.G55: SelectCoordinateSystem(2); break;
+                case Commands.G56: SelectCoordinateSystem(3); break;
+                case Commands.G57: SelectCoordinateSystem(4); break;
+                case Commands.G58: SelectCoordinateSystem(5); break;
+                case Commands.G59: SelectCoordinateSystem(6); break;
 
                 // ── distance mode ──
                 case Commands.G90_1:
@@ -348,15 +388,35 @@ public partial class GCodeEmulator : IGCodeEmulator
         or Commands.G38_2 or Commands.G38_3 or Commands.G38_4 or Commands.G38_5
         or Commands.G76;
 
-    // ── helper: apply G92 offsets ──
+    /// <summary>
+    /// G92: make the tool's current position read as the programmed values without moving it.
+    /// The program position takes the new values; the offset absorbs the difference so the
+    /// machine stays where it is.
+    /// </summary>
     private void ApplyG92(GCAxisCommand9 cmd)
     {
         AxisFlags flags = cmd.AxisFlags;
-        double[] vals = cmd.Values;
+
         for (int i = 0; i < 9; i++)
         {
             if (flags.HasFlag(GCodeTokenHelper.AxisFlag[i]))
-                _g92Offsets[i] = _machinePos[i] - vals[i];
+                _programPos[i] = cmd.Values[i];
+        }
+
+        // Where the new program position would put the tool without a G92 offset.
+        double[] withoutG92 = new double[9];
+        for (int i = 0; i < 9; i++)
+            withoutG92[i] = _programPos[i] * _scaleFactors[i];
+
+        if (_rotation != 0d)
+            RotateProgramFrame(withoutG92, inverse: false);
+
+        for (int i = 0; i < 9; i++)
+        {
+            if (!flags.HasFlag(GCodeTokenHelper.AxisFlag[i]))
+                continue;
+
+            _g92Offsets[i] = _machinePos[i] - withoutG92[i] - _offsets[i] - _toolOffsets[i];
         }
     }
 
