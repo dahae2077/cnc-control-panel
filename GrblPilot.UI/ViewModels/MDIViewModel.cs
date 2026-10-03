@@ -46,10 +46,26 @@ namespace GrblPilot.UI.ViewModels;
 /// <summary>
 /// MDI (Manual Data Input) — allows users to type and send individual GCode/M-code
 /// commands to the controller and see responses.
+/// <para>
+/// The box behaves like a command line: the commands sent from here are remembered, ↑/↓ walk
+/// back and forward through them, and what is typed is completed from them (Tab takes the hint).
+/// </para>
 /// </summary>
 public partial class MDIViewModel : ObservableObject
 {
+    /// <summary>How many sent commands are kept for recall and completion.</summary>
+    private const int MaxHistory = 50;
+
     private readonly IGrblProtocol _grbl;
+
+    /// <summary>Commands sent from here, oldest first — the raw material for the command line.</summary>
+    private readonly List<string> _history = [];
+
+    /// <summary>Where recall stands in <see cref="_history"/>; the count means "not recalling".</summary>
+    private int _recallIndex;
+
+    /// <summary>What was in the box before recall started, so ↓ can bring it back.</summary>
+    private string _draft = string.Empty;
 
     public MDIViewModel(IGrblProtocol grbl)
     {
@@ -57,6 +73,8 @@ public partial class MDIViewModel : ObservableObject
     }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Suggestion))]
+    [NotifyPropertyChangedFor(nameof(HasSuggestion))]
     private string _mdiText = string.Empty;
 
     [ObservableProperty]
@@ -64,6 +82,55 @@ public partial class MDIViewModel : ObservableObject
 
     /// <summary>Response history from MDI commands.</summary>
     public ObservableCollection<string> ResponseHistory { get; } = new();
+
+    // ── Command line ────────────────────────────────────
+
+    /// <summary>
+    /// The newest command that starts with what is typed — the completion Tab would insert.
+    /// Empty while nothing is typed, when nothing matches, and when the text is already a whole
+    /// command; a hint that repeats what is in the box would be noise.
+    /// </summary>
+    public string Suggestion =>
+        MdiText.Length == 0
+            ? string.Empty
+            : _history.FindLast(command => command.Length > MdiText.Length
+                && command.StartsWith(MdiText, StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
+
+    /// <summary>True while there is a completion to offer.</summary>
+    public bool HasSuggestion => Suggestion.Length > 0;
+
+    /// <summary>↑ — walk back through the commands sent from here.</summary>
+    [RelayCommand]
+    private void RecallPrevious()
+    {
+        if (_history.Count == 0)
+            return;
+
+        if (_recallIndex == _history.Count)
+            _draft = MdiText;   // the first ↑ remembers what was being typed
+
+        _recallIndex = Math.Max(0, _recallIndex - 1);
+        MdiText = _history[_recallIndex];
+    }
+
+    /// <summary>↓ — walk forward again, and back to the draft past the newest command.</summary>
+    [RelayCommand]
+    private void RecallNext()
+    {
+        if (_recallIndex >= _history.Count)
+            return;
+
+        _recallIndex++;
+        MdiText = _recallIndex == _history.Count ? _draft : _history[_recallIndex];
+    }
+
+    /// <summary>Tab — take the completion hint into the box.</summary>
+    [RelayCommand]
+    private void AcceptSuggestion()
+    {
+        if (HasSuggestion)
+            MdiText = Suggestion;
+    }
 
     /// <summary>
     /// Send the current MDI text to the controller.
@@ -90,6 +157,7 @@ public partial class MDIViewModel : ObservableObject
                     continue;
 
                 string response = await _grbl.SendAndWaitAsync(trimmed, ct);
+                Remember(trimmed);
                 ResponseHistory.Add($"> {trimmed}");
 
                 if (!string.IsNullOrEmpty(response))
@@ -118,6 +186,25 @@ public partial class MDIViewModel : ObservableObject
     private void ClearHistory()
     {
         ResponseHistory.Clear();
+    }
+
+    // ── Internal ────────────────────────────────────────
+
+    /// <summary>
+    /// Remembers a command for recall and completion. Sending the same command twice in a row —
+    /// jogging by MDI, say — must not turn the history into a wall of duplicates.
+    /// </summary>
+    private void Remember(string command)
+    {
+        if (_history.Count == 0 || _history[^1] != command)
+        {
+            _history.Add(command);
+
+            while (_history.Count > MaxHistory)
+                _history.RemoveAt(0);
+        }
+
+        _recallIndex = _history.Count;
     }
 
     /// <summary>

@@ -163,6 +163,7 @@
     <x:String x:Key="Grbl_CoolantMist">Mist</x:String>
     <x:String x:Key="DRO_Title">DRO</x:String>
     <x:String x:Key="DRO_ZeroAllButton">Zero all</x:String>
+    <x:String x:Key="MDI_AutoCompleteHint">Tab ↹ complete: </x:String>
     <x:String x:Key="MDI_CycleStart">Cycle Start</x:String>
     <x:String x:Key="MDI_FeedHold">Feed Hold</x:String>
     <x:String x:Key="MachinePos_Title">Machine position</x:String>

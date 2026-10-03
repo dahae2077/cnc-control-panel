@@ -44,4 +44,43 @@ public class MdiE2ETests(ITestOutputHelper output) : E2ETestBase(output)
                     "the command and its response must appear in the MDI history\n" + session.DumpState());
         });
     }
+
+    /// <summary>
+    /// The MDI box as a command line: a command that was sent comes back with ↑, and what is
+    /// typed is completed from it — Tab takes the hint, and sending that reaches the controller
+    /// again. Driving the ViewModel's commands keeps the scenario free of injected input.
+    /// </summary>
+    [AvaloniaFact]
+    public void RecalledCommand_AndCompletion_ReachTheController()
+    {
+        RunScenario("mdi-history-reaches-controller", session =>
+        {
+            session.Connect(DefaultTimeout).Should().BeTrue(
+                "MDI needs a connection\n" + session.DumpState());
+            session.WaitForStatusReport(DefaultTimeout).Should().BeTrue(
+                "the link must be live before sending\n" + session.DumpState());
+
+            MDIViewModel mdi = session.Main.MDI;
+
+            mdi.MdiText = "G4 P0";
+            mdi.SendMDICommand.Execute(null);
+            E2EInput.WaitFor(() => mdi.ResponseHistory.Contains("> G4 P0"), DefaultTimeout)
+                .Should().BeTrue("the first command must go out\n" + session.DumpState());
+
+            // ↑ brings the command back…
+            mdi.RecallPreviousCommand.Execute(null);
+            mdi.MdiText.Should().Be("G4 P0", "the sent command is the history");
+
+            // …and a prefix of it is completed by Tab.
+            mdi.MdiText = "G4 P";
+            mdi.Suggestion.Should().Be("G4 P0");
+            mdi.AcceptSuggestionCommand.Execute(null);
+            mdi.MdiText.Should().Be("G4 P0", "Tab takes the completion");
+
+            mdi.SendMDICommand.Execute(null);
+            E2EInput.WaitFor(() => mdi.ResponseHistory.Count(r => r == "> G4 P0") == 2, DefaultTimeout)
+                .Should().BeTrue(
+                    "the recalled command must reach the controller again\n" + session.DumpState());
+        });
+    }
 }

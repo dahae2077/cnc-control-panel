@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GrblPilot.UI.ViewModels"
+             xmlns:controls="clr-namespace:GrblPilot.Avalonia.App.Controls"
              xmlns:converters="clr-namespace:GrblPilot.Avalonia.App.Converters"
              x:Class="GrblPilot.Avalonia.App.Views.MDIView"
              x:DataType="vm:MDIViewModel">
@@ -9,15 +10,18 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- MDI input -->
+            <!-- MDI input. Tab takes the completion hint and ↑/↓ walk the command history, both
+                 handled by the MdiInput behaviour — the box itself owns no shortcuts. -->
             <Grid Grid.Row="0" Margin="0,0,0,6">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBox Grid.Column="0"
+                <TextBox Grid.Column="0" Name="MdiInput"
+                         controls:MdiInput.Target="{Binding}"
                          Text="{Binding MdiText}"
                          IsEnabled="{Binding IsSending, Converter={StaticResource InvertBoolConverter}}"/>
                 <Button Grid.Column="1" Content="{DynamicResource Common_SendButton}" Width="50" Margin="4,0,0,0"
@@ -25,8 +29,17 @@
                         IsEnabled="{Binding IsSending, Converter={StaticResource InvertBoolConverter}}"/>
             </Grid>
 
+            <!-- Completion hint: exactly what Tab would put in the box -->
+            <StackPanel x:Name="CompletionHintPanel" Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,6"
+                        IsVisible="{Binding HasSuggestion}">
+                <TextBlock Text="{DynamicResource MDI_AutoCompleteHint}"
+                           FontSize="12" Foreground="#8A8A8A"/>
+                <TextBlock Name="CompletionHint" Text="{Binding Suggestion}"
+                           FontSize="12" Foreground="#C8C8C8"/>
+            </StackPanel>
+
             <!-- Quick actions -->
-            <StackPanel Grid.Row="1" Orientation="Horizontal">
+            <StackPanel Grid.Row="2" Orientation="Horizontal">
                 <Button Content="{DynamicResource MDI_CycleStart}" Width="80" Margin="0,0,4,0"
                         Command="{Binding CycleStartCommand}"/>
                 <Button Content="{DynamicResource MDI_FeedHold}" Width="80"
