@@ -137,7 +137,16 @@ public class JogE2ETests(ITestOutputHelper output) : E2ETestBase(output)
 
             SelectStep(session, 5);
             session.Main.Jog.IsContinuous.Should().BeFalse();
-            session.Main.Jog.CurrentStepDistance.Should().Be(10.0, "the last entry is a 10 mm step");
+            session.Main.Jog.CurrentStepDistance.Should().Be(10.0, "the fifth entry is a 10 mm step");
+
+            // The typed step: the controller has to receive exactly what was typed in.
+            SelectStep(session, JogViewModel.CustomStepIndex);
+            session.Main.Jog.IsCustomStep.Should().BeTrue("the last entry takes a typed step");
+            session.Main.Jog.CustomStepText = "0.25";
+
+            Press(FindJogButton(session.Window, "X", "+"));
+
+            SentJogLines(session).Should().ContainSingle().Which.Should().Contain("X0.250");
         });
     }
 

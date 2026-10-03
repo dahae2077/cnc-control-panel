@@ -36,6 +36,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Grbl;
@@ -67,6 +68,13 @@ public partial class JogViewModel : ObservableObject
     public const int ContinuousIndex = 0;
 
     /// <summary>
+    /// Step selector index of "type the step yourself", listed after the presets. Its value comes
+    /// from <see cref="CustomStepText"/> instead of <see cref="JogSteps"/>. Derived from
+    /// <see cref="JogSteps"/>, so adding a preset moves it along with the selector.
+    /// </summary>
+    public static readonly int CustomStepIndex = JogSteps.Length + 1;
+
+    /// <summary>
     /// Distance of a continuous jog, in mm. Its end is the jog cancel sent on release, not the
     /// distance, so it only has to outrun any axis' travel.
     /// </summary>
@@ -88,13 +96,28 @@ public partial class JogViewModel : ObservableObject
 
     /// <summary>
     /// Index into the step selector: <see cref="ContinuousIndex"/> for continuous jogging,
-    /// otherwise the position of the distance in <see cref="JogSteps"/> plus one.
+    /// <see cref="CustomStepIndex"/> for a step the operator typed, otherwise the position of the
+    /// distance in <see cref="JogSteps"/> plus one.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CurrentStepDistance))]
     [NotifyPropertyChangedFor(nameof(IsContinuous))]
+    [NotifyPropertyChangedFor(nameof(IsCustomStep))]
+    [NotifyPropertyChangedFor(nameof(IsStepUsable))]
     [NotifyPropertyChangedFor(nameof(StepText))]
     private int _jogStepIndex = 1;
+
+    /// <summary>
+    /// The step the operator typed for <see cref="CustomStepIndex"/>, held as text: a half-typed
+    /// number ("0.") belongs in the box, and a step that cannot be used has to be visible as such
+    /// rather than silently falling back to an old value. See <see cref="CustomStep"/>.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CustomStep))]
+    [NotifyPropertyChangedFor(nameof(CurrentStepDistance))]
+    [NotifyPropertyChangedFor(nameof(IsStepUsable))]
+    [NotifyPropertyChangedFor(nameof(StepText))]
+    private string _customStepText = "0.5";
 
     [ObservableProperty]
     private double _jogFeedRate = 1000.0;
@@ -107,12 +130,31 @@ public partial class JogViewModel : ObservableObject
 
     /// <summary>Current step distance in mm, or 0 for continuous.</summary>
     public double CurrentStepDistance =>
-        JogStepIndex >= 1 && JogStepIndex <= JogSteps.Length
-            ? JogSteps[JogStepIndex - 1]
-            : 0.0;
+        IsContinuous ? 0.0
+        : IsCustomStep ? CustomStep
+        : JogStepIndex >= 1 && JogStepIndex <= JogSteps.Length ? JogSteps[JogStepIndex - 1]
+        : 0.0;
 
     /// <summary>True when continuous jog mode is selected.</summary>
     public bool IsContinuous => JogStepIndex == ContinuousIndex;
+
+    /// <summary>True when the step is the one the operator typed.</summary>
+    public bool IsCustomStep => JogStepIndex == CustomStepIndex;
+
+    /// <summary>
+    /// The typed step in mm, or 0 while the box does not hold a number the machine can move by.
+    /// A step has to be positive: which way to go is the button's job, not the sign's.
+    /// </summary>
+    public double CustomStep =>
+        double.TryParse(CustomStepText, NumberStyles.Float, CultureInfo.CurrentCulture, out double mm) && mm > 0
+            ? mm
+            : 0.0;
+
+    /// <summary>
+    /// False while the selected step cannot move the machine — an empty or non-positive custom
+    /// value. The jog buttons are disabled with it, so nothing is sent that would do nothing.
+    /// </summary>
+    public bool IsStepUsable => IsContinuous || CurrentStepDistance > 0;
 
     /// <summary>
     /// Selected step for the status bar. Continuous jogging has no distance to show, so the
@@ -215,10 +257,14 @@ public partial class JogViewModel : ObservableObject
 
     /// <summary>
     /// Press of a jog button or key. A held key repeats at the OS rate, and holding must not
-    /// turn into repeated jogs, so the axis is remembered until it is released.
+    /// turn into repeated jogs, so the axis is remembered until it is released. A step that could
+    /// not move anything (an unusable custom value) sends nothing at all.
     /// </summary>
     private async Task PressJogAsync(string axis, bool positive, CancellationToken ct)
     {
+        if (!IsStepUsable)
+            return;
+
         if (!_heldAxes.Add(positive ? $"{axis}+" : $"{axis}-"))
             return;
 

@@ -183,6 +183,8 @@
     <x:String x:Key="Offset_GoMinus">Go -</x:String>
     <x:String x:Key="Offset_GoPlus">Go +</x:String>
     <x:String x:Key="Grbl_JogContinuous">연속</x:String>
+    <x:String x:Key="Grbl_JogStepCustom">직접 입력</x:String>
+    <x:String x:Key="Grbl_JogStepCustomTip">직접 입력한 스텝 (mm). 양수여야 합니다</x:String>
     <x:String x:Key="Grbl_JogFocusTip">배경을 클릭하면 이 패널이 키보드 포커스를 갖습니다 — 방향키로 X/Y, PageUp/PageDown 으로 Z를 조그합니다</x:String>
     <x:String x:Key="Common_FeedRate">Feed rate:</x:String>
     <x:String x:Key="Common_Step">Step:</x:String>

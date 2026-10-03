@@ -343,6 +343,58 @@ public class MainWindowE2ETests : IDisposable
     }
 
     /// <summary>
+    /// The typed step: the entry after the presets owns a value box of its own, and the jog
+    /// buttons go with it — an empty box must not look ready to move the machine.
+    /// </summary>
+    [AvaloniaFact]
+    public void JogPanel_CustomStep_TakesItsValueFromItsOwnBox()
+    {
+        var window = CreateWindow();
+        var jog = FindLogicalDescendant<JogView>(window)!;
+        var combo = jog.GetLogicalDescendants().OfType<ComboBox>().Single();
+        var valueBox = jog.GetLogicalDescendants().OfType<TextBox>().Single(b => b.Name == "CustomStepBox");
+
+        combo.ItemCount.Should().Be(7, "continuous, the five presets, and the typed step");
+
+        valueBox.IsVisible.Should().BeFalse("a preset carries its own value");
+
+        combo.SelectedIndex = JogViewModel.CustomStepIndex;
+        Dispatcher.UIThread.RunJobs();
+
+        _vm.Jog.IsCustomStep.Should().BeTrue("the last entry is the typed step");
+        valueBox.IsVisible.Should().BeTrue();
+
+        combo.SelectedIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+
+        valueBox.IsVisible.Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public void JogPanel_AxisButtons_AreDisabled_WhileTheTypedStepCannotMove()
+    {
+        var window = CreateWindow();
+
+        var buttons = FindLogicalDescendant<JogView>(window)!
+            .GetLogicalDescendants()
+            .OfType<JogButton>()
+            .Distinct()
+            .ToList();
+
+        _vm.Jog.JogStepIndex = JogViewModel.CustomStepIndex;
+        _vm.Jog.CustomStepText = "";
+        Dispatcher.UIThread.RunJobs();
+
+        buttons.Should().OnlyContain(b => !b.IsEnabled,
+            "a step the machine cannot use must not look ready to move it");
+
+        _vm.Jog.CustomStepText = "0.25";
+        Dispatcher.UIThread.RunJobs();
+
+        buttons.Should().OnlyContain(b => b.IsEnabled, "a usable step re-enables the buttons");
+    }
+
+    /// <summary>
     /// The axis buttons have to be real button-sized targets. A Button subclass without
     /// <c>StyleKeyOverride</c> is themed as an unknown type and collapses to a bare text-sized
     /// box — 12 px high and unstyled — which is what the jog panel first rendered as.

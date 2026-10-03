@@ -72,8 +72,89 @@ public class JogViewModelTests : IDisposable
             vm.StepText.Should().Be($"{expected[index]:0.###} mm");
         }
 
-        vm.JogStepIndex = expected.Length + 1;
-        vm.CurrentStepDistance.Should().Be(0.0, "an index past the list must not move the machine");
+        vm.JogStepIndex = expected.Length + 2;
+        vm.CurrentStepDistance.Should().Be(0.0, "an index past the selector must not move the machine");
+    }
+
+    /// <summary>
+    /// The typed step sits after the presets, and it is the only entry whose value comes from the
+    /// operator rather than from <see cref="JogViewModel.JogSteps"/>.
+    /// </summary>
+    [Fact]
+    public void JogViewModel_CustomStep_SitsAfterThePresets()
+    {
+        var vm = Jog;
+
+        JogViewModel.CustomStepIndex.Should().Be(JogViewModel.JogSteps.Length + 1);
+
+        vm.JogStepIndex = JogViewModel.CustomStepIndex;
+        vm.IsCustomStep.Should().BeTrue();
+        vm.IsContinuous.Should().BeFalse();
+        vm.CurrentStepDistance.Should().Be(0.5, "the box starts at a usable step");
+
+        vm.JogStepIndex = JogViewModel.CustomStepIndex - 1;
+        vm.IsCustomStep.Should().BeFalse();
+        vm.CurrentStepDistance.Should().Be(10.0);
+    }
+
+    [Fact]
+    public async Task JogViewModel_CustomStep_MovesByTheTypedValue()
+    {
+        var vm = Jog;
+        vm.JogStepIndex = JogViewModel.CustomStepIndex;
+        vm.CustomStepText = "0.25";
+
+        vm.CurrentStepDistance.Should().Be(0.25);
+        vm.StepText.Should().Be("0.25 mm", "the status bar shows the step the buttons will use");
+
+        await vm.JogXPlusCommand.ExecuteAsync(null);
+
+        JogLines.Should().ContainSingle().Which.Should().Be("$J=G91 X0.250 F1000");
+    }
+
+    /// <summary>
+    /// A typed step has to be a positive number. Until it is, the step is not usable — and a jog
+    /// that would move nothing is not sent at all.
+    /// </summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("abc")]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("0.0")]
+    public async Task JogViewModel_CustomStep_RejectsWhatTheMachineCannotUse(string typed)
+    {
+        var vm = Jog;
+        vm.JogStepIndex = JogViewModel.CustomStepIndex;
+        vm.CustomStepText = typed;
+
+        vm.CustomStep.Should().Be(0.0);
+        vm.CurrentStepDistance.Should().Be(0.0);
+        vm.IsStepUsable.Should().BeFalse("the jog buttons go with it");
+
+        await vm.JogXPlusCommand.ExecuteAsync(null);
+
+        _mockStream.SentCommands.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void JogViewModel_ContinuousAndPresetSteps_AreAlwaysUsable()
+    {
+        var vm = Jog;
+
+        vm.JogStepIndex = JogViewModel.ContinuousIndex;
+        vm.IsStepUsable.Should().BeTrue();
+
+        foreach (int index in Enumerable.Range(1, JogViewModel.JogSteps.Length))
+        {
+            vm.JogStepIndex = index;
+            vm.IsStepUsable.Should().BeTrue();
+        }
+
+        // A typed step that is left over from before must not disable the presets.
+        vm.CustomStepText = "";
+        vm.IsStepUsable.Should().BeTrue();
     }
 
     [Fact]

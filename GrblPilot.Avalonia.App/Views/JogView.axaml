@@ -34,8 +34,9 @@
             <!-- Header — 퀵 탭 토글이 사라져 이제 이 키가 패널 제목을 담당한다. -->
             <TextBlock Grid.Row="0" Text="{DynamicResource Grbl_QuickJog}" FontWeight="Bold" Margin="0,0,0,6"/>
 
-            <!-- Step selection. The items are in step order: the first is continuous, the rest
-                 match JogViewModel.JogSteps one for one, so the index is the item order. -->
+            <!-- Step selection. The items are in step order: continuous first, then the presets
+                 that match JogViewModel.JogSteps one for one, then the typed one — so the index
+                 is the item order. The value box belongs to the typed entry. -->
             <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,6">
                 <TextBlock Text="{DynamicResource Common_Step}" VerticalAlignment="Center" Margin="0,0,4,0"/>
                 <ComboBox Width="84" SelectedIndex="{Binding JogStepIndex}">
@@ -45,7 +46,12 @@
                     <ComboBoxItem Content="0.1"/>
                     <ComboBoxItem Content="1.0"/>
                     <ComboBoxItem Content="10.0"/>
+                    <ComboBoxItem Content="{DynamicResource Grbl_JogStepCustom}"/>
                 </ComboBox>
+                <TextBox x:Name="CustomStepBox" Width="60" Margin="4,0,0,0"
+                         Text="{Binding CustomStepText}"
+                         IsVisible="{Binding IsCustomStep}"
+                         ToolTip.Tip="{DynamicResource Grbl_JogStepCustomTip}"/>
                 <TextBlock Text="{DynamicResource Common_FeedRate}" VerticalAlignment="Center" Margin="8,0,4,0"/>
                 <TextBox Width="60" Text="{Binding JogFeedRate}"/>
             </StackPanel>
@@ -56,40 +62,40 @@
                 <TextBlock Text="X" Width="14" VerticalAlignment="Center" FontWeight="Bold"/>
                 <controls:JogButton Content="-" Width="32" Margin="2,0"
                                     PressCommand="{Binding JogXMinusCommand}"
-                                    ReleaseCommand="{Binding JogStopCommand}"/>
+                                    ReleaseCommand="{Binding JogStopCommand}" IsEnabled="{Binding IsStepUsable}"/>
                 <controls:JogButton Content="+" Width="32" Margin="2,0"
                                     PressCommand="{Binding JogXPlusCommand}"
-                                    ReleaseCommand="{Binding JogStopCommand}"/>
+                                    ReleaseCommand="{Binding JogStopCommand}" IsEnabled="{Binding IsStepUsable}"/>
             </StackPanel>
 
             <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,2">
                 <TextBlock Text="Y" Width="14" VerticalAlignment="Center" FontWeight="Bold"/>
                 <controls:JogButton Content="-" Width="32" Margin="2,0"
                                     PressCommand="{Binding JogYMinusCommand}"
-                                    ReleaseCommand="{Binding JogStopCommand}"/>
+                                    ReleaseCommand="{Binding JogStopCommand}" IsEnabled="{Binding IsStepUsable}"/>
                 <controls:JogButton Content="+" Width="32" Margin="2,0"
                                     PressCommand="{Binding JogYPlusCommand}"
-                                    ReleaseCommand="{Binding JogStopCommand}"/>
+                                    ReleaseCommand="{Binding JogStopCommand}" IsEnabled="{Binding IsStepUsable}"/>
             </StackPanel>
 
             <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,2">
                 <TextBlock Text="Z" Width="14" VerticalAlignment="Center" FontWeight="Bold"/>
                 <controls:JogButton Content="-" Width="32" Margin="2,0"
                                     PressCommand="{Binding JogZMinusCommand}"
-                                    ReleaseCommand="{Binding JogStopCommand}"/>
+                                    ReleaseCommand="{Binding JogStopCommand}" IsEnabled="{Binding IsStepUsable}"/>
                 <controls:JogButton Content="+" Width="32" Margin="2,0"
                                     PressCommand="{Binding JogZPlusCommand}"
-                                    ReleaseCommand="{Binding JogStopCommand}"/>
+                                    ReleaseCommand="{Binding JogStopCommand}" IsEnabled="{Binding IsStepUsable}"/>
             </StackPanel>
 
             <StackPanel Grid.Row="5" Orientation="Horizontal" Margin="0,2">
                 <TextBlock Text="A" Width="14" VerticalAlignment="Center" FontWeight="Bold"/>
                 <controls:JogButton Content="-" Width="32" Margin="2,0"
                                     PressCommand="{Binding JogAMinusCommand}"
-                                    ReleaseCommand="{Binding JogStopCommand}"/>
+                                    ReleaseCommand="{Binding JogStopCommand}" IsEnabled="{Binding IsStepUsable}"/>
                 <controls:JogButton Content="+" Width="32" Margin="2,0"
                                     PressCommand="{Binding JogAPlusCommand}"
-                                    ReleaseCommand="{Binding JogStopCommand}"/>
+                                    ReleaseCommand="{Binding JogStopCommand}" IsEnabled="{Binding IsStepUsable}"/>
                 <Button Content="{DynamicResource Common_CancelButton}" Width="48" Margin="12,0,0,0"
                         Command="{Binding JogCancelCommand}"
                         IsEnabled="{Binding IsJogging}"/>
