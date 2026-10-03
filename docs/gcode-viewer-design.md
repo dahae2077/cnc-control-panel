@@ -1,0 +1,402 @@
+# 3D G-Code Viewer 구현 설계
+
+> 대상: `GrblPilot.Avalonia.App`의 3D 툴패스 뷰어 (현재 `GrblTabView`의 "추후 이식" 자리표시자)
+> 관련 문서: `docs/architecture-redesign.md`, `docs/project-status.md` §3.4 / §6.1
+> 상태: **설계안 (미구현)** — 이 문서는 라이브러리 조사 결과와 권장 구조를 확정한다.
+
+---
+
+## 0. 요약 (TL;DR)
+
+| 질문 | 답 |
+|------|-----|
+| 재사용 가능한 오픈소스 "툴패스 뷰어 라이브러리"가 있는가? | **없다.** .NET 생태계에는 GCode **파서/에뮬레이터**만 라이브러리로 존재하고(이 저장소는 이미 보유), 뷰어는 전부 *애플리케이션*이다(GRBL-Plotter·OrcaSlicer·UGS·gSender·ncSender). |
+| 남은 선택지는 무엇인가? | 렌더링 **백엔드** 선택이다: ① HelixToolkit.Avalonia(DX11) ② HelixToolkit.Nex(Vulkan) ③ Silk.NET/OpenGL ④ Avalonia/Skia 자체 2D 투영 ⑤ Veldrid ⑥ OpenTK ⑦ WebView+three.js |
+| 권장안 | **④ Avalonia/Skia 자체 2D 투영 렌더러** |
+| 이유(한 줄) | 툴패스는 결국 선분 다발이다. GPU 3D 엔진의 이점(셰이딩·깊이버퍼)이 필요 없고, 무엇보다 **이 저장소의 검증 표준(headless 실렌더 + E2E 스크린샷)을 유일하게 그대로 유지**한다. |
+| 되돌릴 수 있는가? | 예. 렌더러를 `IToolpathRenderer` 뒤에 두면, 나중에 ①/③으로 갈아탈 때 Core·UI 계층은 손대지 않는다. |
+
+---
+
+## 1. 요구사항 — 레거시 뷰어가 실제로 하던 일
+
+이식 대상은 `CNC GCodeViewer`(구 WPF, `net9.0-windows`, **HelixToolkit.Wpf 2.27.3**)이다.
+`Renderer.xaml.cs`가 **59.3 KB** 단일 파일로 사실상 전부를 담고 있어, 코드가 아니라 **행동 명세**로 읽어야 한다.
+
+### 1.1 렌더 대상 (`Renderer.xaml`의 시각 요소 5+2종)
+
+| 요소 | 레거시 구현 | 색·옵션 |
+|------|------------|---------|
+| 절삭 이동 (G1/G2/G3/G5) | `LinesVisual3D` | `CutMotionColor` (기본 Red), 두께 1 |
+| 급속 이동 (G0) | `LinesVisual3D` | `RapidMotionColor` (LightPink), 두께 0.5 |
+| 인출 이동 (캔드 사이클) | `LinesVisual3D` | `RetractMotionColor` (Green), 두께 0.5 |
+| **실행 완료 구간** | `LinesVisual3D` | `HighlightColor` (Crimson), 두께 2 — 진행률 표시 |
+| 공구 원점/현재 위치 | `LinesVisual3D` | `ToolOriginColor`, 두께 1.5 |
+| 작업 영역(envelope) | `LinesVisual3D` | `ShowWorkEnvelope` |
+| 작업물 경계(bounding box) | `LinesVisual3D` | `ShowBoundingBox` |
+| 그리드 | `GridLinesVisual3D` | `ShowGrid`, 기계 travel 크기로 스케일 |
+| 공구 형상 | `TruncatedConeVisual3D` | `ToolVisualizer` = 없음/원뿔/십자, `ToolAutoScale`, `ToolDiameter` |
+| 뷰 큐브 / 좌표계 | Helix 내장 | `ShowViewCube`, `ShowCoordinateSystem` |
+| 위치 텍스트 오버레이 | `TextOverlayControl` | `ShowTextOverlay` |
+
+### 1.2 카메라·상호작용
+
+- `SaveView()` / `RestoreView()` / `ResetView()`, `CanRestoreView`
+- 뷰 모드: 3D / XY / XZ / YZ(`ViewMode` 0~3), 직교(Orthographic) 기본
+- 마우스 orbit/pan/zoom, `MinDistance`(0.05) 줌 하한, `ZoomExtentsWhenLoaded`
+- 뷰포트에 GCode 파일 **드래그&드롭**
+- `SetLimits()`(기계 한계), `SetStartPosition()`, `SetToolPosition()`
+
+### 1.3 이미 이식된 것 / 없는 것
+
+| 계층 | 상태 |
+|------|------|
+| `IGCodeParser` (Core) | ✅ 존재·DI 등록. §3.4에서 명령 파싱 버그 수정 완료 |
+| `IGCodeEmulator` (Core) | ✅ 존재 (`GCodeEmulator`, `.Canned`, `.Motion`), 토큰 → `RunAction`(절대좌표) |
+| `IGCodeViewerConfig` (Core) | ✅ 20여 개 옵션 + **카메라 상태 9개 값**까지 직렬화 가능하게 정의됨 |
+| `GCodeViewerConfigViewModel` (UI) | ✅ 설정 위임 전부 구현 |
+| `GCodeViewerViewModel` (UI) | ⚠️ 존재하나 **미연결 + 확장성 문제**(§7.2) |
+| `MainViewModel.GCodeViewer` | ⚠️ 생성자 주입·노출은 되어 있음 |
+| Avalonia **View** | ❌ 없음 (`GrblTabView.axaml`의 `Viewer3DPane` = 안내 텍스트 자리표시자) |
+| `Render` 호출자 | ❌ 없음 (파일 로드 → 파싱 → 에뮬레이션 연결 필요) |
+
+즉 **파이프라인 앞단(파서·에뮬레이터·설정)은 완비, 뒷단(기하 모델 → 화면)이 비어 있다.**
+
+---
+
+## 2. 오픈소스 라이브러리 조사
+
+### 2.1 "가져다 쓰면 되는" 툴패스 뷰어는 없다
+
+조사 결과 .NET 쪽 재사용 가능 자산은 전부 **파서·인터프리터**이고, 뷰어는 애플리케이션이다.
+
+| 프로젝트 | 언어/스택 | 재사용성 |
+|---------|----------|---------|
+| [Michael-F-Bryan/gcodes](https://github.com/Michael-F-Bryan/gcodes) | C#, MIT | 파서/인터프리터 라이브러리. **이 저장소의 `IGCodeParser`/`GCodeEmulator`가 이미 상위 호환** |
+| GcodeParserSharp (NuGet) | C# | 시간·필라멘트 추정 목적 파서 |
+| [GRBL-Plotter](https://github.com/svenhb/GRBL-Plotter) | C# WinForms | 애플리케이션. 기하 처리 참고용 |
+| [MachineSimulation.OpenGL](https://repos.ecosyste.ms/topics/objecttk) | C# + OpenGL | 애플리케이션. 툴패스 렌더 참고용 |
+| [OrcaSlicer GCode Viewer](https://deepwiki.com/SoftFever/OrcaSlicer/3.3-gcode-viewer-and-preview) | C++ / OpenGL | **아키텍처 참고서**(정점 버퍼·기능별 색·순차 애니메이션). 코드 재사용 불가 |
+| UGS (JOGL) / gSender · ncSender (Electron + three.js) / cncjs (Node + three.js) | Java / JS | 애플리케이션. "3D 뷰어는 three.js로 한다"는 업계 관행의 근거 |
+
+**결론: 렌더링 계층은 직접 작성해야 한다.** 다행히 필요한 것은 3D 엔진이 아니라 **선분 렌더러 + 카메라**다.
+
+### 2.2 후보 ① HelixToolkit.Avalonia.SharpDX
+
+검증된 사실 (NuGet 메타데이터, 2026-10-04 조회 기준 최신 3.1.2):
+
+```
+HelixToolkit.Avalonia.SharpDX 3.1.2
+  TFM: net8.0 (+ .NETFramework4.8)
+  → HelixToolkit.SharpDX 3.1.2 → SharpDX.Direct3D11 / DXGI / Direct2D1 / D3DCompiler 4.2.0
+  → Avalonia 11.2.0, Avalonia.Labs.CommandManager 11.3.0
+```
+
+| 장점 | 단점 |
+|------|------|
+| 레거시 이식이 가장 가깝다 (`HelixViewport3D`→`Viewport3DX`, `LinesVisual3D`→`LineGeometryModel3D`) | **Windows 전용.** 문서에 "DirectX rendering on Windows"라 명시, 메인테이너도 "DirectX only runs on Windows"라고 답변([#2318](https://github.com/helix-toolkit/helix-toolkit/issues/2318)). TFM이 `net9.0`(비-windows)인 이 저장소와 어긋난다 |
+| 카메라 조작·inertia·뷰 큐브·좌표계·그리드·SSAO/OIT/FXAA가 내장 | **SharpDX 4.2.0은 2019년 이후 중단된 프로젝트** → 유지보수 리스크를 그대로 상속 |
+| MIT, WPF 시절 축적된 문서·샘플이 풍부 | **Avalonia 바인딩은 2025-08에야 추가된 신생 경로** — 릴리스 3개(3.0/3.1.1/3.1.2), 독립 샘플 없음, 문서 빈약 |
+| 설정 계약(`IGCodeViewerConfig`)과 거의 1:1로 매핑 | **headless E2E에서 그릴 수 없다** — 자체 D3D 디바이스/GPU interop 표면을 만들어 Avalonia 헤드리스 Skia 파이프라인에 합성되지 않는다. `CaptureRenderedFrame()` 기반 `screen.png` 산출물과 CI(GPU 없음) 검증이 무력화 |
+| | 의존성 무게(SharpDX 4종 + Roslyn + BitmapFont), FL10 이하에서 FXAA/OIT 불가, 항목 제거 시 화면 미갱신·logical child 재부모화 이슈 보고 |
+
+> 참고로 저장소 루트의 `helix-toolkit/`은 클론이 아니라 `HelixToolkit.Wpf.dll` 1개다(레거시 참조용, 커밋 금지 대상).
+
+### 2.3 후보 ② HelixToolkit.Nex.Avalonia (Vulkan)
+
+```
+HelixToolkit.Nex.Avalonia 1.2.0
+  TFM: net8.0
+  → HelixToolkit.Nex.Graphics.Vulkan 1.2.0, HelixToolkit.Nex.Interop.DirectX 1.2.0
+  → **Avalonia 12.0.0**
+```
+
+| 장점 | 단점 |
+|------|------|
+| Vulkan 1.3 네이티브, Avalonia **GPU interop**(`ICompositionGpuInterop` + `CompositionDrawingSurface`)으로 합성 — 임베디드 창 불필요 | **Avalonia 12.0.0 요구** → 앱 전체를 11.2.3에서 올려야 한다(현재 무관한 광범위 회귀 위험) |
+| HelixToolkit의 공식 차세대 엔진, .NET 9 기준 설계 | **알파 수준**(1.3.0-alpha 계열), API 변동, NuGet 설명조차 "Package Description" |
+| Windows + Linux | **Vulkan 1.3 필수, OpenGL/소프트웨어 폴백 없음** → 구형 Intel iGPU·VM에서 아무것도 안 그려진다. macOS 없음 |
+| | headless E2E는 여전히 불가 |
+
+**판정: 지켜볼 후보. 지금 채택하면 Avalonia 12 업그레이드 + 알파 의존 + 하드웨어 요구를 동시에 떠안는다.**
+
+### 2.4 후보 ③ Silk.NET(또는 OpenTK) + `OpenGlControlBase`
+
+`Avalonia.OpenGL.Controls.OpenGlControlBase`의 `OnOpenGlInit/OnOpenGlRender/OnOpenGlDeinit`에서 `GlInterface.GetProcAddress`로 함수 포인터를 얻어 [Silk.NET](https://www.nuget.org/packages/Silk.NET.OpenGL)(2.23.0) 바인딩을 로드하는 방식.
+
+| 장점 | 단점 |
+|------|------|
+| 크로스플랫폼(GL/ANGLE), MIT, 의존성 가벼움(`Avalonia.OpenGL` + `Silk.NET.OpenGL`) | 카메라·클리핑·피킹·뷰 큐브·그리드·오버레이를 **전부 직접** 작성 |
+| 선분 렌더는 본질적으로 단순(`GL_LINES` + VBO 1개) → 수십만 세그먼트 60fps | `GlInterface`는 **의도적으로 최소 API만 노출**(`GL_LINE_STRIP` 상수조차 없음) → 모든 GL 호출을 Silk.NET으로 우회 |
+| 툴패스 전용 최소 렌더러라 scene graph 오버헤드 없음 | GL 호출은 **반드시 3개 콜백 안에서만** 유효(context 현재화 문제), UI 스레드에서 `MakeCurrent` 불가 |
+| | 드라이버 취약 사례 보고 — Avalonia의 가상화된 GL context에서 `GenBuffer()`가 0을 반환(NVIDIA RTX 40/50 계열) |
+| | **headless 테스트에서 GL context가 없어 전혀 실행되지 않는다** → 뷰포트 한 곳만 검증 표준에서 낙오 |
+
+### 2.5 후보 ④ Avalonia/Skia 자체 2D 투영 렌더러 ← **권장**
+
+`Control.Render(DrawingContext)`에서 직접 3D 수학(카메라 → 원근/직교 투영 → 근평면 클리핑)을 수행한 뒤 선분을 그린다. 대량 구간은 `Avalonia.Skia`의 `ISkiaSharpApiLeaseFeature`로 `SKCanvas.DrawPoints(SKPointMode.Lines, …)`를 사용해 **한 번의 호출로 배치**한다.
+
+| 장점 | 단점 |
+|------|------|
+| **새 네이티브 의존성 0.** 모든 Avalonia 지원 플랫폼에서 동작 | 진짜 3D 파이프라인 아님 — 깊이 버퍼·셰이딩·PBR·투명도 정렬 없음(가공물 형상 시뮬레이션은 불가) |
+| **headless에서 실제 Skia 픽셀로 렌더된다.** 이 저장소는 이미 `UseHeadlessDrawing = false` + `.UseSkia()`로 테스트를 돌리므로(`ArtifactE2ETests`: "headless drawing is disabled so Skia renders it"), 뷰어도 `screen.png` 골든 이미지·`VisualQuery` 검사 대상이 된다 | 성능 상한: 10⁵~10⁶ 세그먼트에서는 세그먼트당 `DrawLine`이 느리다 → **Skia 배치 경로 + 프러스텀 컬링 + `MinDistance` 적응 감쇄** 필수 |
+| **프로덕션과 테스트가 같은 렌더 경로** — "테스트용 스텁 렌더러" 분기 불필요 | `ISkiaSharpApiLeaseFeature`는 `Avalonia.Skia` 참조가 필요하고 버전에 따라 내부 사정이 바뀔 수 있다 |
+| 코드량이 작다 — 카메라+클리퍼+드로어 분할해도 400~700줄, 파일당 500줄 규칙 준수 | 뷰 큐브·텍스트·공구 형상은 2D 도형으로 직접 그린다(단순하지만 수작업) |
+| 클릭한 화면 지점 → GCode 원행 번호 역추적이 **화면공간 거리 계산**으로 간단(Helix picking보다 쉽다) | |
+| 라이선스·재배포 이슈 없음, `net9.0` 크로스플랫폼 TFM 유지, DI/MVVM 규칙 그대로 | |
+
+### 2.6 후보 ⑤ Veldrid (AvaloniaRender / Avalonia.Veldrid)
+
+Veldrid 4.9.0은 Vulkan/D3D11/Metal/OpenGL 멀티백엔드지만, Avalonia 통합은 **임베디드 자식 창**(`EmbeddedWindowOpenGL`) 방식이고 `Avalonia.Veldrid`는 2020년 이후 정체다. 창 z-order·DPI·입력 라우팅·리사이즈 티어링 문제가 보고되며, headless 렌더 불가. **후보 ③보다 모든 축에서 열등** — Vulkan 셰이더용 SPIR-V 빌드 단계까지 추가된다.
+
+### 2.7 후보 ⑥ OpenTK + `OpenGlControlBase`
+
+후보 ③과 같은 계열이다. Avalonia용 OpenTK 통합 PR(#6391)은 **병합되지 않았고**, Windows/WGL에서 불안정 사례가 보고됐다. 유지보수 모멘텀은 Silk.NET이 앞선다. GPU 경로로 갈 경우 **Silk.NET을 택한다.**
+
+### 2.8 후보 ⑦ 임베디드 WebView + three.js
+
+gSender·ncSender·UGS·cncjs 등 상용/주류 송신기가 택한 방식(`LineSegments` + `BufferGeometry`로 수백만 세그먼트를 잘 그린다).
+
+| 장점 | 단점 |
+|------|------|
+| three.js 생태계의 성숙한 툴패스 데모, 셰이딩·투명도·깊이 무료 | WebView2(Windows)/WebKitGTK(Linux) 런타임 의존 → 배포·플랫폼 편차 |
+| 새 언어로 렌더러를 거의 쓰지 않아도 됨(JS ~300줄 + 브리지) | **headless 테스트 불가**, `LogCapture`·`VisualQuery`·`E2EArtifacts` 전부 사각지대 |
+| | 수백만 개 float를 IPC로 넘기거나 로컬 HTTP 서버(포트·방화벽·보안) 필요 |
+| | "단일 UI 헤드 / 순수 .NET / DI 전용" 원칙과 정면 충돌, 테마·지역화 통합 불가, 두 번째 빌드 파이프라인 |
+
+**판정: 이 저장소에는 부적합.** Electron 기반 앱에는 합리적이지만 Avalonia 데스크톱 앱의 이식 경로는 아니다.
+
+---
+
+## 3. 비교 매트릭스
+
+평가 축은 이 프로젝트의 실제 제약에서 도출했다: ①`net9.0`(비-windows) TFM을 유지하는가 ②이 저장소의 검증 표준(headless 실렌더/E2E)을 유지하는가 ③레거시 기능을 채우는 데 드는 비용 ④성능 상한 ⑤의존성·유지보수 위험.
+
+| 축 | ① Helix.Avalonia | ② Helix.Nex | ③ Silk.NET+GL | **④ Skia 2D 투영** | ⑤ Veldrid | ⑥ OpenTK | ⑦ WebView+three.js |
+|----|----|----|----|----|----|----|----|
+| 크로스플랫폼 | ❌ Windows만 | ⚠️ Win/Linux(Vulkan 1.3 필수) | ✅ | ✅ | ⚠️ 임베디드 창 | ✅ | ⚠️ WebView 편차 |
+| Avalonia 11.2.3 호환 | ✅ (11.2.0 요구) | ❌ **12.0.0 요구** | ✅ | ✅ | ⚠️ 통합 정체 | ✅ | ✅ |
+| headless E2E 실픽셀 검증 | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
+| 레거시 기능 충족 | ✅ 거의 1:1 | ✅ | ⚠️ 직접 구현 | ✅ (선·도형·텍스트로 충분) | ⚠️ | ⚠️ | ✅ |
+| 구현 코드량 | **최소** | 최소 | 많음(~1.5k줄) | 중간(~600줄) | 많음 | 많음 | 소(JS) + 브리지 |
+| 대용량 성능 상한 | 높음 | 높음 | 매우 높음 | 중간~높음(배치 시) | 높음 | 높음 | 높음 |
+| 의존성 무게 | 무거움(SharpDX 4종) | 무거움(Vulkan) | 가벼움 | **없음(+Skia API)** | 중간 | 가벼움 | 무거움(WebView) |
+| 유지보수 위험 | 높음(신생+SharpDX 종료) | 높음(알파) | 중간(드라이버) | **낮음** | 높음(정체) | 중간 | 중간 |
+| 라이선스 | MIT | MIT | MIT | MIT/BSD | MIT | MIT | MIT |
+
+**채택: ④.** ②는 Avalonia 12 업그레이드가 선행돼야 하고, ①은 Windows 전용 + headless 검증 포기 + 종료된 SharpDX 의존이며, ③은 "검증 불가능한 뷰포트"를 만든다. ④만이 **크로스플랫폼·검증가능·무의존성** 세 조건을 동시에 만족한다.
+
+---
+
+## 4. 권장 아키텍처
+
+### 4.1 전체 파이프라인
+
+```
+JobRunner.Lines ─► IGCodeParser.ParseBlock (블록별, 모달 상태 유지)
+                     │
+                     ▼
+                 GCodeToken[]  ─► IGCodeEmulator.Execute()  ─► RunAction (절대좌표 · 원 토큰 · LineNumber)
+                     │                                            │
+                     │                        ★ 없는 조각          ▼
+                     └──────────────► IGCodeGeometryBuilder ─► ToolpathGeometry
+                                        (아크 테셀레이션, 중복 제거,   ├─ CutLines   : float[] (x1y1z1 x2y2z2 …)
+                                         경계상자, 진행 인덱스)         ├─ RapidLines / RetractLines
+                                                                       ├─ LineNumbers: uint[]
+                                                                       └─ Bounds
+                                                                            │
+                                          GCodeViewerViewModel ◄────────────┘  (불변 스냅샷 교체)
+                                                    │
+                                          IToolpathRenderer ─► ToolpathView.Render(DrawingContext)
+```
+
+### 4.2 계층별 배치 (파일 500줄·한 클래스 한 파일 규칙 준수)
+
+**`GrblPilot.Core` (순수 .NET, UI 무의존)** — 기하·수학은 전부 여기서 단위 테스트한다.
+
+```
+GCode/Viewer/
+├── IGCodeGeometryBuilder.cs      # 새 인터페이스
+├── GCodeGeometryBuilder.cs       # RunAction → ToolpathGeometry (+ 아크 테셀레이션 분할 파일)
+├── GCodeGeometryBuilder.Arcs.cs
+├── ToolpathGeometry.cs           # 불변 스냅샷: float[] 3종 + LineNumbers + Bounds + 진행 인덱스
+├── GCodeViewerConfig.cs          # (기존) — 유지
+├── IGCodeViewerConfig.cs         # (기존) — 유지
+├── IGCodeEmulator.cs / GCodeEmulator*.cs / ToolpathSegment.cs   # (기존) — 유지
+└── ViewerCamera.cs               # orbit/pan/zoom · FitToBox · Project(Point3D)→Point2D · 뷰 모드
+```
+
+- 수학은 `System.Numerics`(`Vector3`/`Matrix4x4`, 순수 .NET·SIMD)로 통일한다. Core가 이미 참조하는 `Vector-master/RP.Math.Vector3`에는 행렬 타입이 없어 투영에 부족하다.
+- `ViewerCamera`를 Core에 두는 이유: 카메라 수학은 UI가 아니라 **검증 대상**이다(투영 결과 골든값 테스트 가능).
+
+**`GrblPilot.UI` (UI 프레임워크 무의존)**
+
+```
+ViewModels/
+├── GCodeViewerViewModel.cs       # 재작성: ToolpathGeometry + ViewerCamera + 진행 인덱스 + 커맨드
+└── GCodeViewerConfigViewModel.cs # (기존) — 유지
+```
+
+**`GrblPilot.Avalonia.App`**
+
+```
+Rendering/
+├── IToolpathRenderer.cs          # ← 되돌릴 수 있는 이음새(교체 지점)
+├── SkiaToolpathRenderer.cs       # ④ 구현: 그룹별 일괄 스트로크
+├── ToolpathProjection.cs         # 월드 → 화면 변환 + 근평면/뷰포트 클리핑
+├── ViewportGridRenderer.cs       # 그리드 · 축 · 뷰 큐브 · 경계/envelope
+├── ToolVisualRenderer.cs         # 공구 원뿔/십자
+└── OverlayTextRenderer.cs        # 위치·카운트 텍스트
+Views/
+├── ToolpathView.axaml(.cs)       # 얇은 컨트롤: 입력(orbit/pan/zoom/DnD) + Render 위임 (≤150줄)
+└── GrblTabView.axaml              # 자리표시자 → <views:ToolpathView DataContext="{Binding GCodeViewer}"/>
+```
+
+- 등록은 **`AddGrblPilotAvaloniaApp()` 한 곳**에서(렌더러·뷰). ViewModel은 이미 `AddGrblPilotUI()`에 있고 `MainViewModel.GCodeViewer`로 노출되어 있어 배선만 추가하면 된다.
+- `IGCodeViewerConfig` 영속화는 기존 `IAppConfigService`(`SetInt/SetBool/SetString`)를 사용해 카메라 9개 값 + 토글 + 색상을 저장한다(계약에 이미 필드가 정의되어 있다).
+
+### 4.3 렌더러 인터페이스 (교체 가능성의 핵심)
+
+```csharp
+// GrblPilot.Avalonia.App/Rendering/IToolpathRenderer.cs
+public interface IToolpathRenderer
+{
+    /// 카메라·옵션이 바뀌었을 때 화면 좌표계를 다시 계산한다(프레임당 1회).
+    void Update(ToolpathGeometry geometry, IGCodeViewerConfig config, ViewerCamera camera, Size viewport);
+
+    /// 실제 그리기. 구현체만 갈아끼우면 나머지 계층은 불변.
+    void Render(DrawingContext context, int executedSegmentCount);
+
+    /// 화면 좌표 → GCode 원행 번호 (하이라이트/클릭 이동).
+    bool TryHitTest(Point screenPoint, out uint lineNumber);
+}
+```
+
+이음새가 있으면 나중에 ③(Silk.NET)이나 ①(Windows 전용 경로)을 추가할 때 **Core·UI·VM·테스트는 그대로** 두고 렌더러만 늘릴 수 있다. `IToolpathRenderer`가 Avalonia 타입(`DrawingContext`)을 쓰므로 인터페이스는 App 계층에 둔다(③을 위해 별도 프로젝트 `GrblPilot.Avalonia.Viewer`로 분리하는 것도 가능하나, ④에서는 불필요한 복잡도다).
+
+### 4.4 핵심 수학 (스케치)
+
+```csharp
+// Core/GCode/Viewer/ViewerCamera.cs  — 레거시 카메라 상태와 1:1
+public sealed class ViewerCamera
+{
+    public Vector3 Position, LookDirection, UpDirection;   // IGCodeViewerConfig의 9개 필드와 동일
+    public double Distance = 500, MinDistance = 0.05;
+    public bool Orthographic = true;
+    public int ViewMode;                                   // 0=3D, 1=XY, 2=XZ, 3=YZ
+
+    public void Orbit(double dx, double dy);               // 마우스 좌드래그
+    public void Pan(double dx, double dy, Size viewport);  // 중간/우드래그
+    public void Zoom(double delta);                        // 휠, MinDistance 클램프
+    public void FitToBox(GcodeBoundingBox b, double margin = 1.15);
+    public void SetPlane(int viewMode);                    // XY/XZ/YZ 슬롯
+
+    /// 뷰 변환. near/ortho 처리는 구현 세부.
+    public Matrix4x4 GetViewProjection(Size viewport, bool orthographic);
+}
+```
+
+투영은 프레임당 뷰포트 행렬을 한 번 만들고 세그먼트 루프에서는 곱셈·클립만 수행한다(할당 없음):
+
+```csharp
+// Rendering/ToolpathProjection.cs (개념)
+for (int i = 0; i < lines.Length; i += 6)
+{
+    var (a, b) = Transform(lines, i, viewProj);       // Vector4 변환
+    if (!ClipNearAndBounds(a, b, viewport)) continue; // 근평면·뷰포트 컬링
+    if (SubPixel(a, b)) continue;                     // MinDistance 감쇄
+    scratch[count++] = ToScreen(a); scratch[count++] = ToScreen(b);
+}
+```
+
+### 4.5 렌더 경로 2단 (성능 전략)
+
+1. **일반 (권장 기본)**: 그룹별 화면좌표 `float[]` 버퍼를 만들어 `ISkiaSharpApiLeaseFeature`로 `SKCanvas.DrawPoints(SKPointMode.Lines, …)` 1회 호출. 세그먼트 수와 무관하게 호출 횟수 O(1).
+2. **폴백**: `StreamGeometry`/`GeometryGroup`를 그룹별로 만들고 카메라가 바뀔 때만 재생성. `Avalonia.Skia` 참조를 피하고 싶을 때 사용(`RenderOptions` 기본 경로).
+
+추가 전략: ① 기하 생성은 **파일 로드 시 1회, 백그라운드 스레드** ② 화면 버퍼 재사용(프레임당 할당 0) ③ 드래그 중 30fps 스로틀·유휴 시 전체 품질 ④ `ArcResolution`/`MinDistance`로 LOD ⑤ 진행 하이라이트는 재생성이 아니라 **그릴 대상 구간만 분기**(실행 구간을 `HighlightColor`로 다시 그림).
+
+### 4.6 진행률 연동
+
+`JobViewModel.CurrentLine`(이미 존재) → VM → `LineNumbers[]` 이진 탐색 → `ExecutedSegmentCount`. `RenderExecuted`가 켜져 있으면 실행 구간을 `HighlightColor`(Crimson)로 덧그린다 — 레거시 동작과 동일. 갱신은 UI 스레드에서 필드 대입 + `InvalidateVisual()`만 하고 렌더 루프가 병합하도록 둔다(블로킹 금지 규칙 준수).
+
+---
+
+## 5. 테스트 전략
+
+| 계층 | 테스트 | 비고 |
+|------|--------|------|
+| Core.Tests | `GCodeGeometryBuilder` — 아크 테셀레이션 개수/끝점, `MinDistance` 중복 제거, 경계상자, G0/G1 분류, 캔드 사이클 인출 | `GCodeEmulatorStateTests` 옆에 신설 |
+| Core.Tests | `ViewerCamera` — `FitToBox` 중심/거리, XY/XZ/YZ 정렬, ortho/perspective 투영 골든값, `MinDistance` 클램프, `Project` 왕복 | 순수 수학, 빠름 |
+| Core.Tests | 진행 인덱스 이진 탐색 경계(0·중간·마지막·미존재 행) | |
+| IntegrationTests (headless) | `ToolpathView`가 XAML에서 로드되고 `x:DataType` 바인딩 경고 0건(`BindingWarningTests` 확장) | 무음 실패 방지 |
+| IntegrationTests | 파일 로드 → `GCodeViewerViewModel.HasToolpath == true`, 세그먼트 수 > 0, `Bounds`가 픽스처 범위와 일치 | 배선 고정 |
+| IntegrationTests | `GrblTabView` 분할 — 목록 왼쪽 · 툴패스 오른쪽 · 사이에 `GridSplitter` (기존 커밋의 계약을 컨트롤 존재로 승격) | |
+| E2E | `test_gcode.nc` 로드 → 툴패스 렌더 후 **패널 영역에 배경색이 아닌 픽셀이 존재**하는지 확인(과도한 픽셀 단정은 회피) + 실패 시 `screen.png` 아티팩트 | `UseHeadlessDrawing = false` + `.UseSkia()` 덕분에 가능 |
+
+**④를 택하는 결정적 이유가 여기 있다**: `screen.png`는 이 저장소의 실패 디버깅 자산인데, ①/②/③/⑦은 이 이미지에 뷰포트를 남기지 못한다.
+
+---
+
+## 6. 단계별 작업 순서
+
+| 단계 | 내용 | 완료 조건 |
+|------|------|----------|
+| 0 | 설계 확정(이 문서) + 미해결 항목(§7) 결정 | 사용자 승인 |
+| 1 | Core: `ToolpathGeometry` + `IGCodeGeometryBuilder`/구현 + 단위 테스트 | `dotnet test GrblPilot.Core.Tests` 통과 |
+| 2 | Core: `ViewerCamera` + 투영/클립 수학 + 단위 테스트 | 골든값 테스트 통과 |
+| 3 | UI: `GCodeViewerViewModel` 재작성(불변 스냅샷·카메라·진행·커맨드) + 모의 렌더러로 배선 테스트 | VM 단위·통합 테스트 통과 |
+| 4 | App: `ToolpathView` + `SkiaToolpathRenderer`(선분 3그룹만) + 분할창 배선 | headless에서 실제 픽셀 확인 |
+| 5 | App: 그리드·축·경계상자·envelope·공구 형상·뷰 큐브·텍스트 오버레이 | 레거시 §1.1 표 전 항목 |
+| 6 | App: DnD, 카메라 save/restore, 뷰 모드 4종, 설정 패널 + 영속화 | 레거시 §1.2 표 전 항목 |
+| 7 | E2E 시나리오 + `project-status.md`/`architecture-redesign.md` 갱신 | E2E 통과 |
+
+각 단계는 독립 커밋 대상이다(AGENTS.md "하나의 논리적 변경 = 하나의 커밋").
+
+---
+
+## 7. 미해결·검증 필요 항목
+
+### 7.1 기존 결함 (선행 수정 권장)
+
+| # | 항목 | 내용 |
+|---|------|------|
+| 1 | `IGCodeEmulator`가 **싱글턴** (`Core/Extensions/ServiceCollectionExtensions.cs:75`) | `GCodeEmulator`는 `_machinePos`·모달 상태를 가진 **가변 객체**다. 백그라운드에서 파일 A를 에뮬레이션하는 동안 파일 B가 시작되면 상태가 섞인다. `Transient`로 바꾸거나 빌더가 인스턴스를 소유하게 한다 |
+| 2 | `GCodeViewerViewModel.BoundingBox`가 **절대 대입되지 않음** | `Clear()`의 `= null`만 존재. `MinX..MaxZ`도 `double.MaxValue`/`MinValue`로 초기화되어 빈 파일 경로에서 새어 나갈 수 있다 |
+| 3 | `GCodeViewerViewModel`의 `ObservableCollection<ToolpathSegment>` 3종 | 이동 1건마다 `CollectionChanged` 통지 → 수십만 건 프로그램에서 UI 스레드 폭주. §4.2대로 **불변 `float[]` 스냅샷**으로 대체 |
+| 4 | `IGCodeViewerConfig` 카메라 필드 미사용 | 계약은 있으나 저장/복원 배선 없음 |
+
+### 7.2 에뮬레이터 정확도 (뷰어 신뢰성 직결)
+
+- **단위(G20 인치)**: `_scaleFactors`가 G20/G21에 맞게 갱신되는지 확인하고, 인치 프로그램 렌더가 mm와 일치하는지 테스트로 고정한다.
+- **워크 좌표계**: `_offsets`/`_g92Offsets`/`_toolOffsets`는 **파일 안 토큰으로만** 채워진다. `IMachineState`는 현재 아무도 갱신하지 않으므로(`project-status.md` §3.2), 뷰어의 위치가 실제 기계 위치와 다를 수 있다 → 기계 오프셋 오버레이는 후속 단계로 분리한다.
+- G18/G19 평면 아크, G65 매크로, O-word 흐름 제어는 여전히 단순 처리다(§3.4).
+
+### 7.3 열어 둘 질문
+
+1. **가공물 형상 시뮬레이션(재료 제거)** 이 요구사항인가? ④로는 불가하다. 필요하면 그때 ③(Windows 외 포함)이나 ①(Windows 한정)을 `IToolpathRenderer` 뒤에 추가한다 — 3D 셰이딩과 클리핑 평면 시뮬레이션이 필요한 순간이 그 전환점이다.
+2. **대상 프로그램 규모의 상한**은? 100만 세그먼트가 실사용이면 배치 경로(`ISkiaSharpApiLeaseFeature`)를 1차 구현에 포함하고, 10만 이하면 `StreamGeometry` 폴백으로 시작해도 된다.
+3. **Windows 이외 플랫폼이 실제 배포 대상**인가? Windows 전용이 확정이라면 후보 ①의 매력이 크게 올라간다(단, headless E2E 검증 상실은 여전한 비용).
+
+---
+
+## 8. 참고 자료
+
+**저장소 내부**
+- `CNC GCodeViewer/CNC GCodeViewer/Renderer.xaml(.cs)` — 레거시 뷰어(기능 명세 원본)
+- `GrblPilot.Core/GCode/Viewer/` — 파서·에뮬레이터·설정 계약(이미 이식)
+- `docs/project-status.md` §3.4(파서 수정 이력), §6.1(권장 다음 작업: 3D 뷰어 경로 연결)
+- `GrblPilot.E2ETests/TestAppBuilder.cs` — `UseSkia()` + `UseHeadlessDrawing = false`
+
+**외부**
+- [HelixToolkit.Avalonia.SharpDX (NuGet)](https://www.nuget.org/packages/HelixToolkit.Avalonia.SharpDX/) · [Getting Started (DirectX on Windows)](https://helix-toolkit.github.io/helix-toolkit/articles/intro.html) · [Issue #2318 (Windows 한정 확인)](https://github.com/helix-toolkit/helix-toolkit/issues/2318)
+- [HelixToolkit.Nex.Avalonia (NuGet)](https://www.nuget.org/packages/HelixToolkit.Nex.Avalonia/) · [HelixToolkit Nex API](https://helix-toolkit.github.io/helix-toolkit-nex/api/HelixToolkit.Nex.Avalonia.html)
+- [Avalonia discussion #14151 — 커스텀 GPU 렌더링 경로](https://github.com/AvaloniaUI/Avalonia/discussions/14151) · [#18281 — `OpenGlControlBase`/`MakeCurrent` 제약](https://github.com/AvaloniaUI/Avalonia/discussions/18281) · [#18655 — GL 백엔드 선택과 Vulkan interop 방향](https://github.com/AvaloniaUI/Avalonia/discussions/18655)
+- [kekekeks/Avalonia-Silk.NET-Example](https://github.com/kekekeks/Avalonia-Silk.NET-Example) — Silk.NET 경로의 표준 참조 구현
+- [Veldrid issue #435 — Avalonia 패널 임베딩 난점](https://github.com/veldrid/veldrid/issues/435) · [AvaloniaRender (임베디드 창 방식)](https://explore.market.dev/ecosystems/avalonia/projects/avaloniarender)
+- [OrcaSlicer GCode Viewer 아키텍처](https://deepwiki.com/SoftFever/OrcaSlicer/3.3-gcode-viewer-and-preview) — 정점 버퍼·기능별 색·순차 애니메이션 설계 참고
+- [Michael-F-Bryan/gcodes (MIT)](https://github.com/Michael-F-Bryan/gcodes) — 재사용 가능한 .NET 파서(이미 상위 호환 보유)
+
+---
+
+*작성: 2026-10-04 · 상태: 설계안(미구현). 채택안이 정해지면 §6 단계별 작업을 이슈/커밋 단위로 확정할 것.*
