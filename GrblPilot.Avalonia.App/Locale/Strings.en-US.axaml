@@ -183,6 +183,7 @@
     <x:String x:Key="Offset_GoMinus">Go -</x:String>
     <x:String x:Key="Offset_GoPlus">Go +</x:String>
     <x:String x:Key="Grbl_JogContinuous">Cont.</x:String>
+    <x:String x:Key="Grbl_JogFocusTip">Click the panel to give it keyboard focus — arrow keys jog X/Y, PageUp/PageDown jog Z</x:String>
     <x:String x:Key="Common_FeedRate">Feed rate:</x:String>
     <x:String x:Key="Common_Step">Step:</x:String>
     <x:String x:Key="Common_Target">Target:</x:String>

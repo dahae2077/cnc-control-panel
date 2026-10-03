@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Media;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
@@ -309,13 +310,36 @@ public class MainWindowE2ETests : IDisposable
         buttons.Should().OnlyContain(b => ReferenceEquals(b.ReleaseCommand, _vm.Jog.JogStopCommand));
     }
 
-    /// <summary>The keyboard jog is attached to the window, not to the jog panel's focus.</summary>
+    /// <summary>
+    /// The jog panel owns the keyboard: it is focusable, the input behaviour is attached to the
+    /// panel itself (not to the window), and its border shows the focus state — which is what
+    /// tells the operator that the arrow keys will jog.
+    /// </summary>
     [AvaloniaFact]
-    public void MainWindow_HasKeyboardJogAttached()
+    public void JogPanel_TakesKeyboardFocus_AndShowsItOnTheBorder()
     {
         var window = CreateWindow();
+        var jog = FindLogicalDescendant<JogView>(window)!;
+        var frame = jog.GetLogicalDescendants().OfType<Border>().Single(b => b.Name == "JogFrame");
 
-        JogKeyboard.GetTarget(window).Should().BeSameAs(_vm.Jog);
+        jog.Focusable.Should().BeTrue("clicking the panel has to be able to focus it");
+        JogPanelInput.GetTarget(jog).Should().BeSameAs(_vm.Jog,
+            "the keyboard jog is attached to the panel, not to the window");
+
+        Color unfocused = ((ISolidColorBrush)frame.BorderBrush!).Color;
+
+        jog.Focus();
+        Dispatcher.UIThread.RunJobs();
+
+        jog.IsFocused.Should().BeTrue();
+        ((ISolidColorBrush)frame.BorderBrush!).Color.Should().NotBe(unfocused,
+            "the border must show that the panel has the keyboard");
+
+        window.FocusManager?.ClearFocus();
+        Dispatcher.UIThread.RunJobs();
+
+        ((ISolidColorBrush)frame.BorderBrush!).Color.Should().Be(unfocused,
+            "the border must go back once the panel loses the keyboard");
     }
 
     /// <summary>
