@@ -32,6 +32,7 @@ internal static class ViewerTestSupport
         CreateBuilder().Build(Parse(blocks), config);
 
     /// <summary>A builder wired to a fresh emulator per build, like the DI registration.</summary>
-    public static IGCodeGeometryBuilder CreateBuilder() =>
-        new GCodeGeometryBuilder(() => new GCodeEmulator());
+    /// <param name="workOffsets">Work coordinate system offsets; zeroes by default.</param>
+    public static IGCodeGeometryBuilder CreateBuilder(IWorkOffsetSource? workOffsets = null) =>
+        new GCodeGeometryBuilder(() => new GCodeEmulator(), workOffsets ?? new WorkOffsetSource());
 }

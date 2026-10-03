@@ -251,4 +251,20 @@ public class GCodeViewerViewModelTests
         ((double)viewModel.Bounds.Min[2]).Should().BeApproximately(-3d, 1e-3);
         ((double)viewModel.Bounds.Max[2]).Should().BeApproximately(10d, 1e-3);
     }
+
+    [Fact]
+    public void Render_PlacesTheProgramWhereTheMachineWillCutIt()
+    {
+        // The offsets the controller reports shift the whole toolpath: this is what makes the
+        // viewer agree with the machine instead of drawing everything around the origin.
+        WorkOffsetSource offsets = _provider.GetRequiredService<WorkOffsetSource>();
+        offsets.SetOffset(1, new Point3D(100d, 50d, -10d));   // G54
+
+        var viewModel = CreateViewModel();
+        Load(viewModel, "G0 X0 Y0 Z0", "G1 X10 Y0 Z0");
+
+        ((double)viewModel.Bounds.Max[0]).Should().BeApproximately(110d, 1e-3);
+        ((double)viewModel.Bounds.Max[1]).Should().BeApproximately(50d, 1e-3);
+        ((double)viewModel.Bounds.Min[2]).Should().BeApproximately(-10d, 1e-3);
+    }
 }

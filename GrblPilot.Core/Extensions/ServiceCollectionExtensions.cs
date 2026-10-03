@@ -76,8 +76,13 @@ public static class ServiceCollectionExtensions
         // it is registered transient and the geometry builder takes a fresh instance per
         // build — the viewer builds geometry off the UI thread while the user keeps working.
         services.AddTransient<IGCodeEmulator, GCodeEmulator>();
+        services.AddSingleton<WorkOffsetSource>();
+        services.AddSingleton<IWorkOffsetSource>(provider =>
+            provider.GetRequiredService<WorkOffsetSource>());
         services.AddSingleton<IGCodeGeometryBuilder>(provider =>
-            new GCodeGeometryBuilder(provider.GetRequiredService<IGCodeEmulator>));
+            new GCodeGeometryBuilder(
+                () => provider.GetRequiredService<IGCodeEmulator>(),
+                provider.GetRequiredService<IWorkOffsetSource>()));
         services.AddSingleton<IGCodeViewerConfig, GCodeViewerConfig>();
 
         return services;

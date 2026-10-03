@@ -42,6 +42,8 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.GCode;
+using GrblPilot.Core.GCode.Tokens;
+using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
 
@@ -58,10 +60,12 @@ namespace GrblPilot.UI.ViewModels;
 public partial class OffsetViewModel : ObservableObject
 {
     private readonly IGrblProtocol _grbl;
+    private readonly WorkOffsetSource _workOffsets;
 
-    public OffsetViewModel(IGrblProtocol grbl)
+    public OffsetViewModel(IGrblProtocol grbl, WorkOffsetSource workOffsets)
     {
         _grbl = grbl;
+        _workOffsets = workOffsets;
 
         // Keep the read-only "현재 위치" panel in sync with status reports.
         _grbl.StatusReportReceived += (_, report) => OnStatusReportReceived(report);
@@ -341,7 +345,11 @@ public partial class OffsetViewModel : ObservableObject
     ///   [G30:0.000,0.000,0.000,0.000]
     ///   [G92:0.000,0.000,0.000,0.000]
     /// </summary>
-    private void ParseOffsets(string response)
+    /// <remarks>
+    /// The G54-G59 entries are also published to the toolpath viewer, which uses them to place
+    /// a program where the machine will actually cut it.
+    /// </remarks>
+    public void ParseOffsets(string response)
     {
         if (string.IsNullOrWhiteSpace(response))
             return;
@@ -375,6 +383,21 @@ public partial class OffsetViewModel : ObservableObject
 
                 _offsets[code] = pt;
             }
+        }
+
+        PublishWorkOffsets();
+    }
+
+    /// <summary>
+    /// Hand the G54-G59 offsets to the toolpath viewer, which places a program in the frame the
+    /// machine will actually cut it in.
+    /// </summary>
+    private void PublishWorkOffsets()
+    {
+        for (int index = 0; index < 6; index++)
+        {
+            if (_offsets.TryGetValue(CoordinateSystems[index], out var pt))
+                _workOffsets.SetOffset(index + 1, new Point3D(pt.X, pt.Y, pt.Z));
         }
     }
 }

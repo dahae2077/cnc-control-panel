@@ -1,5 +1,7 @@
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.GCode;
+using GrblPilot.Core.GCode.Tokens;
+using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
 using GrblPilot.IntegrationTests.Mocks;
@@ -22,6 +24,7 @@ public class OffsetViewModelTests : IDisposable
             .AddSingleton<ICommunicationStream>(new MockCommunicationStream())
             .AddSingleton<IGrblProtocol, GrblProtocol>()
             .AddSingleton<IMachineState, MachineState>()
+            .AddSingleton<WorkOffsetSource>()
             .AddSingleton<OffsetViewModel>()
             .BuildServiceProvider();
 
@@ -130,6 +133,25 @@ public class OffsetViewModelTests : IDisposable
         _vm.SelectOffsetCommand.Execute("G56");
 
         _vm.OffsetX.Should().Be(0.0);
+    }
+
+    [Fact]
+    public void ParseOffsets_PublishesTheWorkSystemsToTheViewer()
+    {
+        // The toolpath viewer needs these to place a program in the machine frame; the offset
+        // panel is where the controller's $# response arrives.
+        _vm.ParseOffsets(
+            "[G54:10.000,20.000,30.000,0.000]\n" +
+            "[G55:-1.500,0.000,2.000,0.000]\n" +
+            "[G59:0.000,0.000,-5.000,0.000]\n" +
+            "[G92:1.000,1.000,1.000,0.000]");
+
+        WorkOffsetSource source = _services.GetRequiredService<WorkOffsetSource>();
+
+        source.GetOffset(1).Should().Be(new Point3D(10d, 20d, 30d));
+        source.GetOffset(2).Should().Be(new Point3D(-1.5d, 0d, 2d));
+        source.GetOffset(3).Should().Be(new Point3D(0d, 0d, 0d), "G56 was not reported");
+        source.GetOffset(6).Should().Be(new Point3D(0d, 0d, -5d));
     }
 
     public void Dispose()

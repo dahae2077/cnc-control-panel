@@ -51,12 +51,18 @@ namespace GrblPilot.Core.GCode.Viewer;
 /// </remarks>
 public sealed class GCodeGeometryBuilder : IGCodeGeometryBuilder
 {
-    private readonly Func<IGCodeEmulator> _emulatorFactory;
+    /// <summary>Coordinate systems a program can select: G54 to G59.</summary>
+    private const int CoordinateSystemCount = 6;
 
-    public GCodeGeometryBuilder(Func<IGCodeEmulator> emulatorFactory)
+    private readonly Func<IGCodeEmulator> _emulatorFactory;
+    private readonly IWorkOffsetSource _workOffsets;
+
+    public GCodeGeometryBuilder(Func<IGCodeEmulator> emulatorFactory, IWorkOffsetSource workOffsets)
     {
         _emulatorFactory = emulatorFactory
             ?? throw new ArgumentNullException(nameof(emulatorFactory));
+
+        _workOffsets = workOffsets ?? throw new ArgumentNullException(nameof(workOffsets));
     }
 
     /// <inheritdoc/>
@@ -75,6 +81,11 @@ public sealed class GCodeGeometryBuilder : IGCodeGeometryBuilder
         // the machine happens to sit. (Arcs cache their centre on first use, so the same token
         // list must always be emulated from the same start position.)
         emulator.SetStartPosition(new Point3D(0d, 0d, 0d));
+
+        // Hand the emulator the offsets the controller reported, so a program that selects
+        // G54…G59 is drawn in the machine frame rather than at the origin.
+        for (int coordinateSystem = 1; coordinateSystem <= CoordinateSystemCount; coordinateSystem++)
+            emulator.SetWorkOffset(coordinateSystem, _workOffsets.GetOffset(coordinateSystem));
 
         // Curves are already subdivided by the emulator, which owns the coordinate-system
         // transform; this layer only classifies and accumulates.

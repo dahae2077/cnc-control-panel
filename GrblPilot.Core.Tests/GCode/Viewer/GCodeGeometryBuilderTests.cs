@@ -263,6 +263,32 @@ public class GCodeGeometryBuilderTests
         second.EndOf(second.SegmentCount - 1).Should().Be(first.EndOf(first.SegmentCount - 1));
     }
 
+    [Fact]
+    public void WorkOffsetsFromTheMachine_PlaceTheProgramInTheMachineFrame()
+    {
+        // The offsets the controller reports (its $# response) decide where the program sits.
+        var offsets = new WorkOffsetSource();
+        offsets.SetOffset(1, new Point3D(100d, 50d, -10d));   // G54
+        IGCodeGeometryBuilder builder = ViewerTestSupport.CreateBuilder(offsets);
+
+        ToolpathGeometry geometry = builder.Build(
+            ViewerTestSupport.Parse("G0 X0 Y0 Z0", "G1 X10 Y0 Z0"),
+            new GCodeViewerConfig());
+
+        geometry.Bounds.Max[0].Should().BeApproximately(110d, 1e-4);
+        geometry.Bounds.Max[1].Should().BeApproximately(50d, 1e-4);
+        geometry.Bounds.Min[2].Should().BeApproximately(-10d, 1e-4);
+    }
+
+    [Fact]
+    public void WithoutMachineOffsets_TheProgramStaysAtTheOrigin()
+    {
+        ToolpathGeometry geometry = ViewerTestSupport.Build("G0 X0 Y0", "G1 X10 Y0");
+
+        geometry.Bounds.Min[0].Should().Be(0d);
+        geometry.Bounds.Max[0].Should().Be(10d);
+    }
+
     /// <summary>Run blocks through a fresh emulator and force the lazy walk.</summary>
     private static List<RunAction> Run(params string[] blocks)
     {
