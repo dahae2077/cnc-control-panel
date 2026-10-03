@@ -54,12 +54,12 @@
         </StackPanel>
         </Border>
 
-        <!-- 컨텐츠 영역: MDI (상단고정) + 조그 (하단고정) + 퀵 패널 -->
+        <!-- 컨텐츠 영역: 퀵 패널(채움) + 조그 + MDI
+             도킹 순서가 곧 배치다 — 먼저 선언한 Bottom 이 더 아래에 놓이므로 MDI 가 맨 아래,
+             조그가 그 위에 온다. -->
         <DockPanel>
-            <!-- MDI 입력창 (항상 보임) -->
-            <!-- MDI 입력 + Cycle Start / Feed Hold (실시간 명령 포함) -->
-            <views:MDIView DockPanel.Dock="Top" Margin="0,0,0,4"
-                           DataContext="{Binding MDI}"/>
+            <!-- MDI 입력창 — 오른쪽 열 맨 아래에 붙는다. -->
+            <views:MDIView DockPanel.Dock="Bottom" DataContext="{Binding MDI}"/>
             <!-- 조그 — 가장 자주 쓰는 수동 제어라 퀵 탭 뒤에 숨기지 않고 항상 노출한다.
                  ScrollViewer 로 감싸 창이 낮아도 버튼이 찌그러지는 대신 스크롤되게 한다. -->
             <ScrollViewer DockPanel.Dock="Bottom" Margin="0,4,0,0">

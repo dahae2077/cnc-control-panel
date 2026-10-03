@@ -362,6 +362,23 @@ public class MainWindowE2ETests : IDisposable
     }
 
     /// <summary>
+    /// The MDI box belongs at the bottom of the right column, with the jog panel above it: both
+    /// are docked in declaration order, so the first Bottom child ends up lowest.
+    /// </summary>
+    [AvaloniaFact]
+    public void MdiPanel_SitsBelowTheJogPanel()
+    {
+        var window = CreateWindow();
+
+        var jog = FindLogicalDescendant<JogView>(window)!;
+        var mdi = FindLogicalDescendant<MDIView>(window)!;
+
+        mdi.Bounds.Y.Should().BeGreaterThan(jog.Bounds.Y,
+            "the MDI box is the bottom-most panel of the right column");
+        jog.Bounds.Height.Should().BeGreaterThan(0, "and the jog panel is still there, above it");
+    }
+
+    /// <summary>
     /// The jog panel owns the keyboard: it is focusable, the input behaviour is attached to the
     /// panel itself (not to the window), and its border shows the focus state — which is what
     /// tells the operator that the arrow keys will jog.
