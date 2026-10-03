@@ -14,8 +14,8 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Header -->
-            <TextBlock Grid.Row="0" Text="Jog" FontWeight="Bold" Margin="0,0,0,6"/>
+            <!-- Header — 퀵 탭 토글이 사라져 이제 이 키가 패널 제목을 담당한다. -->
+            <TextBlock Grid.Row="0" Text="{DynamicResource Grbl_QuickJog}" FontWeight="Bold" Margin="0,0,0,6"/>
 
             <!-- Step selection -->
             <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,6">

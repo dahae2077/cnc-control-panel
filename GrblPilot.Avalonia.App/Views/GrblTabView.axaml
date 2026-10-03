@@ -20,18 +20,13 @@
     </Border>
 
     <!-- ── 우측 영역: 제어 패널 + 세로 퀵 탭 ── -->
+    <!-- 조그는 전환 대상이 아니라 하단에 상시 표시한다(MainViewModel.SwitchQuickPanel 참조). -->
     <DockPanel DockPanel.Dock="Right" Width="420" Margin="6,0,0,0">
         <!-- 우측 가장자리 세로 퀵 탭 버튼 -->
         <Border DockPanel.Dock="Right" Width="40"
                 Background="#2D2D2D"
                 BorderBrush="#555" BorderThickness="1,1,1,1">
         <StackPanel Spacing="0">
-            <ToggleButton Content="J" Height="36" Width="38"
-                          FontWeight="Bold" FontSize="15"
-                          ToolTip.Tip="{DynamicResource Grbl_QuickJog}"
-                          IsChecked="{Binding IsQuickPanelJog}"
-                          Command="{Binding SwitchQuickPanelCommand}"
-                          CommandParameter="Jog"/>
             <ToggleButton Content="M" Height="36" Width="38"
                           FontWeight="Bold" FontSize="15"
                           ToolTip.Tip="{DynamicResource Grbl_QuickMacro}"
@@ -59,12 +54,15 @@
         </StackPanel>
         </Border>
 
-        <!-- 컨텐츠 영역: MDI (상단고정) + 패널 오버레이 -->
+        <!-- 컨텐츠 영역: MDI (상단고정) + 조그 (하단고정) + 퀵 패널 -->
         <DockPanel>
             <!-- MDI 입력창 (항상 보임) -->
             <!-- MDI 입력 + Cycle Start / Feed Hold (실시간 명령 포함) -->
             <views:MDIView DockPanel.Dock="Top" Margin="0,0,0,4"
                            DataContext="{Binding MDI}"/>
+            <!-- 조그 — 가장 자주 쓰는 수동 제어라 퀵 탭 뒤에 숨기지 않고 항상 노출한다. -->
+            <views:JogView DockPanel.Dock="Bottom" Margin="0,4,0,0"
+                           DataContext="{Binding Jog}"/>
             <Grid>
             <!-- ── 메인 패널 (기본) ── -->
             <ScrollViewer IsVisible="{Binding IsQuickPanelMain}">
@@ -201,13 +199,6 @@
                         </StackPanel>
                     </Border>
                     <views:THCMonitorView DataContext="{Binding THCMonitor}" Margin="0,4,0,0"/>
-                </StackPanel>
-            </ScrollViewer>
-
-            <!-- ── Jog 패널 ── -->
-            <ScrollViewer IsVisible="{Binding IsQuickPanelJog}">
-                <StackPanel Margin="4">
-                    <views:JogView DataContext="{Binding Jog}"/>
                 </StackPanel>
             </ScrollViewer>
 

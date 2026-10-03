@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
@@ -15,9 +16,10 @@ namespace GrblPilot.IntegrationTests.UI;
 /// <summary>
 /// End-to-end UI tests using Avalonia Headless XUnit.
 /// Opens MainWindow with full DI and verifies the composition that MainWindow.axaml
-/// actually declares. The Grbl tab hosts its job/spindle/feed controls inline and
-/// switches Jog/Macro/Goto/Outline panels via MainViewModel.QuickPanel, so tests
-/// inspect the logical tree and drive the quick-panel state directly.
+/// actually declares. The Grbl tab hosts its job/spindle/feed controls inline, keeps the
+/// jog panel pinned at the bottom of the right column, and switches Macro/Goto/Outline/
+/// MachinePos via MainViewModel.QuickPanel — so tests inspect the logical tree and drive
+/// the quick-panel state directly.
 /// </summary>
 public class MainWindowE2ETests : IDisposable
 {
@@ -192,15 +194,38 @@ public class MainWindowE2ETests : IDisposable
 
     // -- Quick panel tests ------------------------------
 
+    /// <summary>
+    /// Jogging is the shortest path from "a click" to "the machine moved", so the panel is
+    /// pinned at the bottom of the right column: it must be reachable without selecting a
+    /// quick panel first.
+    /// </summary>
     [AvaloniaFact]
-    public void QuickPanel_Jog_IsSelected_And_Hosts_JogView()
+    public void JogPanel_IsVisible_Without_Selecting_AQuickPanel()
     {
         var window = CreateWindow();
 
-        _vm.SwitchQuickPanelCommand.Execute("Jog");
+        var jog = FindLogicalDescendant<JogView>(window);
+        jog.Should().NotBeNull("the right column must host JogView");
+        jog!.IsVisible.Should().BeTrue(
+            "the jog panel must be visible without switching a quick panel");
 
-        _vm.IsQuickPanelJog.Should().BeTrue("QuickPanel must switch to Jog");
-        FindLogicalDescendant<JogView>(window).Should().NotBeNull("Jog panel must host JogView");
+        _vm.QuickPanel.Should().Be("Main", "the switchable area still opens on Main");
+    }
+
+    /// <summary>The jog panel is pinned, so it must not stay in the quick-panel toggle strip.</summary>
+    [AvaloniaFact]
+    public void QuickToggleStrip_Keeps_Only_TheSwitchablePanels()
+    {
+        var window = CreateWindow();
+
+        var toggles = window.GetLogicalDescendants()
+            .OfType<ToggleButton>()
+            .Select(t => t.Content as string)
+            .OfType<string>()
+            .ToList();
+
+        toggles.Should().NotContain("J", "jog lives in the pinned panel, not behind a toggle");
+        toggles.Should().Contain(["M", "G", "O", "MP"], "the other quick panels keep their toggles");
     }
 
     [AvaloniaFact]
@@ -208,11 +233,25 @@ public class MainWindowE2ETests : IDisposable
     {
         CreateWindow();
 
-        _vm.SwitchQuickPanelCommand.Execute("Jog");
-        _vm.IsQuickPanelJog.Should().BeTrue();
+        _vm.SwitchQuickPanelCommand.Execute("Macro");
+        _vm.IsQuickPanelMacro.Should().BeTrue();
+
+        _vm.SwitchQuickPanelCommand.Execute("Macro");
+        _vm.IsQuickPanelMain.Should().BeTrue("re-selecting the active panel returns to Main");
+    }
+
+    /// <summary>
+    /// "Jog" is no longer a switchable panel. A stale caller passing it must not leave the
+    /// column showing no panel at all.
+    /// </summary>
+    [AvaloniaFact]
+    public void SwitchQuickPanel_Unknown_Panel_FallsBack_To_Main()
+    {
+        CreateWindow();
 
         _vm.SwitchQuickPanelCommand.Execute("Jog");
-        _vm.IsQuickPanelMain.Should().BeTrue("re-selecting the active panel returns to Main");
+
+        _vm.IsQuickPanelMain.Should().BeTrue("an unknown panel name must fall back to Main");
     }
 
     // -- Status bar -------------------------------------

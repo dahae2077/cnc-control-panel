@@ -198,7 +198,7 @@ GrblPilot.Avalonia.App (net9.0, WinExe, Avalonia 11.2.3)
 
 ### F-12 🟡 `MainWindow.axaml` 496줄 (규칙 한계까지 4줄)
 
-- 상한 500줄 규칙은 지켰지만 여유가 4줄이다. 파일 하나가 메뉴/툴바/좌측 DRO·Signals/우측 6개 퀵패널/하단 제어바/상태바를 모두 담는다.
+- 상한 500줄 규칙은 지켰지만 여유가 4줄이다. 파일 하나가 메뉴/툴바/좌측 DRO·Signals/우측 퀵패널 + 조그(상시)/하단 제어바/상태바를 모두 담는다.
 - 권고: `StatusBarView`, `GrblTabView`, `QuickPanelHost` 정도로 분할 — 후속 기능 추가 시 즉시 규칙 위반이 되므로 **선제 분할** 권장.
 
 ### F-13 🟡 죽은 테스트 프로젝트 / 검증 공백
@@ -692,7 +692,7 @@ GrblPilot.E2ETests/                      # net9.0, GrblSimulator·앱·UI·Core 
 | `ConnectE2ETests.DisconnectedRun_…` | 연결하지 않으면 `Unknown` 유지(가짜 활성 상태 방지) |
 | `ProgramListE2ETests.LoadingAFile_…` | 파일 로드 → 진행률 총계 + 목록 + **렌더된 그리드에 라인 표시** |
 | `ProgramListE2ETests.UnloadingAFile_…` | 언로드가 목록·총계를 함께 비움 |
-| `JogE2ETests.XPlusClick_MovesTheMachine_…` | 조그 토글 클릭 → **X+ 클릭** → `$J=` 전송 → DRO가 따라옴 |
+| `JogE2ETests.XPlusClick_MovesTheMachine_…` | 상시 표시된 조그 패널에서 **X+ 클릭** → `$J=` 전송 → DRO가 따라옴 |
 | `MdiE2ETests.TypingInTheMdiBox_…` | MDI **타이핑** → 전송 클릭 → 시뮬레이터가 라인 수신 + 응답 이력 |
 | `LanguageE2ETests.SwitchingLanguage_…` | 언어 전환이 **화면 문자열**을 다시 렌더 |
 | `ArtifactE2ETests.Bundle_Contains…` | 디버그 번들에 예외·로그·상태·**실제 PNG** 포함 |

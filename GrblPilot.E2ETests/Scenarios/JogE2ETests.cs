@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using GrblPilot.E2ETests.Support;
 using Xunit.Abstractions;
@@ -27,10 +26,7 @@ public class JogE2ETests(ITestOutputHelper output) : E2ETestBase(output)
             // A 1 mm step, so the move is visible regardless of the default step preset.
             session.Main.Jog.JogStepIndex = 4;
 
-            // Open the jog panel by clicking its toolbar toggle, then click X+.
-            Control jogToggle = session.Window.FindAll<ToggleButton>().Single(t => (t.Content as string) == "J");
-            E2EInput.Click(session.Window, jogToggle);
-
+            // The jog panel is pinned in the right column, so X+ is clickable straight away.
             Control xPlus = FindJogButton(session.Window, "X", "+");
             double before = session.Status.MposX;
             E2EInput.Click(session.Window, xPlus);

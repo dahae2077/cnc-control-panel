@@ -159,9 +159,12 @@ public partial class MainViewModel : ObservableObject
 
     // ── Quick panel switching (right side) ─────────────
 
+    /// <remarks>
+    /// 조그 패널은 전환 대상이 아니다 — <c>GrblTabView</c>가 우측 영역 하단에 상시
+    /// 표시하므로 퀵 탭에 넣지 않는다.
+    /// </remarks>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsQuickPanelMain))]
-    [NotifyPropertyChangedFor(nameof(IsQuickPanelJog))]
     [NotifyPropertyChangedFor(nameof(IsQuickPanelMacro))]
     [NotifyPropertyChangedFor(nameof(IsQuickPanelGoto))]
     [NotifyPropertyChangedFor(nameof(IsQuickPanelOutline))]
@@ -169,17 +172,23 @@ public partial class MainViewModel : ObservableObject
     private string _quickPanel = "Main";
 
     public bool IsQuickPanelMain => QuickPanel == "Main";
-    public bool IsQuickPanelJog => QuickPanel == "Jog";
     public bool IsQuickPanelMacro => QuickPanel == "Macro";
     public bool IsQuickPanelGoto => QuickPanel == "Goto";
     public bool IsQuickPanelOutline => QuickPanel == "Outline";
     public bool IsQuickPanelMachinePos => QuickPanel == "MachinePos";
 
-    /// <summary>우측 퀵 패널 전환 (Main/Jog/Macro/Goto/Outline/MachinePos)</summary>
+    /// <summary>우측 퀵 패널 전환 (Main/Macro/Goto/Outline/MachinePos)</summary>
     [RelayCommand]
     private void SwitchQuickPanel(string panel)
     {
-        QuickPanel = panel == QuickPanel ? "Main" : panel;
+        QuickPanel = panel == QuickPanel || !IsSwitchablePanel(panel) ? "Main" : panel;
     }
+
+    /// <summary>
+    /// 하단에 상시 표시되는 조그를 포함해 알 수 없는 이름은 걸러 낸다. 그대로 대입하면
+    /// 어떤 패널도 보이지 않는 빈 영역만 남는다.
+    /// </summary>
+    private static bool IsSwitchablePanel(string panel) =>
+        panel is "Macro" or "Goto" or "Outline" or "MachinePos";
 }
 
