@@ -252,7 +252,13 @@ public class GCodeParser : IGCodeParser
             // ── Scaling (G50/G51) ───────────────────────────
             if (mg.HasFlag(ModalGroups.G11))
             {
-                _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G11, Commands.G51), lineNum, bd));
+                Commands scaling = WordOf(result, ModalGroups.G11, Commands.G51);
+
+                // G51 takes its factors from axis words, which the emulator reads off the
+                // typed token; a plain token dropped them and scaling did nothing.
+                _tokens.Add(scaling == Commands.G51
+                    ? new GCScaling(scaling, lineNum, v.XYZ, result.AxisWords, bd)
+                    : new GCodeToken(scaling, lineNum, bd));
             }
 
             // ── Cutter radius compensation (G40) ────────────
@@ -264,7 +270,12 @@ public class GCodeParser : IGCodeParser
             // ── Tool length offset (G43/G43.1/G49) ──────────
             if (mg.HasFlag(ModalGroups.G8))
             {
-                _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G8, Commands.G43), lineNum, bd));
+                Commands toolOffset = WordOf(result, ModalGroups.G8, Commands.G43);
+
+                // G43.1 carries the offset in axis words (the dynamic form).
+                _tokens.Add(toolOffset == Commands.G43_1
+                    ? new GCToolOffsets(toolOffset, lineNum, v.XYZ, result.AxisWords, bd)
+                    : new GCodeToken(toolOffset, lineNum, bd));
             }
 
             // ── Coordinate system (G54-G59) ─────────────────
@@ -300,7 +311,13 @@ public class GCodeParser : IGCodeParser
             // ── Rotation (G68/G69) ──────────────────────────
             if (mg.HasFlag(ModalGroups.G16))
             {
-                _tokens.Add(new GCodeToken(WordOf(result, ModalGroups.G16, Commands.G68), lineNum, bd));
+                Commands rotation = WordOf(result, ModalGroups.G16, Commands.G68);
+
+                // G68 takes its angle from the R word; a plain token dropped it, so the
+                // rotation never reached the emulator.
+                _tokens.Add(rotation == Commands.G68
+                    ? new GCRotate(rotation, lineNum, v.XYZ, result.AxisWords, v.R, bd)
+                    : new GCodeToken(rotation, lineNum, bd));
             }
         }
 

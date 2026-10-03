@@ -221,4 +221,36 @@ public class GCodeParserContractTests
         result.Success.Should().BeFalse();
         result.ErrorMessage.Should().Contain("Repeated word");
     }
+
+    [Fact]
+    public void G68_ProducesARotateTokenCarryingTheAngle()
+    {
+        // The emulator reads the angle off GCRotate; a plain token meant G68 was ignored.
+        var result = CreateParser().ParseBlock("G68 R90");
+
+        GCRotate rotate = result.Tokens.OfType<GCRotate>().Single();
+        rotate.Command.Should().Be(Commands.G68);
+        rotate.R.Should().Be(90d);
+    }
+
+    [Fact]
+    public void G51_ProducesAScalingTokenCarryingTheFactors()
+    {
+        var result = CreateParser().ParseBlock("G51 X2 Y3");
+
+        GCScaling scaling = result.Tokens.OfType<GCScaling>().Single();
+        scaling.Command.Should().Be(Commands.G51);
+        scaling.X.Should().Be(2d);
+        scaling.Y.Should().Be(3d);
+    }
+
+    [Fact]
+    public void G431_ProducesAToolOffsetTokenCarryingTheAxisWords()
+    {
+        var result = CreateParser().ParseBlock("G43.1 Z-1.5");
+
+        GCToolOffsets toolOffset = result.Tokens.OfType<GCToolOffsets>().Single();
+        toolOffset.Command.Should().Be(Commands.G43_1);
+        toolOffset.Z.Should().Be(-1.5d);
+    }
 }
