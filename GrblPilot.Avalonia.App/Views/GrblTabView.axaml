@@ -333,16 +333,33 @@
     <!-- NOTE: no DataContext override here — the sub-tabs resolve
          GCodeList / Console against MainViewModel. -->
     <DockPanel>
+        <!-- 서브탭 순서 = MainViewModel.GcodeAreaTabIndex 계약.
+             0 = 프로그램(목록 ‖ 3D 뷰 분할), 1 = 콘솔. -->
         <TabControl TabStripPlacement="Bottom" Margin="0,4,0,0" SelectedIndex="{Binding GcodeAreaTabIndex}">
             <TabItem Header="{DynamicResource Grbl_ProgramTab}">
-                <views:GCodeListView DataContext="{Binding GCodeList}" Margin="4"/>
-            </TabItem>
-            <TabItem Header="{DynamicResource Grbl_Tab3DView}">
-                <Border Padding="20">
-                    <TextBlock Text="{DynamicResource Grbl_ViewerPlaceholder}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                               Foreground="Gray" FontSize="16"/>
-                </Border>
+                <!-- 목록과 3D 뷰를 나란히 두고 스플리터로 폭을 조절한다: 프로그램을 보면서
+                     동시에 형상을 확인하기 위해서다. -->
+                <Grid ColumnDefinitions="11*,4,9*">
+                    <views:GCodeListView Grid.Column="0" DataContext="{Binding GCodeList}" Margin="4"/>
+
+                    <GridSplitter Grid.Column="1" Name="ProgramSplitter"
+                                  ResizeDirection="Columns"
+                                  Background="#484848"
+                                  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+
+                    <Border x:Name="Viewer3DPane" Grid.Column="2" Padding="12" Margin="4"
+                            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
+                            Background="#2D2D2D">
+                        <StackPanel Spacing="6" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource Grbl_Tab3DView}"
+                                       HorizontalAlignment="Center"
+                                       Foreground="#CCCCCC" FontSize="15" FontWeight="Bold"/>
+                            <TextBlock Text="{DynamicResource Grbl_ViewerPlaceholder}"
+                                       HorizontalAlignment="Center"
+                                       Foreground="Gray" FontSize="14"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
             </TabItem>
             <TabItem Header="{DynamicResource Grbl_ConsoleTab}">
                 <views:ConsoleView DataContext="{Binding Console}" Margin="4"/>

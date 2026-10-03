@@ -123,13 +123,19 @@ public partial class MainViewModel : ObservableObject
 
     // ── GCode area sub-tabs (program / 3D view / console) ────────
 
-    /// <summary>Selected sub-tab of the GCode area. 2 = console.</summary>
+    /// <summary>
+    /// Selected sub-tab of the GCode area. The listing and the 3D view share one tab — they are a
+    /// split pane, so both are on screen at once — which leaves 0 = program, 1 = console.
+    /// </summary>
     [ObservableProperty]
     private int _gcodeAreaTabIndex;
 
+    /// <summary>Index of the console sub-tab in <c>GrblTabView.axaml</c>.</summary>
+    public const int ConsoleAreaTabIndex = 1;
+
     /// <summary>Select the console sub-tab.</summary>
     [RelayCommand]
-    private void OpenConsole() => GcodeAreaTabIndex = 2;
+    private void OpenConsole() => GcodeAreaTabIndex = ConsoleAreaTabIndex;
 
     /// <summary>Select the GCode program listing sub-tab.</summary>
     [RelayCommand]

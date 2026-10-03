@@ -534,10 +534,10 @@ public class MainWindowE2ETests : IDisposable
     {
         var window = CreateWindow();
 
-        // The Grbl tab hosts an inner 3-item TabControl: program / 3D view / console.
+        // The Grbl tab hosts an inner 2-item TabControl: program (the split pane) / console.
         var inner = window.GetLogicalDescendants()
             .OfType<TabControl>()
-            .FirstOrDefault(t => t.ItemCount == 3);
+            .FirstOrDefault(t => t.ItemCount == 2);
         inner.Should().NotBeNull("Grbl tab must host the GCode sub-tab control");
 
         inner!.SelectedIndex = 0; // program
@@ -546,11 +546,45 @@ public class MainWindowE2ETests : IDisposable
         gcodeList!.DataContext.Should().BeOfType<GCodeListViewModel>(
             "GCodeListView must bind to MainViewModel.GCodeList, not to JobViewModel");
 
-        inner.SelectedIndex = 2; // console
+        inner.SelectedIndex = MainViewModel.ConsoleAreaTabIndex;
         var console = FindLogicalDescendant<ConsoleView>(window);
         console.Should().NotBeNull("console sub-tab must host ConsoleView");
         console!.DataContext.Should().BeOfType<ConsoleViewModel>(
             "ConsoleView must bind to MainViewModel.Console");
+    }
+
+    /// <summary>
+    /// The program listing and the 3D view are one split pane: both are on screen together, with a
+    /// divider the operator can drag — watching the toolpath while scrolling the program is the
+    /// point of putting them side by side.
+    /// </summary>
+    [AvaloniaFact]
+    public void ProgramTab_SplitsTheListingAndThe3DView()
+    {
+        var window = CreateWindow();
+        var listing = FindLogicalDescendant<GCodeListView>(window)!;
+
+        var viewer = window.GetLogicalDescendants()
+            .OfType<Border>()
+            .Distinct()
+            .SingleOrDefault(b => b.Name == "Viewer3DPane");
+        viewer.Should().NotBeNull("the 3D view must be on screen next to the program");
+        viewer!.IsVisible.Should().BeTrue();
+
+        var splitter = window.GetLogicalDescendants()
+            .OfType<GridSplitter>()
+            .Distinct()
+            .SingleOrDefault(s => s.Name == "ProgramSplitter");
+        splitter.Should().NotBeNull("and a divider must separate them");
+        splitter!.ResizeDirection.Should().Be(GridResizeDirection.Columns,
+            "the panes are side by side, so the divider moves horizontally");
+
+        listing.Bounds.Width.Should().BeGreaterThan(0, "both panes get a share of the width");
+        viewer.Bounds.Width.Should().BeGreaterThan(0);
+        listing.Bounds.X.Should().BeLessThan(splitter.Bounds.X,
+            "the listing sits left of the divider");
+        viewer.Bounds.X.Should().BeGreaterThan(splitter.Bounds.X,
+            "and the 3D view sits right of it");
     }
     [AvaloniaFact]
     public void HelpAndConnectionMenus_AreWiredToDialogCommands()
@@ -586,12 +620,13 @@ public class MainWindowE2ETests : IDisposable
     public void OpenConsoleCommand_SelectsConsoleSubTab()
     {
         var window = CreateWindow();
-        var inner = window.GetLogicalDescendants().OfType<TabControl>().First(t => t.ItemCount == 3);
+        var inner = window.GetLogicalDescendants().OfType<TabControl>().First(t => t.ItemCount == 2);
 
         _vm.OpenConsoleCommand.Execute(null);
 
-        _vm.GcodeAreaTabIndex.Should().Be(2);
-        inner.SelectedIndex.Should().Be(2, "the console sub-tab must be selected");
+        _vm.GcodeAreaTabIndex.Should().Be(MainViewModel.ConsoleAreaTabIndex);
+        inner.SelectedIndex.Should().Be(MainViewModel.ConsoleAreaTabIndex,
+            "the console sub-tab must be selected");
 
         _vm.OpenProgramCommand.Execute(null);
         _vm.GcodeAreaTabIndex.Should().Be(0);
