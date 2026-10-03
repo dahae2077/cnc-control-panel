@@ -41,6 +41,24 @@ using GrblPilot.Core.GCode.Tokens;
 namespace GrblPilot.Core.GCode.Viewer;
 
 /// <summary>
+/// Type of a toolpath segment, used to colour the path and to filter it.
+/// </summary>
+public enum ToolpathMoveType
+{
+    /// <summary>No movement.</summary>
+    None,
+
+    /// <summary>Cutting feed move (G1, G2, G3, G5, ...).</summary>
+    Cut,
+
+    /// <summary>Rapid positioning move (G0).</summary>
+    Rapid,
+
+    /// <summary>Retract move (canned cycle retraction).</summary>
+    Retract
+}
+
+/// <summary>
 /// An immutable, render-ready snapshot of a GCode program's toolpath.
 /// <para>
 /// Segments are stored in <b>program order</b> as flat arrays (not per-segment objects):

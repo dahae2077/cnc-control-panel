@@ -1,7 +1,7 @@
 /*
  * GCodeViewerViewModel.cs - part of ioSender UI library
  *
- * v0.01 / 2025-06-21 / Io Engineering (Terje Io)
+ * v0.01 / 2026-10-04 / Io Engineering (Terje Io)
  */
 
 /*
@@ -14,9 +14,9 @@ are permitted provided that the following conditions are met:
 · Redistributions of source code must retain the above copyright notice, this
 list of conditions and the following disclaimer.
 
-· Redistributions in binary form must reproduce the above copyright notice, this
-list of conditions and the following disclaimer in the documentation and/or
-other materials provided with the distribution.
+· Redistributions in binary form must reproduce the above copyright notice,
+this list of conditions and the following disclaimer in the documentation
+and/or other materials provided with the distribution.
 
 · Neither the name of the copyright holder nor the names of its contributors may
 be used to endorse or promote products derived from this software without
@@ -34,126 +34,168 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
-using System.Collections.ObjectModel;
+using System.Numerics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GrblPilot.Core.GCode;
 using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
 
 namespace GrblPilot.UI.ViewModels;
 
 /// <summary>
-/// ViewModel for the 3D GCode toolpath viewer.
-/// Consumes <see cref="IGCodeEmulator"/> to convert parsed tokens
-/// into flat toolpath segments, and exposes them for the WPF view.
+/// ViewModel for the 3D GCode toolpath viewer: owns the toolpath snapshot, the camera, and the
+/// progress highlight the view draws.
 /// </summary>
+/// <remarks>
+/// The geometry is a single immutable snapshot that is replaced wholesale, and the camera is a
+/// plain object the view reads every frame. Nothing here raises a notification per move: a
+/// program with hundreds of thousands of moves would otherwise drown the UI thread in events
+/// before the first pixel is drawn.
+/// </remarks>
 public partial class GCodeViewerViewModel : ObservableObject
 {
-    private readonly IGCodeEmulator _emulator;
+    private readonly IGCodeGeometryBuilder _builder;
+    private readonly IGCodeViewerConfig _config;
 
-    /// <summary>Cut motion segments (G1, G2, G3, G5).</summary>
-    public ObservableCollection<ToolpathSegment> CutSegments { get; } = new();
+    private ViewportSize _viewport;
 
-    /// <summary>Rapid motion segments (G0).</summary>
-    public ObservableCollection<ToolpathSegment> RapidSegments { get; } = new();
-
-    /// <summary>Retract motion segments (canned cycle retracts).</summary>
-    public ObservableCollection<ToolpathSegment> RetractSegments { get; } = new();
-
-    /// <summary>Bounding box of the entire toolpath.</summary>
-    [ObservableProperty]
-    private GcodeBoundingBox? _boundingBox;
-
-    [ObservableProperty]
-    private bool _hasToolpath;
-
-    [ObservableProperty]
-    private double _minX, _minY, _minZ, _maxX, _maxY, _maxZ;
-
-    public GCodeViewerViewModel(IGCodeEmulator emulator)
+    public GCodeViewerViewModel(IGCodeGeometryBuilder builder, IGCodeViewerConfig config)
     {
-        _emulator = emulator;
+        _builder = builder ?? throw new ArgumentNullException(nameof(builder));
+        _config = config ?? throw new ArgumentNullException(nameof(config));
+
+        Camera = new ViewerCamera { MinDistance = config.MinDistance };
     }
 
+    /// <summary>Camera the view projects with.</summary>
+    public ViewerCamera Camera { get; }
+
     /// <summary>
-    /// Load and render a set of parsed GCode tokens.
+    /// The toolpath snapshot. Replaced as a whole; bound properties below are notified from it.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Bounds))]
+    [NotifyPropertyChangedFor(nameof(HasToolpath))]
+    [NotifyPropertyChangedFor(nameof(SegmentCount))]
+    [NotifyPropertyChangedFor(nameof(CutCount))]
+    [NotifyPropertyChangedFor(nameof(RapidCount))]
+    [NotifyPropertyChangedFor(nameof(RetractCount))]
+    private ToolpathGeometry _geometry = ToolpathGeometry.Empty;
+
+    /// <summary>Segments the controller has already executed, drawn as the progress overlay.</summary>
+    [ObservableProperty]
+    private int _executedSegmentCount;
+
+    /// <summary>True once a view has been saved, so <see cref="RestoreViewCommand"/> has something to restore.</summary>
+    [ObservableProperty]
+    private bool _canRestoreView;
+
+    /// <summary>Bounds of the loaded toolpath, in millimetres. Zeroed when no program is loaded.</summary>
+    public GcodeBoundingBox Bounds => Geometry.Bounds;
+
+    /// <summary>True when the loaded program has at least one drawable move.</summary>
+    public bool HasToolpath => !Geometry.IsEmpty;
+
+    /// <summary>Number of segments in the loaded toolpath.</summary>
+    public int SegmentCount => Geometry.SegmentCount;
+
+    /// <summary>Number of cutting segments.</summary>
+    public int CutCount => Geometry.CountOf(ToolpathMoveType.Cut);
+
+    /// <summary>Number of rapid segments.</summary>
+    public int RapidCount => Geometry.CountOf(ToolpathMoveType.Rapid);
+
+    /// <summary>Number of canned-cycle retract segments.</summary>
+    public int RetractCount => Geometry.CountOf(ToolpathMoveType.Retract);
+
+    /// <summary>
+    /// Build the toolpath for <paramref name="tokens"/>. CPU bound: the caller runs this away
+    /// from the UI thread and marshals back for the assignment that follows.
     /// </summary>
     [RelayCommand]
     private void Render(IReadOnlyList<GCodeToken>? tokens)
     {
-        Clear();
+        Geometry = _builder.Build(tokens ?? [], _config);
+        ExecutedSegmentCount = 0;
 
-        if (tokens == null || tokens.Count == 0)
-            return;
-
-        double minX = double.MaxValue, minY = double.MaxValue,
-               minZ = double.MaxValue;
-        double maxX = double.MinValue, maxY = double.MinValue,
-               maxZ = double.MinValue;
-
-        _emulator.SetStartPosition(new Point3D(0, 0, 0));
-
-        foreach (var action in _emulator.Execute(tokens))
-        {
-            if (action.Token.Command == Commands.Undefined)
-                continue;
-
-            // Update bounding box
-            minX = Math.Min(minX, Math.Min(action.Start.X, action.End.X));
-            minY = Math.Min(minY, Math.Min(action.Start.Y, action.End.Y));
-            minZ = Math.Min(minZ, Math.Min(action.Start.Z, action.End.Z));
-            maxX = Math.Max(maxX, Math.Max(action.Start.X, action.End.X));
-            maxY = Math.Max(maxY, Math.Max(action.Start.Y, action.End.Y));
-            maxZ = Math.Max(maxZ, Math.Max(action.Start.Z, action.End.Z));
-
-            var segment = new ToolpathSegment(
-                action.Start, action.End,
-                ClassifyMove(action),
-                action.LineNumber);
-
-            switch (segment.Type)
-            {
-                case ToolpathMoveType.Cut:
-                    CutSegments.Add(segment); break;
-                case ToolpathMoveType.Retract:
-                    RetractSegments.Add(segment); break;
-                default:
-                    RapidSegments.Add(segment); break;
-            }
-        }
-
-        if (CutSegments.Count > 0 || RapidSegments.Count > 0)
-        {
-            MinX = minX; MinY = minY; MinZ = minZ;
-            MaxX = maxX; MaxY = maxY; MaxZ = maxZ;
-            HasToolpath = true;
-        }
+        if (HasToolpath)
+            FitToView();
     }
 
-    /// <summary>Clear all rendered toolpaths.</summary>
+    /// <summary>Drop the toolpath and the progress highlight.</summary>
     [RelayCommand]
     private void Clear()
     {
-        CutSegments.Clear();
-        RapidSegments.Clear();
-        RetractSegments.Clear();
-        BoundingBox = null;
-        HasToolpath = false;
-        MinX = MinY = MinZ = MaxX = MaxY = MaxZ = 0;
+        Geometry = ToolpathGeometry.Empty;
+        ExecutedSegmentCount = 0;
     }
 
-    private static ToolpathMoveType ClassifyMove(RunAction action)
+    /// <summary>Frame the whole toolpath in the viewport.</summary>
+    [RelayCommand]
+    private void FitToView()
     {
-        if (action.IsRetract)
-            return ToolpathMoveType.Retract;
+        if (_viewport.IsEmpty)
+            return;
 
-        return action.Token.Command switch
-        {
-            Commands.G1 or Commands.G2 or Commands.G3
-                or Commands.G5 or Commands.G5_1
-                or Commands.G33 or Commands.G76 => ToolpathMoveType.Cut,
-            _ => ToolpathMoveType.Rapid
-        };
+        Camera.FitToBox(Geometry.Bounds, _viewport);
     }
+
+    /// <summary>Snap the camera to one of the plane views (see <see cref="ViewerCamera.Mode3D"/>).</summary>
+    [RelayCommand]
+    private void SetViewMode(int viewMode)
+    {
+        Camera.SetViewMode(viewMode);
+        _config.ViewMode = Camera.ViewMode;
+    }
+
+    /// <summary>Store the current camera in the viewer settings.</summary>
+    [RelayCommand]
+    private void SaveView()
+    {
+        Vector3 position = Camera.Position;
+        Vector3 look = Camera.LookDirection;
+        Vector3 up = Camera.UpDirection;
+
+        _config.CameraPosX = position.X;
+        _config.CameraPosY = position.Y;
+        _config.CameraPosZ = position.Z;
+
+        _config.CameraLookDirX = look.X;
+        _config.CameraLookDirY = look.Y;
+        _config.CameraLookDirZ = look.Z;
+
+        _config.CameraUpDirX = up.X;
+        _config.CameraUpDirY = up.Y;
+        _config.CameraUpDirZ = up.Z;
+
+        _config.ViewMode = Camera.ViewMode;
+        CanRestoreView = true;
+    }
+
+    /// <summary>Put the camera back where <see cref="SaveViewCommand"/> left it.</summary>
+    [RelayCommand]
+    private void RestoreView()
+    {
+        if (!CanRestoreView)
+            return;
+
+        Camera.SetView(
+            new Vector3((float)_config.CameraPosX, (float)_config.CameraPosY, (float)_config.CameraPosZ),
+            new Vector3((float)_config.CameraLookDirX, (float)_config.CameraLookDirY, (float)_config.CameraLookDirZ),
+            new Vector3((float)_config.CameraUpDirX, (float)_config.CameraUpDirY, (float)_config.CameraUpDirZ),
+            _config.ViewMode);
+    }
+
+    /// <summary>
+    /// Tell the camera how big the surface is. Fitting needs the aspect ratio, and only the
+    /// view knows it.
+    /// </summary>
+    public void SetViewport(ViewportSize viewport) => _viewport = viewport;
+
+    /// <summary>
+    /// Move the progress highlight to <paramref name="lineNumber"/>, the line the controller is
+    /// about to run.
+    /// </summary>
+    public void SetProgress(uint lineNumber) =>
+        ExecutedSegmentCount = Geometry.ExecutedSegmentCount(lineNumber);
 }

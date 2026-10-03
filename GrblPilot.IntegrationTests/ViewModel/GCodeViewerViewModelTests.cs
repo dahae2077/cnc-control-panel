@@ -1,0 +1,254 @@
+using GrblPilot.Avalonia.App.Extensions;
+using GrblPilot.Core.Expressions;
+using GrblPilot.Core.GCode.Parsing;
+using GrblPilot.Core.GCode.Tokens;
+using GrblPilot.Core.GCode.Viewer;
+using GrblPilot.UI.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace GrblPilot.IntegrationTests.ViewModel;
+
+/// <summary>
+/// Pins the viewer ViewModel contract: a loaded program becomes one snapshot with real bounds,
+/// the progress highlight follows the source lines, and the camera round-trips through the
+/// viewer settings.
+/// </summary>
+public class GCodeViewerViewModelTests
+{
+    private readonly ServiceProvider _provider;
+
+    public GCodeViewerViewModelTests()
+    {
+        _provider = new ServiceCollection().AddGrblPilotAvaloniaApp().BuildServiceProvider();
+    }
+
+    private static List<GCodeToken> Parse(params string[] blocks)
+    {
+        var parser = new GCodeParser(new NGCExpr(Substitute.For<IMachine>()));
+        var tokens = new List<GCodeToken>();
+
+        foreach (string block in blocks)
+            tokens.AddRange(parser.ParseBlock(block).Tokens);
+
+        return tokens;
+    }
+
+    private GCodeViewerViewModel CreateViewModel() =>
+        _provider.GetRequiredService<GCodeViewerViewModel>();
+
+    private static void Load(GCodeViewerViewModel viewModel, params string[] blocks) =>
+        viewModel.RenderCommand.Execute(Parse(blocks));
+
+    [Fact]
+    public void Render_ExposesTheToolpathSnapshot()
+    {
+        var viewModel = CreateViewModel();
+
+        Load(viewModel, "G0 X-5 Y0", "G1 X10 Y0", "G1 X10 Y10");
+
+        viewModel.HasToolpath.Should().BeTrue();
+        viewModel.SegmentCount.Should().Be(3);
+        viewModel.RapidCount.Should().Be(1);
+        viewModel.CutCount.Should().Be(2);
+        viewModel.ExecutedSegmentCount.Should().Be(0);
+    }
+
+    [Fact]
+    public void Render_ExposesRealBounds()
+    {
+        // The bounds used to stay at their zero initialisation forever.
+        var viewModel = CreateViewModel();
+
+        Load(viewModel, "G0 X0 Y0", "G1 X10 Y20 Z-3");
+
+        viewModel.Bounds.Max[0].Should().Be(10d);
+        viewModel.Bounds.Max[1].Should().Be(20d);
+        viewModel.Bounds.Min[2].Should().Be(-3d);
+    }
+
+    [Fact]
+    public void Render_NotifiesOncePerSnapshotInsteadOfPerMove()
+    {
+        var viewModel = CreateViewModel();
+        var changed = new List<string?>();
+        viewModel.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        Load(viewModel, "G1 X1", "G1 X2", "G1 X3", "G1 X4");
+
+        // One geometry change plus its derived properties; not one notification per move.
+        changed.Should().Contain(nameof(GCodeViewerViewModel.SegmentCount));
+        changed.Where(name => name == nameof(GCodeViewerViewModel.SegmentCount))
+               .Should().HaveCount(1);
+    }
+
+    [Fact]
+    public void Clear_DropsTheToolpath()
+    {
+        var viewModel = CreateViewModel();
+        Load(viewModel, "G1 X10");
+        viewModel.SetProgress(1);
+        viewModel.ExecutedSegmentCount.Should().Be(1);
+
+        viewModel.ClearCommand.Execute(null);
+
+        viewModel.HasToolpath.Should().BeFalse();
+        viewModel.SegmentCount.Should().Be(0);
+        viewModel.ExecutedSegmentCount.Should().Be(0);
+        viewModel.Bounds.Max[0].Should().Be(0d);
+    }
+
+    [Fact]
+    public void Render_WithoutTokens_LeavesAnEmptyToolpath()
+    {
+        var viewModel = CreateViewModel();
+
+        viewModel.RenderCommand.Execute(null);
+
+        viewModel.HasToolpath.Should().BeFalse();
+    }
+
+    [Fact]
+    public void SetProgress_HighlightsTheSegmentsAlreadyExecuted()
+    {
+        var viewModel = CreateViewModel();
+        Load(viewModel, "G1 X1", "G1 X2", "G1 X3");
+        uint secondLine = viewModel.Geometry.LineNumbers[1];
+
+        viewModel.SetProgress(secondLine);
+
+        viewModel.ExecutedSegmentCount.Should().Be(2);
+    }
+
+    [Fact]
+    public void FitToView_FramesTheToolpathInTheViewport()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.SetViewport(new ViewportSize(800, 600));
+        Load(viewModel, "G0 X0 Y0", "G1 X100 Y50");
+
+        ((double)viewModel.Camera.Target.X).Should().BeApproximately(50d, 1e-3);
+
+        foreach (float x in new[] { 0f, 100f })
+        {
+            viewModel.Camera.Project(new System.Numerics.Vector3(x, 0f, 0f),
+                new ViewportSize(800, 600), out System.Numerics.Vector2 screen, out _)
+                .Should().BeTrue();
+            screen.X.Should().BeInRange(0f, 800f);
+        }
+    }
+
+    [Fact]
+    public void FitToView_WithoutAViewport_LeavesTheCameraAlone()
+    {
+        var viewModel = CreateViewModel();
+        double before = viewModel.Camera.Distance;
+
+        Load(viewModel, "G0 X0 Y0", "G1 X100 Y50");
+        viewModel.FitToViewCommand.Execute(null);
+
+        viewModel.Camera.Distance.Should().Be(before);
+    }
+
+    [Fact]
+    public void SetViewMode_RecordsTheModeInTheSettings()
+    {
+        var viewModel = CreateViewModel();
+
+        viewModel.SetViewModeCommand.Execute(ViewerCamera.ModeXZ);
+
+        viewModel.Camera.ViewMode.Should().Be(ViewerCamera.ModeXZ);
+        _provider.GetRequiredService<IGCodeViewerConfig>().ViewMode.Should().Be(ViewerCamera.ModeXZ);
+    }
+
+    [Fact]
+    public void RestoreView_WithoutASavedView_LeavesTheCameraWhereItIs()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.SetViewport(new ViewportSize(800, 600));
+        Load(viewModel, "G0 X-5 Y0", "G1 X10 Y10");
+
+        // Tilt off the pole first: at a straight top view the camera position does not depend
+        // on the yaw, so an orbit in yaw alone would leave it where it was.
+        viewModel.Camera.Orbit(0d, -60d);
+        viewModel.Camera.Zoom(2d);
+        var position = viewModel.Camera.Position;
+
+        viewModel.RestoreViewCommand.Execute(null);
+
+        viewModel.CanRestoreView.Should().BeFalse();
+        viewModel.Camera.Position.Should().Be(position);
+    }
+
+    [Fact]
+    public void SaveAndRestoreView_RoundTripsTheCameraThroughTheSettings()
+    {
+        // The camera fields in IGCodeViewerConfig were never written or read.
+        var viewModel = CreateViewModel();
+        viewModel.SetViewport(new ViewportSize(800, 600));
+        Load(viewModel, "G0 X0 Y0", "G1 X40 Y20");
+        viewModel.SetViewModeCommand.Execute(ViewerCamera.ModeYZ);
+        viewModel.Camera.Zoom(3d);
+
+        viewModel.SaveViewCommand.Execute(null);
+        var saved = viewModel.Camera.Position;
+
+        viewModel.Camera.Orbit(120d, -60d);
+        viewModel.Camera.Zoom(-5d);
+        viewModel.Camera.Position.Should().NotBe(saved);
+
+        viewModel.RestoreViewCommand.Execute(null);
+
+        viewModel.Camera.Position.X.Should().BeApproximately(saved.X, 1e-3f);
+        viewModel.Camera.Position.Y.Should().BeApproximately(saved.Y, 1e-3f);
+        viewModel.Camera.Position.Z.Should().BeApproximately(saved.Z, 1e-3f);
+        viewModel.Camera.ViewMode.Should().Be(ViewerCamera.ModeYZ);
+        viewModel.Camera.IsPlaneLocked.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Camera_SavesTheLegacyConfigFields()
+    {
+        var viewModel = CreateViewModel();
+        Load(viewModel, "G1 X10");
+
+        viewModel.SaveViewCommand.Execute(null);
+
+        var config = _provider.GetRequiredService<IGCodeViewerConfig>();
+        config.CameraPosX.Should().BeApproximately(viewModel.Camera.Position.X, 1e-4);
+        config.CameraPosY.Should().BeApproximately(viewModel.Camera.Position.Y, 1e-4);
+        config.CameraPosZ.Should().BeApproximately(viewModel.Camera.Position.Z, 1e-4);
+        config.CameraLookDirZ.Should().BeApproximately(viewModel.Camera.LookDirection.Z, 1e-4);
+        config.CameraUpDirY.Should().BeApproximately(viewModel.Camera.UpDirection.Y, 1e-4);
+    }
+
+    [Fact]
+    public void Render_OnTheDebugFixture_ProducesACompleteToolpath()
+    {
+        // The program the app auto-loads while debugging: facing, a pocket with corner radii,
+        // a drill grid, a spiral and an S-curve. Rendering it touches every path this change
+        // touched, so it is checked as a whole rather than line by line.
+        string path = Path.Combine(AppContext.BaseDirectory, "test_gcode.nc");
+        File.Exists(path).Should().BeTrue("the debug fixture is copied next to the test assembly");
+
+        var parser = new GCodeParser(new NGCExpr(Substitute.For<IMachine>()));
+        var tokens = new List<GCodeToken>();
+
+        foreach (string line in File.ReadAllLines(path))
+        {
+            var parsed = parser.ParseBlock(line);
+            parsed.Success.Should().BeTrue($"'{line}' must parse");
+            tokens.AddRange(parsed.Tokens);
+        }
+
+        var viewModel = CreateViewModel();
+        viewModel.RenderCommand.Execute(tokens);
+
+        viewModel.HasToolpath.Should().BeTrue();
+        viewModel.RapidCount.Should().BeGreaterThan(10);
+        viewModel.CutCount.Should().BeGreaterThan(50);
+        ((double)viewModel.Bounds.Min[0]).Should().BeApproximately(-5d, 1e-3);
+        ((double)viewModel.Bounds.Max[0]).Should().BeApproximately(55d, 1e-3);
+        ((double)viewModel.Bounds.Min[2]).Should().BeApproximately(-3d, 1e-3);
+        ((double)viewModel.Bounds.Max[2]).Should().BeApproximately(10d, 1e-3);
+    }
+}

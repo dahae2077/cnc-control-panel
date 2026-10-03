@@ -187,13 +187,7 @@ public sealed class ViewerCamera
     /// </summary>
     public void SetViewMode(int viewMode)
     {
-        ViewMode = viewMode switch
-        {
-            ModeXY => ModeXY,
-            ModeXZ => ModeXZ,
-            ModeYZ => ModeYZ,
-            _ => Mode3D
-        };
+        ViewMode = NormalizeMode(viewMode);
 
         (Yaw, Pitch) = ViewMode switch
         {
@@ -207,6 +201,28 @@ public sealed class ViewerCamera
         if (Distance < _minDistance)
             Distance = _minDistance;
     }
+
+    /// <summary>
+    /// Restore an explicit orientation together with the view mode it was saved in.
+    /// </summary>
+    /// <remarks>
+    /// Unlike <see cref="SetViewMode"/> this does not snap the orientation: the caller supplies
+    /// the exact one, and the mode is only recorded so a plane view stays locked.
+    /// </remarks>
+    public void SetView(Vector3 position, Vector3 lookDirection, Vector3 upDirection, int viewMode)
+    {
+        SetView(position, lookDirection, upDirection);
+        ViewMode = NormalizeMode(viewMode);
+    }
+
+    /// <summary>Clamp a view mode to one of the four supported values.</summary>
+    private static int NormalizeMode(int viewMode) => viewMode switch
+    {
+        ModeXY => ModeXY,
+        ModeXZ => ModeXZ,
+        ModeYZ => ModeYZ,
+        _ => Mode3D
+    };
 
     /// <summary>
     /// Restore an explicit camera orientation, e.g. from persisted settings.
