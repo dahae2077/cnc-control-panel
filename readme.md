@@ -1,3 +1,17 @@
+# GrblPilot
+
+Grbl/GrblHAL GCode 송신기. 이 저장소는 원본 **ioSender**(WPF, v2.x)를 **Avalonia 기반으로 재작성한 v3 앱 GrblPilot**의 소스입니다.
+
+- 솔루션: `GrblPilot.slnx` (7개 프로젝트) — `dotnet build GrblPilot.slnx`
+- 앱 실행: `dotnet run --project GrblPilot.Avalonia.App`
+- 테스트: `dotnet test GrblPilot.Core.Tests` · `GrblPilot.IntegrationTests` · `GrblPilot.E2ETests`
+
+**라이선스 / 귀속**: BSD 3-clause — 원저작 **ioSender / Io Engineering (Terje Io)** 의 라이선스와 저작권 고지를 그대로 따릅니다
+(`LICENSE` 및 각 소스 파일의 `part of ioSender ...` 헤더 참조). 원본 WPF 앱(v2.x)과 XL 에디션은
+`ioSender/`, `ioSender XL/`에 레거시로 남아 있으며, 아래 문서는 원본 ioSender 프로젝트의 설명을 유지합니다.
+
+---
+
 ## ioSender - a gcode sender for grblHAL and Grbl controllers
 
 ---

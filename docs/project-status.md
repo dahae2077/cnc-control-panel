@@ -1,4 +1,4 @@
-# ioSender 프로젝트 현황 (스냅샷)
+# GrblPilot 프로젝트 현황 (스냅샷)
 
 > **기준 리비전**: `7adaf7c` (업스트림 2.0.47) + 이번 세션 커밋 50 건
 > **스냅샷 일자**: 2026-09-30
@@ -14,15 +14,15 @@
 
 | 항목 | 상태 |
 |------|------|
-| `ioSender.slnx` (v3.0) 빌드 | ✅ **오류 0 / 경고 0** (전체 재빌드 기준 — `--no-incremental`, §13) |
+| `GrblPilot.slnx` (v3.0) 빌드 | ✅ **오류 0 / 경고 0** (전체 재빌드 기준 — `--no-incremental`, §13) |
 | `ioSender/ioSender.slnx` (레거시) 빌드 | ✅ **오류 0** |
 | `ioSender XL/ioSender XL.slnx` (레거시 XL) 빌드 | ✅ **오류 0** (수정 전 컴파일 불가였음) |
-| `ioSender.Core.Tests` | ✅ **236 / 236 통과** (2026-10-02 갱신) |
-| `ioSender.IntegrationTests` | ✅ **155 통과 / 0 실패 / 1 skip** (156) |
-| `ioSender.E2ETests` | ✅ **10 / 10 통과** (실기 경로: in-process 시뮬레이터 + 실제 TCP, §15) |
+| `GrblPilot.Core.Tests` | ✅ **236 / 236 통과** (2026-10-02 갱신) |
+| `GrblPilot.IntegrationTests` | ✅ **155 통과 / 0 실패 / 1 skip** (156) |
+| `GrblPilot.E2ETests` | ✅ **10 / 10 통과** (실기 경로: in-process 시뮬레이터 + 실제 TCP, §15) |
 | 전체 테스트 | ✅ **401 통과 / 0 실패 / 1 skip** |
 | 디버그 시스템 | ✅ 실패 시 스크린샷·통합 로그·VM 상태 번들 자동 생성 (§15.4) |
-| Avalonia 앱(`ioSender.Avalonia.App`) | ✅ 기동 정상, 런타임 바인딩 오류 0건, **컴파일 바인딩 활성** |
+| Avalonia 앱(`GrblPilot.Avalonia.App`) | ✅ 기동 정상, 런타임 바인딩 오류 0건, **컴파일 바인딩 활성** |
 | 바인딩 정합성 (View ↔ ViewModel) | ✅ 미해결 바인딩 경로 **0건** (수정 전 30건) |
 | 워킹트리 | ✅ **수정·삭제 잔여 0건** (모두 커밋됨) |
 | 500줄 초과 파일 | ✅ **0개** (감사 시작 시 3개) |
@@ -37,18 +37,18 @@
 
 | 솔루션 | 프로젝트 수 | 진입 앱 | 상태 |
 |--------|------------|---------|------|
-| `ioSender.slnx` (v3.0 재작성) | 7 | `ioSender.Avalonia.App` | 주 개발 대상 |
+| `GrblPilot.slnx` (v3.0 재작성) | 7 | `GrblPilot.Avalonia.App` | 주 개발 대상 |
 | `ioSender/ioSender.slnx` (v2.0 레거시) | 12 | `ioSender/ioSender/ioSender.csproj` | 유지보수 |
 | `ioSender XL/ioSender XL.slnx` (레거시 XL) | 12 | `ioSender XL/ioSender XL.csproj` | 유지보수 |
 
 ```
-ioSender.Avalonia.App (Avalonia)
-        └─ ioSender.UI ──┐
-                         ├─ ioSender.Core            (net9.0, 순수 .NET)
-        ioSender.Infrastructure ─┘
+GrblPilot.Avalonia.App (Avalonia)
+        └─ GrblPilot.UI ──┐
+                         ├─ GrblPilot.Core            (net9.0, 순수 .NET)
+        GrblPilot.Infrastructure ─┘
 ```
 
-`ioSender.UI/Services/`의 프레임워크 비의존 계약과 Avalonia 구현:
+`GrblPilot.UI/Services/`의 프레임워크 비의존 계약과 Avalonia 구현:
 
 | 계약 | Avalonia 구현 | 용도 |
 |------|--------------|------|
@@ -62,7 +62,7 @@ ioSender.Avalonia.App (Avalonia)
 > ⚠️ **미추적 벤더 클론**: `Vector-master`, `toggle-switch-control-master`,
 > `websocket-sharp`, `helix-toolkit`, `AForge2.2.5`는 자체 `.git`을 가진 로컬
 > 클론이라 커밋에서 제외했다(그대로 add하면 깨진 gitlink가 된다).
-> `ioSender.Core`가 `Vector-master`를 참조하므로 **새 클론에서는 빌드되지 않는다.**
+> `GrblPilot.Core`가 `Vector-master`를 참조하므로 **새 클론에서는 빌드되지 않는다.**
 > 의존성 관리 방식(커밋/submodule/문서화)을 결정해야 한다.
 
 ---
@@ -77,7 +77,7 @@ ioSender.Avalonia.App (Avalonia)
 |------|--------|--------|
 | 정적 바인딩 감사 — 없는 바인딩 경로 | 30건 (5개 뷰) | **0건** |
 | 런타임 바인딩 오류 (MainWindow 전체 렌더) | 17건 | **0건** |
-| `ioSender.IntegrationTests` | 46 통과 / 15 실패 | **106 통과 / 0 실패** |
+| `GrblPilot.IntegrationTests` | 46 통과 / 15 실패 | **106 통과 / 0 실패** |
 
 ### 2.2 잡 스트리밍 구현 (§가장 큰 공백이었음)
 
@@ -170,7 +170,7 @@ ioSender.Avalonia.App (Avalonia)
 | 보레이트 콤보 미연결 | 아이템을 `int`로 바꿔 `SelectedItem` 바인딩 교정 | `ConnectionViewTests` 2건 (읽기/쓰기 왕복) |
 | 컴파일 바인딩 부재 | `AvaloniaUseCompiledBindingsByDefault=true` + 27개 뷰 `x:DataType` | 컴파일 오류 1건(매크로 `$parent`) 발견·수정 |
 | DataGrid 미표시 (신규 발견) | DataGrid 컨트롤 테마 누락 → `AppThemes.Install()`로 단일화 | `GCodeListViewTests`(행 렌더링) |
-| 부팅 DI 3중 중복 | `AddIoSenderAvaloniaApp()` 단일 컴포지션 루트 | E2E가 프로덕션과 동일 컨테이너 사용 |
+| 부팅 DI 3중 중복 | `AddGrblPilotAvaloniaApp()` 단일 컴포지션 루트 | E2E가 프로덕션과 동일 컨테이너 사용 |
 | 매크로 편집 무반응 | `IMacroEditorService.IsAvailable` + 버튼 비활성 | `MacroExecuteViewTests` 2건 |
 | 매크로 실행 확인 무시 | `IMessageBoxService.ConfirmAsync` 신설, 결과 반영 | `MacroExecuteViewModelTests` 3건 |
 | "여기서부터 실행" 확인 생략 | 콜백 미설정 시 메시지박스로 확인 | `GCodeListViewModelTests` 3건 |
@@ -230,7 +230,7 @@ ioSender.Avalonia.App (Avalonia)
 
 ### 3.4 `GCodeParser` — 명령 파싱 수정 완료 (해결)
 
-`ioSender.Core/GCode/Parsing/GCodeParser.cs`는 **모달 그룹별 대표 명령만 하드코딩**하는
+`GrblPilot.Core/GCode/Parsing/GCodeParser.cs`는 **모달 그룹별 대표 명령만 하드코딩**하는
 골격이다. 정식 파서가 아니라 "어떤 모달 그룹이 발화했는지"만 표시한다.
 
 근본 원인은 **순환 의존**이다.
@@ -329,7 +329,7 @@ e19a4fb test: JobRunner 스트리밍 테스트 10건 추가
 
 - **워킹트리: 미커밋 변경 다수.** §2.7(Avalonia 앱 리뷰 조치)과
   `docs/avalonia-app-review.md` §10(재평가 조치)이 아직 커밋되지 않았다 — `ioSender.App`/
-  `ioSender.UITests` 삭제, `ioSender.Avalonia.App`·`ioSender.UI`·테스트 수정/신규 파일,
+  `ioSender.UITests` 삭제, `GrblPilot.Avalonia.App`·`GrblPilot.UI`·테스트 수정/신규 파일,
   문서 3종(`AGENTS.md`, `architecture-redesign.md`, 본 문서)이 모두 워킹트리에 있다.
   커밋 전이므로 "잔여 0건"이 아니다.
 - 미추적 잔여: 벤더 로컬 클론 5종, `.reasonix/`, `c/`.

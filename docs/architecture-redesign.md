@@ -1,14 +1,14 @@
-# ioSender — 에이전트 친화적 아키텍처 재설계
+# GrblPilot — 에이전트 친화적 아키텍처 재설계
 
 > **목표**: DeepSeek 등 AI 코딩 에이전트가 이해·수정·테스트하기 쉬운 구조로 전면 재작성.
 > **전략**: CNC Core 완전 재작성 → UI 레이어를 새 코어에 점진적 연결.
 > **스택**: .NET 9, Avalonia 11, CommunityToolkit.Mvvm, Microsoft.Extensions.DI, xUnit + NSubstitute.
 
 > **⚠️ 2026-10-02 갱신 — UI 헤드 확정**: 재설계 초기에는 WPF(`ioSender.App`)와 Avalonia
-> (`ioSender.Avalonia.App`) 두 헤드를 병행했으나 **Avalonia 단일 헤드로 전환**했다.
-> WPF 헤드와 FlaUI 기반 `ioSender.UITests`는 삭제되었고, `ioSender.UI`는 `net9.0`
+> (`GrblPilot.Avalonia.App`) 두 헤드를 병행했으나 **Avalonia 단일 헤드로 전환**했다.
+> WPF 헤드와 FlaUI 기반 `ioSender.UITests`는 삭제되었고, `GrblPilot.UI`는 `net9.0`
 > (UI 프레임워크 무의존) ViewModel 공유 계층으로 유지된다.
-> UI 문구는 `ioSender.Avalonia.App/Locale/Strings.<culture>.axaml` 리소스 사전 +
+> UI 문구는 `GrblPilot.Avalonia.App/Locale/Strings.<culture>.axaml` 리소스 사전 +
 > `ILocalizationService`로 관리하며, 언어 전환은 재시작 없이 즉시 적용된다.
 > 조치 배경·근거는 `docs/avalonia-app-review.md`, 현재 상태는 `docs/project-status.md` 참조.
 
@@ -49,8 +49,8 @@
 
 ```
 ioSenderMod/
-├── ioSender.Core/                    # 순수 비즈니스 로직 (.NET 9, WPF/WinForms 의존성 없음)
-│   ├── ioSender.Core.csproj
+├── GrblPilot.Core/                    # 순수 비즈니스 로직 (.NET 9, WPF/WinForms 의존성 없음)
+│   ├── GrblPilot.Core.csproj
 │   ├── GCode/                        # GCode 도메인
 │   ├── Grbl/                         # Grbl 프로토콜
 │   ├── Communication/                # 통신 추상화 (인터페이스만)
@@ -59,8 +59,8 @@ ioSenderMod/
 │   ├── Expressions/                  # NGC 표현식 평가기
 │   └── Diagnostics/                  # 진단/로깅
 │
-├── ioSender.Core.Tests/              # 단위 테스트
-│   ├── ioSender.Core.Tests.csproj
+├── GrblPilot.Core.Tests/              # 단위 테스트
+│   ├── GrblPilot.Core.Tests.csproj
 │   ├── GCode/
 │   ├── Grbl/
 │   ├── Communication/
@@ -68,14 +68,14 @@ ioSenderMod/
 │   ├── Job/
 │   └── Expressions/
 │
-├── ioSender.Infrastructure/          # 통신 구현체 (Serial/TCP/WS)
-│   ├── ioSender.Infrastructure.csproj
+├── GrblPilot.Infrastructure/          # 통신 구현체 (Serial/TCP/WS)
+│   ├── GrblPilot.Infrastructure.csproj
 │   ├── SerialPort/
 │   ├── Telnet/
 │   └── WebSocket/
 │
-├── ioSender.UI/                      # WPF ViewModels + Converters (View 없음)
-│   ├── ioSender.UI.csproj
+├── GrblPilot.UI/                      # WPF ViewModels + Converters (View 없음)
+│   ├── GrblPilot.UI.csproj
 │   ├── ViewModels/
 │   └── Converters/
 │
@@ -90,26 +90,26 @@ ioSenderMod/
 ### 2.1 프로젝트 의존성 그래프
 
 ```
-ioSender.App ──────── ioSender.UI ──────── ioSender.Core
+ioSender.App ──────── GrblPilot.UI ──────── GrblPilot.Core
     │                      │                      │
-    │                      └── ioSender.Infrastructure
+    │                      └── GrblPilot.Infrastructure
     │                                 │
     └─────────────────────────────────┘
 ```
 
-- `ioSender.Core`: 어떤 UI/통신 프레임워크에도 의존하지 않음 (pure .NET 9, `net9.0` TFM)
-- `ioSender.Infrastructure`: `ioSender.Core` + `System.IO.Ports` + TCP/WS 라이브러리
-- `ioSender.UI`: `ioSender.Core` + `CommunityToolkit.Mvvm`
-- `ioSender.App`: `ioSender.UI` + `ioSender.Infrastructure` + WPF
+- `GrblPilot.Core`: 어떤 UI/통신 프레임워크에도 의존하지 않음 (pure .NET 9, `net9.0` TFM)
+- `GrblPilot.Infrastructure`: `GrblPilot.Core` + `System.IO.Ports` + TCP/WS 라이브러리
+- `GrblPilot.UI`: `GrblPilot.Core` + `CommunityToolkit.Mvvm`
+- `ioSender.App`: `GrblPilot.UI` + `GrblPilot.Infrastructure` + WPF
 
 ---
 
 ## 3. 네임스페이스 & 폴더 구조 (상세)
 
-### 3.1 `ioSender.Core` — 순수 비즈니스 로직
+### 3.1 `GrblPilot.Core` — 순수 비즈니스 로직
 
 ```
-ioSender.Core/
+GrblPilot.Core/
 ├── GCode/
 │   ├── Tokens/
 │   │   ├── GCodeToken.cs                  # abstract 베이스 클래스
@@ -213,13 +213,13 @@ ioSender.Core/
 │   └── MessageBoxService.cs
 │
 └── Extensions/
-    └── ServiceCollectionExtensions.cs    # AddIoSenderCore() DI 등록
+    └── ServiceCollectionExtensions.cs    # AddGrblPilotCore() DI 등록
 ```
 
-### 3.2 `ioSender.Infrastructure` — 통신 구현
+### 3.2 `GrblPilot.Infrastructure` — 통신 구현
 
 ```
-ioSender.Infrastructure/
+GrblPilot.Infrastructure/
 ├── SerialPort/
 │   └── SerialCommunicationStream.cs
 ├── Telnet/
@@ -229,13 +229,13 @@ ioSender.Infrastructure/
 ├── StreamFactory.cs                      # IStreamFactory 구현
 ├── CommunicationService.cs              # ICommunicationService 구현
 └── Extensions/
-    └── ServiceCollectionExtensions.cs    # AddIoSenderInfrastructure()
+    └── ServiceCollectionExtensions.cs    # AddGrblPilotInfrastructure()
 ```
 
-### 3.3 `ioSender.UI` — ViewModel
+### 3.3 `GrblPilot.UI` — ViewModel
 
 ```
-ioSender.UI/
+GrblPilot.UI/
 ├── ViewModels/
 │   ├── MainViewModel.cs                  # 메인 윈도우 ViewModel
 │   ├── ConnectionViewModel.cs            # 연결 관리
@@ -251,7 +251,7 @@ ioSender.UI/
 ├── Converters/
 │   └── ValueConverters.cs                # WPF 값 변환기
 └── Extensions/
-    └── ServiceCollectionExtensions.cs    # AddIoSenderUI()
+    └── ServiceCollectionExtensions.cs    # AddGrblPilotUI()
 ```
 
 ### 3.4 `ioSender.App` — WPF Views
@@ -287,8 +287,8 @@ ioSender.App/
 ### 4.1 `ICommunicationStream` — 통신 추상화
 
 ```csharp
-// ioSender.Core/Communication/ICommunicationStream.cs
-namespace ioSender.Core.Communication;
+// GrblPilot.Core/Communication/ICommunicationStream.cs
+namespace GrblPilot.Core.Communication;
 
 public enum StreamType { Serial, Telnet, WebSocket }
 public enum CommandState { AwaitAck, DataReceived, ACK, NAK }
@@ -319,8 +319,8 @@ public interface ICommunicationStream : IDisposable
 ### 4.2 `IGrblProtocol` — Grbl 명령 프로토콜
 
 ```csharp
-// ioSender.Core/Grbl/IGrblProtocol.cs
-namespace ioSender.Core.Grbl;
+// GrblPilot.Core/Grbl/IGrblProtocol.cs
+namespace GrblPilot.Core.Grbl;
 
 public interface IGrblProtocol
 {
@@ -347,8 +347,8 @@ public interface IGrblProtocol
 ### 4.3 `IMachineState` — 머신 상태
 
 ```csharp
-// ioSender.Core/Machine/IMachineState.cs
-namespace ioSender.Core.Machine;
+// GrblPilot.Core/Machine/IMachineState.cs
+namespace GrblPilot.Core.Machine;
 
 public interface IMachineState
 {
@@ -386,8 +386,8 @@ public interface IMachineState
 ### 4.4 `IGCodeParser` — GCode 파싱
 
 ```csharp
-// ioSender.Core/GCode/Parsing/IGCodeParser.cs
-namespace ioSender.Core.GCode.Parsing;
+// GrblPilot.Core/GCode/Parsing/IGCodeParser.cs
+namespace GrblPilot.Core.GCode.Parsing;
 
 public interface IGCodeParser
 {
@@ -408,8 +408,8 @@ public class ParseResult
 ### 4.5 `IJobRunner` — 작업 실행기
 
 ```csharp
-// ioSender.Core/Job/IJobRunner.cs
-namespace ioSender.Core.Job;
+// GrblPilot.Core/Job/IJobRunner.cs
+namespace GrblPilot.Core.Job;
 
 public enum JobState { Idle, Running, Paused, AwaitingToolChange, Completed, Error }
 
@@ -434,7 +434,7 @@ public interface IJobRunner
 ### 4.6 `IDiagnosticsService` & `IMessageBoxService`
 
 ```csharp
-// ioSender.Core/Diagnostics/IDiagnosticsService.cs
+// GrblPilot.Core/Diagnostics/IDiagnosticsService.cs
 public interface IDiagnosticsService
 {
     void LogTrace(string message);
@@ -443,7 +443,7 @@ public interface IDiagnosticsService
     IReadOnlyList<DiagnosticEntry> GetEntries();
 }
 
-// ioSender.Core/Diagnostics/IMessageBoxService.cs
+// GrblPilot.Core/Diagnostics/IMessageBoxService.cs
 public interface IMessageBoxService
 {
     bool Show(string message, string title, MessageBoxButton buttons, MessageBoxImage icon);
@@ -515,10 +515,10 @@ public interface IMessageBoxService
 ### 6.1 서비스 등록
 
 ```csharp
-// ioSender.Core/Extensions/ServiceCollectionExtensions.cs
+// GrblPilot.Core/Extensions/ServiceCollectionExtensions.cs
 public static class ServiceCollectionExtensions
 {
-    public static IServiceCollection AddIoSenderCore(this IServiceCollection services)
+    public static IServiceCollection AddGrblPilotCore(this IServiceCollection services)
     {
         // GCode
         services.AddSingleton<IGCodeParser, GCodeParser>();
@@ -546,8 +546,8 @@ public static class ServiceCollectionExtensions
 ```
 
 ```csharp
-// ioSender.Infrastructure/Extensions/ServiceCollectionExtensions.cs
-public static IServiceCollection AddIoSenderInfrastructure(this IServiceCollection services)
+// GrblPilot.Infrastructure/Extensions/ServiceCollectionExtensions.cs
+public static IServiceCollection AddGrblPilotInfrastructure(this IServiceCollection services)
 {
     services.AddSingleton<IStreamFactory, StreamFactory>();
     services.AddSingleton<ICommunicationService, CommunicationService>();
@@ -556,8 +556,8 @@ public static IServiceCollection AddIoSenderInfrastructure(this IServiceCollecti
 ```
 
 ```csharp
-// ioSender.UI/Extensions/ServiceCollectionExtensions.cs
-public static IServiceCollection AddIoSenderUI(this IServiceCollection services)
+// GrblPilot.UI/Extensions/ServiceCollectionExtensions.cs
+public static IServiceCollection AddGrblPilotUI(this IServiceCollection services)
 {
     services.AddSingleton<MainViewModel>();
     services.AddSingleton<ConnectionViewModel>();
@@ -585,9 +585,9 @@ public static class HostConfig
         return Host.CreateDefaultBuilder(args)
             .ConfigureServices((ctx, services) =>
             {
-                services.AddIoSenderCore();
-                services.AddIoSenderInfrastructure();
-                services.AddIoSenderUI();
+                services.AddGrblPilotCore();
+                services.AddGrblPilotInfrastructure();
+                services.AddGrblPilotUI();
             })
             .Build();
     }
@@ -629,8 +629,8 @@ public partial class JobViewModel : ObservableObject
 ### 7.1 프로젝트 구조
 
 ```
-ioSender.Core.Tests/
-├── ioSender.Core.Tests.csproj
+GrblPilot.Core.Tests/
+├── GrblPilot.Core.Tests.csproj
 ├── Usings.cs
 ├── GCode/
 │   ├── Parsing/
@@ -746,13 +746,13 @@ public class GrblProtocolTests
 
 ```bash
 # 모든 테스트 실행
-dotnet test ioSender.Core.Tests
+dotnet test GrblPilot.Core.Tests
 
 # 특정 카테고리
-dotnet test ioSender.Core.Tests --filter "Category=GCode"
+dotnet test GrblPilot.Core.Tests --filter "Category=GCode"
 
 # 커버리지 리포트 (Coverlet)
-dotnet test ioSender.Core.Tests /p:CollectCoverage=true
+dotnet test GrblPilot.Core.Tests /p:CollectCoverage=true
 ```
 
 ---
@@ -762,9 +762,9 @@ dotnet test ioSender.Core.Tests /p:CollectCoverage=true
 ### Phase 1: 기반 구축 (Week 1-2)
 
 1. 새 솔루션 `ioSender.sln` 생성
-2. `ioSender.Core` 프로젝트 생성, `net9.0` 타겟
+2. `GrblPilot.Core` 프로젝트 생성, `net9.0` 타겟
 3. 공통 enum/데이터 타입 이전 (GCode enums, Point6D, AxisFlags 등)
-4. `ioSender.Core.Tests` 프로젝트 생성
+4. `GrblPilot.Core.Tests` 프로젝트 생성
 5. CI 파이프라인 구성 (`dotnet test`)
 
 ### Phase 2: GCode 도메인 (Week 2-4)
@@ -786,7 +786,7 @@ dotnet test ioSender.Core.Tests /p:CollectCoverage=true
 
 ### Phase 4: 통신 + 머신 + 작업 (Week 6-8)
 
-1. `ioSender.Infrastructure` 프로젝트 생성
+1. `GrblPilot.Infrastructure` 프로젝트 생성
 2. Serial/TCP/WS 스트림 구현체를 새 인터페이스에 맞게 포팅
 3. `IMachineState` / `MachineState` 구현
 4. `IJobRunner` / `JobRunner` FSM 구현
@@ -794,7 +794,7 @@ dotnet test ioSender.Core.Tests /p:CollectCoverage=true
 
 ### Phase 5: UI (Week 8-10)
 
-1. `ioSender.UI` 프로젝트 생성
+1. `GrblPilot.UI` 프로젝트 생성
 2. CommunityToolkit.Mvvm으로 ViewModel 구현
 3. XAML View를 단순 렌더링으로 축소 (코드비하인드 최소화)
 4. `ioSender.App` 프로젝트에서 DI Host 구성
@@ -870,4 +870,4 @@ dotnet test ioSender.Core.Tests /p:CollectCoverage=true
 ---
 
 *문서 버전: 1.0 — 2025-06-20*
-*대상: ioSender v3.0 완전 재작성*
+*대상: GrblPilot v3.0 완전 재작성*

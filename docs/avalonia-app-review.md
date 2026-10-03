@@ -1,8 +1,8 @@
-# ioSender Avalonia 앱(`ioSender.Avalonia.App`) 코드 평가 보고서
+# GrblPilot Avalonia 앱(`GrblPilot.Avalonia.App`) 코드 평가 보고서
 
-> **평가 리비전**: `master` @ `1c5df33` (평가 시점 워크트리: `ioSender.Core/Expressions/NGCExpr*.cs` 2건 수정 + 신규 테스트 2건 미추적)
+> **평가 리비전**: `master` @ `1c5df33` (평가 시점 워크트리: `GrblPilot.Core/Expressions/NGCExpr*.cs` 2건 수정 + 신규 테스트 2건 미추적)
 > **평가 일자**: 2026-10-02
-> **평가 범위**: `ioSender.Avalonia.App` (65 파일 / 3,847 LOC) + 이 앱이 소비하는 공유 계층 `ioSender.UI` (48 파일 / 6,942 LOC)
+> **평가 범위**: `GrblPilot.Avalonia.App` (65 파일 / 3,847 LOC) + 이 앱이 소비하는 공유 계층 `GrblPilot.UI` (48 파일 / 6,942 LOC)
 > **평가 방법**: 빌드·테스트 실행, 정적 구조 대조, **기계적 바인딩 감사 도구**(직접 작성) 실행, **headless 런타임 프로브**(Avalonia.Headless.XUnit) 실행
 > **근거 등급**: `[실측]` 실행 결과로 확인 · `[정적]` 소스/구조 대조로 확인 · `[추정]` 코드 근거 기반 추론(미실행)
 
@@ -13,7 +13,7 @@
 | 항목 | 평가 |
 |------|------|
 | 종합 등급 | **B+** — 구조·계약 설계는 상위권, 실사용 결함 1건과 검증/배선 공백이 등급을 제한 |
-| 빌드 | ✅ `ioSender.slnx` 오류 0 / 경고 2 (모두 `ioSender.App`의 `NU1701`) `[실측]` |
+| 빌드 | ✅ `GrblPilot.slnx` 오류 0 / 경고 2 (모두 `ioSender.App`의 `NU1701`) `[실측]` |
 | 테스트 | ✅ Core 231/231, IntegrationTests 106/106 (1 skip) `[실측]` |
 | 바인딩 정합성 | ✅ 감사 대상 294개 경로 중 미해결 **0건** `[실측]` |
 | 런타임 바인딩 경고 | ✅ MainWindow 전체 렌더 + 쓰기 유발 시 Warning+ **0건** `[실측]` |
@@ -23,7 +23,7 @@
 
 **핵심 3줄 요약**
 
-1. **기반은 건강하다.** 계층 분리(프레임워크 비의존 `ioSender.UI` 공유), DI 전용 구성, 코드비하인드 최소화, headless E2E 인프라까지 갖춰져 있고, 수치로 확인 가능한 바인딩 정합성은 실제로 0건이다.
+1. **기반은 건강하다.** 계층 분리(프레임워크 비의존 `GrblPilot.UI` 공유), DI 전용 구성, 코드비하인드 최소화, headless E2E 인프라까지 갖춰져 있고, 수치로 확인 가능한 바인딩 정합성은 실제로 0건이다.
 2. **그러나 "무결"은 아니다.** 감사 도구가 잡지 못하는 유형(컴파일 검증·타입 불일치)에 실제 결함이 남아 있다. 보레이트 콤보는 UI에서 값을 고르지도, 고른 값을 전달하지도 못한다(재현 확정).
 3. **다음 단계의 값어치는 "결함 수정"보다 "재발 방지 장치"에 있다.** `AvaloniaUseCompiledBindingsByDefault=false`를 끄는 것 하나가 이 프로젝트가 이미 겪은 "없는 바인딩 30건" 부류의 문제를 컴파일 타임으로 끌어올린다.
 
@@ -34,7 +34,7 @@
 ### 1.1 대상 구성
 
 ```
-ioSender.Avalonia.App (net9.0, WinExe, Avalonia 11.2.3)
+GrblPilot.Avalonia.App (net9.0, WinExe, Avalonia 11.2.3)
 ├─ Program.cs / App.axaml(.cs)     진입점 + Generic Host DI
 ├─ Views/        26 axaml + 26 코드비하인드
 ├─ Converters/   ValueConverters(4종) + Converters.axaml
@@ -43,15 +43,15 @@ ioSender.Avalonia.App (net9.0, WinExe, Avalonia 11.2.3)
 └─ appsettings.json
 ```
 
-참조: `ioSender.Core`(순수 .NET) · `ioSender.Infrastructure` · `ioSender.UI`
+참조: `GrblPilot.Core`(순수 .NET) · `GrblPilot.Infrastructure` · `GrblPilot.UI`
 즉 **ViewModel/서비스 계약은 WPF 헤드(`ioSender.App`, 53 파일)와 공유**하고, View만 프레임워크별로 이중 구현하는 구조다.
 
 ### 1.2 수행한 검증
 
 | # | 검증 | 방법 |
 |---|------|------|
-| V1 | 솔루션 빌드 | `dotnet build ioSender.slnx` |
-| V2 | 단위/통합 테스트 | `dotnet test ioSender.Core.Tests`, `dotnet test ioSender.IntegrationTests` |
+| V1 | 솔루션 빌드 | `dotnet build GrblPilot.slnx` |
+| V2 | 단위/통합 테스트 | `dotnet test GrblPilot.Core.Tests`, `dotnet test GrblPilot.IntegrationTests` |
 | V3 | **바인딩 경로 전수 감사** | XAML에서 `{Binding}` 추출 → View↔ViewModel 이름 규약 매핑 → 리플렉션으로 경로 해석 (임시 도구, 저장소 외부) |
 | V4 | **런타임 바인딩 경고 수집** | Avalonia Headless + `Avalonia.Logging.Logger.Sink` 커스텀 싱크로 Warning+ 전량 수집 |
 | V5 | **의심 결함 재현** | `ConnectionView`를 headless 창에 올리고 콤보 상태·VM 값·로그를 실측 |
@@ -62,14 +62,14 @@ ioSender.Avalonia.App (net9.0, WinExe, Avalonia 11.2.3)
 
 | 항목 | 결과 |
 |------|------|
-| `ioSender.slnx` 빌드 | **오류 0**, 경고 2 — 둘 다 `ioSender.App`의 `NU1701: HelixToolkit.Wpf 2.27.3`(net9.0-windows7.0 미지원 → .NETFramework 복원). Avalonia 앱 자체 경고는 0 |
-| `ioSender.Core.Tests` | **231 통과 / 0 실패** (문서 기재 187건은 스냅샷 이후 갱신 필요) |
-| `ioSender.IntegrationTests` | **106 통과 / 0 실패 / 1 skip** (`SettingsViewModelTests.HasCommands`) |
+| `GrblPilot.slnx` 빌드 | **오류 0**, 경고 2 — 둘 다 `ioSender.App`의 `NU1701: HelixToolkit.Wpf 2.27.3`(net9.0-windows7.0 미지원 → .NETFramework 복원). Avalonia 앱 자체 경고는 0 |
+| `GrblPilot.Core.Tests` | **231 통과 / 0 실패** (문서 기재 187건은 스냅샷 이후 갱신 필요) |
+| `GrblPilot.IntegrationTests` | **106 통과 / 0 실패 / 1 skip** (`SettingsViewModelTests.HasCommands`) |
 | 바인딩 감사 | 검사 294 · 미해결 **0** · 템플릿 내부로 제외 25 (§8 한계) |
 | 런타임 경고 | MainWindow 렌더 + `ToggleButton.IsChecked` 쓰기 유발 → **0건** |
 | 의심 결함 재현 | 보레이트 콤보 **읽기 실패 + 쓰기 실패** (§4 F-01) |
 | `StreamType` 콤보(enum↔int) | **정상 동작** — `SelectedIndex`가 `Tcp`에서 2로 반영 `[실측]` |
-| 500줄 초과 파일 | **0개** (`ioSender.Avalonia.App`, `ioSender.UI` 전체). 최대는 `Views/MainWindow.axaml` 496줄 |
+| 500줄 초과 파일 | **0개** (`GrblPilot.Avalonia.App`, `GrblPilot.UI` 전체). 최대는 `Views/MainWindow.axaml` 496줄 |
 
 ---
 
@@ -79,7 +79,7 @@ ioSender.Avalonia.App (net9.0, WinExe, Avalonia 11.2.3)
 
 | 규칙(AGENTS.md) | 평가 |
 |---|---|
-| 계층 격리 (Core 순수 .NET) | ✅ `ioSender.Core`는 Avalonia/WPF 무의존. `ioSender.UI`도 Avalonia/WPF 무의존(net9.0) — 덕분에 두 헤드가 ViewModel을 공유 |
+| 계층 격리 (Core 순수 .NET) | ✅ `GrblPilot.Core`는 Avalonia/WPF 무의존. `GrblPilot.UI`도 Avalonia/WPF 무의존(net9.0) — 덕분에 두 헤드가 ViewModel을 공유 |
 | 인터페이스 기반 소비 + DI | ✅ 앱의 모든 서비스가 `IXxx` + 생성자 주입. `new`로 서비스 생성하는 곳 없음 |
 | 정적 싱글톤 금지 | ✅ `Comms.com`류 전역 상태 없음. `NullWindowService` 폴백까지 계약으로 처리 |
 | 코드비하인드 최소화 | ✅ 26개 코드비하인드 중 **24개가 헤더 + `InitializeComponent()`뿐**. 실제 로직은 `ConsoleView`(77줄), `GCodeListView`(173줄) 2곳 |
@@ -91,8 +91,8 @@ ioSender.Avalonia.App (net9.0, WinExe, Avalonia 11.2.3)
 | ID | 내용 | 근거 |
 |----|------|------|
 | R-1 | **메서드 50줄 초과** — `App.OnFrameworkInitializationCompleted`가 **126줄** (69~194행). 호스트 빌더 구성, DEBUG 자동연결, 종료 핸들러가 한 메서드에 뒤섞임 | 규칙 "메서드 50줄 이하" |
-| R-2 | **네임스페이스 규칙 위반** — `OffsetViewModel`이 **전역 네임스페이스**에 선언됨(`OffsetViewModel.cs`에 `namespace` 선언 없음). UI 계층에서 유일 | 규칙 "네임스페이스: `ioSender.UI.ViewModels`". 도구·감사·정적 필터가 네임스페이스 기준일 때 **이 타입을 조용히 건너뛴다**(본 감사 1차 실행에서 실제로 누락됨) |
-| R-3 | **문서 드리프트** — `AGENTS.md`는 `ioSender.UI`를 `net9.0-windows`/CommunityToolkit.Mvvm으로 기술하나 실제는 `net9.0`. 현재 구성이 Avalonia 이식에 유리하므로 **문서를 코드에 맞춰 갱신**해야 함 | `ioSender.UI/ioSender.UI.csproj` |
+| R-2 | **네임스페이스 규칙 위반** — `OffsetViewModel`이 **전역 네임스페이스**에 선언됨(`OffsetViewModel.cs`에 `namespace` 선언 없음). UI 계층에서 유일 | 규칙 "네임스페이스: `GrblPilot.UI.ViewModels`". 도구·감사·정적 필터가 네임스페이스 기준일 때 **이 타입을 조용히 건너뛴다**(본 감사 1차 실행에서 실제로 누락됨) |
+| R-3 | **문서 드리프트** — `AGENTS.md`는 `GrblPilot.UI`를 `net9.0-windows`/CommunityToolkit.Mvvm으로 기술하나 실제는 `net9.0`. 현재 구성이 Avalonia 이식에 유리하므로 **문서를 코드에 맞춰 갱신**해야 함 | `GrblPilot.UI/GrblPilot.UI.csproj` |
 | R-4 | **고아 뷰 3개 잔존** — `PIDLogView`, `StepperCalibrationView`, `TrinamicView`: XAML 호스트도, `WindowService` 매핑도 없어 **도달 불가** (해당 VM은 DI에 등록되어 있음) | `views:*` 참조 전수 확인 |
 
 ---
@@ -103,7 +103,7 @@ ioSender.Avalonia.App (net9.0, WinExe, Avalonia 11.2.3)
 
 | 항목 | 내용 |
 |---|---|
-| 위치 | `Views/ConnectionView.axaml:30-37` ↔ `ioSender.UI/ViewModels/ConnectionViewModel.cs:66` |
+| 위치 | `Views/ConnectionView.axaml:30-37` ↔ `GrblPilot.UI/ViewModels/ConnectionViewModel.cs:66` |
 | 코드 | `<ComboBox SelectedItem="{Binding BaudRate}">` + 항목이 **문자열 `ComboBoxItem`** / VM 속성은 **`int BaudRate`** |
 | 재현 | headless 창에 `ConnectionView`를 올린 뒤 실측 `[실측]` |
 | 실측 결과 | ① 초기 상태: `SelectedIndex=-1, SelectedItem=null` 인데 `VM.BaudRate=115200` → **현재 값이 화면에 표시되지 않음**<br>② UI에서 `"9600"` 선택: `VM.BaudRate`가 **115200 그대로** → **선택이 반영되지 않음**<br>③ 위 두 실패 동안 Avalonia 로그 **0건**(Warning 이상) → **완전 무음 실패** |
@@ -116,7 +116,7 @@ ioSender.Avalonia.App (net9.0, WinExe, Avalonia 11.2.3)
 
 | 항목 | 내용 |
 |---|---|
-| 위치 | `Services/MacroEditorService.cs:50-54` (상시 `null` 반환 스텁) ↔ `ioSender.UI/ViewModels/MacroExecuteViewModel.cs:136` |
+| 위치 | `Services/MacroEditorService.cs:50-54` (상시 `null` 반환 스텁) ↔ `GrblPilot.UI/ViewModels/MacroExecuteViewModel.cs:136` |
 | 근거 | `_macroEditor.ShowEditor(Macros);` — **반환값을 사용하지 않음**. 스텁이 `null`만 반환하므로 사용자 관점에서 "편집" 버튼이 무반응 |
 | 권고 | (a) 실제 편집기 창 포팅, 또는 (b) 미구현이면 `IMessageBoxService`로 "미지원" 안내 + 버튼 비활성화. **"눌러도 아무 일이 없는 버튼"은 이 앱이 이미 정리한 결함 유형**(문서 §2.4) |
 
@@ -124,7 +124,7 @@ ioSender.Avalonia.App (net9.0, WinExe, Avalonia 11.2.3)
 
 | 항목 | 내용 |
 |---|---|
-| 위치 | `ioSender.Avalonia.App.csproj:8` → `<AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>` |
+| 위치 | `GrblPilot.Avalonia.App.csproj:8` → `<AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>` |
 | 근거 | 모든 XAML에 `x:DataType`이 없어 **바인딩 오타·경로 오류·타입 불일치가 컴파일에서 잡히지 않는다**. 이 프로젝트는 실제로 "없는 바인딩 경로 30건"과 "런타임 오류 17건"(docs/project-status.md §2.1)을 겪었고, 그 잔여 위험이 F-01과 같은 형태로 남아 있다 |
 | 반증 아님 | 현재 런타임 경고가 0건이라는 점은 **현재 코드가 맞다**는 뜻일 뿐, 회귀 방지 장치가 있다는 뜻은 아니다 |
 | 권고 | `AvaloniaUseCompiledBindingsByDefault=true` + 각 뷰에 `x:DataType="vm:XxxViewModel"`. 이 과정에서 F-01이 컴파일 오류/경고로 즉시 드러난다 |
@@ -133,10 +133,10 @@ ioSender.Avalonia.App (net9.0, WinExe, Avalonia 11.2.3)
 
 | 항목 | 내용 |
 |---|---|
-| 위치 | `App.axaml.cs:79-101`(프로덕션) · `ioSender.IntegrationTests/UI/MainWindowE2ETests.cs:33-45`(E2E) · `ioSender.App/App.xaml.cs:75-85`(WPF) |
+| 위치 | `App.axaml.cs:79-101`(프로덕션) · `GrblPilot.IntegrationTests/UI/MainWindowE2ETests.cs:33-45`(E2E) · `ioSender.App/App.xaml.cs:75-85`(WPF) |
 | 근거 | E2E는 `IWindowService` / `IThemeService` / `IUrlService`를 **등록하지 않는다**. 따라서 테스트의 다이얼로그 호출은 `NullWindowService`(no-op)로 흡수되어 **`WindowService` 매핑·실제 창 표시·테마/링크 경로를 전혀 검증하지 못한다** |
 | 부작용 | 프로덕션에는 있고 테스트에는 없는 서비스가 생기면(또는 반대) 테스트가 통과해도 앱이 깨질 수 있다. WPF 헤드는 `IWindowService`를 아예 등록하지 않아 **공유 ViewModel의 다이얼로그 커맨드가 무반응**(별도 헤드 이슈) |
-| 권고 | `AddIoSenderAvaloniaApp()` 확장 메서드 하나로 부팅 구성을 단일화하고, 프로덕션·E2E·(가능하면) WPF가 이를 공유 |
+| 권고 | `AddGrblPilotAvaloniaApp()` 확장 메서드 하나로 부팅 구성을 단일화하고, 프로덕션·E2E·(가능하면) WPF가 이를 공유 |
 
 ### F-05 🟠 `appsettings.json`이 배포되지도, 읽히지도 않는다
 
@@ -210,8 +210,8 @@ ioSender.Avalonia.App (net9.0, WinExe, Avalonia 11.2.3)
 
 ## 5. 강점 (유지해야 할 자산)
 
-1. **ViewModel 공유가 실제로 성립한다.** `ioSender.UI`가 `net9.0`(프레임워크 비의존)이고 Avalonia/WPF 참조가 없어, 두 헤드가 6,942 LOC의 UI 로직을 그대로 공유한다. 이 결정이 WPF → Avalonia 이행 비용을 View 계층으로 국한시켰다.
-2. **headless E2E 인프라가 이미 제대로 만들어져 있다.** `TestAppBuilder`/`TestApp`이 **프로덕션 `Converters.axaml`을 `avares://`로 공유**해 `StaticResource` 해석까지 실제와 동일하게 검증한다(`ioSender.IntegrationTests/TestAppBuilder.cs:31`). 106건이 실패 없이 돌아간다는 것은 이 앱이 "기동만 되는 상태"가 아님을 뜻한다.
+1. **ViewModel 공유가 실제로 성립한다.** `GrblPilot.UI`가 `net9.0`(프레임워크 비의존)이고 Avalonia/WPF 참조가 없어, 두 헤드가 6,942 LOC의 UI 로직을 그대로 공유한다. 이 결정이 WPF → Avalonia 이행 비용을 View 계층으로 국한시켰다.
+2. **headless E2E 인프라가 이미 제대로 만들어져 있다.** `TestAppBuilder`/`TestApp`이 **프로덕션 `Converters.axaml`을 `avares://`로 공유**해 `StaticResource` 해석까지 실제와 동일하게 검증한다(`GrblPilot.IntegrationTests/TestAppBuilder.cs:31`). 106건이 실패 없이 돌아간다는 것은 이 앱이 "기동만 되는 상태"가 아님을 뜻한다.
 3. **계약 우선 설계.** `IWindowService`/`IThemeService`/`IUrlService` + `NullWindowService` 폴백으로 헤드 미등록 상황을 안전하게 흡수한다. `IClosableDialog`로 창 닫기 요청을 ViewModel에서 분리한 것도 좋다.
 4. **바인딩 정합성 유지.** 감사 294개 경로 미해결 0건 + 런타임 경고 0건. `docs/project-status.md`가 주장한 수치를 **독립적으로 재현**했다.
 5. **코드비하인드 규율.** 26개 중 24개가 순수 부트스트랩이며, 실로직 2곳 모두 View 전용 관심사(스크롤, 드래그&드롭)에 한정된다.
@@ -244,8 +244,8 @@ ioSender.Avalonia.App (net9.0, WinExe, Avalonia 11.2.3)
 
 1. **F-01 수정**: 보레이트 콤보를 `int` 바인딩으로 교정하고 회귀 테스트 추가(현재 값을 화면에 표시하고, 선택이 VM에 반영되는지 검증). `StreamType`도 같은 형태로 명시화.
 2. **F-03 조치**: `x:DataType` + 컴파일 바인딩 활성화. 이 작업만으로 §4의 나머지 바인딩 부류 결함이 컴파일 오류로 승격된다.
-3. **F-04 조치**: `AddIoSenderAvaloniaApp()` 단일 부팅 확장 도입 → 프로덕션/E2E가 같은 컨테이너를 쓰도록 변경(E2E에 `WindowService`/`ThemeService`/`UrlService` 등록).
-4. **R-2 조치**: `OffsetViewModel`에 `namespace ioSender.UI.ViewModels;` 추가(1줄).
+3. **F-04 조치**: `AddGrblPilotAvaloniaApp()` 단일 부팅 확장 도입 → 프로덕션/E2E가 같은 컨테이너를 쓰도록 변경(E2E에 `WindowService`/`ThemeService`/`UrlService` 등록).
+4. **R-2 조치**: `OffsetViewModel`에 `namespace GrblPilot.UI.ViewModels;` 추가(1줄).
 
 ### P1 — 신뢰성·일관성 (2~3일)
 
@@ -266,14 +266,14 @@ ioSender.Avalonia.App (net9.0, WinExe, Avalonia 11.2.3)
 ### 8.1 재현 명령
 
 ```bash
-dotnet build ioSender.slnx
-dotnet test ioSender.Core.Tests
-dotnet test ioSender.IntegrationTests
+dotnet build GrblPilot.slnx
+dotnet test GrblPilot.Core.Tests
+dotnet test GrblPilot.IntegrationTests
 ```
 
 ### 8.2 이번 평가에 쓴 추가 검증(저장소 외부 임시 프로젝트)
 
-- **바인딩 감사 도구**: `ioSender.UI`를 ProjectReference로 참조하는 콘솔 앱.
+- **바인딩 감사 도구**: `GrblPilot.UI`를 ProjectReference로 참조하는 콘솔 앱.
   ① XAML에서 `x:Class`로 View 이름 추출 → ② 규약(`XxxView`→`XxxViewModel`, `MainWindow`/`DROControl`/`SignalsControl`은 명시 매핑)으로 VM 결정 → ③ `{Binding}` 확장을 중괄호 깊이 기반으로 추출(`StringFormat` 내부 중괄호 안전) → ④ 리플렉션으로 경로 세그먼트 해석 → ⑤ 루트에서 실패한 경로는 다른 VM에서 성공하면 `DataContext="{Binding X}"` 오버라이드로 분류.
 - **런타임 프로브**: `Avalonia.Headless.XUnit` + `AvaloniaTestApplication`, `Logger.Sink`에 커스텀 `ILogSink`(Warning+) 장착, `MainWindow` 렌더 및 `ToggleButton.IsChecked` 쓰기 유발 후 로그 0건 확인. `ConnectionView`를 headless 창에 올려 콤보 `ItemCount/SelectedIndex/SelectedItem`과 VM 값을 출력(F-01의 근거).
 - 위 도구는 저장소를 오염시키지 않도록 작업 후 삭제했으며, 본 보고서에 방법을 남긴다.
@@ -285,7 +285,7 @@ dotnet test ioSender.IntegrationTests
 | 템플릿 내부 25건 | `DataTemplate`/`DataGrid` 컬럼 내부 바인딩은 아이템 타입 기준으로 해석해야 하므로 기계 검사에서 제외(수동 확인 결과 `GCodeBlock` 3개 컬럼은 정상) |
 | **타입 불일치 미검출** | 경로 해석만 하므로 **F-01(문자열 아이템 ↔ int 속성)을 잡지 못했다.** 그래서 별도 런타임 프로브로 확인했다 — 이 유형은 사람 리뷰 또는 컴파일 바인딩(F-03)으로만 잡힌다 |
 | 검증 범위 | 정적/headless 검증이며 실물 Grbl 컨트롤러 연결, 실제 창 표시(모달 동작), 시리얼 포트 열기 경로는 미검증 |
-| 리비전 | 평가 시점 워크트리에 `ioSender.Core/Expressions` 수정이 있어, 해당 파일은 평가 대상 밖이다 |
+| 리비전 | 평가 시점 워크트리에 `GrblPilot.Core/Expressions` 수정이 있어, 해당 파일은 평가 대상 밖이다 |
 
 ---
 
@@ -297,9 +297,9 @@ dotnet test ioSender.IntegrationTests
 
 | 항목 | 조치 전 | 조치 후 |
 |------|--------|--------|
-| `ioSender.slnx` 빌드 | 오류 0 / 경고 2 (`NU1701`) | **오류 0** (WPF 제거로 `NU1701` 소멸) |
-| `ioSender.Core.Tests` | 231 통과 | **231 통과** |
-| `ioSender.IntegrationTests` | 106 통과 / 1 skip | **141 통과 / 1 skip** (+35: 회귀·배선·서비스·지역화 테스트) |
+| `GrblPilot.slnx` 빌드 | 오류 0 / 경고 2 (`NU1701`) | **오류 0** (WPF 제거로 `NU1701` 소멸) |
+| `GrblPilot.Core.Tests` | 231 통과 | **231 통과** |
+| `GrblPilot.IntegrationTests` | 106 통과 / 1 skip | **141 통과 / 1 skip** (+35: 회귀·배선·서비스·지역화 테스트) |
 | 솔루션 프로젝트 수 | 7 | **6** (Avalonia 단일 헤드) |
 | `MainWindow.axaml` | 496줄 | **116줄** (`GrblTabView` 353 + `StatusBarView` 44로 분리) |
 | 컴파일 바인딩 | 비활성 | **활성** (`x:DataType` 27개 뷰) |
@@ -313,7 +313,7 @@ dotnet test ioSender.IntegrationTests
 | F-01 보레이트 콤보 | 항목을 `int`로, `SelectedItem` 바인딩 교정 | `ConnectionViewTests` — 값 표시 + 선택 반영 왕복 |
 | F-02 매크로 편집 무동작 | `IMacroEditorService.IsAvailable` 도입, 미지원 시 버튼 비활성 + 툴팁 | `MacroExecuteViewTests` 2건 |
 | F-03 컴파일 바인딩 | 플래그 활성 + `x:DataType` 전 뷰 적용 | 빌드가 오류 1건을 즉시 검출(매크로 `$parent` 바인딩) → 수정 |
-| F-04 부팅 DI 중복 | `AddIoSenderAvaloniaApp()` 단일 컴포지션 루트, E2E도 동일 사용 | E2E가 실제 `WindowService`/`ThemeService`/`UrlService`로 동작 |
+| F-04 부팅 DI 중복 | `AddGrblPilotAvaloniaApp()` 단일 컴포지션 루트, E2E도 동일 사용 | E2E가 실제 `WindowService`/`ThemeService`/`UrlService`로 동작 |
 | F-05 appsettings | `<None CopyToOutputDirectory>` + `Simulator` 섹션 기반 자동연결, 픽스처 상대경로 제거 | `App.axaml.cs`/`DebugAutoConnect` |
 | F-06 WindowService 예외 | 미매핑 VM은 로그 후 무시(강등) | `WindowServiceTests` 3건 |
 | F-07/R-1 부팅 코드 | 50줄 이하 메서드로 분리, 호스트 비블로킹 시작, `async void` 제거 | `App.axaml.cs` |
@@ -360,7 +360,7 @@ dotnet test ioSender.IntegrationTests
 ## 10. 재평가 (2026-10-02, 워킹 트리)
 
 > **대상**: 커밋되지 않은 워킹 트리 (`HEAD = 1c5df33` + §9 조치 미커밋분, `git status` 145건)
-> **범위**: `ioSender.Avalonia.App` (66 파일) + 소비 계층 `ioSender.UI`
+> **범위**: `GrblPilot.Avalonia.App` (66 파일) + 소비 계층 `GrblPilot.UI`
 > **방법**: `dotnet build`/`dotnet test` 재실행, 소스 전수 대조, 리소스 키 기계 감사, 무반응 컨트롤 스캔
 > **근거 등급**: `[실측]` 실행 결과 · `[정적]` 소스 대조 · `[추정]` 추론
 
@@ -368,13 +368,13 @@ dotnet test ioSender.IntegrationTests
 
 | 항목 | 결과 |
 |------|------|
-| `dotnet build ioSender.slnx` | **오류 0** / 경고 **9** — 전체 재빌드(`--no-incremental`) 기준 `[실측]` |
-| `dotnet test ioSender.Core.Tests` | **231 통과 / 0 실패** `[실측]` |
-| `dotnet test ioSender.IntegrationTests` | **141 통과 / 0 실패 / 1 skip** `[실측]` |
+| `dotnet build GrblPilot.slnx` | **오류 0** / 경고 **9** — 전체 재빌드(`--no-incremental`) 기준 `[실측]` |
+| `dotnet test GrblPilot.Core.Tests` | **231 통과 / 0 실패** `[실측]` |
+| `dotnet test GrblPilot.IntegrationTests` | **141 통과 / 0 실패 / 1 skip** `[실측]` |
 | 500줄 초과 파일 | **0개** (최대 `Views/GrblTabView.axaml` 353줄) `[실측]` |
 | 코드비하인드 실로직 | **2곳** (`ConsoleView` 103줄, `GCodeListView` 130줄) — 나머지 17개는 헤더+부트스트랩 50줄 `[실측]` |
 | 리소스 키 정합성 | ko-KR 203 = en-US 203, XAML `{DynamicResource}` 사용 키 **누락 0** `[실측]` |
-| DI 단일 컴포지션 루트 | 프로덕션·E2E가 `AddIoSenderAvaloniaApp()` 공유 `[정적]` |
+| DI 단일 컴포지션 루트 | 프로덕션·E2E가 `AddGrblPilotAvaloniaApp()` 공유 `[정적]` |
 | `appsettings.json` 배포 | `bin/Debug/net9.0/`에 존재 `[실측]` |
 
 §9의 조치 대부분은 코드에 실제로 살아 있음을 확인했다 — `ConsoleView` 구독 해제, `AppConfigService` 잠금·저장 실패 로그·손상 파일 `.invalid` 보존, 컨버터 중복 제거, 컴파일 바인딩 + `x:DataType`, `AppThemes` DataGrid 테마, `WindowService` 강등, `DebugAutoConnect` 설정 기반화, GCode 컨텍스트 메뉴 4개 배선.
@@ -383,7 +383,7 @@ dotnet test ioSender.IntegrationTests
 
 | ID | 내용 | 근거 |
 |----|------|------|
-| **A-1** | **§9.3 N-5 "수정 완료"가 코드에 없다.** `AppConfigView`의 언어 콤보는 여전히 **6개 하드코딩 `ComboBoxItem` + `SelectedIndex="{Binding SelectedLanguageIndex}"`** 인데, `AvailableLanguages`는 `SupportedCultures`에서 오는 **2개**뿐이다. 결과: ① 인덱스 0 = "English"인데 `AvailableLanguages[0]` = `ko-KR` → **영어를 고르면 한국어가 적용**(앞의 두 항목이 뒤바뀜) ② 인덱스 2~5(日本語/中文/Deutsch/Français)는 `OnSelectedLanguageIndexChanged`의 범위 검사로 **무음 무시**되지만 `SelectedLanguageIndex`는 저장 → 재시작 시에도 무효 인덱스가 복원됨 ③ 뷰를 렌더하는 테스트가 없어 회귀가 고정되지 않음(`AppConfigViewModelTests`는 ViewModel만 검증) | `Views/AppConfigView.axaml:14-21`, `ioSender.UI/ViewModels/AppConfigViewModel.cs:62-63,188-193`, `Services/LocalizationService.cs:57` `[정적]` |
+| **A-1** | **§9.3 N-5 "수정 완료"가 코드에 없다.** `AppConfigView`의 언어 콤보는 여전히 **6개 하드코딩 `ComboBoxItem` + `SelectedIndex="{Binding SelectedLanguageIndex}"`** 인데, `AvailableLanguages`는 `SupportedCultures`에서 오는 **2개**뿐이다. 결과: ① 인덱스 0 = "English"인데 `AvailableLanguages[0]` = `ko-KR` → **영어를 고르면 한국어가 적용**(앞의 두 항목이 뒤바뀜) ② 인덱스 2~5(日本語/中文/Deutsch/Français)는 `OnSelectedLanguageIndexChanged`의 범위 검사로 **무음 무시**되지만 `SelectedLanguageIndex`는 저장 → 재시작 시에도 무효 인덱스가 복원됨 ③ 뷰를 렌더하는 테스트가 없어 회귀가 고정되지 않음(`AppConfigViewModelTests`는 ViewModel만 검증) | `Views/AppConfigView.axaml:14-21`, `GrblPilot.UI/ViewModels/AppConfigViewModel.cs:62-63,188-193`, `Services/LocalizationService.cs:57` `[정적]` |
 | **A-2** | **§6의 "SD 카드 … 버튼 `IsEnabled=\"False\"`"이 사실과 다르다.** `SDCardView`의 버튼 7개에는 `Command`도 `IsEnabled`도 없다 → 탭은 도달 가능하고 **버튼이 눌리지만 아무 일도 일어나지 않는다.** 실제로 비활성인 것은 `ProbingView`뿐 | `Views/SDCardView.axaml:11-13,21-24`, `Views/ProbingView.axaml:33-34` `[정적]` |
 | **A-3** | `project-status.md` §4 "워킹트리: 수정·삭제 잔여 0건"은 실제와 다르다 — 현재 145건(수정·삭제·미추적). 본 문서의 §9 조치 전체가 미커밋 상태다 | `git status --short` `[실측]` |
 
@@ -392,7 +392,7 @@ dotnet test ioSender.IntegrationTests
 | ID | 증상 | 근거 | 권고 |
 |----|------|------|------|
 | **B-1** | **SD 카드 탭의 무반응 버튼 7개** (마운트/새로고침/업로드/실행/중지/삭제/되감기) — 눌러도 완전 무음 | `Views/SDCardView.axaml` `[정적]` | `ProbingView`처럼 `IsEnabled="False"` + "연결 후 활성화" 안내로 통일, 또는 커맨드 배선 |
-| **B-2** | **툴바 ⚙(설정) 버튼이 무반응** — `Command` 없음. `MainViewModel`에 메인 탭 선택 커맨드가 없고 메인 `TabControl`도 `SelectedIndex`가 미바인딩이라 현재 상태로는 배선할 대상 자체가 없다 | `Views/MainWindow.axaml:60,73`, `ioSender.UI/ViewModels/MainViewModel.cs` `[정적]` | `MainTabIndex`(int) 추가 → `TabControl.SelectedIndex` 바인딩 + ⚙ → 설정 탭 |
+| **B-2** | **툴바 ⚙(설정) 버튼이 무반응** — `Command` 없음. `MainViewModel`에 메인 탭 선택 커맨드가 없고 메인 `TabControl`도 `SelectedIndex`가 미바인딩이라 현재 상태로는 배선할 대상 자체가 없다 | `Views/MainWindow.axaml:60,73`, `GrblPilot.UI/ViewModels/MainViewModel.cs` `[정적]` | `MainTabIndex`(int) 추가 → `TabControl.SelectedIndex` 바인딩 + ⚙ → 설정 탭 |
 | **B-3** | **지역화 누락(코드 생성 UI)** — `en-US`로 전환해도 다이얼로그 제목·버튼이 한국어로 남는다: `WindowService` 제목 "연결 설정"/"언어 설정", `MessageBoxService` 버튼 "확인"/"취소". 대응 리소스 키도 없다 | `Services/WindowService.cs:87,90`, `Services/MessageBoxService.cs:94,116` `[정적]` | `Window_ConnectionSettings` 등 키 추가 후 주입된 `ILocalizationService`로 조회 (§9.4에서 한 번 미룬 항목) |
 | **B-4** | **잡 실행 중 메뉴바 전체가 비활성** — `<Menu IsEnabled="{Binding Job.IsNotRunning}">`가 File/Camera/Help/Language를 모두 감싼다 → 실행 중에는 위키·정보·**종료**도 열 수 없다 | `Views/MainWindow.axaml:16` `[정적]` | 비활성 범위를 파일 계열로 좁히고 Exit/Help는 항상 활성 |
 
@@ -436,9 +436,9 @@ dotnet test ioSender.IntegrationTests
 
 | 항목 | §10 (조치 전) | 조치 후 |
 |------|--------------|---------|
-| `dotnet build ioSender.slnx` | 오류 0 / 경고 9(전체 재빌드) | **오류 0 / 경고 9 — 변동 없음** (기존 `GCodeEmulator.cs`) |
-| `ioSender.Core.Tests` | 231 통과 | **231 통과** |
-| `ioSender.IntegrationTests` | 141 통과 / 1 skip | **150 통과 / 1 skip** (+9) |
+| `dotnet build GrblPilot.slnx` | 오류 0 / 경고 9(전체 재빌드) | **오류 0 / 경고 9 — 변동 없음** (기존 `GCodeEmulator.cs`) |
+| `GrblPilot.Core.Tests` | 231 통과 | **231 통과** |
+| `GrblPilot.IntegrationTests` | 141 통과 / 1 skip | **150 통과 / 1 skip** (+9) |
 | 앱 설정 언어 콤보 항목 수 | 6 (지원 2개) | **2 (`SupportedCultures`에서 파생)** |
 | SD 카드 탭 활성 버튼 수 | 7 (전부 무반응) | **0** |
 | 무반응 툴바 버튼 | 1 (⚙) | **0** |
@@ -446,9 +446,9 @@ dotnet test ioSender.IntegrationTests
 | 런타임 바인딩 경고 0건 | 수동 프로브만 | **테스트로 고정** (`BindingWarningTests`) |
 
 > ⚠️ **경고 수치 측정 주의** — 증분 빌드는 재컴파일하지 않은 프로젝트의 경고를 보고하지
-> 않으므로 "경고 0개"로 보인다. 경고 수는 `dotnet build ioSender.slnx --no-incremental`로
+> 않으므로 "경고 0개"로 보인다. 경고 수는 `dotnet build GrblPilot.slnx --no-incremental`로
 > 측정해야 한다. 이번 조치로 경고는 늘지 않았고 줄지도 않았다 — 9건 모두 조치 대상이
-> 아닌 `ioSender.Core/GCode/Viewer/GCodeEmulator.cs`(2026-09-30 최초 도입, 이후 미수정)의
+> 아닌 `GrblPilot.Core/GCode/Viewer/GCodeEmulator.cs`(2026-09-30 최초 도입, 이후 미수정)의
 > CS0649 7건 + CS0414 2건이다(미완성 흐름 제어 필드). §9.1의 "오류 0" 측정도 같은
 > 증분 빌드 조건이었을 가능성이 있다.
 
@@ -491,16 +491,16 @@ dotnet test ioSender.IntegrationTests
 | 뷰 | `Views/SDCardView.axaml` + `SDCardView.axaml.cs` **삭제** |
 | 탭 | `MainWindow.axaml`의 `SD 카드` `TabItem` 제거 → 메인 탭 **8개 → 7개** |
 | 리소스 | `Main_SDCard`, `SD_Mount`, `SD_Upload`, `SD_Run`, `SD_Stop`, `SD_Rewind`, `SD_EmptyList`, `SD_RequiresConnection` — ko/en 양쪽에서 제거(키 200 → 192, 정합 유지) |
-| 테스트 | `ioSender.IntegrationTests/UI/SDCardViewTests.cs` **삭제** (IntegrationTests 150 → 149 통과) |
+| 테스트 | `GrblPilot.IntegrationTests/UI/SDCardViewTests.cs` **삭제** (IntegrationTests 150 → 149 통과) |
 | 인덱스 | `MainViewModel.AppSettingsTabIndex` **7 → 6**, 탭 순서 계약을 XML 주석으로 명시 |
 
 ### 12.2 삭제하지 않은 것 (의도)
 
 | 대상 | 이유 |
 |------|------|
-| `ioSender.Core/Grbl/GrblConstants.cs`의 `CMD_SDCARD_*`(`$FM`, `$F`, `$F+`, `$FR`, `$F=`, `$FD=`, `$F<=`) | GrblHAL **프로토콜 명령**이다. UI와 무관하게 유지해야 한다 |
+| `GrblPilot.Core/Grbl/GrblConstants.cs`의 `CMD_SDCARD_*`(`$FM`, `$F`, `$F+`, `$FR`, `$F=`, `$FD=`, `$F<=`) | GrblHAL **프로토콜 명령**이다. UI와 무관하게 유지해야 한다 |
 | `GrblStateReport.SDCardStatus` / `SDCardMountStatus`, `GrblStateParser`의 SD 마운트 파싱, `GrblFirmwareInfo.HasSDCard` | 컨트롤러가 **보고하는 상태**를 파싱하는 경로. SD UI가 없어도 응답 파싱은 계속 유효하다 |
-| `ioSender.Core.Tests/Grbl/GrblFirmwareInfoTests.cs`의 `HasSDCard` 검증 | 위 파싱 계약을 고정하는 테스트 |
+| `GrblPilot.Core.Tests/Grbl/GrblFirmwareInfoTests.cs`의 `HasSDCard` 검증 | 위 파싱 계약을 고정하는 테스트 |
 
 > 즉 삭제는 **화면 계층 한정**이다. 실수로 프로토콜/파싱까지 지우면 컨트롤러 응답을
 > 놓치게 되므로, `SDCard` 문자열이 Core에 남아 있는 것은 정상이다.
@@ -525,17 +525,17 @@ dotnet test ioSender.IntegrationTests
 
 | 항목 | 결과 |
 |------|------|
-| `dotnet build ioSender.slnx` | **오류 0** / 경고 0 (증분) |
-| `ioSender.Core.Tests` | **231 통과** |
-| `ioSender.IntegrationTests` | **149 통과 / 1 skip** (`SDCardViewTests` 1건 감소) |
+| `dotnet build GrblPilot.slnx` | **오류 0** / 경고 0 (증분) |
+| `GrblPilot.Core.Tests` | **231 통과** |
+| `GrblPilot.IntegrationTests` | **149 통과 / 1 skip** (`SDCardViewTests` 1건 감소) |
 | 메인 탭 수 | **7** (`MainWindow_Contains_TabControl`이 7로 고정) |
-| UI 계층의 SD 참조 | **0건** (`ioSender.Avalonia.App`·`ioSender.UI`·`ioSender.IntegrationTests`) |
+| UI 계층의 SD 참조 | **0건** (`GrblPilot.Avalonia.App`·`GrblPilot.UI`·`GrblPilot.IntegrationTests`) |
 
 ---
 
 ## 13. Core 경고 정리와 그 과정에서 드러난 결함 (2026-10-02)
 
-**목표**: §11.1이 남긴 Core 빌드 경고 9건(`ioSender.Core/GCode/Viewer/GCodeEmulator.cs`)을 정리하고,
+**목표**: §11.1이 남긴 Core 빌드 경고 9건(`GrblPilot.Core/GCode/Viewer/GCodeEmulator.cs`)을 정리하고,
 참조 0건인 죽은 멤버 3건을 제거한다.
 
 ### 13.1 경고 9건의 실제 내용
@@ -585,9 +585,9 @@ dotnet test ioSender.IntegrationTests
 
 | 항목 | §12 | §13 |
 |------|-----|-----|
-| `dotnet build ioSender.slnx --no-incremental` | 오류 0 / 경고 9 | **오류 0 / 경고 0** |
-| `ioSender.Core.Tests` | 231 통과 | **236 통과** (+5: `GCodeEmulatorStateTests`) |
-| `ioSender.IntegrationTests` | 149 통과 / 1 skip | **149 통과 / 1 skip** |
+| `dotnet build GrblPilot.slnx --no-incremental` | 오류 0 / 경고 9 | **오류 0 / 경고 0** |
+| `GrblPilot.Core.Tests` | 231 통과 | **236 통과** (+5: `GCodeEmulatorStateTests`) |
+| `GrblPilot.IntegrationTests` | 149 통과 / 1 skip | **149 통과 / 1 skip** |
 | Core 500줄 초과 파일 | 0개 | **0개** (`GCodeEmulator.cs` 352줄) |
 
 > §11.1의 "경고 9건, 변동 없음"은 이 절로 대체된다. 이제 전체 재빌드 기준 **경고 0**이다.
@@ -605,7 +605,7 @@ dotnet test ioSender.IntegrationTests
 |----|------|------|------|
 | **D-1** | **File ▸ 열기 / 툴바 📂가 프로그램 목록을 채우지 않는다.** 드래그&드롭으로만 목록이 채워졌다 | `MainWindow.axaml:20,54` → `Job.LoadFileCommand` → `JobRunner.LoadFileAsync`뿐. `GCodeListViewModel.Blocks`는 `HandleFileDrop`(드롭 경로)에서만 채워짐 | 러너를 단일 원본으로: `IJobRunner`에 `Lines`/`TotalLines`/`FileChanged` 추가, `GCodeListViewModel`이 이벤트로 목록 재구성 |
 | **D-2** | **진행률이 항상 0%이고 `/0`으로 표시된다** | `JobViewModel.TotalLines`에 값을 넣는 코드가 **없다**(`UnloadFile`의 0 대입뿐). 디버그 로그가 126줄 파일에 대해 `0 lines`를 찍었다 | `FileChanged`에서 러너 값으로 설정 + `ProgressPercent`/`Title` 변경 통지 연결 |
-| **D-3** | **상태 폴링이 없다** — DRO·리미트/신호·버퍼가 🔄 수동 새로고침 때만 바뀐다 | `StatusViewModel` 주석은 "the status polling loop"를 갱신원으로 적었지만 **루프가 존재하지 않음**(`DispatcherTimer`/`IHostedService`/`PeriodicTimer` 전무). 시뮬레이터 로그도 최초 1회만 `STATUS_REPORT` | `StatusPollingService`(`BackgroundService`, 250ms, 4 Hz) 추가 → `AddIoSenderAvaloniaApp()`에 등록 |
+| **D-3** | **상태 폴링이 없다** — DRO·리미트/신호·버퍼가 🔄 수동 새로고침 때만 바뀐다 | `StatusViewModel` 주석은 "the status polling loop"를 갱신원으로 적었지만 **루프가 존재하지 않음**(`DispatcherTimer`/`IHostedService`/`PeriodicTimer` 전무). 시뮬레이터 로그도 최초 1회만 `STATUS_REPORT` | `StatusPollingService`(`BackgroundService`, 250ms, 4 Hz) 추가 → `AddGrblPilotAvaloniaApp()`에 등록 |
 
 부수 정리:
 
@@ -638,9 +638,9 @@ dotnet test ioSender.IntegrationTests
 
 | 항목 | §13 | §14 |
 |------|-----|-----|
-| `dotnet build ioSender.slnx` | 오류 0 / 경고 0 | **오류 0 / 경고 0** |
-| `ioSender.Core.Tests` | 236 통과 | **236 통과** |
-| `ioSender.IntegrationTests` | 149 통과 / 1 skip | **155 통과 / 1 skip** (+6) |
+| `dotnet build GrblPilot.slnx` | 오류 0 / 경고 0 | **오류 0 / 경고 0** |
+| `GrblPilot.Core.Tests` | 236 통과 | **236 통과** |
+| `GrblPilot.IntegrationTests` | 149 통과 / 1 skip | **155 통과 / 1 skip** (+6) |
 | 실기 확인 | — | 자동 연결·파일 로드(126줄)·상태 폴링 4 Hz |
 
 ### 14.5 남은 관찰 (미조치)
@@ -663,12 +663,12 @@ dotnet test ioSender.IntegrationTests
 |------|------|------|
 | E2E 통신 경로 | **in-process 시뮬레이터 + 실제 TCP** | 외부 의존 없이 실제 `TelnetCommunicationStream`·소켓·프로토콜을 검증 |
 | 디버그 시스템 | **테스트 아티팩트 + 통합 로그 싱크** | 실패 1건을 파일만 보고 재현 없이 진단 |
-| 프로젝트 구성 | **새 `ioSender.E2ETests`** | 느린 실기 경로 테스트를 모의 기반 통합 테스트와 분리 |
+| 프로젝트 구성 | **새 `GrblPilot.E2ETests`** | 느린 실기 경로 테스트를 모의 기반 통합 테스트와 분리 |
 
 ### 15.2 구성
 
 ```
-ioSender.E2ETests/                      # net9.0, GrblSimulator·앱·UI·Core 참조
+GrblPilot.E2ETests/                      # net9.0, GrblSimulator·앱·UI·Core 참조
 ├── TestApp.axaml / TestAppBuilder.cs   # headless + Skia(스크린샷용) — 실제 앱과 동일 테마/리소스
 ├── E2ECollection.cs                    # 시나리오 직렬화 (전역 Logger.Sink·창·호스트 공유)
 ├── Support/
@@ -713,7 +713,7 @@ Avalonia 프레임워크(경고↑, Layout/폰트 잡음 제외) · 앱 진단(`
 | `log.txt` | 통합 로그 | ~1 KB (필터링 전 1.8 MB → 노이즈 제거) |
 | `screen.png` | 실패 시점의 **실제 렌더 프레임**(Skia) | 56 KB |
 
-위치: `%TEMP%\iosender-e2e\<시나리오>-<시각>` (또는 `IOSENDER_E2E_ARTIFACTS`), 최신 경로는 `LATEST.txt`.
+위치: `%TEMP%\grblpilot-e2e\<시나리오>-<시각>` (또는 `GRBLPILOT_E2E_ARTIFACTS`), 최신 경로는 `LATEST.txt`.
 
 **수동 디버깅 런처**: `pwsh tools/run-app-with-simulator.ps1` —
 시뮬레이터(기본 2324) → 앱 순으로 띄우고 `simulator.log`/`app.log`를 남기며, `-Stop`으로 정리한다.
@@ -734,7 +734,7 @@ Avalonia 프레임워크(경고↑, Layout/폰트 잡음 제외) · 앱 진단(`
 ### 15.6 실행
 
 ```bash
-dotnet test ioSender.E2ETests                 # 외부 준비 없음 (시뮬레이터 in-process)
+dotnet test GrblPilot.E2ETests                 # 외부 준비 없음 (시뮬레이터 in-process)
 pwsh tools/run-app-with-simulator.ps1         # 수동 디버깅
 pwsh tools/run-app-with-simulator.ps1 -Stop   # 정리
 ```
@@ -786,10 +786,10 @@ pwsh tools/run-app-with-simulator.ps1 -Stop   # 정리
 
 | 항목 | §14/§15 | §16 |
 |------|---------|-----|
-| `dotnet build ioSender.slnx` | 오류 0 / 경고 0 | **오류 0 / 경고 0** |
-| `ioSender.Core.Tests` | 236 통과 | **238 통과** (+2) |
-| `ioSender.IntegrationTests` | 155 통과 / 1 skip | **158 통과 / 1 skip** (+3) |
-| `ioSender.E2ETests` | 10 통과 | **10 통과** |
+| `dotnet build GrblPilot.slnx` | 오류 0 / 경고 0 | **오류 0 / 경고 0** |
+| `GrblPilot.Core.Tests` | 236 통과 | **238 통과** (+2) |
+| `GrblPilot.IntegrationTests` | 155 통과 / 1 skip | **158 통과 / 1 skip** (+3) |
+| `GrblPilot.E2ETests` | 10 통과 | **10 통과** |
 
 ### 16.5 남은 관찰 (미조치)
 
@@ -838,10 +838,10 @@ pwsh tools/run-app-with-simulator.ps1 -Stop   # 정리
 
 | 항목 | §16 | §17 |
 |------|-----|-----|
-| `ioSender.Core.Tests` | 238 통과 | **241 통과** (+3) |
-| `ioSender.IntegrationTests` | 158 통과 / 1 skip | **163 통과 / 1 skip** (+5) |
+| `GrblPilot.Core.Tests` | 238 통과 | **241 통과** (+3) |
+| `GrblPilot.IntegrationTests` | 158 통과 / 1 skip | **163 통과 / 1 skip** (+5) |
 | `GrblSimulator.Tests` | 87 통과 | **88 통과** (+1) |
-| `ioSender.E2ETests` | 10 통과 | **11 통과** (+1) |
+| `GrblPilot.E2ETests` | 10 통과 | **11 통과** (+1) |
 
 ### 17.5 남은 관찰 (미조치)
 

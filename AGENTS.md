@@ -1,4 +1,4 @@
-# ioSender — Grbl/GrblHAL GCode 송신기
+# GrblPilot — Grbl/GrblHAL GCode 송신기
 
 Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크톱 애플리케이션 (UI: Avalonia).
 
@@ -30,10 +30,10 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크�
 
 | 계층 | TFM | 허용 의존성 |
 |------|-----|------------|
-| `ioSender.Core` | `net9.0` | **순수 .NET만** (UI 프레임워크·System.Drawing 금지) |
-| `ioSender.Infrastructure` | `net9.0` | System.IO.Ports, System.Net.Sockets |
-| `ioSender.UI` | `net9.0` | **UI 프레임워크 무의존** — CommunityToolkit.Mvvm만 (ViewModel 공유 계층) |
-| `ioSender.Avalonia.App` | `net9.0` | Avalonia 11 + Generic Host (단일 UI 헤드) |
+| `GrblPilot.Core` | `net9.0` | **순수 .NET만** (UI 프레임워크·System.Drawing 금지) |
+| `GrblPilot.Infrastructure` | `net9.0` | System.IO.Ports, System.Net.Sockets |
+| `GrblPilot.UI` | `net9.0` | **UI 프레임워크 무의존** — CommunityToolkit.Mvvm만 (ViewModel 공유 계층) |
+| `GrblPilot.Avalonia.App` | `net9.0` | Avalonia 11 + Generic Host (단일 UI 헤드) |
 
 ### UI (Avalonia) / MVVM
 
@@ -44,7 +44,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크�
 | **`CommunityToolkit.Mvvm` 필수 사용** | `[ObservableProperty]`, `[RelayCommand]` 소스 제너레이터 |
 | **XAML 바인딩 + 컴파일 바인딩** (`x:DataType` 필수) | 바인딩 오류를 컴파일 타임에 검출 (`AvaloniaUseCompiledBindingsByDefault=true`) |
 | **ViewModel은 생성자 주입으로 모든 의존성 획득** | `new` 키워드로 ViewModel 생성 금지 |
-| **등록은 `AddIoSenderAvaloniaApp()` 한 곳에서만** | 프로덕션·E2E 테스트가 동일 DI 컨테이너를 쓰도록 |
+| **등록은 `AddGrblPilotAvaloniaApp()` 한 곳에서만** | 프로덕션·E2E 테스트가 동일 DI 컨테이너를 쓰도록 |
 | **테마/리소스는 `AppThemes.Install()` 한 곳에서만** | 누락 시 컨트롤(예: DataGrid)이 아무것도 그리지 않음 |
 
 ### 테스트 — 필수
@@ -58,9 +58,9 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크�
 
 ### E2E 테스트 · 디버그 시스템
 
-`ioSender.E2ETests`는 **실기 경로**를 검증한다. GrblSimulator를 테스트 프로세스 안에서 임시 포트로
-띄우고, 실제 앱 호스트(`AddIoSenderAvaloniaApp()`)의 창을 headless로 렌더한 뒤 **실제 TCP**로 연결한다.
-통신 모의는 `ioSender.IntegrationTests`에만 둔다.
+`GrblPilot.E2ETests`는 **실기 경로**를 검증한다. GrblSimulator를 테스트 프로세스 안에서 임시 포트로
+띄우고, 실제 앱 호스트(`AddGrblPilotAvaloniaApp()`)의 창을 headless로 렌더한 뒤 **실제 TCP**로 연결한다.
+통신 모의는 `GrblPilot.IntegrationTests`에만 둔다.
 
 | 규칙 | 내용 |
 |------|------|
@@ -69,7 +69,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크�
 | 대기 | 비동기 호출을 UI 스레드에서 블로킹하지 않는다. 명령을 띄워 두고 `E2EInput.WaitFor(...)`로 디스패처를 펌프하며 기다린다 |
 | 병렬 실행 | 시나리오 클래스는 `[Collection(E2ECollection.Name)]`으로 직렬화한다 (전역 `Logger.Sink`·창·호스트 공유) |
 | 로그 | `LogCapture`가 Avalonia 경고↑ + 앱 진단(Trace) + 시뮬레이터 로그를 한곳에 모은다 |
-| **실패 시 디버그 번들** | 자동 생성: `failure.txt` + `log.txt` + `state.txt`(VM 스냅샷) + `screen.png`(실제 렌더). 위치 `%TEMP%\iosender-e2e\…` 또는 `IOSENDER_E2E_ARTIFACTS`, 경로가 테스트 출력에 찍힌다 |
+| **실패 시 디버그 번들** | 자동 생성: `failure.txt` + `log.txt` + `state.txt`(VM 스냅샷) + `screen.png`(실제 렌더). 위치 `%TEMP%\grblpilot-e2e\…` 또는 `GRBLPILOT_E2E_ARTIFACTS`, 경로가 테스트 출력에 찍힌다 |
 | 수동 디버깅 | `pwsh tools/run-app-with-simulator.ps1` (시뮬레이터+앱 동시 실행, 로그 파일, `-Stop`으로 정리) |
 
 ### 에이전트 작업 흐름
@@ -124,7 +124,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크�
 
 ### 네이밍
 
-- 네임스페이스: `ioSender.Core.GCode`, `ioSender.Infrastructure`, `ioSender.UI.ViewModels`, `ioSender.Avalonia.App.Views`
+- 네임스페이스: `GrblPilot.Core.GCode`, `GrblPilot.Infrastructure`, `GrblPilot.UI.ViewModels`, `GrblPilot.Avalonia.App.Views`
 - 인터페이스: `IXxx` (예: `IGCodeParser`, `IGrblProtocol`)
 - 구현체: `Xxx` (예: `GCodeParser`, `GrblProtocol`)
 - ViewModel: `XxxViewModel` (예: `JobViewModel`)
@@ -135,7 +135,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크�
 ## 프로젝트
 
 - **스택**: C# / .NET 9.0, Avalonia 11. **단일 UI 헤드** — WPF 헤드(`ioSender.App`)와 FlaUI UI 테스트(`ioSender.UITests`)는 2026-10-02에 폐기
-- **새 솔루션**: `ioSender.slnx` (7개 프로젝트, 재작성 완료)
+- **새 솔루션**: `GrblPilot.slnx` (7개 프로젝트, 재작성 완료)
 - **구 솔루션**: `ioSender/ioSender.slnx` (레거시 v2), `ioSender XL/ioSender XL.slnx` (레거시 XL)
 - **소스**: https://github.com/terjeio/ioSender
 
@@ -143,15 +143,15 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크�
 
 ```bash
 # 새 솔루션 빌드
-dotnet build ioSender.slnx
+dotnet build GrblPilot.slnx
 
 # 앱 실행 (Avalonia)
-dotnet run --project ioSender.Avalonia.App
+dotnet run --project GrblPilot.Avalonia.App
 
 # 테스트 — 단위(Core) + headless 통합(모의 통신) + E2E(실기 시뮬레이터)
-dotnet test ioSender.Core.Tests
-dotnet test ioSender.IntegrationTests
-dotnet test ioSender.E2ETests
+dotnet test GrblPilot.Core.Tests
+dotnet test GrblPilot.IntegrationTests
+dotnet test GrblPilot.E2ETests
 
 # 수동 디버깅 — 시뮬레이터 + 앱을 함께 띄우고 로그를 남긴다 (-Stop으로 정리)
 pwsh tools/run-app-with-simulator.ps1
@@ -164,8 +164,8 @@ dotnet run --project ioSender/ioSender/ioSender.csproj
 ## 새 아키텍처 (v3.0)
 
 ```
-ioSender.slnx                      # 새 솔루션
-├── ioSender.Core/                 # 순수 비즈니스 로직 (net9.0)
+GrblPilot.slnx                      # 새 솔루션
+├── GrblPilot.Core/                 # 순수 비즈니스 로직 (net9.0)
 │   ├── GCode/                     # Enums, Data, Tokens(36종), Parsing
 │   ├── Grbl/                      # 프로토콜, 설정, 상태파싱
 │   ├── Expressions/               # NGCExpr 분할 구현
@@ -173,38 +173,38 @@ ioSender.slnx                      # 새 솔루션
 │   ├── Machine/                   # IMachineState + MachineState
 │   ├── Job/                       # IJobRunner
 │   └── Diagnostics/               # IDiagnosticsService, IMessageBoxService
-├── ioSender.Infrastructure/       # 통신 구현체 (net9.0)
+├── GrblPilot.Infrastructure/       # 통신 구현체 (net9.0)
 │   ├── SerialCommunicationStream.cs
 │   ├── TelnetCommunicationStream.cs
 │   ├── WebSocketCommunicationStream.cs
 │   ├── StreamFactory.cs
 │   └── CommunicationService.cs    # Comms.com 대체
-├── ioSender.UI/                   # ViewModels + 서비스 계약 (net9.0, UI 프레임워크 무의존)
+├── GrblPilot.UI/                   # ViewModels + 서비스 계약 (net9.0, UI 프레임워크 무의존)
 │   ├── ViewModels/                # Main, Connection, Status, Job, MDI, Settings, ...
 │   ├── Services/                  # IWindowService, IThemeService, IUrlService, IClosableDialog
 │   ├── Localization/              # ILocalizationService (문화권 전환 계약)
-│   └── Extensions/                # AddIoSenderUI()
-├── ioSender.Avalonia.App/         # Avalonia Views + DI Host (WinExe, net9.0)
+│   └── Extensions/                # AddGrblPilotUI()
+├── GrblPilot.Avalonia.App/         # Avalonia Views + DI Host (WinExe, net9.0)
 │   ├── Views/                     # MainWindow, DROControl, GCodeListView, ConsoleView, ...
 │   ├── Services/                  # WindowService, MessageBoxService, ThemeService, DebugAutoConnect, ...
 │   ├── Converters/                # IValueConverter 구현 + Converters.axaml
 │   ├── Locale/                    # Strings.ko-KR.axaml / Strings.en-US.axaml
 │   ├── AppThemes.cs               # Fluent + DataGrid 테마 + 변환기 리소스(단일 진입)
-│   ├── Extensions/                # AddIoSenderAvaloniaApp() — 유일한 컴포지션 루트
+│   ├── Extensions/                # AddGrblPilotAvaloniaApp() — 유일한 컴포지션 루트
 │   ├── App.axaml(.cs)             # Generic Host 구성
 │   └── appsettings.json           # 배포됨 — Simulator/Logging 설정
-├── ioSender.Core.Tests/           # 단위 테스트 (236)
-├── ioSender.IntegrationTests/     # Avalonia headless 통합 테스트 — 모의 통신 (155 + 1 skip)
-└── ioSender.E2ETests/             # E2E — in-process GrblSimulator + 실제 TCP (10)
+├── GrblPilot.Core.Tests/           # 단위 테스트 (236)
+├── GrblPilot.IntegrationTests/     # Avalonia headless 통합 테스트 — 모의 통신 (155 + 1 skip)
+└── GrblPilot.E2ETests/             # E2E — in-process GrblSimulator + 실제 TCP (10)
     └── Support/                   # E2ESession, LogCapture(통합 로그), E2EArtifacts(디버그 번들)
 ```
 
 ### 의존성 그래프
 
 ```
-ioSender.Avalonia.App ──── ioSender.UI ──── ioSender.Core
+GrblPilot.Avalonia.App ──── GrblPilot.UI ──── GrblPilot.Core
         │                      │                  │
-        └──────────────────────┼── ioSender.Infrastructure
+        └──────────────────────┼── GrblPilot.Infrastructure
                                │         │
                                └─────────┘
 ```
@@ -213,7 +213,7 @@ ioSender.Avalonia.App ──── ioSender.UI ──── ioSender.Core
 
 ```
 ioSender/                         # 구 메인 솔루션 루트
-├── ioSender.slnx
+├── GrblPilot.slnx
 ├── ioSender/                     # 메인 WPF 앱 (WinExe)
 ├── CNC Core/                     # 코어 라이브러리 (비대 파일 다수)
 ├── CNC Controls/                 # 공통 UI 컨트롤
@@ -227,7 +227,7 @@ ioSender/                         # 구 메인 솔루션 루트
 - **파일 헤더**: 모든 소스 파일은 `/* Name.cs - part of ioSender Core library * vX.XX / YYYY-MM-DD / Io Engineering (Terje Io) */`로 시작하며 BSD 라이선스 블록이 뒤따름
 - **네이밍**: 타입/메서드는 PascalCase, private 필드는 `_` 접두어
 - **조건부 컴파일**: `USEWEBSOCKET`, `ADD_CAMERA`, `RESPONSELOG` (Debug 전용, 구 프로젝트만)
-- **지역화**: Avalonia 앱은 `ioSender.Avalonia.App/Locale/Strings.<culture>.axaml` 리소스 사전 + `ILocalizationService`로 전환(기본 문화권 `ko-KR`, `en-US` 제공). 새 문구는 반드시 리소스에 추가하고 XAML에는 키만 둔다
+- **지역화**: Avalonia 앱은 `GrblPilot.Avalonia.App/Locale/Strings.<culture>.axaml` 리소스 사전 + `ILocalizationService`로 전환(기본 문화권 `ko-KR`, `en-US` 제공). 새 문구는 반드시 리소스에 추가하고 XAML에는 키만 둔다
 - **에러 처리 인프라**:
   - `IDiagnosticsService.FatalError(title, ex, message)` — 치명적 예외 처리
   - `IMessageBoxService` — MessageBox 추상화 (테스트 시 모의 가능)
