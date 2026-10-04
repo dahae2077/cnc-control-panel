@@ -42,6 +42,7 @@ using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
+using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.Job;
 
@@ -78,26 +79,58 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
     private readonly GCodeStreamer _streamer;
     private readonly IMessageBoxService _messageBox;
 
+    /// <summary>
+    /// The runner reports lines and state from its streaming task; the executing-line tracking is
+    /// only ever changed through this, so the UI thread owns it.
+    /// </summary>
+    private readonly IUiDispatcher _dispatcher;
+
     public GCodeListViewModel(
         IGrblProtocol grbl,
         IJobRunner jobRunner,
         GCodeStreamer streamer,
-        IMessageBoxService messageBox)
+        IMessageBoxService messageBox,
+        IUiDispatcher? dispatcher = null)
     {
         _grbl = grbl;
         _jobRunner = jobRunner;
         _streamer = streamer;
         _messageBox = messageBox;
+
+        // Applied straight away when no UI framework registered one (unit tests, headless services).
+        _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
         _blocks = new ObservableCollection<GCodeBlock>();
 
         // Mirror whatever the runner holds. The listing used to be filled only by the
         // drag-and-drop path, so opening a file from the File menu (which goes through
         // JobViewModel) left the program list empty.
         _jobRunner.FileChanged += OnRunnerFileChanged;
+
+        // Let the listing follow the program while it runs (the view does the scrolling).
+        _jobRunner.StateChanged += OnRunnerStateChanged;
+        _jobRunner.LineCompleted += OnRunnerLineCompleted;
     }
 
     /// <summary>Rebuild the listing from the runner's loaded program.</summary>
     private void OnRunnerFileChanged(object? sender, EventArgs e) => RebuildFromRunner();
+
+    /// <summary>
+    /// The controller is working through the program: the view uses the rising edge to start
+    /// following the executing line again (cycle start), and the falling edge to stop.
+    /// </summary>
+    private void OnRunnerStateChanged(object? sender, JobState state) =>
+        _dispatcher.Post(() => IsJobRunning = IsRunning(state));
+
+    private static bool IsRunning(JobState state) =>
+        state is JobState.Running or JobState.Paused or JobState.AwaitingToolChange;
+
+    /// <summary>Moves the highlight to the line the controller has just finished.</summary>
+    private void OnRunnerLineCompleted(object? sender, int line) =>
+        _dispatcher.Post(() =>
+        {
+            int index = line - 1;
+            ExecutingBlock = index >= 0 && index < Blocks.Count ? Blocks[index] : null;
+        });
 
     /// <summary>Parses the runner's lines into <see cref="GCodeBlock"/> entries.</summary>
     private void RebuildFromRunner()
@@ -127,7 +160,12 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _jobRunner.FileChanged -= OnRunnerFileChanged;
+    public void Dispose()
+    {
+        _jobRunner.FileChanged -= OnRunnerFileChanged;
+        _jobRunner.StateChanged -= OnRunnerStateChanged;
+        _jobRunner.LineCompleted -= OnRunnerLineCompleted;
+    }
 
     // ── Callbacks (set by host to decouple from other ViewModels) ──
 
@@ -147,6 +185,20 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
     /// <summary>All GCode blocks currently loaded.</summary>
     [ObservableProperty]
     private ObservableCollection<GCodeBlock> _blocks;
+
+    /// <summary>
+    /// The block the controller has just finished, or null when nothing is running. The view scrolls
+    /// the listing to it while a job runs; this only says which line is current.
+    /// </summary>
+    [ObservableProperty]
+    private GCodeBlock? _executingBlock;
+
+    /// <summary>
+    /// True while the controller is working through the program. The view starts following the
+    /// executing line again on the rising edge — pressing cycle start is what asks for it.
+    /// </summary>
+    [ObservableProperty]
+    private bool _isJobRunning;
 
     /// <summary>The single selected block (DataGrid selected item).</summary>
     [ObservableProperty]

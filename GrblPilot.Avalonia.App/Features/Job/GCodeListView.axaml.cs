@@ -1,9 +1,10 @@
 /*
  * GCodeListView.axaml.cs - part of ioSender App (Avalonia)
  *
- * Code-behind for the GCode list DataGrid view with file drag-and-drop.
- * Only view concerns live here: the drag overlay and handing the dropped file
- * to the ViewModel.
+ * Code-behind for the GCode list DataGrid view with file drag-and-drop and follow-the-running-line
+ * auto-scroll. Only view concerns live here: the drag overlay, handing the dropped file to the
+ * ViewModel, and scrolling the listing (see AGENTS.md — auto-scroll and drag & drop are the two
+ * sanctioned view-only concerns).
  *
  * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
  */
@@ -38,18 +39,33 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+using System.ComponentModel;
 using System.Diagnostics;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
 using GrblPilot.UI.Features.Job;
 
 namespace GrblPilot.Avalonia.App.Features.Job;
 
 /// <summary>
-/// GCode list view with DataGrid, context menu, and file drag-and-drop support.
+/// GCode list view with DataGrid, context menu, file drag-and-drop, and auto-scroll that follows
+/// the line the controller is running.
+/// <para>
+/// Pressing cycle start starts the follow; it stops as soon as the operator takes hold of the grid
+/// (clicking a row or scrolling) so reading ahead is not interrupted mid-job, and the next cycle
+/// start arms it again.
+/// </para>
 /// </summary>
 public partial class GCodeListView : UserControl
 {
+    /// <summary>True while the listing follows the line the controller is on.</summary>
+    private bool _follow;
+
+    private GCodeListViewModel? _viewModel;
+
     public GCodeListView()
     {
         InitializeComponent();
@@ -60,7 +76,73 @@ public partial class GCodeListView : UserControl
         AddHandler(DragDrop.DropEvent, OnDrop);
 
         BlocksGrid.SelectionChanged += OnSelectionChanged;
+
+        // The operator taking hold of the grid (a click on a row, the scrollbar, or the wheel) is
+        // what stops the follow — the scroll offset alone cannot tell their move apart from ours.
+        BlocksGrid.AddHandler(PointerPressedEvent, OnUserInteraction, RoutingStrategies.Tunnel);
+        BlocksGrid.AddHandler(PointerWheelChangedEvent, OnUserInteraction, RoutingStrategies.Tunnel);
+
+        DataContextChanged += OnDataContextChanged;
     }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Subscribe(DataContext as GCodeListViewModel);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        Subscribe(null);
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnDataContextChanged(object? sender, EventArgs e) =>
+        Subscribe(DataContext as GCodeListViewModel);
+
+    /// <summary>Attaches/detaches the follow hook exactly once per ViewModel.</summary>
+    private void Subscribe(GCodeListViewModel? viewModel)
+    {
+        if (ReferenceEquals(_viewModel, viewModel))
+            return;
+
+        if (_viewModel is not null)
+            _viewModel.PropertyChanged -= OnViewModelChanged;
+
+        _viewModel = viewModel;
+
+        if (_viewModel is not null)
+            _viewModel.PropertyChanged += OnViewModelChanged;
+
+        _follow = false;
+    }
+
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(GCodeListViewModel.IsJobRunning):
+                // Cycle start is what asks for the follow; stopping the job lets it be.
+                _follow = _viewModel?.IsJobRunning ?? false;
+                break;
+
+            case nameof(GCodeListViewModel.Blocks):
+                _follow = false;   // a newly loaded program starts at its first line
+                break;
+
+            case nameof(GCodeListViewModel.ExecutingBlock):
+                if (_follow && _viewModel?.ExecutingBlock is { } block)
+                    ScrollTo(block);
+                break;
+        }
+    }
+
+    private void OnUserInteraction(object? sender, RoutedEventArgs e) => _follow = false;
+
+    /// <summary>Bring the block into view once the grid has laid it out.</summary>
+    private void ScrollTo(GCodeBlock block) =>
+        Dispatcher.UIThread.Post(() => BlocksGrid.ScrollIntoView(block, null),
+            DispatcherPriority.Background);
 
     // ── Selection (view → ViewModel) ────────────────────
 

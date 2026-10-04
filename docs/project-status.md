@@ -464,12 +464,20 @@ E2E 로그를 훑다가 **매 세션 4건씩 찍히던 바인딩 오류**를 찾
 | 회귀 고정 | `GCodeViewerToolMotionTests.WhileAMoveIsUnderWay_TheViewIsToldToDrawCoarsely` · `WhenTheAnimationEnds_...` · `ToolpathCanvasTests.WhileTheToolMarkerAnimates_ThePathIsDrawnWithAStride` |
 | 같은 종류의 결함이 3곳 더 있었다 — 상태 보고를 링크 수신 스레드에서 **바인딩된 프로퍼티에 직접** 대입(`StatusViewModel`·`MachinePositionViewModel`·`OffsetViewModel`). 작업 중에는 보고가 초당 여러 번 오므로 증상과 같은 조건이다 | **수정**: 세 VM 모두 `IUiDispatcher`를 받아(미등록이면 `ImmediateUiDispatcher`) 보고를 **UI 스레드로 마샬링**한 뒤 반영한다. `ConsoleViewModel`은 이미 `SynchronizationContext.Post`로 마샬링하고 있어 해당 없음 |
 | 회귀 고정 | `StatusReportThreadingTests` 4건 — 세 VM 각각 "디스패처를 거치기 전에는 바인딩 상태가 바뀌지 않는다" + 디스패처 미등록 시엔 즉시 반영 |
+| **A/B 실험으로 뷰어가 원인임을 확정(사용자 확인)** | `FeatureModules.All`에서 `ViewerFeature`만 빼고(임시·미커밋) 50,000 세그먼트 프로그램으로 실행 → 멈추지 않았다. 뷰어를 켠 빌드에서는 멈춘다 → **뷰어가 원인** |
+| 진행 하이라이트가 남긴 구멍 | 위 스트라이드 수정은 **마커 애니메이션**만 덮었다. 잡 중에는 줄이 완료될 때마다 진행 하이라이트(`ExecutedSegmentCount`)가 바뀌고 그때마다 전체 재드로우가 일어난다. **수정**: `GCodeViewerViewModel.IsJobRunning`(러너 `StateChanged` 구독, 디스패처로 마샬링)을 공개하고 `ToolpathCanvas.IsPathStrided`에 포함 — **잡이 도는 동안은 경로를 스트라이드로 그린다**. 잡이 끝나면 완전한 경로로 돌아온다 |
+| 회귀 고정 | `ToolpathCanvasTests`(아래 팔로우 테스트와 함께) · `GCodeViewerRenderTests` 4건 |
 
-**미확정**: 위 수정이 사용자가 겪은 멈춤의 **원인**이라는 것. 실기는 재현하지 못했다(포커스를 훔치지 않기로
-해서 실기 조작을 중단했고, 작은 테스트 픽스처로는 재현되지 않음). 두 결함 모두 "작업 중에만 증상이
-나는" 조건과 일치하고 코드상 명백한 잘못이지만, **사용자 환경에서 재현되는지가 최종 확인**이다.
+**신규 — 프로그램 목록이 실행 라인을 따라간다(2026-10-05)**
 
-**검증(2026-10-05, Debug)**: 빌드 경고 0 · 오류 0 · Core **415** · Integration **333(+1 skip)** · E2E **39** — 실패 0.
+| 항목 | 내용 |
+|------|------|
+| 요청 | 프로그램 탭(GCode 라인 목록)에서 **사이클 시작하면 현재 실행 중인 라인을 팔로우** |
+| 구현 | ViewModel: `GCodeListViewModel`이 러너의 `LineCompleted`·`StateChanged`를 구독(**디스패처로 마샬링**)해 `ExecutingBlock`·`IsJobRunning`을 공개. 뷰: `GCodeListView`가 `ExecutingBlock`이 바뀔 때마다 `DataGrid.ScrollIntoView`(자동 스크롤 = AGENTS가 허용한 View 전용 관심사) |
+| 사용자가 잡으면 멈춘다 | 그리드에 **포인터를 누르거나 휠을 굴리면** 팔로우 해제(화면 오프셋만으로는 "우리가 스크롤한 것"과 "사용자가 움직인 것"을 구분할 수 없다). **다음 사이클 시작이 다시 무장**한다 |
+| 회귀 고정 | `GCodeListFollowTests` 6건 — 실행 라인 이름 지정, 잡 실행 여부, 스크롤로 실행 행이 화면에 실체화, 포인터 누르면 해제, 잡이 끝나면 해제, 사이클 시작으로 재무장 |
+
+**검증(2026-10-05, Debug)**: 빌드 경고 0 · 오류 0 · Core **415** · Integration **339(+1 skip)** · E2E **39** — 실패 0.
 (`GCodeViewerRenderTests` 4건 — GCode를 주입해 그려진 프레임과 애니메이션을 픽셀로 검증.)
 
 > 재현·검증은 **headless E2E**(창을 띄우지 않음)로 한다 — 실기 창을 앞으로 올려 조작하면 사용자의

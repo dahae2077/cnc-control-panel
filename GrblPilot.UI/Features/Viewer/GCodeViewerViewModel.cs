@@ -89,6 +89,8 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
 
     private bool _isToolMoving;
 
+    private bool _isJobRunning;
+
     /// <summary>
     /// True while a move that has been sent is being animated, so its estimates outrank the
     /// controller's reports.
@@ -130,9 +132,41 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         _jobRunner.FileChanged += OnFileChanged;
         _jobRunner.LineCompleted += OnLineCompleted;
 
+        // While the program runs, the progress highlight changes with every line, and each change
+        // asks for a repaint. A full repaint of a large toolpath costs tens of milliseconds, so the
+        // canvas has to know a job is under way (see IsPathStrided).
+        _jobRunner.StateChanged += OnJobStateChanged;
+        IsJobRunning = IsRunning(_jobRunner.State);
+
         // The tool indicator follows the machine whenever no move is being animated.
         _grbl.StatusReportReceived += OnStatusReportReceived;
     }
+
+    /// <summary>
+    /// True while the controller is running the program. The view draws the toolpath coarsely while
+    /// it is, because the progress highlight changes on every line and a full repaint per line
+    /// leaves the UI thread no room to answer (docs/project-status.md §3.7).
+    /// </summary>
+    public bool IsJobRunning
+    {
+        get => _isJobRunning;
+        private set
+        {
+            if (_isJobRunning == value)
+                return;
+
+            _isJobRunning = value;
+            OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(IsJobRunning)));
+        }
+    }
+
+    /// <summary>States in which the controller is working through the program.</summary>
+    private static bool IsRunning(JobState state) =>
+        state is JobState.Running or JobState.Paused or JobState.AwaitingToolChange;
+
+    /// <summary>The runner reports from its streaming task, so the flag is marshalled.</summary>
+    private void OnJobStateChanged(object? sender, JobState state) =>
+        _dispatcher.Post(() => IsJobRunning = IsRunning(state));
 
     /// <summary>Camera the view projects with.</summary>
     public ViewerCamera Camera { get; }
@@ -516,6 +550,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     {
         _jobRunner.FileChanged -= OnFileChanged;
         _jobRunner.LineCompleted -= OnLineCompleted;
+        _jobRunner.StateChanged -= OnJobStateChanged;
         _grbl.StatusReportReceived -= OnStatusReportReceived;
 
         // Ends any animation still running.

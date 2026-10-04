@@ -33,16 +33,18 @@ public sealed class ToolpathCanvas : Control
     private bool _moving;
 
     /// <summary>
-    /// True while a large program cannot be drawn in full every frame: the camera is moving, or the
-    /// tool marker is animating along a move that has already been sent.
+    /// True while a large program cannot be drawn in full every frame: the camera is moving, the
+    /// tool marker is animating along a move that has already been sent, or a job is running (its
+    /// progress highlight changes on every line).
     /// </summary>
     /// <remarks>
-    /// Both are drawn with a stride. A full redraw of a big toolpath costs tens of milliseconds, and
-    /// the marker ticks twenty times a second while a job runs — drawing the whole path on each of
-    /// those ticks leaves the UI thread no room to answer anyone (docs/feature-modules-redesign.md,
-    /// docs/project-status.md §3.6). The complete path comes back the moment both are false.
+    /// All three are drawn with a stride. A full redraw of a big toolpath costs tens of
+    /// milliseconds, and during a job the marker and the highlight change many times a second —
+    /// drawing the whole path on each change leaves the UI thread no room to answer anyone
+    /// (docs/project-status.md §3.7). The complete path comes back the moment none of them holds.
     /// </remarks>
-    public bool IsPathStrided => _moving || (ViewModel?.IsToolMoving ?? false);
+    public bool IsPathStrided =>
+        _moving || (ViewModel is { } viewModel && (viewModel.IsToolMoving || viewModel.IsJobRunning));
 
     public ToolpathCanvas()
     {
