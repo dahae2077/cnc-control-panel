@@ -17,10 +17,10 @@
 | `GrblPilot.slnx` (v3.0) 빌드 | ✅ **오류 0 / 경고 0** (전체 재빌드 기준 — `--no-incremental`, §13) |
 | `ioSender/ioSender.slnx` (레거시) 빌드 | ✅ **오류 0** |
 | `ioSender XL/ioSender XL.slnx` (레거시 XL) 빌드 | ✅ **오류 0** (수정 전 컴파일 불가였음) |
-| `GrblPilot.Core.Tests` | ✅ **236 / 236 통과** (2026-10-02 갱신) |
-| `GrblPilot.IntegrationTests` | ✅ **155 통과 / 0 실패 / 1 skip** (156) |
-| `GrblPilot.E2ETests` | ✅ **10 / 10 통과** (실기 경로: in-process 시뮬레이터 + 실제 TCP, §15) |
-| 전체 테스트 | ✅ **401 통과 / 0 실패 / 1 skip** |
+| `GrblPilot.Core.Tests` | ✅ **384 / 384 통과** (2026-10-04 갱신) |
+| `GrblPilot.IntegrationTests` | ✅ **298 통과 / 0 실패 / 1 skip** (299) |
+| `GrblPilot.E2ETests` | ✅ **23 / 23 통과** (실기 경로: in-process 시뮬레이터 + 실제 TCP, §15). `ToolChangeE2ETests` 핸드셰이크 1건은 간헐 실패 — 변경과 무관한 기존 문제(`docs/gcode-viewer-design.md` §7.5) |
+| 전체 테스트 | ✅ **705 통과 / 0 실패 / 1 skip** (2026-10-04) |
 | 디버그 시스템 | ✅ 실패 시 스크린샷·통합 로그·VM 상태 번들 자동 생성 (§15.4) |
 | Avalonia 앱(`GrblPilot.Avalonia.App`) | ✅ 기동 정상, 런타임 바인딩 오류 0건, **컴파일 바인딩 활성** |
 | 바인딩 정합성 (View ↔ ViewModel) | ✅ 미해결 바인딩 경로 **0건** (수정 전 30건) |
@@ -355,32 +355,45 @@ O-word 흐름 제어 등은 여전히 단순 처리이므로 실기 검증이 �
 | `ShowWorkEnvelope` 옵션은 있는데 아무것도 안 그림 | 뷰어가 `MaxTravel` 을 Grbl 원점 규약의 상자로 만들어 점선으로 그린다(툴바 '작업 영역' 토글) |
 | 5만 세그먼트에서 재그리기 49.5 ms(≈20 FPS) | 카메라가 움직이는 동안 8,000 세그먼트 예산으로 스트라이드(실측 100.2 ms → 6.4 ms), 멈추면 전체 경로 재그리기 |
 
-**남은 것**: G68 회전 중심, G28/G30/G92 좌표계 publish, G18/G19 아크 — 자세한 목록은
-`docs/gcode-viewer-design.md` §7.2.
+**잔여 정확도 항목 (같은 날 네 번째 묶음, 2026-10-04)**
+
+| 문제 | 조치 |
+|------|------|
+| `G68 X.. Y.. R..` 의 중심을 무시하고 항상 프로그램 원점 기준으로 회전 | 중심을 X/Y 워드에서 읽는다(없는 축은 현재 위치 = Haas/FANUC). G51 스케일과 함께 변환되고 G69·G50·실행 초기화가 중심까지 지운다 |
+| **`R` 워드 아크가 전 평면에서 성립하지 않음** — `IsRadiusMode` 가 I/J/K **값**의 `NaN` 을 봤지만 토크나이저는 없는 워드를 0으로 채운다 → `G3 X50 Y10 R5` 가 중심 (0,0)·반지름 5의 원 + 끝점으로 튀는 선이 됐다 | 블록이 실제로 가진 워드(`IjkFlags == None`)로 판정. 호를 만들 수 없는 블록(현 > 지름)은 NaN 대신 직선으로 퇴화시킨다 |
+| G18/G19 평면 아크가 "단순 처리"로 남아 있음 | 조사 결과 **이미 정확**했다(평면 두 축 워드 + 평면 밖 축 나선 보간). 회귀 테스트로 고정 |
+| `$#` 의 G28/G30/G92 를 버려 `#5161`/`#5181`/`#5211` 이 항상 0 | `WorkOffsetSource.GetPredefinedPosition`(G28/G30) + `IMachineState.SetG92Offset`(G92) 으로 publish |
+
+**검증(2026-10-04, Debug)**: 빌드 경고 0 · Core **384** · Integration **298(+1 skip)** · E2E **23 통과**
+(최종 실행). `ToolChangeE2ETests` 의 핸드셰이크 시나리오 1건은 같은 트리에서 **간헐적으로** 실패한다 —
+이번 변경과 무관한 기존 문제다(`docs/gcode-viewer-design.md` §7.5: 변경을 stash 한 베이스라인에서
+3/3 실패, 같은 빌드 단독 실행은 통과, 최종 전체 실행은 전부 통과). 실기 픽스처(`test_gcode.nc`) 회귀
+테스트에 더해, E2E 가 실제 Skia 프레임에서 절삭선 **픽셀**을 확인하고, 수정 전/후 프레임을 크롭·확대해
+`R` 아크가 바로잡힌 것을 눈으로 확인했다.
+
+**남은 것**: G65 매크로·O-word 흐름 제어, XY 외 평면의 G68 회전, G59.1~G59.3, 컨트롤러의 G92 를
+툴패스 배치에 심는 일 — 자세한 목록은 `docs/gcode-viewer-design.md` §7.2·§7.4.
 
 ---
 
 ## 4. Git 상태
 
-- 이번 세션 커밋 **27건**. 최신 8건:
+- 최신 커밋 (§7.2 잔여 항목 조치 + 재검증, 2026-10-04):
 
 ```
-7d97a36 feat(legacy-ui): 한국어 UI 적용 및 레거시 화면 보강
-5f26c4d feat(cnc-core): 진단/에러처리 인프라 도입
-7be3103 build(legacy): csproj를 SDK 스타일로 현대화하고 slnx로 마이그레이션
-351c868 chore: GrblSimulator(TCP Grbl 시뮬레이터)와 테스트 GCode 추가
-64336b7 refactor(avalonia): 폐기된 JobView 제거, WCS를 상태 표시줄에 흡수
-47cbc08 feat(core): JobRunner가 실제로 GCode를 스트리밍하도록 구현
-18fde3e fix(ui): 잡 실행 경로를 단일 스트리머로 통일
-e19a4fb test: JobRunner 스트리밍 테스트 10건 추가
+9baaab1 feat(core): G28/G30/G92 오프셋을 모델로 공개한다
+b96579a fix(core): R 워드 아크가 전 평면에서 성립하지 않던 문제
+6b2a328 fix(core): G68 회전 중심을 X/Y 워드에서 읽는다
+669473b fix(sim): 명세에 맞춰 시뮬레이터를 planner 구조로 고친다
+762ead6 docs: Grbl 프로토콜 명세와 검증 루프를 만든다
+b49eea0 feat(ui): 보낸 이동을 추정해 공구 마커를 애니메이션한다
+18ef449 fix(core): 명령 트래픽을 프로토콜 수준에서 직렬화한다
+b7c533a fix(core): 기계 모델이 잡 실행 중에는 설정을 읽지 않게 한다
 ```
 
-- **워킹트리: 미커밋 변경 다수.** §2.7(Avalonia 앱 리뷰 조치)과
-  `docs/avalonia-app-review.md` §10(재평가 조치)이 아직 커밋되지 않았다 — `ioSender.App`/
-  `ioSender.UITests` 삭제, `GrblPilot.Avalonia.App`·`GrblPilot.UI`·테스트 수정/신규 파일,
-  문서 3종(`AGENTS.md`, `architecture-redesign.md`, 본 문서)이 모두 워킹트리에 있다.
-  커밋 전이므로 "잔여 0건"이 아니다.
-- 미추적 잔여: 벤더 로컬 클론 5종, `.reasonix/`, `c/`.
+- **워킹트리**: 위 커밋 반영 후 변경 0건(본 문서 커밋 포함). 미추적 잔여는 벤더 로컬 클론
+  5종(`Vector-master/`, `toggle-switch-control-master/`, `websocket-sharp/`, `helix-toolkit/`,
+  `AForge2.2.5/`)과 `.reasonix/`, `c/` 뿐이다.
 - 원격(`origin` = `terjeio/ioSender`)은 **push하지 않았다.**
 
 ---
@@ -399,10 +412,12 @@ e19a4fb test: JobRunner 스트리밍 테스트 10건 추가
 ## 6. 권장 다음 작업
 
 1. ~~**3D 뷰어 경로 연결**~~ — **완료(2026-10-04, §3.6)**. 파서·에뮬레이터·기하·카메라·뷰포트에
-   더해 기계 모델·작업 영역·대용량 드로잉까지 연결됐다. 남은 세부 항목은
-   `docs/gcode-viewer-design.md` §7.2(G68 회전 중심, G28/G30/G92 publish, G18/G19 아크).
-2. **파서 실기 검증** — G18/G19 평면 아크, G65 매크로, O-word 흐름 제어,
-   G43 공구장 보정 등은 아직 단순 처리다. GrblSimulator와 대조 검증이 필요하다.
+   더해 기계 모델·작업 영역·대용량 드로잉까지 연결됐다. §7.2의 잔여 정확도 항목(G68 회전 중심,
+   `R` 워드 아크, G28/G30/G92 publish)도 **조치 완료**했다 — 남은 것은 XY 외 평면의 G68 회전,
+   G65·O-word, G59.1~3, 컨트롤러 G92 를 툴패스에 심는 일(`docs/gcode-viewer-design.md` §7.4).
+2. **파서 실기 검증** — G65 매크로, O-word 흐름 제어, G43 공구장 보정 등은 아직 단순 처리다.
+   (G18/G19 평면 아크는 조사 결과 정확했고 회귀 테스트로 고정했다 — §3.6.) GrblSimulator와
+   대조 검증이 필요하다.
 3. **고아 뷰 3개(스텁) 구현** — PID 튜너 / 스텝 교정 마법사 / Trinamic 튜너.
 4. ~~**`IMachineState` 연결 또는 제거 결정**~~ — **연결(2026-10-04, §3.6)**.
    `MachineModelUpdater` 가 상태 보고로 채우고, 뷰어가 travel 을 읽는다.
