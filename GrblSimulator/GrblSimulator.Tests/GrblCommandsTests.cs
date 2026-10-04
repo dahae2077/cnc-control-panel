@@ -12,8 +12,8 @@ public class GrblCommandsTests
     [InlineData(0x81, true)]  // CMD_CYCLE_START
     [InlineData(0x82, true)]  // CMD_FEED_HOLD
     [InlineData(0x87, true)]  // CMD_STATUS_REPORT_ALL
-    [InlineData(0x90, true)]  // CMD_FEED_OVR_RESET
-    [InlineData(0x9A, true)]  // CMD_SPINDLE_OVR_COARSE_PLUS
+    [InlineData(0x90, true)]  // CMD_OVERRIDE_FEED_RESET
+    [InlineData(0x9A, true)]  // CMD_OVERRIDE_SPINDLE_COARSE_PLUS
     [InlineData(0xA4, true)]  // CMD_PROBE_CONNECTED_TOGGLE
     [InlineData(0xFF, true)]  // high byte
     [InlineData(0x20, false)] // space
@@ -42,15 +42,15 @@ public class GrblCommandsTests
             GrblCommands.CMD_STATUS_REPORT_ALL,
             GrblCommands.CMD_SAFETY_DOOR,
             GrblCommands.CMD_JOG_CANCEL,
-            GrblCommands.CMD_FEED_OVR_RESET,
-            GrblCommands.CMD_FEED_OVR_COARSE_PLUS,
-            GrblCommands.CMD_FEED_OVR_COARSE_MINUS,
-            GrblCommands.CMD_SPINDLE_OVR_RESET,
-            GrblCommands.CMD_SPINDLE_OVR_COARSE_PLUS,
-            GrblCommands.CMD_SPINDLE_OVR_COARSE_MINUS,
-            GrblCommands.CMD_SPINDLE_OVR_STOP,
-            GrblCommands.CMD_COOLANT_FLOOD_OVR_TOGGLE,
-            GrblCommands.CMD_COOLANT_MIST_OVR_TOGGLE,
+            GrblCommands.CMD_OVERRIDE_FEED_RESET,
+            GrblCommands.CMD_OVERRIDE_FEED_COARSE_PLUS,
+            GrblCommands.CMD_OVERRIDE_FEED_COARSE_MINUS,
+            GrblCommands.CMD_OVERRIDE_SPINDLE_RESET,
+            GrblCommands.CMD_OVERRIDE_SPINDLE_COARSE_PLUS,
+            GrblCommands.CMD_OVERRIDE_SPINDLE_COARSE_MINUS,
+            GrblCommands.CMD_OVERRIDE_SPINDLE_STOP,
+            GrblCommands.CMD_OVERRIDE_COOLANT_FLOOD_TOGGLE,
+            GrblCommands.CMD_OVERRIDE_COOLANT_MIST_TOGGLE,
             GrblCommands.CMD_AUTO_REPORTING_TOGGLE,
             GrblCommands.CMD_OVERRIDE_FAN0_TOGGLE,
         };
@@ -67,20 +67,20 @@ public class GrblCommandsTests
     {
         var values = new byte[]
         {
-            GrblCommands.CMD_FEED_OVR_RESET,
-            GrblCommands.CMD_FEED_OVR_COARSE_PLUS,
-            GrblCommands.CMD_FEED_OVR_COARSE_MINUS,
-            GrblCommands.CMD_FEED_OVR_FINE_PLUS,
-            GrblCommands.CMD_FEED_OVR_FINE_MINUS,
-            GrblCommands.CMD_RAPID_OVR_RESET,
-            GrblCommands.CMD_RAPID_OVR_MEDIUM,
-            GrblCommands.CMD_RAPID_OVR_LOW,
-            GrblCommands.CMD_SPINDLE_OVR_RESET,
-            GrblCommands.CMD_SPINDLE_OVR_COARSE_PLUS,
-            GrblCommands.CMD_SPINDLE_OVR_COARSE_MINUS,
-            GrblCommands.CMD_SPINDLE_OVR_FINE_PLUS,
-            GrblCommands.CMD_SPINDLE_OVR_FINE_MINUS,
-            GrblCommands.CMD_SPINDLE_OVR_STOP,
+            GrblCommands.CMD_OVERRIDE_FEED_RESET,
+            GrblCommands.CMD_OVERRIDE_FEED_COARSE_PLUS,
+            GrblCommands.CMD_OVERRIDE_FEED_COARSE_MINUS,
+            GrblCommands.CMD_OVERRIDE_FEED_FINE_PLUS,
+            GrblCommands.CMD_OVERRIDE_FEED_FINE_MINUS,
+            GrblCommands.CMD_OVERRIDE_RAPID_RESET,
+            GrblCommands.CMD_OVERRIDE_RAPID_MEDIUM,
+            GrblCommands.CMD_OVERRIDE_RAPID_LOW,
+            GrblCommands.CMD_OVERRIDE_SPINDLE_RESET,
+            GrblCommands.CMD_OVERRIDE_SPINDLE_COARSE_PLUS,
+            GrblCommands.CMD_OVERRIDE_SPINDLE_COARSE_MINUS,
+            GrblCommands.CMD_OVERRIDE_SPINDLE_FINE_PLUS,
+            GrblCommands.CMD_OVERRIDE_SPINDLE_FINE_MINUS,
+            GrblCommands.CMD_OVERRIDE_SPINDLE_STOP,
         };
 
         Assert.Equal(values.Length, values.Distinct().Count());

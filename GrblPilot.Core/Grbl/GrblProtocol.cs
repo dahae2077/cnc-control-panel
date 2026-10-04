@@ -345,37 +345,37 @@ public class GrblProtocol : IGrblProtocol, IDisposable
     #region IGrblProtocol – Override commands
 
     public Task FeedOverrideResetAsync(CancellationToken ct = default) =>
-        SendRealTimeCommandAsync(GrblConstants.CMD_FEED_OVR_RESET, ct);
+        SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_FEED_RESET, ct);
     public Task FeedOverrideCoarsePlusAsync(CancellationToken ct = default) =>
-        SendRealTimeCommandAsync(GrblConstants.CMD_FEED_OVR_COARSE_PLUS, ct);
+        SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_FEED_COARSE_PLUS, ct);
     public Task FeedOverrideCoarseMinusAsync(CancellationToken ct = default) =>
-        SendRealTimeCommandAsync(GrblConstants.CMD_FEED_OVR_COARSE_MINUS, ct);
+        SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_FEED_COARSE_MINUS, ct);
     public Task FeedOverrideFinePlusAsync(CancellationToken ct = default) =>
-        SendRealTimeCommandAsync(GrblConstants.CMD_FEED_OVR_FINE_PLUS, ct);
+        SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_FEED_FINE_PLUS, ct);
     public Task FeedOverrideFineMinusAsync(CancellationToken ct = default) =>
-        SendRealTimeCommandAsync(GrblConstants.CMD_FEED_OVR_FINE_MINUS, ct);
+        SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_FEED_FINE_MINUS, ct);
     public Task RapidOverrideResetAsync(CancellationToken ct = default) =>
-        SendRealTimeCommandAsync(GrblConstants.CMD_RAPID_OVR_RESET, ct);
+        SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_RAPID_RESET, ct);
     public Task RapidOverride50Async(CancellationToken ct = default) =>
-        SendRealTimeCommandAsync(GrblConstants.CMD_RAPID_OVR_MEDIUM, ct);
+        SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_RAPID_MEDIUM, ct);
     public Task RapidOverride25Async(CancellationToken ct = default) =>
-        SendRealTimeCommandAsync(GrblConstants.CMD_RAPID_OVR_LOW, ct);
+        SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_RAPID_LOW, ct);
     public Task SpindleOverrideResetAsync(CancellationToken ct = default) =>
-        SendRealTimeCommandAsync(GrblConstants.CMD_SPINDLE_OVR_RESET, ct);
+        SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_SPINDLE_RESET, ct);
     public Task SpindleOverrideCoarsePlusAsync(CancellationToken ct = default) =>
-        SendRealTimeCommandAsync(GrblConstants.CMD_SPINDLE_OVR_COARSE_PLUS, ct);
+        SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_SPINDLE_COARSE_PLUS, ct);
     public Task SpindleOverrideCoarseMinusAsync(CancellationToken ct = default) =>
-        SendRealTimeCommandAsync(GrblConstants.CMD_SPINDLE_OVR_COARSE_MINUS, ct);
+        SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_SPINDLE_COARSE_MINUS, ct);
     public Task SpindleOverrideFinePlusAsync(CancellationToken ct = default) =>
-        SendRealTimeCommandAsync(GrblConstants.CMD_SPINDLE_OVR_FINE_PLUS, ct);
+        SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_SPINDLE_FINE_PLUS, ct);
     public Task SpindleOverrideFineMinusAsync(CancellationToken ct = default) =>
-        SendRealTimeCommandAsync(GrblConstants.CMD_SPINDLE_OVR_FINE_MINUS, ct);
+        SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_SPINDLE_FINE_MINUS, ct);
     public Task SpindleOverrideStopAsync(CancellationToken ct = default) =>
-        SendRealTimeCommandAsync(GrblConstants.CMD_SPINDLE_OVR_STOP, ct);
+        SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_SPINDLE_STOP, ct);
     public Task CoolantFloodToggleAsync(CancellationToken ct = default) =>
-        SendRealTimeCommandAsync(GrblConstants.CMD_COOLANT_FLOOD_OVR_TOGGLE, ct);
+        SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_COOLANT_FLOOD_TOGGLE, ct);
     public Task CoolantMistToggleAsync(CancellationToken ct = default) =>
-        SendRealTimeCommandAsync(GrblConstants.CMD_COOLANT_MIST_OVR_TOGGLE, ct);
+        SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_COOLANT_MIST_TOGGLE, ct);
 
     #endregion
 

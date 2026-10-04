@@ -241,25 +241,25 @@ public class GrblSession : IDisposable
                 break;
 
             // Feed override commands
-            case GrblCommands.CMD_FEED_OVR_RESET:      _machine.FeedOverride = 100; break;
-            case GrblCommands.CMD_FEED_OVR_COARSE_PLUS:  _machine.FeedOverride = Math.Min(200, _machine.FeedOverride + 10); break;
-            case GrblCommands.CMD_FEED_OVR_COARSE_MINUS: _machine.FeedOverride = Math.Max(10, _machine.FeedOverride - 10); break;
-            case GrblCommands.CMD_FEED_OVR_FINE_PLUS:    _machine.FeedOverride = Math.Min(200, _machine.FeedOverride + 1); break;
-            case GrblCommands.CMD_FEED_OVR_FINE_MINUS:   _machine.FeedOverride = Math.Max(10, _machine.FeedOverride - 1); break;
+            case GrblCommands.CMD_OVERRIDE_FEED_RESET:      _machine.FeedOverride = 100; break;
+            case GrblCommands.CMD_OVERRIDE_FEED_COARSE_PLUS:  _machine.FeedOverride = Math.Min(200, _machine.FeedOverride + 10); break;
+            case GrblCommands.CMD_OVERRIDE_FEED_COARSE_MINUS: _machine.FeedOverride = Math.Max(10, _machine.FeedOverride - 10); break;
+            case GrblCommands.CMD_OVERRIDE_FEED_FINE_PLUS:    _machine.FeedOverride = Math.Min(200, _machine.FeedOverride + 1); break;
+            case GrblCommands.CMD_OVERRIDE_FEED_FINE_MINUS:   _machine.FeedOverride = Math.Max(10, _machine.FeedOverride - 1); break;
             // Rapid override commands
-            case GrblCommands.CMD_RAPID_OVR_RESET:     _machine.RapidOverride = 100; break;
-            case GrblCommands.CMD_RAPID_OVR_MEDIUM:    _machine.RapidOverride = 50; break;
-            case GrblCommands.CMD_RAPID_OVR_LOW:       _machine.RapidOverride = 25; break;
+            case GrblCommands.CMD_OVERRIDE_RAPID_RESET:     _machine.RapidOverride = 100; break;
+            case GrblCommands.CMD_OVERRIDE_RAPID_MEDIUM:    _machine.RapidOverride = 50; break;
+            case GrblCommands.CMD_OVERRIDE_RAPID_LOW:       _machine.RapidOverride = 25; break;
             // Spindle override commands
-            case GrblCommands.CMD_SPINDLE_OVR_RESET:       _machine.SpindleOverride = 100; break;
-            case GrblCommands.CMD_SPINDLE_OVR_COARSE_PLUS:  _machine.SpindleOverride = Math.Min(200, _machine.SpindleOverride + 10); break;
-            case GrblCommands.CMD_SPINDLE_OVR_COARSE_MINUS: _machine.SpindleOverride = Math.Max(10, _machine.SpindleOverride - 10); break;
-            case GrblCommands.CMD_SPINDLE_OVR_FINE_PLUS:    _machine.SpindleOverride = Math.Min(200, _machine.SpindleOverride + 1); break;
-            case GrblCommands.CMD_SPINDLE_OVR_FINE_MINUS:   _machine.SpindleOverride = Math.Max(10, _machine.SpindleOverride - 1); break;
-            case GrblCommands.CMD_SPINDLE_OVR_STOP:         _machine.SpindleOverride = 0; break;
+            case GrblCommands.CMD_OVERRIDE_SPINDLE_RESET:       _machine.SpindleOverride = 100; break;
+            case GrblCommands.CMD_OVERRIDE_SPINDLE_COARSE_PLUS:  _machine.SpindleOverride = Math.Min(200, _machine.SpindleOverride + 10); break;
+            case GrblCommands.CMD_OVERRIDE_SPINDLE_COARSE_MINUS: _machine.SpindleOverride = Math.Max(10, _machine.SpindleOverride - 10); break;
+            case GrblCommands.CMD_OVERRIDE_SPINDLE_FINE_PLUS:    _machine.SpindleOverride = Math.Min(200, _machine.SpindleOverride + 1); break;
+            case GrblCommands.CMD_OVERRIDE_SPINDLE_FINE_MINUS:   _machine.SpindleOverride = Math.Max(10, _machine.SpindleOverride - 1); break;
+            case GrblCommands.CMD_OVERRIDE_SPINDLE_STOP:         _machine.SpindleOverride = 0; break;
             // Coolant override
-            case GrblCommands.CMD_COOLANT_FLOOD_OVR_TOGGLE: _machine.FloodCoolant = !_machine.FloodCoolant; break;
-            case GrblCommands.CMD_COOLANT_MIST_OVR_TOGGLE:  _machine.MistCoolant = !_machine.MistCoolant; break;
+            case GrblCommands.CMD_OVERRIDE_COOLANT_FLOOD_TOGGLE: _machine.FloodCoolant = !_machine.FloodCoolant; break;
+            case GrblCommands.CMD_OVERRIDE_COOLANT_MIST_TOGGLE:  _machine.MistCoolant = !_machine.MistCoolant; break;
 
             default:
                 _logger.Log($"  ← RT: unknown 0x{cmd:X2}");
