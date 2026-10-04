@@ -38,6 +38,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Job;
 
 namespace GrblPilot.Core.Machine;
 
@@ -77,13 +78,15 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
 
     private readonly IGrblProtocol _grbl;
     private readonly IMachineState _state;
+    private readonly IJobRunner _jobs;
 
     private bool _travelRequested;
 
-    public MachineModelUpdater(IGrblProtocol grbl, IMachineState state)
+    public MachineModelUpdater(IGrblProtocol grbl, IMachineState state, IJobRunner jobs)
     {
         _grbl = grbl ?? throw new ArgumentNullException(nameof(grbl));
         _state = state ?? throw new ArgumentNullException(nameof(state));
+        _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
 
         _grbl.StatusReportReceived += OnStatusReportReceived;
     }
@@ -168,14 +171,20 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
 
         ApplyActiveCoordinateSystem(report.WorkCoordinateSystem);
 
-        // The travel limits are not in a status report; ask for them once, after the first
-        // report proves the controller is talking.
-        if (!_travelRequested)
+        // The travel limits are not in a status report; ask for them once, after a report proves
+        // the controller is talking. Never while a program runs: the settings commands answer with
+        // "ok" as well, and a job streaming at the same time reads those as the acknowledgements
+        // of its own lines and desynchronises.
+        if (!_travelRequested && !HasTravel() && _jobs.State == JobState.Idle)
         {
             _travelRequested = true;
             _ = RefreshTravelAsync();
         }
     }
+
+    /// <summary>True once the travel limits are known.</summary>
+    private bool HasTravel() =>
+        _state.MaxTravel.X > 0d || _state.MaxTravel.Y > 0d || _state.MaxTravel.Z > 0d;
 
     /// <summary>Record which work coordinate system the controller is in (a "G54" style code).</summary>
     private void ApplyActiveCoordinateSystem(string code)

@@ -63,7 +63,6 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     private readonly IJobRunner _jobRunner;
     private readonly IGrblProtocol _grbl;
     private readonly IMachineState _machine;
-    private readonly IMachineModelUpdater _machineModel;
     private readonly IUiDispatcher _dispatcher;
     private readonly IGCodeViewerConfig _config;
 
@@ -75,14 +74,12 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
 
     public GCodeViewerViewModel(IViewerProgramLoader loader, IJobRunner jobRunner,
                                 IGrblProtocol grbl, IMachineState machine,
-                                IMachineModelUpdater machineModel, IUiDispatcher dispatcher,
-                                IGCodeViewerConfig config)
+                                IUiDispatcher dispatcher, IGCodeViewerConfig config)
     {
         _loader = loader ?? throw new ArgumentNullException(nameof(loader));
         _jobRunner = jobRunner ?? throw new ArgumentNullException(nameof(jobRunner));
         _grbl = grbl ?? throw new ArgumentNullException(nameof(grbl));
         _machine = machine ?? throw new ArgumentNullException(nameof(machine));
-        _machineModel = machineModel ?? throw new ArgumentNullException(nameof(machineModel));
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
         _config = config ?? throw new ArgumentNullException(nameof(config));
 
@@ -310,11 +307,6 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
             _dispatcher.Post(Clear);
             return;
         }
-
-        // The envelope needs the machine's travel limits, which are not in a status report. Ask
-        // for them here if they are still unknown (the mirror may have them already).
-        if (!HasMachineEnvelope)
-            await _machineModel.RefreshTravelAsync();
 
         // Two loads in flight must not race: the later file wins, and the earlier one is
         // dropped when it finishes.

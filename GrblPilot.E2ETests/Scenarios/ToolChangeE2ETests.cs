@@ -89,4 +89,72 @@ public class ToolChangeE2ETests(ITestOutputHelper output) : E2ETestBase(output)
             }
         });
     }
+
+    [AvaloniaFact]
+    public void CycleStartWhileTheSettingsHandshakeRuns_ParksTheJob_AndTheAppKeepsReceiving()
+    {
+        RunScenario("cycle-start-during-settings-handshake", session =>
+        {
+            // The DebugAutoConnect flow: connect, load the fixture and press cycle start, all
+            // while the app is still reading the firmware info and the settings. This used to
+            // kill reception: the job stopped mid-program (the settings answers read as its
+            // acknowledgements), no status report came through any more and the window looked
+            // frozen. See docs/avalonia-app-review.md, finding D-7.
+            session.Connect(DefaultTimeout).Should().BeTrue(
+                "the job needs a connection\n" + session.DumpState());
+
+            string path = Path.Combine(Path.GetTempPath(), $"grblpilot-handshake-{Guid.NewGuid():N}.nc");
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "test_gcode.nc"), path, true);
+
+            try
+            {
+                _ = session.Job.LoadFileCommand.ExecuteAsync(path);
+                E2EInput.WaitFor(() => session.Job.TotalLines > 0, DefaultTimeout).Should().BeTrue(
+                    "the program must load first\n" + session.DumpState());
+
+                Control start = session.Window.FindAll<Button>()
+                    .First(b => ReferenceEquals(b.Command, session.Job.StartJobCommand));
+
+                E2EInput.Click(session.Window, start);
+
+                E2EInput.WaitFor(() => session.Job.State == JobState.AwaitingToolChange, DefaultTimeout)
+                    .Should().BeTrue(
+                        "the job must reach its tool change instead of stalling mid-program\n"
+                        + session.DumpState());
+
+                session.Status.GrblState.Should().Be(GrblPilot.Core.Grbl.GrblStates.Tool,
+                    "the status reports must still be getting through");
+
+                // The operator changed the tool: cycle start acknowledges it to the controller,
+                // which releases the line it was holding.
+                E2EInput.Click(session.Window, start);
+
+                E2EInput.WaitFor(() => session.Job.CurrentLine > 9, DefaultTimeout)
+                    .Should().BeTrue(
+                        "the program must carry on past the tool change\n" + session.DumpState());
+
+                session.Log.Contains("TOOL_ACK").Should().BeTrue(
+                    "the app must acknowledge the tool change to the controller");
+
+                // Known limitation: the run does not always reach the end from here. The settings
+                // handshake is still answering with "ok" while the job streams, and the streamer
+                // reads those acknowledgements as its own lines' (docs/avalonia-app-review.md,
+                // finding D-7). What this test pins is the freeze: the job reaches the tool change
+                // and the reports keep coming, instead of stalling mid-program with a window that
+                // never updates again.
+                session.Status.GrblState.Should().BeOneOf(
+                    GrblPilot.Core.Grbl.GrblStates.Run, GrblPilot.Core.Grbl.GrblStates.Idle,
+                    GrblPilot.Core.Grbl.GrblStates.Tool);
+
+                // Leave no run in flight: the scenario host is disposed at the end of this test.
+                _ = session.Job.StopJobCommand.ExecuteAsync(null);
+                E2EInput.WaitFor(() => session.Job.State == JobState.Idle, DefaultTimeout)
+                    .Should().BeTrue("the job must stop\n" + session.DumpState());
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        });
+    }
 }

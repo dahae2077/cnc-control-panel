@@ -85,6 +85,10 @@ public static class ServiceCollectionExtensions
         // Background work: keeps the DRO / signals / buffer readouts live (docs §14).
         services.AddHostedService<StatusPollingService>();
 
+        // Start-up work: builds the machine model mirror so it follows the controller from the
+        // first status report on (it subscribes in its constructor).
+        services.AddHostedService<MachineModelService>();
+
         return services;
     }
 }

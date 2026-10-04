@@ -1,6 +1,7 @@
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Job;
 using GrblPilot.Core.Machine;
 
 namespace GrblPilot.Core.Tests.GCode.Viewer;
@@ -13,9 +14,10 @@ namespace GrblPilot.Core.Tests.GCode.Viewer;
 public class MachineModelUpdaterTests
 {
     private readonly IGrblProtocol _grbl = Substitute.For<IGrblProtocol>();
+    private readonly IJobRunner _jobs = Substitute.For<IJobRunner>();
     private readonly MachineState _state = new();
 
-    private MachineModelUpdater CreateUpdater() => new(_grbl, _state);
+    private MachineModelUpdater CreateUpdater() => new(_grbl, _state, _jobs);
 
     private void SendReport(Action<GrblStateReport> configure)
     {
@@ -139,6 +141,61 @@ public class MachineModelUpdaterTests
 
         _state.MaxTravel.X.Should().Be(200d);
         await _grbl.Received(1).LoadSettingsAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task StatusReport_WhileAProgramRuns_DoesNotReadSettings()
+    {
+        // Command traffic during a job breaks the stream: the settings commands answer with "ok"
+        // too, and the job reads those as the acknowledgements of its own lines.
+        _grbl.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<GrblSettingDetail>
+        {
+            Setting(130, "200.000")
+        });
+        _jobs.State.Returns(JobState.Running);
+
+        using var updater = CreateUpdater();
+
+        SendReport(r => r.MachinePosition = new Point6D { X = 1d });
+        SendReport(r => r.MachinePosition = new Point6D { X = 2d });
+        await Task.Delay(100);
+
+        await _grbl.DidNotReceive().LoadSettingsAsync(Arg.Any<CancellationToken>());
+        _state.MaxTravel.X.Should().Be(0d);
+    }
+
+    [Fact]
+    public async Task StatusReport_AfterTheProgramRuns_StillReadsTheTravelLimits()
+    {
+        _grbl.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<GrblSettingDetail>
+        {
+            Setting(130, "200.000")
+        });
+        _jobs.State.Returns(JobState.Running);
+
+        using var updater = CreateUpdater();
+        SendReport(r => r.MachinePosition = new Point6D { X = 1d });
+
+        _jobs.State.Returns(JobState.Idle);
+        SendReport(r => r.MachinePosition = new Point6D { X = 2d });
+
+        for (int i = 0; i < 50 && _state.MaxTravel.X == 0d; i++)
+            await Task.Delay(10);
+
+        _state.MaxTravel.X.Should().Be(200d, "the limits are read once the machine is free again");
+    }
+
+    [Fact]
+    public async Task StatusReport_WhenTheTravelLimitsAreKnown_DoesNotReadSettings()
+    {
+        _state.SetMaxTravel(new Point6D { X = 300d, Y = 200d, Z = 100d });
+
+        using var updater = CreateUpdater();
+
+        SendReport(r => r.MachinePosition = new Point6D { X = 1d });
+        await Task.Delay(100);
+
+        await _grbl.DidNotReceive().LoadSettingsAsync(Arg.Any<CancellationToken>());
     }
 
     private static GrblSettingDetail Setting(int id, string value) => new(id, value);

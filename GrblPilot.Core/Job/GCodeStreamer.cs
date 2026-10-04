@@ -130,7 +130,12 @@ public sealed class GCodeStreamer : IDisposable
         finally
         {
             _ack = null;
-            _gate.Release();
+
+            // The streamer can be disposed while a run is still unwinding (the app is closing).
+            // Releasing the disposed gate then threw out of the run loop and surfaced as an
+            // unhandled exception during shutdown.
+            try { _gate.Release(); }
+            catch (ObjectDisposedException) { }
         }
     }
 
