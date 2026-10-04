@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
@@ -179,6 +180,52 @@ public class ViewerE2ETests(ITestOutputHelper output) : E2ETestBase(output)
                 _ = session.Job.StopJobCommand.ExecuteAsync(null);
                 E2EInput.WaitFor(() => session.Job.State == JobState.Idle, DefaultTimeout)
                     .Should().BeTrue("the job must stop\n" + session.DumpState());
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        });
+    }
+
+    /// <summary>
+    /// The 3D / XY / XZ / YZ buttons are how the view is changed without a mouse gesture. They pass
+    /// their view as a command parameter, which is a string in XAML: handing that string to a
+    /// command that takes an int made every one of them fail to bind and left the button dead.
+    /// </summary>
+    [AvaloniaFact]
+    public void TheViewModeButtons_AskForTheirView()
+    {
+        RunScenario("viewer-view-mode-buttons", session =>
+        {
+            string path = WriteFixture("G21", "G90", "G0 X0 Y0", "G1 X20 Y0 F300", "G0 Z5", "M2");
+
+            try
+            {
+                GCodeViewerViewModel viewer = session.Main.GCodeViewer!;
+
+                _ = session.Job.LoadFileCommand.ExecuteAsync(path);
+
+                E2EInput.WaitFor(() => viewer.HasToolpath, DefaultTimeout)
+                    .Should().BeTrue("the toolpath must load first\n" + session.DumpState());
+
+                foreach ((string label, int mode) in new[]
+                         {
+                             ("XY", ViewerCamera.ModeXY),
+                             ("XZ", ViewerCamera.ModeXZ),
+                             ("YZ", ViewerCamera.ModeYZ),
+                             ("3D", ViewerCamera.Mode3D)
+                         })
+                {
+                    Button button = session.Window.FindAll<Button>()
+                        .First(b => b.Content as string == label);
+
+                    E2EInput.Click(session.Window, button);
+
+                    E2EInput.WaitFor(() => viewer.Camera.ViewMode == mode, DefaultTimeout)
+                        .Should().BeTrue(
+                            $"the {label} button must ask for that view\n" + session.DumpState());
+                }
             }
             finally
             {

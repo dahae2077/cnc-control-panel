@@ -6,6 +6,9 @@ using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using GrblPilot.Avalonia.App.Extensions;
 using GrblPilot.Avalonia.App.Views;
+using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Job;
+using GrblPilot.IntegrationTests.Mocks;
 using GrblPilot.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -64,6 +67,56 @@ public class BindingWarningTests : IDisposable
 
         sink.BindingMessages.Should().BeEmpty(
             "every binding in the rendered tree must resolve at runtime");
+    }
+
+    /// <summary>
+    /// The same, once a controller is talking and a program is loaded. A view only binds what it has
+    /// something to bind to, so a broken path can sit unnoticed until the data arrives — and a
+    /// command parameter that does not fit its command shows up here too (it left the viewer's
+    /// 3D/XY/XZ/YZ buttons dead while their bindings looked fine at rest).
+    /// </summary>
+    [AvaloniaFact]
+    public void EveryMainTab_Renders_WithoutBindingWarnings_WhenTheControllerTalks()
+    {
+        var mainWindow = _host.Services.GetRequiredService<MainWindow>();
+        mainWindow.DataContext = _host.Services.GetRequiredService<MainViewModel>();
+
+        var sink = new CollectingLogSink();
+        var previousSink = Logger.Sink;
+        Logger.Sink = sink;
+
+        try
+        {
+            mainWindow.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var stream = new MockCommunicationStream();
+            _host.Services.GetRequiredService<IGrblProtocol>().SetStream(stream);
+
+            stream.SimulateStatusReport("<Idle|MPos:1.000,2.000,3.000|Bf:15,128|FS:0,0>");
+            Dispatcher.UIThread.RunJobs();
+
+            string path = Path.Combine(Path.GetTempPath(), $"bindings-{Guid.NewGuid():N}.nc");
+            File.WriteAllLines(path, ["G21", "G0 X0 Y0", "G1 X10 F300", "M2"]);
+
+            try
+            {
+                _host.Services.GetRequiredService<IJobRunner>()
+                    .LoadFileAsync(path).GetAwaiter().GetResult();
+                Dispatcher.UIThread.RunJobs();
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+        finally
+        {
+            Logger.Sink = previousSink;
+        }
+
+        sink.BindingMessages.Should().BeEmpty(
+            "every binding must resolve once it has data:\n" + string.Join("\n", sink.BindingMessages));
     }
 
     /// <summary>

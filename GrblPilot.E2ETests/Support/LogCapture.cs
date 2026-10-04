@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Logging;
 using Microsoft.Extensions.Logging;
 
@@ -98,7 +99,7 @@ public sealed class LogCapture :
     bool ILogSink.IsEnabled(LogEventLevel level, string area) => level >= LogEventLevel.Warning;
 
     void ILogSink.Log(LogEventLevel level, string area, object? source, string messageTemplate) =>
-        Write($"av:{level}:{area}", messageTemplate);
+        Write($"av:{level}:{area}", $"{messageTemplate}{Describe(source)}");
 
     void ILogSink.Log(
         LogEventLevel level,
@@ -106,7 +107,23 @@ public sealed class LogCapture :
         object? source,
         string messageTemplate,
         params object?[] propertyValues) =>
-        Write($"av:{level}:{area}", SafeFormat(messageTemplate, propertyValues));
+        Write($"av:{level}:{area}",
+            $"{SafeFormat(messageTemplate, propertyValues)}{Describe(source)}");
+
+    /// <summary>
+    /// Where an Avalonia log entry came from, appended to its message: a binding failure carries the
+    /// control and the expression that failed, and a line that only says "an error occurred" cannot
+    /// be acted on. Avalonia logs the failing control as the source, so its name and data context
+    /// say which binding it was.
+    /// </summary>
+    private static string Describe(object? source) => source switch
+    {
+        null => string.Empty,
+        Control control =>
+            $" [src={control.GetType().Name} name={control.Name ?? "-"}"
+            + $" dc={control.DataContext?.GetType().Name ?? "null"}]",
+        _ => $" [src={source.GetType().Name}]"
+    };
 
     // ── Application diagnostics ─────────────────────────
 
