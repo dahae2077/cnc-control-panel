@@ -194,6 +194,7 @@ public partial class GCodeEmulator
             End = new Point3D(_machinePos[0], _machinePos[1], _machinePos[2]),
             Token = new GCodeToken(command, 0, false),
             UnitFactor = _unitFactor,
+            Feed = _feedrate,
             LineNumber = _action.LineNumber
         };
     }

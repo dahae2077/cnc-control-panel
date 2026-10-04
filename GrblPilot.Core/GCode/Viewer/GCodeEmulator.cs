@@ -204,6 +204,7 @@ public partial class GCodeEmulator : IGCodeEmulator
                 Token = token,
                 Rotation = _rotation,
                 UnitFactor = _unitFactor,
+                Feed = _feedrate,
                 LineNumber = token.LineNumber
             };
 

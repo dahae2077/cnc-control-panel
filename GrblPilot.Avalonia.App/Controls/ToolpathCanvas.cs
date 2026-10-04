@@ -110,7 +110,7 @@ public sealed class ToolpathCanvas : Control
         var viewport = new ViewportSize(Bounds.Width, Bounds.Height);
 
         _decor.Render(context, viewModel.Bounds, viewModel.Camera, viewport, viewModel.Config,
-            viewModel.ToolPosition, Readout(viewModel), viewModel.MachineEnvelope);
+            viewModel.ToolMarker, Readout(viewModel), viewModel.MachineEnvelope);
 
         if (viewModel.HasToolpath)
         {
@@ -120,12 +120,21 @@ public sealed class ToolpathCanvas : Control
     }
 
     /// <summary>Machine position and counters, shown over the lower left corner.</summary>
+    /// <summary>
+    /// The tool position and the counters, shown over the lower left corner. While a sent move is
+    /// being animated the position is the estimate the viewport draws, marked with "~" so it is
+    /// not mistaken for what the controller reported.
+    /// </summary>
     private static string Readout(GCodeViewerViewModel viewModel)
     {
-        Point3D tool = viewModel.ToolPosition;
+        Point3D reported = viewModel.ToolPosition;
+        Point3D tool = viewModel.ToolMarker;
+
+        bool estimated = tool.X != reported.X || tool.Y != reported.Y || tool.Z != reported.Z;
 
         string position = string.Format(CultureInfo.InvariantCulture,
-            "X {0:F3}  Y {1:F3}  Z {2:F3}", tool.X, tool.Y, tool.Z);
+            "{0}X {1:F3}  Y {2:F3}  Z {3:F3}", estimated ? "~" : string.Empty,
+            tool.X, tool.Y, tool.Z);
 
         if (!viewModel.HasToolpath)
             return position;

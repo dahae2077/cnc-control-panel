@@ -6,6 +6,8 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using GrblPilot.Avalonia.App.Controls;
 using GrblPilot.Core.GCode;
+using GrblPilot.Core.GCode.Tokens;
+using GrblPilot.Core.Job;
 using GrblPilot.Core.Machine;
 using GrblPilot.E2ETests.Support;
 using GrblPilot.UI.ViewModels;
@@ -108,6 +110,72 @@ public class ViewerE2ETests(ITestOutputHelper output) : E2ETestBase(output)
 
                 changed.Should().BeGreaterThan(100,
                     "the envelope must be drawn, not just enabled\n" + session.DumpState());
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        });
+    }
+
+    /// <summary>
+    /// The simulator, like a real controller, answers a move when it is done with it and reports
+    /// the position it reaches at the end - so a cut that takes fifteen seconds would leave the
+    /// viewport showing a motionless tool for fifteen seconds. The viewer animates the move it
+    /// has sent instead: this runs the real app and the real simulator and watches it happen.
+    /// </summary>
+    [AvaloniaFact]
+    public void ASlowMove_IsShownTravelling_BeforeTheControllerAcknowledgesIt()
+    {
+        RunScenario("viewer-shows-a-slow-move-travelling", session =>
+        {
+            string path = WriteFixture("G21", "G90", "G0 X0 Y0 Z5", "G1 X50 Y0 F100", "G0 Z5", "M2");
+
+            try
+            {
+                session.Connect(DefaultTimeout).Should().BeTrue(
+                    "the job needs a connection\n" + session.DumpState());
+                session.WaitForStatusReport(DefaultTimeout).Should().BeTrue(
+                    "the link must be live before the job starts\n" + session.DumpState());
+
+                GCodeViewerViewModel viewer = session.Main.GCodeViewer!;
+
+                _ = session.Job.LoadFileCommand.ExecuteAsync(path);
+
+                E2EInput.WaitFor(() => viewer.HasToolpath, DefaultTimeout)
+                    .Should().BeTrue("the toolpath must load first\n" + session.DumpState());
+
+                var canvas = session.Window.Find<ToolpathCanvas>()!;
+
+                // 50 mm at F100 takes half a minute, so the controller stays quiet for a while.
+                _ = session.Job.StartJobCommand.ExecuteAsync(null);
+
+                E2EInput.WaitFor(() => session.Job.State == JobState.Running, DefaultTimeout)
+                    .Should().BeTrue("the job must start\n" + session.DumpState());
+
+                E2EInput.WaitFor(() => viewer.ToolMarker.X > 0d, DefaultTimeout).Should().BeTrue(
+                    "the slow move must be shown travelling while it is under way\n"
+                    + session.DumpState());
+
+                double travelling = viewer.ToolMarker.X;
+                travelling.Should().BeLessThan(50d, "the move is still running");
+
+                // The animation has to keep up with the move.
+                E2EInput.PumpFor(TimeSpan.FromMilliseconds(700));
+
+                viewer.ToolMarker.X.Should().BeGreaterThan(travelling,
+                    $"the animation must keep up with the move (was {travelling:F3}, now " +
+                    $"{viewer.ToolMarker.X:F3})\n" + session.DumpState());
+
+                // What is *not* checked here: the pixels. While a job runs the harness cannot get
+                // a fresh frame at all - a control that changes the view for certain (the work
+                // envelope) changes nothing in the captured frame either. That the viewport draws
+                // the marker where the view model puts it is pinned by
+                // ViewportDecorRendererTests, and that the frame follows the view model by
+                // ViewerE2ETests' envelope scenario.
+                _ = session.Job.StopJobCommand.ExecuteAsync(null);
+                E2EInput.WaitFor(() => session.Job.State == JobState.Idle, DefaultTimeout)
+                    .Should().BeTrue("the job must stop\n" + session.DumpState());
             }
             finally
             {

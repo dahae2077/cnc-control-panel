@@ -60,6 +60,15 @@ public struct RunAction
     /// <summary>True when this is a retract move from a canned cycle.</summary>
     public bool IsRetract;
 
+    /// <summary>
+    /// Programmed feed rate for the move, in program units per minute (0 when unknown).
+    /// </summary>
+    /// <remarks>
+    /// Only used to estimate how long the move takes, which is what lets the viewer show the
+    /// tool travelling instead of standing still while the controller works through it.
+    /// </remarks>
+    public double Feed;
+
     /// <summary>Rotation angle in degrees applied to XY plane.</summary>
     public double Rotation;
 

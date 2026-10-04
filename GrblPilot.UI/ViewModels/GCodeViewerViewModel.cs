@@ -1,7 +1,10 @@
 /*
  * GCodeViewerViewModel.cs - part of ioSender UI library
  *
- * v0.01 / 2026-10-04 / Io Engineering (Terje Io)
+ * Backs the 3D toolpath view: the loaded program's geometry, the camera, the progress highlight
+ * and the tool marker the viewport draws.
+ *
+ * v0.01 / 2026-10-03 / Io Engineering (Terje Io)
  */
 
 /*
@@ -14,9 +17,9 @@ are permitted provided that the following conditions are met:
 · Redistributions of source code must retain the above copyright notice, this
 list of conditions and the following disclaimer.
 
-· Redistributions in binary form must reproduce the above copyright notice,
-this list of conditions and the following disclaimer in the documentation
-and/or other materials provided with the distribution.
+· Redistributions in binary form must reproduce the above copyright notice, this
+list of conditions and the following disclaimer in the documentation and/or
+other materials provided with the distribution.
 
 · Neither the name of the copyright holder nor the names of its contributors may
 be used to endorse or promote products derived from this software without
@@ -25,7 +28,7 @@ specific prior written permission.
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
 ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
 WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
 ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
 (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
 LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
@@ -48,17 +51,26 @@ using GrblPilot.UI.Services;
 namespace GrblPilot.UI.ViewModels;
 
 /// <summary>
-/// ViewModel for the 3D GCode toolpath viewer: owns the toolpath snapshot, the camera, and the
-/// progress highlight the view draws.
+/// The 3D view's state: the toolpath of the loaded program, the camera, how far the controller
+/// has got, and where the tool is drawn.
 /// </summary>
 /// <remarks>
-/// The geometry is a single immutable snapshot that is replaced wholesale, and the camera is a
-/// plain object the view reads every frame. Nothing here raises a notification per move: a
-/// program with hundreds of thousands of moves would otherwise drown the UI thread in events
-/// before the first pixel is drawn.
+/// Geometry is replaced as one immutable snapshot, so the renderer never reads a half-built
+/// toolpath. Work that can block (parsing a program, transforming a big one) belongs to the
+/// caller or to <c>Task.Run</c>; every property here is set on the UI thread.
+/// <para>
+/// The tool marker does not wait for the controller's acknowledgements: a move that has been
+/// sent is animated along its own segment at the pace the program's feed rate implies, and the
+/// next acknowledgement starts the next move (<see cref="ToolpathMotion"/>). Controllers report
+/// their position only at the end of a move - and this one's reports arrive at all - so without
+/// the animation the marker stands still for the length of every cut.
+/// </para>
 /// </remarks>
 public partial class GCodeViewerViewModel : ObservableObject, IDisposable
 {
+    /// <summary>How often the tool marker is moved while a move is under way.</summary>
+    private const int MotionTickMilliseconds = 50;
+
     private readonly IViewerProgramLoader _loader;
     private readonly IJobRunner _jobRunner;
     private readonly IGrblProtocol _grbl;
@@ -71,6 +83,12 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
 
     private GcodeBoundingBox? _envelope;
     private Point6D _envelopeTravel;
+
+    /// <summary>Bumped whenever the animation in flight must stop (new file, unload, dispose).</summary>
+    private int _motionGeneration;
+
+    /// <summary>True while a move is being animated, so its estimates outrank the reports.</summary>
+    private bool _isToolMoving;
 
     public GCodeViewerViewModel(IViewerProgramLoader loader, IJobRunner jobRunner,
                                 IGrblProtocol grbl, IMachineState machine,
@@ -86,11 +104,11 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         Camera = new ViewerCamera { MinDistance = config.MinDistance };
 
         // The viewer follows the loaded program: a new file becomes a new toolpath, and each
-        // completed line moves the progress highlight.
+        // completed line moves the progress highlight and starts the next move's animation.
         _jobRunner.FileChanged += OnFileChanged;
         _jobRunner.LineCompleted += OnLineCompleted;
 
-        // The tool indicator follows the machine, not the program.
+        // The tool indicator follows the machine whenever no move is being animated.
         _grbl.StatusReportReceived += OnStatusReportReceived;
     }
 
@@ -123,6 +141,13 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     /// <summary>Machine position of the tool, as last reported by the controller.</summary>
     [ObservableProperty]
     private Point3D _toolPosition;
+
+    /// <summary>
+    /// Where the viewport draws the tool: the reported position, or - while a move that has been
+    /// sent is still under way - where that move has got to.
+    /// </summary>
+    [ObservableProperty]
+    private Point3D _toolMarker;
 
     /// <summary>Bounds of the loaded toolpath, in millimetres. Zeroed when no program is loaded.</summary>
     public GcodeBoundingBox Bounds => Geometry.Bounds;
@@ -211,6 +236,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void Render(IReadOnlyList<string>? lines)
     {
+        StopMotion(ToolpathGeometry.Empty);
         Geometry = _loader.Load(lines ?? [], _config);
         ExecutedSegmentCount = 0;
 
@@ -220,11 +246,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
 
     /// <summary>Drop the toolpath and the progress highlight.</summary>
     [RelayCommand]
-    private void Clear()
-    {
-        Geometry = ToolpathGeometry.Empty;
-        ExecutedSegmentCount = 0;
-    }
+    private void Clear() => StopMotion(ToolpathGeometry.Empty);
 
     /// <summary>Frame the whole toolpath in the viewport.</summary>
     [RelayCommand]
@@ -330,15 +352,14 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         // This runs on the streaming thread: bound state is only touched on the UI thread.
         _dispatcher.Post(() =>
         {
-            Geometry = geometry;
-            ExecutedSegmentCount = 0;
+            StopMotion(geometry);
 
             if (HasToolpath)
                 FitToView();
         });
     }
 
-    /// <summary>A line finished: move the highlight up to it.</summary>
+    /// <summary>A line finished: move the highlight up to it and animate the move that follows.</summary>
     private void OnLineCompleted(object? sender, int number)
     {
         // Reported from the job runner's streaming task, so the update is marshalled.
@@ -347,6 +368,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
             try
             {
                 SetProgress((uint)Math.Max(0, number));
+                StartMotion();
             }
             catch (Exception ex)
             {
@@ -364,6 +386,86 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     {
         Point6D position = report.MachinePosition;
         ToolPosition = new Point3D(position.X, position.Y, position.Z);
+
+        // While a sent move is still running the marker follows the estimate: reports arrive
+        // only when the controller has finished the move, so taking them now would snap the
+        // marker back to where the tool already was.
+        if (!_isToolMoving)
+            ToolMarker = ToolPosition;
+    }
+
+    /// <summary>
+    /// Start animating the move the controller has just been given. The line it belongs to is the
+    /// one after the last completed segment, because the controller has now acknowledged it.
+    /// </summary>
+    private void StartMotion()
+    {
+        int index = ExecutedSegmentCount;
+        double duration = Geometry.DurationOf(index);
+
+        // Nothing to animate: the program is over, or this move has no timing to go by.
+        if (Geometry.IsEmpty || index >= Geometry.SegmentCount || duration <= 0d)
+        {
+            _isToolMoving = false;
+            ToolMarker = ToolPosition;
+            return;
+        }
+
+        _isToolMoving = true;
+        int generation = ++_motionGeneration;
+
+        _ = AnimateMotionAsync(index, generation);
+    }
+
+    /// <summary>
+    /// Walk the tool along one segment, in real time, until the controller acknowledges the line
+    /// (which starts the next one) or the segment's estimated time is up.
+    /// </summary>
+    private async Task AnimateMotionAsync(int index, int generation)
+    {
+        double duration = Geometry.DurationOf(index);
+        long started = Environment.TickCount64;
+
+        while (generation == _motionGeneration)
+        {
+            double seconds = (Environment.TickCount64 - started) / 1000d;
+            Point3D position = ToolpathMotion.PositionAt(Geometry, index, seconds);
+
+            // The estimate is only shown if it is still the move in flight.
+            _dispatcher.Post(() =>
+            {
+                if (generation == _motionGeneration)
+                    ToolMarker = position;
+            });
+
+            if (seconds >= duration)
+            {
+                // The move is over as far as the estimate goes. The controller's reports take the
+                // marker from here - it is standing still at the end of this move, or already on
+                // the next one, which starts an animation of its own.
+                _dispatcher.Post(() =>
+                {
+                    if (generation == _motionGeneration)
+                        _isToolMoving = false;
+                });
+                return;
+            }
+
+            await Task.Delay(MotionTickMilliseconds).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Show <paramref name="geometry"/> as the new snapshot and drop any animation.</summary>
+    private void StopMotion(ToolpathGeometry geometry)
+    {
+        _motionGeneration++;
+        _isToolMoving = false;
+
+        // Back to what the controller reported: a new program says nothing about the machine.
+        ToolMarker = ToolPosition;
+
+        Geometry = geometry;
+        ExecutedSegmentCount = 0;
     }
 
     public void Dispose()
@@ -371,5 +473,8 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         _jobRunner.FileChanged -= OnFileChanged;
         _jobRunner.LineCompleted -= OnLineCompleted;
         _grbl.StatusReportReceived -= OnStatusReportReceived;
+
+        // Ends any animation still running.
+        _motionGeneration++;
     }
 }

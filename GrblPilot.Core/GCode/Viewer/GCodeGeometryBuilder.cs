@@ -100,7 +100,7 @@ public sealed class GCodeGeometryBuilder : IGCodeGeometryBuilder
                 continue;
 
             accumulator.AddMove(
-                action.End, action.LineNumber, ClassifyMove(action), action.UnitFactor);
+                action.End, action.LineNumber, ClassifyMove(action), action.UnitFactor, action.Feed);
         }
 
         return accumulator.ToGeometry();

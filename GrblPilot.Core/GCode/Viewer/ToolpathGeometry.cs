@@ -89,7 +89,7 @@ public sealed class ToolpathGeometry
     }
 
     public ToolpathGeometry(float[] segments, byte[] kinds, uint[] lineNumbers,
-                            GcodeBoundingBox bounds)
+                            GcodeBoundingBox bounds, float[]? durations = null)
     {
         ArgumentNullException.ThrowIfNull(segments);
         ArgumentNullException.ThrowIfNull(kinds);
@@ -106,10 +106,19 @@ public sealed class ToolpathGeometry
                 $"Expected {kinds.Length} line numbers for {kinds.Length} segments, got {lineNumbers.Length}.",
                 nameof(lineNumbers));
 
+        if (durations is not null && durations.Length != kinds.Length)
+            throw new ArgumentException(
+                $"Expected {kinds.Length} durations for {kinds.Length} segments, got {durations.Length}.",
+                nameof(durations));
+
         Segments = segments;
         Kinds = kinds;
         LineNumbers = lineNumbers;
         Bounds = bounds;
+
+        // A geometry built without them simply has no timing, and the tool marker then jumps
+        // from move to move as the controller's acknowledgements arrive.
+        Durations = durations ?? new float[kinds.Length];
 
         foreach (byte kind in kinds)
         {
@@ -129,6 +138,20 @@ public sealed class ToolpathGeometry
     /// this to highlight the part of the path the controller has already executed.
     /// </summary>
     public uint[] LineNumbers { get; }
+
+    /// <summary>
+    /// Estimated seconds each segment takes, parallel to <see cref="Kinds"/>; 0 when unknown.
+    /// </summary>
+    /// <remarks>
+    /// Distance over the programmed feed rate. The viewer uses it to show the tool travelling
+    /// along the move it has already sent instead of standing still until the controller
+    /// acknowledges it, which on a slow move is seconds away.
+    /// </remarks>
+    public float[] Durations { get; }
+
+    /// <summary>Estimated seconds for one segment; 0 when the timing is unknown.</summary>
+    public double DurationOf(int index) =>
+        index >= 0 && index < Durations.Length ? Durations[index] : 0d;
 
     /// <summary>Axis-aligned bounds of every emitted segment endpoint.</summary>
     public GcodeBoundingBox Bounds { get; }
