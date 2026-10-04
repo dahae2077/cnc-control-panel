@@ -232,17 +232,68 @@ public class JobRunnerTests
         _responder = line => line == "G0 X10" ? Array.Empty<string>() : new[] { "ok" };
         Task run = runner.StartAsync();
 
-        foreach (GrblStates state in new[] { GrblStates.Run, GrblStates.Idle, GrblStates.Hold })
+        foreach (GrblStates state in new[] { GrblStates.Run, GrblStates.Idle })
         {
             _grbl.StatusReportReceived += Raise.Event<EventHandler<GrblStateReport>>(
                 _grbl, new GrblStateReport { State = state });
         }
 
-        runner.State.Should().Be(JobState.Running, "only a pending tool change parks the job");
+        runner.State.Should().Be(JobState.Running,
+            "a controller that reports running or idle says nothing about the job");
 
         _grbl.ResponseReceived += Raise.Event<EventHandler<string>>(_grbl, "ok");
         await run;
         runner.State.Should().Be(JobState.Completed);
+    }
+
+    [Theory]
+    [InlineData(GrblStates.Hold)]
+    [InlineData(GrblStates.Door)]
+    public async Task AControllerSideHold_ShowsUpAsAPausedJob(GrblStates state)
+    {
+        // The operator hit feed hold on the machine itself, or opened the safety door - not the
+        // app's Pause. The controller stops and withholds acknowledgements until a cycle start, so
+        // a job that kept saying "running" described neither the machine nor what the app was
+        // waiting for, and it would only give up after the acknowledgement timeout.
+        var runner = new JobRunner(_grbl, new GCodeStreamer(_grbl, TimeSpan.FromMilliseconds(60)));
+        await File.WriteAllLinesAsync(_file, ["G21", "G0 X10"]);
+        await runner.LoadFileAsync(_file);
+        _responder = _ => Array.Empty<string>();   // the controller is holding the line
+
+        Task run = runner.StartAsync();
+        _sent.Should().Equal("G21");
+
+        _grbl.StatusReportReceived += Raise.Event<EventHandler<GrblStateReport>>(
+            _grbl, new GrblStateReport { State = state });
+
+        runner.State.Should().Be(JobState.Paused);
+
+        // Cycle start resumes it: the controller answers the line it was holding.
+        _responder = _ => new[] { "ok" };
+        _grbl.ResponseReceived += Raise.Event<EventHandler<string>>(_grbl, "ok");
+        await runner.ResumeAsync();
+        await run;
+
+        runner.State.Should().Be(JobState.Completed);
+    }
+
+    [Fact]
+    public async Task AControllerSideAlarm_EndsTheJob()
+    {
+        // The app can miss the ALARM: line - reconnecting into an alarm, say - so the state report
+        // has to say the same thing: nothing will be acknowledged again.
+        var runner = await LoadedRunnerAsync("G21", "G0 X10");
+        int answered = 0;
+        _responder = _ => answered++ == 0 ? Array.Empty<string>() : new[] { "ok" };
+
+        Task run = runner.StartAsync();
+
+        _grbl.StatusReportReceived += Raise.Event<EventHandler<GrblStateReport>>(
+            _grbl, new GrblStateReport { State = GrblStates.Alarm });
+
+        await run.WaitAsync(TimeSpan.FromSeconds(2));
+
+        runner.State.Should().Be(JobState.Error);
     }
 
     [Fact]

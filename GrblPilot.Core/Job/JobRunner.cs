@@ -261,10 +261,30 @@ public sealed class JobRunner : IJobRunner
     /// state so the UI can tell the operator what to do and so the acknowledgement wait stays alive
     /// instead of timing out and failing the job.
     /// </summary>
+    /// <remarks>
+    /// The controller stops for other reasons too, and each one means the same thing to the sender:
+    /// it is holding the acknowledgements until it is told to carry on, so the job is not running any
+    /// more and waiting for an acknowledgement is not a failure.
+    /// </remarks>
     private void OnStatusReport(object? sender, GrblStateReport report)
     {
-        if (report.State == GrblStates.Tool && State == JobState.Running)
-            SetState(JobState.AwaitingToolChange);
+        switch (report.State)
+        {
+            case GrblStates.Tool when State == JobState.Running:
+                SetState(JobState.AwaitingToolChange);
+                break;
+
+            // An operator's feed hold, or the safety door: the machine stopped on its own.
+            case GrblStates.Hold or GrblStates.Door when State == JobState.Running:
+                SetState(JobState.Paused);
+                break;
+
+            // The app may have missed the ALARM: line (it reconnected into an alarm, say), but the
+            // report says the same thing: nothing sent now will ever be acknowledged.
+            case GrblStates.Alarm:
+                Abort(JobState.Error);
+                break;
+        }
     }
 
     private void SetState(JobState newState)
