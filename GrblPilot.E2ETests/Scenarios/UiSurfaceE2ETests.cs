@@ -202,10 +202,10 @@ public class UiSurfaceE2ETests(ITestOutputHelper output) : E2ETestBase(output)
                     E2EInput.WaitFor(() => tab.IsSelected, TimeSpan.FromSeconds(1))
                         .Should().BeTrue($"the '{label}' tab still selects while the job waits\n" + session.DumpState());
 
-                    var content = tab.Content as Control;
-                    content.Should().NotBeNull($"the '{label}' tab still renders content");
+                    Control content = tab.Content as Control
+                        ?? throw new InvalidOperationException($"the '{label}' tab still renders content");
 
-                    content!.IsAttachedToVisualTree().Should().BeTrue($"'{label}' content is still in the tree");
+                    content.IsAttachedToVisualTree().Should().BeTrue($"'{label}' content is still in the tree");
 
                     E2EInput.WaitFor(() => content.Bounds.Width > 0 && content.Bounds.Height > 0, TimeSpan.FromSeconds(2))
                         .Should().BeTrue($"'{label}' content is still laid out with a size\n" + session.DumpState());
