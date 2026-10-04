@@ -483,6 +483,17 @@ E2E 로그를 훑다가 **매 세션 4건씩 찍히던 바인딩 오류**를 찾
 > 재현·검증은 **headless E2E**(창을 띄우지 않음)로 한다 — 실기 창을 앞으로 올려 조작하면 사용자의
 > 데스크톱 포커스를 훔친다(`AGENTS.md` §UI 검증은 사용자 데스크톱을 침범하지 않는다).
 
+### 3.8 "사이클 시작을 눌러도 멈춘 듯하다" — 일시정지 상태에서 시작 버튼이 죽어 있었다 (2026-10-05)
+
+| 항목 | 내용 |
+|------|------|
+| 증상 | 사이클 시작을 눌러도 아무 변화가 없고, 그 뒤 **사이클 시작 버튼이 비활성**. 프로그램은 실행 중인데 라인이 나가지 않음("G코드 실행이 멈춘 듯") |
+| **실측(재현)** | 실행 중인 앱을 UIA로 조작(포커스 탈취 없음) + 시뮬레이터 수신 로그 + 2초 주기 스택 샘플링으로 확인: 시뮬레이터가 `FEED_HOLD (0x82)`를 받은 뒤 **라인 수가 123에서 고정**, UI 스레드는 0 ms로 살아 있었고 `▶ 사이클 시작` 버튼은 `enabled=False` 였다. 스택에 **스트리머 스레드가 없음** = 스트리머가 `await`로 무한 대기 |
+| **원인** | `JobRunner.RunAsync`는 `State is Paused or AwaitingToolChange`면 ack를 계속 기다린다(정상). 문제는 UI: `JobViewModel.CanStart`는 `Idle or AwaitingToolChange`만 참이라서 **`Paused`에서 시작 버튼이 비활성**이었다. 정작 명령(`StartJobAsync`)은 Paused를 **재개로 처리**하도록 이미 구현돼 있었고, `CanResume`은 존재하지만 **어떤 뷰도 쓰지 않았다**. 즉 게이트만 틀렸다 |
+| 수정 | `CanCycleStart => CanStart \|\| CanResume`를 추가하고 `GrblTabView`의 버튼을 그것에 바인딩(+ 상태·파일 경로 변경 시 통지) |
+| 확인 | `JobViewModelTests.JobViewModel_CanCycleStart_CoversStartingAndResuming`(진리표), `MainWindowE2ETests.GrblTab_CycleStartButton_StaysUsable_WhileTheControllerHoldsTheJob`(headless 뷰) |
+| 남은 것 | **자동 홀드는 코드에 없다**(모든 홀드/리셋은 버튼). 즉 이번 재현에서 홀드를 보낸 것은 버튼 조작이었다. 원래 증상이 "아무 버튼도 누르지 않았는데 사이클 시작이 멈춘다"였다면 추가 조사가 필요하다 |
+
 ---
 
 ## 4. Git 상태

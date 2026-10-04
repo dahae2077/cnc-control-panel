@@ -68,6 +68,7 @@ public partial class JobViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanStart))]
+    [NotifyPropertyChangedFor(nameof(CanCycleStart))]
     [NotifyPropertyChangedFor(nameof(CanPause))]
     [NotifyPropertyChangedFor(nameof(CanResume))]
     [NotifyPropertyChangedFor(nameof(CanStop))]
@@ -87,6 +88,7 @@ public partial class JobViewModel : ObservableObject, IDisposable
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanStart))]
+    [NotifyPropertyChangedFor(nameof(CanCycleStart))]
     private string _filePath = string.Empty;
 
     [ObservableProperty]
@@ -149,6 +151,18 @@ public partial class JobViewModel : ObservableObject, IDisposable
     public bool CanResume => State == JobState.Paused;
     public bool CanStop => State is JobState.Running or JobState.Paused or JobState.AwaitingToolChange;
     public bool CanLoad => State == JobState.Idle;
+
+    /// <summary>
+    /// The cycle-start button: it starts a new run, and it resumes one the controller is holding
+    /// (an operator's feed hold, the safety door, or a pending manual tool change).
+    /// </summary>
+    /// <remarks>
+    /// Binding the button to <see cref="CanStart"/> alone left it <b>disabled</b> while the job was
+    /// held, so the operator could not resume from the main control at all — the program stood
+    /// still, every cycle button looked dead, and the only way out was to unload the job. The
+    /// command itself always handled the resume (<c>StartJobAsync</c>); only the gate was wrong.
+    /// </remarks>
+    public bool CanCycleStart => CanStart || CanResume;
 
     // ── Commands ────────────────────────────────────────
 

@@ -41,6 +41,34 @@ public class JobViewModelTests : IDisposable
         vm.CanStop.Should().BeFalse();
     }
 
+    /// <summary>
+    /// The cycle-start button starts a run and resumes one the controller is holding. Gating it on
+    /// <c>CanStart</c> alone left it disabled while the job was held, so the program stood still and
+    /// the operator had no way to continue it from the main control.
+    /// </summary>
+    [Fact]
+    public void JobViewModel_CanCycleStart_CoversStartingAndResuming()
+    {
+        var vm = _services.GetRequiredService<JobViewModel>();
+        vm.FilePath = "program.nc";
+
+        vm.State = JobState.Idle;
+        vm.CanCycleStart.Should().BeTrue("a loaded program can be started");
+
+        vm.State = JobState.Paused;
+        vm.CanCycleStart.Should().BeTrue("a held job is resumed with the same button");
+
+        vm.State = JobState.AwaitingToolChange;
+        vm.CanCycleStart.Should().BeTrue("cycle start is what confirms a manual tool change");
+
+        vm.State = JobState.Running;
+        vm.CanCycleStart.Should().BeFalse("a running job has nothing to start or resume");
+
+        vm.FilePath = string.Empty;
+        vm.State = JobState.Idle;
+        vm.CanCycleStart.Should().BeFalse("with nothing loaded there is nothing to start");
+    }
+
     [Fact]
     public void JobViewModel_UnloadedFile_CanLoadIsTrue()
     {

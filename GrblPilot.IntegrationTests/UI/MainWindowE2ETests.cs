@@ -12,6 +12,7 @@ using GrblPilot.Avalonia.App.Features.Connection;
 using GrblPilot.Avalonia.App.Features.Console;
 using GrblPilot.Avalonia.App.Features.Job;
 using GrblPilot.Avalonia.App.Features.Jog;
+using GrblPilot.Core.Job;
 using GrblPilot.Avalonia.App.Features.MachineStatus;
 using GrblPilot.Avalonia.App.Features.Mdi;
 using GrblPilot.Avalonia.App.Features.Offsets;
@@ -182,6 +183,41 @@ public class MainWindowE2ETests : IDisposable
 
             start.IsEnabled.Should().BeTrue(
                 "a loaded program must make the cycle-start button clickable");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    /// While the controller holds the program — an operator's feed hold, the safety door, or a
+    /// pending manual tool change — cycle start is the way to carry on. The button was gated on
+    /// "can start", so in that state it went dead: the program stood still and the operator could
+    /// not continue it from the main control.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task GrblTab_CycleStartButton_StaysUsable_WhileTheControllerHoldsTheJob()
+    {
+        var window = CreateWindow();
+
+        var start = window.GetLogicalDescendants()
+            .OfType<Button>()
+            .Distinct()
+            .Single(b => (b.Content as string)?.StartsWith("\u25B6") == true);
+
+        string path = Path.Combine(Path.GetTempPath(), $"grblpilot-held-ui-{Guid.NewGuid():N}.nc");
+        await File.WriteAllLinesAsync(path, ["G21", "G0 X0 Y0", "M2"]);
+
+        try
+        {
+            await _vm.Job.LoadFileCommand.ExecuteAsync(path);
+
+            _vm.Job.State = JobState.Paused;
+            Dispatcher.UIThread.RunJobs();
+
+            start.IsEnabled.Should().BeTrue(
+                "cycle start resumes a held job — it must not go dead");
         }
         finally
         {

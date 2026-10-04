@@ -156,7 +156,7 @@
                             Background="#4CAF50" Foreground="White"
                             BorderBrush="#388E3C" CornerRadius="3"
                             Command="{Binding StartJobCommand}"
-                            IsEnabled="{Binding CanStart}"
+                            IsEnabled="{Binding CanCycleStart}"
                             ToolTip.Tip="{DynamicResource Job_StartTip}"/>
                     <Button Content="{DynamicResource Job_FeedHold}" Width="110" Height="34"
                             FontWeight="Bold" FontSize="15"
