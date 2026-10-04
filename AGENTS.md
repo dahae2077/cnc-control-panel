@@ -75,11 +75,30 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크�
 | 로그 | `LogCapture`가 Avalonia 경고↑ + 앱 진단(Trace) + 시뮬레이터 로그를 한곳에 모은다 |
 | **실패 시 디버그 번들** | 자동 생성: `failure.txt` + `log.txt` + `state.txt`(VM 스냅샷) + `screen.png`(실제 렌더). 위치 `%TEMP%\grblpilot-e2e\…` 또는 `GRBLPILOT_E2E_ARTIFACTS`, 경로가 테스트 출력에 찍힌다 |
 | 수동 디버깅 | `pwsh tools/run-app-with-simulator.ps1` (시뮬레이터+앱 동시 실행, 로그 파일, `-Stop`으로 정리) |
-| **화면 확인** | `pwsh tools/screenshot-app.ps1 -Crop x,y,w,h -Tag 이름` — 창을 앞으로 올려 **실제 화면 픽셀**을 찍는다(가려진 창의 `PrintWindow`는 stale 프레임을 준다). 나온 경로를 비전 모델로 확인한다 |
+| **화면 확인** | 기본은 headless E2E — `screen.png`(실패 번들)를 `view_image`로 읽는다. 실기 창을 찍는 `pwsh tools/screenshot-app.ps1 -Crop x,y,w,h -Tag 이름` 은 **포커스를 훔치므로 사용자 허락을 받은 뒤에만** 쓴다(아래 "UI 검증은 사용자 데스크톱을 침범하지 않는다" 참조) |
 | **UI 전수 조작 (필수)** | UI 먹통·무반응 사고는 "화면을 조작해 보는 테스트가 없어서" 놓친다. 메인 탭·서브 탭을 **전부 실제 클릭**(`E2EInput`)하고, 클릭할 때마다 ① 해당 컨트롤이 선택됐는지(`MainTabIndex`·`GcodeAreaTabIndex`) ② 그 탭의 내용이 **붙어 있고 보이며 크기가 0이 아닌지** ③ 사용자에게 보이는 버튼이 **죽어 있지 않은지**(Command 배선 또는 클릭 후 VM/수신 라인 변화) 를 단언한다 |
 | 회귀 고정 | 위 전수 조작은 `GrblPilot.E2ETests/Scenarios/UiSurfaceE2ETests.cs` 가 담당한다. UI 표면을 추가/변경하면 여기에도 시나리오를 추가한다 |
 
+### UI 검증은 사용자 데스크톱을 침범하지 않는다 — headless 우선 (필수)
+
+**에이전트는 사용자 PC의 포커스를 훔치지 않는다.** 실기 창을 앞으로 올리거나(`SetForegroundWindow`,
+topmost), 키·마우스를 주입하거나(`SendKeys`, `mouse_event`, `SetCursorPos`), 화면을 캡처하면
+사용자가 하던 작업(다른 앱·입력)이 끊긴다. 사람이 같은 PC에서 다른 업무를 보고 있을 수 있다.
+
+| 규칙 | 내용 |
+|------|------|
+| **기본 수단은 headless E2E** | `GrblPilot.E2ETests`는 in-process GrblSimulator + headless Avalonia로 창을 렌더하고 `E2EInput`(클릭·타이핑)으로 조작한다. **화면을 띄우지 않으므로 포커스를 건드리지 않는다.** UI를 관찰·검증할 때는 이 경로를 먼저 쓴다 |
+| **픽셀이 필요하면 headless로 찍는다** | E2E는 실 Skia 프레임을 렌더하므로 `screen.png`(실패 번들)로 픽셀을 볼 수 있다. `view_image`로 그 PNG를 읽어라 |
+| **실기 창 검증은 금지가 아니라 `ask` 대상** | "실제 모니터에 뜬 창"을 봐야만 하는 상황이면 **먼저 사용자에게 물어라**. 허락받았더라도 포커스를 훔치지 않는 방식만 쓴다 |
+| **앱을 띄워 두지 않는다** | 검증이 끝나면 `pwsh tools/run-app-with-simulator.ps1 -Stop` 로 정리한다. 방치된 창은 사용자의 작업을 가린다 |
+| **`tools/screenshot-app.ps1` 는 최후 수단** | 이 스크립트는 창을 최상위로 올린다(= 포커스 탈취). 사용자 허락 없이 실행하지 않는다. 굳이 쓸 때는 `-NoTopmost` 로 이미 앞에 있는 창만 찍고, 입력 주입은 하지 않는다 |
+
+> 위 "UI 디버깅 — 스크린샷 + 비전 해석"의 `screenshot-app.ps1` 절차는 **사용자 허락을 받은 경우에만**
+> 적용한다. 기본 경로는 headless E2E + `view_image(screen.png)` 다.
+
 ### UI 디버깅 — 스크린샷 + 비전 해석
+
+> ⚠️ **사용자 허락 필요.** 아래 절차는 창을 최상위로 올린다. 기본은 headless E2E(위 절)를 쓴다.
 
 UI 문제(패널이 비어 보임, 숫자가 안 바뀜, 버튼이 무반응처럼 보임)는 **로그에 안 남는다.**
 `tools/screenshot-app.ps1` 로 창을 찍고 그 PNG 를 **비전 모델(`view_image`)로 직접 읽어라** —
@@ -136,7 +155,7 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 3. Xxx.cs 구현체 작성/수정 (Green)       (파일이 500줄 넘으면 분할 신호)
 4. dotnet build → 오류 0 확인
 5. dotnet test  → 전량 통과 확인
-6. UI 가 바뀌면 tools/screenshot-app.ps1 로 전/후를 찍어 비전 모델로 확인
+6. UI 가 바뀌면 headless E2E 로 검증한다(창을 띄우지 않는다). 실기 창 스크린샷은 사용자 허락 후에만
 7. 변경된 파일만 diff 검토
 8. 의미 있는 수정이면 커밋 (아래 "커밋 — 자동" 참조)
 ```
@@ -251,7 +270,7 @@ dotnet test GrblPilot.E2ETests
 # 수동 디버깅 — 시뮬레이터 + 앱을 함께 띄우고 로그를 남긴다 (-Stop으로 정리)
 pwsh tools/run-app-with-simulator.ps1
 
-# 화면 확인 — 앱 창을 앞으로 올려 실제 픽셀을 찍는다 (크롭해서 비전 모델로 읽는다)
+# 화면 확인 — 기본은 headless E2E(창을 띄우지 않는다). 실기 창 캡처는 포커스를 훔치므로 사용자 허락 후에만
 pwsh tools/screenshot-app.ps1 -Crop 0,150,1250,780 -Tag grbl-body
 
 # 구 메인 솔루션 빌드/실행 (레거시 v2)

@@ -456,6 +456,18 @@ E2E 로그를 훑다가 **매 세션 4건씩 찍히던 바인딩 오류**를 찾
 **남은 것**: G65 매크로·O-word 흐름 제어, G59.1~G59.3 좌표계 — 자세한 목록은
 `docs/gcode-viewer-design.md` §7.2·§7.6.
 
+### 3.7 뷰어 재드로우 폭주 — "사이클 시작하면 UI가 멈춘다" (2026-10-05)
+
+| 문제 | 조치 |
+|------|------|
+| 잡을 시작하면 UI가 멈추고, 다른 기능을 쓰려 하면 'jog가 실행 중'처럼 보였다(조그 취소가 켜진 채 잠김) | **원인**: `ToolpathCanvas`가 뷰어 VM의 **모든** `PropertyChanged`에서 `InvalidateVisual()`을 부르고, `Render`는 마커가 움직이는 동안에도 **전체 경로**를 다시 그렸다. 마커 애니메이션이 20 Hz로 갱신되므로 큰 프로그램에서 초당 20회 × 수십 ms = UI 스레드 포화 → 화면이 멈추고 키/마우스 릴리스가 처리되지 않아 조그가 잠겼다. **수정**: `GCodeViewerViewModel.IsToolMoving`을 공개하고, `ToolpathCanvas.IsPathStrided`(= 카메라 이동 **또는** 마커 애니메이션) 동안 경로를 스트라이드로 그린다(기존 카메라 이동 예산 8,000 세그먼트 재사용). 애니메이션이 끝나면 완전한 경로로 되돌아간다 |
+| 회귀 고정 | `GCodeViewerToolMotionTests.WhileAMoveIsUnderWay_TheViewIsToldToDrawCoarsely` · `WhenTheAnimationEnds_...` · `ToolpathCanvasTests.WhileTheToolMarkerAnimates_ThePathIsDrawnWithAStride` |
+
+**검증(2026-10-05, Debug)**: 빌드 오류 0 · Core **415** · Integration **329(+1 skip)** · E2E **35** — 실패 0.
+
+> 재현·검증은 **headless E2E**(창을 띄우지 않음)로 한다 — 실기 창을 앞으로 올려 조작하면 사용자의
+> 데스크톱 포커스를 훔친다(`AGENTS.md` §UI 검증은 사용자 데스크톱을 침범하지 않는다).
+
 ---
 
 ## 4. Git 상태

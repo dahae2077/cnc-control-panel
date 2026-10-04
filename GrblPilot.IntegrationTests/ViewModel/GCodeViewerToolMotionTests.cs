@@ -117,4 +117,42 @@ public class GCodeViewerToolMotionTests
         viewModel.ToolMarker.X.Should().Be(100d, "a new program starts from what the machine reported");
         viewModel.SegmentCount.Should().Be(0);
     }
+
+    /// <summary>
+    /// The view draws the path coarsely while the marker animates (see
+    /// <c>ToolpathCanvas.IsPathStrided</c>). A full redraw of a big toolpath costs tens of
+    /// milliseconds, and the marker ticks 20 times a second: drawing the whole path on each tick
+    /// left the UI thread unable to answer anyone - the app looked frozen and a jog could not be
+    /// released.
+    /// </summary>
+    [Fact]
+    public void WhileAMoveIsUnderWay_TheViewIsToldToDrawCoarsely()
+    {
+        GCodeViewerViewModel viewModel = CreateViewModel(out IJobRunner jobs, out IGrblProtocol grbl);
+
+        viewModel.RenderCommand.Execute(["G21", "G90", "G1 X100 F600", "G1 X600 F600"]);
+        Report(grbl, 100d, 0d, 0d);
+
+        viewModel.IsToolMoving.Should().BeFalse("nothing has been sent to the controller yet");
+
+        jobs.LineCompleted += Raise.Event<EventHandler<int>>(jobs, 3);
+
+        viewModel.IsToolMoving.Should().BeTrue("the marker is animating, so the path is drawn coarsely");
+    }
+
+    [Fact]
+    public void WhenTheAnimationEnds_TheViewIsToldToDrawTheCompletePathAgain()
+    {
+        GCodeViewerViewModel viewModel = CreateViewModel(out IJobRunner jobs, out IGrblProtocol grbl);
+
+        // The second move is 10 mm at 6000 mm/min - a tenth of a second, so it ends on its own.
+        viewModel.RenderCommand.Execute(["G21", "G90", "G1 X100 F600", "G1 X110 F6000"]);
+        Report(grbl, 100d, 0d, 0d);
+        jobs.LineCompleted += Raise.Event<EventHandler<int>>(jobs, 3);
+
+        viewModel.IsToolMoving.Should().BeTrue("the second move is being animated");
+
+        WaitFor(() => !viewModel.IsToolMoving).Should().BeTrue(
+            "the complete path comes back once the move is over");
+    }
 }

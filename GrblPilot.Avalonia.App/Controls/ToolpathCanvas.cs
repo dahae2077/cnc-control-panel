@@ -32,6 +32,18 @@ public sealed class ToolpathCanvas : Control
     /// <summary>True while the camera is moving: a large program is then drawn coarsely.</summary>
     private bool _moving;
 
+    /// <summary>
+    /// True while a large program cannot be drawn in full every frame: the camera is moving, or the
+    /// tool marker is animating along a move that has already been sent.
+    /// </summary>
+    /// <remarks>
+    /// Both are drawn with a stride. A full redraw of a big toolpath costs tens of milliseconds, and
+    /// the marker ticks twenty times a second while a job runs — drawing the whole path on each of
+    /// those ticks leaves the UI thread no room to answer anyone (docs/feature-modules-redesign.md,
+    /// docs/project-status.md §3.6). The complete path comes back the moment both are false.
+    /// </remarks>
+    public bool IsPathStrided => _moving || (ViewModel?.IsToolMoving ?? false);
+
     public ToolpathCanvas()
     {
         Focusable = true;
@@ -116,7 +128,7 @@ public sealed class ToolpathCanvas : Control
         if (viewModel.HasToolpath)
         {
             _toolpath.Render(context, viewModel.Geometry, viewModel.Camera, viewport,
-                viewModel.Config, viewModel.ExecutedSegmentCount, _moving);
+                viewModel.Config, viewModel.ExecutedSegmentCount, IsPathStrided);
         }
     }
 

@@ -87,8 +87,30 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     /// <summary>Bumped whenever the animation in flight must stop (new file, unload, dispose).</summary>
     private int _motionGeneration;
 
-    /// <summary>True while a move is being animated, so its estimates outrank the reports.</summary>
     private bool _isToolMoving;
+
+    /// <summary>
+    /// True while a move that has been sent is being animated, so its estimates outrank the
+    /// controller's reports.
+    /// </summary>
+    /// <remarks>
+    /// Published because the view has to know: redrawing a large toolpath in full costs tens of
+    /// milliseconds, so while anything is animating the canvas draws it with a stride and returns
+    /// to the complete path the moment this goes back to false. Without that, the tool marker's
+    /// 20 Hz ticks redraw the whole path twenty times a second and the UI thread never catches up.
+    /// </remarks>
+    public bool IsToolMoving
+    {
+        get => _isToolMoving;
+        private set
+        {
+            if (_isToolMoving == value)
+                return;
+
+            _isToolMoving = value;
+            OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(IsToolMoving)));
+        }
+    }
 
     public GCodeViewerViewModel(IViewerProgramLoader loader, IJobRunner jobRunner,
                                 IGrblProtocol grbl, IMachineState machine,
@@ -428,12 +450,12 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         // Nothing to animate: the program is over, or this move has no timing to go by.
         if (Geometry.IsEmpty || index >= Geometry.SegmentCount || duration <= 0d)
         {
-            _isToolMoving = false;
+            IsToolMoving = false;
             ToolMarker = ToolPosition;
             return;
         }
 
-        _isToolMoving = true;
+        IsToolMoving = true;
         int generation = ++_motionGeneration;
 
         _ = AnimateMotionAsync(index, generation);
@@ -468,7 +490,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
                 _dispatcher.Post(() =>
                 {
                     if (generation == _motionGeneration)
-                        _isToolMoving = false;
+                        IsToolMoving = false;
                 });
                 return;
             }
@@ -481,7 +503,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     private void StopMotion(ToolpathGeometry geometry)
     {
         _motionGeneration++;
-        _isToolMoving = false;
+        IsToolMoving = false;
 
         // Back to what the controller reported: a new program says nothing about the machine.
         ToolMarker = ToolPosition;
