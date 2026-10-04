@@ -109,6 +109,104 @@ public class GCodeGeometryBuilderTests
     }
 
     [Fact]
+    public void Arc_InTheXZPlane_StaysOnTheProgrammedRadius()
+    {
+        // G18 selects the XZ plane: the centre is named with I (X) and K (Z), and Y is the axis
+        // the plane does not contain.
+        ToolpathGeometry geometry = ViewerTestSupport.Build("G18", "G2 X5 Z5 I0 K5");
+
+        geometry.SegmentCount.Should().BeGreaterThan(1);
+
+        Point3D last = geometry.EndOf(geometry.SegmentCount - 1);
+        last.X.Should().BeApproximately(5d, 1e-4);
+        last.Z.Should().BeApproximately(5d, 1e-4);
+        last.Y.Should().BeApproximately(0d, 1e-9, "an XZ arc must not move the out-of-plane axis");
+
+        for (int i = 0; i < geometry.SegmentCount; i++)
+        {
+            Point3D point = geometry.EndOf(i);
+            double radius = Math.Sqrt(Math.Pow(point.X, 2) + Math.Pow(point.Z - 5d, 2));
+
+            radius.Should().BeApproximately(5d, 1e-3);
+        }
+    }
+
+    [Fact]
+    public void Arc_InTheYZPlane_StaysOnTheProgrammedRadius()
+    {
+        ToolpathGeometry geometry = ViewerTestSupport.Build("G19", "G2 Y-5 Z5 J0 K5");
+
+        geometry.SegmentCount.Should().BeGreaterThan(1);
+
+        Point3D last = geometry.EndOf(geometry.SegmentCount - 1);
+        last.X.Should().BeApproximately(0d, 1e-9, "a YZ arc must not move the out-of-plane axis");
+        last.Y.Should().BeApproximately(-5d, 1e-4);
+        last.Z.Should().BeApproximately(5d, 1e-4);
+
+        for (int i = 0; i < geometry.SegmentCount; i++)
+        {
+            Point3D point = geometry.EndOf(i);
+            double radius = Math.Sqrt(Math.Pow(point.Y, 2) + Math.Pow(point.Z - 5d, 2));
+
+            radius.Should().BeApproximately(5d, 1e-3);
+        }
+    }
+
+    [Fact]
+    public void Arc_InTheXZPlane_InterpolatesTheOutOfPlaneAxis()
+    {
+        // A helical XZ arc: the Y word is a move along the axis the plane does not contain, so
+        // it climbs steadily from the start to the programmed value.
+        ToolpathGeometry geometry = ViewerTestSupport.Build("G18", "G2 X5 Z5 Y2 I0 K5");
+
+        geometry.StartOf(0).Y.Should().BeApproximately(0d, 1e-9);
+        geometry.EndOf(geometry.SegmentCount - 1).Y.Should().BeApproximately(2d, 1e-4);
+    }
+
+    [Fact]
+    public void Arc_WithARadiusWord_StaysOnTheProgrammedRadius()
+    {
+        // G2 X.. Y.. R..: the centre comes from the radius, not from I/J. Here (0,0) to (10,10)
+        // with R10 turns about (10,0).
+        ToolpathGeometry geometry = ViewerTestSupport.Build("G2 X10 Y10 R10");
+
+        geometry.SegmentCount.Should().BeGreaterThan(1);
+
+        Point3D last = geometry.EndOf(geometry.SegmentCount - 1);
+        last.X.Should().BeApproximately(10d, 1e-4);
+        last.Y.Should().BeApproximately(10d, 1e-4);
+
+        for (int i = 0; i < geometry.SegmentCount; i++)
+        {
+            Point3D point = geometry.EndOf(i);
+            double radius = Math.Sqrt(Math.Pow(point.X - 10d, 2) + Math.Pow(point.Y, 2));
+
+            radius.Should().BeApproximately(10d, 1e-3);
+        }
+    }
+
+    [Fact]
+    public void Arc_WithARadiusWord_InTheXZPlane_StaysOnTheProgrammedRadius()
+    {
+        ToolpathGeometry geometry = ViewerTestSupport.Build("G18", "G2 X5 Z5 R5");
+
+        geometry.SegmentCount.Should().BeGreaterThan(1);
+
+        Point3D last = geometry.EndOf(geometry.SegmentCount - 1);
+        last.X.Should().BeApproximately(5d, 1e-4);
+        last.Z.Should().BeApproximately(5d, 1e-4);
+        last.Y.Should().BeApproximately(0d, 1e-9);
+
+        for (int i = 0; i < geometry.SegmentCount; i++)
+        {
+            Point3D point = geometry.EndOf(i);
+            double radius = Math.Sqrt(Math.Pow(point.X, 2) + Math.Pow(point.Z - 5d, 2));
+
+            radius.Should().BeApproximately(5d, 1e-3);
+        }
+    }
+
+    [Fact]
     public void DefaultArcResolution_KeepsAFullCircleRound()
     {
         // The default is a 0.01mm chord tolerance. As a point count it used to be 10, which
@@ -126,6 +224,19 @@ public class GCodeGeometryBuilderTests
         ToolpathGeometry geometry = ViewerTestSupport.Build(config, "G2 X0 Y0 I0 J50");
 
         geometry.SegmentCount.Should().Be(8);
+    }
+
+    [Fact]
+    public void Arc_WithAnImpossibleRadius_DoesNotPoisonTheToolpath()
+    {
+        // Ends 10mm apart cannot be joined by a 1mm radius. A control rejects the block; the
+        // viewer must not answer with NaN points, which would take the whole viewport with them.
+        ToolpathGeometry geometry = ViewerTestSupport.Build("G2 X10 Y0 R1");
+
+        geometry.SegmentCount.Should().Be(1);
+        geometry.Bounds.Min[0].Should().Be(0d);
+        geometry.Bounds.Max[0].Should().Be(10d);
+        geometry.EndOf(geometry.SegmentCount - 1).X.Should().BeApproximately(10d, 1e-4);
     }
 
     [Fact]

@@ -61,7 +61,14 @@ public class GCArc : GCAxisCommand3
     public double R { get; set; }
     public int P { get; set; }
     public IJKMode IJKMode { get; set; }
-    public bool IsRadiusMode { get { return double.IsNaN(I) && double.IsNaN(J) && double.IsNaN(K); } }
+    /// <summary>True when the block gave a radius (R) instead of a centre (I/J/K).</summary>
+    /// <remarks>
+    /// This asks which words the block carried, not whether the I/J/K values are NaN: the
+    /// tokenizer clears them to zero for a block that has none, so the NaN test was never true
+    /// and every R-form arc resolved as if the block had named the centre (0, 0) — the arc of an
+    /// I/J/K block whose offsets are all zero.
+    /// </remarks>
+    public bool IsRadiusMode => IjkFlags == IJKFlags.None;
     public bool IsClocwise { get; private set; }
 
     public new string ToString()
@@ -244,8 +251,8 @@ public class GCArc : GCAxisCommand3
             if (arcResolution > 1d)
                 numPoints = (int)arcResolution;
             else
-                numPoints = (int)Math.Floor(Math.Abs(0.5d * Math.PI * 2d * r) /
-                    Math.Sqrt(arcResolution * (2.0f * r - arcResolution)));
+                numPoints = Math.Max(1, (int)Math.Floor(Math.Abs(0.5d * Math.PI * 2d * r) /
+                    Math.Sqrt(arcResolution * (2.0f * r - arcResolution))));
 
             while (passes-- > 0)
                 pts.AddRange(GeneratePointsAlongArcBDring(plane, start, start, startAngle,
@@ -257,8 +264,8 @@ public class GCArc : GCAxisCommand3
         if (arcResolution > 1d)
             numPoints = (int)Math.Max(8d, sweep * arcResolution / (Math.PI * 2d));
         else
-            numPoints = (int)Math.Floor(Math.Abs(0.5d * sweep * r) /
-                Math.Sqrt(arcResolution * (2.0f * r - arcResolution)));
+            numPoints = Math.Max(1, (int)Math.Floor(Math.Abs(0.5d * sweep * r) /
+                Math.Sqrt(arcResolution * (2.0f * r - arcResolution))));
 
         pts.AddRange(GeneratePointsAlongArcBDring(plane, start, endPt, startAngle,
             sweep, numPoints, delta_linear / numPoints, true));
@@ -337,13 +344,22 @@ public class GCArc : GCAxisCommand3
         double x = end[plane.Axis0()] - start[plane.Axis0()];
         double y = end[plane.Axis1()] - start[plane.Axis1()];
 
-        double h_x2_div_d = 4d * R * R - x * x - y * y;
-        if (h_x2_div_d < 0d)
+        double chordSquared = x * x + y * y;
+
+        // The block describes no arc: it carries no radius, or the ends are further apart than
+        // the diameter the radius allows (a control rejects such a block). A radius of zero
+        // around the start point is the one answer that cannot poison the geometry with NaN:
+        // the arc degenerates to the straight line between the two ends.
+        if (chordSquared <= 0d || 4d * R * R <= chordSquared)
         {
-            Console.Write("Arc radius error: computed radius too small");
+            center[0] = start[plane.Axis0()];
+            center[1] = start[plane.Axis1()];
+            r = 0d;
+
+            return center;
         }
 
-        h_x2_div_d = (-Math.Sqrt(h_x2_div_d)) / Math.Sqrt(x * x + y * y);
+        double h_x2_div_d = (-Math.Sqrt(4d * R * R - chordSquared)) / Math.Sqrt(chordSquared);
 
         if (!IsClocwise)
             h_x2_div_d = -h_x2_div_d;
