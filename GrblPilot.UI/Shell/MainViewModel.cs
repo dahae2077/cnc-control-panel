@@ -52,7 +52,6 @@ using GrblPilot.UI.Features.Offsets;
 using GrblPilot.UI.Features.Outline;
 using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.Tools;
-using GrblPilot.UI.Features.ToolWindows;
 using GrblPilot.UI.Features.Viewer;
 using GrblPilot.UI.Features.WorkParameters;
 

@@ -76,6 +76,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IShellFeatures, ShellFeatures>();
         services.AddSingleton<MainViewModel>();
 
+        // The application menu opens dialogs owned by several features, so it is shell, not a feature.
+        services.AddSingleton<ToolWindowsViewModel>();
+
         foreach (IFeatureModule module in modules)
             module.Register(services);
 

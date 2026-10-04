@@ -136,9 +136,14 @@ public MainViewModel(IShellFeatures features)
    `GrblPilot.Avalonia.App/Features/<기능>/`(셸 뷰는 `Shell/`)로 옮기고 `x:Class`·네임스페이스를
    맞췄다. 셸 XAML 두 곳(`MainWindow`, `GrblTabView`)은 참조하는 기능마다 접두사를 선언한다.
    `LocalizationResourceTests`는 `Views/` 하드코딩 대신 `Shell/`·`Features/`를 재귀 스캔한다.
-4. **ToolWindows 결합 제거**: `ToolWindowsViewModel`이 `ConnectionViewModel`·`LanguageViewModel`을
-   직접 주입받는 유일한 기능 간 결합. `ToolWindows`는 앱 메뉴라 성격상 컴포지션 계층이므로,
-   메뉴 자체를 셸 쪽으로 옮기는 방향도 함께 검토한다.
+4. ~~**기능 간 결합 제거**~~ — **완료(2026-10-05)**: 앱 메뉴(`ToolWindowsViewModel`)를
+   `GrblPilot.UI/Shell/`로 옮겼다. 여러 기능의 다이얼로그를 여는 것은 셸의 일이고, 셸은
+   `IShellFeatures`로 해석하므로 어떤 기능도 다른 기능의 ViewModel을 알지 않는다.
+   `ToolWindowsFeature`는 자기 다이얼로그(About·Errors·PIDLog·Stepper·Trinamic·PortDialog)만
+   등록한다.
+
+이로써 4단계가 모두 끝났다 — **모든 기능이 ViewModel·View·DI 등록·테스트를 자기 폴더에 두고,
+다른 기능 없이 조립·테스트된다**(`FeatureModuleTests.EachFeature_ComposesOnItsOwn`이 고정).
 
 ## 5. 원칙 (기존 AGENTS.md에 추가)
 

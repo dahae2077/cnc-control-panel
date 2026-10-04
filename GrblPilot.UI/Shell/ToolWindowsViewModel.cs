@@ -1,0 +1,74 @@
+/*
+ * ToolWindowsViewModel.cs - part of ioSender UI library
+ *
+ * The application menu: auxiliary windows, links, exit.
+ *
+ * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
+ */
+
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+using GrblPilot.UI.Features.AppConfig;
+using GrblPilot.UI.Features.Connection;
+using GrblPilot.UI.Features.ToolWindows;
+using GrblPilot.UI.Services;
+
+namespace GrblPilot.UI.Shell;
+
+/// <summary>
+/// The application menu: the commands that open the auxiliary windows (connection settings,
+/// language, about, error/alarm reference), the project link, and exit.
+/// <para>
+/// It lives in the shell rather than in a feature because it opens dialogs that belong to
+/// different features — it is the place that is allowed to know them all, and it asks for them
+/// through <see cref="IShellFeatures"/> rather than taking them as dependencies. The dialogs stay
+/// with their features (<c>Features.ToolWindows</c>, <c>Features.Connection</c>,
+/// <c>Features.AppConfig</c>), so no feature depends on another feature's ViewModel.
+/// </para>
+/// Exposed to XAML as <see cref="MainViewModel.ToolWindows"/>.
+/// </summary>
+public partial class ToolWindowsViewModel : ObservableObject
+{
+    /// <summary>Project wiki — the canonical location for usage documentation.</summary>
+    public const string WikiUrl = "https://github.com/terjeio/Grbl-GCode-Sender/wiki";
+
+    private readonly IWindowService _windows;
+    private readonly IShellFeatures _features;
+    private readonly IUrlService? _urls;
+
+    public ToolWindowsViewModel(IWindowService windows, IShellFeatures features, IUrlService? urls = null)
+    {
+        _windows = windows;
+        _features = features;
+        _urls = urls;
+    }
+
+    /// <summary>Open the connection settings dialog.</summary>
+    [RelayCommand]
+    private Task OpenConnectionSettingsAsync() =>
+        _windows.ShowDialogAsync(_features.Require<ConnectionViewModel>());
+
+    /// <summary>Open the language selection dialog.</summary>
+    [RelayCommand]
+    private Task OpenLanguageAsync() =>
+        _windows.ShowDialogAsync(_features.Require<LanguageViewModel>());
+
+    /// <summary>Open the About dialog.</summary>
+    [RelayCommand]
+    private Task OpenAboutAsync() =>
+        _windows.ShowDialogAsync(_features.Require<AboutViewModel>());
+
+    /// <summary>Open the Grbl error / alarm code reference dialog.</summary>
+    [RelayCommand]
+    private Task OpenErrorsAndAlarmsAsync() =>
+        _windows.ShowDialogAsync(_features.Require<ErrorsAndAlarmsViewModel>());
+
+    /// <summary>Open the project wiki in the default browser.</summary>
+    [RelayCommand]
+    private void OpenWiki() => _urls?.Open(WikiUrl);
+
+    /// <summary>Exit the application.</summary>
+    [RelayCommand]
+    private void Exit() => _windows.Shutdown();
+}

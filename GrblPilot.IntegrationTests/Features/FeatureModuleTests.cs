@@ -28,16 +28,18 @@ using GrblPilot.UI.Features.WorkParameters;
 namespace GrblPilot.IntegrationTests.Features;
 
 /// <summary>
-/// Pins the feature-module boundary. Each feature owns its ViewModels and registers them itself,
-/// so a feature can be composed on its own instead of only through the whole application
-/// (docs/feature-modules-redesign.md).
+/// Pins the feature-module boundary. Each feature owns its ViewModels and registers them itself, so a
+/// feature can be composed on its own instead of only through the whole application
+/// (docs/feature-modules-redesign.md). No feature depends on another feature's ViewModel — the one
+/// that used to (the application menu) moved to the shell.
 /// </summary>
 public class FeatureModuleTests
 {
     /// <summary>
     /// The contract: which feature owns which ViewModels. Written out by hand so the test fails when
     /// a module silently starts owning something else — the map is the specification, not a copy of
-    /// the code.
+    /// the code. <c>Shell/</c> ViewModels (<c>MainViewModel</c>, <c>ToolWindowsViewModel</c>) are not
+    /// features and belong to no entry here.
     /// </summary>
     private static readonly Dictionary<string, Type[]> OwnedViewModels = new()
     {
@@ -58,9 +60,8 @@ public class FeatureModuleTests
         ["Viewer"] = [typeof(GCodeViewerViewModel), typeof(GCodeViewerConfigViewModel)],
         ["ToolWindows"] =
         [
-            typeof(ToolWindowsViewModel), typeof(AboutViewModel), typeof(ErrorsAndAlarmsViewModel),
-            typeof(PIDLogViewModel), typeof(StepperCalibrationViewModel), typeof(TrinamicViewModel),
-            typeof(PortDialogViewModel),
+            typeof(AboutViewModel), typeof(ErrorsAndAlarmsViewModel), typeof(PIDLogViewModel),
+            typeof(StepperCalibrationViewModel), typeof(TrinamicViewModel), typeof(PortDialogViewModel),
         ],
         ["Wizards"] = [typeof(LatheWizardsViewModel), typeof(DragKnifeViewModel), typeof(CameraViewModel)],
         ["Converters"] =
@@ -69,17 +70,6 @@ public class FeatureModuleTests
             typeof(GCodeWrapViewModel), typeof(NumericFieldViewModel), typeof(NumericComboBoxViewModel),
             typeof(LEDControlViewModel),
         ],
-    };
-
-    /// <summary>
-    /// The only feature-to-feature coupling left: the tool-window menu injects the ViewModels of the
-    /// dialogs it opens, two of which belong to other features. Declared here so it is visible —
-    /// removing it (a navigation abstraction that resolves a dialog by type) is tracked in
-    /// docs/feature-modules-redesign.md §4.
-    /// </summary>
-    private static readonly Dictionary<string, string[]> DependsOn = new()
-    {
-        ["ToolWindows"] = ["Connection", "AppConfig"],
     };
 
     [Fact]
@@ -113,33 +103,27 @@ public class FeatureModuleTests
     }
 
     /// <summary>
-    /// A whole feature — the real host services plus that one module (and the features it declares
-    /// it depends on) — resolves on its own. That is what makes a feature individually testable: it
-    /// does not need the rest of the application standing.
+    /// Every feature composes on its own — the real host services plus that one module, and nothing
+    /// else. A feature that reached for another feature's ViewModel would fail here, which is what
+    /// keeps "individually testable" true rather than aspirational.
     /// </summary>
     [AvaloniaFact]
     public void EachFeature_ComposesOnItsOwn()
     {
         foreach (IFeatureModule module in FeatureModules.All)
         {
-            IFeatureModule[] composition =
-            [
-                .. FeatureModules.All.Where(dependency => Declares(module.Name, dependency.Name)),
-                module,
-            ];
-
             using IHost host = Host.CreateDefaultBuilder([])
                 .ConfigureServices((_, services) => services
                     .AddGrblPilotCore()
                     .AddGrblPilotInfrastructure()
                     .AddGrblPilotAvaloniaHost()
-                    .AddGrblPilotUI(composition))
+                    .AddGrblPilotUI([module]))
                 .Build();
 
             foreach (Type viewModel in OwnedViewModels[module.Name])
             {
                 host.Services.GetService(viewModel).Should().NotBeNull(
-                    $"'{module.Name}' must compose without the unrelated features registered " +
+                    $"'{module.Name}' must compose without any other feature registered " +
                     $"(missing: {viewModel.Name})");
             }
         }
@@ -159,9 +143,4 @@ public class FeatureModuleTests
                 $"{viewModel.Name} must resolve from AddGrblPilotAvaloniaApp()");
         }
     }
-
-    /// <summary>True when <paramref name="feature"/> declares <paramref name="dependency"/>.</summary>
-    private static bool Declares(string feature, string dependency) =>
-        DependsOn.TryGetValue(feature, out string[]? dependencies)
-        && dependencies.Contains(dependency);
 }

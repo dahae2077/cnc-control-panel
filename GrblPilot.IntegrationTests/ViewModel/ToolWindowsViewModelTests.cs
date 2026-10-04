@@ -3,12 +3,14 @@ using GrblPilot.UI.Services;
 using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Features.Connection;
 using GrblPilot.UI.Features.ToolWindows;
+using GrblPilot.UI.Shell;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
 
 /// <summary>
-/// Tests for ToolWindowsViewModel: each command must hand the matching
-/// ViewModel to the injected IWindowService, and nothing else.
+/// Tests for the application menu (<c>ToolWindowsViewModel</c>, now part of the shell): each command
+/// must hand the matching ViewModel — resolved from the shell's feature set — to the injected
+/// <c>IWindowService</c>, and nothing else.
 /// </summary>
 public class ToolWindowsViewModelTests
 {
@@ -17,6 +19,7 @@ public class ToolWindowsViewModelTests
     private readonly LanguageViewModel _language;
     private readonly AboutViewModel _about;
     private readonly ErrorsAndAlarmsViewModel _errors;
+    private readonly IShellFeatures _features;
     private readonly ToolWindowsViewModel _vm;
 
     public ToolWindowsViewModelTests()
@@ -26,7 +29,14 @@ public class ToolWindowsViewModelTests
         _about = new AboutViewModel();
         _errors = new ErrorsAndAlarmsViewModel();
 
-        _vm = new ToolWindowsViewModel(_windows, _connection, _language, _about, _errors);
+        var services = new ServiceCollection();
+        services.AddSingleton(_connection);
+        services.AddSingleton(_language);
+        services.AddSingleton(_about);
+        services.AddSingleton(_errors);
+        _features = new ShellFeatures(services.BuildServiceProvider());
+
+        _vm = new ToolWindowsViewModel(_windows, _features);
     }
 
     [Fact]
@@ -73,8 +83,7 @@ public class ToolWindowsViewModelTests
     public void OpenWikiCommand_OpensProjectWiki()
     {
         var urls = Substitute.For<IUrlService>();
-        var vm = new ToolWindowsViewModel(
-            _windows, _connection, _language, _about, _errors, urls);
+        var vm = new ToolWindowsViewModel(_windows, _features, urls);
 
         vm.OpenWikiCommand.Execute(null);
 
