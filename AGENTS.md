@@ -45,6 +45,9 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크�
 | **XAML 바인딩 + 컴파일 바인딩** (`x:DataType` 필수) | 바인딩 오류를 컴파일 타임에 검출 (`AvaloniaUseCompiledBindingsByDefault=true`) |
 | **ViewModel은 생성자 주입으로 모든 의존성 획득** | `new` 키워드로 ViewModel 생성 금지 |
 | **등록은 `AddGrblPilotAvaloniaApp()` 한 곳에서만** | 프로덕션·E2E 테스트가 동일 DI 컨테이너를 쓰도록 |
+| **기능은 `IFeatureModule`이 자기 등록을 소유** (`Features/<기능>/`) | `AddGrblPilotUI`에 직접 추가하지 않는다 — 기능 하나만 조립해 개별 테스트할 수 있게 (`AddGrblPilotUI(modules)` 오버로드) |
+| **새 ViewModel은 그 기능의 모듈에서 등록** | `AddGrblPilotUI`의 평면 목록으로 되돌아가지 않는다 |
+| **패널은 자기 `x:DataType`을 선언한 별도 뷰** | 셸 XAML에 마크업을 인라인하지 않는다 (`GrblTabView`의 냉각수·스핀들·피드 패널을 분해한 이유) |
 | **테마/리소스는 `AppThemes.Install()` 한 곳에서만** | 누락 시 컨트롤(예: DataGrid)이 아무것도 그리지 않음 |
 
 ### 테스트 — 필수
@@ -273,22 +276,23 @@ GrblPilot.slnx                      # 새 솔루션
 │   ├── StreamFactory.cs
 │   └── CommunicationService.cs    # Comms.com 대체
 ├── GrblPilot.UI/                   # ViewModels + 서비스 계약 (net9.0, UI 프레임워크 무의존)
-│   ├── ViewModels/                # Main, Connection, Status, Job, MDI, Settings, ...
+│   ├── Features/                  # 기능 모듈: IFeatureModule, FeatureModules.cs + 기능별 폴더
+│   ├── ViewModels/                # Main, Connection, Status, Job, MDI, Settings, ... (2단계에서 기능 폴더로 이동 예정)
 │   ├── Services/                  # IWindowService, IThemeService, IUrlService, IClosableDialog
 │   ├── Localization/              # ILocalizationService (문화권 전환 계약)
-│   └── Extensions/                # AddGrblPilotUI()
+│   └── Extensions/                # AddGrblPilotUI() — 기능 모듈을 순회 등록
 ├── GrblPilot.Avalonia.App/         # Avalonia Views + DI Host (WinExe, net9.0)
-│   ├── Views/                     # MainWindow, DROControl, GCodeListView, ConsoleView, ...
+│   ├── Views/                     # MainWindow, DROControl, GCodeListView, ConsoleView, CoolantPanelView, ...
 │   ├── Services/                  # WindowService, MessageBoxService, ThemeService, DebugAutoConnect, ...
 │   ├── Converters/                # IValueConverter 구현 + Converters.axaml
 │   ├── Locale/                    # Strings.ko-KR.axaml / Strings.en-US.axaml
 │   ├── AppThemes.cs               # Fluent + DataGrid 테마 + 변환기 리소스(단일 진입)
-│   ├── Extensions/                # AddGrblPilotAvaloniaApp() — 유일한 컴포지션 루트
+│   ├── Extensions/                # AddGrblPilotAvaloniaApp() — 유일한 컴포지션 루트 (+ AddGrblPilotAvaloniaHost())
 │   ├── App.axaml(.cs)             # Generic Host 구성
 │   └── appsettings.json           # 배포됨 — Simulator/Logging 설정
-├── GrblPilot.Core.Tests/           # 단위 테스트 (236)
-├── GrblPilot.IntegrationTests/     # Avalonia headless 통합 테스트 — 모의 통신 (155 + 1 skip)
-└── GrblPilot.E2ETests/             # E2E — in-process GrblSimulator + 실제 TCP (10)
+├── GrblPilot.Core.Tests/           # 단위 테스트
+├── GrblPilot.IntegrationTests/     # Avalonia headless 통합 테스트 — 모의 통신 (+ Features/ 기능 모듈 테스트)
+└── GrblPilot.E2ETests/             # E2E — in-process GrblSimulator + 실제 TCP
     └── Support/                   # E2ESession, LogCapture(통합 로그), E2EArtifacts(디버그 번들)
 ```
 

@@ -1,0 +1,108 @@
+# GrblPilot — 기능 모듈(Feature Module) 재설계
+
+> **작성**: 2026-10-05 · **대상**: `GrblPilot.UI` / `GrblPilot.Avalonia.App`
+> **목적**: 기능별로 코드를 분리하고, UI를 기능 단위(패널)로 분해한 뒤, **각 기능을 DI로 개별
+> 테스트**할 수 있게 만든다. 평면 목록(`AddGrblPilotUI` 40줄)과 인라인 패널(`GrblTabView`)로
+> 생긴 "누더기"를 끊는다.
+
+---
+
+## 1. 문제 — 지금 무엇이 누더기인가
+
+| 증상 | 실측 |
+|------|------|
+| 기능 경계가 없다 | `GrblPilot.UI/Extensions/ServiceCollectionExtensions.cs`가 ViewModel 약 40개를 **한 목록**에 등록. 어느 등록이 어느 기능인지 알 수 없다 |
+| 기능을 개별로 테스트할 수 없다 | 테스트가 **기술 계층별**(Core/Integration/E2E)로만 조직돼 있어, "이 기능만 조립해서 돌린다"가 불가능하다 |
+| UI가 기능 단위가 아니다 | `GrblTabView.axaml`(360줄)에 냉각수·스핀들·피드/급이송 패널이 **인라인**으로 박혀 있다. 뷰가 아니라 마크업 뭉치다 |
+| 셸이 모든 것을 안다 | `MainViewModel` 생성자가 하위 ViewModel 20개를 직접 받는다 |
+
+## 2. 목표 구조
+
+### 2.1 기능 모듈 계약
+
+```csharp
+// GrblPilot.UI/Features/IFeatureModule.cs
+public interface IFeatureModule
+{
+    string Name { get; }                              // 진단·테스트 메시지용
+    void Register(IServiceCollection services);       // 기능이 자기 등록을 소유한다
+}
+```
+
+* **기능이 자기 등록을 소유한다.** `AddGrblPilotUI`는 기능 목록을 순회하며 `Register`만 부른다.
+* **명시적 목록**(리플렉션 탐색 금지). `Features/FeatureModules.cs`의 `All`이 유일한 목록이라
+  grep으로 찾을 수 있고, 기능이 실수로 끼어들 수 없다.
+
+### 2.2 폴더 배치
+
+```
+GrblPilot.UI/
+├── Features/
+│   ├── IFeatureModule.cs
+│   ├── FeatureModules.cs                 # 유일한 기능 목록
+│   ├── Connection/ConnectionFeature.cs
+│   ├── MachineStatus/MachineStatusFeature.cs
+│   ├── Job/JobFeature.cs
+│   └── …                                 # 기능당 폴더 1개 + 모듈 파일 1개
+├── ViewModels/                           # (2단계에서 기능 폴더로 이동 예정)
+└── Extensions/ServiceCollectionExtensions.cs
+```
+
+### 2.3 기능 경계 (1단계)
+
+| 모듈 | 소유 ViewModel |
+|------|----------------|
+| `ConnectionFeature` | `ConnectionViewModel` |
+| `MachineStatusFeature` | `StatusViewModel`, `MachinePositionViewModel`, `THCMonitorViewModel` |
+| `JogFeature` | `JogViewModel` |
+| `JobFeature` | `JobViewModel`, `GCodeListViewModel`, `JobParametersViewModel` |
+| `MdiFeature` | `MDIViewModel` |
+| `MacroFeature` | `MacroExecuteViewModel`, `MacroEditorViewModel` |
+| `GotoFeature` | `GotoViewModel` |
+| `OutlineFeature` | `OutlineViewModel` |
+| `WorkParametersFeature` | `WorkParametersViewModel` |
+| `ConsoleFeature` | `ConsoleViewModel` |
+| `OffsetsFeature` | `OffsetViewModel` |
+| `ToolsFeature` | `ToolViewModel` |
+| `SettingsFeature` | `SettingsViewModel` |
+| `AppConfigFeature` | `AppConfigViewModel`, `LanguageViewModel` |
+| `ViewerFeature` | `GCodeViewerViewModel`, `GCodeViewerConfigViewModel` |
+| `ToolWindowsFeature` | `ToolWindowsViewModel`, `AboutViewModel`, `ErrorsAndAlarmsViewModel`, `PIDLogViewModel`, `StepperCalibrationViewModel`, `TrinamicViewModel`, `PortDialogViewModel` |
+| `WizardFeature` | `LatheWizardsViewModel`, `DragKnifeViewModel`, `CameraViewModel` |
+| `ConverterFeature` | `ExcellonConverterViewModel`, `HpglConverterViewModel`, `GCodeRotateViewModel`, `GCodeWrapViewModel`, `NumericFieldViewModel`, `NumericComboBoxViewModel`, `LEDControlViewModel` |
+
+> `MainViewModel`은 기능이 아니라 **셸**이므로 모듈 목록에 넣지 않는다.
+
+### 2.4 UI 패널 분해 (1단계)
+
+`GrblTabView`에 인라인돼 있던 세 패널을 독립 뷰로 추출한다. 각 뷰는 `x:DataType`을 스스로 선언해
+**자기 DataContext 타입에 대해 컴파일 바인딩**되고, 셸은 `DataContext`만 넘긴다.
+
+| 새 뷰 | DataContext | 이전 위치 |
+|-------|-------------|-----------|
+| `CoolantPanelView` | `StatusViewModel` | `GrblTabView.axaml` 인라인 |
+| `SpindlePanelView` | `StatusViewModel` | `GrblTabView.axaml` 인라인 |
+| `FeedOverrideView` | `StatusViewModel` | `GrblTabView.axaml` 인라인 |
+
+## 3. 테스트 전략
+
+| 테스트 | 고정하는 것 |
+|--------|-------------|
+| `FeatureModuleTests.EachModule_RegistersAlone` | 기능 하나만 + Core/Infra로 등록해도 그 기능의 ViewModel이 **해석된다** — 다른 기능에 의존하지 않는다 |
+| `FeatureModuleTests.EveryRegisteredViewModel_Resolves` | 전체 등록에서 `FeatureModules.All`이 소유한 모든 ViewModel이 해석된다 |
+| `FeatureModuleTests.TheModuleList_CoversEveryViewModel` | 등록 누락(또는 목록 밖 등록)을 잡는다 |
+| `FeaturePanelTests` (headless) | 추출한 패널이 실제로 렌더되고 커맨드가 살아 있다 |
+
+## 4. 마이그레이션 (다음 단계)
+
+1. **2단계 — 파일 이동**: `ViewModels/*.cs`를 `Features/<Name>/`로 옮기고 네임스페이스를
+   `GrblPilot.UI.Features.<Name>`으로 바꾼다. 컴파일 바인딩(`x:DataType`)과 테스트 `using`을
+   함께 갱신한다. **기능 단위로 끊어서** 옮기고 매번 빌드·테스트한다.
+2. **3단계 — 셸 합성**: `MainViewModel`의 20개 생성자 인자를 기능 목록 기반 합성으로 바꾼다.
+3. **4단계 — 뷰 정렬**: `Avalonia.App/Views/*`를 `Features/<Name>/`로 옮겨 VM과 같은 폴더에 둔다.
+
+## 5. 원칙 (기존 AGENTS.md에 추가)
+
+* **기능이 자기 등록을 소유한다** — 새 ViewModel은 그 기능의 `IFeatureModule`에서 등록한다.
+  `AddGrblPilotUI`에 직접 추가하지 않는다.
+* **패널은 자기 `x:DataType`을 선언한다** — 셸은 `DataContext`만 넘기고 마크업을 인라인하지 않는다.

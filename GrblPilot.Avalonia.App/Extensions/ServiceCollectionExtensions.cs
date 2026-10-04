@@ -64,11 +64,22 @@ public static class ServiceCollectionExtensions
     /// service and view.
     /// </summary>
     public static IServiceCollection AddGrblPilotAvaloniaApp(this IServiceCollection services)
-    {
-        services.AddGrblPilotCore();
-        services.AddGrblPilotInfrastructure();
-        services.AddGrblPilotUI();
+        => services
+            .AddGrblPilotCore()
+            .AddGrblPilotInfrastructure()
+            .AddGrblPilotUI()
+            .AddGrblPilotAvaloniaHost();
 
+    /// <summary>
+    /// Registers everything Avalonia-specific — the app-layer services, the shell view and the
+    /// background services — but <b>no feature</b>.
+    /// <para>
+    /// Paired with the feature-list overload of <c>AddGrblPilotUI</c>, this is what lets a test
+    /// stand a single feature up on the real host instead of only the whole application.
+    /// </para>
+    /// </summary>
+    public static IServiceCollection AddGrblPilotAvaloniaHost(this IServiceCollection services)
+    {
         // App-layer services (Avalonia implementations of the shared contracts).
         services.AddSingleton<IAppConfigService, AppConfigService>();
         services.AddSingleton<IMessageBoxService, MessageBoxService>();

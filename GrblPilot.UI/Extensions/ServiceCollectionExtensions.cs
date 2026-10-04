@@ -36,6 +36,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using GrblPilot.UI.Features;
 using GrblPilot.UI.Services;
 using GrblPilot.UI.ViewModels;
 
@@ -45,63 +46,36 @@ namespace GrblPilot.UI.Extensions;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers all ViewModels used by the GrblPilot App.
+    /// Registers the shared UI services and every feature module.
+    /// <para>
+    /// Each feature contributes its own registrations through <see cref="IFeatureModule"/>
+    /// (<see cref="FeatureModules.All"/>); this method only knows the shell ViewModel. That is what
+    /// keeps adding a feature from touching the composition root.
+    /// </para>
     /// </summary>
     public static IServiceCollection AddGrblPilotUI(this IServiceCollection services)
+        => services.AddGrblPilotUI(FeatureModules.All);
+
+    /// <summary>
+    /// Registers the shared UI services and the given feature modules.
+    /// <para>
+    /// The explicit-module overload is what makes a single feature testable on its own: a test
+    /// registers the shared services plus one module and exercises just that feature, instead of
+    /// only ever running against the whole application.
+    /// </para>
+    /// </summary>
+    public static IServiceCollection AddGrblPilotUI(
+        this IServiceCollection services, IEnumerable<IFeatureModule> modules)
     {
-        // Framework-agnostic default; each app registers its own host after this call.
+        // Framework-agnostic defaults; each app registers its own host after this call.
         services.TryAddSingleton<IWindowService, NullWindowService>();
         services.TryAddSingleton<IUiDispatcher, ImmediateUiDispatcher>();
 
+        // The shell — the window chrome and navigation. Not a feature.
         services.AddSingleton<MainViewModel>();
-        services.AddSingleton<ConnectionViewModel>();
-        services.AddSingleton<StatusViewModel>();
-        services.AddSingleton<JogViewModel>();
-        services.AddTransient<JobViewModel>();
-        services.AddSingleton<MDIViewModel>();
-        services.AddSingleton<ConsoleViewModel>();
-        services.AddSingleton<SettingsViewModel>();
-        services.AddSingleton<OffsetViewModel>();
-        services.AddSingleton<ToolViewModel>();
-        services.AddSingleton<AppConfigViewModel>();
 
-        // Phase 1-2: New ViewModels for migrated controls
-        services.AddTransient<GCodeListViewModel>();
-        services.AddSingleton<MacroExecuteViewModel>();
-        services.AddTransient<MacroEditorViewModel>();
-        services.AddSingleton<GotoViewModel>();
-        services.AddSingleton<WorkParametersViewModel>();
-        services.AddSingleton<OutlineViewModel>();
-        services.AddSingleton<MachinePositionViewModel>();
-        services.AddSingleton<THCMonitorViewModel>();
-
-        services.AddSingleton<LanguageViewModel>();
-
-        // Auxiliary windows / dialogs
-        services.AddSingleton<AboutViewModel>();
-        services.AddSingleton<ErrorsAndAlarmsViewModel>();
-        services.AddSingleton<PIDLogViewModel>();
-        services.AddSingleton<StepperCalibrationViewModel>();
-        services.AddSingleton<TrinamicViewModel>();
-        services.AddSingleton<ToolWindowsViewModel>();
-
-        // Phase 3-6: Special-purpose and dialog ViewModels
-        services.AddTransient<LatheWizardsViewModel>();
-        services.AddTransient<DragKnifeViewModel>();
-        services.AddTransient<CameraViewModel>();
-        services.AddTransient<ExcellonConverterViewModel>();
-        services.AddTransient<HpglConverterViewModel>();
-        services.AddTransient<JobParametersViewModel>();
-        services.AddTransient<PortDialogViewModel>();
-        services.AddTransient<GCodeRotateViewModel>();
-        services.AddTransient<GCodeWrapViewModel>();
-        services.AddTransient<NumericFieldViewModel>();
-        services.AddTransient<LEDControlViewModel>();
-        services.AddTransient<NumericComboBoxViewModel>();
-
-        // GCode Viewer
-        services.AddSingleton<GCodeViewerViewModel>();
-        services.AddSingleton<GCodeViewerConfigViewModel>();
+        foreach (IFeatureModule module in modules)
+            module.Register(services);
 
         return services;
     }
