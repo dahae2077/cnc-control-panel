@@ -17,6 +17,16 @@ public interface IMachineState
     Point6D MachinePosition { get; }
     Point6D WorkPosition { get; }
 
+    /// <summary>
+    /// Machine travel (the envelope the axes can reach), from the controller's settings.
+    /// Zero until it has been read.
+    /// </summary>
+    /// <remarks>
+    /// Grbl's machine origin sits at the front-left corner on top of the travel: the reachable
+    /// box is X/Y in <c>[0, travel]</c> and Z in <c>[-travel, 0]</c>.
+    /// </remarks>
+    Point6D MaxTravel { get; }
+
     // Modal state
     MotionMode MotionMode { get; }
     DistanceMode DistanceMode { get; }
@@ -41,5 +51,21 @@ public interface IMachineState
     void SetG92Offset(Point6D offset);
     void SetToolOffset(Point6D offset);
     void SetScaleFactors(Point6D scale);
+
+    /// <summary>Record the machine position a status report shows.</summary>
+    void SetMachinePosition(Point6D position);
+
+    /// <summary>Record the machine travel read from the controller's settings.</summary>
+    void SetMaxTravel(Point6D travel);
+
+    /// <summary>Record the coordinate system the controller reports it is working in.</summary>
+    void SetActiveCoordinateSystem(CoordinateSystem system);
+
+    /// <summary>Record the spindle direction a status report shows.</summary>
+    void SetSpindleState(SpindleState state);
+
+    /// <summary>Record the coolant outputs a status report shows.</summary>
+    void SetCoolantState(CoolantState state);
+
     void Reset();
 }

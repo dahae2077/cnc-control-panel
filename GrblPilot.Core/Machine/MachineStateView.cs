@@ -38,6 +38,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 using GrblPilot.Core.Expressions;
 using GrblPilot.Core.GCode;
+using GrblPilot.Core.GCode.Tokens;
+using GrblPilot.Core.GCode.Viewer;
 using ExpressionCoordinateSystem = GrblPilot.Core.Expressions.CoordinateSystem;
 
 namespace GrblPilot.Core.Machine;
@@ -48,23 +50,24 @@ namespace GrblPilot.Core.Machine;
 /// <c>#5420</c> (its offset) come from here.
 /// </summary>
 /// <remarks>
-/// Members <see cref="IMachineState"/> does not carry yet return neutral values and are listed
-/// below, so the gap is visible rather than implied:
-/// <list type="bullet">
-/// <item>positions (<see cref="GetPosition"/>, <see cref="GetG28Position"/>,
-/// <see cref="GetG30Position"/>) — the state keeps its own position, and nothing feeds it;</item>
-/// <item>the coordinate system table beyond the active one (<see cref="GetCoordSystem"/>);</item>
-/// <item>feed rate, spindle speed, tool number, lathe mode and tool length offset mode, which the
-/// parser tracks for itself while reading a program.</item>
-/// </list>
+/// Feed rate, spindle speed, tool number, lathe mode and tool length offset mode return neutral
+/// values: the parser tracks those for itself while reading a program. Positions and the travel
+/// come from <see cref="IMachineState"/>, which <see cref="MachineModelUpdater"/> fills from the
+/// controller's reports, and the coordinate systems from the offsets the controller reported.
 /// </remarks>
 public sealed class MachineStateView : IMachine
 {
-    private readonly IMachineState _state;
+    /// <summary>Coordinate systems a program can select: G54 to G59.</summary>
+    private const int FirstSystemId = 54;
+    private const int CoordinateSystemCount = 6;
 
-    public MachineStateView(IMachineState state)
+    private readonly IMachineState _state;
+    private readonly IWorkOffsetSource _workOffsets;
+
+    public MachineStateView(IMachineState state, IWorkOffsetSource workOffsets)
     {
         _state = state ?? throw new ArgumentNullException(nameof(state));
+        _workOffsets = workOffsets ?? throw new ArgumentNullException(nameof(workOffsets));
     }
 
     /// <inheritdoc/>
@@ -134,83 +137,57 @@ public sealed class MachineStateView : IMachine
     }
 
     /// <inheritdoc/>
-    public double GetScaleFactor(int axis)
-    {
-        Point6D scale = _state.GetScaleFactors();
+    public double GetScaleFactor(int axis) => AxisOf(_state.GetScaleFactors(), axis, 1d);
 
-        return axis switch
-        {
-            0 => scale.X,
-            1 => scale.Y,
-            2 => scale.Z,
-            3 => scale.A,
-            4 => scale.B,
-            5 => scale.C,
-            _ => 1d
-        };
-    }
+    /// <summary>Machine position of an axis, as reported by the controller.</summary>
+    public double GetPosition(int axis) => AxisOf(_state.MachinePosition, axis);
 
-    /// <inheritdoc/>
-    public double GetPosition(int axis) => 0d;
-
-    /// <inheritdoc/>
+    /// <summary>G28 return position: not published by the offset panel yet.</summary>
     public double GetG28Position(int axis) => 0d;
 
-    /// <inheritdoc/>
+    /// <summary>G30 return position: not published by the offset panel yet.</summary>
     public double GetG30Position(int axis) => 0d;
 
     /// <inheritdoc/>
-    public double GetG92Offset(int axis)
-    {
-        Point6D offset = _state.GetG92Offset();
-
-        return axis switch
-        {
-            0 => offset.X,
-            1 => offset.Y,
-            2 => offset.Z,
-            3 => offset.A,
-            4 => offset.B,
-            5 => offset.C,
-            _ => 0d
-        };
-    }
+    public double GetG92Offset(int axis) => AxisOf(_state.GetG92Offset(), axis);
 
     /// <inheritdoc/>
     public ExpressionCoordinateSystem GetCoordSystem(int id)
     {
         var system = new ExpressionCoordinateSystem { Id = id, Code = $"G{id}" };
-        CoordinateSystem active = _state.ActiveCoordinateSystem;
 
-        if (active.Id != id)
-        {
-            // The other five systems are not held anywhere yet; a program that reads one gets an
-            // offset of zero rather than a wrong number.
+        // G54…G59 come from the offsets the controller reported (its $# response). The
+        // coordinate systems GrblHAL also reports there (G28/G30/G92) are not published yet, so
+        // a program reading one gets zero rather than a wrong number.
+        if (id < FirstSystemId || id >= FirstSystemId + CoordinateSystemCount)
             return system;
-        }
 
-        system.Values[0] = active.OriginX;
-        system.Values[1] = active.OriginY;
-        system.Values[2] = active.OriginZ;
-        system.Rotation = active.Rotation;
+        Point3D offset = _workOffsets.GetOffset(id - FirstSystemId + 1);
+
+        // Only X/Y/Z are published: the offset panel reads the three values a controller reports
+        // in its $# response, so the rotary axes stay zero.
+        system.Values[0] = offset.X;
+        system.Values[1] = offset.Y;
+        system.Values[2] = offset.Z;
 
         return system;
     }
 
     /// <inheritdoc/>
-    public double GetToolOffset(int axis)
-    {
-        Point6D offset = _state.GetToolOffset();
+    public double GetToolOffset(int axis) => AxisOf(_state.GetToolOffset(), axis);
 
-        return axis switch
-        {
-            0 => offset.X,
-            1 => offset.Y,
-            2 => offset.Z,
-            3 => offset.A,
-            4 => offset.B,
-            5 => offset.C,
-            _ => 0d
-        };
-    }
+    /// <summary>One axis of a 9-axis value, or <paramref name="fallback"/> when out of range.</summary>
+    private static double AxisOf(Point6D value, int axis, double fallback = 0d) => axis switch
+    {
+        0 => value.X,
+        1 => value.Y,
+        2 => value.Z,
+        3 => value.A,
+        4 => value.B,
+        5 => value.C,
+        6 => value.U,
+        7 => value.V,
+        8 => value.W,
+        _ => fallback
+    };
 }

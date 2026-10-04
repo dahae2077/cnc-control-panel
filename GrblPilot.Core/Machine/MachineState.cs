@@ -48,6 +48,7 @@ public class MachineState : IMachineState
 {
     private CoordinateSystem? _activeCoordSystem;
     private Point6D _machinePos;
+    private Point6D _maxTravel;
     private Point6D _g92Offset;
     private Point6D _toolOffset;
     private Point6D _scaleFactors = new() { X = 1, Y = 1, Z = 1, A = 1, B = 1, C = 1, U = 1, V = 1, W = 1 };
@@ -64,6 +65,9 @@ public class MachineState : IMachineState
         get => _machinePos;
         set => _machinePos = value;
     }
+
+    /// <inheritdoc/>
+    public Point6D MaxTravel => _maxTravel;
 
     public Point6D WorkPosition
     {
@@ -107,6 +111,36 @@ public class MachineState : IMachineState
     public void SetCoordinateSystem(int index)
     {
         _coordSystemIndex = index;
+    }
+
+    /// <inheritdoc/>
+    public void SetMachinePosition(Point6D position)
+    {
+        MachinePosition = position;
+    }
+
+    /// <inheritdoc/>
+    public void SetMaxTravel(Point6D travel)
+    {
+        _maxTravel = travel;
+    }
+
+    /// <inheritdoc/>
+    public void SetActiveCoordinateSystem(CoordinateSystem system)
+    {
+        ActiveCoordinateSystem = system;
+    }
+
+    /// <inheritdoc/>
+    public void SetSpindleState(SpindleState state)
+    {
+        SpindleState = state;
+    }
+
+    /// <inheritdoc/>
+    public void SetCoolantState(CoolantState state)
+    {
+        CoolantState = state;
     }
 
     public void SetG92Offset(Point6D offset)

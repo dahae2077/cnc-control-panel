@@ -63,6 +63,11 @@ public static class ServiceCollectionExtensions
         // Machine
         services.AddSingleton<IMachineState, MachineState>();
         services.AddSingleton<IMachine, MachineStateView>();
+
+        // Keeps the machine model current from the controller's reports. Resolving it starts the
+        // mirror; whoever needs it (the viewer, for the travel limits) triggers that.
+        services.AddSingleton<IMachineModelUpdater, MachineModelUpdater>();
+
         services.AddTransient<INGCExpressionEvaluator>(provider =>
             new NGCExpr(provider.GetRequiredService<IMachine>()));
 
