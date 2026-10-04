@@ -864,3 +864,24 @@ pwsh tools/run-app-with-simulator.ps1 -Stop   # 정리
 | 공구 번호 안내 | 안내 문구에 교체할 공구 번호는 넣지 않았다(프로그램 목록과 상태 표시로 알 수 있다) |
 | M6 이외 공구 흐름 | `M61`(현재 공구 설정)·ATC 등은 다루지 않는다. `GrblFirmwareInfo.ManualToolChange`도 아직 쓰지 않는다 |
 | `JobViewModel.State` 표시 | 공구 교체 대기 외의 상태(완료/오류)를 텍스트로 보여 주는 곳은 여전히 없다 |
+
+---
+
+## 18. 런타임 바인딩 오류 4건 — 뷰어 뷰 모드 버튼 (2026-10-04)
+
+E2E 실행 로그를 훑다가 **모든 세션에 같은 경고가 4건씩** 찍히는 것을 찾았다. 저장소의 기준은
+"바인딩 오류 0건"이고 `BindingWarningTests`도 그렇게 못박고 있는데, 그 테스트는 **정적인 렌더만**
+보고 있었다(데이터가 오기 전에는 바인딩이 평가되지 않는다).
+
+| 항목 | 내용 |
+|------|------|
+| 증상 | `av:Warning:Binding An error occurred binding {Property} to {Expression} …` 4건, 매 세션 |
+| 어디서 | 로그만으로는 알 수 없었다 — Avalonia 는 이 메시지를 **값 없이 템플릿으로** 남긴다. 그래서 `LogCapture` 가 소스(컨트롤 이름·DataContext 형식)를 함께 적게 고쳤고, 그제서야 `src=Button … dc=GCodeViewerViewModel` 이 보였다 |
+| 원인 | 뷰어 툴바의 `3D/XY/XZ/YZ` 버튼이 `CommandParameter="0"`…`"3"`(**문자열**)을 `SetViewModeCommand(int)` 에 넘겼다. 인자 형식이 맞지 않아 네 버튼 모두 런타임 오류를 내고 **눌러도 아무 일도 하지 않았다** |
+| 조치 | 뷰마다 전용 명령(`SetView3D/XY/XZ/YZ`)을 두고 파라미터 없이 부른다. 값을 가진 호출자(뷰 큐브 클릭)를 위해 `SetViewMode(int)` 는 남겼다 |
+| 고정한 테스트 | E2E `TheViewModeButtons_AskForTheirView`(실제 클릭으로 4개 뷰 전환), E2E `AFreshSession_LogsNoBindingErrors`, Integration `EveryMainTab_Renders_WithoutBindingWarnings_WhenTheControllerTalks`(컨트롤러가 말을 걸고 프로그램이 로드된 상태) |
+
+**교훈**: "바인딩 오류 0건" 테스트는 **데이터가 흐르는 상태**에서도 돌아야 한다. 정적 렌더만 보면
+값이 들어오는 순간에만 실패하는 바인딩(그리고 커맨드 파라미터 불일치)은 그대로 남는다.
+디버그 번들도 이제 실패한 바인딩의 컨트롤을 알려 준다.
+
