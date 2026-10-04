@@ -71,6 +71,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크�
 | 로그 | `LogCapture`가 Avalonia 경고↑ + 앱 진단(Trace) + 시뮬레이터 로그를 한곳에 모은다 |
 | **실패 시 디버그 번들** | 자동 생성: `failure.txt` + `log.txt` + `state.txt`(VM 스냅샷) + `screen.png`(실제 렌더). 위치 `%TEMP%\grblpilot-e2e\…` 또는 `GRBLPILOT_E2E_ARTIFACTS`, 경로가 테스트 출력에 찍힌다 |
 | 수동 디버깅 | `pwsh tools/run-app-with-simulator.ps1` (시뮬레이터+앱 동시 실행, 로그 파일, `-Stop`으로 정리) |
+| **화면 확인** | `pwsh tools/screenshot-app.ps1 -Crop x,y,w,h -Tag 이름` — 창을 앞으로 올려 **실제 화면 픽셀**을 찍는다(가려진 창의 `PrintWindow`는 stale 프레임을 준다). 나온 경로를 비전 모델로 확인한다 |
 
 ### 에이전트 작업 흐름
 
@@ -192,6 +193,9 @@ dotnet test GrblPilot.E2ETests
 
 # 수동 디버깅 — 시뮬레이터 + 앱을 함께 띄우고 로그를 남긴다 (-Stop으로 정리)
 pwsh tools/run-app-with-simulator.ps1
+
+# 화면 확인 — 앱 창을 앞으로 올려 실제 픽셀을 찍는다 (크롭해서 비전 모델로 읽는다)
+pwsh tools/screenshot-app.ps1 -Crop 0,150,1250,780 -Tag grbl-body
 
 # 구 메인 솔루션 빌드/실행 (레거시 v2)
 dotnet build ioSender/ioSender.slnx
