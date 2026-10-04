@@ -41,6 +41,7 @@ using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Job;
+using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.Job;
 
@@ -51,17 +52,26 @@ namespace GrblPilot.UI.Features.Job;
 public partial class JobViewModel : ObservableObject, IDisposable
 {
     private readonly IJobRunner _runner;
+    private readonly IUiDispatcher _dispatcher;
+    private readonly ILocalizationService? _localization;
     private readonly Stopwatch _elapsed = new();
     private bool _disposed;
 
-    public JobViewModel(IJobRunner runner)
+    public JobViewModel(IJobRunner runner, IUiDispatcher? dispatcher = null,
+                        ILocalizationService? localization = null)
     {
         _runner = runner;
+        _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
+        _localization = localization;
 
         // Subscribe to runner events
         _runner.StateChanged += OnRunnerStateChanged;
         _runner.LineCompleted += OnLineCompleted;
         _runner.FileChanged += OnRunnerFileChanged;
+
+        // Raised from the link watchdog's timer thread, so it has to be marshalled like any other
+        // off-thread report before it touches bound state.
+        _runner.ControllerSilence += OnControllerSilence;
     }
 
     // ── Job state ───────────────────────────────────────
@@ -76,6 +86,25 @@ public partial class JobViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsNotRunning))]
     [NotifyPropertyChangedFor(nameof(IsAwaitingToolChange))]
     private JobState _state = JobState.Idle;
+
+    /// <summary>
+    /// True while the controller has stopped answering during a run. Nothing on the UI thread ever
+    /// waits on the link, so this is what keeps "the machine went quiet" from looking like "the app
+    /// stopped responding".
+    /// </summary>
+    [ObservableProperty]
+    private bool _isControllerSilent;
+
+    /// <summary>Seconds since the controller last said anything (0 while it is answering).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ControllerSilenceText))]
+    private int _controllerSilentSeconds;
+
+    /// <summary>Localised "no response from controller (N s)" line, shown by the status bar.</summary>
+    public string ControllerSilenceText =>
+        string.Format(_localization?.GetString("Job_ControllerSilentFormat",
+            "No response from controller ({0}s)") ?? "No response from controller ({0}s)",
+            ControllerSilentSeconds);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Title))]
@@ -309,6 +338,17 @@ public partial class JobViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Title));
     }
 
+    /// <summary>
+    /// The link watchdog reports silence from its own timer thread, so the bound state is set
+    /// through the dispatcher. Zero means the controller answered again and the warning goes away.
+    /// </summary>
+    private void OnControllerSilence(object? sender, int seconds) =>
+        _dispatcher.Post(() =>
+        {
+            ControllerSilentSeconds = seconds;
+            IsControllerSilent = seconds > 0;
+        });
+
     // ── IDisposable ─────────────────────────────────────
 
     public void Dispose()
@@ -319,5 +359,6 @@ public partial class JobViewModel : ObservableObject, IDisposable
         _runner.StateChanged -= OnRunnerStateChanged;
         _runner.LineCompleted -= OnLineCompleted;
         _runner.FileChanged -= OnRunnerFileChanged;
+        _runner.ControllerSilence -= OnControllerSilence;
     }
 }

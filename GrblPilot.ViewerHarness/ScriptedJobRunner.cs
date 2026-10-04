@@ -39,6 +39,15 @@ public sealed class ScriptedJobRunner : IJobRunner
     /// <inheritdoc />
     public event EventHandler? FileChanged;
 
+    /// <inheritdoc />
+    public event EventHandler<int>? ControllerSilence;
+
+    /// <summary>
+    /// Make the scripted controller go quiet (0 clears it) so the harness can show what the app
+    /// does with a link that stops answering — the status bar warning comes from here.
+    /// </summary>
+    public void ReportSilence(int seconds) => ControllerSilence?.Invoke(this, seconds);
+
     /// <summary>Publish a program. Raises <see cref="FileChanged"/> so the viewer rebuilds.</summary>
     public void Publish(IReadOnlyList<string> lines)
     {

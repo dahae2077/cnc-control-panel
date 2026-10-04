@@ -29,6 +29,7 @@
     <x:String x:Key="Job_Stop">⏹ 정지</x:String>
     <x:String x:Key="Job_CycleStart">▶ 사이클 시작</x:String>
     <x:String x:Key="Job_ToolChangePrompt">⚠ 공구를 교체한 뒤 사이클 시작을 누르세요</x:String>
+    <x:String x:Key="Job_ControllerSilentFormat">컨트롤러 응답 없음 ({0}초)</x:String>
     <x:String x:Key="Grbl_HomeTip">$H — 원점 복귀</x:String>
     <x:String x:Key="Grbl_UnlockTip">$X — 알람 잠금 해제</x:String>
     <x:String x:Key="Grbl_Tab3DView">3D 뷰</x:String>

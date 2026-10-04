@@ -52,6 +52,8 @@
                     <Button Content="+100줄" Command="{Binding StepBurstCommand}"/>
                     <TextBlock Text="라인/초" VerticalAlignment="Center"/>
                     <NumericUpDown Value="{Binding LinesPerSecond}" Minimum="1" Maximum="5000" Increment="10" Width="140"/>
+                    <Button Content="링크 침묵" Command="{Binding ToggleLinkSilenceCommand}"
+                            ToolTip.Tip="컨트롤러가 응답을 끊은 상황을 흉내 낸다(상태 표시줄 경고 확인용)"/>
                 </StackPanel>
 
                 <!-- 뷰어 명령 -->

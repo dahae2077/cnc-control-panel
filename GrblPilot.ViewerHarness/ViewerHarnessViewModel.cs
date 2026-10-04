@@ -152,6 +152,20 @@ public sealed partial class ViewerHarnessViewModel : ObservableObject, IDisposab
         _runner.AwaitToolChange();
     }
 
+    private bool _linkSilent;
+
+    /// <summary>
+    /// Pretend the controller stopped answering (and answer again on the next press), so the
+    /// "no response from controller" line the status bar shows can be seen without unplugging
+    /// anything.
+    /// </summary>
+    [RelayCommand]
+    private void ToggleLinkSilence()
+    {
+        _linkSilent = !_linkSilent;
+        _runner.ReportSilence(_linkSilent ? 12 : 0);
+    }
+
     /// <summary>
     /// Called by the window once per painted frame. The count is sampled every second into
     /// <see cref="FramesPerSecond"/>: a number that drops to zero is a window that stopped

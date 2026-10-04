@@ -75,6 +75,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<GCodeStreamer>();
         services.AddSingleton<IJobRunner, JobRunner>();
 
+        // A controller that stops answering must end the run instead of hanging it: the watchdog is
+        // what notices the silence and what the UI shows the operator (see ILinkWatchdog).
+        services.AddSingleton<ILinkWatchdog, LinkWatchdog>();
+
         // Grbl
         services.AddSingleton<ICommunicationStream, NullCommunicationStream>();
 

@@ -4,6 +4,7 @@
  * v0.02 / 2025-09-30 / Io Engineering (Terje Io)
  */
 
+using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
 
 namespace GrblPilot.Core.Job;
@@ -18,6 +19,13 @@ public sealed class JobRunner : IJobRunner
     private readonly GCodeStreamer _streamer;
     private readonly List<string> _lines = new();
 
+    /// <summary>
+    /// Optional: a controller that stops answering (cable out, crash, reset) must not leave the run
+    /// waiting for ever, so the watchdog is what ends it — and what tells the UI how long the link
+    /// has been quiet.
+    /// </summary>
+    private readonly ILinkWatchdog? _watchdog;
+
     private int _currentLine;
     private CancellationTokenSource? _runCts;
     private Task? _runTask;
@@ -28,11 +36,21 @@ public sealed class JobRunner : IJobRunner
     /// </summary>
     private JobState? _abortState;
 
-    public JobRunner(IGrblProtocol grbl, GCodeStreamer streamer)
+    public JobRunner(IGrblProtocol grbl, GCodeStreamer streamer, ILinkWatchdog? watchdog = null)
     {
         _grbl = grbl;
         _streamer = streamer;
+        _watchdog = watchdog;
+
+        if (_watchdog is not null)
+        {
+            _watchdog.SilenceChanged += OnSilenceChanged;
+            _watchdog.LinkLost += OnLinkLost;
+        }
     }
+
+    /// <inheritdoc />
+    public event EventHandler<int>? ControllerSilence;
 
     /// <inheritdoc />
     public JobState State { get; private set; } = JobState.Idle;
@@ -294,5 +312,24 @@ public sealed class JobRunner : IJobRunner
 
         State = newState;
         StateChanged?.Invoke(this, newState);
+
+        // Silence only means something while the sender is waiting on a program. A held controller
+        // keeps reporting status, so a feed hold never shows up here as a lost link.
+        if (IsActive(newState))
+            _watchdog?.Start();
+        else
+            _watchdog?.Stop();
     }
+
+    private static bool IsActive(JobState state) =>
+        state is JobState.Running or JobState.Paused or JobState.AwaitingToolChange;
+
+    /// <summary>
+    /// The link has been quiet long enough to give up: end the run instead of waiting for ever.
+    /// Nothing is sent to the controller — a link that is not talking is not taking commands
+    /// either, and a soft reset here would only lose the operator's position.
+    /// </summary>
+    private void OnLinkLost(object? sender, EventArgs e) => Abort(JobState.Error);
+
+    private void OnSilenceChanged(object? sender, int seconds) => ControllerSilence?.Invoke(this, seconds);
 }

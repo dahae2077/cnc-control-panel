@@ -76,4 +76,11 @@ public interface IJobRunner
     /// so every path that loads a file (menu, toolbar, drag-and-drop) stays in sync.
     /// </summary>
     event EventHandler? FileChanged;
+
+    /// <summary>
+    /// Raised while the controller has gone quiet during a run — with the seconds since its last
+    /// word — and once with 0 when it answers again. A slow or dead link has to be visible to the
+    /// operator instead of looking like an app that stopped responding.
+    /// </summary>
+    event EventHandler<int>? ControllerSilence;
 }

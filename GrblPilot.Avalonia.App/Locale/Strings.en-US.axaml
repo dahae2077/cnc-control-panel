@@ -29,6 +29,7 @@
     <x:String x:Key="Job_Stop">⏹ Stop</x:String>
     <x:String x:Key="Job_CycleStart">▶ Cycle Start</x:String>
     <x:String x:Key="Job_ToolChangePrompt">⚠ Change the tool, then press Cycle Start</x:String>
+    <x:String x:Key="Job_ControllerSilentFormat">No response from controller ({0}s)</x:String>
     <x:String x:Key="Grbl_HomeTip">$H — Home the machine</x:String>
     <x:String x:Key="Grbl_UnlockTip">$X — Clear the alarm lock</x:String>
     <x:String x:Key="Grbl_Tab3DView">3D View</x:String>

@@ -20,9 +20,16 @@
             <TextBlock Text="{Binding Status.GrblState}"
                        Foreground="#DDDDDD" MinWidth="64" FontSize="14"/>
         </StackPanel>
-        <TextBlock Grid.Column="1" Text="{Binding Status.Message}"
-                   TextTrimming="CharacterEllipsis" Margin="8,0"
-                   Foreground="#888" FontSize="14"/>
+        <Grid Grid.Column="1" ColumnDefinitions="*,Auto" Margin="8,0">
+            <TextBlock Grid.Column="0" Text="{Binding Status.Message}"
+                       TextTrimming="CharacterEllipsis" Margin="0,0,10,0"
+                       Foreground="#888" FontSize="14"/>
+            <!-- The controller stopped answering. A slow or dead link has to be visibly ours, not
+                 something the operator reads as an app that has stopped responding. -->
+            <TextBlock Grid.Column="1" Text="{Binding Job.ControllerSilenceText}"
+                       Foreground="#E0A030" FontWeight="Bold" FontSize="14"
+                       IsVisible="{Binding Job.IsControllerSilent}"/>
+        </Grid>
         <Separator Grid.Column="2" Margin="4,0"/>
         <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="4,0">
             <TextBlock Text="{DynamicResource Common_ElapsedTime}" FontWeight="Bold"
