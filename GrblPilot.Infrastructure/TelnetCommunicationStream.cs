@@ -175,9 +175,17 @@ public class TelnetCommunicationStream : ICommunicationStream
             catch { break; }
             if (bytesRead == 0) break;
 
+            // Take the complete lines out under the lock, then raise them outside of it: every
+            // subscriber (protocol parsing, the status views, the job's acknowledgements) runs on
+            // this thread, and one of them must not be able to hold the stream's lock or, worse,
+            // end the loop. When the loop ends the app goes deaf - no status reports and no
+            // acknowledgements - which looks exactly like a frozen window.
+            List<string> lines = [];
+
             lock (_input)
             {
                 _input.Append(Encoding.ASCII.GetString(_buffer, 0, bytesRead));
+
                 int pos;
                 while ((pos = FindNewline(_input)) >= 0)
                 {
@@ -185,13 +193,34 @@ public class TelnetCommunicationStream : ICommunicationStream
                     if (line.EndsWith('\r')) line = line[..^1];
                     _input.Remove(0, pos + 1);
                     if (line.Length > 0)
-                    {
-                        _state = line == "ok" ? CommandState.ACK
-                            : line.StartsWith("error") ? CommandState.NAK : CommandState.DataReceived;
-                        DataReceived?.Invoke(this, line);
-                    }
+                        lines.Add(line);
                 }
             }
+
+            foreach (string line in lines)
+            {
+                _state = line == "ok" ? CommandState.ACK
+                    : line.StartsWith("error") ? CommandState.NAK : CommandState.DataReceived;
+
+                RaiseDataReceived(line);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Hand one line to the subscribers, keeping the link alive if one of them throws.
+    /// </summary>
+    private void RaiseDataReceived(string line)
+    {
+        try
+        {
+            DataReceived?.Invoke(this, line);
+        }
+        catch (Exception ex)
+        {
+            // Reported through LastError instead of thrown: dropping the connection because a
+            // display update failed would hide the failure and stop the machine's feedback.
+            LastError = $"A subscriber failed on \"{line}\": {ex.Message}";
         }
     }
 }
