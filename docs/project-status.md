@@ -496,20 +496,35 @@ E2E 로그를 훑다가 **매 세션 4건씩 찍히던 바인딩 오류**를 찾
 
 ---
 
+### 3.9 링크가 끊기거나 늦을 때 UI 가 멈추지 않게 한다 (2026-10-05)
+
+사용자 요구: "시뮬레이터 결함이든, 실물 컨트롤러의 예상치 못한 오작동으로 통신이 끊기거나
+지연되더라도 **UI 는 멈추지 않아야** 해."
+
+| 항목 | 내용 |
+|------|------|
+| 계기(무조작 90초 관찰) | 5만 줄 프로그램을 실행한 채 아무것도 누르지 않고 관찰: **앱은 스스로 리셋하지 않는다**(리셋 0건·문자 명령 0건). 대신 **약 20초 멈췄다가 스스로 재개**했다. 앞서 로그에 남은 리셋(85·123·235번째 줄)은 전부 **버튼 조작**이었다 |
+| 멈춤의 주체 | 시뮬레이터가 한 줄을 받고 **24초 뒤에 `ok`** 를 보냈다. 그런데 이는 시뮬레이터 결함이 아니다 — `ok` 는 Grbl 의미대로 **플래너 수락 시점**에 나가고, 버퍼(`PlanBufferSize=15`)가 가득 차면 빈 블록을 기다린다. 프로브의 400줄마다 있는 `X 99.75 → 0`(99.75 mm) 이동은 F400 에서 99.75÷400×60000 = **14,962 ms** — 실제 이동 시간이다 |
+| 오진의 원인 | 로그가 `ok (delay: 84ms)` 만 적어 "통신이 느리다"로 읽혔다 → **버퍼 대기 시간을 따로 기록**하도록 고쳤다(`move: 84ms, waited: 24100ms for a free planner block`) |
+| 찾은 요구 위반 | `GCodeStreamer.SendAndAwaitAckAsync` 의 `keepWaitingWhenLate` 가 Paused/AwaitingToolChange 에서 true 라 **ack 타임아웃이 영원히 발동하지 않는다.** 잡은 무한 대기(스레드 유휴·CPU 0)하는데 UI 에는 아무 표시가 없어 "죽은 앱"으로 보였고, 멈춘 화면을 보고 정지/되감기를 누르면 `SoftResetAsync`(0x18) 로 잡이 파괴됐다 |
+| 수정 | `ILinkWatchdog`/`LinkWatchdog` — 상태보고·응답이 한 마디라도 오면 살아 있음. **10초 침묵이면 표시, 60초면 `LinkLost`** → `JobRunner` 가 `Abort(JobState.Error)`(리셋은 보내지 않는다: 끊긴 링크는 명령도 못 받는다). 활성 상태(Running/Paused/AwaitingToolChange)에서만 감시하므로 **홀드가 오탐되지 않는다**(홀드 중에도 상태보고는 계속 온다) |
+| UI | `JobViewModel.IsControllerSilent`/`ControllerSilentText` — 감시 이벤트는 **타이머 스레드**에서 오므로 UI 스레드로 마샬링. 상태 표시줄에 `컨트롤러 응답 없음 (N초)` 주황 강조(ko/en 리소스, 컴파일 바인딩) |
+| 고정한 테스트 | Core 6(`LinkWatchdogTests` 4 + `DeadLinkEndsTheRunTests` 2) · UI 3(`JobControllerSilenceTests`) · **E2E 1**(`LinkLossE2ETests`): 실제 소켓을 끊고 ① 10초 뒤 경고 ② **상태 표시줄에 실제로 그려짐**(바인딩된 `TextBlock.IsVisible`) ③ UI 가 계속 응답하고(모든 대기가 디스패처를 펌프) 정지가 정의된 상태로 끝난다 |
+| 진단 도구 | `TcpGrblServer.DropConnections()` + `SimulatorFixture.DropConnection()`(실기 단절 재현), 시뮬레이터 로그의 **문자 명령(`!`/`~`) 기록**과 **플래너 버퍼 대기 시간 분리**, 뷰어 하네스의 **`링크 침묵`·`긴 이동 15초`** 버튼 |
+
+---
+
 ## 4. Git 상태
 
-- 최신 커밋 (뷰어 잔여 항목 조치 + 결함 탐색·수정, 2026-10-04):
+- 최신 커밋 (링크 감시 + 뷰어 하네스 + 시뮬레이터 계측, 2026-10-05):
 
 ```
-eb7bcb0 fix(core): 답을 못 받은 명령이 다음 응답을 삼키지 않게 한다
-5cfc0ed test: 바인딩 오류와 죽은 뷰 모드 버튼을 고정한다
-86cfdad fix(ui): 뷰어의 뷰 모드 버튼이 죽어 있던 문제
-2c47d6b fix(core): 컨트롤러가 스스로 멈추면(홀드·도어) 잡도 멈춘 것으로 본다
-0b302c5 fix(core): 컨트롤러가 프로그램을 끝내면(알람·리셋) 잡을 멈춘다
-af17b66 fix(sim): 파킹된 M6 을 리셋/정지가 풀어 준다
-66dbc0f fix(sim): M6 파킹 중 상태를 이동 종료가 덮지 않게 한다
-e5ebfa1 fix(avalonia): 뷰 큐브 면의 꼭짓점과 라벨을 바로잡는다
-9d84ae4 fix(core): G68 회전이 G17/G18/G19 가 고른 평면에서 돈다
+488823f test(e2e): 링크가 끊겨도 UI가 살아 있음을 실기 경로로 고정한다
+7ec18ac feat(core): 컨트롤러가 응답을 끊어도 UI가 멈추지 않게 링크 감시기를 둔다
+123be51 test(sim): ok 응답 로그에 플래너 버퍼 대기 시간을 분리해 남긴다
+4e6bbc5 test(sim): 문자 명령(!,~) 수신 경로를 시뮬레이터 로그에 기록한다
+85f0e12 feat(viewer): G코드 주입·실행 라인 통지로 뷰어를 단독 검증하는 하네스 앱을 추가한다
+3339e96 fix(ui): 일시정지 상태에서 사이클 시작 버튼이 죽어 재개할 수 없던 문제
 ```
 
 - **워킹트리**: 위 커밋 반영 후 변경 0건(본 문서 커밋 포함). 미추적 잔여는 벤더 로컬 클론
@@ -524,6 +539,7 @@ e5ebfa1 fix(avalonia): 뷰 큐브 면의 꼭짓점과 라벨을 바로잡는다
 | 경로 | 설명 |
 |------|------|
 | `GrblSimulator/` | TCP 기반 Grbl/GrblHAL 시뮬레이터 (자체 테스트 + 프로토콜 문서) |
+| `GrblPilot.ViewerHarness/` | **뷰어 단독 검증 앱** — G코드 주입(1천/1만/5만줄), 실행 라인 통지, FPS 계기판, 뷰어 명령, `링크 침묵`·`긴 이동 15초` 재현 |
 | `Locale/ko-KR/` | 한국어 번역 CSV 8종 |
 | `build_iosender.bat` | 구 `ioSender.sln` MSBuild 배치 |
 | `test_gcode.nc` | Avalonia 앱 DEBUG 자동 로드용 픽스처 |
