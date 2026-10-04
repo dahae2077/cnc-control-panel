@@ -85,6 +85,60 @@ public class GrblResponseParsingTests : IDisposable
     }
 
     [Fact]
+    public void ParseRunningStatus_RaisesPropertyChanged_ForEveryValueTheStatusPanelBinds()
+    {
+        var changed = new List<string?>();
+        _statusVm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        _statusVm.OnStatusReportReceived(new GrblStateReport
+        {
+            State = GrblStates.Run,
+            MachinePosition = new Point6D { X = 1.0, Y = 2.0, Z = -3.5, A = 4.0 },
+            WorkPosition = new Point6D { X = 5.0, Y = 6.0, Z = 7.0 },
+            FeedRate = 500,
+            SpindleRPM = 12000,
+            FeedOverride = 80,
+            SpindleOverride = 110,
+            RapidOverride = 50,
+        });
+
+        // Every value the DRO and the status bar bind must be announced. A silent field assignment
+        // leaves the panel showing the last value it was told about: the machine runs and the
+        // display never moves, which reads as a hung application.
+        changed
+            .Should().Contain(nameof(StatusViewModel.GrblState))
+            .And.Contain(nameof(StatusViewModel.MposX))
+            .And.Contain(nameof(StatusViewModel.MposY))
+            .And.Contain(nameof(StatusViewModel.MposZ))
+            .And.Contain(nameof(StatusViewModel.MposA))
+            .And.Contain(nameof(StatusViewModel.PosX))
+            .And.Contain(nameof(StatusViewModel.PosZ))
+            .And.Contain(nameof(StatusViewModel.FeedRate))
+            .And.Contain(nameof(StatusViewModel.SpindleRPM))
+            .And.Contain(nameof(StatusViewModel.FeedOverride))
+            .And.Contain(nameof(StatusViewModel.SpindleOverride))
+            .And.Contain(nameof(StatusViewModel.RapidOverride));
+    }
+
+    [Fact]
+    public void ParseRunningStatus_RaisesPropertyChanged_ForEveryAxisLimitFlag()
+    {
+        var changed = new List<string?>();
+        _statusVm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        _statusVm.OnStatusReportReceived(new GrblStateReport
+        {
+            State = GrblStates.Run,
+            InputSignals = Signals.LimitX | Signals.LimitY | Signals.LimitZ,
+        });
+
+        changed
+            .Should().Contain(nameof(StatusViewModel.IsLimitX))
+            .And.Contain(nameof(StatusViewModel.IsLimitY))
+            .And.Contain(nameof(StatusViewModel.IsLimitZ));
+    }
+
+    [Fact]
     public void ParseAlarmWithEStop_SetsAlarmAndEStop()
     {
         var report = new GrblStateReport
