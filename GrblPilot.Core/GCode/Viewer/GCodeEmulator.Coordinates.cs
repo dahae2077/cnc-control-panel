@@ -48,17 +48,18 @@ namespace GrblPilot.Core.GCode.Viewer;
 /// A program position lives in the active work coordinate system: it is what the GCode blocks
 /// name, what arcs and splines are described in, and what the operator sees on the DRO. A
 /// machine position is where the tool actually is after the work offset, G92 and tool length
-/// are applied, and after the program frame is scaled (G51) and rotated (G68) about the
-/// program origin.
+/// are applied, and after the program frame is scaled (G51) and rotated (G68) about the centre
+/// the G68 block named.
 /// </para>
 /// <para>
-/// <c>machine = R(rotation) · S(scale) · program + workOffset + g92 + toolOffset</c>
+/// <c>machine = R(rotation, centre) · S(scale) · program + workOffset + g92 + toolOffset</c>
 /// </para>
 /// <para>
-/// The rotation is about the program origin, which is the reference point this emulator has:
-/// G68's centre (X/Y words) is not modelled. Keeping the two frames apart is what makes
-/// unspecified axes stay put, makes a work offset a translation of the part instead of a step
-/// in the path, and lets the renderer hang a curve off the straight moves around it.
+/// The rotation is about the point G68 names in its X/Y words; a block that names neither turns
+/// about the tool's current position, which is what machine controls do. Keeping the two frames
+/// apart is what makes unspecified axes stay put, makes a work offset a translation of the part
+/// instead of a step in the path, and lets the renderer hang a curve off the straight moves
+/// around it.
 /// </para>
 /// </remarks>
 public partial class GCodeEmulator
@@ -101,7 +102,52 @@ public partial class GCodeEmulator
         }
     }
 
-    /// <summary>Rotate the XY plane of a position about the program origin, in place.</summary>
+    /// <summary>
+    /// Centre a G68 rotation turns about, in program coordinates: X and Y. Zero until a G68
+    /// names one.
+    /// </summary>
+    private readonly double[] _rotationCentre = new double[2];
+
+    /// <summary>Cancel any active rotation and its centre (G69, G50, a fresh run).</summary>
+    private void ClearRotation()
+    {
+        _rotation = 0d;
+        _rotationCentre[0] = 0d;
+        _rotationCentre[1] = 0d;
+    }
+
+    /// <summary>
+    /// G68: turn the program frame about a point. The block names the centre in its X/Y words;
+    /// an axis it does not name keeps the tool's current program value, so with no words at all
+    /// the frame turns about where the tool is (Haas and FANUC both define it that way).
+    /// </summary>
+    /// <remarks>
+    /// Only the XY rotation is modelled: the plane G17/G18/G19 selects does not move the axis the
+    /// rotation turns about, so a program that rotates in the XZ or YZ plane is drawn as if it
+    /// had asked for the XY one.
+    /// </remarks>
+    private void ApplyRotation(GCRotate cmd)
+    {
+        _rotation = cmd.R;
+
+        double[] current = ProgramPosition();
+
+        for (int axis = 0; axis < _rotationCentre.Length; axis++)
+        {
+            _rotationCentre[axis] = cmd.AxisFlags.HasFlag(GCodeTokenHelper.AxisFlag[axis])
+                ? cmd.Values[axis]
+                : current[axis];
+        }
+    }
+
+    /// <summary>
+    /// Rotate the XY plane of a position about G68's centre, in place.
+    /// </summary>
+    /// <remarks>
+    /// The centre is named in program coordinates, so it is scaled with the frame the rotation is
+    /// applied to - the rotation acts on the scaled position, and a centre left unscaled would
+    /// drift as soon as G51 changed the scale.
+    /// </remarks>
     private void RotateProgramFrame(double[] position, bool inverse)
     {
         double radians = _rotation * Math.PI / 180d;
@@ -111,11 +157,14 @@ public partial class GCodeEmulator
         if (inverse)
             sin = -sin;
 
-        double x = position[0];
-        double y = position[1];
+        double centreX = _rotationCentre[0] * _scaleFactors[0];
+        double centreY = _rotationCentre[1] * _scaleFactors[1];
 
-        position[0] = x * cos - y * sin;
-        position[1] = x * sin + y * cos;
+        double x = position[0] - centreX;
+        double y = position[1] - centreY;
+
+        position[0] = x * cos - y * sin + centreX;
+        position[1] = x * sin + y * cos + centreY;
     }
 
     /// <summary>

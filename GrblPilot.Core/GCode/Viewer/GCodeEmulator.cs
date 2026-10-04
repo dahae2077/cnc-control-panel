@@ -180,7 +180,7 @@ public partial class GCodeEmulator : IGCodeEmulator
         _spindleRpm = 0;
         _spindleState = SpindleState.Off;
         _coolantState = CoolantState.Off;
-        _rotation = 0;
+        ClearRotation();
         _retractOldZ = true;
         _flowStack.Clear();
         _subroutines.Clear();
@@ -332,16 +332,16 @@ public partial class GCodeEmulator : IGCodeEmulator
                     break;
                 case Commands.G50:
                     for (int a = 0; a < 9; a++) _scaleFactors[a] = 1;
-                    _rotation = 0;
+                    ClearRotation();
                     break;
 
                 // ── rotation ──
                 case Commands.G68:
                     if (token is GCRotate rot)
-                        _rotation = rot.R;
+                        ApplyRotation(rot);
                     break;
                 case Commands.G69:
-                    _rotation = 0;
+                    ClearRotation();
                     break;
 
                 // ── flow control (simplified — skip) ──

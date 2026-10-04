@@ -110,6 +110,56 @@ public class GCodeEmulatorCoordinatesTests
     }
 
     [Fact]
+    public void Rotation_IsAboutTheCentreG68Names()
+    {
+        // G68 X.. Y.. R.. turns the frame about the point the block names, not about the
+        // program origin: (20, 0) turned 90 degrees about (10, 0) is (10, 10).
+        var emulator = Emulator();
+
+        List<RunAction> moves = Run(emulator, "G68 X10 Y0 R90", "G0 X20 Y0");
+
+        moves.Single().End.X.Should().BeApproximately(10d, 1e-9);
+        moves.Single().End.Y.Should().BeApproximately(10d, 1e-9);
+    }
+
+    [Fact]
+    public void Rotation_WithoutACentre_IsAboutTheCurrentPosition()
+    {
+        // Haas/FANUC: with no X/Y words the control turns about where the tool is.
+        var emulator = Emulator();
+
+        List<RunAction> moves = Run(emulator, "G0 X10 Y0", "G68 R90", "G0 X20 Y0");
+
+        moves[^1].End.X.Should().BeApproximately(10d, 1e-9);
+        moves[^1].End.Y.Should().BeApproximately(10d, 1e-9);
+    }
+
+    [Fact]
+    public void RotationCentre_IsDroppedByG69()
+    {
+        var emulator = Emulator();
+
+        List<RunAction> moves = Run(emulator, "G68 X10 Y0 R90", "G69", "G0 X20 Y0");
+
+        moves.Single().End.X.Should().BeApproximately(20d, 1e-9);
+        moves.Single().End.Y.Should().BeApproximately(0d, 1e-9);
+    }
+
+    [Fact]
+    public void RotationCentre_IsInProgramCoordinates()
+    {
+        // The centre is named in the active work coordinate system, so a G54 offset moves both
+        // the centre and the point being turned with it.
+        var emulator = Emulator();
+        emulator.SetWorkOffset(1, new Point3D(100d, 0d, 0d));
+
+        List<RunAction> moves = Run(emulator, "G68 X10 Y0 R90", "G0 X20 Y0");
+
+        moves.Single().End.X.Should().BeApproximately(110d, 1e-9);
+        moves.Single().End.Y.Should().BeApproximately(10d, 1e-9);
+    }
+
+    [Fact]
     public void Scaling_ScalesTheProgramFrameAboutItsOrigin()
     {
         var emulator = Emulator();
