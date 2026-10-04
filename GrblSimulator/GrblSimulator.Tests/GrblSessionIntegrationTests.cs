@@ -358,6 +358,30 @@ public class GrblSessionIntegrationTests : IAsyncLifetime
         conn.Stream.WriteByte(0x80);
         Assert.Contains("Idle", await ReadLineAsync(conn.Reader));
     }
+
+    /// <summary>
+    /// The `ok` for a move goes out when the planner takes it, not when it finishes (§6.2), so the
+    /// next line — here the `M6` — is interpreted while that move is still running. When the move
+    /// ended, the planner used to put the machine back in Idle and wipe the Tool state the change
+    /// had just set: the sender never saw the change and its job sat at the M6 until it timed out.
+    /// </summary>
+    [Fact]
+    public async Task ManualToolChange_WhileThePreviousMoveIsStillRunning_KeepsTheToolState()
+    {
+        using var conn = await ConnectAsync();
+        await ReadLineAsync(conn.Reader); // welcome
+
+        await conn.Writer.WriteLineAsync("G0 Z10");   // 120 ms at the configured rapid rate
+        Assert.Equal("ok", await ReadLineAsync(conn.Reader));
+
+        await conn.Writer.WriteLineAsync("T1 M6");    // interpreted while that move is running
+
+        // Wait past the end of the move before asking: that is when the state used to be wiped.
+        await Task.Delay(600);
+
+        conn.Stream.WriteByte(0x80); // CMD_STATUS_REPORT
+        Assert.Contains("Tool", await ReadLineAsync(conn.Reader));
+    }
 }
 
 /// <summary>Test logger that discards output.</summary>

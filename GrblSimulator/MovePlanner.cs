@@ -234,15 +234,20 @@ public sealed class MovePlanner : IDisposable
 
             _free.Release();
 
-            if (!IsBusy)
+            // The pump parks the machine only when it was the movement that took it out of Idle: a
+            // pending manual tool change holds the Tool state until the operator confirms it (§8),
+            // and the previous move ending must not wipe that. The `ok` for a move goes out when
+            // the planner accepts it, so the M6 that parked the machine was usually interpreted
+            // while that move was still running — every sender then saw Idle instead of Tool.
+            if (!IsBusy && !_machine.ToolChangePending)
                 _machine.SetState(GrblState.Idle);
         }
     }
 
     private async Task RunAsync(Move move)
     {
-        // 조그는 자기 상태(Jog)를 유지한다.
-        if (_machine.State != GrblState.Jog)
+        // 조그는 자기 상태(Jog)를 유지한다. 공구 교체 대기 중이면 그 상태가 우선이다.
+        if (_machine.State != GrblState.Jog && !_machine.ToolChangePending)
             _machine.SetState(GrblState.Run);
 
         while (!_cts.IsCancellationRequested)
