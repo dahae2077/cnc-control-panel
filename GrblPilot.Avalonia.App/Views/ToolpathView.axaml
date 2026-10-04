@@ -23,16 +23,16 @@
                 <Separator Width="8" Background="Transparent"/>
 
                 <Button Content="3D" Height="28" Width="38"
-                        Command="{Binding SetViewModeCommand}" CommandParameter="0"
+                        Command="{Binding SetView3DCommand}"
                         ToolTip.Tip="{DynamicResource Viewer_View3DTip}"/>
                 <Button Content="XY" Height="28" Width="38"
-                        Command="{Binding SetViewModeCommand}" CommandParameter="1"
+                        Command="{Binding SetViewXYCommand}"
                         ToolTip.Tip="{DynamicResource Viewer_ViewXYTip}"/>
                 <Button Content="XZ" Height="28" Width="38"
-                        Command="{Binding SetViewModeCommand}" CommandParameter="2"
+                        Command="{Binding SetViewXZCommand}"
                         ToolTip.Tip="{DynamicResource Viewer_ViewXZTip}"/>
                 <Button Content="YZ" Height="28" Width="38"
-                        Command="{Binding SetViewModeCommand}" CommandParameter="3"
+                        Command="{Binding SetViewYZCommand}"
                         ToolTip.Tip="{DynamicResource Viewer_ViewYZTip}"/>
 
                 <Separator Width="8" Background="Transparent"/>

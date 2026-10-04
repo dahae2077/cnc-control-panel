@@ -259,12 +259,34 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Snap the camera to one of the plane views (see <see cref="ViewerCamera.Mode3D"/>).</summary>
+    /// <remarks>
+    /// Kept for callers that have the mode as a value (the view cube works out which side was
+    /// clicked). The toolbar has one button per view instead: XAML hands a command parameter over as
+    /// a <em>string</em>, and passing that to a command that takes an int left all four buttons
+    /// failing to bind — and therefore dead.
+    /// </remarks>
     [RelayCommand]
     private void SetViewMode(int viewMode)
     {
         Camera.SetViewMode(viewMode);
         _config.ViewMode = Camera.ViewMode;
     }
+
+    /// <summary>The free view ("3D").</summary>
+    [RelayCommand]
+    private void SetView3D() => SetViewMode(ViewerCamera.Mode3D);
+
+    /// <summary>The top view (XY plane).</summary>
+    [RelayCommand]
+    private void SetViewXY() => SetViewMode(ViewerCamera.ModeXY);
+
+    /// <summary>The front view (XZ plane).</summary>
+    [RelayCommand]
+    private void SetViewXZ() => SetViewMode(ViewerCamera.ModeXZ);
+
+    /// <summary>The right view (YZ plane).</summary>
+    [RelayCommand]
+    private void SetViewYZ() => SetViewMode(ViewerCamera.ModeYZ);
 
     /// <summary>Store the current camera in the viewer settings.</summary>
     [RelayCommand]
