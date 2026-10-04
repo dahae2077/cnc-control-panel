@@ -320,12 +320,15 @@ public class GrblSession : IDisposable
         switch (c)
         {
             case '?':
+                // 4Hz로 오므로 로그를 남기지 않는다(로그가 넘친다).
                 SendStatusReport();
                 break;
             case '~':
+                _logger.Log("  ← CHAR: CYCLE_START '~' (0x7E)");
                 HandleCycleStart();
                 break;
             case '!':
+                _logger.Log("  ← CHAR: FEED_HOLD '!' (0x21)");
                 HandleFeedHold();
                 break;
         }
