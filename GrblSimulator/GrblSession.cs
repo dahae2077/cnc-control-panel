@@ -419,6 +419,7 @@ public class GrblSession : IDisposable
         // GCode line
         try
         {
+            long requestedAt = Environment.TickCount64;
             var (response, delayMs) = await _interpreter.ExecuteLineAsync(line, ct);
 
             // A manual tool change withholds the acknowledgement: the operator acknowledges with
@@ -450,7 +451,15 @@ public class GrblSession : IDisposable
             }
 
             SendLine(response);
-            _logger.Log($"  → {response} (delay: {delayMs:F0}ms)");
+
+            // `delayMs` 는 이 이동의 시간일 뿐이다. 플래너 버퍼가 가득 차 빈 블록을 기다린
+            // 시간을 따로 남긴다 — 이 값이 없으면 "delay: 84ms" 만 보고 통신이 느린 것처럼
+            // 오진한다(실제로는 컨트롤러가 앞선 이동을 실행하는 중이다).
+            long waited = Environment.TickCount64 - requestedAt - (long)delayMs;
+
+            _logger.Log(waited > 50
+                ? $"  → {response} (move: {delayMs:F0}ms, waited: {waited}ms for a free planner block)"
+                : $"  → {response} (delay: {delayMs:F0}ms)");
         }
         catch (OperationCanceledException)
         {
