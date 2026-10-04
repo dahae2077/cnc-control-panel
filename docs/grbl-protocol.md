@@ -225,6 +225,10 @@ while the machine is busy executing G-code".)
 - 피드 홀드는 **현재 위치에서** 멈춘다(이동 끝점으로 점프하지 않는다).
 - 재개하면 **남은 구간**을 이어서 마친다.
 - 소프트 리셋은 모션을 즉시 끊고 위치는 그대로 둔다(필요하면 `$X` 로 알람 해제).
+- 리셋과 알람은 **프로그램이 끝났다**는 뜻이다: 컨트롤러는 보낸 줄을 다시 ack 하지 않으므로
+  송신자는 잡을 멈춰야 한다(그냥 두면 ack 타임아웃만큼 "실행 중"으로 보인다). 리셋은 컨트롤러가
+  **배너를 다시 보내는 것**이 유일한 통지이고, 그 배너가 없더라도 리셋을 보낸 쪽은 알고 있다.
+  파킹된 `M6` 도 리셋·정지와 함께 버려진다(§8) — 안 그러면 대기 중인 줄이 영영 남는다.
 
 ### 7.4 조그
 
@@ -285,10 +289,13 @@ while the machine is busy executing G-code".)
 | 상태 보고 파싱 | `GrblStateParser` | `ResponseBuilder.BuildStatusReport` |
 | 흐름 제어·planner | `GCodeStreamer`(줄 단위 `ok` 대기) | `MovePlanner`(버퍼 깊이·라이브 위치·홀드/재개, §6·§7) |
 | 공구 교체 | `JobRunner.ResumeAsync` — `0xA3` 뒤 **사이클 시작**까지 전송 | `GrblSession` `0xA3` 보류 해제는 사이클 시작에서 |
+| 프로그램 중단 | `JobRunner` 가 `AlarmReceived`/`ResetReceived` 를 구독해 실행을 즉시 끝낸다(알람=Error, 리셋=Idle) | 리셋·정지가 파킹된 `M6` 도 함께 버린다 |
 | 명세 적합성 테스트 | `GrblPilot.Core.Tests` (`JobRunnerTests` 등) | `GrblSimulator.Tests/ProtocolConformanceTests.cs`(6건) |
 
 > 시뮬레이터는 이 명세에 맞춰 2026-10-04에 `MovePlanner` 구조로 개편되었고, 적합성 테스트 6건이
-> 그 동작을 고정한다(`docs/avalonia-app-review.md` 의 조치 내역 참고).
+> 그 동작을 고정한다(`docs/avalonia-app-review.md` 의 조치 내역 참고). 같은 날 실기 경로(E2E)에서
+> 드러난 두 결함 — 파킹 중 상태를 이동 종료가 덮던 문제, 리셋/정지가 파킹을 풀지 못하던 문제 —
+> 도 함께 고쳤다(`docs/gcode-viewer-design.md` §7.5, `GrblSimulator.Tests`).
 
 ---
 
