@@ -127,4 +127,56 @@ public class ToolpathProjectionTests
         projection.Cut[0].Should().BeInRange(0f, (float)Viewport.Width);
         projection.Cut[1].Should().BeInRange(0f, (float)Viewport.Height);
     }
+
+    [Fact]
+    public void Project_WithAStride_DrawsEveryNthSegment()
+    {
+        // A large program is drawn coarsely while the camera moves. Stride 2 of these four moves
+        // draws the first and the third, both rapids, so the coarse frame still shows the path.
+        ToolpathGeometry geometry = ViewerTestSupport.Build(
+            "G0 X10 Z5", "G1 X20 Z-2", "G0 X30 Z5", "G1 X40 Z-2");
+        var projection = new ToolpathProjection();
+
+        ToolpathProjector.Project(geometry, new ViewerCamera(), Viewport, 0, projection, stride: 2);
+
+        geometry.SegmentCount.Should().Be(4);
+        projection.RapidLength.Should().Be(8, "the 1st and 3rd segments are the two rapids");
+        projection.CutLength.Should().Be(0, "the 2nd and 4th segments are skipped");
+    }
+
+    [Fact]
+    public void Project_WithAStrideBelowOne_DrawsEverything()
+    {
+        ToolpathGeometry geometry = ViewerTestSupport.Build("G0 X10 Z5", "G1 X20 Z-2");
+        var projection = new ToolpathProjection();
+
+        ToolpathProjector.Project(geometry, new ViewerCamera(), Viewport, 0, projection, stride: 0);
+
+        projection.RapidLength.Should().Be(4);
+        projection.CutLength.Should().Be(4);
+    }
+
+    [Theory]
+    [InlineData(100, 8000, 1)]        // inside the budget: draw everything
+    [InlineData(8000, 8000, 1)]
+    [InlineData(16000, 8000, 2)]
+    [InlineData(50001, 8000, 7)]      // rounded up, so at most the budget is drawn
+    public void StrideFor_KeepsAMovingFrameWithinTheBudget(int segmentCount, int budget, int expected)
+    {
+        int stride = ToolpathProjector.StrideFor(segmentCount, budget);
+
+        stride.Should().Be(expected);
+
+        int drawn = (segmentCount + stride - 1) / stride;
+
+        drawn.Should().BeLessThanOrEqualTo(budget);
+    }
+
+    [Theory]
+    [InlineData(100, 0)]
+    [InlineData(100, -5)]
+    public void StrideFor_WithABudgetThatMakesNoSense_DrawsEverything(int segmentCount, int budget)
+    {
+        ToolpathProjector.StrideFor(segmentCount, budget).Should().Be(1);
+    }
 }

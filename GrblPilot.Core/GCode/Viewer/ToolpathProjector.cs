@@ -59,6 +59,22 @@ public static class ToolpathProjector
     private const float MinScreenLength = 0.01f;
 
     /// <summary>
+    /// How many segments to step over so that at most <paramref name="budget"/> of them are drawn.
+    /// </summary>
+    /// <remarks>
+    /// Used while the camera is moving: a full repaint of a large program cannot keep up with a
+    /// drag, so the moving frames draw a coarse copy and the frame the user settles on draws the
+    /// complete path.
+    /// </remarks>
+    public static int StrideFor(int segmentCount, int budget)
+    {
+        if (budget < 1 || segmentCount <= budget)
+            return 1;
+
+        return (segmentCount + budget - 1) / budget;
+    }
+
+    /// <summary>
     /// Fill <paramref name="projection"/> with the visible part of <paramref name="geometry"/>.
     /// </summary>
     /// <param name="geometry">Toolpath in machine coordinates.</param>
@@ -69,8 +85,13 @@ public static class ToolpathProjector
     /// the executed buffer so the view can overlay them in the highlight colour.
     /// </param>
     /// <param name="projection">Buffer to fill; its previous contents are discarded.</param>
+    /// <param name="stride">
+    /// Emit one segment every <paramref name="stride"/> segments. Large programs are drawn
+    /// coarsely while the camera moves, which keeps dragging responsive; 1 draws everything.
+    /// </param>
     public static void Project(ToolpathGeometry geometry, ViewerCamera camera,
-        ViewportSize viewport, int executedSegmentCount, ToolpathProjection projection)
+        ViewportSize viewport, int executedSegmentCount, ToolpathProjection projection,
+        int stride = 1)
     {
         ArgumentNullException.ThrowIfNull(geometry);
         ArgumentNullException.ThrowIfNull(camera);
@@ -84,7 +105,10 @@ public static class ToolpathProjector
         int executed = Math.Clamp(executedSegmentCount, 0, geometry.SegmentCount);
         float[] segments = geometry.Segments;
 
-        for (int index = 0; index < geometry.SegmentCount; index++)
+        if (stride < 1)
+            stride = 1;
+
+        for (int index = 0; index < geometry.SegmentCount; index += stride)
         {
             int offset = index * ToolpathGeometry.FloatsPerSegment;
 

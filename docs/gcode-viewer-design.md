@@ -331,6 +331,12 @@ for (int i = 0; i < geometry.SegmentCount; i++)
 
 추가 전략: ① 기하 생성은 **파일 로드 시 1회, 백그라운드 스레드** ② 화면 버퍼 재사용(프레임당 할당 0) ③ 드래그 중 30fps 스로틀·유휴 시 전체 품질 ④ `ArcResolution`/`MinDistance`로 LOD ⑤ 진행 하이라이트는 재생성이 아니라 **그릴 대상 구간만 분기**(실행 구간을 `HighlightColor`로 다시 그림).
 
+**구현 결과 (2026-10-04)**: 1번(위쪽 Skia 배치) 대신 2번 경로 + **이동 중 스트라이드**를 넣었다.
+실측(50,001 세그먼트, 1200×900, Debug)에서 전체 프레임 100.2 ms, 스트라이드 프레임 6.4 ms 였다.
+Skia 배치는 세그먼트당 비용을 더 줄이지만 `Avalonia.Skia` 참조와 두 번째 렌더 경로를 만든다 —
+지금 필요한 것은 "드래그가 끊기지 않는 것"이고 그 상한은 스트라이드로 이미 넘겼다. 프로그램이
+100만 세그먼트 규모로 커지면 그때 1번을 추가한다(둘은 서로 배타적이지 않다).
+
 ### 4.6 진행률 연동
 
 `JobViewModel.CurrentLine`(이미 존재) → VM → `LineNumbers[]` 이진 탐색 → `ExecutedSegmentCount`. `RenderExecuted`가 켜져 있으면 실행 구간을 `HighlightColor`(Crimson)로 덧그린다 — 레거시 동작과 동일. 갱신은 UI 스레드에서 필드 대입 + `InvalidateVisual()`만 하고 렌더 루프가 병합하도록 둔다(블로킹 금지 규칙 준수).
@@ -376,9 +382,9 @@ for (int i = 0; i < geometry.SegmentCount; i++)
 | 2 (Core 카메라·투영) | ✅ 완료 | `ViewerCamera`·`ViewportSize`·`ToolpathProjector` |
 | 3 (UI ViewModel) | ✅ 완료 | 불변 스냅샷 + 카메라 + 진행 하이라이트 + 카메라 save/restore |
 | 4 (뷰 + 렌더러) | ✅ 완료 | `ToolpathCanvas`(그리기·입력) + `ToolpathRenderer` + `ToolpathView` |
-| 5 (장식) | ⚠️ 부분 | 그리드·축·경계·공구·오버레이 완료. **작업 영역(envelope)** 은 기계 한계를 아는 곳이 없어 미구현(§7.2) |
+| 5 (장식) | ✅ 완료 | 그리드·축·경계·공구·오버레이 + **작업 영역(envelope)** — 기계 travel 을 `MachineModelUpdater` 가 읽어온다 |
 | 6 (DnD·뷰 모드·설정·영속화) | ✅ 완료 | 캔버스 드롭 → 작업 로더, 뷰 모드 4종, 설정 패널 + `IAppConfigService` 영속화 |
-| 7 (테스트·문서) | ✅ 완료 | 통합 테스트 287(+1 skip) · E2E 16(실픽셀 확인 포함) · 이 문서 |
+| 7 (테스트·문서) | ✅ 완료 | 통합 293(+1 skip) · E2E 19(실픽셀 확인 포함) · 이 문서 |
 | 발견 결함 조치 | ✅ 완료 | §7.0 — 15종 + 좌표계·오프셋 연결 |
 
 구현하며 설계와 달라진 점:
@@ -394,8 +400,10 @@ for (int i = 0; i < geometry.SegmentCount; i++)
 - **2D 평면 뷰에서도 기하는 3D로 유지**하고 카메라만 평면 방향으로 고정한다.
 - **카메라 표현**: 레거시처럼 벡터 3개를 *상태*로 두지 않고 `target/yaw/pitch/distance` 를 상태로
   두고 벡터를 파생시킨다(극점에서 퇴화하지 않는다). 복원은 `SetView(..., viewMode)` 로 역산한다.
-- **그리기 경로**: 지금은 이동 종류별 `StreamGeometry` 한 개씩 그린다(설계 §4.5의 폴백 경로).
-  아주 큰 프로그램에서는 Skia 배치 경로가 필요하다(미구현).
+- **그리기 경로**: 이동 종류별 `StreamGeometry` 한 개씩 그린다(설계 §4.5의 폴백 경로).
+  큰 프로그램은 카메라가 움직이는 동안 8,000 세그먼트 예산으로 스트라이드를 적용해 그리고,
+  멈추면 전체 경로를 다시 그린다(실측: 50k 세그먼트 100.2 ms → 6.4 ms). Skia 배치 경로는
+  넣지 않았다(§4.5, §7.2).
 
 ---
 
@@ -447,14 +455,18 @@ for (int i = 0; i < geometry.SegmentCount; i++)
   에뮬레이터에 넘긴다. `G55` 같은 좌표계 선택은 공구를 움직이지 않고 위치를 다시 표현한다.
 - ⚠️ **G68 회전 중심**: `G68 X.. Y.. R..` 의 중심을 모델링하지 않아 회전은 항상 프로그램 원점
   기준이다(원점이 중심인 경우가 대부분이지만, 중심을 주는 프로그램은 다르게 보인다).
-- ⚠️ **작업 영역(envelope) 표시**: 기계 travel(`MaxTravel`)을 아는 곳이 아직 없다.
-  `ShowWorkEnvelope` 옵션은 있으나 그리지 않는다 — 기계 한계를 받아오는 연결이 필요하다.
-- ⚠️ **G54~G59 이외 좌표계**: `IMachineState.ActiveCoordinateSystem` 외에는 어디에도 저장되지
-  않는다. `#` 파라미터로 다른 좌표계를 읽는 프로그램은 0으로 본다(`MachineStateView` 문서 참고).
-- ⚠️ **기계 위치**: `IMachineState` 에 위치가 없어 `IMachine` 뷰의 위치 계열 멤버는 0을 돌려준다.
-  공구 표시는 상태 보고의 `MachinePosition` 을 직접 쓴다.
-- ⚠️ **대용량 드로잉**: 이동 종류별 `StreamGeometry` 한 개로 그린다. 수십만 세그먼트에는
-  Skia 배치 경로(`ISkiaSharpApiLeaseFeature`)나 LOD가 필요하다(설계 §4.5).
+- ✅ **작업 영역(envelope) 표시**: `MachineModelUpdater` 가 `$130~$132` travel 을 한 번 읽어
+  `IMachineState.MaxTravel` 에 넣고, 뷰어가 Grbl 원점 규약(X/Y `[0,travel]`, Z `[-travel,0]`)의
+  상자로 만들어 점선으로 그린다(`ShowWorkEnvelope`).
+- ⚠️ **G54~G59 이외 좌표계**: G54~G59 는 컨트롤러가 보고한 오프셋에서 읽는다(✅). G28/G30/G92 는
+  아직 공개하지 않아 0으로 본다(`MachineStateView` 문서 참고).
+- ✅ **기계 위치**: `MachineModelUpdater` 가 상태 보고를 기계 모델로 옮기므로 `IMachine` 뷰의
+  `#5001` 계열이 실제 기계 위치를 돌려준다. 공구 표시도 같은 모델을 쓴다.
+- ✅ **대용량 드로잉**: 실측(50,001 세그먼트, 1200×900, Debug) 결과 전체 프레임 **100.2 ms**,
+  이동 중 프레임(스트라이드) **6.4 ms** 였다. 카메라가 움직이는 동안에는 8,000 세그먼트 예산으로
+  스트라이드를 적용하고(`ToolpathProjector.StrideFor`), 멈추면 캔버스가 전체 경로를 다시 그린다.
+  세그먼트당 그리는 비용 자체를 줄이는 Skia 배치(`ISkiaSharpApiLeaseFeature`)는 새 의존성과
+  두 개의 렌더 경로를 만든다 — 위 수치로는 필요하지 않아 넣지 않았다(§4.5).
 - ⚠️ G18/G19 평면 아크, G65 매크로, O-word 흐름 제어는 여전히 단순 처리다(§3.4). `M30 M9`처럼
   흐름 제어와 다른 M 워드가 겹치는 블록은 이제 정확히 판정한다(`ProgramEnd`).
 - ✅ 레거시 `RefreshView`의 `Mode2DYZ` 카메라 버그는 구현하지 않았다(올바른 YZ 뷰를 넣었다).
@@ -462,7 +474,7 @@ for (int i = 0; i < geometry.SegmentCount; i++)
 ### 7.3 열어 둘 질문
 
 1. **가공물 형상 시뮬레이션(재료 제거)** 이 요구사항인가? ④로는 불가하다. 필요하면 그때 ③(Windows 외 포함)이나 ①(Windows 한정)을 `IToolpathRenderer` 뒤에 추가한다 — 3D 셰이딩과 클리핑 평면 시뮬레이션이 필요한 순간이 그 전환점이다.
-2. **대상 프로그램 규모의 상한**은? 100만 세그먼트가 실사용이면 배치 경로(`ISkiaSharpApiLeaseFeature`)를 1차 구현에 포함하고, 10만 이하면 `StreamGeometry` 폴백으로 시작해도 된다.
+2. **대상 프로그램 규모의 상한**은? 100만 세그먼트가 실사용이면 배치 경로(`ISkiaSharpApiLeaseFeature`)를 1차 구현에 포함하고, 10만 이하면 `StreamGeometry` 폴백으로 시작해도 된다. **잠정 답**: 실측에서 5만 세그먼트가 전체 프레임 100.2 ms / 이동 중 6.4 ms 였으므로, 드래그 상한은 스트라이드로 이미 확보했다. 최종 상한이 확정되면 이 수치를 기준으로 배치 경로 도입 여부를 정한다(§4.5).
 3. **Windows 이외 플랫폼이 실제 배포 대상**인가? Windows 전용이 확정이라면 후보 ①의 매력이 크게 올라간다(단, headless E2E 검증 상실은 여전한 비용).
 
 ---

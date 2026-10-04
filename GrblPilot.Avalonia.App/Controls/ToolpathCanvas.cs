@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Threading;
 using GrblPilot.Avalonia.App.Rendering;
 using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
@@ -27,6 +28,9 @@ public sealed class ToolpathCanvas : Control
     private bool _isOrbiting;
     private bool _isPanning;
 
+    /// <summary>True while the camera is moving: a large program is then drawn coarsely.</summary>
+    private bool _moving;
+
     public ToolpathCanvas()
     {
         Focusable = true;
@@ -35,10 +39,17 @@ public sealed class ToolpathCanvas : Control
         // Drag and drop arrives as routed events, not as overridable methods.
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
+
+        // A moving camera draws a large program coarsely; this timer is what redraws the complete
+        // path once the camera has come to rest.
+        _settle.Interval = TimeSpan.FromMilliseconds(200);
+        _settle.Tick += OnSettleTick;
     }
 
     /// <summary>Raised when a file is dropped on the canvas, with its path.</summary>
     public event EventHandler<string>? FileDropped;
+
+    private readonly DispatcherTimer _settle = new();
 
     private GCodeViewerViewModel? ViewModel => DataContext as GCodeViewerViewModel;
 
@@ -104,7 +115,7 @@ public sealed class ToolpathCanvas : Control
         if (viewModel.HasToolpath)
         {
             _toolpath.Render(context, viewModel.Geometry, viewModel.Camera, viewport,
-                viewModel.Config, viewModel.ExecutedSegmentCount);
+                viewModel.Config, viewModel.ExecutedSegmentCount, _moving);
         }
     }
 
@@ -159,6 +170,7 @@ public sealed class ToolpathCanvas : Control
         else if (_isPanning)
             viewModel.Camera.Pan(dx, dy, new ViewportSize(Bounds.Width, Bounds.Height));
 
+        BeginMove();
         InvalidateVisual();
     }
 
@@ -169,6 +181,9 @@ public sealed class ToolpathCanvas : Control
         _isOrbiting = false;
         _isPanning = false;
         e.Pointer.Capture(null);
+
+        // The drag is over, so the next frame draws the complete path.
+        EndMove();
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
@@ -178,10 +193,32 @@ public sealed class ToolpathCanvas : Control
         if (ViewModel is { } viewModel)
         {
             viewModel.Camera.Zoom(e.Delta.Y);
+            BeginMove();
             InvalidateVisual();
             e.Handled = true;
         }
     }
+
+    /// <summary>
+    /// Note that the camera is moving: a large program is then drawn with a stride, and the
+    /// complete path is redrawn once the movement stops.
+    /// </summary>
+    private void BeginMove()
+    {
+        _moving = true;
+        _settle.Stop();
+        _settle.Start();
+    }
+
+    /// <summary>The camera stopped moving (drag ended, or nothing came after a zoom).</summary>
+    private void EndMove()
+    {
+        _settle.Stop();
+        _moving = false;
+        InvalidateVisual();
+    }
+
+    private void OnSettleTick(object? sender, EventArgs e) => EndMove();
 
     private Point _lastPointer;
 

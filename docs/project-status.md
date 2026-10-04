@@ -343,11 +343,20 @@ O-word 흐름 제어 등은 여전히 단순 처리이므로 실기 검증이 �
 | 뷰어 | View 배선 없음(자리표시자) | `ToolpathCanvas`(그리기·입력·드롭) + 렌더러 + `ToolpathView` 도구 모음, `GrblTabView` 3D 패널에 호스팅 |
 | 뷰어 | 진행 상황이 **UI 스레드 밖**에서 전달되어 바인딩된 상태를 건드림(툴체인지 잡이 80%에서 멈춤) | `IUiDispatcher` 도입(UI 계층은 계약만, Avalonia 구현은 앱 계층) |
 
-**검증**: Core 327 · Integration 287(+1 skip) · E2E 16 통과. 실기 픽스처(`test_gcode.nc`) 회귀
+**검증**: Core 352 · Integration 293(+1 skip) · E2E 19 통과. 실기 픽스처(`test_gcode.nc`) 회귀
 테스트에 더해, E2E 가 실제 Skia 프레임에서 절삭선 **픽셀**을 확인한다.
 
-**남은 것**: 작업 영역(envelope) 표시(기계 travel 미연결), G68 회전 중심, `IMachineState` 위치
-연결, 대용량용 Skia 배치 드로잉 — 자세한 목록은 `docs/gcode-viewer-design.md` §7.2.
+**기계 모델·작업 영역 (같은 날 세 번째 묶음)**
+
+| 문제 | 조치 |
+|------|------|
+| `IMachineState` 가 아무도 갱신하지 않는 모델 — `#5001` 같은 `#` 파라미터가 항상 0 | `MachineModelUpdater` 가 상태 보고를 모델로 옮긴다(위치·스핀들·쿨런트·활성 좌표계). travel(`$130~$132`)은 첫 보고에서 한 번 읽는다 |
+| G54~G59 이외 좌표계 값이 어디에도 없음 | `MachineStateView` 가 컨트롤러가 보고한 `$#` 오프셋(`WorkOffsetSource`)에서 G54~G59 를 채운다 |
+| `ShowWorkEnvelope` 옵션은 있는데 아무것도 안 그림 | 뷰어가 `MaxTravel` 을 Grbl 원점 규약의 상자로 만들어 점선으로 그린다(툴바 '작업 영역' 토글) |
+| 5만 세그먼트에서 재그리기 49.5 ms(≈20 FPS) | 카메라가 움직이는 동안 8,000 세그먼트 예산으로 스트라이드(실측 100.2 ms → 6.4 ms), 멈추면 전체 경로 재그리기 |
+
+**남은 것**: G68 회전 중심, G28/G30/G92 좌표계 publish, G18/G19 아크 — 자세한 목록은
+`docs/gcode-viewer-design.md` §7.2.
 
 ---
 
@@ -389,13 +398,14 @@ e19a4fb test: JobRunner 스트리밍 테스트 10건 추가
 
 ## 6. 권장 다음 작업
 
-1. ~~**3D 뷰어 경로 연결**~~ — **완료(2026-10-04, §3.6)**. 파서·에뮬레이터·기하·카메라·뷰포트가
-   모두 연결됐다. 남은 세부 항목은 `docs/gcode-viewer-design.md` §7.2(작업 영역 표시, G68 회전
-   중심, 기계 위치 연결, 대용량 드로잉).
+1. ~~**3D 뷰어 경로 연결**~~ — **완료(2026-10-04, §3.6)**. 파서·에뮬레이터·기하·카메라·뷰포트에
+   더해 기계 모델·작업 영역·대용량 드로잉까지 연결됐다. 남은 세부 항목은
+   `docs/gcode-viewer-design.md` §7.2(G68 회전 중심, G28/G30/G92 publish, G18/G19 아크).
 2. **파서 실기 검증** — G18/G19 평면 아크, G65 매크로, O-word 흐름 제어,
    G43 공구장 보정 등은 아직 단순 처리다. GrblSimulator와 대조 검증이 필요하다.
 3. **고아 뷰 3개(스텁) 구현** — PID 튜너 / 스텝 교정 마법사 / Trinamic 튜너.
-4. **`IMachineState` 연결 또는 제거 결정** — 아무도 갱신하지 않는 모델이다(§3.2).
+4. ~~**`IMachineState` 연결 또는 제거 결정**~~ — **연결(2026-10-04, §3.6)**.
+   `MachineModelUpdater` 가 상태 보고로 채우고, 뷰어가 travel 을 읽는다.
 5. **미검증 영역 계속 점검** — 지금까지 발견한 결함은 모두 테스트가 없던 곳에
    있었다(`GrblStateParser`, `JobRunner`, `GrblFirmwareInfo`). 남은 곳으로는
    `GcodeBoundingBox`, `Macro`, `GCodeValidator` 심화 등이 있다.
