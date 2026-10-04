@@ -1,0 +1,191 @@
+# GrblPilot WPF 이식 — 파일 매핑과 작업 체크리스트
+
+> `docs/wpf-migration-design.md`(설계)의 **부속 문서**다. 이식 대상 파일을 하나씩 나열하고,
+> 각 파일의 처리(기계적 변환 / 개별 판단 / 삭제)를 정한다.
+> 기준 리비전 `598285b`(2026-10-05). 규모는 실제 파일 줄 수 집계다.
+
+**표기**
+
+| 표기 | 뜻 |
+|------|-----|
+| **기계적** | §1 규칙만 적용하면 되는 변환(사람의 판단 없음) |
+| **개별** | API·구조를 다시 설계해야 하는 파일 |
+| **삭제** | WPF 헤드에 대응 없음 |
+
+---
+
+## 1. 기계적 변환 규칙
+
+한 번 정해 두면 나머지 파일에 그대로 적용된다.
+
+| # | 규칙 | 예 |
+|---|------|-----|
+| R1 | `.axaml` → `.xaml`, `xmlns` 기본 네임스페이스를 WPF URI로 | 35 파일 |
+| R2 | `xmlns:x="using:NS"` → `clr-namespace:NS;assembly=GrblPilot.UI` (**같은 어셈블리는 `;assembly` 금지** — 붙이면 MC3074) | 30 파일 |
+| R3 | `x:DataType` 삭제(대응 없음) | 32건 |
+| R4 | `Spacing="n"` 제거 → 자식에 `Margin`(또는 컨테이너 `Style`) | 74건 |
+| R5 | `IsVisible="{Binding X}"` → `Visibility="{Binding X, Converter={StaticResource BoolToVisibility}}"` | 25건 |
+| R6 | `ToolTip.Tip` → `ToolTip` (또는 `ToolTipService.Tip`) | 36건 |
+| R7 | `Style Selector="…"` → `Style TargetType=…`(+`x:Key`) + **`BasedOn="{StaticResource {x:Type T}}"`** | 7건 |
+| R8 | 네임스페이스 `GrblPilot.Avalonia.App` → `GrblPilot.Wpf.App`(파일 경로·클래스명 유지) | 전 파일 |
+| R9 | `Avalonia.Data.Converters.IValueConverter` → `System.Windows.Data.IValueConverter`(시그니처 동일) | 2 파일 |
+| R10 | 코드비하인드는 `InitializeComponent()`만 유지(규칙 불변) | 23 파일 |
+| R11 | 상호작용 요소에 `AutomationProperties.AutomationId` 추가 | §5 |
+
+> **관찰**: 코드비하인드 다수가 "50줄"인 것은 BSD 라이선스 헤더 39줄 때문이고 실제 코드는 10줄 내외다(`ConnectionView.axaml.cs` 확인). 이식 비용은 헤더가 아니라 XAML 쪽에 있다.
+
+---
+
+## 2. `GrblPilot.Avalonia.App` → `GrblPilot.Wpf.App`
+
+### 2.1 부트스트랩·셸·리소스 (개별)
+
+| 현재 | 줄 | 처리 |
+|------|-----|------|
+| `Program.cs` | 58 | **삭제** — `App.xaml`(ApplicationDefinition)이 `Main`을 생성 |
+| `App.axaml(.cs)` | 16 / 223 | **개별**: `Application.OnStartup` + Generic Host + 예외 처리 + 종료. `MainWindow` 획득·`DataContext` 배선은 유지. `AppThemes.Install` 호출 위치만 `App.xaml` 병합으로 |
+| `AppThemes.cs` | 72 | **개별**: `FluentTheme`/DataGrid 테마 include → `App.xaml` `MergedDictionaries` + `Application.ThemeMode`. 컨버터 사전은 `Converters.xaml` 재사용 |
+| `Extensions/ServiceCollectionExtensions.cs` | 107 | **개별(이름만)**: `AddGrblPilotWpfApp()` / `AddGrblPilotWpfHost()`. 등록 목록 자체는 그대로 + 테스트 모드 서비스 추가 |
+| `Shell/MainWindow.axaml(.cs)` | 130 / 50 | 개별 XAML: `Spacing`·`ToolTip.Tip`·이모지 아이콘(§10 Q6)·`WindowFitting` 부착 속성 |
+| `Shell/GrblTabView.axaml(.cs)` | 248 / 53 | 기계적(R1~R7) |
+| `Shell/StatusBarView.axaml(.cs)` | 71 / 52 | 기계적 |
+| `Shell/ProbingView.axaml(.cs)` | 44 / 6 | 기계적 |
+| `Converters/ValueConverters.cs` | 73 | **개별(R9)**: 네임스페이스만 |
+| `Converters/GrblStateToLedConverter.cs` | 87 | **개별(R9)** |
+| `Converters/Converters.axaml` | 12 | 기계적(키 이름 유지 — `BoolToVisibility` 추가) |
+| `Features/AppConfig/AppConfigView.axaml(.cs)` | 70 / 6 | 기계적 |
+| `Features/AppConfig/LanguageView.axaml(.cs)` | 16 / 11 | 기계적 |
+| `Features/Connection/ConnectionView.axaml(.cs)` | 48 / 50 | 기계적 |
+| `Features/Console/ConsoleView.axaml(.cs)` | 36 / **152** | **개별**: 자동 스크롤(`ScrollViewer.ScrollToEnd`) |
+| `Features/Goto/GotoView.axaml(.cs)` | 35 / 50 | 기계적 |
+| `Features/Job/GCodeListView.axaml(.cs)` | 74 / **212** | **개별**: 실행 라인 따라가기 + `DragDrop` 이벤트 |
+| `Features/Jog/JogView.axaml(.cs)` | 105 / 50 | 기계적 |
+| `Features/Macros/MacroExecuteView.axaml(.cs)` | 55 / 50 | 기계적 |
+| `Features/MachineStatus/` (7 뷰) | 117·115·113·110·61·46·42 / 6·6·6·6·6·52 | 기계적(`THCMonitorView`·`SignalsControl`·`MachinePositionView`·`DROControl`·`CoolantPanelView`·`SpindlePanelView`·`FeedOverrideView`) |
+| `Features/Mdi/MDIView.axaml(.cs)` | 53 / 50 | 기계적 |
+| `Features/Offsets/OffsetView.axaml(.cs)` | 61 / 6 | 기계적 |
+| `Features/Outline/OutlineView.axaml(.cs)` | 76 / 50 | 기계적 |
+| `Features/Settings/SettingsView.axaml(.cs)` | 68 / 50 | 기계적(`DataGrid`) |
+| `Features/Tools/ToolView.axaml(.cs)` | 34 / 6 | 기계적 |
+| `Features/ToolWindows/` (5 뷰) | 71·55·53·32·26 / 50·50·50·11·11 | 기계적(StepperCalibration·PIDLog·Trinamic·About·ErrorsAndAlarms) |
+| `Features/Viewer/ToolpathView.axaml(.cs)` | 60 / 31 | **개별**: `TopLevel` → `Window.GetWindow` |
+| `Features/WorkParameters/WorkParametersView.axaml(.cs)` | 103 / 49 | 기계적 |
+| `Locale/Strings.ko-KR.axaml`, `Strings.en-US.axaml` | 231 / 231 | **개별(1회)**: `ResourceDictionary` + `pack://` URI, 221키 × 2 유지 |
+
+### 2.2 앱 계층 서비스 (개별)
+
+| 현재 | 줄 | 처리 |
+|------|-----|------|
+| `Services/AvaloniaUiDispatcher.cs` | 23 | **`WpfUiDispatcher.cs`** — `Dispatcher.BeginInvoke` |
+| `Services/ThemeService.cs` | 25 | **`WpfThemeService.cs`** — `Application.ThemeMode`(실험 API 격리) |
+| `Services/WindowService.cs` | 133 | VM→View `switch` 유지, `Owner`+`ShowDialog()` |
+| `Services/MessageBoxService.cs` | 179 | `Window` API 교체(모달 소유자·버튼 배치 동일) |
+| `Services/UrlService.cs` | 40 | 거의 그대로 |
+| `Services/LocalizationService.cs` | 127 | `ResourceDictionary` 병합·`TryFindResource`(WPF 동명) |
+| `Services/AppConfigService.cs` | 212 | 거의 그대로(파일 IO) |
+| `Services/MacroEditorService.cs` | 58 | 거의 그대로 |
+| `Services/StatusPollingService.cs` | 112 | **그대로**(`IUiDispatcher`만 사용) |
+| `Services/MachineModelService.cs` | 67 | **그대로** |
+| `Services/DebugAutoConnect.cs` | 150 | `DispatcherTimer` + HostedService — 거의 그대로 |
+| (신규) `Services/TestMode/…` | — | **신규**: CLI 인자 파싱(§6.2), 파일 로거, 상태 스냅샷 덤프, 바인딩 감사 |
+
+### 2.3 컨트롤·렌더러 (개별)
+
+| 현재 | 줄 | 처리 |
+|------|-----|------|
+| `Controls/ToolpathCanvas.cs` | 324 | `Control`→`FrameworkElement`, `OnRender`, `OnMouse*`, `DragOver`/`Drop`, `DispatcherTimer` |
+| `Controls/JogButton.cs` | 131 | 포인터 → `MouseLeftButtonDown/Up` + `CaptureMouse()` |
+| `Controls/JogPanelInput.cs` | 200 | 포인터·키 + `Window.GetWindow(this)` |
+| `Controls/MdiInput.cs` | 165 | 키 입력 + `Window.GetWindow(this)` |
+| `Controls/WindowFitting.cs` | 100 | `DependencyProperty.RegisterAttached` + **P/Invoke**(`MonitorFromWindow`/`GetMonitorInfo`/`GetDpiForWindow`) — WinForms 금지 |
+| (신규) `Controls/NumericField.cs` | — | **신규**: `NumericUpDown` 대체(로직은 `GrblPilot.UI`의 `NumericFieldViewModel`) |
+| `Rendering/ToolpathRenderer.cs` | 89 | `EndFigure`→`BeginFigure(…, isClosed)`, `LineTo(…, isStroked, isSmoothJoin)`, `Color.FromUInt32`→`FromArgb`, `Freeze()` 추가 |
+| `Rendering/ViewportDecorRenderer.cs` | 351 | 위 + `FillRectangle`→`DrawRectangle`, `Typeface.Default`→`SystemFonts` 기반, `FormattedText(pixelsPerDip:)` |
+
+---
+
+## 3. 뷰어 하네스
+
+| 현재 | 줄 | 처리 |
+|------|-----|------|
+| `GrblPilot.ViewerHarness/HarnessApp.axaml(.cs)`, `MainWindow.axaml(.cs)`, `Program.cs`, `ViewerHarness.csproj` | 598 | **이식** → `GrblPilot.Wpf.ViewerHarness`(net10.0-windows). G코드 주입(1천/1만/5만줄)·실행 라인 통지·FPS 계기판·`링크 침묵`/`긴 이동 15초` 재현 버튼을 그대로 |
+
+---
+
+## 4. 테스트 프로젝트 매핑
+
+### 4.1 `GrblPilot.IntegrationTests` (48 파일 → 3갈래)
+
+**판정 규칙**: 프레임워크 타입(`Window`·`Control`·`Brush`)을 만지면 `Wpf.Tests`, 프로세스 밖에서 봐야 하면 `UITests`, 나머지는 그대로.
+
+| 처리 | 파일 |
+|------|------|
+| **삭제**(2) | `TestApp.axaml`, `TestAppBuilder.cs` (Avalonia 부트스트랩 대응 없음 — `[WpfFact]`가 STA 스레드를 준다) |
+| **유지** → `net10.0` (27) | `Services/AppSettingsTests`, `Services/StatusPollingServiceTests`, `Services/AppConfigServiceTests`, `Shell/ShellFeaturesTests`, `Features/FeatureModuleTests`, `Mocks/MockCommunicationStream`, `Scenarios/ManualToolChangeScenarioTests`, `Scenarios/GrblResponseParsingTests`, `ViewModel/`의 19개(ViewModel 계층은 프레임워크 무의존) |
+| **이식** → `GrblPilot.Wpf.Tests` (16) | `UI/CollectingLogSink`(재작성), `UI/BindingWarningTests`(재작성 — 설계 §6.4), `Services/LocalizationServiceTests`, `Services/LocalizationResourceTests`, `UI/ConnectionViewTests`, `UI/AppConfigViewTests`, `UI/StatusLampTests`, `UI/FeaturePanelTests`, `UI/MacroExecuteViewTests`, `UI/GCodeListViewTests`, `UI/GCodeListFollowTests`, `UI/MdiViewTests`, `UI/ConsoleAutoScrollTests`, `UI/ToolpathCanvasTests`, `UI/JogPanelInputTests`, `UI/WindowSizingTests`(순수 `Fitting` 부분) |
+| **이식** → `GrblPilot.UITests` (2) | `UI/WindowServiceTests`(실제 창·모달), `UI/StepperCalibrationViewTests`(다이얼로그). `UI/WindowSizingTests`의 화면 작업영역 부분도 여기로 |
+| **분해** (1) | `UI/MainWindowE2ETests.cs`(800줄, 40 테스트) — 실제 클릭·탭 전환은 `UITests`, 컨트롤 트리·바인딩 존재 확인은 `Wpf.Tests` |
+
+### 4.2 `GrblPilot.E2ETests` (25 파일 → `GrblPilot.UITests`)
+
+| 처리 | 파일 |
+|------|------|
+| **지원 계층 재작성** (8) | `E2ESession`(앱 프로세스 기동·종료 + 시뮬레이터 + FlaUI 창 루트), `E2EInput`(패턴 우선 입력 + 창 대기), `LogCapture`(파일 tail + 시뮬레이터 로그), `E2EArtifacts`(경로 규칙만 변경), `VisualQuery`(→ FlaUI 자동화 트리 + `AutomationId` 조회), `CaptureLogger`, `E2ETestBase`, `SimulatorFixture`(**거의 그대로**) |
+| **그대로 이식** (10) | `E2ECollection`, `Scenarios/ConnectE2ETests`, `ResetE2ETests`, `MdiE2ETests`, `ProgramListE2ETests`, `ToolChangeE2ETests`, `LinkLossE2ETests`, `LanguageE2ETests`, `ArtifactE2ETests`, `UiSurfaceE2ETests` |
+| **`Wpf.Tests`로 이동** (3) | `ToolpathRendererTests`(픽셀), `ViewportDecorRendererTests`(픽셀), `GCodeViewerRenderTests`(픽셀) — 창 스크린샷으로 픽셀을 단언하면 취약하다 |
+| **분해** (2) | `JogE2ETests`(누름/뗌 배선은 `Wpf.Tests`, 실기 경로는 `UITests` — 설계 §10 Q1), `ViewerE2ETests`(기하·실행 라인 통지는 `Wpf.Tests`, 그려진 결과 확인은 `UITests`) |
+| **삭제** (2) | `TestApp.axaml`, Avalonia 전용 프레임 캡처 경로 |
+
+### 4.3 변경 없음
+
+`GrblPilot.Core.Tests`(41 파일 414 통과), `GrblSimulator.Tests`(97 통과) — TFM만 `net10.0`.
+
+---
+
+## 5. `AutomationId` 초안
+
+FlaUI 조회의 유일한 언어 독립 키다(§6.5). **초안** — 실제 ViewModel 명령 이름과 대조해 확정한다.
+
+| 영역 | ID |
+|------|----|
+| 메뉴 | `shell.menu.file`, `.menu.file.open`, `.menu.file.close`, `.menu.file.console`, `.menu.file.exit`, `.menu.connect.connect`, `.menu.connect.disconnect`, `.menu.connect.settings`, `.menu.tuning.stepperCalibration`, `.menu.help.wiki`, `.menu.help.errors`, `.menu.help.about`, `.menu.language.settings` |
+| 툴바 | `shell.toolbar.openFile`, `.refresh`, `.camera`, `.settings`, `.connect`, `.disconnect` |
+| 메인 탭 | `shell.tab.grbl`, `.probing`, `.lathe`, `.offsets`, `.tools`, `.settings`, `.appSettings` |
+| 서브 탭 | `grbl.subtab.program`, `grbl.subtab.console` |
+| 상태 표시줄 | `status.text.grblState`, `status.lamp.grblState`, `status.text.mpos.x/y/z`, `status.text.wpos.x/y/z`, `status.text.rxBuffer`, `status.text.planBuffer`, `status.text.wcs`, `status.text.jogStep` |
+| 조그 | `jog.button.x.plus/minus`, `.y.plus/minus`, `.z.plus/minus`, `jog.button.home.x/y/z`, `jog.box.step`, `jog.button.step.0/1/2`, `jog.button.stop` |
+| 잡 | `job.button.openFile`, `.unload`, `.cycleStart`, `.feedHold`, `.stop`, `job.text.progress`, `job.text.currentLine` |
+| MDI / 콘솔 | `mdi.box.command`, `mdi.button.send`, `console.list`, `console.box.command`, `console.button.send` |
+| 신호·DRO | `dro.text.x/y/z`, `dro.button.zero.x/y/z`, `signals.lamp.limitX/Y/Z`, `signals.lamp.hold`, `signals.lamp.door` |
+| 뷰어 | `viewer.canvas`, `viewer.button.view.xy/yz/xz/iso`, `viewer.button.zoomFit`, `viewer.check.showGrid`, `viewer.check.renderExecuted` |
+| 다이얼로그 | `dialog.ok`, `dialog.cancel`, `dialog.close`, `appconfig.combo.language`, `appconfig.check.darkTheme` |
+
+---
+
+## 6. 단계별 체크리스트
+
+| Phase | 체크 |
+|-------|------|
+| 0 | ☐ 전 프로젝트 TFM `net10.0` ☐ `GrblPilot.Wpf.App` 생성(`UseWPF`, `NoWarn WPF0001`, `app.manifest`) ☐ `App.xaml` + Host + `AddGrblPilotWpfApp()` ☐ 빈 `MainWindow`(탭 7) ☐ `AppThemes` ☐ `GrblPilot.UITests` 부트스트랩(시뮬레이터 + 앱 기동 + 첫 클릭) ☐ §1 규칙 R1~R11 문서화 |
+| 1 | ☐ 서비스 7종(§2.2 앞 7개) ☐ `Converters.xaml`(+`BoolToVisibility`) ☐ `Locale/*.xaml` + `LocalizationService` ☐ `WpfThemeService` ☐ FlaUI: 언어 전환·테마 전환·다이얼로그 |
+| 2 | ☐ 소형 뷰 9종(About·ErrorsAndAlarms·Connection·Language·StepperCalibration·Goto·Probing·Outline·WorkParameters) ☐ `WindowService` `switch` 갱신 |
+| 3 | ☐ `DROControl`·`SignalsControl`·`MachinePositionView`·`FeedOverrideView`·`Spindle`/`Coolant`·`THCMonitor`·`StatusBarView` ☐ `JogButton`·`JogPanelInput`·`JogView` ☐ `MdiInput`·`MDIView` ☐ `ConsoleView`(+자동 스크롤) ☐ `GrblTabView` ☐ FlaUI: 조그·MDI·콘솔 실기 경로 |
+| 4 | ☐ `Job`·`GCodeListView`(+D&D·따라가기) ☐ `OffsetView`·`SettingsView`(DataGrid)·`WorkParameters`·`Tools`·`Macros`·`Wizards`·`Converters` ☐ FlaUI: 잡 스트리밍·공구교환 |
+| 5 | ☐ `ToolpathCanvas`·`ToolpathRenderer`·`ViewportDecorRenderer` ☐ `NumericField` ☐ `WindowFitting`(P/Invoke) ☐ `GrblPilot.Wpf.ViewerHarness` ☐ 픽셀 테스트 + FPS 실측(5만줄) |
+| 6 | ☐ `AutomationId` 전면 부여 + "모든 상호작용 요소에 ID" 테스트 ☐ 전수 조작 시나리오 ☐ 번들(`failure/log/state/screen`) ☐ 문서 갱신 ☐ **`GrblPilot.Avalonia.App` 삭제** + `Avalonia` 패키지 0건 확인 |
+
+---
+
+## 7. 규모 집계
+
+| 구분 | 파일 | 줄 |
+|------|------|-----|
+| 그대로 (Core + Infrastructure + UI) | 206 | 25,093 |
+| 그대로 (Core.Tests) | 41 | 5,773 |
+| 그대로 (GrblSimulator + .Tests) | 16 + 6 | 3,620 + 1,478 (테스트 97) |
+| **이식 대상 (View 헤드)** | **90**(XAML 35 + C# 55) | **7,066** |
+| 이식 대상 (뷰어 하네스) | 7 | 598 |
+| 분해 (IntegrationTests) | 48 | 6,762 |
+| 재작성 (E2ETests) | 25 | 2,962 |
+
+*문서 버전: 1.0 — 2026-10-05*

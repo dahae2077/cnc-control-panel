@@ -2,15 +2,18 @@
 
 > **목표**: DeepSeek 등 AI 코딩 에이전트가 이해·수정·테스트하기 쉬운 구조로 전면 재작성.
 > **전략**: CNC Core 완전 재작성 → UI 레이어를 새 코어에 점진적 연결.
-> **스택**: .NET 9, Avalonia 11, CommunityToolkit.Mvvm, Microsoft.Extensions.DI, xUnit + NSubstitute.
+> **스택**: .NET 10 (LTS), WPF, CommunityToolkit.Mvvm, Microsoft.Extensions.DI, xUnit + NSubstitute.
 
-> **⚠️ 2026-10-02 갱신 — UI 헤드 확정**: 재설계 초기에는 WPF(`ioSender.App`)와 Avalonia
-> (`GrblPilot.Avalonia.App`) 두 헤드를 병행했으나 **Avalonia 단일 헤드로 전환**했다.
-> WPF 헤드와 FlaUI 기반 `ioSender.UITests`는 삭제되었고, `GrblPilot.UI`는 `net9.0`
-> (UI 프레임워크 무의존) ViewModel 공유 계층으로 유지된다.
-> UI 문구는 `GrblPilot.Avalonia.App/Locale/Strings.<culture>.axaml` 리소스 사전 +
-> `ILocalizationService`로 관리하며, 언어 전환은 재시작 없이 즉시 적용된다.
-> 조치 배경·근거는 `docs/avalonia-app-review.md`, 현재 상태는 `docs/project-status.md` 참조.
+> **⚠️ 2026-10-05 갱신 — UI 헤드를 WPF(.NET 10)로 전환 결정**: 위 "Avalonia 단일 헤드" 결정을
+> **번복**한다. 최신 .NET WPF로 전환하며 Avalonia 헤드(`GrblPilot.Avalonia.App`)는 이식 완료 후
+> 삭제하고 **크로스플랫폼 실행은 포기**한다. UI 실기 검증은 **FlaUI 실기 창 자동화**로 돌린다.
+> `GrblPilot.Core`/`Infrastructure`/`UI`는 계속 UI 프레임워크 무의존으로 유지된다(UI만 `net10.0`).
+> 설계·API 매핑·테스트 전략·단계별 계획은 **`docs/wpf-migration-design.md`**,
+> 파일별 작업 목록은 **`docs/wpf-migration-file-map.md`** 참조.
+
+> **2026-10-02 (역사 기록)**: 재설계 초기에는 WPF(`ioSender.App`)와 Avalonia 헤드를 병행했으나
+> Avalonia 단일 헤드로 전환했고, WPF 헤드와 FlaUI 기반 `ioSender.UITests`를 삭제했다.
+> 그 근거는 위 2026-10-05 결정으로 번복된다. 조치 배경은 `docs/avalonia-app-review.md` 참조.
 
 ---
 
