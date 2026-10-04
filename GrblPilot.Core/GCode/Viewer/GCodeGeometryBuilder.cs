@@ -37,6 +37,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 using GrblPilot.Core.GCode.Tokens;
+using GrblPilot.Core.Machine;
 
 namespace GrblPilot.Core.GCode.Viewer;
 
@@ -56,13 +57,16 @@ public sealed class GCodeGeometryBuilder : IGCodeGeometryBuilder
 
     private readonly Func<IGCodeEmulator> _emulatorFactory;
     private readonly IWorkOffsetSource _workOffsets;
+    private readonly IMachineState _machine;
 
-    public GCodeGeometryBuilder(Func<IGCodeEmulator> emulatorFactory, IWorkOffsetSource workOffsets)
+    public GCodeGeometryBuilder(Func<IGCodeEmulator> emulatorFactory, IWorkOffsetSource workOffsets,
+                                IMachineState machine)
     {
         _emulatorFactory = emulatorFactory
             ?? throw new ArgumentNullException(nameof(emulatorFactory));
 
         _workOffsets = workOffsets ?? throw new ArgumentNullException(nameof(workOffsets));
+        _machine = machine ?? throw new ArgumentNullException(nameof(machine));
     }
 
     /// <inheritdoc/>
@@ -86,6 +90,12 @@ public sealed class GCodeGeometryBuilder : IGCodeGeometryBuilder
         // G54…G59 is drawn in the machine frame rather than at the origin.
         for (int coordinateSystem = 1; coordinateSystem <= CoordinateSystemCount; coordinateSystem++)
             emulator.SetWorkOffset(coordinateSystem, _workOffsets.GetOffset(coordinateSystem));
+
+        // …and the G92 the machine is already applying. An operator who zeroed the axes with G92
+        // moved the program's origin, so without this the viewer would draw the whole program
+        // that far away from where the tool will cut it.
+        Point6D g92 = _machine.GetG92Offset();
+        emulator.SetG92Offset(new Point3D(g92.X, g92.Y, g92.Z));
 
         // Curves are already subdivided by the emulator, which owns the coordinate-system
         // transform; this layer only classifies and accumulates.

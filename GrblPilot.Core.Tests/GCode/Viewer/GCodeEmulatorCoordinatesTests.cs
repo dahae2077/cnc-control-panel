@@ -78,6 +78,62 @@ public class GCodeEmulatorCoordinatesTests
     }
 
     [Fact]
+    public void AnActiveG92Offset_ShiftsTheWholeProgram()
+    {
+        // The operator zeroed the axes with G92, so the program's origin is not the machine
+        // origin any more: the program that runs next is cut that far away.
+        var emulator = Emulator();
+        emulator.SetG92Offset(new Point3D(10d, 0d, 0d));
+
+        List<RunAction> moves = Run(emulator, "G0 X0 Y0", "G1 X5 Y0");
+
+        moves[^1].End.X.Should().BeApproximately(15d, 1e-9);
+    }
+
+    [Fact]
+    public void AG92BlockInTheProgram_ReplacesTheOffsetTheMachineAlreadyHad()
+    {
+        var emulator = Emulator();
+        emulator.SetG92Offset(new Point3D(10d, 0d, 0d));
+
+        // The tool sits at machine X10, which reads as program X0. G92 X100 re-reads that point
+        // as X100, so the offset becomes 10 - 100 and a later move to program X0 goes to X-90.
+        List<RunAction> moves = Run(emulator, "G0 X0 Y0", "G92 X100", "G1 X0");
+
+        moves[^1].End.X.Should().BeApproximately(-90d, 1e-9);
+    }
+
+    [Fact]
+    public void G92Point1_ClearsTheOffsetTheMachineHad()
+    {
+        var emulator = Emulator();
+        emulator.SetG92Offset(new Point3D(10d, 0d, 0d));
+
+        // G92.1 cancels the offset the machine had: the tool stays where it is (machine X0) and
+        // the program reads machine coordinates again, so a block that only programs Y keeps X
+        // at the real origin instead of the stale program value.
+        List<RunAction> moves = Run(emulator, "G92.1", "G1 Y10");
+
+        moves.Single().End.X.Should().BeApproximately(0d, 1e-9);
+        moves.Single().End.Y.Should().BeApproximately(10d, 1e-9);
+    }
+
+    [Fact]
+    public void CancellingG92_DoesNotMoveTheUntouchedAxes()
+    {
+        // G92.1 clears the offset without moving the tool, so the program position has to be
+        // re-expressed in the frame the tool is in. It was left where the old offset put it, so
+        // a block that programs only Y dragged X back to the stale value - the same "unspecified
+        // axis drifts" failure the two frames exist to prevent.
+        var emulator = Emulator();
+
+        List<RunAction> moves = Run(emulator, "G0 X10 Y10", "G92 X0", "G92.1", "G1 Y20");
+
+        moves[^1].End.X.Should().BeApproximately(10d, 1e-9);
+        moves[^1].End.Y.Should().BeApproximately(20d, 1e-9);
+    }
+
+    [Fact]
     public void Rotation_RotatesTheProgramFrameAboutItsOrigin()
     {
         var emulator = Emulator();

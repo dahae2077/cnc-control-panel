@@ -121,6 +121,18 @@ public interface IGCodeEmulator
     /// <param name="offset">Machine coordinates of that system's origin.</param>
     void SetWorkOffset(int coordinateSystem, Point3D offset);
 
+    /// <summary>
+    /// Store the G92 offset the controller is already applying, so a program run after an
+    /// operator zeroed the axes is placed where it will actually be cut.
+    /// </summary>
+    /// <param name="offset">Machine coordinates the program origin sits at.</param>
+    /// <remarks>
+    /// This is the offset in effect when the program starts, not the offset a G92 block in the
+    /// program sets — those overwrite it as they are read, exactly as the controller would.
+    /// It survives the state reset that <see cref="Execute"/> performs.
+    /// </remarks>
+    void SetG92Offset(Point3D offset);
+
     /// <summary>Current active work plane (G17/G18/G19).</summary>
     Plane Plane { get; }
 

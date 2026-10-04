@@ -97,7 +97,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IGCodeGeometryBuilder>(provider =>
             new GCodeGeometryBuilder(
                 () => provider.GetRequiredService<IGCodeEmulator>(),
-                provider.GetRequiredService<IWorkOffsetSource>()));
+                provider.GetRequiredService<IWorkOffsetSource>(),
+                provider.GetRequiredService<IMachineState>()));
         services.AddSingleton<IGCodeViewerConfig, GCodeViewerConfig>();
         services.AddSingleton<IViewerProgramLoader>(provider =>
             new ViewerProgramLoader(

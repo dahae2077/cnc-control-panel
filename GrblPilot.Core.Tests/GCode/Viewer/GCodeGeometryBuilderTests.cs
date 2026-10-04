@@ -1,6 +1,7 @@
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
+using GrblPilot.Core.Machine;
 
 namespace GrblPilot.Core.Tests.GCode.Viewer;
 
@@ -398,6 +399,23 @@ public class GCodeGeometryBuilderTests
 
         geometry.Bounds.Min[0].Should().Be(0d);
         geometry.Bounds.Max[0].Should().Be(10d);
+    }
+
+    [Fact]
+    public void AnActiveG92Offset_PlacesTheProgramWhereTheMachineWillCutIt()
+    {
+        // The operator zeroed the axes with G92, so the program's origin moved with it: a
+        // program drawn around the program origin would sit that far off from the cut.
+        var machine = new MachineState();
+        machine.SetG92Offset(new Point6D { X = 10d, Y = -5d });
+        IGCodeGeometryBuilder builder = ViewerTestSupport.CreateBuilder(machine: machine);
+
+        ToolpathGeometry geometry = builder.Build(
+            ViewerTestSupport.Parse("G0 X0 Y0", "G1 X20 Y0"),
+            new GCodeViewerConfig());
+
+        geometry.Bounds.Max[0].Should().BeApproximately(30d, 1e-4, "program X20 plus the 10mm G92");
+        geometry.Bounds.Min[1].Should().BeApproximately(-5d, 1e-4);
     }
 
     /// <summary>Run blocks through a fresh emulator and force the lazy walk.</summary>

@@ -27,7 +27,8 @@ public class GCodeViewerToolMotionTests
 
         var loader = new ViewerProgramLoader(
             () => new GCodeParser(new NGCExpr(new MachineStateView(new MachineState(), new WorkOffsetSource()))),
-            new GCodeGeometryBuilder(() => new GCodeEmulator(), new WorkOffsetSource()));
+            new GCodeGeometryBuilder(() => new GCodeEmulator(), new WorkOffsetSource(),
+                new MachineState()));
 
         return new GCodeViewerViewModel(loader, jobs, grbl, Substitute.For<IMachineState>(),
             new ImmediateUiDispatcher(), new GCodeViewerConfig());

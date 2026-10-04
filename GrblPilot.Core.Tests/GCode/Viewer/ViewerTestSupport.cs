@@ -2,6 +2,7 @@ using GrblPilot.Core.Expressions;
 using GrblPilot.Core.GCode.Parsing;
 using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
+using GrblPilot.Core.Machine;
 
 namespace GrblPilot.Core.Tests.GCode.Viewer;
 
@@ -33,6 +34,9 @@ internal static class ViewerTestSupport
 
     /// <summary>A builder wired to a fresh emulator per build, like the DI registration.</summary>
     /// <param name="workOffsets">Work coordinate system offsets; zeroes by default.</param>
-    public static IGCodeGeometryBuilder CreateBuilder(IWorkOffsetSource? workOffsets = null) =>
-        new GCodeGeometryBuilder(() => new GCodeEmulator(), workOffsets ?? new WorkOffsetSource());
+    /// <param name="machine">Machine state the G92 offset comes from; a fresh one by default.</param>
+    public static IGCodeGeometryBuilder CreateBuilder(IWorkOffsetSource? workOffsets = null,
+                                                     IMachineState? machine = null) =>
+        new GCodeGeometryBuilder(() => new GCodeEmulator(), workOffsets ?? new WorkOffsetSource(),
+                                 machine ?? new MachineState());
 }

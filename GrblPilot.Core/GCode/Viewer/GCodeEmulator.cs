@@ -68,6 +68,7 @@ public partial class GCodeEmulator : IGCodeEmulator
     private CoolantState _coolantState;
 
     // ── offsets ──
+    private double[] _startG92Offset = new double[9]; // G92 the machine already applies
     private double[] _offsets = new double[9];       // active G54-G59 offset
     private double[] _g92Offsets = new double[9];    // G92 offsets
     private double[] _toolOffsets = new double[9];   // G43 length offsets
@@ -152,6 +153,24 @@ public partial class GCodeEmulator : IGCodeEmulator
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// Remembered and re-applied by every run, so it survives <see cref="Execute"/>'s state
+    /// reset. The tool does not move: the program position is re-expressed in the shifted frame,
+    /// which is what the operator would see on the DRO.
+    /// </remarks>
+    public void SetG92Offset(Point3D offset)
+    {
+        _startG92Offset[0] = offset.X;
+        _startG92Offset[1] = offset.Y;
+        _startG92Offset[2] = offset.Z;
+
+        for (int i = 0; i < 9; i++)
+            _g92Offsets[i] = _startG92Offset[i];
+
+        UpdateProgramPosition();
+    }
+
+    /// <inheritdoc/>
     public IEnumerable<RunAction> Execute(IReadOnlyList<GCodeToken> tokens,
                                           double arcResolution = GCodeViewerConfig.DefaultArcResolution)
     {
@@ -166,7 +185,7 @@ public partial class GCodeEmulator : IGCodeEmulator
         {
             _machinePos[i] = _startPosition[i];
             _offsets[i] = 0;
-            _g92Offsets[i] = 0;
+            _g92Offsets[i] = _startG92Offset[i];   // an active G92 outlives the reset
             _toolOffsets[i] = 0;
             _scaleFactors[i] = 1;
         }
@@ -248,6 +267,12 @@ public partial class GCodeEmulator : IGCodeEmulator
                     break;
                 case Commands.G92_1:
                     for (int a = 0; a < 9; a++) _g92Offsets[a] = 0;
+
+                    // Cancelling the offset does not move the tool: the program position is
+                    // re-expressed in the unshifted frame, as selecting a coordinate system does.
+                    // Left as it was, the axes the program does not mention stayed at the old
+                    // program values and jumped on the next move.
+                    UpdateProgramPosition();
                     break;
 
                 // ── tool length offset ──
