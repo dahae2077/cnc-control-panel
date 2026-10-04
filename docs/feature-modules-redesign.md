@@ -86,13 +86,35 @@ GrblPilot.UI/
 | `SpindlePanelView` | `StatusViewModel` | `GrblTabView.axaml` 인라인 |
 | `FeedOverrideView` | `StatusViewModel` | `GrblTabView.axaml` 인라인 |
 
+### 2.5 셸 합성 (2단계)
+
+셸은 창 크롬과 탭 전환 때문에 결국 모든 기능 ViewModel을 알아야 한다. 그 지식을 **생성자 인자
+20개**가 아니라 계약 하나로 표현한다.
+
+```csharp
+public MainViewModel(IShellFeatures features)
+{
+    Connection = features.Require<ConnectionViewModel>();   // 없으면 이름을 대며 실패
+    Offsets    = features.Optional<OffsetViewModel>();      // 없으면 패널이 빈 채로 남는다
+}
+```
+
+* `IShellFeatures.Require<T>()` — 반드시 있어야 하는 기능. 없으면 그 ViewModel 이름과
+  `FeatureModules.All` 을 언급하며 던진다(무음 빈 패널 방지).
+* `IShellFeatures.Optional<T>()` — 없어도 되는 기능.
+* XAML 바인딩 표면(`Connection`, `Job`, …)은 그대로라 **뷰와 테스트는 바뀌지 않는다**.
+
 ## 3. 테스트 전략
 
 | 테스트 | 고정하는 것 |
 |--------|-------------|
-| `FeatureModuleTests.EachModule_RegistersAlone` | 기능 하나만 + Core/Infra로 등록해도 그 기능의 ViewModel이 **해석된다** — 다른 기능에 의존하지 않는다 |
-| `FeatureModuleTests.EveryRegisteredViewModel_Resolves` | 전체 등록에서 `FeatureModules.All`이 소유한 모든 ViewModel이 해석된다 |
-| `FeatureModuleTests.TheModuleList_CoversEveryViewModel` | 등록 누락(또는 목록 밖 등록)을 잡는다 |
+| `FeatureModuleTests.TheModuleList_HoldsExactlyTheKnownFeatures` | 기능 목록이 알려진 집합과 정확히 일치(누락·잉여 없음) |
+| `FeatureModuleTests.EveryModule_RegistersExactlyItsOwnViewModels` | 각 모듈이 자기 ViewModel만 등록한다 |
+| `FeatureModuleTests.NoViewModel_IsOwnedByTwoFeatures` | ViewModel 소유가 겹치지 않는다 |
+| `FeatureModuleTests.EachFeature_ComposesOnItsOwn` | 기능 하나(+ 선언한 의존)만 조립해도 그 기능이 해석된다 — **개별 테스트 가능** |
+| `FeatureModuleTests.EveryFeatureViewModel_ResolvesFromTheProductionContainer` | 프로덕션 컴포지션 루트에서 모든 기능 ViewModel이 해석된다 |
+| `ShellFeaturesTests.Require_Throws_WhenNoFeatureRegisteredTheViewModel` | 필수 기능이 빠지면 이름을 대며 실패(무음 빈 패널 방지) |
+| `ShellFeaturesTests.MainViewModel_ExposesOnlyComposedFeatures` | 셸이 노출하는 모든 ViewModel이 등록된 기능에서 온다 |
 | `FeaturePanelTests` (headless) | 추출한 패널이 실제로 렌더되고 커맨드가 살아 있다 |
 
 ## 4. 마이그레이션
@@ -100,10 +122,12 @@ GrblPilot.UI/
 1. ~~**2단계 — 파일 이동**~~ — **완료(2026-10-05)**: ViewModel 43개를 `Features/<기능>/`로 옮기고
    네임스페이스를 `GrblPilot.UI.Features.<기능>`(셸은 `GrblPilot.UI.Shell`)으로 바꿨다.
    XAML `xmlns:vm` 30곳과 테스트 `using`을 함께 갱신했다.
-2. **3단계 — 셸 합성**: `MainViewModel`의 20개 생성자 인자를 기능 목록 기반 합성으로 바꾼다.
+2. ~~**3단계 — 셸 합성**~~ — **완료(2026-10-05)**: `MainViewModel`의 20개 생성자 인자를
+   `IShellFeatures` 하나로 바꿨다(§2.5). XAML 바인딩 표면은 그대로다.
 3. **4단계 — 뷰 정렬**: `Avalonia.App/Views/*`를 `Features/<기능>/`로 옮겨 VM과 같은 폴더에 둔다.
 4. **ToolWindows 결합 제거**: `ToolWindowsViewModel`이 `ConnectionViewModel`·`LanguageViewModel`을
-   직접 주입받는 유일한 기능 간 결합을 네비게이션 추상화로 바꾼다.
+   직접 주입받는 유일한 기능 간 결합. `ToolWindows`는 앱 메뉴라 성격상 컴포지션 계층이므로,
+   메뉴 자체를 셸 쪽으로 옮기는 방향도 함께 검토한다.
 
 ## 5. 원칙 (기존 AGENTS.md에 추가)
 

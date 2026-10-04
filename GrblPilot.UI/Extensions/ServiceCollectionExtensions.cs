@@ -71,7 +71,9 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IWindowService, NullWindowService>();
         services.TryAddSingleton<IUiDispatcher, ImmediateUiDispatcher>();
 
-        // The shell — the window chrome and navigation. Not a feature.
+        // The shell — the window chrome and navigation. Not a feature. It reads the feature
+        // ViewModels back out of the container (IShellFeatures) instead of taking them one by one.
+        services.AddSingleton<IShellFeatures, ShellFeatures>();
         services.AddSingleton<MainViewModel>();
 
         foreach (IFeatureModule module in modules)

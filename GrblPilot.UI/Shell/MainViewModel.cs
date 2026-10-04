@@ -64,51 +64,41 @@ namespace GrblPilot.UI.Shell;
 /// </summary>
 public partial class MainViewModel : ObservableObject
 {
-    public MainViewModel(
-        ConnectionViewModel connection,
-        StatusViewModel status,
-        JobViewModel job,
-        JogViewModel jog,
-        MDIViewModel mdi,
-        ConsoleViewModel console,
-        SettingsViewModel settings,
-        OffsetViewModel? offsets = null,
-        ToolViewModel? tools = null,
-        AppConfigViewModel? appConfig = null,
-        GCodeListViewModel? gcodeList = null,
-        MacroExecuteViewModel? macroExecute = null,
-        GotoViewModel? gotoView = null,
-        WorkParametersViewModel? workParameters = null,
-        OutlineViewModel? outline = null,
-        MachinePositionViewModel? machinePosition = null,
-        THCMonitorViewModel? thcMonitor = null,
-        LanguageViewModel? language = null,
-        GCodeViewerViewModel? gcodeViewer = null,
-        ToolWindowsViewModel? toolWindows = null)
+    /// <summary>
+    /// Composes the feature ViewModels the shell binds. Each feature registers its own ViewModel
+    /// (see <c>IFeatureModule</c>), so the shell asks for the ones it needs instead of enumerating
+    /// twenty constructor parameters — see <see cref="IShellFeatures"/>.
+    /// </summary>
+    public MainViewModel(IShellFeatures features)
     {
-        Connection = connection;
-        Status = status;
-        Job = job;
-        Jog = jog;
-        MDI = mdi;
-        Console = console;
-        Settings = settings;
-        Offsets = offsets;
-        Tools = tools;
-        AppConfig = appConfig;
-        GCodeList = gcodeList;
-        MacroExecute = macroExecute;
-        Goto = gotoView;
-        WorkParameters = workParameters;
-        Outline = outline;
-        MachinePosition = machinePosition;
-        THCMonitor = thcMonitor;
-        Language = language;
-        GCodeViewer = gcodeViewer;
-        ToolWindows = toolWindows;
+        ArgumentNullException.ThrowIfNull(features);
+
+        // Features the chrome and the tab strip cannot work without.
+        Connection = features.Require<ConnectionViewModel>();
+        Status = features.Require<StatusViewModel>();
+        Job = features.Require<JobViewModel>();
+        Jog = features.Require<JogViewModel>();
+        MDI = features.Require<MDIViewModel>();
+        Console = features.Require<ConsoleViewModel>();
+        Settings = features.Require<SettingsViewModel>();
+
+        // Optional features: an absent one leaves its panel empty rather than failing the shell.
+        Offsets = features.Optional<OffsetViewModel>();
+        Tools = features.Optional<ToolViewModel>();
+        AppConfig = features.Optional<AppConfigViewModel>();
+        GCodeList = features.Optional<GCodeListViewModel>();
+        MacroExecute = features.Optional<MacroExecuteViewModel>();
+        Goto = features.Optional<GotoViewModel>();
+        WorkParameters = features.Optional<WorkParametersViewModel>();
+        Outline = features.Optional<OutlineViewModel>();
+        MachinePosition = features.Optional<MachinePositionViewModel>();
+        THCMonitor = features.Optional<THCMonitorViewModel>();
+        Language = features.Optional<LanguageViewModel>();
+        GCodeViewer = features.Optional<GCodeViewerViewModel>();
+        ToolWindows = features.Optional<ToolWindowsViewModel>();
     }
 
-    // ── Sub-ViewModels (exposed for XAML binding) ───────
+    // ── Feature ViewModels (exposed for XAML binding) ───────
 
     public ConnectionViewModel Connection { get; }
     public StatusViewModel Status { get; }
