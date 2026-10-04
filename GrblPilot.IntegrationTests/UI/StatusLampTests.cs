@@ -6,7 +6,7 @@ using Avalonia.VisualTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 using GrblPilot.Avalonia.App.Converters;
-using GrblPilot.Avalonia.App.Views;
+using GrblPilot.Avalonia.App.Features.MachineStatus;
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;

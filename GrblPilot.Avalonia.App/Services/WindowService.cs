@@ -7,7 +7,10 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using GrblPilot.Avalonia.App.Views;
+using GrblPilot.Avalonia.App.Features.AppConfig;
+using GrblPilot.Avalonia.App.Features.Connection;
+using GrblPilot.Avalonia.App.Features.ToolWindows;
+using GrblPilot.Avalonia.App.Shell;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.UI.Services;
 using GrblPilot.UI.Features.AppConfig;

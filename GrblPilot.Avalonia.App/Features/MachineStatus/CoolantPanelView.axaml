@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GrblPilot.UI.Features.MachineStatus"
+             x:Class="GrblPilot.Avalonia.App.Features.MachineStatus.CoolantPanelView"
+             x:DataType="vm:StatusViewModel">
+
+    <!-- Coolant panel — flood / mist toggles. The host passes the StatusViewModel as DataContext. -->
+    <Border Padding="6" Margin="0,0,0,4"
+            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
+            Background="#2D2D2D">
+        <StackPanel Spacing="4">
+            <TextBlock Text="{DynamicResource Grbl_CoolantSection}" FontWeight="Bold" FontSize="15" Foreground="#E8E8E8"/>
+            <Grid ColumnDefinitions="*,*">
+                <Border Grid.Column="0" Padding="4" Margin="0,0,4,0"
+                        BorderBrush="#505050" BorderThickness="1" CornerRadius="2">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{DynamicResource Grbl_CoolantFlood}" VerticalAlignment="Center" FontSize="15" Width="40"/>
+                        <ToggleButton IsChecked="{Binding IsFlood}"
+                                      Command="{Binding CoolantFloodToggleCommand}"
+                                      Width="44" Height="26" FontSize="11" FontWeight="SemiBold">
+                            <ToggleButton.Styles>
+                                <Style Selector="ToggleButton:checked">
+                                    <Setter Property="Background" Value="#4CAF50"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                    <Setter Property="Content" Value="ON"/>
+                                </Style>
+                                <Style Selector="ToggleButton:not(:checked)">
+                                    <Setter Property="Background" Value="#444"/>
+                                    <Setter Property="Foreground" Value="#666"/>
+                                    <Setter Property="Content" Value="OFF"/>
+                                </Style>
+                            </ToggleButton.Styles>
+                        </ToggleButton>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Padding="4" Margin="4,0,0,0"
+                        BorderBrush="#505050" BorderThickness="1" CornerRadius="2">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{DynamicResource Grbl_CoolantMist}" VerticalAlignment="Center" FontSize="15" Width="40"/>
+                        <ToggleButton IsChecked="{Binding IsMist}"
+                                      Command="{Binding CoolantMistToggleCommand}"
+                                      Width="44" Height="26" FontSize="11" FontWeight="SemiBold">
+                            <ToggleButton.Styles>
+                                <Style Selector="ToggleButton:checked">
+                                    <Setter Property="Background" Value="#2196F3"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                    <Setter Property="Content" Value="ON"/>
+                                </Style>
+                                <Style Selector="ToggleButton:not(:checked)">
+                                    <Setter Property="Background" Value="#444"/>
+                                    <Setter Property="Foreground" Value="#666"/>
+                                    <Setter Property="Content" Value="OFF"/>
+                                </Style>
+                            </ToggleButton.Styles>
+                        </ToggleButton>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>

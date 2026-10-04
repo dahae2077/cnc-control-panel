@@ -1,0 +1,68 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GrblPilot.UI.Features.Settings"
+             x:Class="GrblPilot.Avalonia.App.Features.Settings.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+    <DockPanel Margin="8">
+        <!-- Top bar: status + Export/Import (small, right) -->
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,4" ColumnDefinitions="*,Auto,Auto">
+            <TextBlock Grid.Column="0" Text="{Binding StatusMessage}"
+                       VerticalAlignment="Center" FontSize="11" Foreground="Gray"/>
+            <Button Grid.Column="1" Content="{DynamicResource Settings_Export}" Width="70" Height="24"
+                    FontSize="10" Margin="0,0,4,0"
+                    Command="{Binding ExportSettingsCommand}"/>
+            <Button Grid.Column="2" Content="{DynamicResource Settings_Import}" Width="70" Height="24"
+                    FontSize="10"
+                    Command="{Binding ImportSettingsCommand}"/>
+        </Grid>
+
+        <!-- Bottom bar: Save / Restore -->
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal"
+                    Margin="0,4,0,0" Spacing="4">
+            <Button Content="{DynamicResource Common_Save}" Width="60"
+                    Command="{Binding SaveAllCommand}"
+                    IsEnabled="{Binding HasUnsavedChanges}"/>
+            <Button Content="{DynamicResource Settings_RestoreDefaults}" Width="80"
+                    Command="{Binding RestoreCommand}"/>
+        </StackPanel>
+
+        <!-- Grouped settings with Expanders -->
+        <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding SettingGroups}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Expander Header="{Binding GroupName}" Margin="0,2"
+                                  ExpandDirection="Down" IsExpanded="True">
+                            <ItemsControl ItemsSource="{Binding Settings}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid ColumnDefinitions="50,140,100,60,*" Margin="2"
+                                              Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding Id, StringFormat='${0}'}"
+                                                       FontWeight="Bold" VerticalAlignment="Center"
+                                                       Margin="4,0"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Name}"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                            <TextBox Grid.Column="2" Text="{Binding Value}"
+                                                     VerticalAlignment="Center" FontFamily="Consolas"
+                                                     Margin="0,0,4,0"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding Unit}"
+                                                       VerticalAlignment="Center" Margin="4,0,0,0"
+                                                       Foreground="Gray" FontSize="10"/>
+                                            <TextBlock Grid.Column="4" Text="{Binding Description}"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Margin="8,0,0,0" Foreground="Gray" FontSize="10"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Expander>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

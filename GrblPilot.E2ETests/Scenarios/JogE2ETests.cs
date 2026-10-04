@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using GrblPilot.Avalonia.App.Controls;
-using GrblPilot.Avalonia.App.Views;
+using GrblPilot.Avalonia.App.Features.Jog;
 using GrblPilot.Core.Grbl;
 using GrblPilot.E2ETests.Support;
 using Xunit.Abstractions;

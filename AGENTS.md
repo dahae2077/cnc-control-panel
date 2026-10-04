@@ -218,8 +218,8 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 
 ### 네이밍
 
-- 네임스페이스: `GrblPilot.Core.GCode`, `GrblPilot.Infrastructure`, `GrblPilot.UI.Features.<기능>` (예: `GrblPilot.UI.Features.Job`), `GrblPilot.UI.Shell` (셸 ViewModel), `GrblPilot.Avalonia.App.Views`
-- **기능 폴더 = 네임스페이스**: ViewModel·모듈은 `GrblPilot.UI/Features/<기능>/`에 있고 네임스페이스도 `GrblPilot.UI.Features.<기능>`이다. 폴더와 네임스페이스가 어긋나면 에이전트가 경로로 책임을 찾지 못한다
+- 네임스페이스: `GrblPilot.Core.GCode`, `GrblPilot.Infrastructure`, `GrblPilot.UI.Features.<기능>`, `GrblPilot.UI.Shell`, `GrblPilot.Avalonia.App.Features.<기능>`, `GrblPilot.Avalonia.App.Shell`
+- **기능 폴더 = 네임스페이스**: ViewModel·모듈은 `GrblPilot.UI/Features/<기능>/`에, 그 기능의 패널 뷰는 `GrblPilot.Avalonia.App/Features/<기능>/`에 있고 네임스페이스도 각각 `…Features.<기능>`이다. 폴더와 네임스페이스가 어긋나면 에이전트가 경로로 책임을 찾지 못한다. 셸이 호스팅하는 뷰(MainWindow·GrblTabView·StatusBarView)는 `Shell/`
 - 인터페이스: `IXxx` (예: `IGCodeParser`, `IGrblProtocol`)
 - 구현체: `Xxx` (예: `GCodeParser`, `GrblProtocol`)
 - ViewModel: `XxxViewModel` (예: `JobViewModel`)
@@ -287,7 +287,10 @@ GrblPilot.slnx                      # 새 솔루션
 │   ├── Localization/              # ILocalizationService (문화권 전환 계약)
 │   └── Extensions/                # AddGrblPilotUI() — 기능 모듈을 순회 등록
 ├── GrblPilot.Avalonia.App/         # Avalonia Views + DI Host (WinExe, net9.0)
-│   ├── Views/                     # MainWindow, DROControl, GCodeListView, ConsoleView, CoolantPanelView, ...
+│   ├── Features/                  # 기능 패널 뷰 — 네임스페이스 GrblPilot.Avalonia.App.Features.<기능>
+│   │   └── <기능>/                 #   (Job/GCodeListView.axaml, MachineStatus/DROControl.axaml, …)
+│   ├── Shell/                     # 셸이 직접 호스팅하는 뷰 (MainWindow, GrblTabView, StatusBarView, ProbingView)
+│   ├── Controls/                  # 기능 무관 공용 컨트롤 (JogButton, ToolpathCanvas, …)
 │   ├── Services/                  # WindowService, MessageBoxService, ThemeService, DebugAutoConnect, ...
 │   ├── Converters/                # IValueConverter 구현 + Converters.axaml
 │   ├── Locale/                    # Strings.ko-KR.axaml / Strings.en-US.axaml

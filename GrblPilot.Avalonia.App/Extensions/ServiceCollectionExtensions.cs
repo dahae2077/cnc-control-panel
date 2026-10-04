@@ -37,7 +37,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 using GrblPilot.Avalonia.App.Services;
-using GrblPilot.Avalonia.App.Views;
+using GrblPilot.Avalonia.App.Shell;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.Core.Extensions;
 using GrblPilot.Infrastructure;

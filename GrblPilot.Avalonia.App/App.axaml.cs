@@ -41,7 +41,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using GrblPilot.Avalonia.App.Extensions;
 using GrblPilot.Avalonia.App.Services;
-using GrblPilot.Avalonia.App.Views;
+using GrblPilot.Avalonia.App.Shell;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.UI.Services;
 using Microsoft.Extensions.Configuration;

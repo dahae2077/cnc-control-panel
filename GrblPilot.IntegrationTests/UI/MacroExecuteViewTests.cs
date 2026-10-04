@@ -2,7 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using CommunityToolkit.Mvvm.Input;
-using GrblPilot.Avalonia.App.Views;
+using GrblPilot.Avalonia.App.Features.Macros;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.Grbl;

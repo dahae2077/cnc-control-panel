@@ -4,7 +4,7 @@ using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using GrblPilot.Avalonia.App.Controls;
-using GrblPilot.Avalonia.App.Views;
+using GrblPilot.Avalonia.App.Features.Mdi;
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;

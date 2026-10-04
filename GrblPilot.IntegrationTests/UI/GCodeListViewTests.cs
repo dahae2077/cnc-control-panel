@@ -3,7 +3,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using GrblPilot.Avalonia.App.Extensions;
-using GrblPilot.Avalonia.App.Views;
+using GrblPilot.Avalonia.App.Features.Job;
 using Microsoft.Extensions.DependencyInjection;
 
 using GrblPilot.UI.Features.Job;

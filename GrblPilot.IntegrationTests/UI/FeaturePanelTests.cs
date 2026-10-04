@@ -4,7 +4,8 @@ using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using GrblPilot.Avalonia.App.Extensions;
-using GrblPilot.Avalonia.App.Views;
+using GrblPilot.Avalonia.App.Features.MachineStatus;
+using GrblPilot.Avalonia.App.Shell;
 using Microsoft.Extensions.Hosting;
 
 using GrblPilot.UI.Features.MachineStatus;

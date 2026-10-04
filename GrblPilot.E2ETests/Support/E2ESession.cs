@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Logging;
 using GrblPilot.Avalonia.App.Extensions;
-using GrblPilot.Avalonia.App.Views;
+using GrblPilot.Avalonia.App.Shell;
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Infrastructure;

@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using GrblPilot.Avalonia.App.Controls;
 using GrblPilot.Avalonia.App.Extensions;
-using GrblPilot.Avalonia.App.Views;
+using GrblPilot.Avalonia.App.Shell;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;

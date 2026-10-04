@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
-using GrblPilot.Avalonia.App.Views;
+using GrblPilot.Avalonia.App.Features.Connection;
 using GrblPilot.Core.Communication;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Features.Connection;

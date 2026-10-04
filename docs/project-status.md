@@ -200,12 +200,15 @@ GrblPilot.Avalonia.App (Avalonia)
 | `GrblTabView`(360줄)에 냉각수·스핀들·피드 패널이 인라인 | 자기 `x:DataType`을 선언한 별도 뷰 3개로 분해(`CoolantPanelView`·`SpindlePanelView`·`FeedOverrideView`) |
 | ViewModel이 단일 폴더에 평면 배치 | **2단계(2026-10-05)**: ViewModel 43개를 `Features/<기능>/`로 옮기고 네임스페이스를 `GrblPilot.UI.Features.<기능>`(셸은 `GrblPilot.UI.Shell`)으로 전환. XAML `xmlns:vm` 30곳·테스트 `using` 함께 갱신 |
 | `MainViewModel`이 기능 ViewModel 20개를 생성자로 받음 | **3단계(2026-10-05)**: `IShellFeatures` 하나로 합성 — `Require<T>()`(없으면 이름을 대며 실패) / `Optional<T>()`(없으면 빈 패널). XAML 바인딩 표면은 그대로다 |
+| View가 평면 폴더(`Avalonia.App/Views/`)에 있고 VM과 다른 네임스페이스 | **4단계(2026-10-05)**: 뷰 31쌍을 `Avalonia.App/Features/<기능>/`(셸 뷰는 `Shell/`)로 옮기고 `x:Class`·네임스페이스를 맞췄다. 셸 XAML 두 곳이 참조 기능마다 접두사를 선언. `LocalizationResourceTests`는 `Views/` 하드코딩을 `Shell/`·`Features/` 재귀 스캔으로 교체 |
 
 **검증(2026-10-05, Debug)**: 빌드 오류 0 · Core **415** · Integration **312(+1 skip)** · E2E **35** — 실패 0.
-(Integration은 신규 11건 포함: 모듈 목록·소유 관계·개별 조립·프로덕션 해석 5건 + 패널 배선 2건 + 셸 합성 4건.)
+(Integration은 신규 11건 포함: 모듈 목록·소유 관계·개별 조립·프로덕션 해석 5건 + 패널 배선 2건 + 셸 합성 4건.
+E2E는 실제 창을 렌더해 탭·버튼·패널을 전수 검증하므로, 파일 이동이 화면을 바꾸지 않았다는 증거가 된다.)
 
-**남은 것(4단계)**: ① `ToolWindowsViewModel`이 다른 기능 ViewModel을 주입받는 유일한 결합 제거
-(또는 앱 메뉴를 셸로 이동) ② `Avalonia.App/Views/*`를 `Features/<기능>/`로 옮겨 VM과 같은 폴더에 둔다.
+**남은 것**: `ToolWindowsViewModel`이 다른 기능 ViewModel(`ConnectionViewModel`·`LanguageViewModel`)을
+직접 주입받는 유일한 기능 간 결합. `ToolWindows`는 앱 메뉴라 성격상 컴포지션 계층이므로, 메뉴를
+셸로 옮기는 방향(`IShellFeatures`가 이미 있으니 셸이 메뉴를 소유)을 함께 검토한다.
 
 ---
 

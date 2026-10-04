@@ -36,19 +36,27 @@ public interface IFeatureModule
 ### 2.2 폴더 배치
 
 ```
-GrblPilot.UI/
-├── Features/
-│   ├── IFeatureModule.cs
-│   ├── FeatureModules.cs                 # 유일한 기능 목록
-│   ├── Connection/                       # 기능 폴더 = 네임스페이스 GrblPilot.UI.Features.Connection
-│   │   ├── ConnectionFeature.cs          #   기능의 DI 등록
-│   │   └── ConnectionViewModel.cs        #   그 기능이 소유한 ViewModel
-│   ├── MachineStatus/
-│   ├── Job/
-│   └── …                                 # 기능당 폴더 1개
-├── Shell/MainViewModel.cs                # 셸 ViewModel (GrblPilot.UI.Shell)
-└── Extensions/ServiceCollectionExtensions.cs
+GrblPilot.UI/                             GrblPilot.Avalonia.App/
+├── Features/                            ├── Features/
+│   ├── IFeatureModule.cs                │   ├── Connection/ConnectionView.axaml(.cs)
+│   ├── FeatureModules.cs                │   ├── MachineStatus/
+│   ├── Connection/                      │   │   ├── DROControl.axaml(.cs)
+│   │   ├── ConnectionFeature.cs         │   │   ├── CoolantPanelView.axaml(.cs)
+│   │   └── ConnectionViewModel.cs       │   │   └── …       # 그 기능의 패널 뷰
+│   ├── MachineStatus/                   │   ├── Job/GCodeListView.axaml(.cs)
+│   ├── Job/                             │   └── …
+│   └── …                                ├── Shell/            # 셸이 직접 호스팅하는 뷰
+├── Shell/MainViewModel.cs               │   ├── MainWindow.axaml(.cs)
+└── Extensions/…                         │   ├── GrblTabView.axaml(.cs)
+                                         │   └── StatusBarView.axaml(.cs)
+                                         ├── Controls/        # 기능 무관 공용 컨트롤
+                                         └── Services/ …
 ```
+
+두 프로젝트의 `Features/<기능>/` 가 같은 이름을 쓴다 — ViewModel은 `GrblPilot.UI.Features.<기능>`,
+패널 뷰는 `GrblPilot.Avalonia.App.Features.<기능>`(셸 뷰는 `GrblPilot.Avalonia.App.Shell`).
+셸 XAML은 참조하는 기능마다 자기 접두사를 선언한다(예: `xmlns:job=…Features.Job`) — 그 목록이
+곧 셸이 조합하는 기능 목록이다.
 
 ### 2.3 기능 경계 (1단계)
 
@@ -124,7 +132,10 @@ public MainViewModel(IShellFeatures features)
    XAML `xmlns:vm` 30곳과 테스트 `using`을 함께 갱신했다.
 2. ~~**3단계 — 셸 합성**~~ — **완료(2026-10-05)**: `MainViewModel`의 20개 생성자 인자를
    `IShellFeatures` 하나로 바꿨다(§2.5). XAML 바인딩 표면은 그대로다.
-3. **4단계 — 뷰 정렬**: `Avalonia.App/Views/*`를 `Features/<기능>/`로 옮겨 VM과 같은 폴더에 둔다.
+3. ~~**4단계 — 뷰 정렬**~~ — **완료(2026-10-05)**: 뷰 31쌍(`.axaml`+`.axaml.cs`)을
+   `GrblPilot.Avalonia.App/Features/<기능>/`(셸 뷰는 `Shell/`)로 옮기고 `x:Class`·네임스페이스를
+   맞췄다. 셸 XAML 두 곳(`MainWindow`, `GrblTabView`)은 참조하는 기능마다 접두사를 선언한다.
+   `LocalizationResourceTests`는 `Views/` 하드코딩 대신 `Shell/`·`Features/`를 재귀 스캔한다.
 4. **ToolWindows 결합 제거**: `ToolWindowsViewModel`이 `ConnectionViewModel`·`LanguageViewModel`을
    직접 주입받는 유일한 기능 간 결합. `ToolWindows`는 앱 메뉴라 성격상 컴포지션 계층이므로,
    메뉴 자체를 셸 쪽으로 옮기는 방향도 함께 검토한다.

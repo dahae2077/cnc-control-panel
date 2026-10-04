@@ -1,0 +1,248 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GrblPilot.UI.Shell"
+             xmlns:console="clr-namespace:GrblPilot.Avalonia.App.Features.Console"
+             xmlns:goto="clr-namespace:GrblPilot.Avalonia.App.Features.Goto"
+             xmlns:job="clr-namespace:GrblPilot.Avalonia.App.Features.Job"
+             xmlns:jog="clr-namespace:GrblPilot.Avalonia.App.Features.Jog"
+             xmlns:machineStatus="clr-namespace:GrblPilot.Avalonia.App.Features.MachineStatus"
+             xmlns:macros="clr-namespace:GrblPilot.Avalonia.App.Features.Macros"
+             xmlns:mdi="clr-namespace:GrblPilot.Avalonia.App.Features.Mdi"
+             xmlns:outline="clr-namespace:GrblPilot.Avalonia.App.Features.Outline"
+             xmlns:viewer="clr-namespace:GrblPilot.Avalonia.App.Features.Viewer"
+             xmlns:workParameters="clr-namespace:GrblPilot.Avalonia.App.Features.WorkParameters"
+             x:Class="GrblPilot.Avalonia.App.Shell.GrblTabView"
+             x:DataType="vm:MainViewModel">
+<DockPanel Margin="4">
+    <!-- ── 좌측 영역: DRO + Signals ── -->
+    <Border DockPanel.Dock="Left" Width="228" Padding="6"
+            Margin="0,0,6,0"
+            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
+            Background="#2D2D2D">
+        <ScrollViewer>
+            <StackPanel Spacing="0" DataContext="{Binding Status}">
+                <machineStatus:DROControl/>
+                <Separator Margin="0,6" Background="#444"/>
+                <machineStatus:SignalsControl/>
+            </StackPanel>
+        </ScrollViewer>
+    </Border>
+
+    <!-- ── 우측 영역: 제어 패널 + 세로 퀵 탭 ── -->
+    <!-- 조그는 전환 대상이 아니라 하단에 상시 표시한다(MainViewModel.SwitchQuickPanel 참조). -->
+    <DockPanel DockPanel.Dock="Right" Width="420" Margin="6,0,0,0">
+        <!-- 우측 가장자리 세로 퀵 탭 버튼 -->
+        <Border DockPanel.Dock="Right" Width="40"
+                Background="#2D2D2D"
+                BorderBrush="#555" BorderThickness="1,1,1,1">
+        <StackPanel Spacing="0">
+            <ToggleButton Content="M" Height="36" Width="38"
+                          FontWeight="Bold" FontSize="15"
+                          ToolTip.Tip="{DynamicResource Grbl_QuickMacro}"
+                          IsChecked="{Binding IsQuickPanelMacro}"
+                          Command="{Binding SwitchQuickPanelCommand}"
+                          CommandParameter="Macro"/>
+            <ToggleButton Content="G" Height="36" Width="38"
+                          FontWeight="Bold" FontSize="15"
+                          ToolTip.Tip="{DynamicResource Grbl_QuickGoto}"
+                          IsChecked="{Binding IsQuickPanelGoto}"
+                          Command="{Binding SwitchQuickPanelCommand}"
+                          CommandParameter="Goto"/>
+            <ToggleButton Content="O" Height="36" Width="38"
+                          FontWeight="Bold" FontSize="15"
+                          ToolTip.Tip="{DynamicResource Grbl_QuickOutline}"
+                          IsChecked="{Binding IsQuickPanelOutline}"
+                          Command="{Binding SwitchQuickPanelCommand}"
+                          CommandParameter="Outline"/>
+            <ToggleButton Content="MP" Height="36" Width="38"
+                          FontWeight="Bold" FontSize="11"
+                          ToolTip.Tip="{DynamicResource Grbl_QuickMachinePos}"
+                          IsChecked="{Binding IsQuickPanelMachinePos}"
+                          Command="{Binding SwitchQuickPanelCommand}"
+                          CommandParameter="MachinePos"/>
+        </StackPanel>
+        </Border>
+
+        <!-- 컨텐츠 영역: 퀵 패널(채움) + 조그 + MDI
+             도킹 순서가 곧 배치다 — 먼저 선언한 Bottom 이 더 아래에 놓이므로 MDI 가 맨 아래,
+             조그가 그 위에 온다. -->
+        <DockPanel>
+            <!-- MDI 입력창 — 오른쪽 열 맨 아래에 붙는다. -->
+            <mdi:MDIView DockPanel.Dock="Bottom" DataContext="{Binding MDI}"/>
+            <!-- 조그 — 가장 자주 쓰는 수동 제어라 퀵 탭 뒤에 숨기지 않고 항상 노출한다.
+                 ScrollViewer 로 감싸 창이 낮아도 버튼이 찌그러지는 대신 스크롤되게 한다. -->
+            <ScrollViewer DockPanel.Dock="Bottom" Margin="0,4,0,0">
+                <jog:JogView DataContext="{Binding Jog}"/>
+            </ScrollViewer>
+            <Grid>
+            <!-- ── 메인 패널 (기본) ── -->
+            <ScrollViewer IsVisible="{Binding IsQuickPanelMain}">
+                <StackPanel Spacing="0">
+                    <Border Padding="6" Margin="0,0,0,4"
+                            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
+                            Background="#2D2D2D">
+                        <workParameters:WorkParametersView DataContext="{Binding WorkParameters}"/>
+                    </Border>
+                    <!-- 냉각수 / 스핀들 / 피드·급이송 — 각각 기능 단위 패널 뷰로 분해했다.
+                         세 뷰 모두 StatusViewModel 을 DataContext 로 받는다. -->
+                    <machineStatus:CoolantPanelView DataContext="{Binding Status}"/>
+                    <machineStatus:SpindlePanelView DataContext="{Binding Status}"/>
+                    <machineStatus:FeedOverrideView DataContext="{Binding Status}"/>
+                    <machineStatus:THCMonitorView DataContext="{Binding THCMonitor}" Margin="0,4,0,0"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ── Macro 패널 ── -->
+            <ScrollViewer IsVisible="{Binding IsQuickPanelMacro}">
+                <StackPanel Margin="4">
+                    <macros:MacroExecuteView DataContext="{Binding MacroExecute}"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ── Goto 패널 ── -->
+            <ScrollViewer IsVisible="{Binding IsQuickPanelGoto}">
+                <StackPanel Margin="4">
+                    <goto:GotoView DataContext="{Binding Goto}"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ── Outline 패널 ── -->
+            <ScrollViewer IsVisible="{Binding IsQuickPanelOutline}">
+                <StackPanel Margin="4">
+                    <outline:OutlineView DataContext="{Binding Outline}"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ── Machine Position 패널 ── -->
+            <ScrollViewer IsVisible="{Binding IsQuickPanelMachinePos}">
+                <StackPanel Margin="4">
+                    <machineStatus:MachinePositionView DataContext="{Binding MachinePosition}"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+        </DockPanel>
+    </DockPanel>
+
+    <!-- ── 하단 제어 바 ── -->
+    <DockPanel DockPanel.Dock="Bottom">
+        <Border Padding="6,5" BorderBrush="#555"
+                BorderThickness="0,1,0,0" Background="#252525">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4">
+                    <Button Content="{DynamicResource Grbl_Home}" Width="90" Height="34"
+                            FontWeight="Bold" FontSize="15"
+                            Background="#444" Foreground="#E8E8E8"
+                            BorderBrush="#999" CornerRadius="3"
+                            Command="{Binding Status.HomeCommand}"
+                            ToolTip.Tip="{DynamicResource Grbl_HomeTip}"/>
+                    <Button Content="{DynamicResource Grbl_Unlock}" Width="80" Height="34"
+                            FontWeight="Bold" FontSize="15"
+                            Background="#444" Foreground="#E8E8E8"
+                            BorderBrush="#999" CornerRadius="3"
+                            Command="{Binding Status.UnlockCommand}"
+                            ToolTip.Tip="{DynamicResource Grbl_UnlockTip}"/>
+                    <Button Content="{DynamicResource Grbl_Reset}" Width="72" Height="34"
+                            FontWeight="Bold" FontSize="15"
+                            Background="#FF0000" Foreground="White"
+                            BorderBrush="#D00000" CornerRadius="3"
+                            Command="{Binding Status.SoftResetCommand}"
+                            ToolTip.Tip="{DynamicResource Grbl_SoftResetTip}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal"
+                            HorizontalAlignment="Center" Spacing="4"
+                            DataContext="{Binding Job}">
+                    <Button Content="{DynamicResource Job_CycleStart}" Width="120" Height="34"
+                            FontWeight="Bold" FontSize="15"
+                            Background="#4CAF50" Foreground="White"
+                            BorderBrush="#388E3C" CornerRadius="3"
+                            Command="{Binding StartJobCommand}"
+                            IsEnabled="{Binding CanStart}"
+                            ToolTip.Tip="{DynamicResource Job_StartTip}"/>
+                    <Button Content="{DynamicResource Job_FeedHold}" Width="110" Height="34"
+                            FontWeight="Bold" FontSize="15"
+                            Background="#FF9800" Foreground="White"
+                            BorderBrush="#F57C00" CornerRadius="3"
+                            Command="{Binding PauseJobCommand}"
+                            IsEnabled="{Binding CanPause}"
+                            ToolTip.Tip="{DynamicResource Job_PauseTip}"/>
+                    <Button Content="{DynamicResource Job_Stop}" Width="90" Height="34"
+                            FontWeight="Bold" FontSize="15"
+                            Background="#F44336" Foreground="White"
+                            BorderBrush="#D32F2F" CornerRadius="3"
+                            Command="{Binding StopJobCommand}"
+                            IsEnabled="{Binding CanStop}"
+                            ToolTip.Tip="{DynamicResource Job_StopTip}"/>
+                    <Button Content="{DynamicResource Job_Rewind}" Width="100" Height="34"
+                            FontWeight="Bold" FontSize="15"
+                            Background="#607D8B" Foreground="White"
+                            BorderBrush="#455A64" CornerRadius="3"
+                            Command="{Binding ResetCommand}"
+                            ToolTip.Tip="{DynamicResource Job_RewindTip}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            DataContext="{Binding Job}">
+                    <ProgressBar Width="100" Height="14"
+                                 Value="{Binding ProgressPercent}"
+                                 Minimum="0" Maximum="100"
+                                 VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding ProgressPercent, StringFormat={}{0:F0}%}"
+                               Margin="6,0,0,0" MinWidth="36"
+                               VerticalAlignment="Center" FontSize="14"
+                               Foreground="#BBBBBB"/>
+                    <TextBlock Text="{Binding CurrentLine, StringFormat='  \{0\}'}"
+                               VerticalAlignment="Center" FontSize="14"
+                               Foreground="#888"/>
+                    <TextBlock Text="{Binding TotalLines, StringFormat='/\{0\}'}"
+                               Margin="0,0,8,0"
+                               VerticalAlignment="Center" FontSize="14"
+                               Foreground="#888"/>
+                    <TextBlock Text="{Binding FileName}"
+                               VerticalAlignment="Center" FontSize="14"
+                               MaxWidth="180" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{DynamicResource Job_CurrentFile}"
+                               Foreground="#BBB"/>
+                    <TextBlock Text="{Binding ToolIndex, StringFormat='  T\{0\}'}"
+                               VerticalAlignment="Center" FontSize="14"
+                               Foreground="#888"/>
+                    <!-- Manual tool change: the controller is holding the program until the
+                         operator confirms the change with cycle start. -->
+                    <TextBlock Text="{DynamicResource Job_ToolChangePrompt}"
+                               IsVisible="{Binding IsAwaitingToolChange}"
+                               Margin="10,0,0,0"
+                               VerticalAlignment="Center" FontSize="14" FontWeight="Bold"
+                               Foreground="#FFB300"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </DockPanel>
+
+    <!-- ── 중앙: GCode 서브탭 ── -->
+    <!-- NOTE: no DataContext override here — the sub-tabs resolve
+         GCodeList / Console against MainViewModel. -->
+    <DockPanel>
+        <!-- 서브탭 순서 = MainViewModel.GcodeAreaTabIndex 계약.
+             0 = 프로그램(목록 ‖ 3D 뷰 분할), 1 = 콘솔. -->
+        <TabControl TabStripPlacement="Bottom" Margin="0,4,0,0" SelectedIndex="{Binding GcodeAreaTabIndex}">
+            <TabItem Header="{DynamicResource Grbl_ProgramTab}">
+                <!-- 목록과 3D 뷰를 나란히 두고 스플리터로 폭을 조절한다: 프로그램을 보면서
+                     동시에 형상을 확인하기 위해서다. -->
+                <Grid ColumnDefinitions="11*,4,9*">
+                    <job:GCodeListView Grid.Column="0" DataContext="{Binding GCodeList}" Margin="4"/>
+
+                    <GridSplitter Grid.Column="1" Name="ProgramSplitter"
+                                  ResizeDirection="Columns"
+                                  Background="#484848"
+                                  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+
+                    <viewer:ToolpathView x:Name="Viewer3DPane" Grid.Column="2" Margin="4"
+                                        DataContext="{Binding GCodeViewer}"/>
+                </Grid>
+            </TabItem>
+            <TabItem Header="{DynamicResource Grbl_ConsoleTab}">
+                <console:ConsoleView DataContext="{Binding Console}" Margin="4"/>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</DockPanel>
+</UserControl>

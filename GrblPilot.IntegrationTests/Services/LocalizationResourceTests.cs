@@ -20,13 +20,26 @@ public class LocalizationResourceTests
         return dir!.FullName;
     }
 
+    /// <summary>
+    /// Every view XAML in the app head: the shell's own views plus the feature panels, wherever
+    /// the feature folders put them (docs/feature-modules-redesign.md §4-3). <c>Locale/</c> and the
+    /// converters' resource dictionary are not views and are excluded.
+    /// </summary>
+    private static IEnumerable<string> ViewFiles(string appDir) =>
+        new[] { "Shell", "Features" }
+            .Select(sub => Path.Combine(appDir, sub))
+            .Where(Directory.Exists)
+            .SelectMany(dir => Directory.EnumerateFiles(dir, "*.axaml", SearchOption.AllDirectories))
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
+                        && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"));
+
     [Fact]
     public void Every_View_Key_Exists_In_Every_Culture()
     {
         string appDir = Path.Combine(RepoRoot(), "GrblPilot.Avalonia.App");
         var viewKeys = new SortedSet<string>();
 
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(appDir, "Views"), "*.axaml"))
+        foreach (var file in ViewFiles(appDir))
         {
             string xaml = StripComments(File.ReadAllText(file));
             // Only text-bearing attributes are localised; theme brushes use DynamicResource too.
@@ -66,13 +79,13 @@ public class LocalizationResourceTests
         string appDir = Path.Combine(RepoRoot(), "GrblPilot.Avalonia.App");
         var offenders = new List<string>();
 
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(appDir, "Views"), "*.axaml"))
+        foreach (var file in ViewFiles(appDir))
         {
             string[] lines = StripComments(File.ReadAllText(file)).Split('\n');
             for (int i = 0; i < lines.Length; i++)
             {
                 if (Regex.IsMatch(lines[i], @"[\uAC00-\uD7A3]"))
-                    offenders.Add($"{Path.GetFileName(file)}:{i + 1}: {lines[i].Trim()}");
+                    offenders.Add($"{Path.GetRelativePath(appDir, file)}:{i + 1}: {lines[i].Trim()}");
             }
         }
 

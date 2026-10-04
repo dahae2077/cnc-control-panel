@@ -5,7 +5,7 @@ using Avalonia.Logging;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using GrblPilot.Avalonia.App.Extensions;
-using GrblPilot.Avalonia.App.Views;
+using GrblPilot.Avalonia.App.Shell;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
 using GrblPilot.IntegrationTests.Mocks;

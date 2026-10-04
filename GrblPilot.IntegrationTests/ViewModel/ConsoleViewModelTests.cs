@@ -2,7 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
-using GrblPilot.Avalonia.App.Views;
+using GrblPilot.Avalonia.App.Features.Console;
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
 using GrblPilot.IntegrationTests.Mocks;

@@ -4,7 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using GrblPilot.Avalonia.App.Views;
+using GrblPilot.Avalonia.App.Features.Console;
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
 using GrblPilot.IntegrationTests.Mocks;
