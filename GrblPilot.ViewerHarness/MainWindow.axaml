@@ -54,6 +54,8 @@
                     <NumericUpDown Value="{Binding LinesPerSecond}" Minimum="1" Maximum="5000" Increment="10" Width="140"/>
                     <Button Content="링크 침묵" Command="{Binding ToggleLinkSilenceCommand}"
                             ToolTip.Tip="컨트롤러가 응답을 끊은 상황을 흉내 낸다(상태 표시줄 경고 확인용)"/>
+                    <Button Content="긴 이동 15초" Command="{Binding SimulateLongMoveCommand}"
+                            ToolTip.Tip="긴 이동으로 플래너 버퍼가 차 ok 가 늦는 상황(15~24초 정지)을 재현한다. 실행 라인은 멈추는데 FPS 는 살아 있는지 본다"/>
                 </StackPanel>
 
                 <!-- 뷰어 명령 -->

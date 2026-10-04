@@ -85,6 +85,11 @@ public sealed class GCodeStreamer : IDisposable
     /// <see cref="DefaultAckTimeout"/>. Return true to keep waiting - a feed hold during
     /// a long move delays the acknowledgement until cycle start - or false to
     /// report <see cref="LineAck.TimedOut"/>.
+    /// <para>
+    /// Waiting through a hold is safe because "keep waiting" can no longer mean "wait for ever":
+    /// a controller that stops answering altogether is noticed by
+    /// <see cref="Communication.ILinkWatchdog"/>, which ends the run (docs/project-status.md §3.9).
+    /// </para>
     /// </param>
     public async Task<LineAck> SendAndAwaitAckAsync(
         string line,

@@ -167,6 +167,24 @@ public sealed partial class ViewerHarnessViewModel : ObservableObject, IDisposab
     }
 
     /// <summary>
+    /// Hold the scripted job still for 15 seconds while it keeps looking "running" — which is what a
+    /// controller does while it executes a long move with a full planner buffer. That is why the
+    /// next acknowledgement was 15–24 s late (a 100 mm `G1` at F400 is 15 s of real machining), and
+    /// why a job looked stuck when it was only waiting its turn. Watch the line counter stop while
+    /// the frame counter keeps climbing: that difference is the whole diagnosis.
+    /// </summary>
+    [RelayCommand]
+    private async Task SimulateLongMoveAsync()
+    {
+        StopTimer();
+
+        await Task.Delay(TimeSpan.FromSeconds(15));
+
+        if (_runner.State is Core.Job.JobState.Running)
+            Start();
+    }
+
+    /// <summary>
     /// Called by the window once per painted frame. The count is sampled every second into
     /// <see cref="FramesPerSecond"/>: a number that drops to zero is a window that stopped
     /// painting, which is what a frozen UI looks like from the outside.
