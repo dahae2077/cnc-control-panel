@@ -72,6 +72,8 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크�
 | **실패 시 디버그 번들** | 자동 생성: `failure.txt` + `log.txt` + `state.txt`(VM 스냅샷) + `screen.png`(실제 렌더). 위치 `%TEMP%\grblpilot-e2e\…` 또는 `GRBLPILOT_E2E_ARTIFACTS`, 경로가 테스트 출력에 찍힌다 |
 | 수동 디버깅 | `pwsh tools/run-app-with-simulator.ps1` (시뮬레이터+앱 동시 실행, 로그 파일, `-Stop`으로 정리) |
 | **화면 확인** | `pwsh tools/screenshot-app.ps1 -Crop x,y,w,h -Tag 이름` — 창을 앞으로 올려 **실제 화면 픽셀**을 찍는다(가려진 창의 `PrintWindow`는 stale 프레임을 준다). 나온 경로를 비전 모델로 확인한다 |
+| **UI 전수 조작 (필수)** | UI 먹통·무반응 사고는 "화면을 조작해 보는 테스트가 없어서" 놓친다. 메인 탭·서브 탭을 **전부 실제 클릭**(`E2EInput`)하고, 클릭할 때마다 ① 해당 컨트롤이 선택됐는지(`MainTabIndex`·`GcodeAreaTabIndex`) ② 그 탭의 내용이 **붙어 있고 보이며 크기가 0이 아닌지** ③ 사용자에게 보이는 버튼이 **죽어 있지 않은지**(Command 배선 또는 클릭 후 VM/수신 라인 변화) 를 단언한다 |
+| 회귀 고정 | 위 전수 조작은 `GrblPilot.E2ETests/Scenarios/UiSurfaceE2ETests.cs` 가 담당한다. UI 표면을 추가/변경하면 여기에도 시나리오를 추가한다 |
 
 ### UI 디버깅 — 스크린샷 + 비전 해석
 
@@ -95,6 +97,19 @@ UI 문제(패널이 비어 보임, 숫자가 안 바뀜, 버튼이 무반응처�
 - **stale 이미지로 "UI 스레드가 막혔다"고 단정 금지.** 디스패처 생존은 `Dispatcher.UIThread.InvokeAsync` 프로브로, 창 응답은 밖에서 `SendMessageTimeout(WM_NULL)` 로 잰다(0 이면 hang).
 - **포인터가 창 위에 있어야만 재현되는 버그가 있다.** 자동 재현만 돌리면 마우스 경로(팬/줌/캡처/호버)가 아예 실행되지 않는다. 시각 결함을 재현할 때는 창을 최상위로 올려 두고, 필요하면 합성 클릭(`SetCursorPos` + `mouse_event`)까지 쓴다.
 - **결함 캡처는 E2E 디버그 번들의 `screen.png` 와 같은 시점을 본다.** 실패 번들(`%TEMP%\grblpilot-e2e\…`)의 `screen.png`·`state.txt` 와 손으로 찍은 샷을 나란히 비교한다.
+- **PS 5.1 보조 스크립트에 한글을 쓰면 BOM 을 붙인다.** `Out-File -Encoding utf8` 은 BOM 없는 UTF-8 이라 `powershell.exe`(5.1)가 ANSI 로 읽어 한글 문자열이 깨진다 → `[System.IO.File]::WriteAllText($p, $s, [System.Text.UTF8Encoding]::new($true))`. (`tools/screenshot-app.ps1` 은 파일 자체에 BOM 이 있어 안전하다.)
+
+**실패 → 스크린샷 관측 → 디버깅 루프 (테스트가 실패하면 이 순서로 돈다)**
+
+| # | 하는 일 | 도구 |
+|---|---------|------|
+| 1 | 실패한 시나리오 이름과 단언문을 읽는다 | `dotnet test` 출력 |
+| 2 | 자동 번들(`failure.txt`·`log.txt`·`state.txt`·`screen.png`) 경로를 연다 | 테스트 출력의 artifacts 경로 |
+| 3 | **`screen.png` 를 비전 모델로 읽어 "무엇이 보이는지"를 먼저 말로 적는다** — 기대와 실제의 화면 차이가 원인 범주를 정한다 | `view_image` |
+| 4 | 필요하면 실행 중 앱에서 같은 화면을 손으로 다시 찍어 대조한다(창을 최상위로) | `tools/screenshot-app.ps1` |
+| 5 | 화면 주장을 실측으로 교차 검증한다 — VM 값·프로토콜 로그·UIA 트리(컨트롤 존재/선택 여부)·디스패처 생존 | 앱 로그, `AutomationElement`, `Dispatcher.UIThread` 프로브 |
+| 6 | 원인을 코드에서 확인하고 **Red 테스트로 고정한 뒤** 고친다(§에이전트 작업 흐름 2~3) | `dotnet test` |
+| 7 | 수정 전/후를 **같은 `-Crop`·`-Tag` 로 두 장** 찍어 픽셀 차이로 확인하고, 커밋 메시지·문서에 그 경로를 남긴다 | `tools/screenshot-app.ps1` |
 
 ### 에이전트 작업 흐름
 
