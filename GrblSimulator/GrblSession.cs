@@ -166,6 +166,7 @@ public class GrblSession : IDisposable
             case GrblCommands.CMD_RESET: // 0x18 — Soft reset
                 _logger.Log("  ← RT: RESET (0x18)");
                 _planner.Clear();
+                AbortToolChange();
                 _machine.Reset();
                 SendLine(_responses.WelcomeMessage);
                 break;
@@ -173,6 +174,7 @@ public class GrblSession : IDisposable
             case GrblCommands.CMD_STOP: // 0x19 — Stop
                 _logger.Log("  ← RT: STOP (0x19)");
                 _planner.Clear();
+                AbortToolChange();
                 _machine.SetState(GrblState.Idle);
                 break;
 
@@ -362,6 +364,27 @@ public class GrblSession : IDisposable
         _toolChangeRelease?.TrySetResult(true);
     }
 
+    /// <summary>
+    /// Drop a parked manual tool change: a reset or a stop ends the program, so the line the change
+    /// was holding goes with it instead of keeping the line executor blocked for good.
+    /// </summary>
+    /// <remarks>
+    /// Releasing with <c>false</c> tells the executor the line was abandoned, so it is not
+    /// acknowledged — a sender that got an "ok" here would stream on as if the controller had
+    /// taken the line.
+    /// </remarks>
+    private void AbortToolChange()
+    {
+        if (!_machine.ToolChangePending)
+            return;
+
+        _logger.Log("  → tool change dropped (reset/stop)");
+
+        _machine.ToolChangePending = false;
+        _toolChangeRelease?.TrySetResult(false);
+        _toolChangeRelease = null;
+    }
+
     #endregion
 
     #region Line processing
@@ -401,11 +424,22 @@ public class GrblSession : IDisposable
             {
                 _logger.Log("  → (M6 parked — the line is acknowledged after the tool ack and a cycle start)");
 
-                _toolChangeRelease = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                await _toolChangeRelease.Task.ConfigureAwait(false);
+                var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                _toolChangeRelease = release;
+
+                bool resumed = await release.Task.ConfigureAwait(false);
 
                 _machine.ToolChangePending = false;
                 _machine.SetState(_planner.IsBusy ? GrblState.Run : GrblState.Idle);
+
+                if (!resumed)
+                {
+                    // The park was aborted (reset, stop): the line went with the program, so it must
+                    // not be acknowledged — the sender would otherwise carry on streaming as if the
+                    // controller had taken it.
+                    _logger.Log("  → tool change aborted (reset/stop)");
+                    return;
+                }
 
                 SendLine("ok");
                 _logger.Log("  → tool change released (cycle start)");

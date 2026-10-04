@@ -382,6 +382,49 @@ public class GrblSessionIntegrationTests : IAsyncLifetime
         conn.Stream.WriteByte(0x80); // CMD_STATUS_REPORT
         Assert.Contains("Tool", await ReadLineAsync(conn.Reader));
     }
+
+    /// <summary>
+    /// A soft reset aborts the program, so it aborts the parked tool change with it. Otherwise the
+    /// line stays held: the executor awaits a release that only cycle start used to give, so after
+    /// a reset the controller still answered real-time commands but silently swallowed every
+    /// following line.
+    /// </summary>
+    [Fact]
+    public async Task SoftReset_WhileAToolChangeIsPending_DropsTheParkedLine()
+    {
+        using var conn = await ConnectAsync();
+        await ReadLineAsync(conn.Reader); // welcome
+
+        await conn.Writer.WriteLineAsync("T1 M6");
+        await Task.Delay(200);            // parked: the line is held
+
+        conn.Stream.WriteByte(0x18);      // CMD_RESET
+        Assert.StartsWith("grblHAL", await ReadLineAsync(conn.Reader)); // welcome on reset
+
+        // The program is gone, so the machine must take a new line again.
+        await conn.Writer.WriteLineAsync("G21");
+        Assert.Equal("ok", await ReadLineAsync(conn.Reader));
+
+        conn.Stream.WriteByte(0x80);
+        Assert.Contains("Idle", await ReadLineAsync(conn.Reader));
+    }
+
+    /// <summary>The same for a stop: the sender gave up on the program, so the held line goes too.</summary>
+    [Fact]
+    public async Task Stop_WhileAToolChangeIsPending_DropsTheParkedLine()
+    {
+        using var conn = await ConnectAsync();
+        await ReadLineAsync(conn.Reader); // welcome
+
+        await conn.Writer.WriteLineAsync("T1 M6");
+        await Task.Delay(200);            // parked
+
+        conn.Stream.WriteByte(0x19);      // CMD_STOP
+        await Task.Delay(100);
+
+        await conn.Writer.WriteLineAsync("G21");
+        Assert.Equal("ok", await ReadLineAsync(conn.Reader));
+    }
 }
 
 /// <summary>Test logger that discards output.</summary>
