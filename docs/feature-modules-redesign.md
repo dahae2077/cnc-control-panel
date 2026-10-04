@@ -40,11 +40,13 @@ GrblPilot.UI/
 ├── Features/
 │   ├── IFeatureModule.cs
 │   ├── FeatureModules.cs                 # 유일한 기능 목록
-│   ├── Connection/ConnectionFeature.cs
-│   ├── MachineStatus/MachineStatusFeature.cs
-│   ├── Job/JobFeature.cs
-│   └── …                                 # 기능당 폴더 1개 + 모듈 파일 1개
-├── ViewModels/                           # (2단계에서 기능 폴더로 이동 예정)
+│   ├── Connection/                       # 기능 폴더 = 네임스페이스 GrblPilot.UI.Features.Connection
+│   │   ├── ConnectionFeature.cs          #   기능의 DI 등록
+│   │   └── ConnectionViewModel.cs        #   그 기능이 소유한 ViewModel
+│   ├── MachineStatus/
+│   ├── Job/
+│   └── …                                 # 기능당 폴더 1개
+├── Shell/MainViewModel.cs                # 셸 ViewModel (GrblPilot.UI.Shell)
 └── Extensions/ServiceCollectionExtensions.cs
 ```
 
@@ -93,13 +95,15 @@ GrblPilot.UI/
 | `FeatureModuleTests.TheModuleList_CoversEveryViewModel` | 등록 누락(또는 목록 밖 등록)을 잡는다 |
 | `FeaturePanelTests` (headless) | 추출한 패널이 실제로 렌더되고 커맨드가 살아 있다 |
 
-## 4. 마이그레이션 (다음 단계)
+## 4. 마이그레이션
 
-1. **2단계 — 파일 이동**: `ViewModels/*.cs`를 `Features/<Name>/`로 옮기고 네임스페이스를
-   `GrblPilot.UI.Features.<Name>`으로 바꾼다. 컴파일 바인딩(`x:DataType`)과 테스트 `using`을
-   함께 갱신한다. **기능 단위로 끊어서** 옮기고 매번 빌드·테스트한다.
+1. ~~**2단계 — 파일 이동**~~ — **완료(2026-10-05)**: ViewModel 43개를 `Features/<기능>/`로 옮기고
+   네임스페이스를 `GrblPilot.UI.Features.<기능>`(셸은 `GrblPilot.UI.Shell`)으로 바꿨다.
+   XAML `xmlns:vm` 30곳과 테스트 `using`을 함께 갱신했다.
 2. **3단계 — 셸 합성**: `MainViewModel`의 20개 생성자 인자를 기능 목록 기반 합성으로 바꾼다.
-3. **4단계 — 뷰 정렬**: `Avalonia.App/Views/*`를 `Features/<Name>/`로 옮겨 VM과 같은 폴더에 둔다.
+3. **4단계 — 뷰 정렬**: `Avalonia.App/Views/*`를 `Features/<기능>/`로 옮겨 VM과 같은 폴더에 둔다.
+4. **ToolWindows 결합 제거**: `ToolWindowsViewModel`이 `ConnectionViewModel`·`LanguageViewModel`을
+   직접 주입받는 유일한 기능 간 결합을 네비게이션 추상화로 바꾼다.
 
 ## 5. 원칙 (기존 AGENTS.md에 추가)
 

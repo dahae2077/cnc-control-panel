@@ -7,10 +7,15 @@ using GrblPilot.Avalonia.App.Views;
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Infrastructure;
-using GrblPilot.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+
+using GrblPilot.UI.Features.AppConfig;
+using GrblPilot.UI.Features.Connection;
+using GrblPilot.UI.Features.Job;
+using GrblPilot.UI.Features.MachineStatus;
+using GrblPilot.UI.Shell;
 
 namespace GrblPilot.E2ETests.Support;
 

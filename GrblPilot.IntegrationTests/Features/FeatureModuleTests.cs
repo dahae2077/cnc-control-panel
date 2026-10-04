@@ -3,9 +3,27 @@ using GrblPilot.Avalonia.App.Extensions;
 using GrblPilot.Core.Extensions;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Features;
-using GrblPilot.UI.ViewModels;
 using GrblPilot.UI.Extensions;
 using Microsoft.Extensions.Hosting;
+
+using GrblPilot.UI.Features.AppConfig;
+using GrblPilot.UI.Features.Connection;
+using GrblPilot.UI.Features.Console;
+using GrblPilot.UI.Features.Converters;
+using GrblPilot.UI.Features.Goto;
+using GrblPilot.UI.Features.Job;
+using GrblPilot.UI.Features.Jog;
+using GrblPilot.UI.Features.MachineStatus;
+using GrblPilot.UI.Features.Macros;
+using GrblPilot.UI.Features.Mdi;
+using GrblPilot.UI.Features.Offsets;
+using GrblPilot.UI.Features.Outline;
+using GrblPilot.UI.Features.Settings;
+using GrblPilot.UI.Features.Tools;
+using GrblPilot.UI.Features.ToolWindows;
+using GrblPilot.UI.Features.Viewer;
+using GrblPilot.UI.Features.Wizards;
+using GrblPilot.UI.Features.WorkParameters;
 
 namespace GrblPilot.IntegrationTests.Features;
 

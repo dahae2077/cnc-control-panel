@@ -10,7 +10,9 @@ using Avalonia.Controls.ApplicationLifetimes;
 using GrblPilot.Avalonia.App.Views;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.UI.Services;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Features.AppConfig;
+using GrblPilot.UI.Features.Connection;
+using GrblPilot.UI.Features.ToolWindows;
 
 namespace GrblPilot.Avalonia.App.Services;
 

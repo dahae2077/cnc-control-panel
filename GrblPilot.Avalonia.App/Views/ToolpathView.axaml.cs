@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using GrblPilot.Avalonia.App.Controls;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Shell;
 
 namespace GrblPilot.Avalonia.App.Views;
 

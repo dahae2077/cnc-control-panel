@@ -6,7 +6,7 @@ using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Machine;
 using GrblPilot.UI.Services;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Features.Viewer;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
 

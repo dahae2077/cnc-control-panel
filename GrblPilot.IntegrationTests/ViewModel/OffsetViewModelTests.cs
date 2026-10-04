@@ -5,7 +5,7 @@ using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
 using GrblPilot.IntegrationTests.Mocks;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Features.Offsets;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
 

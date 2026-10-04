@@ -44,11 +44,12 @@ using GrblPilot.Avalonia.App.Services;
 using GrblPilot.Avalonia.App.Views;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.UI.Services;
-using GrblPilot.UI.ViewModels;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+
+using GrblPilot.UI.Shell;
 
 namespace GrblPilot.Avalonia.App;
 

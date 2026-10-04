@@ -1,8 +1,9 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using GrblPilot.E2ETests.Support;
-using GrblPilot.UI.ViewModels;
 using Xunit.Abstractions;
+
+using GrblPilot.UI.Features.Mdi;
 
 namespace GrblPilot.E2ETests.Scenarios;
 

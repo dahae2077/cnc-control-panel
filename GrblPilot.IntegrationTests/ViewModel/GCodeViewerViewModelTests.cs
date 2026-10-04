@@ -4,8 +4,9 @@ using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Machine;
-using GrblPilot.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+
+using GrblPilot.UI.Features.Viewer;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
 

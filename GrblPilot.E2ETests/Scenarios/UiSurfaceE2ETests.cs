@@ -6,7 +6,6 @@ using Avalonia.VisualTree;
 using FluentAssertions;
 using GrblPilot.Core.Job;
 using GrblPilot.E2ETests.Support;
-using GrblPilot.UI.ViewModels;
 using Xunit.Abstractions;
 
 namespace GrblPilot.E2ETests.Scenarios;

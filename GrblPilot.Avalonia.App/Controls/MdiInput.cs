@@ -39,7 +39,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Features.Mdi;
 
 namespace GrblPilot.Avalonia.App.Controls;
 

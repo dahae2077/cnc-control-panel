@@ -1,8 +1,9 @@
 using GrblPilot.Avalonia.App.Extensions;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.Core.Job;
-using GrblPilot.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+
+using GrblPilot.UI.Features.Job;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
 

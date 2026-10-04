@@ -4,7 +4,7 @@ using Avalonia.LogicalTree;
 using GrblPilot.Avalonia.App.Views;
 using GrblPilot.Core.Communication;
 using GrblPilot.Infrastructure;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Features.Connection;
 
 namespace GrblPilot.IntegrationTests.UI;
 

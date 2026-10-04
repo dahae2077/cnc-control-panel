@@ -41,7 +41,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Input;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Features.Job;
 
 namespace GrblPilot.Avalonia.App.Views;
 

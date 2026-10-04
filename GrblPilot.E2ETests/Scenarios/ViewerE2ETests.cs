@@ -14,9 +14,10 @@ using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Machine;
 using GrblPilot.E2ETests.Support;
-using GrblPilot.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit.Abstractions;
+
+using GrblPilot.UI.Features.Viewer;
 
 namespace GrblPilot.E2ETests.Scenarios;
 

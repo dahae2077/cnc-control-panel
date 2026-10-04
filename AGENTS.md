@@ -217,7 +217,8 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 
 ### 네이밍
 
-- 네임스페이스: `GrblPilot.Core.GCode`, `GrblPilot.Infrastructure`, `GrblPilot.UI.ViewModels`, `GrblPilot.Avalonia.App.Views`
+- 네임스페이스: `GrblPilot.Core.GCode`, `GrblPilot.Infrastructure`, `GrblPilot.UI.Features.<기능>` (예: `GrblPilot.UI.Features.Job`), `GrblPilot.UI.Shell` (셸 ViewModel), `GrblPilot.Avalonia.App.Views`
+- **기능 폴더 = 네임스페이스**: ViewModel·모듈은 `GrblPilot.UI/Features/<기능>/`에 있고 네임스페이스도 `GrblPilot.UI.Features.<기능>`이다. 폴더와 네임스페이스가 어긋나면 에이전트가 경로로 책임을 찾지 못한다
 - 인터페이스: `IXxx` (예: `IGCodeParser`, `IGrblProtocol`)
 - 구현체: `Xxx` (예: `GCodeParser`, `GrblProtocol`)
 - ViewModel: `XxxViewModel` (예: `JobViewModel`)
@@ -276,8 +277,11 @@ GrblPilot.slnx                      # 새 솔루션
 │   ├── StreamFactory.cs
 │   └── CommunicationService.cs    # Comms.com 대체
 ├── GrblPilot.UI/                   # ViewModels + 서비스 계약 (net9.0, UI 프레임워크 무의존)
-│   ├── Features/                  # 기능 모듈: IFeatureModule, FeatureModules.cs + 기능별 폴더
-│   ├── ViewModels/                # Main, Connection, Status, Job, MDI, Settings, ... (2단계에서 기능 폴더로 이동 예정)
+│   ├── Features/                  # 기능 모듈: IFeatureModule, FeatureModules.cs
+│   │   └── <기능>/                 #   기능 폴더 = 네임스페이스 GrblPilot.UI.Features.<기능>
+│   │       ├── <기능>Feature.cs          # 기능의 DI 등록 (IFeatureModule)
+│   │       └── XxxViewModel.cs          # 그 기능이 소유한 ViewModel
+│   ├── Shell/                     # MainViewModel — 셸(창 크롬·탭·퀵 패널). 기능이 아니다
 │   ├── Services/                  # IWindowService, IThemeService, IUrlService, IClosableDialog
 │   ├── Localization/              # ILocalizationService (문화권 전환 계약)
 │   └── Extensions/                # AddGrblPilotUI() — 기능 모듈을 순회 등록

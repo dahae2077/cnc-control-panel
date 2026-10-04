@@ -42,9 +42,10 @@ using GrblPilot.Core.Communication;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Infrastructure;
-using GrblPilot.UI.ViewModels;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+
+using GrblPilot.UI.Shell;
 
 namespace GrblPilot.Avalonia.App.Services;
 

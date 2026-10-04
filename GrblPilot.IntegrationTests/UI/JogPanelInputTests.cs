@@ -9,8 +9,9 @@ using GrblPilot.Avalonia.App.Controls;
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
-using GrblPilot.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+
+using GrblPilot.UI.Features.Jog;
 
 namespace GrblPilot.IntegrationTests.UI;
 

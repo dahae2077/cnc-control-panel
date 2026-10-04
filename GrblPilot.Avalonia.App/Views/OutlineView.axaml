@@ -36,7 +36,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:GrblPilot.UI.ViewModels"
+             xmlns:vm="using:GrblPilot.UI.Features.Outline"
              x:Class="GrblPilot.Avalonia.App.Views.OutlineView"
              x:DataType="vm:OutlineViewModel">
     <StackPanel Width="250" Height="125">

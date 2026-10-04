@@ -38,7 +38,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 using System.Collections.ObjectModel;
 using GrblPilot.Core.GCode;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Features.Macros;
 
 namespace GrblPilot.Avalonia.App.Services;
 

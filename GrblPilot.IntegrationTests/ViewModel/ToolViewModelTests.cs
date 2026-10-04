@@ -1,5 +1,5 @@
 using GrblPilot.Core.Diagnostics;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Features.Tools;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
 

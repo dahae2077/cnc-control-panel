@@ -6,7 +6,7 @@
 
 using System.Collections.ObjectModel;
 using GrblPilot.Core.GCode;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Features.Macros;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
 

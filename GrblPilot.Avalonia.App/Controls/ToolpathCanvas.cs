@@ -8,7 +8,7 @@ using Avalonia.Threading;
 using GrblPilot.Avalonia.App.Rendering;
 using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Features.Viewer;
 
 namespace GrblPilot.Avalonia.App.Controls;
 

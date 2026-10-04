@@ -39,7 +39,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using System.Globalization;
 using System.Text.Json;
 using GrblPilot.Core.Diagnostics;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Features.AppConfig;
 
 namespace GrblPilot.Avalonia.App.Services;
 

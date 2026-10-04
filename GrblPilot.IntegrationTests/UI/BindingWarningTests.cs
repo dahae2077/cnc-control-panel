@@ -9,10 +9,11 @@ using GrblPilot.Avalonia.App.Views;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
 using GrblPilot.IntegrationTests.Mocks;
-using GrblPilot.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+
+using GrblPilot.UI.Shell;
 
 namespace GrblPilot.IntegrationTests.UI;
 

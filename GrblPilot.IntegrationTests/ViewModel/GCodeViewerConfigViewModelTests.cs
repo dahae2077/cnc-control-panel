@@ -1,5 +1,6 @@
 using GrblPilot.Core.GCode.Viewer;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Features.AppConfig;
+using GrblPilot.UI.Features.Viewer;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
 

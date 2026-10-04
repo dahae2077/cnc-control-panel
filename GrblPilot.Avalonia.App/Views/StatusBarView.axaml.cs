@@ -38,6 +38,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 using Avalonia.Controls;
 
+using GrblPilot.UI.Shell;
+
 namespace GrblPilot.Avalonia.App.Views;
 
 /// <summary>Application status bar. DataContext is the shared MainViewModel.</summary>

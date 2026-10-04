@@ -1,6 +1,8 @@
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Services;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Features.AppConfig;
+using GrblPilot.UI.Features.Connection;
+using GrblPilot.UI.Features.ToolWindows;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
 

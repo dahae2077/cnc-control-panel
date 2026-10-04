@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:GrblPilot.UI.ViewModels"
+             xmlns:vm="using:GrblPilot.UI.Features.Offsets"
              x:Class="GrblPilot.Avalonia.App.Views.OffsetView"
              x:DataType="vm:OffsetViewModel">
     <!-- Coordinate system offsets: G54-G59, G92, G28, G30 -->

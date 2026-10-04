@@ -10,10 +10,15 @@ using GrblPilot.Avalonia.App.Controls;
 using GrblPilot.Avalonia.App.Extensions;
 using GrblPilot.Avalonia.App.Views;
 using GrblPilot.Core.Grbl;
-using GrblPilot.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+
+using GrblPilot.UI.Features.Connection;
+using GrblPilot.UI.Features.Console;
+using GrblPilot.UI.Features.Job;
+using GrblPilot.UI.Features.Jog;
+using GrblPilot.UI.Shell;
 
 namespace GrblPilot.IntegrationTests.UI;
 

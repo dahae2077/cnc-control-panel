@@ -3,8 +3,9 @@ using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
 using GrblPilot.Infrastructure;
 using GrblPilot.IntegrationTests.Mocks;
-using GrblPilot.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+
+using GrblPilot.UI.Features.Settings;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
 

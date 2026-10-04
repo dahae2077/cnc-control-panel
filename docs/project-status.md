@@ -198,13 +198,14 @@ GrblPilot.Avalonia.App (Avalonia)
 | 기능 경계 없음 — `AddGrblPilotUI`가 ViewModel 약 40개를 한 목록에 등록 | 기능당 `IFeatureModule` 1개(`GrblPilot.UI/Features/<기능>/`)로 분리, `FeatureModules.All`이 유일한 목록. `AddGrblPilotUI`는 순회만 한다 |
 | 기능을 개별로 테스트할 수 없음 | `AddGrblPilotUI(modules)` 오버로드 + `AddGrblPilotAvaloniaHost()` 분리 → **기능 하나만** 실제 호스트에 조립하는 테스트 (`FeatureModuleTests.EachFeature_ComposesOnItsOwn`) |
 | `GrblTabView`(360줄)에 냉각수·스핀들·피드 패널이 인라인 | 자기 `x:DataType`을 선언한 별도 뷰 3개로 분해(`CoolantPanelView`·`SpindlePanelView`·`FeedOverrideView`) |
+| ViewModel이 단일 폴더에 평면 배치 | **2단계(2026-10-05)**: ViewModel 43개를 `Features/<기능>/`로 옮기고 네임스페이스를 `GrblPilot.UI.Features.<기능>`(셸은 `GrblPilot.UI.Shell`)으로 전환. XAML `xmlns:vm` 30곳·테스트 `using` 함께 갱신 |
 
 **검증(2026-10-05, Debug)**: 빌드 오류 0 · Core **415** · Integration **308(+1 skip)** · E2E **35** — 실패 0.
 (Integration은 신규 7건 포함: 모듈 목록·소유 관계·개별 조립·프로덕션 해석 5건 + 패널 배선 2건.)
 
-**남은 것(2~4단계)**: ① `ViewModels/*.cs`를 기능 폴더로 이동(네임스페이스 전환은 컴파일 바인딩과 함께
-기능 단위로) ② `MainViewModel`의 20개 생성자 인자를 기능 합성으로 ③ `ToolWindowsViewModel`이 다른 기능
-ViewModel을 주입받는 유일한 결합 제거(네비게이션 추상화).
+**남은 것(3~4단계)**: ① `MainViewModel`의 20개 생성자 인자를 기능 합성으로 ② `ToolWindowsViewModel`이
+다른 기능 ViewModel을 주입받는 유일한 결합 제거(네비게이션 추상화) ③ `Avalonia.App/Views/*`를
+`Features/<기능>/`로 옮겨 VM과 같은 폴더에 둔다.
 
 ---
 

@@ -5,8 +5,10 @@ using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using GrblPilot.Avalonia.App.Extensions;
 using GrblPilot.Avalonia.App.Views;
-using GrblPilot.UI.ViewModels;
 using Microsoft.Extensions.Hosting;
+
+using GrblPilot.UI.Features.MachineStatus;
+using GrblPilot.UI.Shell;
 
 namespace GrblPilot.IntegrationTests.UI;
 

@@ -46,6 +46,8 @@ using GrblPilot.Core.Grbl;
 using GrblPilot.Infrastructure;
 using Microsoft.Extensions.Hosting;
 
+using GrblPilot.UI.Features.MachineStatus;
+
 namespace GrblPilot.Avalonia.App.Services;
 
 /// <summary>

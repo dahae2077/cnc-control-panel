@@ -40,7 +40,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Features.Jog;
 
 namespace GrblPilot.Avalonia.App.Controls;
 

@@ -2,7 +2,7 @@ using Avalonia.Headless.XUnit;
 using GrblPilot.Avalonia.App.Services;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.UI.Services;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Features.ToolWindows;
 
 namespace GrblPilot.IntegrationTests.UI;
 

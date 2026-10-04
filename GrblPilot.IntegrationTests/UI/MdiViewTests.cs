@@ -9,8 +9,9 @@ using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
 using GrblPilot.IntegrationTests.Mocks;
-using GrblPilot.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+
+using GrblPilot.UI.Features.Mdi;
 
 namespace GrblPilot.IntegrationTests.UI;
 

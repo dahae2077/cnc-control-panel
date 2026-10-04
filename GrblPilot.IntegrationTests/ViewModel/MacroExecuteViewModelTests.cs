@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.Grbl;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Features.Macros;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
 

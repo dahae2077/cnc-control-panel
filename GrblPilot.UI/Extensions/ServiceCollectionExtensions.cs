@@ -38,7 +38,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using GrblPilot.UI.Features;
 using GrblPilot.UI.Services;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Shell;
 
 namespace GrblPilot.UI.Extensions;
 

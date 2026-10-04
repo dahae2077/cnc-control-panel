@@ -1,6 +1,6 @@
 using GrblPilot.Core.Communication;
 using GrblPilot.UI.Services;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Features.AppConfig;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
 

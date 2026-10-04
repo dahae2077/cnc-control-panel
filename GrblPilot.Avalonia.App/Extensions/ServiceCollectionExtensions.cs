@@ -43,8 +43,10 @@ using GrblPilot.Core.Extensions;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Extensions;
 using GrblPilot.UI.Services;
-using GrblPilot.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+
+using GrblPilot.UI.Features.AppConfig;
+using GrblPilot.UI.Features.Macros;
 
 namespace GrblPilot.Avalonia.App.Extensions;
 

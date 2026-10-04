@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:GrblPilot.UI.ViewModels"
+             xmlns:vm="using:GrblPilot.UI.Features.ToolWindows"
         x:Class="GrblPilot.Avalonia.App.Views.AboutView"
              x:DataType="vm:AboutViewModel"
         Width="400" Height="300"

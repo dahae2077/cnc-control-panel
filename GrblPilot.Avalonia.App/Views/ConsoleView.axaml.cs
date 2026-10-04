@@ -42,7 +42,7 @@ using System.Collections.Specialized;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
-using GrblPilot.UI.ViewModels;
+using GrblPilot.UI.Features.Console;
 
 namespace GrblPilot.Avalonia.App.Views;
 

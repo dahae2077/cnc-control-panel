@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:GrblPilot.UI.ViewModels"
+             xmlns:vm="using:GrblPilot.UI.Shell"
              xmlns:views="clr-namespace:GrblPilot.Avalonia.App.Views"
              x:Class="GrblPilot.Avalonia.App.Views.GrblTabView"
              x:DataType="vm:MainViewModel">

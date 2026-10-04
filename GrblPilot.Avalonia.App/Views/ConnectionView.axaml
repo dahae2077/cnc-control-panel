@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:GrblPilot.UI.ViewModels"
+             xmlns:vm="using:GrblPilot.UI.Features.Connection"
              x:Class="GrblPilot.Avalonia.App.Views.ConnectionView"
              x:DataType="vm:ConnectionViewModel">
     <Border Padding="4" Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}">

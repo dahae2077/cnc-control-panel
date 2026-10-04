@@ -5,8 +5,9 @@ using GrblPilot.Avalonia.App.Controls;
 using GrblPilot.Avalonia.App.Views;
 using GrblPilot.Core.Grbl;
 using GrblPilot.E2ETests.Support;
-using GrblPilot.UI.ViewModels;
 using Xunit.Abstractions;
+
+using GrblPilot.UI.Features.Jog;
 
 namespace GrblPilot.E2ETests.Scenarios;
 
