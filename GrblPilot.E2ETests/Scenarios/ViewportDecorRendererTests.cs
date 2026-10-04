@@ -50,6 +50,57 @@ public class ViewportDecorRendererTests
             "the same state has to render the same way");
     }
 
+    [AvaloniaFact]
+    public void CoordinateSystem_IsDrawnOnlyWhenItIsAskedFor()
+    {
+        var renderer = new ViewportDecorRenderer();
+        var camera = new ViewerCamera();
+        var config = new GCodeViewerConfig { ShowGrid = false, ShowAxes = false };
+        var tool = new Point3D(0d, 0d, 0d);
+
+        byte[] without = RenderAt(renderer, camera, config, tool);
+
+        config.ShowCoordinateSystem = true;
+        byte[] with = RenderAt(renderer, camera, config, tool);
+
+        CountDifferences(without, with).Should().BeGreaterThan(0,
+            "the axis triad is what the option turns on");
+    }
+
+    [AvaloniaFact]
+    public void ViewCube_IsDrawnOnlyWhenItIsAskedFor()
+    {
+        var renderer = new ViewportDecorRenderer();
+        var camera = new ViewerCamera();
+        var config = new GCodeViewerConfig { ShowGrid = false, ShowAxes = false, ShowViewCube = false };
+        var tool = new Point3D(0d, 0d, 0d);
+
+        byte[] without = RenderAt(renderer, camera, config, tool);
+
+        config.ShowViewCube = true;
+        byte[] with = RenderAt(renderer, camera, config, tool);
+
+        CountDifferences(without, with).Should().BeGreaterThan(0,
+            "the view cube is what the option turns on");
+    }
+
+    [AvaloniaFact]
+    public void ViewCube_FollowsTheCameraOrientation()
+    {
+        var renderer = new ViewportDecorRenderer();
+        var camera = new ViewerCamera();
+        var config = new GCodeViewerConfig { ShowGrid = false, ShowAxes = false, ShowViewCube = true };
+        var tool = new Point3D(0d, 0d, 0d);
+
+        byte[] fromAbove = RenderAt(renderer, camera, config, tool);
+
+        camera.Orbit(40d, -20d);
+        byte[] orbited = RenderAt(renderer, camera, config, tool);
+
+        CountDifferences(fromAbove, orbited).Should().BeGreaterThan(0,
+            "a widget that did not turn with the camera would be no use as a reference");
+    }
+
     private static byte[] RenderAt(ViewportDecorRenderer renderer, ViewerCamera camera,
                                    IGCodeViewerConfig config, Point3D tool)
     {

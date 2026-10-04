@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Headless;
@@ -5,8 +6,10 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using GrblPilot.Avalonia.App.Controls;
+using GrblPilot.Avalonia.App.Rendering;
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.GCode.Tokens;
+using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Machine;
 using GrblPilot.E2ETests.Support;
@@ -176,6 +179,66 @@ public class ViewerE2ETests(ITestOutputHelper output) : E2ETestBase(output)
                 _ = session.Job.StopJobCommand.ExecuteAsync(null);
                 E2EInput.WaitFor(() => session.Job.State == JobState.Idle, DefaultTimeout)
                     .Should().BeTrue("the job must stop\n" + session.DumpState());
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        });
+    }
+
+    /// <summary>
+    /// The view cube is a control, not just a picture: clicking the side of it that faces away
+    /// asks for that view. This drives the real input path in the real window, because the whole
+    /// point of the widget is that the option it belongs to does something.
+    /// </summary>
+    [AvaloniaFact]
+    public void ClickingTheViewCube_AsksForTheViewThatSideStandsFor()
+    {
+        RunScenario("viewer-clicking-the-view-cube", session =>
+        {
+            string path = WriteFixture("G21", "G90", "G0 X0 Y0 Z5", "G1 X20 Y0 F300", "G0 Z5", "M2");
+
+            try
+            {
+                GCodeViewerViewModel viewer = session.Main.GCodeViewer!;
+                viewer.Config.ShowViewCube = true;
+                viewer.SetViewModeCommand.Execute(ViewerCamera.Mode3D);
+
+                _ = session.Job.LoadFileCommand.ExecuteAsync(path);
+
+                E2EInput.WaitFor(() => viewer.HasToolpath, DefaultTimeout)
+                    .Should().BeTrue("the toolpath must load first\n" + session.DumpState());
+
+                var found = session.Window.Find<ToolpathCanvas>();
+                found.Should().NotBeNull("the viewport must be on screen");
+
+                ToolpathCanvas canvas = found!;
+                Point? topLeft = canvas.TranslatePoint(new Point(0, 0), session.Window);
+                topLeft.Should().NotBeNull("the viewport must be attached to the window");
+
+                Point origin = topLeft!.Value;
+
+                ViewportDecorRenderer.TryGetCubeArea(
+                    new ViewportSize(canvas.Bounds.Width, canvas.Bounds.Height),
+                    out Vector2 centre, out double radius).Should().BeTrue(
+                        "the viewport is big enough for the widget");
+
+                // Seen from above, +X is screen right, so the right of the cube is the right view.
+                E2EInput.ClickAt(session.Window,
+                    new Point(origin.X + centre.X + radius * 0.75d, origin.Y + centre.Y));
+
+                E2EInput.WaitFor(() => viewer.Camera.ViewMode == ViewerCamera.ModeYZ, DefaultTimeout)
+                    .Should().BeTrue(
+                        "clicking the side of the cube must ask for that view\n" + session.DumpState());
+
+                // The middle of the cube is the face looking at the viewer: the free view.
+                E2EInput.ClickAt(session.Window, new Point(origin.X + centre.X, origin.Y + centre.Y));
+
+                E2EInput.WaitFor(() => viewer.Camera.ViewMode == ViewerCamera.Mode3D, DefaultTimeout)
+                    .Should().BeTrue(
+                        "clicking the middle of the cube must ask for the free view\n"
+                        + session.DumpState());
             }
             finally
             {

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -150,6 +151,15 @@ public sealed class ToolpathCanvas : Control
         base.OnPointerPressed(e);
 
         PointerPoint point = e.GetCurrentPoint(this);
+
+        // The view cube is a control, not decoration: a click on it changes the view instead of
+        // starting an orbit.
+        if (point.Properties.IsLeftButtonPressed && TryClickViewCube(point.Position))
+        {
+            e.Handled = true;
+            return;
+        }
+
         _isOrbiting = point.Properties.IsLeftButtonPressed;
         _isPanning = point.Properties.IsMiddleButtonPressed || point.Properties.IsRightButtonPressed;
 
@@ -158,6 +168,37 @@ public sealed class ToolpathCanvas : Control
             e.Pointer.Capture(this);
             Focus();
         }
+    }
+
+    /// <summary>
+    /// Hand a click to the view cube. True when it landed on the cube and asked for a view, so the
+    /// caller must not start an orbit with the same press.
+    /// </summary>
+    /// <remarks>
+    /// The cube is drawn by the decor renderer, which owns its rectangle; this only maps a point in
+    /// it to a view (<see cref="ViewCube.HitTest"/>) and asks the view model for it, so the choice
+    /// is saved with the rest of the viewer settings.
+    /// </remarks>
+    private bool TryClickViewCube(Point position)
+    {
+        GCodeViewerViewModel? viewModel = ViewModel;
+
+        if (viewModel == null || !viewModel.Config.ShowViewCube)
+            return false;
+
+        var viewport = new ViewportSize(Bounds.Width, Bounds.Height);
+
+        if (!ViewportDecorRenderer.TryGetCubeArea(viewport, out Vector2 centre, out double radius))
+            return false;
+
+        var offset = new Vector2((float)(position.X - centre.X), (float)(position.Y - centre.Y));
+
+        if (ViewCube.HitTest(viewModel.Camera, offset, radius) is not int viewMode)
+            return false;
+
+        viewModel.SetViewModeCommand.Execute(viewMode);
+
+        return true;
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)

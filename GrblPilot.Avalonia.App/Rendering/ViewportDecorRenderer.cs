@@ -8,13 +8,15 @@ using GrblPilot.Core.GCode.Viewer;
 namespace GrblPilot.Avalonia.App.Rendering;
 
 /// <summary>
-/// Draws what sits around the toolpath: the grid, the work axes, the toolpath bounds, the tool
-/// position and the readout over it.
+/// Draws what sits around the toolpath: the grid, the work axes, the toolpath bounds, the machine's
+/// travel envelope and the tool position, with the readout over it and the two orientation widgets
+/// in the corners.
 /// </summary>
 /// <remarks>
-/// Everything is projected with the same camera as the path, so the decorations and the geometry
-/// stay aligned. The machine's travel envelope is not drawn: nothing in the app knows the
-/// machine limits yet (<c>docs/gcode-viewer-design.md</c> §7.2).
+/// Everything that belongs to the scene is projected with the same camera as the path, so the
+/// decorations and the geometry stay aligned. The corner widgets (the axis triad and the view
+/// cube) deliberately are not: they show the camera's orientation in fixed screen space, which is
+/// what makes them a reference — see <see cref="ViewCube"/>.
 /// </remarks>
 public sealed class ViewportDecorRenderer
 {
@@ -24,11 +26,21 @@ public sealed class ViewportDecorRenderer
     private const double OverlayFontSize = 12d;
     private const double OverlayMargin = 6d;
 
+    /// <summary>Half extent of the view cube, and of the axis triad's arms, in pixels.</summary>
+    private const double WidgetSize = 26d;
+    private const double WidgetMargin = 14d;
+    private const double WidgetFontSize = 11d;
+
     private static readonly IBrush GridBrush = new SolidColorBrush(Color.FromArgb(60, 150, 150, 150));
     private static readonly IBrush AxisXBrush = new SolidColorBrush(Color.FromRgb(0xD3, 0x2F, 0x2F));
     private static readonly IBrush AxisYBrush = new SolidColorBrush(Color.FromRgb(0x38, 0x8E, 0x3C));
     private static readonly IBrush AxisZBrush = new SolidColorBrush(Color.FromRgb(0x19, 0x76, 0xD2));
     private static readonly IBrush OverlayBrush = new SolidColorBrush(Color.FromArgb(220, 230, 230, 230));
+    private static readonly IBrush CubeFaceBrush = new SolidColorBrush(Color.FromArgb(40, 60, 60, 60));
+    private static readonly Pen CubeEdgePen = new(new SolidColorBrush(Color.FromArgb(180, 90, 90, 90)), 1d);
+
+    /// <summary>The three work axes the cube and the triad are built from.</summary>
+    private static readonly Vector3[] WorkAxes = [Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ];
 
     private readonly Pen _gridPen = new(GridBrush, 0.5d);
     private readonly Pen _axisXPen = new(AxisXBrush, 1.5d);
@@ -60,6 +72,12 @@ public sealed class ViewportDecorRenderer
                 new SolidColorBrush(Color.FromUInt32(config.GridColor)), 1d, dashed: false);
 
         DrawTool(context, toolPosition, camera, viewport, config);
+
+        if (config.ShowCoordinateSystem)
+            DrawCoordinateSystem(context, camera, viewport);
+
+        if (config.ShowViewCube)
+            DrawViewCube(context, camera, viewport);
 
         if (config.ShowTextOverlay && readout.Length > 0)
             DrawReadout(context, readout, viewport);
@@ -95,6 +113,154 @@ public sealed class ViewportDecorRenderer
         DrawLine(context, _axisZPen, new Point3D(0d, 0d, 0d),
             new Point3D(0d, 0d, AxisLengthMillimetres), camera, viewport);
     }
+
+    /// <summary>
+    /// The axis triad in the lower right corner: which way X, Y and Z point on screen from where
+    /// the camera stands. An axis aimed at the viewer has no on-screen length, so it is not drawn.
+    /// </summary>
+    private void DrawCoordinateSystem(DrawingContext context, ViewerCamera camera,
+                                      ViewportSize viewport)
+    {
+        var origin = new Point(
+            Math.Max(WidgetMargin + WidgetSize, viewport.Width - WidgetMargin - WidgetSize),
+            Math.Max(WidgetMargin + WidgetSize, viewport.Height - WidgetMargin - WidgetSize));
+
+        DrawAxisArm(context, camera, origin, Vector3.UnitX, "X", AxisXBrush, _axisXPen);
+        DrawAxisArm(context, camera, origin, Vector3.UnitY, "Y", AxisYBrush, _axisYPen);
+        DrawAxisArm(context, camera, origin, Vector3.UnitZ, "Z", AxisZBrush, _axisZPen);
+    }
+
+    /// <summary>One labelled arm of <see cref="DrawCoordinateSystem"/>.</summary>
+    private static void DrawAxisArm(DrawingContext context, ViewerCamera camera, Point origin,
+                                    Vector3 axis, string label, IBrush brush, Pen pen)
+    {
+        Vector2 direction = ViewCube.Direction(camera, axis);
+
+        if (direction == Vector2.Zero)
+            return;
+
+        var tip = new Point(origin.X + direction.X * WidgetSize,
+                            origin.Y + direction.Y * WidgetSize);
+
+        context.DrawLine(pen, origin, tip);
+
+        var text = new FormattedText(label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            Typeface.Default, WidgetFontSize, brush);
+
+        context.DrawText(text, new Point(tip.X + direction.X * WidgetMargin / 2d - text.Width / 2d,
+                                        tip.Y + direction.Y * WidgetMargin / 2d - text.Height / 2d));
+    }
+
+    /// <summary>
+    /// The view cube in the upper right corner: the part's orientation, with a label on each face
+    /// that is looking at the viewer. Clicking it asks for the view that face represents — the
+    /// control that owns the pointer does that through <see cref="TryGetCubeArea"/> and
+    /// <see cref="ViewCube.HitTest"/>.
+    /// </summary>
+    private static void DrawViewCube(DrawingContext context, ViewerCamera camera,
+                                     ViewportSize viewport)
+    {
+        if (!TryGetCubeArea(viewport, out Vector2 centre, out double radius))
+            return;
+
+        Vector2[] corners = ViewCube.Corners(camera, (float)radius);
+        double scale = ViewCube.Scale(camera, (float)radius);
+        var points = new Point[corners.Length];
+
+        for (int i = 0; i < corners.Length; i++)
+            points[i] = new Point(centre.X + corners[i].X, centre.Y + corners[i].Y);
+
+        DrawCubeFaces(context, camera, points, (float)scale, centre);
+        DrawCubeEdges(context, points);
+    }
+
+    /// <summary>
+    /// The area the view cube occupies, or false when the viewport is too small to hold it. The
+    /// control that handles a click needs the same rectangle the drawing used.
+    /// </summary>
+    public static bool TryGetCubeArea(ViewportSize viewport, out Vector2 centre, out double radius)
+    {
+        centre = default;
+        radius = 0d;
+
+        double size = WidgetSize;
+
+        if (viewport.Width < size * 4d || viewport.Height < size * 4d)
+            return false;
+
+        centre = new Vector2(
+            (float)(viewport.Width - WidgetMargin - size),
+            (float)(WidgetMargin + size));
+        radius = size;
+
+        return true;
+    }
+
+    /// <summary>Shade the faces that look at the viewer, and label the three work axes.</summary>
+    private static void DrawCubeFaces(DrawingContext context, ViewerCamera camera, Point[] corners,
+                                      float scale, Vector2 centre)
+    {
+        foreach (Vector3 axis in WorkAxes)
+        {
+            if (Vector3.Dot(axis, camera.Forward) >= 0f)
+                continue;   // this face points away from the viewer
+
+            Vector2 faceCentre = ViewCube.Offset(camera, axis) * scale;
+            var origin = new Point(centre.X + faceCentre.X, centre.Y + faceCentre.Y);
+            Point[] face = FaceCorners(corners, axis);
+
+            context.DrawGeometry(CubeFaceBrush, null, ToGeometry(face));
+
+            var text = new FormattedText(AxisLabel(axis), CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight, Typeface.Default, WidgetFontSize, AxisBrush(axis));
+
+            context.DrawText(text, new Point(origin.X - text.Width / 2d, origin.Y - text.Height / 2d));
+        }
+    }
+
+    /// <summary>The four corners of one face, in the order they go round it.</summary>
+    private static Point[] FaceCorners(Point[] corners, Vector3 axis)
+    {
+        int positive = (axis.X > 0f ? 1 : 0) | (axis.Y > 0f ? 2 : 0) | (axis.Z > 0f ? 4 : 0);
+
+        return
+        [
+            corners[positive],
+            corners[positive ^ 1],
+            corners[positive ^ 3],
+            corners[positive ^ 2]
+        ];
+    }
+
+    /// <summary>Draw the cube's twelve edges.</summary>
+    private static void DrawCubeEdges(DrawingContext context, Point[] corners)
+    {
+        foreach ((int from, int to) in ViewCube.Edges())
+            context.DrawLine(CubeEdgePen, corners[from], corners[to]);
+    }
+
+    /// <summary>A closed geometry through the given corners.</summary>
+    private static Geometry ToGeometry(Point[] corners)
+    {
+        var geometry = new StreamGeometry();
+
+        using (StreamGeometryContext path = geometry.Open())
+        {
+            path.BeginFigure(corners[0], isFilled: true);
+            path.LineTo(corners[1]);
+            path.LineTo(corners[2]);
+            path.LineTo(corners[3]);
+            path.EndFigure(isClosed: true);
+        }
+
+        return geometry;
+    }
+
+    /// <summary>Label of one of the three work axes the cube is lettered with.</summary>
+    private static string AxisLabel(Vector3 axis) => axis.X > 0f ? "X" : axis.Y > 0f ? "Y" : "Z";
+
+    private static IBrush AxisBrush(Vector3 axis) => axis.X > 0f ? AxisXBrush
+        : axis.Y > 0f ? AxisYBrush : AxisZBrush;
 
     /// <summary>An axis-aligned box in machine coordinates, as twelve edges.</summary>
     private void DrawBox(DrawingContext context, GcodeBoundingBox bounds, ViewerCamera camera,

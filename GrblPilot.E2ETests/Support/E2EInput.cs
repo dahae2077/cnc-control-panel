@@ -22,6 +22,17 @@ public static class E2EInput
         PumpFrame();
     }
 
+    /// <summary>
+    /// Left-clicks a point of the window: for controls whose parts answer differently, such as
+    /// the view cube in the corner of the viewport.
+    /// </summary>
+    public static void ClickAt(Window window, Point point)
+    {
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        PumpFrame();
+    }
+
     /// <summary>Types <paramref name="text"/> into the focused control.</summary>
     public static void Type(Window window, Control control, string text)
     {
