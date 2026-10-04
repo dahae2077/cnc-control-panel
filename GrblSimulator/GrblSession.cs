@@ -12,7 +12,7 @@ public class GrblSession : IDisposable
     private readonly TcpClient _client;
     private readonly NetworkStream _stream;
     private readonly VirtualMachine _machine;
-    private readonly MotionEngine _motion;
+    private readonly MovePlanner _planner;
     private readonly GCodeInterpreter _interpreter;
     private readonly ResponseBuilder _responses;
     private readonly SimulatorConfig _config;
@@ -21,7 +21,19 @@ public class GrblSession : IDisposable
     private readonly List<byte> _lineBuffer = new(256);
     private readonly ILogger _logger;
 
+    /// <summary>
+    /// 줄 실행 대기열. **읽기 루프는 여기에 넣기만 한다** — 실행(모션)이 읽기 루프를 막으면
+    /// 실시간 명령이 모션 뒤에 줄을 서게 된다(`docs/grbl-protocol.md` §6.3).
+    /// </summary>
+    private readonly Queue<string> _pendingLines = new();
+    private readonly SemaphoreSlim _lineReady = new(0);
+    private readonly object _lineGate = new();
+
+    /// <summary>`M6` 줄의 `ok` 를 보류하고 있는 동안 켜진다. 사이클 시작이 풀어 준다(§8).</summary>
+    private TaskCompletionSource<bool>? _toolChangeRelease;
+
     private Task? _readTask;
+    private Task? _executorTask;
     private Task? _autoReportTask;
     private bool _disposed;
 
@@ -33,8 +45,8 @@ public class GrblSession : IDisposable
         _logger = logger;
 
         _machine = new VirtualMachine(config);
-        _motion = new MotionEngine(_machine, config);
-        _interpreter = new GCodeInterpreter(_machine, _motion);
+        _planner = new MovePlanner(_machine, config);
+        _interpreter = new GCodeInterpreter(_machine, _planner);
         _responses = new ResponseBuilder(_machine, config);
     }
 
@@ -46,6 +58,7 @@ public class GrblSession : IDisposable
         // Send welcome message (like grblHAL on boot)
         SendLine(_responses.WelcomeMessage);
 
+        _executorTask = Task.Run(() => ExecuteLinesAsync(_cts.Token));
         _readTask = ReadLoopAsync(_cts.Token);
     }
 
@@ -95,7 +108,12 @@ public class GrblSession : IDisposable
                             string line = Encoding.ASCII.GetString(_lineBuffer.ToArray());
                             _lineBuffer.Clear();
 
-                            await ProcessLineAsync(line, ct);
+                            // 실행이 아니라 **대기열에 넣는다**: 모션이 읽기 루프를 막으면
+                            // 그 동안 실시간 명령이 처리되지 않는다(§6.3).
+                            lock (_lineGate)
+                                _pendingLines.Enqueue(line);
+
+                            _lineReady.Release();
                         }
                     }
                     else
@@ -113,6 +131,32 @@ public class GrblSession : IDisposable
         }
     }
 
+    /// <summary>
+    /// 줄을 하나씩, 순서대로 실행한다. 읽기 루프와 다른 작업이므로 모션 중에도 실시간 명령과
+    /// 상태 보고가 계속 흐른다.
+    /// </summary>
+    private async Task ExecuteLinesAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                await _lineReady.WaitAsync(ct);
+
+                string? line;
+
+                lock (_lineGate)
+                    line = _pendingLines.Count > 0 ? _pendingLines.Dequeue() : null;
+
+                if (line is null)
+                    continue;
+
+                await ProcessLineAsync(line, ct);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
     #region Real-time commands
 
     private void ProcessRealTimeCommand(byte cmd)
@@ -121,32 +165,25 @@ public class GrblSession : IDisposable
         {
             case GrblCommands.CMD_RESET: // 0x18 — Soft reset
                 _logger.Log("  ← RT: RESET (0x18)");
-                _motion.CancelMotion();
+                _planner.Clear();
                 _machine.Reset();
                 SendLine(_responses.WelcomeMessage);
                 break;
 
             case GrblCommands.CMD_STOP: // 0x19 — Stop
                 _logger.Log("  ← RT: STOP (0x19)");
-                _motion.CancelMotion();
+                _planner.Clear();
                 _machine.SetState(GrblState.Idle);
                 break;
 
             case GrblCommands.CMD_FEED_HOLD: // 0x82 — Feed hold
                 _logger.Log("  ← RT: FEED_HOLD (0x82)");
-                if (_machine.State is GrblState.Run or GrblState.Idle)
-                {
-                    _motion.CancelMotion();
-                    _machine.SetState(GrblState.Hold);
-                    // Simulate deceleration period then complete hold
-                    _ = CompleteHoldAfterDelay();
-                }
+                HandleFeedHold();
                 break;
 
             case GrblCommands.CMD_CYCLE_START: // 0x81 — Cycle start
                 _logger.Log("  ← RT: CYCLE_START (0x81)");
-                if (_machine.State == GrblState.Hold)
-                    _machine.SetState(GrblState.Idle);
+                HandleCycleStart();
                 break;
 
             case GrblCommands.CMD_SAFETY_DOOR: // 0x84 — Safety door toggle
@@ -157,7 +194,7 @@ public class GrblSession : IDisposable
                 }
                 else if (_machine.State == GrblState.Run)
                 {
-                    _motion.CancelMotion();
+                    _planner.Hold();
                     _machine.SetState(GrblState.Door);
                 }
                 else
@@ -168,14 +205,14 @@ public class GrblSession : IDisposable
 
             case GrblCommands.CMD_JOG_CANCEL: // 0x85 — Jog cancel
                 _logger.Log("  ← RT: JOG_CANCEL");
-                _motion.CancelMotion();
+                _planner.Clear();
                 _machine.SetState(GrblState.Idle);
                 break;
 
             case GrblCommands.CMD_STATUS_REPORT:      // 0x80
             case GrblCommands.CMD_STATUS_REPORT_ALL:  // 0x87
                 _logger.Log("  ← RT: STATUS_REPORT");
-                SendLine(_responses.BuildStatusReport());
+                SendStatusReport();
                 break;
 
             case GrblCommands.CMD_GCODE_REPORT: // 0x83
@@ -218,11 +255,9 @@ public class GrblSession : IDisposable
                 _logger.Log("  ← RT: TOOL_ACK");
                 if (_machine.ToolChangePending)
                 {
-                    // Releases the parked M6 line: the controller is idle again.
-                    _machine.ToolChangePending = false;
-                    _machine.SetState(GrblState.Idle);
-                    SendLine("ok");
-                    _logger.Log("  → tool change acknowledged");
+                    // §8: ack 는 보조 입력 버퍼로 넘길 뿐이다. 보류된 `ok` 는 **사이클 시작**이
+                    // 풀어 준다(HandleCycleStart 가 _toolChangeRelease 를 깨운다).
+                    _logger.Log("  → tool change acknowledged (waiting for cycle start)");
                 }
                 else if (_machine.State == GrblState.Tool)
                 {
@@ -283,21 +318,48 @@ public class GrblSession : IDisposable
         switch (c)
         {
             case '?':
-                SendLine(_responses.BuildStatusReport());
+                SendStatusReport();
                 break;
             case '~':
-                if (_machine.State == GrblState.Hold)
-                    _machine.SetState(GrblState.Idle);
+                HandleCycleStart();
                 break;
             case '!':
-                if (_machine.State is GrblState.Run or GrblState.Idle)
-                {
-                    _motion.CancelMotion();
-                    _machine.SetState(GrblState.Hold);
-                    _ = CompleteHoldAfterDelay();
-                }
+                HandleFeedHold();
                 break;
         }
+    }
+
+    /// <summary>상태 보고: `Bf:` 가 실제 planner 여유를 보고하도록 맞춰 보낸다(§5.2).</summary>
+    private void SendStatusReport()
+    {
+        _machine.PlanBufferAvailable = _planner.FreeBlocks;
+        SendLine(_responses.BuildStatusReport());
+    }
+
+    /// <summary>피드 홀드: 진행을 그 자리에서 멈춘다(§7.3).</summary>
+    private void HandleFeedHold()
+    {
+        if (_machine.State is not (GrblState.Run or GrblState.Idle or GrblState.Jog))
+            return;
+
+        _planner.Hold();
+        _machine.SetState(GrblState.Hold);
+
+        // 감속 시간을 흉내낸 뒤 Hold:0 (문서 §5.1).
+        _ = CompleteHoldAfterDelay();
+    }
+
+    /// <summary>
+    /// 사이클 시작: 멈춘 이동을 잇고, `M6` 로 보류된 `ok` 를 풀어 준다(§7.3, §8).
+    /// </summary>
+    private void HandleCycleStart()
+    {
+        _planner.Resume();
+
+        if (_machine.State == GrblState.Hold)
+            _machine.SetState(_planner.IsBusy ? GrblState.Run : GrblState.Idle);
+
+        _toolChangeRelease?.TrySetResult(true);
     }
 
     #endregion
@@ -333,10 +395,20 @@ public class GrblSession : IDisposable
         {
             var (response, delayMs) = await _interpreter.ExecuteLineAsync(line, ct);
 
-            // A manual tool change withholds the acknowledgement until the operator confirms it.
+            // A manual tool change withholds the acknowledgement: the operator acknowledges with
+            // 0xA3, and the program resumes on **cycle start** (docs/grbl-protocol.md §8).
             if (_machine.ToolChangePending && string.IsNullOrEmpty(response))
             {
-                _logger.Log("  → (manual tool change pending — waiting for tool ack 0xA3)");
+                _logger.Log("  → (M6 parked — the line is acknowledged after the tool ack and a cycle start)");
+
+                _toolChangeRelease = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                await _toolChangeRelease.Task.ConfigureAwait(false);
+
+                _machine.ToolChangePending = false;
+                _machine.SetState(_planner.IsBusy ? GrblState.Run : GrblState.Idle);
+
+                SendLine("ok");
+                _logger.Log("  → tool change released (cycle start)");
                 return;
             }
 
@@ -480,10 +552,11 @@ public class GrblSession : IDisposable
         _machine.IsHoming = true;
         SendLine("ok"); // acknowledge home start
 
-        // Simulate homing: move to zero with delay
+        // Homing is motion too: it goes through the planner so the position is reported live.
         try
         {
-            await _motion.MoveLinearAsync(0, 0, 0, _config.RapidFeedRate, isRapid: true, _cts.Token);
+            await _planner.AcceptAsync(0, 0, 0, _config.RapidFeedRate, isRapid: true);
+            await _planner.WaitUntilIdleAsync();
         }
         catch (OperationCanceledException) { }
 
@@ -535,8 +608,8 @@ public class GrblSession : IDisposable
             SendLine("ok");
             try
             {
-                await _motion.MoveLinearAsync(targetX, targetY, targetZ,
-                    feedRate, isRapid: false, _cts.Token);
+                await _planner.AcceptAsync(targetX, targetY, targetZ, feedRate, isRapid: false);
+                await _planner.WaitUntilIdleAsync();
             }
             catch (OperationCanceledException) { }
             if (_machine.State == GrblState.Jog)
@@ -596,7 +669,7 @@ public class GrblSession : IDisposable
         _disposed = true;
 
         _cts.Cancel();
-        _motion.CancelMotion();
+        _planner.Dispose();
         _stream.Dispose();
         _client.Dispose();
     }

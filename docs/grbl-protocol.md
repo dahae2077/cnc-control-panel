@@ -215,6 +215,7 @@ while the machine is busy executing G-code".)
 |------|------|
 | `Idle` → `Run` | 모션 줄 수용 후 실행 시작 |
 | `Run` → `Idle` | **planner 가 비었을 때**(개별 줄마다가 아니다) |
+| `Run` → `Tool` | 프로그램 실행 중 `M6` (수동 공구 교체, §8) |
 | `Run` → `Hold:1` → `Hold:0` | 피드 홀드: 감속 후 현재 위치에서 정지 |
 | `Hold:0` → `Run` | 사이클 시작(`~`/`0x81`)으로 **남은 이동을 이어서** 재개 |
 | 어느 상태 → `Alarm:<n>` | 소프트 리셋·한계 초과 등 |
@@ -280,11 +281,14 @@ while the machine is busy executing G-code".)
 | 프로토콜 요소 | GrblPilot 구현 | GrblSimulator 구현 |
 |----------------|-----------------|---------------------|
 | 실시간 바이트 상수 | `GrblPilot.Core/Grbl/GrblConstants.cs` | `GrblSimulator/GrblCommands.cs` |
-| 라인 전송·응답 | `IGrblProtocol`/`GrblProtocol` (대화 직렬화: `ICommandArbiter`) | `GrblSession.ProcessLineAsync` |
-| 응답 파싱 | `GrblStateParser` | `ResponseBuilder.BuildStatusReport` |
-| 흐름 제어 | `GCodeStreamer`(줄 단위 `ok` 대기) | planner (§6) |
-| 공구 교체 | `JobRunner.ResumeAsync` | `GrblSession` `0xA3` 처리 |
-| 명세 적합성 테스트 | `GrblPilot.Core.Tests` | `GrblSimulator.Tests/ProtocolConformanceTests.cs` |
+| 라인 수신·실행 | `IGrblProtocol`/`GrblProtocol` (대화 직렬화: `ICommandArbiter`) | `GrblSession`: 읽기 루프는 대기열에 넣기만, 실행은 별도 실행기 |
+| 상태 보고 파싱 | `GrblStateParser` | `ResponseBuilder.BuildStatusReport` |
+| 흐름 제어·planner | `GCodeStreamer`(줄 단위 `ok` 대기) | `MovePlanner`(버퍼 깊이·라이브 위치·홀드/재개, §6·§7) |
+| 공구 교체 | `JobRunner.ResumeAsync` — `0xA3` 뒤 **사이클 시작**까지 전송 | `GrblSession` `0xA3` 보류 해제는 사이클 시작에서 |
+| 명세 적합성 테스트 | `GrblPilot.Core.Tests` (`JobRunnerTests` 등) | `GrblSimulator.Tests/ProtocolConformanceTests.cs`(6건) |
+
+> 시뮬레이터는 이 명세에 맞춰 2026-10-04에 `MovePlanner` 구조로 개편되었고, 적합성 테스트 6건이
+> 그 동작을 고정한다(`docs/avalonia-app-review.md` 의 조치 내역 참고).
 
 ---
 

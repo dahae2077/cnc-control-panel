@@ -57,10 +57,14 @@ public class ManualToolChangeScenarioTests : IDisposable
         _stream.SimulateStatusReport("<Tool|MPos:0.000,0.000,0.000|Bf:15,128|FS:0.0,0>");
         await WaitForAsync(() => _runner.State == JobState.AwaitingToolChange, "the job must park");
 
-        // Cycle start: the operator changed the tool.
+        // Cycle start: the operator changed the tool. The app acknowledges the change and then
+        // starts the cycle - grblHAL only leaves the secondary input buffer on the cycle start
+        // (docs/grbl-protocol.md §8).
         Task resuming = _runner.ResumeAsync();
-        await WaitForAsync(() => _stream.SentCommands.LastOrDefault() == "0xA3",
-            "cycle start must acknowledge the tool change");
+        await WaitForAsync(() => _stream.SentCommands.Contains("0xA3"),
+            "the tool change must be acknowledged");
+        await WaitForAsync(() => _stream.SentCommands.LastOrDefault() == "0x81",
+            "the cycle start must follow the acknowledgement");
         _stream.SimulateResponse("ok");
 
         await WaitForAsync(() => _runner.State == JobState.Completed, "the program must run to the end");

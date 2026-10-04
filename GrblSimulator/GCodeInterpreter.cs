@@ -6,19 +6,24 @@ namespace GrblSimulator;
 /// <summary>
 /// Parses a single GCode line and executes it against the virtual machine.
 /// </summary>
+/// <remarks>
+/// 모션은 직접 실행하지 않고 <see cref="MovePlanner"/> 에 넘긴다: 실제 컨트롤러처럼 줄은
+/// planner 버퍼에 들어가고(그때 `ok`), 실행은 백그라운드에서 시간에 따라 진행된다
+/// (`docs/grbl-protocol.md` §6.2, §6.3).
+/// </remarks>
 public class GCodeInterpreter
 {
     private readonly VirtualMachine _machine;
-    private readonly MotionEngine _motion;
+    private readonly MovePlanner _planner;
 
     // Regex to extract letter-number pairs: G1 X10 Y20 F100
     private static readonly Regex WordRegex = new(
         @"([A-Za-z])([+-]?\d*\.?\d+)", RegexOptions.Compiled);
 
-    public GCodeInterpreter(VirtualMachine machine, MotionEngine motion)
+    public GCodeInterpreter(VirtualMachine machine, MovePlanner planner)
     {
         _machine = machine;
-        _motion = motion;
+        _planner = planner;
     }
 
     /// <summary>
@@ -167,10 +172,11 @@ public class GCodeInterpreter
         {
             if (!_machine.CanExecuteMotion)
                 return ("ok", 0);
-            _machine.SetState(GrblState.Run);
-            await _motion.DwellAsync(dwellSeconds.Value, ct);
-            _machine.SetState(GrblState.Idle);
-            return ("ok", 0);
+
+            double ms = Math.Min(dwellSeconds.Value * 1000d, 30000d);
+            double held = await _planner.AcceptDwellAsync(ms);
+
+            return ("ok", held);
         }
 
         // Handle motion
@@ -179,19 +185,21 @@ public class GCodeInterpreter
             if (!_machine.CanExecuteMotion)
                 return ("ok", 0);
 
-            var resolved = _machine.ResolveTarget(
-                targetX ?? (_machine.IsAbsoluteMode ? _machine.WorkX + _machine.G92OffsetX : _machine.X),
-                targetY ?? (_machine.IsAbsoluteMode ? _machine.WorkY + _machine.G92OffsetY : _machine.Y),
-                targetZ ?? (_machine.IsAbsoluteMode ? _machine.WorkZ + _machine.G92OffsetZ : _machine.Z));
+            // 좌표 해석의 기준은 기계가 아니라 **planner 의 계획 위치**다: 아직 실행되지 않은
+            // 이동들이 큐에 있으므로, 기계 위치를 기준으로 삼으면 뒤따르는 줄들이 모두 같은
+            // 지점으로 몰린다.
+            (double X, double Y, double Z) planned = _planner.PlannedPosition;
+
+            var resolved = _machine.ResolveTargetFrom(planned.X, planned.Y, planned.Z,
+                targetX ?? (_machine.IsAbsoluteMode ? _machine.WorkX + _machine.G92OffsetX : planned.X),
+                targetY ?? (_machine.IsAbsoluteMode ? _machine.WorkY + _machine.G92OffsetY : planned.Y),
+                targetZ ?? (_machine.IsAbsoluteMode ? _machine.WorkZ + _machine.G92OffsetZ : planned.Z));
 
             double fr = feedRate ?? _machine.FeedRate;
             if (isRapid)
                 fr = 0; // rapid uses config rapid rate
 
-            _machine.SetState(GrblState.Run);
-            double delay = await _motion.MoveLinearAsync(resolved.x, resolved.y, resolved.z,
-                fr, isRapid, ct);
-            _machine.SetState(GrblState.Idle);
+            double delay = await _planner.AcceptAsync(resolved.x, resolved.y, resolved.z, fr, isRapid);
 
             return ("ok", delay);
         }

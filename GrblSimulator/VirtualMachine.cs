@@ -119,6 +119,10 @@ public class VirtualMachine
             (GrblState.Run, GrblState.Idle) => true,
             (GrblState.Run, GrblState.Hold) => true,
             (GrblState.Run, GrblState.Door) => true,
+            // A manual tool change parks a *running* program: M6 while cycling enters Tool
+            // (docs/grbl-protocol.md §8). Without this the state stayed Run and the sender never
+            // saw the change.
+            (GrblState.Run, GrblState.Tool) => true,
 
             // From Hold: can go to Idle (cycle start), Run (resume not supported yet), Alarm
             (GrblState.Hold, GrblState.Idle) => true,
@@ -202,19 +206,28 @@ public class VirtualMachine
 
     // --- Position methods ---
 
-    /// <summary>Resolve target position based on G90/G91.</summary>
-    public (double x, double y, double z) ResolveTarget(double x, double y, double z)
+    /// <summary>Resolve target position based on G90/G91, relative to the machine position.</summary>
+    public (double x, double y, double z) ResolveTarget(double x, double y, double z) =>
+        ResolveTargetFrom(X, Y, Z, x, y, z);
+
+    /// <summary>
+    /// Resolve a target against an explicit base position. The planner plans ahead of the machine,
+    /// so a relative move must be resolved against where the program will be, not where the
+    /// machine is (`docs/grbl-protocol.md` §6.2).
+    /// </summary>
+    public (double x, double y, double z) ResolveTargetFrom(
+        double baseX, double baseY, double baseZ, double x, double y, double z)
     {
         if (IsAbsoluteMode && IsMetric)
             return (x, y, z);
         if (!IsAbsoluteMode && IsMetric)
-            return (X + x, Y + y, Z + z);
+            return (baseX + x, baseY + y, baseZ + z);
         // Imperial: convert inches to mm (simplified)
         double scale = 25.4;
         if (IsAbsoluteMode)
             return (x * scale, y * scale, z * scale);
         else
-            return (X + x * scale, Y + y * scale, Z + z * scale);
+            return (baseX + x * scale, baseY + y * scale, baseZ + z * scale);
     }
 
     /// <summary>Move to position (machine coordinates). Clamps to travel limits.</summary>

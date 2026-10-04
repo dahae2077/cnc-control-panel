@@ -329,11 +329,12 @@ public class GrblSessionIntegrationTests : IAsyncLifetime
 
     /// <summary>
     /// A manual tool change (M6) parks the controller: like grblHAL, the line is not
-    /// acknowledged while the change is pending, the status report shows the Tool state, and the
-    /// "ok" only follows the operator's tool acknowledgement (real-time command 0xA3).
+    /// acknowledged while the change is pending, the status report shows the Tool state, the
+    /// operator acknowledges with 0xA3, and the line is acknowledged when the **cycle start**
+    /// releases the program (docs/grbl-protocol.md §8).
     /// </summary>
     [Fact]
-    public async Task ManualToolChange_M6_IsAcknowledgedOnlyAfterToolAck()
+    public async Task ManualToolChange_M6_IsAcknowledgedAfterToolAckAndCycleStart()
     {
         using var conn = await ConnectAsync();
         await ReadLineAsync(conn.Reader); // welcome
@@ -348,7 +349,10 @@ public class GrblSessionIntegrationTests : IAsyncLifetime
         Assert.StartsWith("<", report);
         Assert.Contains("Tool", report);
 
-        conn.Stream.WriteByte(0xA3); // CMD_TOOL_ACK
+        conn.Stream.WriteByte(0xA3); // CMD_TOOL_ACK — 보조 버퍼로 넘어갈 뿐, 재개가 아니다
+        await Task.Delay(200);
+
+        conn.Stream.WriteByte(0x81); // CMD_CYCLE_START — 주 버퍼로 돌아와 줄을 끝낸다
         Assert.Equal("ok", await ReadLineAsync(conn.Reader));
 
         conn.Stream.WriteByte(0x80);

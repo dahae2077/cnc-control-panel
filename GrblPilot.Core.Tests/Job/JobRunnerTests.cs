@@ -186,6 +186,11 @@ public class JobRunnerTests
         Task resuming = runner.ResumeAsync();
 
         await _grbl.Received(1).ToolAckAsync(Arg.Any<CancellationToken>());
+
+        // The acknowledgement alone does not release the parked line: grblHAL switches to a
+        // secondary input buffer and only a cycle start brings the program back
+        // (docs/grbl-protocol.md §8).
+        await _grbl.Received(1).CycleStartAsync(Arg.Any<CancellationToken>());
         runner.State.Should().Be(JobState.Running);
 
         // The controller answers the parked line and the program finishes.
