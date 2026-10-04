@@ -64,6 +64,11 @@ public partial class ToolWindowsViewModel : ObservableObject
     private Task OpenErrorsAndAlarmsAsync() =>
         _windows.ShowDialogAsync(_features.Require<ErrorsAndAlarmsViewModel>());
 
+    /// <summary>Open the steps/mm stepper calibration wizard.</summary>
+    [RelayCommand]
+    private Task OpenStepperCalibrationAsync() =>
+        _windows.ShowDialogAsync(_features.Require<StepperCalibrationViewModel>());
+
     /// <summary>Open the project wiki in the default browser.</summary>
     [RelayCommand]
     private void OpenWiki() => _urls?.Open(WikiUrl);

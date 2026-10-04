@@ -66,7 +66,13 @@
     <x:String x:Key="Main_Settings">Settings</x:String>
     <x:String x:Key="Main_TabAppSettings">Settings: App</x:String>
     <x:String x:Key="Main_TabGrblSettings">Settings: Grbl</x:String>
-    <x:String x:Key="Main_StepperPlaceholder">Stepper calibration wizard — not implemented yet</x:String>
+    <x:String x:Key="Stepper_Title">Stepper calibration (steps/mm)</x:String>
+    <x:String x:Key="Stepper_CurrentStepsPerMm">Current steps/mm</x:String>
+    <x:String x:Key="Stepper_CorrectedStepsPerMm">Corrected steps/mm</x:String>
+    <x:String x:Key="Stepper_Read">Read</x:String>
+    <x:String x:Key="Menu_Tuning">_Tuning</x:String>
+    <x:String x:Key="Menu_StepperCalibration">_Stepper calibration…</x:String>
+    <x:String x:Key="Window_StepperCalibration">Stepper calibration</x:String>
     <x:String x:Key="Grbl_SpindleOverrideResetTip">Reset the spindle override to 100%</x:String>
     <x:String x:Key="Console_FilterRealtime">Filter real-time responses</x:String>
     <x:String x:Key="Job_StopTip">Stop the job</x:String>
@@ -143,7 +149,6 @@
     <x:String x:Key="Work_Probe">Probe:</x:String>
     <x:String x:Key="Menu_Probing">Probing</x:String>
     <x:String x:Key="Probing_RequiresConnection">Probing is enabled once GrblHAL is connected.</x:String>
-    <x:String x:Key="Stepper_CurrentStep">Current step:</x:String>
     <x:String x:Key="Offset_CurrentPosition">Current position</x:String>
     <x:String x:Key="Offset_SetToCurrent">Set to current position</x:String>
     <x:String x:Key="Job_CurrentFile">Current file</x:String>

@@ -1,11 +1,10 @@
 /*
  * StepperCalibrationViewModel.cs - part of ioSender UI library
  *
- * Stepper motor calibration wizard ViewModel for Phase 3 XL.
- * Guides the user through a 7-step calibration procedure
- * (move / measure / save) via <see cref="IGrblProtocol"/>.
+ * Stepper steps/mm calibration wizard: jog the axis a known distance, measure how far it
+ * actually moved, and write the corrected $100–$105 setting back to the controller.
  *
- * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-05 / Io Engineering (Terje Io)
  */
 
 /*
@@ -38,6 +37,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Grbl;
@@ -45,88 +45,122 @@ using GrblPilot.Core.Grbl;
 namespace GrblPilot.UI.Features.ToolWindows;
 
 /// <summary>
-/// Stepper motor calibration wizard ViewModel for Phase 3 XL.
-/// Walks through a 7-step calibration sequence: select axis,
-/// jog positive/negative, measure actual travel, and save
-/// the correction factor.
+/// Stepper calibration wizard. The operator jogs an axis by a known distance, measures how far
+/// the machine actually moved, and the corrected steps/mm is written back as the axis'
+/// <c>$100</c>–<c>$105</c> setting:
+/// <c>corrected = current × commanded ÷ measured</c>.
 /// </summary>
 public partial class StepperCalibrationViewModel : ObservableObject
 {
+    /// <summary>First steps/mm setting: <c>$100</c> = X, <c>$101</c> = Y, … <c>$105</c> = C.</summary>
+    public const int StepsPerMillimetreSettingBase = 100;
+
+    /// <summary>Feedrate for the calibration jog — slow enough to measure by hand.</summary>
+    public const int JogFeedrate = 500;
+
     private readonly IGrblProtocol _grbl;
 
-    public StepperCalibrationViewModel(IGrblProtocol grbl)
-    {
-        _grbl = grbl;
-    }
-
-    // ── Visibility ──────────────────────────────────────
-
-    /// <summary>Toggle panel visibility from the parent layout.</summary>
-    [ObservableProperty]
-    private bool _isVisible;
+    public StepperCalibrationViewModel(IGrblProtocol grbl) => _grbl = grbl;
 
     // ── Axis selection ──────────────────────────────────
 
     /// <summary>Available axes for the ComboBox.</summary>
-    public List<string> Axes { get; } =
-    [
-        "X", "Y", "Z", "A", "B", "C"
-    ];
+    public string[] Axes { get; } = ["X", "Y", "Z", "A", "B", "C"];
 
     /// <summary>Currently selected axis (default "X").</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SettingIndex))]
     private string _selectedAxis = "X";
 
     // ── Calibration data ────────────────────────────────
 
     /// <summary>Commanded move distance (mm).</summary>
     [ObservableProperty]
-    private double _distance;
+    [NotifyPropertyChangedFor(nameof(CorrectedStepsPerMillimetre))]
+    private double _distance = 10;
 
     /// <summary>Measured actual travel distance (mm).</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CorrectedStepsPerMillimetre))]
     private double _measuredDistance;
 
-    /// <summary>
-    /// Current wizard step (1–7).
-    /// Step 1: select axis, Step 2: Go +, Step 3: measure,
-    /// Step 4: Go -, Step 5: measure, Step 6: review, Step 7: save.
-    /// </summary>
+    /// <summary>Steps/mm the controller reports for the selected axis (read on demand).</summary>
     [ObservableProperty]
-    private int _currentStep = 1;
+    [NotifyPropertyChangedFor(nameof(CorrectedStepsPerMillimetre))]
+    private double _currentStepsPerMillimetre;
+
+    /// <summary>Progress / result of the last action.</summary>
+    [ObservableProperty]
+    private string _statusMessage = string.Empty;
+
+    /// <summary>
+    /// The <c>$</c> setting that holds the selected axis' steps/mm. An axis outside
+    /// <see cref="Axes"/> falls back to X rather than landing on an unrelated setting.
+    /// </summary>
+    public int SettingIndex => StepsPerMillimetreSettingBase + Math.Max(0, Array.IndexOf(Axes, SelectedAxis));
+
+    /// <summary>
+    /// Steps/mm the axis should hold — the controller's value scaled by
+    /// <c>commanded ÷ measured</c>. Zero until the current value has been read and a distance
+    /// measured, so a half-filled form can never be saved.
+    /// </summary>
+    public double CorrectedStepsPerMillimetre =>
+        CurrentStepsPerMillimetre > 0 && Distance > 0 && MeasuredDistance > 0
+            ? CurrentStepsPerMillimetre * Distance / MeasuredDistance
+            : 0;
 
     // ── Commands ────────────────────────────────────────
 
-    /// <summary>
-    /// Jog the selected axis in the positive direction by <see cref="Distance"/>.
-    /// Placeholder for future firmware integration.
-    /// </summary>
+    /// <summary>Jog the selected axis in the positive direction by <see cref="Distance"/>.</summary>
     [RelayCommand]
-    private async Task GoPositiveAsync(CancellationToken ct)
+    private Task GoPositiveAsync(CancellationToken ct) => JogAsync(Distance, ct);
+
+    /// <summary>Jog the selected axis in the negative direction by <see cref="Distance"/>.</summary>
+    [RelayCommand]
+    private Task GoNegativeAsync(CancellationToken ct) => JogAsync(-Distance, ct);
+
+    /// <summary>Read the selected axis' current steps/mm from the controller.</summary>
+    [RelayCommand]
+    private async Task ReadAsync(CancellationToken ct)
     {
-        // Future: _grbl.SendLineAsync($"$J=G91 {SelectedAxis}{Distance} F500", ct);
-        await Task.CompletedTask;
+        IReadOnlyList<GrblSettingDetail> settings = await _grbl.LoadSettingsAsync(ct);
+        GrblSettingDetail? setting = settings.FirstOrDefault(s => s.Id == SettingIndex);
+
+        CurrentStepsPerMillimetre = setting is not null
+            && double.TryParse(setting.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double steps)
+                ? steps
+                : 0;
+
+        StatusMessage = CurrentStepsPerMillimetre > 0
+            ? $"${SettingIndex} = {CurrentStepsPerMillimetre.ToString(CultureInfo.InvariantCulture)} steps/mm."
+            : $"${SettingIndex} was not found in the controller's settings.";
     }
 
-    /// <summary>
-    /// Jog the selected axis in the negative direction by <see cref="Distance"/>.
-    /// Placeholder for future firmware integration.
-    /// </summary>
-    [RelayCommand]
-    private async Task GoNegativeAsync(CancellationToken ct)
-    {
-        // Future: _grbl.SendLineAsync($"$J=G91 {SelectedAxis}-{Distance} F500", ct);
-        await Task.CompletedTask;
-    }
-
-    /// <summary>
-    /// Save the calibration correction factor and advance to the next step.
-    /// Placeholder for future firmware integration.
-    /// </summary>
+    /// <summary>Write the corrected steps/mm back as the axis' setting.</summary>
     [RelayCommand]
     private async Task SaveAsync(CancellationToken ct)
     {
-        // Future: persist correction via _grbl
-        await Task.CompletedTask;
+        if (CorrectedStepsPerMillimetre <= 0)
+        {
+            StatusMessage = "Read the current value and enter the measured distance first.";
+            return;
+        }
+
+        await _grbl.SaveSettingAsync(SettingIndex, CorrectedStepsPerMillimetre, ct);
+
+        CurrentStepsPerMillimetre = CorrectedStepsPerMillimetre;
+        MeasuredDistance = 0;
+        StatusMessage = $"${SettingIndex} saved as {CurrentStepsPerMillimetre.ToString(CultureInfo.InvariantCulture)} steps/mm.";
     }
+
+    /// <summary>The correction belongs to one axis, so switching axes invalidates the reading.</summary>
+    partial void OnSelectedAxisChanged(string value)
+    {
+        CurrentStepsPerMillimetre = 0;
+        StatusMessage = string.Empty;
+    }
+
+    private Task JogAsync(double amount, CancellationToken ct) =>
+        _grbl.SendLineAsync(
+            FormattableString.Invariant($"$J=G91 {SelectedAxis}{amount:0.###} F{JogFeedrate}"), ct);
 }

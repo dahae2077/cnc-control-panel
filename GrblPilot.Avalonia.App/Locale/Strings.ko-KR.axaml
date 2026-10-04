@@ -66,7 +66,13 @@
     <x:String x:Key="Main_Settings">설정</x:String>
     <x:String x:Key="Main_TabAppSettings">설정: 앱</x:String>
     <x:String x:Key="Main_TabGrblSettings">설정: Grbl</x:String>
-    <x:String x:Key="Main_StepperPlaceholder">스테퍼 모터 보정 마법사 — 추후 구현</x:String>
+    <x:String x:Key="Stepper_Title">스테퍼 보정 (steps/mm)</x:String>
+    <x:String x:Key="Stepper_CurrentStepsPerMm">현재 steps/mm</x:String>
+    <x:String x:Key="Stepper_CorrectedStepsPerMm">보정 steps/mm</x:String>
+    <x:String x:Key="Stepper_Read">읽기</x:String>
+    <x:String x:Key="Menu_Tuning">튜닝(_T)</x:String>
+    <x:String x:Key="Menu_StepperCalibration">스테퍼 보정...(_C)</x:String>
+    <x:String x:Key="Window_StepperCalibration">스테퍼 보정</x:String>
     <x:String x:Key="Grbl_SpindleOverrideResetTip">스핀들 Override 100% 리셋</x:String>
     <x:String x:Key="Console_FilterRealtime">실시간 응답 필터</x:String>
     <x:String x:Key="Job_StopTip">실행 정지</x:String>
@@ -143,7 +149,6 @@
     <x:String x:Key="Work_Probe">프로브:</x:String>
     <x:String x:Key="Menu_Probing">프로빙</x:String>
     <x:String x:Key="Probing_RequiresConnection">프로빙 기능은 GrblHAL 연결 후 활성화됩니다.</x:String>
-    <x:String x:Key="Stepper_CurrentStep">현재 단계: </x:String>
     <x:String x:Key="Offset_CurrentPosition">현재 위치</x:String>
     <x:String x:Key="Offset_SetToCurrent">현재 위치로 설정</x:String>
     <x:String x:Key="Job_CurrentFile">현재 파일</x:String>

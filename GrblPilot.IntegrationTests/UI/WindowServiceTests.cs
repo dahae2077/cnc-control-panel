@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using GrblPilot.Avalonia.App.Services;
 using GrblPilot.Core.Diagnostics;
+using GrblPilot.Core.Grbl;
 using GrblPilot.UI.Services;
 using GrblPilot.UI.Features.ToolWindows;
 
@@ -23,6 +24,21 @@ public class WindowServiceTests
         about.Should().BeAssignableTo<IClosableDialog>();
         about.OnClose.Should().NotBeNull("the host must wire IClosableDialog.OnClose");
         about.OnClose!.Invoke();
+    }
+
+    /// <summary>
+    /// The calibration wizard is opened from the tuning menu, so its ViewModel must have a view
+    /// registered — otherwise the menu entry would silently do nothing.
+    /// </summary>
+    [AvaloniaFact]
+    public void Show_StepperCalibrationViewModel_OpensItsView()
+    {
+        var diagnostics = Substitute.For<IDiagnosticsService>();
+        var service = new WindowService(diagnostics);
+
+        service.Show(new StepperCalibrationViewModel(Substitute.For<IGrblProtocol>()));
+
+        diagnostics.DidNotReceive().LogWarning(Arg.Any<string>());
     }
 
     [AvaloniaFact]

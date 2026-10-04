@@ -98,6 +98,9 @@ public sealed class WindowService : IWindowService
             case LanguageViewModel:
                 window = Host(new LanguageView(), Text("Window_LanguageSettings", "Language Settings"), 420, 200);
                 break;
+            case StepperCalibrationViewModel:
+                window = Host(new StepperCalibrationView(), Text("Window_StepperCalibration", "Stepper calibration"), 460, 420);
+                break;
             default:
                 window = null!;
                 _diagnostics?.LogWarning(

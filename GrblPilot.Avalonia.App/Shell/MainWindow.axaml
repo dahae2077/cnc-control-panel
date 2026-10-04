@@ -42,6 +42,9 @@
                 <MenuItem Header="{DynamicResource Menu_OpenCamera}" IsEnabled="False"/>
                 <MenuItem Header="{DynamicResource Menu_Capture}" IsEnabled="False"/>
             </MenuItem>
+            <MenuItem Header="{DynamicResource Menu_Tuning}">
+                <MenuItem Header="{DynamicResource Menu_StepperCalibration}" Command="{Binding ToolWindows.OpenStepperCalibrationCommand}"/>
+            </MenuItem>
             <MenuItem Header="{DynamicResource Menu_Help}">
                 <MenuItem Header="{DynamicResource Menu_Wiki}" Command="{Binding ToolWindows.OpenWikiCommand}"/>
                 <MenuItem Header="{DynamicResource Menu_ErrorReference}" Command="{Binding ToolWindows.OpenErrorsAndAlarmsCommand}"/>
