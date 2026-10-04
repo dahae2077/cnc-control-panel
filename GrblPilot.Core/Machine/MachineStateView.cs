@@ -142,11 +142,11 @@ public sealed class MachineStateView : IMachine
     /// <summary>Machine position of an axis, as reported by the controller.</summary>
     public double GetPosition(int axis) => AxisOf(_state.MachinePosition, axis);
 
-    /// <summary>G28 return position: not published by the offset panel yet.</summary>
-    public double GetG28Position(int axis) => 0d;
+    /// <summary>G28 return position, as the controller reported it.</summary>
+    public double GetG28Position(int axis) => AxisOf(_workOffsets.GetPredefinedPosition(1), axis);
 
-    /// <summary>G30 return position: not published by the offset panel yet.</summary>
-    public double GetG30Position(int axis) => 0d;
+    /// <summary>G30 return position, as the controller reported it.</summary>
+    public double GetG30Position(int axis) => AxisOf(_workOffsets.GetPredefinedPosition(2), axis);
 
     /// <inheritdoc/>
     public double GetG92Offset(int axis) => AxisOf(_state.GetG92Offset(), axis);
@@ -156,9 +156,10 @@ public sealed class MachineStateView : IMachine
     {
         var system = new ExpressionCoordinateSystem { Id = id, Code = $"G{id}" };
 
-        // G54…G59 come from the offsets the controller reported (its $# response). The
-        // coordinate systems GrblHAL also reports there (G28/G30/G92) are not published yet, so
-        // a program reading one gets zero rather than a wrong number.
+        // G54…G59 come from the offsets the controller reported (its $# response). The other
+        // entries GrblHAL reports there are not coordinate systems: G28/G30 are positions and
+        // G92 is an offset, so a program reading those goes through GetG28Position /
+        // GetG30Position / GetG92Offset instead.
         if (id < FirstSystemId || id >= FirstSystemId + CoordinateSystemCount)
             return system;
 
@@ -175,6 +176,15 @@ public sealed class MachineStateView : IMachine
 
     /// <inheritdoc/>
     public double GetToolOffset(int axis) => AxisOf(_state.GetToolOffset(), axis);
+
+    /// <summary>One axis of an XYZ value, or zero when the axis does not exist.</summary>
+    private static double AxisOf(Point3D value, int axis) => axis switch
+    {
+        0 => value.X,
+        1 => value.Y,
+        2 => value.Z,
+        _ => 0d
+    };
 
     /// <summary>One axis of a 9-axis value, or <paramref name="fallback"/> when out of range.</summary>
     private static double AxisOf(Point6D value, int axis, double fallback = 0d) => axis switch

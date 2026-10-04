@@ -41,8 +41,9 @@ using GrblPilot.Core.GCode.Tokens;
 namespace GrblPilot.Core.GCode.Viewer;
 
 /// <summary>
-/// Work coordinate system offsets read from the machine, so the viewer can place a program
-/// where it will actually be cut instead of at the origin.
+/// The offset table the controller reported (its <c>$#</c> response): the work coordinate system
+/// offsets, so the viewer can place a program where it will actually be cut instead of at the
+/// origin, and the predefined positions a program can return to.
 /// </summary>
 public interface IWorkOffsetSource
 {
@@ -52,4 +53,11 @@ public interface IWorkOffsetSource
     /// <param name="coordinateSystem">1 for G54 through 6 for G59.</param>
     /// <returns>Zero when that system has not been read (yet).</returns>
     Point3D GetOffset(int coordinateSystem);
+
+    /// <summary>
+    /// A predefined position the controller reported — where G28/G30 send the tool.
+    /// </summary>
+    /// <param name="index">1 for G28, 2 for G30.</param>
+    /// <returns>Zero when that position has not been read (yet).</returns>
+    Point3D GetPredefinedPosition(int index);
 }

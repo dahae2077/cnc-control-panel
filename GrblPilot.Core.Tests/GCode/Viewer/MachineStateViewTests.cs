@@ -67,8 +67,37 @@ public class MachineStateViewTests
         MachineStateView view = CreateView();
 
         view.GetCoordSystem(55).Values[0].Should().Be(0d);
-        view.GetCoordSystem(1).Values[0].Should().Be(0d, "G28 is not published yet");
+        view.GetCoordSystem(1).Values[0].Should().Be(0d, "1 is not one of the G54-G59 ids");
         view.GetCoordSystem(54).Values[0].Should().Be(10d);
+    }
+
+    [Fact]
+    public void GetPredefinedPositions_ReadTheOffsetsTheControllerReported()
+    {
+        // G28/G30 are not coordinate systems in the # sense; the panel's $# response and the
+        // NGC parameters #5161/#5181 both come through these two reads.
+        _offsets.SetPredefinedPosition(1, new Point3D(1d, 2d, 3d));   // G28
+        _offsets.SetPredefinedPosition(2, new Point3D(-1d, 0d, 0d));  // G30
+
+        MachineStateView view = CreateView();
+
+        view.GetG28Position(0).Should().Be(1d);
+        view.GetG28Position(1).Should().Be(2d);
+        view.GetG28Position(2).Should().Be(3d);
+        view.GetG30Position(0).Should().Be(-1d);
+        view.GetG30Position(42).Should().Be(0d, "an axis that does not exist");
+    }
+
+    [Fact]
+    public void GetG92Offset_ReadsTheMachineModel()
+    {
+        _state.SetG92Offset(new Point6D { X = -1d, Y = 2d });
+
+        MachineStateView view = CreateView();
+
+        view.GetG92Offset(0).Should().Be(-1d);
+        view.GetG92Offset(1).Should().Be(2d);
+        view.G92Active.Should().BeTrue();
     }
 
     [Fact]

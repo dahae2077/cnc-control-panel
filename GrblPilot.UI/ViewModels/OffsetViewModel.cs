@@ -61,11 +61,13 @@ public partial class OffsetViewModel : ObservableObject
 {
     private readonly IGrblProtocol _grbl;
     private readonly WorkOffsetSource _workOffsets;
+    private readonly IMachineState _machine;
 
-    public OffsetViewModel(IGrblProtocol grbl, WorkOffsetSource workOffsets)
+    public OffsetViewModel(IGrblProtocol grbl, WorkOffsetSource workOffsets, IMachineState machine)
     {
         _grbl = grbl;
         _workOffsets = workOffsets;
+        _machine = machine;
 
         // Keep the read-only "현재 위치" panel in sync with status reports.
         _grbl.StatusReportReceived += (_, report) => OnStatusReportReceived(report);
@@ -346,8 +348,10 @@ public partial class OffsetViewModel : ObservableObject
     ///   [G92:0.000,0.000,0.000,0.000]
     /// </summary>
     /// <remarks>
-    /// The G54-G59 entries are also published to the toolpath viewer, which uses them to place
-    /// a program where the machine will actually cut it.
+    /// Everything the controller reported is handed on: the G54-G59 offsets and the G28/G30
+    /// predefined positions go to the offset table the toolpath viewer and the NGC parameters
+    /// read, and the G92 offset goes to the machine model, which is what <c>#5211</c> and the
+    /// work-position readout are computed from.
     /// </remarks>
     public void ParseOffsets(string response)
     {
@@ -385,19 +389,41 @@ public partial class OffsetViewModel : ObservableObject
             }
         }
 
-        PublishWorkOffsets();
+        PublishOffsets();
     }
 
     /// <summary>
-    /// Hand the G54-G59 offsets to the toolpath viewer, which places a program in the frame the
-    /// machine will actually cut it in.
+    /// Hand everything the controller reported to the parts of the app that read it: the G54-G59
+    /// offsets and the G28/G30 predefined positions, which place a program in the frame the
+    /// machine will actually cut it in, and the G92 offset, which the machine model owns.
     /// </summary>
-    private void PublishWorkOffsets()
+    private void PublishOffsets()
     {
         for (int index = 0; index < 6; index++)
         {
             if (_offsets.TryGetValue(CoordinateSystems[index], out var pt))
                 _workOffsets.SetOffset(index + 1, new Point3D(pt.X, pt.Y, pt.Z));
         }
+
+        PublishPredefinedPosition("G28", 1);
+        PublishPredefinedPosition("G30", 2);
+
+        if (_offsets.TryGetValue("G92", out var g92))
+        {
+            _machine.SetG92Offset(new Point6D
+            {
+                X = g92.X,
+                Y = g92.Y,
+                Z = g92.Z,
+                A = g92.A
+            });
+        }
+    }
+
+    /// <summary>Publish one of the G28/G30 return positions.</summary>
+    private void PublishPredefinedPosition(string code, int index)
+    {
+        if (_offsets.TryGetValue(code, out var pt))
+            _workOffsets.SetPredefinedPosition(index, new Point3D(pt.X, pt.Y, pt.Z));
     }
 }

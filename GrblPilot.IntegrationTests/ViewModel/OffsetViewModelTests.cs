@@ -154,6 +154,26 @@ public class OffsetViewModelTests : IDisposable
         source.GetOffset(6).Should().Be(new Point3D(0d, 0d, -5d));
     }
 
+    [Fact]
+    public void ParseOffsets_PublishesThePredefinedPositionsAndTheG92Offset()
+    {
+        // The same response carries the return positions and the temporary offset, and those
+        // have to reach the model as well: the NGC parameters #5161/#5181/#5211 read them.
+        _vm.ParseOffsets(
+            "[G28:1.000,2.000,3.000,0.000]\n" +
+            "[G30:-1.000,0.000,0.000,0.000]\n" +
+            "[G92:0.500,0.000,-0.250,0.000]");
+
+        WorkOffsetSource source = _services.GetRequiredService<WorkOffsetSource>();
+        IMachineState state = _services.GetRequiredService<IMachineState>();
+
+        source.GetPredefinedPosition(1).Should().Be(new Point3D(1d, 2d, 3d));
+        source.GetPredefinedPosition(2).Should().Be(new Point3D(-1d, 0d, 0d));
+
+        state.GetG92Offset().X.Should().Be(0.5d);
+        state.GetG92Offset().Z.Should().Be(-0.25d);
+    }
+
     public void Dispose()
     {
         _services.Dispose();

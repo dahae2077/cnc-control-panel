@@ -41,20 +41,25 @@ using GrblPilot.Core.GCode.Tokens;
 namespace GrblPilot.Core.GCode.Viewer;
 
 /// <summary>
-/// Holds the work coordinate system offsets the controller reported (the <c>$#</c> response).
+/// Holds the offsets the controller reported (the <c>$#</c> response): the G54-G59 work
+/// coordinate systems and the G28/G30 predefined positions.
 /// </summary>
 /// <remarks>
-/// The offset table is written by whatever parses the controller's response — in this app the
-/// offset panel — and read when a toolpath is built, which happens on a background thread, so
-/// access is serialised.
+/// The table is written by whatever parses the controller's response — in this app the offset
+/// panel — and read when a toolpath is built, which happens on a background thread, so access is
+/// serialised.
 /// </remarks>
 public sealed class WorkOffsetSource : IWorkOffsetSource
 {
     /// <summary>G54 to G59, plus a slot for index 0 that is never used.</summary>
     private const int CoordinateSystemCount = 7;
 
+    /// <summary>G28 and G30, plus a slot for index 0 that is never used.</summary>
+    private const int PredefinedPositionCount = 3;
+
     private readonly Lock _gate = new();
     private readonly Point3D[] _offsets = new Point3D[CoordinateSystemCount];
+    private readonly Point3D[] _predefinedPositions = new Point3D[PredefinedPositionCount];
 
     /// <summary>Publish the offset of a coordinate system.</summary>
     /// <param name="coordinateSystem">1 for G54 through 6 for G59.</param>
@@ -76,5 +81,27 @@ public sealed class WorkOffsetSource : IWorkOffsetSource
 
         lock (_gate)
             return _offsets[coordinateSystem];
+    }
+
+    /// <summary>Publish a predefined position.</summary>
+    /// <param name="index">1 for G28, 2 for G30.</param>
+    /// <param name="position">Machine coordinates that G28/G30 return the tool to.</param>
+    public void SetPredefinedPosition(int index, Point3D position)
+    {
+        if (index < 1 || index >= PredefinedPositionCount)
+            return;
+
+        lock (_gate)
+            _predefinedPositions[index] = position;
+    }
+
+    /// <inheritdoc/>
+    public Point3D GetPredefinedPosition(int index)
+    {
+        if (index < 1 || index >= PredefinedPositionCount)
+            return default;
+
+        lock (_gate)
+            return _predefinedPositions[index];
     }
 }
