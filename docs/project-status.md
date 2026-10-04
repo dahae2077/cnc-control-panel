@@ -462,8 +462,15 @@ E2E 로그를 훑다가 **매 세션 4건씩 찍히던 바인딩 오류**를 찾
 |------|------|
 | 잡을 시작하면 UI가 멈추고, 다른 기능을 쓰려 하면 'jog가 실행 중'처럼 보였다(조그 취소가 켜진 채 잠김) | **원인**: `ToolpathCanvas`가 뷰어 VM의 **모든** `PropertyChanged`에서 `InvalidateVisual()`을 부르고, `Render`는 마커가 움직이는 동안에도 **전체 경로**를 다시 그렸다. 마커 애니메이션이 20 Hz로 갱신되므로 큰 프로그램에서 초당 20회 × 수십 ms = UI 스레드 포화 → 화면이 멈추고 키/마우스 릴리스가 처리되지 않아 조그가 잠겼다. **수정**: `GCodeViewerViewModel.IsToolMoving`을 공개하고, `ToolpathCanvas.IsPathStrided`(= 카메라 이동 **또는** 마커 애니메이션) 동안 경로를 스트라이드로 그린다(기존 카메라 이동 예산 8,000 세그먼트 재사용). 애니메이션이 끝나면 완전한 경로로 되돌아간다 |
 | 회귀 고정 | `GCodeViewerToolMotionTests.WhileAMoveIsUnderWay_TheViewIsToldToDrawCoarsely` · `WhenTheAnimationEnds_...` · `ToolpathCanvasTests.WhileTheToolMarkerAnimates_ThePathIsDrawnWithAStride` |
+| 같은 종류의 결함이 3곳 더 있었다 — 상태 보고를 링크 수신 스레드에서 **바인딩된 프로퍼티에 직접** 대입(`StatusViewModel`·`MachinePositionViewModel`·`OffsetViewModel`). 작업 중에는 보고가 초당 여러 번 오므로 증상과 같은 조건이다 | **수정**: 세 VM 모두 `IUiDispatcher`를 받아(미등록이면 `ImmediateUiDispatcher`) 보고를 **UI 스레드로 마샬링**한 뒤 반영한다. `ConsoleViewModel`은 이미 `SynchronizationContext.Post`로 마샬링하고 있어 해당 없음 |
+| 회귀 고정 | `StatusReportThreadingTests` 4건 — 세 VM 각각 "디스패처를 거치기 전에는 바인딩 상태가 바뀌지 않는다" + 디스패처 미등록 시엔 즉시 반영 |
 
-**검증(2026-10-05, Debug)**: 빌드 오류 0 · Core **415** · Integration **329(+1 skip)** · E2E **35** — 실패 0.
+**미확정**: 위 수정이 사용자가 겪은 멈춤의 **원인**이라는 것. 실기는 재현하지 못했다(포커스를 훔치지 않기로
+해서 실기 조작을 중단했고, 작은 테스트 픽스처로는 재현되지 않음). 두 결함 모두 "작업 중에만 증상이
+나는" 조건과 일치하고 코드상 명백한 잘못이지만, **사용자 환경에서 재현되는지가 최종 확인**이다.
+
+**검증(2026-10-05, Debug)**: 빌드 경고 0 · 오류 0 · Core **415** · Integration **333(+1 skip)** · E2E **39** — 실패 0.
+(`GCodeViewerRenderTests` 4건 — GCode를 주입해 그려진 프레임과 애니메이션을 픽셀로 검증.)
 
 > 재현·검증은 **headless E2E**(창을 띄우지 않음)로 한다 — 실기 창을 앞으로 올려 조작하면 사용자의
 > 데스크톱 포커스를 훔친다(`AGENTS.md` §UI 검증은 사용자 데스크톱을 침범하지 않는다).

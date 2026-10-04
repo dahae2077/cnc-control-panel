@@ -41,6 +41,7 @@ using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
+using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.MachineStatus;
 
@@ -52,9 +53,18 @@ public partial class StatusViewModel : ObservableObject
 {
     private readonly IGrblProtocol _grbl;
 
-    public StatusViewModel(IGrblProtocol grbl)
+    /// <summary>
+    /// Reports arrive on the link's receive thread. Bound state is only ever touched through this,
+    /// so the UI thread owns every change the DRO, the signals and the buffers show.
+    /// </summary>
+    private readonly IUiDispatcher _dispatcher;
+
+    public StatusViewModel(IGrblProtocol grbl, IUiDispatcher? dispatcher = null)
     {
         _grbl = grbl;
+
+        // Applied straight away when no UI framework registered one (unit tests, headless services).
+        _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
 
         // Subscribe to Grbl push events
         _grbl.StatusReportReceived += (_, report) => OnStatusReportReceived(report);
@@ -172,7 +182,11 @@ public partial class StatusViewModel : ObservableObject
     /// Called when a new Grbl status report is received (e.g. from ? or auto-report).
     /// Updates all bound properties at once.
     /// </summary>
-    public void OnStatusReportReceived(GrblStateReport report)
+    public void OnStatusReportReceived(GrblStateReport report) =>
+        _dispatcher.Post(() => ApplyStatusReport(report));
+
+    /// <summary>Updates all bound properties at once. Runs on the UI thread.</summary>
+    private void ApplyStatusReport(GrblStateReport report)
     {
         GrblState = report.State;
         Substate = report.Substate;

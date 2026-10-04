@@ -46,6 +46,7 @@ using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
+using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.Offsets;
 
@@ -63,11 +64,21 @@ public partial class OffsetViewModel : ObservableObject
     private readonly WorkOffsetSource _workOffsets;
     private readonly IMachineState _machine;
 
-    public OffsetViewModel(IGrblProtocol grbl, WorkOffsetSource workOffsets, IMachineState machine)
+    /// <summary>
+    /// Reports arrive on the link's receive thread; the mirrored position is only ever changed
+    /// through this, so the UI thread owns it.
+    /// </summary>
+    private readonly IUiDispatcher _dispatcher;
+
+    public OffsetViewModel(IGrblProtocol grbl, WorkOffsetSource workOffsets, IMachineState machine,
+                           IUiDispatcher? dispatcher = null)
     {
         _grbl = grbl;
         _workOffsets = workOffsets;
         _machine = machine;
+
+        // Applied straight away when no UI framework registered one (unit tests, headless services).
+        _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
 
         // Keep the read-only "현재 위치" panel in sync with status reports.
         _grbl.StatusReportReceived += (_, report) => OnStatusReportReceived(report);
@@ -308,7 +319,11 @@ public partial class OffsetViewModel : ObservableObject
     }
 
     /// <summary>Mirror the live work position reported by the controller.</summary>
-    public void OnStatusReportReceived(GrblStateReport report)
+    public void OnStatusReportReceived(GrblStateReport report) =>
+        _dispatcher.Post(() => ApplyStatusReport(report));
+
+    /// <summary>The report applied to the read-only position fields, on the UI thread.</summary>
+    private void ApplyStatusReport(GrblStateReport report)
     {
         var wp = report.ComputedWorkPosition;
         CurrentX = wp.X;

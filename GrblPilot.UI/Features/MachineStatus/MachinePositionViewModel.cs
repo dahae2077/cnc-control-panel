@@ -41,6 +41,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
+using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.MachineStatus;
 
@@ -53,9 +54,18 @@ public partial class MachinePositionViewModel : ObservableObject
 {
     private readonly IGrblProtocol? _grbl;
 
-    public MachinePositionViewModel(IGrblProtocol? grbl = null)
+    /// <summary>
+    /// Reports arrive on the link's receive thread; the displayed position is only ever changed
+    /// through this, so the UI thread owns it.
+    /// </summary>
+    private readonly IUiDispatcher _dispatcher;
+
+    public MachinePositionViewModel(IGrblProtocol? grbl = null, IUiDispatcher? dispatcher = null)
     {
         _grbl = grbl;
+
+        // Applied straight away when no UI framework registered one (unit tests, headless services).
+        _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
 
         if (_grbl is not null)
             _grbl.StatusReportReceived += OnStatusReportReceived;
@@ -101,7 +111,10 @@ public partial class MachinePositionViewModel : ObservableObject
 
     // ── Status update handler ──────────────────────────
 
-    private void OnStatusReportReceived(object? sender, GrblStateReport report)
+    private void OnStatusReportReceived(object? sender, GrblStateReport report) =>
+        _dispatcher.Post(() => Apply(report));
+
+    private void Apply(GrblStateReport report)
     {
         var mp = report.MachinePosition;
         X = mp.X;
