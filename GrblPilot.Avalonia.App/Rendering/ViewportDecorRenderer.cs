@@ -39,8 +39,13 @@ public sealed class ViewportDecorRenderer
     private static readonly IBrush CubeFaceBrush = new SolidColorBrush(Color.FromArgb(40, 60, 60, 60));
     private static readonly Pen CubeEdgePen = new(new SolidColorBrush(Color.FromArgb(180, 90, 90, 90)), 1d);
 
-    /// <summary>The three work axes the cube and the triad are built from.</summary>
-    private static readonly Vector3[] WorkAxes = [Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ];
+    /// <summary>The cube's six faces, as the direction each looks out of.</summary>
+    private static readonly Vector3[] CubeFaces =
+    [
+        Vector3.UnitX, -Vector3.UnitX,
+        Vector3.UnitY, -Vector3.UnitY,
+        Vector3.UnitZ, -Vector3.UnitZ
+    ];
 
     private readonly Pen _gridPen = new(GridBrush, 0.5d);
     private readonly Pen _axisXPen = new(AxisXBrush, 1.5d);
@@ -196,23 +201,27 @@ public sealed class ViewportDecorRenderer
         return true;
     }
 
-    /// <summary>Shade the faces that look at the viewer, and label the three work axes.</summary>
+    /// <summary>
+    /// Shade the faces that look at the viewer and letter them. Each of the three axes has a face
+    /// on either side, and both carry that axis' letter: the four view modes do not carry a
+    /// direction (a view is YZ, not "from the right"), so "−X" would claim a distinction the
+    /// widget cannot act on.
+    /// </summary>
     private static void DrawCubeFaces(DrawingContext context, ViewerCamera camera, Point[] corners,
                                       float scale, Vector2 centre)
     {
-        foreach (Vector3 axis in WorkAxes)
+        foreach (Vector3 face in CubeFaces)
         {
-            if (Vector3.Dot(axis, camera.Forward) >= 0f)
+            if (Vector3.Dot(face, camera.Forward) >= 0f)
                 continue;   // this face points away from the viewer
 
-            Vector2 faceCentre = ViewCube.Offset(camera, axis) * scale;
+            Vector2 faceCentre = ViewCube.Offset(camera, face) * scale;
             var origin = new Point(centre.X + faceCentre.X, centre.Y + faceCentre.Y);
-            Point[] face = FaceCorners(corners, axis);
 
-            context.DrawGeometry(CubeFaceBrush, null, ToGeometry(face));
+            context.DrawGeometry(CubeFaceBrush, null, ToGeometry(FaceCorners(corners, face)));
 
-            var text = new FormattedText(AxisLabel(axis), CultureInfo.InvariantCulture,
-                FlowDirection.LeftToRight, Typeface.Default, WidgetFontSize, AxisBrush(axis));
+            var text = new FormattedText(AxisLabel(face), CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight, Typeface.Default, WidgetFontSize, AxisBrush(face));
 
             context.DrawText(text, new Point(origin.X - text.Width / 2d, origin.Y - text.Height / 2d));
         }
@@ -221,15 +230,9 @@ public sealed class ViewportDecorRenderer
     /// <summary>The four corners of one face, in the order they go round it.</summary>
     private static Point[] FaceCorners(Point[] corners, Vector3 axis)
     {
-        int positive = (axis.X > 0f ? 1 : 0) | (axis.Y > 0f ? 2 : 0) | (axis.Z > 0f ? 4 : 0);
+        int[] indices = ViewCube.FaceCorners(axis);
 
-        return
-        [
-            corners[positive],
-            corners[positive ^ 1],
-            corners[positive ^ 3],
-            corners[positive ^ 2]
-        ];
+        return [corners[indices[0]], corners[indices[1]], corners[indices[2]], corners[indices[3]]];
     }
 
     /// <summary>Draw the cube's twelve edges.</summary>
@@ -256,11 +259,13 @@ public sealed class ViewportDecorRenderer
         return geometry;
     }
 
-    /// <summary>Label of one of the three work axes the cube is lettered with.</summary>
-    private static string AxisLabel(Vector3 axis) => axis.X > 0f ? "X" : axis.Y > 0f ? "Y" : "Z";
+    /// <summary>Letter of the axis a cube face belongs to, whichever way it looks.</summary>
+    private static string AxisLabel(Vector3 face) =>
+        Math.Abs(face.X) > 0f ? "X" : Math.Abs(face.Y) > 0f ? "Y" : "Z";
 
-    private static IBrush AxisBrush(Vector3 axis) => axis.X > 0f ? AxisXBrush
-        : axis.Y > 0f ? AxisYBrush : AxisZBrush;
+    /// <summary>Colour of the axis a cube face belongs to: X red, Y green, Z blue.</summary>
+    private static IBrush AxisBrush(Vector3 face) => Math.Abs(face.X) > 0f ? AxisXBrush
+        : Math.Abs(face.Y) > 0f ? AxisYBrush : AxisZBrush;
 
     /// <summary>An axis-aligned box in machine coordinates, as twelve edges.</summary>
     private void DrawBox(DrawingContext context, GcodeBoundingBox bounds, ViewerCamera camera,

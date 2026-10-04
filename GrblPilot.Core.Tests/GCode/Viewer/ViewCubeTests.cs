@@ -63,6 +63,45 @@ public class ViewCubeTests
     }
 
     [Fact]
+    public void Corner_IsTheIndexBitsAsSigns()
+    {
+        ViewCube.Corner(0).Should().Be(new Vector3(-1f, -1f, -1f));
+        ViewCube.Corner(7).Should().Be(new Vector3(1f, 1f, 1f));
+        ViewCube.Corner(5).Should().Be(new Vector3(1f, -1f, 1f));
+    }
+
+    [Theory]
+    [InlineData(1f, 0f, 0f)]
+    [InlineData(-1f, 0f, 0f)]
+    [InlineData(0f, 1f, 0f)]
+    [InlineData(0f, -1f, 0f)]
+    [InlineData(0f, 0f, 1f)]
+    [InlineData(0f, 0f, -1f)]
+    public void FaceCorners_AreTheFourOnThatSide_InARing(float x, float y, float z)
+    {
+        // The face is shaded as one quad, so its four corners have to be the four that are on that
+        // side *and* go round it — any other order crosses the quad over itself. Picking them from
+        // an index pattern instead of from the side made a +X face come out as the -Z one.
+        var axis = new Vector3(x, y, z);
+
+        int[] face = ViewCube.FaceCorners(axis);
+
+        face.Should().HaveCount(4);
+        face.Should().OnlyHaveUniqueItems();
+
+        foreach (int index in face)
+            Vector3.Dot(ViewCube.Corner(index), axis).Should().Be(1f, "that corner is on this side");
+
+        for (int i = 0; i < face.Length; i++)
+        {
+            // Neighbours on a face differ in exactly one axis, which is what makes it a ring.
+            int bits = System.Numerics.BitOperations.PopCount((uint)(face[i] ^ face[(i + 1) % 4]));
+
+            bits.Should().Be(1);
+        }
+    }
+
+    [Fact]
     public void ClickingTheMiddleOfTheCube_AsksForTheFreeView() =>
         ViewCube.HitTest(Camera(ViewerCamera.ModeXY), new Vector2(2f, 2f), 20d)
             .Should().Be(ViewerCamera.Mode3D);

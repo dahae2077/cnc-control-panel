@@ -142,6 +142,39 @@ public static class ViewCube
         }
     }
 
+    /// <summary>The corner a cube index stands for: -1 or +1 per axis, in index-bit order.</summary>
+    public static Vector3 Corner(int index) => new(
+        (index & 1) == 0 ? -1f : 1f,
+        (index & 2) == 0 ? -1f : 1f,
+        (index & 4) == 0 ? -1f : 1f);
+
+    /// <summary>
+    /// The four corner indices of the face <paramref name="axis"/> looks out of, in the order they
+    /// go round it — the order matters, because the four corners are shaded as one quad and any
+    /// other order crosses it over itself.
+    /// </summary>
+    public static int[] FaceCorners(Vector3 axis)
+    {
+        // The face a corner is on is decided by one bit of its index: index 1, 3, 5, 7 are on +X,
+        // 2, 3, 6, 7 on +Y, 4-7 on +Z.
+        int faceBit = axis.X != 0f ? 1 : axis.Y != 0f ? 2 : 4;
+
+        int baseCorner = (axis.X > 0f ? 1 : 0) | (axis.Y > 0f ? 2 : 0) | (axis.Z > 0f ? 4 : 0);
+
+        // The two axes the face does not constrain, lowest bit first.
+        int others = faceBit ^ 7;
+        int first = others & -others;
+        int second = others ^ first;
+
+        return
+        [
+            baseCorner,
+            baseCorner | first,
+            baseCorner | first | second,
+            baseCorner | second
+        ];
+    }
+
     /// <summary>
     /// The view a click on the cube asks for, or null when the click missed it.
     /// </summary>
@@ -191,12 +224,7 @@ public static class ViewCube
         var corners = new Vector2[8];
 
         for (int i = 0; i < corners.Length; i++)
-        {
-            corners[i] = Offset(camera, new Vector3(
-                (i & 1) == 0 ? -1f : 1f,
-                (i & 2) == 0 ? -1f : 1f,
-                (i & 4) == 0 ? -1f : 1f));
-        }
+            corners[i] = Offset(camera, Corner(i));
 
         return corners;
     }
