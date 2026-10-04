@@ -22,6 +22,12 @@ public sealed class JobRunner : IJobRunner
     private CancellationTokenSource? _runCts;
     private Task? _runTask;
 
+    /// <summary>
+    /// State to park the runner in when the controller cut the run short, or null while the run is
+    /// the app's own. Set from the receive thread (see <see cref="OnAlarm"/>).
+    /// </summary>
+    private JobState? _abortState;
+
     public JobRunner(IGrblProtocol grbl, GCodeStreamer streamer)
     {
         _grbl = grbl;
@@ -171,6 +177,9 @@ public sealed class JobRunner : IJobRunner
 
         _streamer.Attach();
         _grbl.StatusReportReceived += OnStatusReport;
+        _grbl.AlarmReceived += OnAlarm;
+        _grbl.ResetReceived += OnReset;
+        _abortState = null;
         try
         {
             while (true)
@@ -205,15 +214,45 @@ public sealed class JobRunner : IJobRunner
         }
         catch (OperationCanceledException)
         {
-            // StopAsync or external cancellation.
+            // StopAsync cancels too, and parks the runner in Idle once the run has unwound. An
+            // abort is different: the controller alarmed or reset, so the program did not finish
+            // under its own steam and the runner has to say how it ended.
+            if (_abortState is { } aborted)
+                SetState(aborted);
         }
         finally
         {
             _grbl.StatusReportReceived -= OnStatusReport;
+            _grbl.AlarmReceived -= OnAlarm;
+            _grbl.ResetReceived -= OnReset;
             _streamer.Detach();
             _runCts = null;
             _runTask = null;
         }
+    }
+
+    /// <summary>
+    /// The controller alarmed: it will not acknowledge the line it is holding, and none of the
+    /// program that follows can run. Ending the run here is what keeps the operator from watching a
+    /// job that still looks active for the whole acknowledgement timeout (30 s).
+    /// </summary>
+    private void OnAlarm(object? sender, int code) => Abort(JobState.Error);
+
+    /// <summary>
+    /// The controller reset: the program is gone, so the run stops. Without this the sender kept
+    /// streaming into a controller that would never acknowledge anything again — the job still
+    /// looked like it was cutting and only gave up after its acknowledgement timeout.
+    /// </summary>
+    private void OnReset(object? sender, EventArgs e) => Abort(JobState.Idle);
+
+    /// <summary>Cut the run short because the controller ended the program.</summary>
+    private void Abort(JobState state)
+    {
+        if (State is not (JobState.Running or JobState.Paused or JobState.AwaitingToolChange))
+            return;
+
+        _abortState = state;
+        _runCts?.Cancel();
     }
 
     /// <summary>

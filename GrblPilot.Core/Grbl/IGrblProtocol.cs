@@ -80,6 +80,17 @@ public interface IGrblProtocol
     /// <summary>Fired when an ALARM:N is received.</summary>
     event EventHandler<int>? AlarmReceived;
 
+    /// <summary>
+    /// Fired when the controller resets: the app asked for one, or the controller announced itself
+    /// again — its banner is the only notice an external reset gives (an operator's reset button,
+    /// the E-stop, another sender).
+    /// </summary>
+    /// <remarks>
+    /// Whatever program was in flight is gone by the time this arrives: nothing it sent will be
+    /// acknowledged any more.
+    /// </remarks>
+    event EventHandler? ResetReceived;
+
     /// <summary>Fired when an error:N is received.</summary>
     event EventHandler<int>? ErrorReceived;
 

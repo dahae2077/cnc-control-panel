@@ -308,4 +308,40 @@ public class JobRunnerTests
         _sent.Should().Equal("G21", "G0 X0");
         runner.State.Should().Be(JobState.Completed);
     }
+
+    [Fact]
+    public async Task AnAlarmFromTheController_EndsTheJobInsteadOfWaitingForAnAck()
+    {
+        // The controller alarmed: it will not acknowledge the line it is holding, and no further
+        // line will run. The job used to sit on that line for the whole acknowledgement timeout
+        // (30 s) with the UI showing it as still running, and only then report an error.
+        var runner = await LoadedRunnerAsync("G21", "G0 X0", "G1 X10");
+
+        int answered = 0;
+        _responder = _ => answered++ == 0 ? Array.Empty<string>() : new[] { "ok" };
+
+        Task run = runner.StartAsync();
+
+        _sent.Should().Equal("G21");
+
+        _grbl.AlarmReceived += Raise.Event<EventHandler<int>>(_grbl, 1);
+
+        await run.WaitAsync(TimeSpan.FromSeconds(2));
+
+        runner.State.Should().Be(JobState.Error);
+        _sent.Should().Equal(new[] { "G21" }, "the line after an alarm must never be sent");
+    }
+
+    [Fact]
+    public async Task AnAlarmWhileTheJobIsIdle_DoesNotChangeItsState()
+    {
+        var runner = await LoadedRunnerAsync("G21", "G0 X0");
+        var states = new List<JobState>();
+        runner.StateChanged += (_, s) => states.Add(s);
+
+        _grbl.AlarmReceived += Raise.Event<EventHandler<int>>(_grbl, 1);
+
+        runner.State.Should().Be(JobState.Idle);
+        states.Should().BeEmpty();
+    }
 }

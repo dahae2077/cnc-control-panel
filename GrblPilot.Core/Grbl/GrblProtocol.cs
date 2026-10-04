@@ -100,6 +100,9 @@ public class GrblProtocol : IGrblProtocol, IDisposable
     public event EventHandler<int>? AlarmReceived;
 
     /// <inheritdoc />
+    public event EventHandler? ResetReceived;
+
+    /// <inheritdoc />
     public event EventHandler<int>? ErrorReceived;
 
     /// <inheritdoc />
@@ -294,8 +297,16 @@ public class GrblProtocol : IGrblProtocol, IDisposable
         return Task.CompletedTask;
     }
 
-    public Task SoftResetAsync(CancellationToken ct = default) =>
-        SendRealTimeCommandAsync(GrblConstants.CMD_RESET, ct);
+    public Task SoftResetAsync(CancellationToken ct = default)
+    {
+        Task sending = SendRealTimeCommandAsync(GrblConstants.CMD_RESET, ct);
+
+        // The controller is going into reset right now: announce it before the banner comes back, so
+        // a program in flight stops being treated as running even if the link stays quiet.
+        ResetReceived?.Invoke(this, EventArgs.Empty);
+
+        return sending;
+    }
 
     public Task FeedHoldAsync(CancellationToken ct = default) =>
         SendRealTimeCommandAsync(GrblConstants.CMD_FEED_HOLD, ct);
@@ -472,6 +483,12 @@ public class GrblProtocol : IGrblProtocol, IDisposable
             StatusReportReceived?.Invoke(this, report);
             return;
         }
+
+        // Banner: "Grbl 1.1f ['$' for help]" on connect and after every reset. It is the only notice
+        // an external reset gives (an operator's reset button, the E-stop, another sender), and the
+        // program that was running went with it.
+        if (trimmed.EndsWith("for help]", StringComparison.Ordinal))
+            ResetReceived?.Invoke(this, EventArgs.Empty);
 
         // Alarm: ALARM:N
         if (trimmed.StartsWith("ALARM:", StringComparison.OrdinalIgnoreCase))
