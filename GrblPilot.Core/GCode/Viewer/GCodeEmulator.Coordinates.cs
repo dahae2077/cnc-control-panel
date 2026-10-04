@@ -49,17 +49,17 @@ namespace GrblPilot.Core.GCode.Viewer;
 /// name, what arcs and splines are described in, and what the operator sees on the DRO. A
 /// machine position is where the tool actually is after the work offset, G92 and tool length
 /// are applied, and after the program frame is scaled (G51) and rotated (G68) about the centre
-/// the G68 block named.
+/// the G68 block named, in the plane that was active when it was read.
 /// </para>
 /// <para>
-/// <c>machine = R(rotation, centre) · S(scale) · program + workOffset + g92 + toolOffset</c>
+/// <c>machine = R(G68 plane, angle, centre) · S(scale) · program + workOffset + g92 + toolOffset</c>
 /// </para>
 /// <para>
-/// The rotation is about the point G68 names in its X/Y words; a block that names neither turns
-/// about the tool's current position, which is what machine controls do. Keeping the two frames
-/// apart is what makes unspecified axes stay put, makes a work offset a translation of the part
-/// instead of a step in the path, and lets the renderer hang a curve off the straight moves
-/// around it.
+/// The rotation is about the point G68 names in its plane's two axis words; a block that names
+/// neither turns about the tool's current position, which is what machine controls do. Keeping the
+/// two frames apart is what makes unspecified axes stay put, makes a work offset a translation of
+/// the part instead of a step in the path, and lets the renderer hang a curve off the straight
+/// moves around it.
 /// </para>
 /// </remarks>
 public partial class GCodeEmulator
@@ -103,45 +103,57 @@ public partial class GCodeEmulator
     }
 
     /// <summary>
-    /// Centre a G68 rotation turns about, in program coordinates: X and Y. Zero until a G68
-    /// names one.
+    /// Centre a G68 rotation turns about, in program coordinates: the plane's two axes, in the
+    /// order <see cref="PlaneExtensions.Axis0"/> and <see cref="PlaneExtensions.Axis1"/> name them.
+    /// Zero until a G68 names one.
     /// </summary>
     private readonly double[] _rotationCentre = new double[2];
+
+    /// <summary>Plane the active rotation turns in, captured when the G68 was read.</summary>
+    private Plane _rotationPlane = Plane.XY;
 
     /// <summary>Cancel any active rotation and its centre (G69, G50, a fresh run).</summary>
     private void ClearRotation()
     {
         _rotation = 0d;
+        _rotationPlane = Plane.XY;
         _rotationCentre[0] = 0d;
         _rotationCentre[1] = 0d;
     }
 
     /// <summary>
-    /// G68: turn the program frame about a point. The block names the centre in its X/Y words;
-    /// an axis it does not name keeps the tool's current program value, so with no words at all
-    /// the frame turns about where the tool is (Haas and FANUC both define it that way).
+    /// G68: turn the program frame about a point of the active plane. The block names the centre in
+    /// that plane's two axes; an axis it does not name keeps the tool's current program value, so
+    /// with no words at all the frame turns about where the tool is (Haas and FANUC both define it
+    /// that way).
     /// </summary>
     /// <remarks>
-    /// Only the XY rotation is modelled: the plane G17/G18/G19 selects does not move the axis the
-    /// rotation turns about, so a program that rotates in the XZ or YZ plane is drawn as if it
-    /// had asked for the XY one.
+    /// The plane is captured here rather than read when the rotation is applied: G17/G18/G19 are
+    /// modal, and a block after the G68 that selects another plane must not move the axis the
+    /// rotation turns about. Rotating <c>(Axis0, Axis1)</c> as (x, y) is a right-handed turn about
+    /// the plane's normal, which is the convention the XY case already had.
     /// </remarks>
     private void ApplyRotation(GCRotate cmd)
     {
         _rotation = cmd.R;
+        _rotationPlane = _plane;
+
+        int first = _rotationPlane.Axis0();
+        int second = _rotationPlane.Axis1();
 
         double[] current = ProgramPosition();
 
-        for (int axis = 0; axis < _rotationCentre.Length; axis++)
-        {
-            _rotationCentre[axis] = cmd.AxisFlags.HasFlag(GCodeTokenHelper.AxisFlag[axis])
-                ? cmd.Values[axis]
-                : current[axis];
-        }
+        _rotationCentre[0] = cmd.AxisFlags.HasFlag(GCodeTokenHelper.AxisFlag[first])
+            ? cmd.Values[first]
+            : current[first];
+
+        _rotationCentre[1] = cmd.AxisFlags.HasFlag(GCodeTokenHelper.AxisFlag[second])
+            ? cmd.Values[second]
+            : current[second];
     }
 
     /// <summary>
-    /// Rotate the XY plane of a position about G68's centre, in place.
+    /// Rotate the active plane of a position about G68's centre, in place.
     /// </summary>
     /// <remarks>
     /// The centre is named in program coordinates, so it is scaled with the frame the rotation is
@@ -157,14 +169,17 @@ public partial class GCodeEmulator
         if (inverse)
             sin = -sin;
 
-        double centreX = _rotationCentre[0] * _scaleFactors[0];
-        double centreY = _rotationCentre[1] * _scaleFactors[1];
+        int first = _rotationPlane.Axis0();
+        int second = _rotationPlane.Axis1();
 
-        double x = position[0] - centreX;
-        double y = position[1] - centreY;
+        double centreFirst = _rotationCentre[0] * _scaleFactors[first];
+        double centreSecond = _rotationCentre[1] * _scaleFactors[second];
 
-        position[0] = x * cos - y * sin + centreX;
-        position[1] = x * sin + y * cos + centreY;
+        double x = position[first] - centreFirst;
+        double y = position[second] - centreSecond;
+
+        position[first] = x * cos - y * sin + centreFirst;
+        position[second] = x * sin + y * cos + centreSecond;
     }
 
     /// <summary>

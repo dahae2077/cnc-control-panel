@@ -166,6 +166,46 @@ public class GCodeEmulatorCoordinatesTests
     }
 
     [Fact]
+    public void Rotation_InTheXZPlane_TurnsThatPlaneInstead()
+    {
+        // G18 selects XZ, so the turn is about that plane's normal (+Y): the tool at X20 with the
+        // centre at X10 ends up at X10, Z-10 - ten millimetres from the centre, still in XZ.
+        var emulator = Emulator();
+
+        List<RunAction> moves = Run(emulator, "G18", "G68 X10 Z0 R90", "G0 X20 Z0");
+
+        moves.Single().End.X.Should().BeApproximately(10d, 1e-9);
+        moves.Single().End.Z.Should().BeApproximately(-10d, 1e-9);
+        moves.Single().End.Y.Should().BeApproximately(0d, 1e-9);
+    }
+
+    [Fact]
+    public void Rotation_InTheYZPlane_TurnsThatPlaneInstead()
+    {
+        // G19 selects YZ: about that plane's normal (+X), Y goes to Z.
+        var emulator = Emulator();
+
+        List<RunAction> moves = Run(emulator, "G19", "G68 Y0 Z0 R90", "G0 Y10 Z0");
+
+        moves.Single().End.Y.Should().BeApproximately(0d, 1e-9);
+        moves.Single().End.Z.Should().BeApproximately(10d, 1e-9);
+        moves.Single().End.X.Should().BeApproximately(0d, 1e-9);
+    }
+
+    [Fact]
+    public void Rotation_KeepsTurningInItsOwnPlane_WhenThePlaneChangesAfterwards()
+    {
+        // The plane is part of the rotation, not of the state the next block may change: a G17
+        // after the G68 must not make the turn fall back to XY.
+        var emulator = Emulator();
+
+        List<RunAction> moves = Run(emulator, "G18", "G68 X10 Z0 R90", "G17", "G0 X20 Z0");
+
+        moves.Single().End.X.Should().BeApproximately(10d, 1e-9);
+        moves.Single().End.Z.Should().BeApproximately(-10d, 1e-9);
+    }
+
+    [Fact]
     public void Rotation_IsAboutTheCentreG68Names()
     {
         // G68 X.. Y.. R.. turns the frame about the point the block names, not about the
