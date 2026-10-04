@@ -63,6 +63,12 @@ public sealed class SimulatorFixture : IDisposable
         return port;
     }
 
+    /// <summary>
+    /// Pulls the cable: drops every connection so the app has to notice by itself that the
+    /// controller went quiet (see the link-loss end-to-end scenario).
+    /// </summary>
+    public void DropConnection() => _server.DropConnections();
+
     public void Dispose()
     {
         _cts.Cancel();

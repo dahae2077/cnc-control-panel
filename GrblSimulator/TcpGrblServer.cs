@@ -56,6 +56,20 @@ public class TcpGrblServer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Drop every connected client, as if the cable came out. The app has to notice the silence by
+    /// itself — that is what the end-to-end link-loss scenario checks (see ILinkWatchdog).
+    /// </summary>
+    public void DropConnections()
+    {
+        lock (_sessions)
+        {
+            foreach (var session in _sessions)
+                session.Dispose();
+            _sessions.Clear();
+        }
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
