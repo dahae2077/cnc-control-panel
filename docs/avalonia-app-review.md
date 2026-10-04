@@ -896,9 +896,12 @@ E2E 실행 로그를 훑다가 **모든 세션에 같은 경고가 4건씩** 찍
 |------|------|
 | 추가한 시나리오 | `GrblPilot.E2ETests/Scenarios/UiSurfaceE2ETests.cs` — ① 모든 메인 탭을 실제 클릭하고 그 탭 내용이 **트리에 붙어 있고, 보이며, 크기 > 0**(빈 본문은 ViewModel 단언으로 안 잡힌다) ② 프로그램/콘솔 서브 탭에 대해 동일 ③ 화면에 보이는 모든 `Button` 이 Command 에 배선됐는지(죽은 버튼) ④ 우측 퀵 탭이 해당 패널을 열고, 같은 탭 재클릭으로 Main 으로 돌아오는지 |
 | 결과 | ②③④ + 탭 렌더 4건 통과. ③은 §18의 "눌러도 아무 일도 하지 않던" 부류를 자동으로 잡는다 |
-| **재현한 결함(미해결)** | 잡이 **툴 체인지(M6)에서 파킹된 상태로 UI 를 조작하면**(메인 탭 전환) E2E 테스트 호스트가 **100% CPU 로 멈춘다**. 같은 시나리오를 두 번 실행해 각각 약 23분·10분 CPU 소모, 디버그 번들 없음 = 단언 실패가 아니라 **정지** |
-| 실기 대조 | 같은 국면의 사용자 앱은 `상태: Tool`·`실행 시간 00:01:52` 로 파킹된 채 표시가 멈춰 있었다. 다만 `SendMessageTimeout(WM_NULL)` = 1(응답), `Dispatcher.UIThread.InvokeAsync` 매초 응답, 상태 보고 3~4건/초 수신 → 실기에서는 **스레드 교착이 아니라 특정 조작에서의 스핀/폭주**로 보인다(당시 창은 다른 창 뒤에 있어 포인터 경로가 실행되지 않았다) |
-| 임시 조치 | 해당 시나리오는 `[AvaloniaFact(Skip = …)]` 로 두어 CI 를 초록으로 유지한다. 재현 절차와 근거는 이 절에 남긴다 |
-| 다음 조치 | 파킹 중 어느 클릭이 방아쇠인지 이분 탐색(메인 탭 / 서브 탭 / 퀵 탭) → 줄을 고정(`dotnet-stack` 미설치라 계측으로) → 수정 → `Skip` 해제 |
+| **재현한 결함** | 잡이 **툴 체인지(M6)에서 파킹된 상태로 UI 를 조작하면**(메인 탭 전환) E2E 테스트 호스트가 **100% CPU 로 멈춘다**. 같은 시나리오를 두 번 실행해 각각 약 23분·10분 CPU 소모, 디버그 번들 없음 = 단언 실패가 아니라 **정지** |
+| 원인(관측) | `dotnet-stack` 설치 후 스핀 스레드를 5회 샘플링 → 매번 `GCodeStreamer.SendAndAwaitAckAsync` 의 **예외 재throw 경로**. 루프 안에 임시 계측을 넣어 실측한 값: `ex=TaskCanceledException`, **`ack=Canceled`**, `ctCanceled=False`, `timeoutCanceled=False`, `ackTimeout=30s`, **`keep=True`**, **58초에 1,040만 회(≈초당 20만 회)** |
+| 메커니즘 | `GCodeStreamer.Dispose()` 가 `_ack?.TrySetCanceled()` 로 대기 중 ack 를 취소한다. 그런데 대기 루프의 catch 필터가 `when (!ct.IsCancellationRequested)` 뿐이라 **취소된 태스크를 타임아웃으로 오인** → `keepWaitingWhenLate()`(파킹 중이면 true) → `continue` → 다음 `await` 는 이미 취소된 태스크에서 **즉시** 던진다 → 무한 루프 |
+| 실기 대조 | 같은 국면의 사용자 앱은 `상태: Tool`·`실행 시간 00:01:52` 로 파킹된 채 표시가 멈춰 있었다. `SendMessageTimeout(WM_NULL)` = 1(응답), `Dispatcher.UIThread.InvokeAsync` 매초 응답, 상태 보고 3~4건/초 수신 → **UI 스레드가 아니라 풀 스레드가 100% 로 도는 상태**이고, `App.axaml.cs` 종료 경로가 UI 스레드에서 `_host.StopAsync().GetAwaiter().GetResult()` 로 호스트를 기다리므로 **파킹된 잡을 둔 채 종료하면 창이 그대로 얼어붙는다** |
+| 수정 | catch 필터를 `when (timeout.IsCancellationRequested && !ct.IsCancellationRequested)` 로 좁혀 **타임아웃일 때만 다시 기다리고**, ack 자체가 취소된 경우에는 예외를 그대로 올려 런이 정상적으로 되감기게 했다 |
+| 고정한 테스트 | `GrblPilot.Core.Tests/Job/GCodeStreamerTests.AnAcknowledgementCancelledByDispose_IsNotRetriedWhileTheCallerKeepsWaiting` — 수정 전 **Red 확인**(5초 안에 끝나지 않아 실패), 수정 후 통과. 그리고 이 절의 E2E 시나리오가 **23분 정지 → 7초 통과**로 바뀌었다 |
+| 결과 | E2E `UiSurfaceE2ETests` 5건 전부 통과(이전에는 그중 1건이 정지). Core 415 통과 |
 
 

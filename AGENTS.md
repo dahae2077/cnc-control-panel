@@ -111,6 +111,19 @@ UI 문제(패널이 비어 보임, 숫자가 안 바뀜, 버튼이 무반응처�
 | 6 | 원인을 코드에서 확인하고 **Red 테스트로 고정한 뒤** 고친다(§에이전트 작업 흐름 2~3) | `dotnet test` |
 | 7 | 수정 전/후를 **같은 `-Crop`·`-Tag` 로 두 장** 찍어 픽셀 차이로 확인하고, 커밋 메시지·문서에 그 경로를 남긴다 | `tools/screenshot-app.ps1` |
 
+**멈춤/폭주(hang·100% CPU)는 추론하지 말고 샘플링한다** — "어디서 도는지 모르겠다"를 오래 끌면 원인을 못 잡는다.
+
+```powershell
+dotnet tool install -g dotnet-stack          # 없으면 먼저 설치한다(설치가 되면 여기서 대개 끝난다)
+Get-Process testhost,GrblPilot.Avalonia.App | Sort-Object CPU -Descending |
+  Select-Object Id,ProcessName,@{n='cpu';e={[int]$_.CPU}},Threads   # 뜨거운 프로세스·스레드 찾기
+dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME 표시된 스레드가 범인이다
+```
+
+- **한 번의 샘플로 단정하지 않는다.** 3~5회 반복해 같은 프레임이 나오는지 확인한다(우연 배제).
+- 스택이 프레임워크/예외 재throw 안쪽이면 그 자리에서 도는 **루프를 코드에서 찾아**, 무엇을 기다리는지(예외 종류·태스크 상태·토큰 상태)를 **임시 계측으로 실측**한다. 로그는 테스트 캡처가 아니라 `%TEMP%` 파일에 직접 쓰면 정지 중에도 읽을 수 있고, 반복 횟수를 세면 초당 회전수까지 나온다.
+- 실기 앱에서는 창 응답성(`SendMessageTimeout(WM_NULL)`)과 **UI 스레드 생존**(`Dispatcher.UIThread.InvokeAsync` 프로브)을 함께 재서 "UI 스레드가 도는지 / 풀 스레드가 도는지"를 가른다. 후자면 화면은 살아 있어도 잡만 멈춘 것처럼 보인다.
+
 ### 에이전트 작업 흐름
 
 ```

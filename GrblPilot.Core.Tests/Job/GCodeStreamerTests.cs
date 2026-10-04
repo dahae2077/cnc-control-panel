@@ -161,4 +161,34 @@ public class GCodeStreamerTests
 
         ack.Should().Be(GCodeStreamer.LineAck.TimedOut);
     }
+
+    [Fact]
+    public async Task AnAcknowledgementCancelledByDispose_IsNotRetriedWhileTheCallerKeepsWaiting()
+    {
+        // Regression: the host disposes the streamer while a job is parked at a manual tool change.
+        // Dispose cancels the pending acknowledgement, and the parked job keeps asking to wait, so
+        // the wait loop retried an already-cancelled task - measured at about 200,000 iterations per
+        // second on a pool thread. Shutdown then never finished (the app blocks on the host stopping)
+        // and the window stayed frozen.
+        RespondWith();
+        var streamer = Create(TimeSpan.FromSeconds(30));
+        streamer.Attach();
+
+        int waited = 0;
+        Task<GCodeStreamer.LineAck> pending = streamer.SendAndAwaitAckAsync(
+            "G0 X1", CancellationToken.None, () =>
+            {
+                Interlocked.Increment(ref waited);
+                return true;
+            });
+
+        // Let it enter the ack wait, then dispose as the host does on shutdown.
+        await Task.Delay(50);
+        streamer.Dispose();
+
+        var act = async () => await pending.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        waited.Should().BeLessThan(100, "a cancelled acknowledgement must not be retried in a loop");
+    }
 }

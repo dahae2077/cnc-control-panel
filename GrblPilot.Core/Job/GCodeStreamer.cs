@@ -118,7 +118,15 @@ public sealed class GCodeStreamer : IDisposable
                     bool ok = await ack.Task.WaitAsync(timeout.Token).ConfigureAwait(false);
                     return ok ? LineAck.Acknowledged : LineAck.Rejected;
                 }
-                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                // Only the acknowledgement timing out is worth waiting through - a feed hold or a
+                // manual tool change delays it until cycle start. Anything else that ends the wait,
+                // such as Dispose cancelling the pending acknowledgement, must not be retried: the
+                // task is already cancelled, so every retry throws immediately while
+                // keepWaitingWhenLate() keeps saying "keep waiting" for as long as the job is parked.
+                // That spun a pool thread at ~200,000 iterations per second for as long as the app
+                // ran, so the host could not shut down and the window stayed frozen.
+                catch (OperationCanceledException)
+                    when (timeout.IsCancellationRequested && !ct.IsCancellationRequested)
                 {
                     if (keepWaitingWhenLate?.Invoke() == true)
                         continue;

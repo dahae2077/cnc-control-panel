@@ -159,7 +159,7 @@ public class UiSurfaceE2ETests(ITestOutputHelper output) : E2ETestBase(output)
     /// unusable application looks like, and no other scenario stays in this state while it works
     /// the interface.
     /// </summary>
-    [AvaloniaFact(Skip = "재현 확보: 잡이 툴 체인지를 기다리는 동안 탭을 전환하면 테스트 호스트가 100% CPU로 멈춘다(docs/avalonia-app-review.md §19). 원인을 고정해 고친 뒤 되살린다.")]
+    [AvaloniaFact]
     public void WhileTheJobWaitsForAToolChange_EveryScreenStillReacts()
     {
         RunScenario("ui-reacts-while-waiting-for-a-tool-change", session =>
