@@ -6,4 +6,5 @@
   <Project Path="GrblPilot.Infrastructure/GrblPilot.Infrastructure.csproj" />
   <Project Path="GrblPilot.IntegrationTests/GrblPilot.IntegrationTests.csproj" />
   <Project Path="GrblPilot.UI/GrblPilot.UI.csproj" />
+  <Project Path="GrblPilot.ViewerHarness/GrblPilot.ViewerHarness.csproj" />
 </Solution>

@@ -1,0 +1,83 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:GrblPilot.ViewerHarness"
+        xmlns:controls="clr-namespace:GrblPilot.Avalonia.App.Controls;assembly=GrblPilot.Avalonia.App"
+        x:Class="GrblPilot.ViewerHarness.MainWindow"
+        x:DataType="vm:ViewerHarnessViewModel"
+        Width="1500" Height="950"
+        Title="GrblPilot 뷰어 하네스">
+
+    <Grid ColumnDefinitions="430,*">
+
+        <!-- ── 왼쪽: 주입·실행·통계 패널 ── -->
+        <ScrollViewer Grid.Column="0" Background="#1E1E1E">
+            <StackPanel Margin="10" Spacing="9">
+
+                <!-- 통계: 이것이 이 하네스의 계기판이다 -->
+                <Border Background="#252525" BorderBrush="#484848" BorderThickness="1" Padding="9" CornerRadius="3">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="{Binding FramesPerSecond, StringFormat='FPS            {0:F1}'}" FontFamily="Consolas" FontSize="13"/>
+                        <TextBlock Text="{Binding FrameCount, StringFormat='프레임         {0}'}" FontFamily="Consolas"/>
+                        <TextBlock Text="{Binding JobState, StringFormat='잡 상태       {0}'}" FontFamily="Consolas"/>
+                        <TextBlock Text="{Binding CurrentLine, StringFormat='실행 라인     {0}'}" FontFamily="Consolas"/>
+                        <TextBlock Text="{Binding TotalLines, StringFormat='프로그램 라인 {0}'}" FontFamily="Consolas"/>
+                        <TextBlock Text="{Binding Viewer.SegmentCount, StringFormat='세그먼트      {0}'}" FontFamily="Consolas"/>
+                        <TextBlock Text="{Binding Viewer.ExecutedSegmentCount, StringFormat='실행 세그먼트 {0}'}" FontFamily="Consolas"/>
+                        <TextBlock Text="{Binding Viewer.IsJobRunning, StringFormat='잡 실행 중    {0}'}" FontFamily="Consolas"/>
+                        <TextBlock Text="{Binding Viewer.IsToolMoving, StringFormat='마커 이동 중  {0}'}" FontFamily="Consolas"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- G코드 주입 -->
+                <TextBlock Text="G코드 주입" FontWeight="SemiBold"/>
+                <TextBox Text="{Binding GcodeText}" AcceptsReturn="True" Height="150" FontFamily="Consolas"
+                         TextWrapping="NoWrap" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Content="주입" Command="{Binding InjectCommand}"/>
+                    <Button Content="1천줄" Command="{Binding GenerateSmallCommand}"/>
+                    <Button Content="1만줄" Command="{Binding GenerateMediumCommand}"/>
+                    <Button Content="5만줄" Command="{Binding GenerateLargeCommand}"/>
+                </StackPanel>
+
+                <!-- 실행 라인 통지 -->
+                <TextBlock Text="실행 라인 통지" FontWeight="SemiBold"/>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Content="▶ 실행" Command="{Binding StartCommand}"/>
+                    <Button Content="⏸ 일시정지" Command="{Binding PauseCommand}"/>
+                    <Button Content="⏹ 정지" Command="{Binding StopCommand}"/>
+                    <Button Content="M6 대기" Command="{Binding ToolChangeCommand}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Content="+1줄" Command="{Binding StepCommand}"/>
+                    <Button Content="+100줄" Command="{Binding StepBurstCommand}"/>
+                    <TextBlock Text="라인/초" VerticalAlignment="Center"/>
+                    <NumericUpDown Value="{Binding LinesPerSecond}" Minimum="1" Maximum="5000" Increment="10" Width="140"/>
+                </StackPanel>
+
+                <!-- 뷰어 명령 -->
+                <TextBlock Text="뷰어" FontWeight="SemiBold"/>
+                <WrapPanel>
+                    <Button Content="Fit" Margin="0,0,5,5" Command="{Binding Viewer.FitToViewCommand}"/>
+                    <Button Content="3D" Margin="0,0,5,5" Command="{Binding Viewer.SetView3DCommand}"/>
+                    <Button Content="XY" Margin="0,0,5,5" Command="{Binding Viewer.SetViewXYCommand}"/>
+                    <Button Content="XZ" Margin="0,0,5,5" Command="{Binding Viewer.SetViewXZCommand}"/>
+                    <Button Content="YZ" Margin="0,0,5,5" Command="{Binding Viewer.SetViewYZCommand}"/>
+                    <Button Content="뷰 저장" Margin="0,0,5,5" Command="{Binding Viewer.SaveViewCommand}"/>
+                    <Button Content="뷰 복원" Margin="0,0,5,5" Command="{Binding Viewer.RestoreViewCommand}"/>
+                </WrapPanel>
+                <StackPanel Spacing="2">
+                    <CheckBox Content="그리드" IsChecked="{Binding Viewer.Config.ShowGrid}"/>
+                    <CheckBox Content="축" IsChecked="{Binding Viewer.Config.ShowAxes}"/>
+                    <CheckBox Content="경계 상자" IsChecked="{Binding Viewer.Config.ShowBoundingBox}"/>
+                    <CheckBox Content="작업 영역" IsChecked="{Binding Viewer.Config.ShowWorkEnvelope}"/>
+                    <CheckBox Content="툴 콘" IsChecked="{Binding Viewer.ShowToolCone}"/>
+                    <CheckBox Content="실행 경로 강조" IsChecked="{Binding Viewer.Config.RenderExecuted}"/>
+                    <CheckBox Content="텍스트 오버레이" IsChecked="{Binding Viewer.Config.ShowTextOverlay}"/>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ── 오른쪽: 실제 프로덕션 캔버스 ── -->
+        <controls:ToolpathCanvas Grid.Column="1" DataContext="{Binding Viewer}"/>
+    </Grid>
+</Window>

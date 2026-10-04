@@ -1,0 +1,6 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GrblPilot.ViewerHarness.HarnessApp"
+             RequestedThemeVariant="Dark">
+  <!-- 테마·변환기 리소스는 AppThemes.Install 로 붙는다(프로덕션 앱과 동일). -->
+</Application>
