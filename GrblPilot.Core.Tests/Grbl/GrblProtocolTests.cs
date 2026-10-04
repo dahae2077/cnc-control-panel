@@ -121,4 +121,34 @@ public class GrblProtocolTests
         settings[1].Value.Should().Be("255");
         protocol.Dispose();
     }
+
+    [Fact]
+    public async Task ACommandThatWasAbandoned_DoesNotSwallowTheNextAnswer()
+    {
+        // A command whose wait times out stays in the pending queue unless it is taken out: the next
+        // line the controller sent went to that dead waiter, and the command actually waiting for it
+        // timed out in turn. One lost answer poisoned every exchange after it.
+        var stream = CreateMockStream();
+        var protocol = new GrblProtocol(stream);
+
+        // Nothing answers this one, and the caller gives up quickly.
+        using (var abandoned = new CancellationTokenSource(TimeSpan.FromMilliseconds(50)))
+        {
+            string timedOut = await protocol.SendAndWaitAsync(GrblConstants.CMD_GETINFO, abandoned.Token);
+
+            timedOut.Should().BeEmpty("the command was never answered");
+        }
+
+        // The next command is answered normally.
+        stream.When(x => x.WriteCommand(Arg.Any<string>()))
+              .Do(_ => stream.DataReceived += Raise.Event<EventHandler<string>>(stream, "ok"));
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+
+        string answer = await protocol.SendAndWaitAsync(GrblConstants.CMD_GETSETTINGS, cts.Token);
+
+        answer.Should().Be("ok", "the abandoned waiter must not eat this answer");
+
+        protocol.Dispose();
+    }
 }

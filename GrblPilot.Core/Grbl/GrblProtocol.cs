@@ -457,6 +457,11 @@ public class GrblProtocol : IGrblProtocol, IDisposable
         }
         catch (OperationCanceledException)
         {
+            // Nobody is waiting for this answer any more. Leaving the waiter queued would hand the
+            // *next* line the controller sends to a dead waiter and starve the command that is
+            // actually waiting for it, so every exchange after one lost answer timed out in turn.
+            tcs.TrySetCanceled(ct);
+
             return string.Empty;
         }
     }
@@ -529,10 +534,13 @@ public class GrblProtocol : IGrblProtocol, IDisposable
         }
 
     dispatch:
-        // Dispatch to oldest pending waiter
-        if (_pendingResponses.TryDequeue(out var tcs))
+        // Hand the line to the oldest waiter that is still waiting. A command whose wait has been
+        // abandoned (it timed out) is skipped rather than fed: it is not going to read the answer,
+        // and taking it out of the queue is what keeps the exchange after it in sync.
+        while (_pendingResponses.TryDequeue(out var tcs))
         {
-            tcs.TrySetResult(data);
+            if (tcs.TrySetResult(data))
+                break;
         }
     }
 
