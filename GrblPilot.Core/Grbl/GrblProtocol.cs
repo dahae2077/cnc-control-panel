@@ -53,10 +53,17 @@ public class GrblProtocol : IGrblProtocol, IDisposable
     private ICommunicationStream _stream;
     private readonly ConcurrentQueue<TaskCompletionSource<string?>> _pendingResponses = new();
     private readonly object _lock = new();
+    private readonly ICommandArbiter _arbiter;
 
-    public GrblProtocol(ICommunicationStream stream)
+    public GrblProtocol(ICommunicationStream stream, ICommandArbiter? arbiter = null)
     {
         _stream = stream ?? throw new ArgumentNullException(nameof(stream));
+
+        // Shared by every component that sends commands (the container passes one instance, so a
+        // job and the settings reader cannot talk over each other). A default keeps construction
+        // out of the way for a protocol that owns its link by itself.
+        _arbiter = arbiter ?? new CommandArbiter();
+
         _stream.DataReceived += OnDataReceived;
     }
 
@@ -120,15 +127,27 @@ public class GrblProtocol : IGrblProtocol, IDisposable
         if (string.IsNullOrEmpty(command))
             return Array.Empty<string>();
 
+        // Exclusive for the whole collection: the lines coming back belong to this command, and
+        // nothing may be sent that would answer in between them.
+        using var lease = await _arbiter.AcquireAsync(ct).ConfigureAwait(false);
+
         var results = new List<string>();
 
         // Subscribe to capture all non-special response lines
         void handler(object? s, string data)
         {
             string trimmed = data.Trim();
+
             // Stop on "ok" (typical terminator for many commands)
             if (trimmed == "ok")
                 return;
+
+            // Status reports and pushed messages are not part of this command's answer. Counting
+            // them also kept the collection below "busy" for as long as the poller ran, which held
+            // the link (and with it every other command) for its whole timeout.
+            if (trimmed.StartsWith('<') || trimmed.StartsWith('['))
+                return;
+
             results.Add(data);
         }
 
@@ -376,19 +395,24 @@ public class GrblProtocol : IGrblProtocol, IDisposable
     #region IGrblProtocol – GCode transmission
 
     /// <inheritdoc />
-    public Task SendLineAsync(string line, CancellationToken ct = default)
+    public async Task SendLineAsync(string line, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
         if (string.IsNullOrEmpty(line))
-            return Task.CompletedTask;
+            return;
 
-        CommandSent?.Invoke(this, $"> {line}");
-        lock (_lock)
+        // The write is what has to be exclusive, not the wait for the answer that follows it: with
+        // no conversation in flight when the line goes out, the controller's next "ok" is this
+        // line's (it answers in order).
+        using (await _arbiter.AcquireAsync(ct).ConfigureAwait(false))
         {
-            if (_stream.IsOpen)
-                _stream.WriteCommand(line);
+            CommandSent?.Invoke(this, $"> {line}");
+            lock (_lock)
+            {
+                if (_stream.IsOpen)
+                    _stream.WriteCommand(line);
+            }
         }
-        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
@@ -397,6 +421,10 @@ public class GrblProtocol : IGrblProtocol, IDisposable
         ct.ThrowIfCancellationRequested();
         if (string.IsNullOrEmpty(command))
             return string.Empty;
+
+        // The whole conversation is exclusive: this command's answer is the next one the
+        // controller sends, and no line may go out in between.
+        using var lease = await _arbiter.AcquireAsync(ct).ConfigureAwait(false);
 
         var tcs = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pendingResponses.Enqueue(tcs);

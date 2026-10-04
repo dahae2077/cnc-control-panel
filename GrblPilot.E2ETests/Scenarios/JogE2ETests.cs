@@ -61,6 +61,7 @@ public class JogE2ETests(ITestOutputHelper output) : E2ETestBase(output)
                 .Should().BeTrue(
                     "holding X+ in continuous mode must start a jog\n" + session.DumpState());
 
+            WaitForJogLines(session, 1);
             SentJogLines(session).Should().ContainSingle()
                 .Which.Should().Contain("X1000", "a continuous jog is one long move, ended by the cancel");
 
@@ -101,8 +102,8 @@ public class JogE2ETests(ITestOutputHelper output) : E2ETestBase(output)
             Press(xPlus);
             Press(xPlus); // the button (or a repeating key) is still down
             Press(xPlus);
-            E2EInput.PumpFor(TimeSpan.FromMilliseconds(700)); // far longer than the 1 mm step takes
 
+            WaitForJogLines(session, 1);
             SentJogLines(session).Should().ContainSingle()
                 .Which.Should().Contain("X1.000");
 
@@ -146,6 +147,7 @@ public class JogE2ETests(ITestOutputHelper output) : E2ETestBase(output)
 
             Press(FindJogButton(session.Window, "X", "+"));
 
+            WaitForJogLines(session, 1);
             SentJogLines(session).Should().ContainSingle().Which.Should().Contain("X0.250");
         });
     }
@@ -174,6 +176,15 @@ public class JogE2ETests(ITestOutputHelper output) : E2ETestBase(output)
         command!.Execute(null);
         E2EInput.PumpFrame();
     }
+
+    /// <summary>
+    /// Wait for the jog line to reach the controller. Commands share the link one at a time
+    /// (<see cref="GrblPilot.Core.Grbl.ICommandArbiter"/>), so a jog can be behind a command that
+    /// is still being answered - the line is not on the wire the instant the button is pressed.
+    /// </summary>
+    private static void WaitForJogLines(E2ESession session, int count) =>
+        E2EInput.WaitFor(() => SentJogLines(session).Count >= count, DefaultTimeout)
+            .Should().BeTrue("the jog line must reach the controller\n" + session.DumpState());
 
     /// <summary>Picks a step through the panel's own combo box.</summary>
     private static void SelectStep(E2ESession session, int comboIndex)

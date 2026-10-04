@@ -77,6 +77,10 @@ public static class ServiceCollectionExtensions
 
         // Grbl
         services.AddSingleton<ICommunicationStream, NullCommunicationStream>();
+
+        // One arbiter for every command conversation on the link: the protocol's commands and a
+        // streaming job must not answer over each other's heads (see ICommandArbiter).
+        services.AddSingleton<ICommandArbiter, CommandArbiter>();
         services.AddSingleton<IGrblProtocol, GrblProtocol>();
 
         // Diagnostics

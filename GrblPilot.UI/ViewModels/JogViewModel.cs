@@ -287,9 +287,16 @@ public partial class JogViewModel : ObservableObject
 
         try
         {
+            // No cancellation token: the command's token is cancelled when the button is pressed
+            // again (or released), and a jog line that is on its way out must not be dropped
+            // because of that. The release stops a continuous jog with a real-time jog cancel,
+            // which is where stopping belongs. Commands also share the link one at a time
+            // (ICommandArbiter), so the send can legitimately wait a moment behind another
+            // conversation - and losing the move while it waits is exactly the bug this avoids.
             // Invariant: a GCode line never follows the machine operator's number format.
             await _grbl.SendLineAsync(
-                $"$J=G91 {axis}{sign}{distance} F{JogFeedRate.ToInvariantString("F0")}", ct);
+                $"$J=G91 {axis}{sign}{distance} F{JogFeedRate.ToInvariantString("F0")}",
+                CancellationToken.None);
         }
         finally
         {

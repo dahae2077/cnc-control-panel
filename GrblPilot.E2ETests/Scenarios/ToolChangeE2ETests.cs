@@ -129,22 +129,21 @@ public class ToolChangeE2ETests(ITestOutputHelper output) : E2ETestBase(output)
                 // which releases the line it was holding.
                 E2EInput.Click(session.Window, start);
 
-                E2EInput.WaitFor(() => session.Job.CurrentLine > 9, DefaultTimeout)
+                // ...and the program carries on, even though the settings handshake was still
+                // running when it started: the link carries one command conversation at a time
+                // (ICommandArbiter), so the job never reads the settings' answers as its own
+                // lines' acknowledgements. Before that it stalled a few lines in, with a window
+                // that had stopped updating.
+                E2EInput.WaitFor(() => session.Job.CurrentLine > 12, DefaultTimeout)
                     .Should().BeTrue(
                         "the program must carry on past the tool change\n" + session.DumpState());
 
                 session.Log.Contains("TOOL_ACK").Should().BeTrue(
                     "the app must acknowledge the tool change to the controller");
 
-                // Known limitation: the run does not always reach the end from here. The settings
-                // handshake is still answering with "ok" while the job streams, and the streamer
-                // reads those acknowledgements as its own lines' (docs/avalonia-app-review.md,
-                // finding D-7). What this test pins is the freeze: the job reaches the tool change
-                // and the reports keep coming, instead of stalling mid-program with a window that
-                // never updates again.
-                session.Status.GrblState.Should().BeOneOf(
-                    GrblPilot.Core.Grbl.GrblStates.Run, GrblPilot.Core.Grbl.GrblStates.Idle,
-                    GrblPilot.Core.Grbl.GrblStates.Tool);
+                // Not asserted: running the fixture to the end. The simulator answers each move
+                // only after simulating its duration, and the fixture's face milling passes take
+                // seconds each (60 mm at F500), so a full run is minutes.
 
                 // Leave no run in flight: the scenario host is disposed at the end of this test.
                 _ = session.Job.StopJobCommand.ExecuteAsync(null);
