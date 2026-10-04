@@ -17,6 +17,7 @@
     <x:String x:Key="Viewer_Grid">Grid</x:String>
     <x:String x:Key="Viewer_Axes">Axes</x:String>
     <x:String x:Key="Viewer_Bounds">Bounds</x:String>
+    <x:String x:Key="Viewer_Envelope">Envelope</x:String>
     <x:String x:Key="Viewer_Tool">Tool</x:String>
     <x:String x:Key="Viewer_Executed">Executed</x:String>
     <x:String x:Key="Viewer_Overlay">Position</x:String>

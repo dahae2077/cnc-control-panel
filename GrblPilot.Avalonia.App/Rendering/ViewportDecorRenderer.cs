@@ -38,18 +38,26 @@ public sealed class ViewportDecorRenderer
     /// <summary>Draw the decorations for the current camera.</summary>
     /// <param name="toolPosition">Machine position of the tool, in millimetres.</param>
     /// <param name="readout">Line shown in the corner; empty draws nothing.</param>
+    /// <param name="envelope">
+    /// The machine's travel limits as a box in machine coordinates, or null while they are
+    /// unknown. Dashed, so it cannot be mistaken for the toolpath bounds.
+    /// </param>
     public void Render(DrawingContext context, GcodeBoundingBox bounds, ViewerCamera camera,
                        ViewportSize viewport, IGCodeViewerConfig config, Point3D toolPosition,
-                       string readout)
+                       string readout, GcodeBoundingBox? envelope = null)
     {
         if (config.ShowGrid)
             DrawGrid(context, bounds, camera, viewport);
+
+        if (config.ShowWorkEnvelope && envelope != null)
+            DrawBox(context, envelope, camera, viewport, GridBrush, 1.5d, dashed: true);
 
         if (config.ShowAxes)
             DrawAxes(context, camera, viewport);
 
         if (config.ShowBoundingBox)
-            DrawBounds(context, bounds, camera, viewport, config.GridColor);
+            DrawBox(context, bounds, camera, viewport,
+                new SolidColorBrush(Color.FromUInt32(config.GridColor)), 1d, dashed: false);
 
         DrawTool(context, toolPosition, camera, viewport, config);
 
@@ -88,11 +96,15 @@ public sealed class ViewportDecorRenderer
             new Point3D(0d, 0d, AxisLengthMillimetres), camera, viewport);
     }
 
-    /// <summary>Bounding box of the toolpath, as twelve edges.</summary>
-    private void DrawBounds(DrawingContext context, GcodeBoundingBox bounds, ViewerCamera camera,
-                            ViewportSize viewport, uint colour)
+    /// <summary>An axis-aligned box in machine coordinates, as twelve edges.</summary>
+    private void DrawBox(DrawingContext context, GcodeBoundingBox bounds, ViewerCamera camera,
+                         ViewportSize viewport, IBrush brush, double thickness, bool dashed)
     {
-        var pen = new Pen(new SolidColorBrush(Color.FromUInt32(colour)), 1d);
+        var pen = new Pen(brush, thickness);
+
+        if (dashed)
+            pen.DashStyle = DashStyle.Dash;
+
         double[] x = [bounds.Min[0], bounds.Max[0]];
         double[] y = [bounds.Min[1], bounds.Max[1]];
         double[] z = [bounds.Min[2], bounds.Max[2]];

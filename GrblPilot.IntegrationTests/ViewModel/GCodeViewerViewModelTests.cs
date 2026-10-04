@@ -1,7 +1,9 @@
 using GrblPilot.Avalonia.App.Extensions;
+using GrblPilot.Core.GCode;
 using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Job;
+using GrblPilot.Core.Machine;
 using GrblPilot.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -279,5 +281,49 @@ public class GCodeViewerViewModelTests
         ((double)viewModel.Bounds.Max[0]).Should().BeApproximately(110d, 1e-3);
         ((double)viewModel.Bounds.Max[1]).Should().BeApproximately(50d, 1e-3);
         ((double)viewModel.Bounds.Min[2]).Should().BeApproximately(-10d, 1e-3);
+    }
+
+    [Fact]
+    public void MachineEnvelope_IsUnknownUntilTheControllerReportsTravel()
+    {
+        var viewModel = CreateViewModel();
+
+        viewModel.HasMachineEnvelope.Should().BeFalse();
+        viewModel.MachineEnvelope.Should().BeNull();
+    }
+
+    [Fact]
+    public void MachineEnvelope_IsTheReachableBoxUnderGrblsOrigin()
+    {
+        // Grbl homes to the front-left corner on top of the travel: X/Y reach forward, Z reaches
+        // down, so the box runs from (0, 0, -travelZ) to (travelX, travelY, 0).
+        IMachineState machine = _provider.GetRequiredService<IMachineState>();
+        machine.SetMaxTravel(new Point6D { X = 300d, Y = 200d, Z = 80d });
+
+        var viewModel = CreateViewModel();
+
+        viewModel.HasMachineEnvelope.Should().BeTrue();
+
+        GcodeBoundingBox envelope = viewModel.MachineEnvelope!;
+        ((double)envelope.Min[0]).Should().Be(0d);
+        ((double)envelope.Max[0]).Should().Be(300d);
+        ((double)envelope.Min[1]).Should().Be(0d);
+        ((double)envelope.Max[1]).Should().Be(200d);
+        ((double)envelope.Min[2]).Should().Be(-80d);
+        ((double)envelope.Max[2]).Should().Be(0d);
+    }
+
+    [Fact]
+    public void MachineEnvelope_FollowsTheTravelLimitsWhenTheyChange()
+    {
+        IMachineState machine = _provider.GetRequiredService<IMachineState>();
+        machine.SetMaxTravel(new Point6D { X = 100d });
+        var viewModel = CreateViewModel();
+
+        ((double)viewModel.MachineEnvelope!.Max[0]).Should().Be(100d);
+
+        machine.SetMaxTravel(new Point6D { X = 400d });
+
+        ((double)viewModel.MachineEnvelope!.Max[0]).Should().Be(400d);
     }
 }

@@ -43,6 +43,8 @@
                           VerticalAlignment="Center"/>
                 <CheckBox Content="{DynamicResource Viewer_Bounds}" IsChecked="{Binding Config.ShowBoundingBox}"
                           VerticalAlignment="Center"/>
+                <CheckBox Content="{DynamicResource Viewer_Envelope}" IsChecked="{Binding Config.ShowWorkEnvelope}"
+                          VerticalAlignment="Center"/>
                 <CheckBox Content="{DynamicResource Viewer_Tool}"
                           IsChecked="{Binding ShowToolCone}" VerticalAlignment="Center"/>
                 <CheckBox Content="{DynamicResource Viewer_Executed}" IsChecked="{Binding Config.RenderExecuted}"

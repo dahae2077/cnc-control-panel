@@ -42,6 +42,7 @@ using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
+using GrblPilot.Core.Machine;
 using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.ViewModels;
@@ -61,19 +62,27 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     private readonly IViewerProgramLoader _loader;
     private readonly IJobRunner _jobRunner;
     private readonly IGrblProtocol _grbl;
+    private readonly IMachineState _machine;
+    private readonly IMachineModelUpdater _machineModel;
     private readonly IUiDispatcher _dispatcher;
     private readonly IGCodeViewerConfig _config;
 
     private ViewportSize _viewport;
     private int _loadGeneration;
 
+    private GcodeBoundingBox? _envelope;
+    private Point6D _envelopeTravel;
+
     public GCodeViewerViewModel(IViewerProgramLoader loader, IJobRunner jobRunner,
-                                IGrblProtocol grbl, IUiDispatcher dispatcher,
+                                IGrblProtocol grbl, IMachineState machine,
+                                IMachineModelUpdater machineModel, IUiDispatcher dispatcher,
                                 IGCodeViewerConfig config)
     {
         _loader = loader ?? throw new ArgumentNullException(nameof(loader));
         _jobRunner = jobRunner ?? throw new ArgumentNullException(nameof(jobRunner));
         _grbl = grbl ?? throw new ArgumentNullException(nameof(grbl));
+        _machine = machine ?? throw new ArgumentNullException(nameof(machine));
+        _machineModel = machineModel ?? throw new ArgumentNullException(nameof(machineModel));
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
         _config = config ?? throw new ArgumentNullException(nameof(config));
 
@@ -120,6 +129,50 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
 
     /// <summary>Bounds of the loaded toolpath, in millimetres. Zeroed when no program is loaded.</summary>
     public GcodeBoundingBox Bounds => Geometry.Bounds;
+
+    /// <summary>
+    /// The machine's travel limits as a box in machine coordinates, or null while they are
+    /// unknown.
+    /// </summary>
+    /// <remarks>
+    /// Grbl's machine origin is the front-left corner on top of the travel, so the reachable box
+    /// is X/Y in <c>[0, travel]</c> and Z in <c>[-travel, 0]</c>. Rebuilt only when the limits
+    /// change, because the renderer asks for it every frame.
+    /// </remarks>
+    public GcodeBoundingBox? MachineEnvelope
+    {
+        get
+        {
+            Point6D travel = _machine.MaxTravel;
+
+            if (_envelope != null && SameTravel(travel, _envelopeTravel))
+                return _envelope;
+
+            _envelopeTravel = travel;
+
+            if (travel.X <= 0d && travel.Y <= 0d && travel.Z <= 0d)
+            {
+                _envelope = null;
+                return null;
+            }
+
+            var box = new GcodeBoundingBox();
+            box.AddPoint(new Point3D(0d, 0d, -travel.Z));
+            box.AddPoint(new Point3D(travel.X, travel.Y, 0d));
+            box.Conclude();
+
+            _envelope = box;
+
+            return _envelope;
+        }
+    }
+
+    /// <summary>True when the machine's travel limits are known.</summary>
+    public bool HasMachineEnvelope => MachineEnvelope != null;
+
+    /// <summary>True when two travel limits describe the same box.</summary>
+    private static bool SameTravel(Point6D a, Point6D b) =>
+        a.X == b.X && a.Y == b.Y && a.Z == b.Z;
 
     /// <summary>True when the loaded program has at least one drawable move.</summary>
     public bool HasToolpath => !Geometry.IsEmpty;
@@ -257,6 +310,11 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
             _dispatcher.Post(Clear);
             return;
         }
+
+        // The envelope needs the machine's travel limits, which are not in a status report. Ask
+        // for them here if they are still unknown (the mirror may have them already).
+        if (!HasMachineEnvelope)
+            await _machineModel.RefreshTravelAsync();
 
         // Two loads in flight must not race: the later file wins, and the earlier one is
         // dropped when it finishes.

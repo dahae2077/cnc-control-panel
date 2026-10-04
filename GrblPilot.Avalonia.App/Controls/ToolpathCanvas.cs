@@ -99,7 +99,7 @@ public sealed class ToolpathCanvas : Control
         var viewport = new ViewportSize(Bounds.Width, Bounds.Height);
 
         _decor.Render(context, viewModel.Bounds, viewModel.Camera, viewport, viewModel.Config,
-            viewModel.ToolPosition, Readout(viewModel));
+            viewModel.ToolPosition, Readout(viewModel), viewModel.MachineEnvelope);
 
         if (viewModel.HasToolpath)
         {

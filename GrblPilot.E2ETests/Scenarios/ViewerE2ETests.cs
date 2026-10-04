@@ -5,8 +5,11 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using GrblPilot.Avalonia.App.Controls;
+using GrblPilot.Core.GCode;
+using GrblPilot.Core.Machine;
 using GrblPilot.E2ETests.Support;
 using GrblPilot.UI.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit.Abstractions;
 
 namespace GrblPilot.E2ETests.Scenarios;
@@ -72,6 +75,105 @@ public class ViewerE2ETests(ITestOutputHelper output) : E2ETestBase(output)
                 File.Delete(path);
             }
         });
+    }
+
+    [AvaloniaFact]
+    public void EnablingTheWorkEnvelope_ChangesWhatTheViewportDraws()
+    {
+        RunScenario("viewer-draws-the-work-envelope", session =>
+        {
+            string path = WriteFixture("G21", "G90", "G0 X0 Y0 Z5", "G1 X20 Y0 F300", "G0 Z5", "M2");
+
+            try
+            {
+                GCodeViewerViewModel viewer = session.Main.GCodeViewer!;
+                viewer.Config.ShowWorkEnvelope = false;
+
+                _ = session.Job.LoadFileCommand.ExecuteAsync(path);
+
+                E2EInput.WaitFor(() => viewer.HasToolpath, DefaultTimeout)
+                    .Should().BeTrue("the toolpath must load first\n" + session.DumpState());
+
+                var canvas = session.Window.Find<ToolpathCanvas>();
+                canvas.Should().NotBeNull();
+
+                // The travel limits reach the viewer the way the controller sends them.
+                session.Services.GetRequiredService<IMachineState>()
+                    .SetMaxTravel(new Point6D { X = 300d, Y = 200d, Z = 80d });
+
+                viewer.HasMachineEnvelope.Should().BeTrue("the travel limits are known");
+
+                int changed = PixelsChangedBy(session, canvas!,
+                    () => viewer.Config.ShowWorkEnvelope = true);
+
+                changed.Should().BeGreaterThan(100,
+                    "the envelope must be drawn, not just enabled\n" + session.DumpState());
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        });
+    }
+
+    /// <summary>
+    /// Count the pixels inside the viewport that change when <paramref name="change"/> is applied:
+    /// colour independent, so it can check a decoration with no distinctive colour.
+    /// </summary>
+    private static int PixelsChangedBy(E2ESession session, ToolpathCanvas canvas, Action change)
+    {
+        byte[] before = ReadViewportPixels(session, canvas, out PixelRect area);
+        change();
+        byte[] after = ReadViewportPixels(session, canvas, out _);
+
+        if (before.Length == 0 || before.Length != after.Length)
+            return 0;
+
+        int changed = 0;
+
+        for (int i = 0; i + 3 < before.Length; i += 4)
+        {
+            if (before[i] != after[i] || before[i + 1] != after[i + 1] || before[i + 2] != after[i + 2])
+                changed++;
+        }
+
+        return changed;
+    }
+
+    /// <summary>Read the viewport's pixels out of a freshly rendered frame.</summary>
+    private static byte[] ReadViewportPixels(E2ESession session, ToolpathCanvas canvas, out PixelRect area)
+    {
+        E2EInput.PumpFrame();
+
+        using WriteableBitmap? frame = session.Window.CaptureRenderedFrame();
+
+        if (frame is null || canvas.TranslatePoint(new Point(0, 0), session.Window) is not { } topLeft)
+        {
+            area = default;
+            return [];
+        }
+
+        area = new PixelRect((int)topLeft.X, (int)topLeft.Y,
+            (int)canvas.Bounds.Width, (int)canvas.Bounds.Height)
+            .Intersect(new PixelRect(0, 0, frame.PixelSize.Width, frame.PixelSize.Height));
+
+        var pixels = new byte[area.Width * area.Height * 4];
+
+        using ILockedFramebuffer buffer = frame.Lock();
+
+        for (int y = 0; y < area.Height; y++)
+        {
+            for (int x = 0; x < area.Width; x++)
+            {
+                int source = (area.Y + y) * buffer.RowBytes + (area.X + x) * 4;
+                int target = (y * area.Width + x) * 4;
+
+                for (int channel = 0; channel < 4; channel++)
+                    pixels[target + channel] = Marshal.ReadByte(buffer.Address, source + channel);
+            }
+        }
+
+        return pixels;
     }
 
     /// <summary>

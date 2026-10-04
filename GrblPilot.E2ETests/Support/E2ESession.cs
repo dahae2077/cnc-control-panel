@@ -51,6 +51,12 @@ public sealed class E2ESession : IDisposable
 
     public MainViewModel Main { get; }
 
+    /// <summary>
+    /// The host's services, for the few scenarios that have to reach a Core service directly
+    /// (for example to hand the machine model the travel limits a controller would report).
+    /// </summary>
+    public IServiceProvider Services => _host.Services;
+
     public StatusViewModel Status => Main.Status;
 
     public JobViewModel Job => Main.Job;
