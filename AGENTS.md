@@ -76,7 +76,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 | 병렬 실행 | 시나리오 클래스는 `[Collection(UiCollection.Name)]`으로 직렬화한다 (프로세스 전역 `Application`·창·테마 공유 — 직렬화하지 않으면 서로를 덮는다) |
 | 로그 | `UiLogCapture`가 앱 진단(Trace) + 시뮬레이터 로그를 한곳에 모은다. **모든 시나리오가 바인딩 경고 0을 단언**한다(`PresentationTraceSources` 수집기) |
 | **실패 시 디버그 번들** | 자동 생성: `failure.txt` + `log.txt` + `state.txt`(VM 스냅샷) + `screen.png`(실제 렌더). 위치 `%TEMP%\grblpilot-e2e\…` 또는 `GRBLPILOT_E2E_ARTIFACTS`, 경로가 테스트 출력에 찍힌다 |
-| 수동 디버깅 | `pwsh tools/run-app-with-simulator.ps1` (시뮬레이터+앱 동시 실행, 로그 파일, `-Stop`으로 정리) |
+| 수동 디버깅 | `pwsh tools/run-app-with-simulator.ps1` (시뮬레이터+앱 동시 실행, 로그 파일, `-Stop`으로 정리). 시뮬레이터는 기본이 **라인 단위 동기**(`-PlanBufferSize 1`) — `ok` 가 앞선 이동이 끝난 뒤에 나가므로 진행 표시가 축 이송과 맞물린다. 기본 15(실제 컨트롤러 깊이)에서는 짧은 프로그램이 통째로 ack 되어 뷰어 진행이 축보다 먼저 끝난다 |
 | **화면 확인** | 기본은 in-process 하네스 — `screen.png`(실패 번들)를 `view_image`로 읽는다. 실기 창을 찍는 `pwsh tools/screenshot-app.ps1 -Crop x,y,w,h -Tag 이름` 은 **포커스를 훔치므로 사용자 허락을 받은 뒤에만** 쓴다(아래 "UI 검증은 사용자 데스크톱을 침범하지 않는다" 참조) |
 | **UI 전수 조작 (필수)** | UI 먹통·무반응 사고는 "화면을 조작해 보는 테스트가 없어서" 놓친다. 메인 탭·서브 탭을 **전부 실제 클릭**(`Ui.SelectTab`)하고, 클릭할 때마다 ① 해당 컨트롤이 선택됐는지(`MainTabIndex`·`GcodeAreaTabIndex`) ② 그 탭의 내용이 **붙어 있고 보이며 크기가 0이 아닌지** ③ 사용자에게 보이는 버튼이 **죽어 있지 않은지**(Command 배선 또는 클릭 후 VM/수신 라인 변화) 를 단언한다 |
 | 회귀 고정 | 위 전수 조작은 `GrblPilot.UITests/Scenarios/SurfaceAuditUiTests.cs`(탭 전수·ID 감사·배선 감사)가 담당한다. UI 표면을 추가/변경하면 여기에도 시나리오를 추가한다 |
@@ -307,9 +307,13 @@ dotnet run --project GrblPilot.Wpf.App
 dotnet test GrblPilot.Core.Tests
 dotnet test GrblPilot.IntegrationTests
 dotnet test GrblPilot.UITests
+dotnet test GrblSimulator/GrblSimulator.Tests/GrblSimulator.Tests.csproj
 
 # 수동 디버깅 — 시뮬레이터 + 앱을 함께 띄우고 로그를 남긴다 (-Stop으로 정리)
+# 시뮬레이터는 기본이 라인 단위 동기(planner 버퍼 1): ack 가 앞선 이동이 끝난 뒤에 나가므로
+# 앱의 진행 표시가 축 이송과 한 줄씩 맞물린다. 실제 컨트롤러 깊이(15)로 보려면 -PlanBufferSize 15
 pwsh tools/run-app-with-simulator.ps1
+pwsh tools/run-app-with-simulator.ps1 -PlanBufferSize 15
 
 # 뷰어 단독 하네스 — FPS 계기판. --measure=줄수:초 로 측정만 하고 종료한다(포커스 비탈취)
 dotnet run --project GrblPilot.Wpf.ViewerHarness
