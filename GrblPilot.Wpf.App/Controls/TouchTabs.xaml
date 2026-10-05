@@ -2,9 +2,9 @@
   TouchTabs.xaml - part of ioSender App (WPF)
 
   The shell's main tab strip as it looks on an FHD touch panel: the tabs run down the left edge as
-  large blocks ("깍두기") instead of a horizontal strip along the top, so a finger can pick one
-  without aiming at a thin label. Merged by AppThemes.Install, so the application and the UI tests
-  resolve exactly this style (docs/wpf-migration-file-map.md R20).
+  bookmark-shaped blocks — tall, narrow, square-cornered, with the label turned on its side — so a
+  finger can pick one without aiming at a thin label. Merged by AppThemes.Install, so the application
+  and the UI tests resolve exactly this style (docs/wpf-migration-file-map.md R20).
 
   The sub-tab strips (GrblTabView's program/console) keep the ordinary look: they switch a view
   inside one panel rather than the panel's whole purpose.
@@ -13,15 +13,17 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!--
-      One tab of the shell's main strip. 170x72 is a comfortable finger target — well past the ~44px
-      a fingertip needs — and wide enough for the roomiest label either culture ships
-      ("선반 마법사" / "Settings: Grbl") at 17pt.
+      One tab of the shell's main strip. 76x126 is a comfortable finger target — well past the ~44px
+      a fingertip needs — and the stack of seven fits the rail without scrolling. The label is turned
+      -90° (reads bottom to top, the way a bookmark on a left edge does) and therefore has to fit the
+      block's *height*: at 15px the roomiest label either culture ships ("Settings: Grbl") clears the
+      114px of content area the border and padding leave.
     -->
     <Style x:Key="ShellMainTab" TargetType="{x:Type TabItem}">
-        <Setter Property="Width" Value="170" />
-        <Setter Property="Height" Value="72" />
-        <Setter Property="Margin" Value="0,0,0,8" />
-        <Setter Property="FontSize" Value="17" />
+        <Setter Property="Width" Value="76" />
+        <Setter Property="Height" Value="126" />
+        <Setter Property="Margin" Value="0,0,0,4" />
+        <Setter Property="FontSize" Value="15" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="#E6E6E6" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -29,24 +31,29 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type TabItem}">
+                    <!-- Square corners throughout: a bookmark is a plain strip, and the rounding only
+                         made the selected block read as a button. -->
                     <Border x:Name="Block"
                             Background="#333333"
                             BorderBrush="#4C4C4C"
                             BorderThickness="2"
-                            CornerRadius="6"
                             SnapsToDevicePixels="True">
                         <Grid>
-                            <!-- The selected tab's accent bar, drawn inside the rounded block so it
-                                 does not overhang the corner. -->
+                            <!-- The selected tab's accent bar down the outer edge. -->
                             <Border x:Name="Accent"
-                                    Width="8" HorizontalAlignment="Left"
+                                    Width="6" HorizontalAlignment="Left"
                                     Background="Transparent"
-                                    CornerRadius="4,0,0,4"
                                     SnapsToDevicePixels="True" />
+                            <!-- LayoutTransform, not RenderTransform: the turned label has to take part in
+                                 measuring, or the block would be sized for the upright text and clip it. -->
                             <ContentPresenter ContentSource="Header"
-                                              Margin="16,4,10,4"
+                                              Margin="4"
                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                                <ContentPresenter.LayoutTransform>
+                                    <RotateTransform Angle="-90" />
+                                </ContentPresenter.LayoutTransform>
+                            </ContentPresenter>
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
