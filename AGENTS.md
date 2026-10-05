@@ -133,7 +133,10 @@ topmost), 키·마우스를 주입하거나(`SendKeys`, `mouse_event`, `SetCurso
 
 | 규칙 | 내용 |
 |------|------|
-| **절차는 스크립트 하나로 한다** | `pwsh tools/build-and-run.ps1` — ① `GrblPilot.Wpf.App`·`GrblPilot.Wpf.ViewerHarness`·`GrblSimulator` 중 떠 있는 것을 강제 종료(파일 핸들이 풀릴 때까지 기다린다) → ② `dotnet build GrblPilot.slnx` (**실패하면 아무것도 시작하지 않는다**) → ③ 새로 빌드한 앱 실행(시작 직후 죽으면 그대로 실패로 보고한다) |
+| **절차는 스크립트 하나로 한다** | `pwsh tools/build-and-run.ps1` — ① `GrblPilot.Wpf.App`·`GrblPilot.Wpf.ViewerHarness` 중 떠 있는 것을 강제 종료(파일 핸들이 풀릴 때까지 기다린다) → ② `dotnet build GrblPilot.slnx` (**실패하면 아무것도 시작하지 않는다**) → ③ 새로 빌드한 앱 실행(시작 직후 죽으면 그대로 실패로 보고한다) |
+| **시뮬레이터는 종료하지 않는다** | `GrblSimulator` 는 `GrblPilot.slnx` 밖이라 이 빌드가 쓰는 파일을 잡지 않는다 — 종료 목록에 넣을 이유가 없고, 넣으면 아래 "샘플 G코드" 자동 로드가 함께 사라진다 |
+| **샘플 G코드(`test_gcode.nc`)는 시뮬레이터가 있어야 붙는다** | DEBUG 앱은 시작 **2초 뒤** `appsettings.json` 의 `Simulator` 절로 자동 접속하고, 성공하면 `Simulator:AutoLoadFile`(기본 `test_gcode.nc`, 출력 폴더에 복사돼 있다)을 로드한다. 시뮬레이터가 없으면 **접속도 로드도 없이 조용히 지나간다**(로그: `GrblSimulator is not listening; skipping auto-connect.`) — 뷰어·프로그램 목록이 빈 채로 뜨는 "샘플이 사라졌다" 상태의 정체다. 되돌리려면 시뮬레이터를 먼저 띄운 뒤 앱을 띄운다(자동 접속은 **한 번만** 시도하므로 순서가 중요하다) |
+| **앱은 자기 폴더에서 띄운다** | 호스트는 `ContentRoot`(=**작업 디렉터리**)에서 `appsettings.json` 을 읽는다 — 다른 디렉터리에서 띄우면 `Simulator` 설정 자체가 없어져 **아무 오류 없이** 자동 접속·샘플 로드가 꺼진다(실측: 작업 디렉터리를 주지 않고 띄운 앱의 로그에 `Content root path: c:\Windows\System32\spool\drivers\x64\3` 가 찍혔고, 그 인스턴스는 접속도 로드도 하지 않았다). `build-and-run.ps1` 이 작업 디렉터리를 앱의 출력 폴더로 맞춘다 |
 | **테스트까지 돌릴 때는 `-NoStart`** | 앱을 띄워 둔 채 `dotnet test` 를 돌리면 그 빌드가 다시 exe 에 막힌다. 빌드만 필요하면 `pwsh tools/build-and-run.ps1 -NoStart` |
 | **정리만 할 때는 `-Stop`** | 종료만 하고 끝낸다(`run-app-with-simulator.ps1 -Stop` 과 같은 목적) |
 | **수동 디버깅 창과 겹치지 않는다** | `run-app-with-simulator.ps1` 도 앱을 띄운다 — 이미 떠 있으면 먼저 `build-and-run.ps1 -Stop` 으로 정리한다(창 두 개가 서로 다른 빌드를 보여주면 어느 쪽을 보고 있는지 알 수 없다) |

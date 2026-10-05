@@ -6,8 +6,10 @@
     A running GrblPilot.Wpf.App keeps its own .exe and .dll open, so the next build fails with
     MSB3027/MSB3021 ("file is being used by another process") and the binaries on disk stay the
     old ones — measured: a WPF app left running from an earlier session blocked
-    `dotnet build GrblPilot.slnx` until it was killed. The same is true of the viewer harness and
-    the simulator, which a person may well have left open.
+    `dotnet build GrblPilot.slnx` until it was killed. The viewer harness is the same. The
+    simulator is not: it is not part of GrblPilot.slnx, so it holds nothing this build writes and
+    is left running — killing it would also stop the app's DEBUG auto-connect from reaching a
+    controller and loading its test_gcode.nc fixture.
 
     So this is the order the project builds in:
 
@@ -26,7 +28,13 @@
     belong to this shell's process tree. An agent's shell reaps what it starts when the command
     ends, which is why an app started here can be on screen and then gone (measured: answering with
     its window up one command, absent the next, and nothing in the event log). A person's own
-    terminal does not need this.
+    terminal does not need this. That path also writes <logDir>/app.log (the app's own diagnostics),
+    because a window with no console swallows them.
+
+    Either way the app is started **in its own folder**: the host reads appsettings.json from its
+    content root, which is the working directory. Started anywhere else it comes up without the
+    DEBUG auto-connect — and without the sample GCode that auto-load brings — instead of failing
+    loudly (measured: the content root came out as c:\Windows\System32\spool\drivers\x64\3).
 
 .EXAMPLE
     ./tools/build-and-run.ps1
@@ -44,8 +52,10 @@
 param(
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug',
 
-    # Processes that hold the build's output. The app is the one a person leaves running.
-    [string[]]$ProcessName = @('GrblPilot.Wpf.App', 'GrblPilot.Wpf.ViewerHarness', 'GrblSimulator'),
+    # Processes that hold the build's output. The simulator is deliberately not one of them: it is
+    # not part of GrblPilot.slnx, so it cannot block this build, and killing it would take the app's
+    # DEBUG auto-connect (and with it the test_gcode.nc fixture) down as well.
+    [string[]]$ProcessName = @('GrblPilot.Wpf.App', 'GrblPilot.Wpf.ViewerHarness'),
 
     # Stop the running instances and exit without building.
     [switch]$Stop,
@@ -62,6 +72,13 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $appExe = Join-Path $repo "GrblPilot.Wpf.App/bin/$Configuration/net10.0-windows/GrblPilot.Wpf.App.exe"
 $appProcess = 'GrblPilot.Wpf.App'
+
+# Same place run-app-with-simulator.ps1 keeps its logs, so app.log is in one place either way.
+$logDir = if ($env:GRBLPILOT_E2E_ARTIFACTS) {
+    Join-Path $env:GRBLPILOT_E2E_ARTIFACTS 'manual'
+} else {
+    Join-Path $env:TEMP 'grblpilot-e2e\manual'
+}
 
 function Stop-RunningInstances {
     $stopped = 0
@@ -125,33 +142,50 @@ if (-not (Test-Path $appExe)) {
 }
 
 function Start-App {
+    $appDir = Split-Path -Parent $appExe
+
     if (-not $Detached) {
-        return (Start-Process -FilePath $appExe -PassThru).Id
+        Start-Process -FilePath $appExe -WorkingDirectory $appDir
+        return
     }
 
     # Created outside this shell's job. An agent's shell reaps what it starts the moment the command
     # ends — measured: the app appeared, was answering, and was gone by the next command, with no
-    # crash in the event log. Win32_Process.Create leaves it running for whoever asked for it.
+    # crash in the event log. Win32_Process.Create (through cmd, so the diagnostics have somewhere to
+    # go) leaves it running for whoever asked for it.
+    New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+
+    $log = Join-Path $logDir 'app.log'
+    $inner = "`"$appExe`" > `"$log`" 2>&1"
+
     $created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
-        CommandLine = "`"$appExe`""
+        CommandLine      = "cmd.exe /c `"$inner`""
+
+        # The app must start in its own folder: the host reads appsettings.json from its content
+        # root, which is the working directory, so launched from anywhere else it comes up without
+        # the DEBUG auto-connect — and without the sample GCode that auto-load brings (measured:
+        # the content root came out as c:\Windows\System32\spool\drivers\x64\3).
+        CurrentDirectory = $appDir
     }
 
     if ($created.ReturnValue -ne 0) {
         throw "Could not start $appExe (Win32_Process.Create returned $($created.ReturnValue))."
     }
 
-    return [int]$created.ProcessId
+    Write-Host "  app log: $log"
 }
 
-$appPid = Start-App
+Start-App
 
 # A window that dies during start-up (a broken resource, a converter) is worth reporting here
 # rather than leaving a script that claims it started the app.
 Start-Sleep -Milliseconds 1500
 
-if (-not (Get-Process -Id $appPid -ErrorAction SilentlyContinue)) {
+$running = @(Get-Process -Name $appProcess -ErrorAction SilentlyContinue)
+
+if ($running.Count -eq 0) {
     throw "$appExe exited during start-up."
 }
 
-Write-Host "Started $($appProcess) (PID $appPid) from $appExe"
+Write-Host "Started $appProcess (PID $($running[0].Id)) from $appExe"
 
