@@ -56,9 +56,28 @@ public sealed class Ui
     /// <summary>Every descendant of the given type, in visual-tree order.</summary>
     public IEnumerable<T> FindAll<T>() where T : DependencyObject => Descendants(_window).OfType<T>();
 
-    /// <summary>The first descendant with the given <c>AutomationId</c>, or <c>null</c>.</summary>
-    public DependencyObject? Find(string automationId) => Descendants(_window)
-        .FirstOrDefault(element => AutomationProperties.GetAutomationId(element) == automationId);
+    /// <summary>
+    /// The first element with the given <c>AutomationId</c>, or <c>null</c>.
+    /// </summary>
+    /// <remarks>
+    /// The search covers the window <b>and every other presentation source</b>, because an open
+    /// submenu, a combo box drop-down and a tooltip live in their own popup visual tree. Without that,
+    /// a scenario could not reach a menu item the operator just opened (measured: the File menu's items
+    /// are nowhere in the window's tree).
+    /// </remarks>
+    public DependencyObject? Find(string automationId)
+    {
+        foreach (DependencyObject root in Roots())
+        {
+            DependencyObject? found = Descendants(root)
+                .FirstOrDefault(element => AutomationProperties.GetAutomationId(element) == automationId);
+
+            if (found is not null)
+                return found;
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// The element with the given <c>AutomationId</c>. Throws when it is not there, because a silent
@@ -107,10 +126,25 @@ public sealed class Ui
             return;
         }
 
+        // A menu item that owns a submenu is a disclosure, not a command: UIA gives it the
+        // ExpandCollapse pattern and no Invoke at all (measured). Pressing it toggles the submenu, which
+        // is why this toggles too — leaving every menu open would litter the screen with popups and
+        // highlight the last item (which then shows up in the captured frame).
+        if (peer?.GetPattern(PatternInterface.ExpandCollapse) is IExpandCollapseProvider expand)
+        {
+            if (expand.ExpandCollapseState == ExpandCollapseState.Expanded)
+                expand.Collapse();
+            else
+                expand.Expand();
+            Pump();
+            return;
+        }
+
         throw new InvalidOperationException(
-            $"'{automationId}' ({element.GetType().Name}) exposes neither an Invoke nor a Toggle pattern, " +
-            "so it cannot be clicked. Either the wiring is missing or a plain event handler stands where a " +
-            "command should be (that is exactly the class of defect this harness exists to catch).");
+            $"'{automationId}' ({element.GetType().Name}) exposes no Invoke, Toggle or ExpandCollapse " +
+            "pattern, so it cannot be clicked. Either the wiring is missing or a plain event handler " +
+            "stands where a command should be (that is exactly the class of defect this harness exists " +
+            "to catch).");
     }
 
     /// <summary>Types <paramref name="text"/> into an input control through the Value pattern.</summary>
@@ -193,40 +227,84 @@ public sealed class Ui
     /// <remarks>
     /// A modal <c>ShowDialog()</c> pumps the dispatcher while it waits, so the close is queued
     /// <b>before</b> the command runs: the dialog opens, the queued action closes it, and the command
-    /// returns. <paramref name="inspect"/> runs while the dialog is still open, which is the only
-    /// window in which its own controls can be driven.
+    /// returns. <paramref name="inspect"/> runs while the dialog is still open, which is the only window
+    /// in which its own controls can be driven.
+    /// <para>
+    /// The waiter re-posts itself until a dialog appears, because some paths open one only after more
+    /// work: a menu item has to be opened first, and that pumps the dispatcher — a one-shot close would
+    /// fire before there was anything to close and leave the modal dialog waiting forever.
+    /// </para>
     /// </remarks>
     public Window? RunModal(Action open, Action<Window>? inspect = null)
     {
         ArgumentNullException.ThrowIfNull(open);
 
         Window? dialog = null;
-        _window.Dispatcher.BeginInvoke(new Action(() =>
+        DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+
+        Action waiter = null!;
+        waiter = () =>
         {
             dialog = Application.Current?.Windows.OfType<Window>()
                 .LastOrDefault(candidate => !ReferenceEquals(candidate, _window));
 
             if (dialog is null)
+            {
+                if (DateTime.UtcNow < deadline)
+                    _window.Dispatcher.BeginInvoke(DispatcherPriority.Background, waiter);
+
                 return;
+            }
 
             inspect?.Invoke(dialog);
             dialog.Close();
-        }));
+        };
 
+        _window.Dispatcher.BeginInvoke(DispatcherPriority.Background, waiter);
         open();
         Pump();
         return dialog;
     }
 
     /// <summary>Whether the control is laid out with a real size — "not a blank panel".</summary>
+    /// <remarks>
+    /// Visibility and a real size are the whole test. The peer's <c>IsOffscreen</c> flag is deliberately
+    /// <b>not</b> consulted: it reports true for a perfectly laid-out control inside an open popup (a
+    /// submenu, a combo drop-down) because that popup lives in its own <c>HwndSource</c> — measured, an
+    /// opened menu item with <c>W=101, H=33, IsVisible=True</c> still reports offscreen. The window is
+    /// shown for real but never activated, which is what keeps the operator's focus untouched; the
+    /// layout facts are the witness, not a UIA hint that only holds for the foreground window.
+    /// </remarks>
     public bool IsVisibleAndSized(string automationId)
     {
         DependencyObject element = Require<DependencyObject>(automationId);
         if (element is not FrameworkElement framework || !framework.IsVisible)
             return false;
 
-        bool onScreen = (element as UIElement) is not { } ui || PeerOf(ui)?.IsOffscreen() != true;
-        return onScreen && framework.ActualWidth > 0 && framework.ActualHeight > 0;
+        return framework.ActualWidth > 0 && framework.ActualHeight > 0;
+    }
+
+    /// <summary>
+    /// The measured facts behind <see cref="IsVisibleAndSized"/>, for a failure message. Assertions
+    /// should say <b>which</b> of visibility, size or the peer's off-screen flag failed — guessing
+    /// between them costs a test run each time.
+    /// </summary>
+    public string Describe(string automationId)
+    {
+        DependencyObject? element = Find(automationId);
+        if (element is null)
+            return $"'{automationId}': not in the tree";
+
+        if (element is not FrameworkElement framework)
+            return $"'{automationId}' ({element.GetType().Name}): not a FrameworkElement";
+
+        string? offscreen = (element as UIElement) is { } ui
+            ? PeerOf(ui)?.IsOffscreen().ToString() ?? "no peer"
+            : "not a UIElement";
+
+        return $"'{automationId}' ({element.GetType().Name}): IsVisible={framework.IsVisible}, " +
+               $"W={framework.ActualWidth:F0}, H={framework.ActualHeight:F0}, " +
+               $"IsEnabled={framework.IsEnabled}, offscreen={offscreen}";
     }
 
     /// <summary>
@@ -282,18 +360,27 @@ public sealed class Ui
     // ── Pixels ──────────────────────────────────────────────
 
     /// <summary>Saves the window's pixels as a PNG artifact (the <c>screen.png</c> of the bundle).</summary>
+    /// <remarks>
+    /// The bitmap is sized to the <b>content</b> but the <b>window</b> is what gets rendered:
+    /// <c>Window.ActualHeight</c> includes the frame and title bar, which <c>RenderTargetBitmap</c> does
+    /// not draw, so the frame's height came out as an untouched band along the bottom (measured: 38
+    /// transparent rows, which a viewer shows as white and reads as an empty strip). Rendering the
+    /// content instead is no better — the root panel has no background of its own, so the menu strip
+    /// vanished. Popups (an open submenu, a drop-down) cannot appear in any
+    /// <c>RenderTargetBitmap</c> of the window: they live in their own <c>HwndSource</c>.
+    /// </remarks>
     public void Capture(string path)
     {
         Pump();
-        Window window = _window;
+        FrameworkElement content = _window.Content as FrameworkElement ?? _window;
 
-        int width = (int)Math.Ceiling(window.ActualWidth);
-        int height = (int)Math.Ceiling(window.ActualHeight);
+        int width = (int)Math.Ceiling(content.ActualWidth);
+        int height = (int)Math.Ceiling(content.ActualHeight);
         if (width <= 0 || height <= 0)
             throw new InvalidOperationException($"The window has no size ({width}x{height}); it was not shown.");
 
         var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(window);
+        bitmap.Render(_window);
 
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
@@ -304,6 +391,21 @@ public sealed class Ui
     }
 
     // ── Helpers ─────────────────────────────────────────────
+
+    /// <summary>
+    /// The window first, then every other presentation source (open popups: submenus, combo box
+    /// drop-downs, tooltips).
+    /// </summary>
+    private IEnumerable<DependencyObject> Roots()
+    {
+        yield return _window;
+
+        foreach (PresentationSource source in PresentationSource.CurrentSources)
+        {
+            if (source.RootVisual is DependencyObject root && !ReferenceEquals(root, _window))
+                yield return root;
+        }
+    }
 
     /// <summary>Peer object for an element; the entry point of every interaction above.</summary>
     public static AutomationPeer? PeerOf(UIElement element) =>

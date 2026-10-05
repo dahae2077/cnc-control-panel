@@ -37,6 +37,19 @@ public sealed class BootUiTests(ITestOutputHelper output) : UiTestBase(output)
     ];
 
     [Fact]
+    public void TheHarnessRunsWithTheShippedTheme() =>
+        RunScenario("boot-theme", (session, _) =>
+        {
+            // The harness builds its own Application, so nothing keeps it in step with App.xaml by
+            // itself. Should they drift, every captured PNG would show an application nobody ships
+            // (this happened: the shell rendered with the system theme, whose selected tab is white).
+            Application.Current!.ThemeMode.Should().Be(ThemeMode.Dark,
+                "App.xaml requests Dark; a mismatch makes the screenshots unrepresentative");
+
+            session.Ui.IsVisibleAndSized("shell.tabs.main").Should().BeTrue();
+        });
+
+    [Fact]
     public void SelectingEveryMainTab_ReachesTheViewModelAndShowsItsContent() =>
         RunScenario("boot-main-tabs", (session, _) =>
         {

@@ -101,8 +101,17 @@ public static class UiPlatform
             var dispatcher = Dispatcher.CurrentDispatcher;
 
             // ShutdownMode is explicit: scenarios close the window between runs, and that must not
-            // take the process down with it.
-            _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            // take the process down with it. ThemeMode mirrors App.xaml — the harness must render what
+            // the operator sees, and a bare Application would fall back to the system theme, so the
+            // captured PNG would show a different application than the one being shipped (measured:
+            // the selected tab came out near-white under the light default while App.xaml requests
+            // Dark). ThemeMode is the experimental API the production App.xaml also uses; the test
+            // project suppresses WPF0001 for it.
+            _ = new Application
+            {
+                ShutdownMode = ShutdownMode.OnExplicitShutdown,
+                ThemeMode = ThemeMode.Dark,
+            };
 
             // Keep the thread alive when the UI throws (a broken binding, for example) and hand the
             // exception to the scenario that was running — otherwise one defect kills the whole run.
