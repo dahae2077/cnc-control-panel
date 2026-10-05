@@ -108,7 +108,6 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
 
         // Let the listing follow the program while it runs (the view does the scrolling).
         _jobRunner.StateChanged += OnRunnerStateChanged;
-        _jobRunner.LineCompleted += OnRunnerLineCompleted;
     }
 
     /// <summary>Rebuild the listing from the runner's loaded program.</summary>
@@ -125,16 +124,20 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
         state is JobState.Running or JobState.Paused or JobState.AwaitingToolChange;
 
     /// <summary>
-    /// Moves the highlight to the line the controller has just finished, which is what the listing
-    /// colours itself by: everything behind it is dimmed and it is green while the job runs.
+    /// Show where the machine has got to: the listing dims what is behind the tool and marks the line
+    /// it is cutting. The line comes from the viewer, which works it out of the coordinates the
+    /// controller reports — the lines this app has had acknowledged are a whole planner buffer ahead
+    /// of the axes, so they would show progress the machine has not made yet. The shell relays it
+    /// (<c>MainViewModel</c>), which keeps the two features from knowing about each other.
     /// </summary>
-    private void OnRunnerLineCompleted(object? sender, int line) =>
-        _dispatcher.Post(() =>
-        {
-            int index = line - 1;
-            ExecutingBlock = index >= 0 && index < Blocks.Count ? Blocks[index] : null;
-            ExecutedLine = line;
-        });
+    /// <param name="line">Line the machine has reached; 0 while nothing has run.</param>
+    public void ShowMachineLine(int line)
+    {
+        int index = line - 1;
+
+        ExecutingBlock = index >= 0 && index < Blocks.Count ? Blocks[index] : null;
+        ExecutedLine = line;
+    }
 
     /// <summary>Parses the runner's lines into <see cref="GCodeBlock"/> entries.</summary>
     private void RebuildFromRunner()
@@ -172,7 +175,6 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
     {
         _jobRunner.FileChanged -= OnRunnerFileChanged;
         _jobRunner.StateChanged -= OnRunnerStateChanged;
-        _jobRunner.LineCompleted -= OnRunnerLineCompleted;
     }
 
     // ── Callbacks (set by host to decouple from other ViewModels) ──
@@ -202,13 +204,15 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
     private GCodeBlock? _executingBlock;
 
     /// <summary>
-    /// The line number the controller has reached (0 when nothing has run yet), which is what the
+    /// The line number the <b>machine</b> has reached (0 when nothing has run yet), which is what the
     /// listing colours itself by: everything behind it is dimmed, and it is green while the job runs.
     /// </summary>
     /// <remarks>
-    /// One value for the whole list rather than a flag per block: every realised row reads it and
-    /// recomputes its own colour, so a 50,000-line program costs the same as a ten-line one
-    /// (<c>ExecutedLineToForegroundConverter</c>).
+    /// Set through <see cref="ShowMachineLine"/>, which the shell calls with the viewer's line — the
+    /// coordinates the controller reports, not the lines it has acknowledged (those lead the axes by a
+    /// planner buffer). One value for the whole list rather than a flag per block: every realised row
+    /// reads it and recomputes its own colour, so a 50,000-line program costs the same as a ten-line
+    /// one (<c>ExecutedLineToForegroundConverter</c>).
     /// </remarks>
     [ObservableProperty]
     private int _executedLine;

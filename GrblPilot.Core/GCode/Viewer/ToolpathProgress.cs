@@ -103,6 +103,16 @@ public sealed class ToolpathProgress
     public double Tolerance { get; }
 
     /// <summary>
+    /// True while the last reported position was on the path, false after a report that was not (the
+    /// operator jogged away, or nothing has been reported yet).
+    /// </summary>
+    /// <remarks>
+    /// Consumers that show progress by line use this to keep the last line they had instead of
+    /// pretending the machine is nowhere.
+    /// </remarks>
+    public bool IsOnPath { get; private set; }
+
+    /// <summary>
     /// Segments the machine has already finished. The segment the machine is on is not counted:
     /// the highlight shows what is behind the tool, not what is under it.
     /// </summary>
@@ -131,7 +141,12 @@ public sealed class ToolpathProgress
         // Not on the path (a jog, or a program drawn in another frame): leave the progress where
         // it is rather than guessing.
         if (current < 0)
+        {
+            IsOnPath = false;
             return _current;
+        }
+
+        IsOnPath = true;
 
         // A corner is shared by the moves that meet there; standing on it means the moves that end
         // there are done, and the next one is the one being run.
@@ -158,5 +173,9 @@ public sealed class ToolpathProgress
     }
 
     /// <summary>Back to the start of the path.</summary>
-    public void Reset() => _current = 0;
+    public void Reset()
+    {
+        _current = 0;
+        IsOnPath = false;
+    }
 }

@@ -72,12 +72,13 @@ public class GCodeListViewModelTests : IDisposable
     }
 
     /// <summary>
-    /// The listing colours itself by one shared value: the line the controller has reached. The
-    /// ViewModel is the only place that knows it, so it has to follow the runner's line reports — and
-    /// a freshly loaded program must not look half-executed.
+    /// The listing colours itself by one shared value: the line the machine has reached, which the
+    /// shell relays from the viewer (it works the line out of the coordinates the controller reports).
+    /// The acknowledged lines are not it — they lead the axes by a planner buffer — and a freshly
+    /// loaded program must not look half-executed.
     /// </summary>
     [Fact]
-    public void TheExecutedLine_FollowsTheRunner_AndResetsWhenTheProgramChanges()
+    public void TheExecutedLine_IsShownFromTheMachine_AndResetsWhenTheProgramChanges()
     {
         var viewModel = _provider.GetRequiredService<GCodeListViewModel>();
         _jobRunner.Lines.Returns(new List<string> { "G21", "G0 X0", "G1 X5", "M2" });
@@ -86,12 +87,13 @@ public class GCodeListViewModelTests : IDisposable
         _jobRunner.FileChanged += Raise.Event<EventHandler>(_jobRunner, EventArgs.Empty);
         viewModel.ExecutedLine.Should().Be(0, "nothing has run yet");
 
-        _jobRunner.LineCompleted += Raise.Event<EventHandler<int>>(_jobRunner, 2);
-        viewModel.ExecutedLine.Should().Be(2);
-        viewModel.ExecutingBlock?.LineNum.Should().Be(2, "the block the view scrolls to is the same line");
-
-        _jobRunner.LineCompleted += Raise.Event<EventHandler<int>>(_jobRunner, 3);
+        viewModel.ShowMachineLine(3);
         viewModel.ExecutedLine.Should().Be(3);
+        viewModel.ExecutingBlock?.LineNum.Should().Be(3, "the block the view scrolls to is the same line");
+
+        // The controller acknowledges a line: the listing does not move, because the machine has not.
+        _jobRunner.LineCompleted += Raise.Event<EventHandler<int>>(_jobRunner, 4);
+        viewModel.ExecutedLine.Should().Be(3, "the acknowledged line is not where the machine is");
 
         // A new program: the previous run's progress must not carry over.
         _jobRunner.FileChanged += Raise.Event<EventHandler>(_jobRunner, EventArgs.Empty);

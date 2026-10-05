@@ -103,15 +103,41 @@ public class ToolpathProgressTests
     }
 
     [Fact]
-    public void ReaderWithoutAWindow_StillReportsWhatItHas()
+    public void AWindowOfOneSegment_OnlyReachesTheNextMove()
+    {
+        // 창은 "보고 하나가 따라잡을 수 있는 세그먼트 수"다: 1로 좁히면 두 이동 뒤는 찾지 못한다.
+        ToolpathProgress progress = new(ViewerTestSupport.Build("G1 X10 F600", "G1 X20", "G1 X30"),
+            tolerance: ToolpathProgress.DefaultTolerance, window: 1);
+
+        progress.Advance(new Point3D(10d, 0d, 0d)).Should().Be(1, "한 이동 앞은 찾는다");
+        progress.Advance(new Point3D(30d, 0d, 0d)).Should().Be(1, "창(1)보다 멀리는 찾지 못한다");
+
+        progress.Advance(new Point3D(20d, 0d, 0d)).Should().Be(2);
+        progress.Advance(new Point3D(30d, 0d, 0d)).Should().Be(3);
+    }
+
+    [Fact]
+    public void IsOnPath_SaysWhetherTheMachineIsOnTheProgramPath()
     {
         ToolpathProgress progress = CollinearPath();
-        progress.Advance(new Point3D(10d, 0d, 0d));
 
-        new ToolpathProgress(progress.GetType() == typeof(ToolpathProgress)
-                ? ViewerTestSupport.Build("G1 X10 F600", "G1 X20", "G1 X30")
-                : ToolpathGeometry.Empty,
-            tolerance: 0d, window: 0).Tolerance.Should().Be(ToolpathProgress.DefaultTolerance,
-            "a tolerance that makes no sense falls back to the default");
+        progress.IsOnPath.Should().BeFalse("nothing has been reported yet");
+
+        progress.Advance(new Point3D(5d, 0d, 0d));
+        progress.IsOnPath.Should().BeTrue();
+
+        progress.Advance(new Point3D(15d, 40d, 0d));
+        progress.IsOnPath.Should().BeFalse("the operator jogged away from the path");
+
+        progress.Reset();
+        progress.IsOnPath.Should().BeFalse("a new program starts from the beginning");
+    }
+
+    [Fact]
+    public void AToleranceThatMakesNoSense_FallsBackToTheDefault()
+    {
+        var progress = new ToolpathProgress(ViewerTestSupport.Build("G1 X10 F600"), tolerance: 0d);
+
+        progress.Tolerance.Should().Be(ToolpathProgress.DefaultTolerance);
     }
 }

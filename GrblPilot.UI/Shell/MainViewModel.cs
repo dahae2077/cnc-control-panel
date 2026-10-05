@@ -95,6 +95,32 @@ public partial class MainViewModel : ObservableObject
         Language = features.Optional<LanguageViewModel>();
         GCodeViewer = features.Optional<GCodeViewerViewModel>();
         ToolWindows = features.Optional<ToolWindowsViewModel>();
+
+        FollowTheMachineLine();
+    }
+
+    /// <summary>
+    /// Show the machine's line in the program listing.
+    /// </summary>
+    /// <remarks>
+    /// The viewer is what knows it: it holds the toolpath and turns the controller's reported
+    /// coordinates into "how far along the path the machine has got", which is a line. The listing
+    /// must not colour itself by the lines this app has had acknowledged — those lead the axes by a
+    /// planner buffer, so it would show progress the machine has not made. Neither feature knows about
+    /// the other; the shell is where they meet.
+    /// </remarks>
+    private void FollowTheMachineLine()
+    {
+        if (GCodeViewer is not { } viewer || GCodeList is not { } listing)
+            return;
+
+        listing.ShowMachineLine(viewer.MachineLine);
+
+        viewer.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(GCodeViewerViewModel.MachineLine))
+                listing.ShowMachineLine(viewer.MachineLine);
+        };
     }
 
     // ── Feature ViewModels (exposed for XAML binding) ───────

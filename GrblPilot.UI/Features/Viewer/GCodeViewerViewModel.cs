@@ -111,6 +111,9 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     /// <summary>Where the machine is along the loaded path, from the positions it reports.</summary>
     private ToolpathProgress _progress = new(ToolpathGeometry.Empty);
 
+    /// <summary>The program line the machine has reached, for views that show progress by line.</summary>
+    private int _machineLine;
+
     /// <summary>
     /// True while the marker is travelling to the position the controller last reported, so the
     /// view draws the path coarsely.
@@ -194,7 +197,10 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
             bool running = IsRunning(state);
 
             if (running && !IsJobRunning)
+            {
                 _progress.Reset();
+                UpdateMachineLine();
+            }
 
             IsJobRunning = running;
         });
@@ -499,11 +505,65 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
 
         ToolPosition = reported;
         ExecutedSegmentCount = _progress.Advance(reported);
+        UpdateMachineLine();
 
         // The marker follows the machine with or without a program loaded: it is where the tool is,
         // and a jog moves it just as a program does.
         if (moved && !_isToolMoving)
             StartFollow();
+    }
+
+    /// <summary>
+    /// The line the machine has reached, for the views that show progress by line (the program
+    /// listing). It is derived from the path progress, so it cannot run ahead of the axes the way the
+    /// sender's acknowledged-line count does.
+    /// </summary>
+    /// <remarks>
+    /// The line under the tool is the one being cut: everything before it is behind the machine, which
+    /// is exactly what a line-based progress display wants. Once the machine has reached the end of the
+    /// path this is one past the last move, so the whole program reads as executed. Standing still with
+    /// no run under way reports nothing — the program has not even been sent yet.
+    /// </remarks>
+    public int MachineLine
+    {
+        get => _machineLine;
+        private set
+        {
+            if (_machineLine == value)
+                return;
+
+            _machineLine = value;
+            OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(MachineLine)));
+        }
+    }
+
+    /// <summary>Work the machine's line out of where it is along the path.</summary>
+    private void UpdateMachineLine()
+    {
+        if (Geometry.IsEmpty)
+        {
+            MachineLine = 0;
+            return;
+        }
+
+        int count = _progress.ExecutedSegmentCount;
+
+        // Nothing has been reported that puts the machine on the path and no run is under way (the
+        // tool is parked at the start of the first move): no line has been reached yet.
+        if (count == 0 && !IsJobRunning)
+        {
+            MachineLine = 0;
+            return;
+        }
+
+        // The machine is off the path (the operator jogged away): keep the last line rather than
+        // pretending nothing has run.
+        if (!_progress.IsOnPath)
+            return;
+
+        MachineLine = count >= Geometry.SegmentCount
+            ? (int)Geometry.LineNumbers[^1] + 1
+            : (int)Geometry.LineNumbers[count];
     }
 
     /// <summary>True when two positions are the same point (Point3D has no equality operator).</summary>
@@ -567,6 +627,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         Geometry = geometry;
         _progress = new ToolpathProgress(geometry);
         ExecutedSegmentCount = 0;
+        MachineLine = 0;
     }
 
     public void Dispose()
