@@ -1,0 +1,53 @@
+<UserControl x:Class="GrblPilot.Wpf.App.Features.Tools.ToolView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:GrblPilot.UI.Features.Tools;assembly=GrblPilot.UI"
+             AutomationProperties.AutomationId="tool.view">
+
+    <!-- Tool table management -->
+    <DockPanel Margin="8">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+            <Button Content="{DynamicResource Tool_Add}" Width="80" Margin="0,0,4,0"
+                    Command="{Binding AddToolCommand}"
+                    AutomationProperties.AutomationId="tool.button.add" />
+            <Button Content="{DynamicResource Common_Delete}" Width="60" Margin="0,0,4,0"
+                    Command="{Binding RemoveToolCommand}"
+                    AutomationProperties.AutomationId="tool.button.remove" />
+            <Button Content="{DynamicResource Common_Save}" Width="60"
+                    Command="{Binding SaveToolsCommand}"
+                    AutomationProperties.AutomationId="tool.button.save" />
+        </StackPanel>
+
+        <ScrollViewer>
+            <ListBox ItemsSource="{Binding Tools}"
+                     AutomationProperties.AutomationId="tool.list">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Border Padding="4" Margin="2" BorderBrush="LightGray" BorderThickness="0,0,0,1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="50" />
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding ToolNumber}" FontWeight="Bold" />
+                                <TextBlock Grid.Column="1" Text="{Binding Description}" />
+                                <!-- Read on Save, which does not move focus (rule R22). -->
+                                <TextBox Grid.Column="2" Width="80" Text="{Binding LengthOffset, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBox Grid.Column="3" Width="80" Text="{Binding DiameterOffset, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBox Grid.Column="4" Width="80" Text="{Binding Diameter, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Grid.Column="5" Text="{Binding ToolType}" />
+                                <TextBlock Grid.Column="6" Text="{Binding Comment}"
+                                           TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

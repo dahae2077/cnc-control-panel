@@ -7,6 +7,7 @@
              xmlns:job="clr-namespace:GrblPilot.Wpf.App.Features.Job"
              xmlns:jog="clr-namespace:GrblPilot.Wpf.App.Features.Jog"
              xmlns:machineStatus="clr-namespace:GrblPilot.Wpf.App.Features.MachineStatus"
+             xmlns:macros="clr-namespace:GrblPilot.Wpf.App.Features.Macros"
              xmlns:mdi="clr-namespace:GrblPilot.Wpf.App.Features.Mdi"
              xmlns:outline="clr-namespace:GrblPilot.Wpf.App.Features.Outline"
              xmlns:workParameters="clr-namespace:GrblPilot.Wpf.App.Features.WorkParameters"
@@ -98,11 +99,12 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- ── Macro panel (Phase 4: MacroExecuteView) ── -->
+                <!-- ── Macro panel ── -->
                 <ScrollViewer Visibility="{Binding IsQuickPanelMacro, Converter={StaticResource BoolToVisibility}}"
                               AutomationProperties.AutomationId="grbl.quick.panel.macro">
-                    <TextBlock Text="Macro panel — MacroExecuteView (Phase 4)"
-                               Margin="8" Foreground="Gray" />
+                    <StackPanel Margin="4">
+                        <macros:MacroExecuteView DataContext="{Binding MacroExecute}" />
+                    </StackPanel>
                 </ScrollViewer>
 
                 <!-- ── Goto panel ── -->

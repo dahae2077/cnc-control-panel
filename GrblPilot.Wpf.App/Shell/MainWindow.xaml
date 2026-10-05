@@ -1,7 +1,11 @@
-﻿<Window x:Class="GrblPilot.Wpf.App.Shell.MainWindow"
+<Window x:Class="GrblPilot.Wpf.App.Shell.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:GrblPilot.Wpf.App.Shell"
+        xmlns:offsets="clr-namespace:GrblPilot.Wpf.App.Features.Offsets"
+        xmlns:tools="clr-namespace:GrblPilot.Wpf.App.Features.Tools"
+        xmlns:settings="clr-namespace:GrblPilot.Wpf.App.Features.Settings"
+        xmlns:appConfig="clr-namespace:GrblPilot.Wpf.App.Features.AppConfig"
         xmlns:vm="clr-namespace:GrblPilot.UI.Shell;assembly=GrblPilot.UI"
         Title="{Binding WindowTitle}"
         Width="1920" Height="1080"
@@ -47,26 +51,22 @@
 
             <TabItem Header="{DynamicResource Menu_Offsets}"
                      AutomationProperties.AutomationId="shell.tab.offsets">
-                <TextBlock Text="Offsets tab — OffsetView (Phase 4)"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
+                <offsets:OffsetView DataContext="{Binding Offsets}" />
             </TabItem>
 
             <TabItem Header="{DynamicResource Menu_Tools}"
                      AutomationProperties.AutomationId="shell.tab.tools">
-                <TextBlock Text="Tools tab — ToolView (Phase 4)"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
+                <tools:ToolView DataContext="{Binding Tools}" />
             </TabItem>
 
             <TabItem Header="{DynamicResource Main_TabGrblSettings}"
                      AutomationProperties.AutomationId="shell.tab.settings">
-                <TextBlock Text="Grbl settings tab — SettingsView (Phase 4)"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
+                <settings:SettingsView DataContext="{Binding Settings}" />
             </TabItem>
 
             <TabItem Header="{DynamicResource Main_TabAppSettings}"
                      AutomationProperties.AutomationId="shell.tab.appSettings">
-                <TextBlock Text="App settings tab — AppConfigView (Phase 2)"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
+                <appConfig:AppConfigView DataContext="{Binding AppConfig}" />
             </TabItem>
 
         </TabControl>

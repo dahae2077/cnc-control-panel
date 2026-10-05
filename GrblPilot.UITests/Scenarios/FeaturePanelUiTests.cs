@@ -10,12 +10,20 @@
 using System.Windows;
 using System.Windows.Controls;
 using GrblPilot.UI.Features.Goto;
+using GrblPilot.UI.Features.Macros;
 using GrblPilot.UI.Features.MachineStatus;
+using GrblPilot.UI.Features.Offsets;
 using GrblPilot.UI.Features.Outline;
+using GrblPilot.UI.Features.Settings;
+using GrblPilot.UI.Features.Tools;
 using GrblPilot.UI.Features.WorkParameters;
 using GrblPilot.Wpf.App.Features.Goto;
+using GrblPilot.Wpf.App.Features.Macros;
 using GrblPilot.Wpf.App.Features.MachineStatus;
+using GrblPilot.Wpf.App.Features.Offsets;
 using GrblPilot.Wpf.App.Features.Outline;
+using GrblPilot.Wpf.App.Features.Settings;
+using GrblPilot.Wpf.App.Features.Tools;
 using GrblPilot.Wpf.App.Features.WorkParameters;
 using GrblPilot.Wpf.App.Shell;
 using Xunit.Abstractions;
@@ -147,6 +155,35 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
         RunScenario("panel-work-parameters", (session, _) =>
             AssertViewLaysOut<WorkParametersView, WorkParametersViewModel>(session, "work.view",
                 "work.combo.offsets", "work.combo.tool"));
+
+    // ── Phase 4: offsets, tools, settings, macros ──
+
+    [Fact]
+    public void TheOffsetsPanel_LaysOutOnItsOwn() =>
+        RunScenario("panel-offsets", (session, _) =>
+            AssertViewLaysOut<OffsetView, OffsetViewModel>(session, "offset.view",
+                "offset.button.g54", "offset.button.g59", "offset.button.g92",
+                "offset.box.x", "offset.button.setToCurrent",
+                "offset.button.save", "offset.button.cancel"));
+
+    [Fact]
+    public void TheToolTable_LaysOutOnItsOwn() =>
+        RunScenario("panel-tools", (session, _) =>
+            AssertViewLaysOut<ToolView, ToolViewModel>(session, "tool.view",
+                "tool.button.add", "tool.button.remove", "tool.button.save", "tool.list"));
+
+    [Fact]
+    public void TheSettingsList_LaysOutOnItsOwn() =>
+        RunScenario("panel-settings", (session, _) =>
+            AssertViewLaysOut<SettingsView, SettingsViewModel>(session, "settings.view",
+                "settings.list", "settings.button.export", "settings.button.import",
+                "settings.button.save", "settings.button.restore"));
+
+    [Fact]
+    public void TheMacroPanel_LaysOutOnItsOwn() =>
+        RunScenario("panel-macros", (session, _) =>
+            AssertViewLaysOut<MacroExecuteView, MacroExecuteViewModel>(session, "macro.view",
+                "macro.button.edit", "macro.button.close"));
 
     /// <summary>Resolves the ViewModel from the container and hosts the view on an inactive window.</summary>
     private static void AssertViewLaysOut<TView, TViewModel>(UiSession session, string rootId,

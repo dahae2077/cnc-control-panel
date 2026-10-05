@@ -66,6 +66,45 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
 
             session.Main.QuickPanel.Should().Be("Main");
             session.Ui.IsVisibleAndSized("grbl.quick.panel.main").Should().BeTrue();
+
+            // The macro panel carries the real view now, not a placeholder.
+            session.Ui.Invoke("grbl.quick.toggle.macro");
+
+            session.Main.QuickPanel.Should().Be("Macro");
+            session.Ui.IsVisibleAndSized("grbl.quick.panel.macro").Should().BeTrue();
+            session.Ui.IsVisibleAndSized("macro.view").Should().BeTrue("the macro grid is inside the panel");
+        });
+
+    [Fact]
+    public void EveryShellTabWithAView_ShowsIt() =>
+        RunScenario("grbl-shell-tabs", (session, _) =>
+        {
+            var tabs = new[]
+            {
+                ("shell.tab.offsets", "offset.view"),
+                ("shell.tab.tools", "tool.view"),
+                ("shell.tab.settings", "settings.view"),
+                ("shell.tab.appSettings", "appconfig.view"),
+            };
+
+            foreach ((string tabId, string? viewId) in tabs)
+            {
+                session.Ui.SelectTab(tabId);
+                session.Main.MainTabIndex.Should().BeGreaterThanOrEqualTo(0);
+
+                if (viewId is not null)
+                {
+                    session.Ui.IsVisibleAndSized(viewId).Should().BeTrue(
+                        $"'{tabId}' must show '{viewId}'");
+                }
+            }
+
+            // The language combo lists the cultures the app can actually display (not a hardcoded set)
+            // and the theme choice is what the shell applies.
+            session.Ui.SelectTab("shell.tab.appSettings");
+            var languages = session.Ui.Require<ComboBox>("appconfig.combo.language");
+            languages.Items.Count.Should().Be(session.Main.AppConfig!.Languages.Count);
+            languages.Items.Count.Should().BeGreaterThan(1, "the app ships more than one culture");
         });
 
     [Fact]

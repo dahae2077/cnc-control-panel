@@ -1,0 +1,17 @@
+/*
+ * AppConfigView.xaml.cs - part of ioSender App (WPF)
+ *
+ * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ */
+
+using System.Windows.Controls;
+
+namespace GrblPilot.Wpf.App.Features.AppConfig;
+
+/// <summary>
+/// Application settings: language, theme, the default connection and the jog defaults.
+/// </summary>
+public partial class AppConfigView : UserControl
+{
+    public AppConfigView() => InitializeComponent();
+}
