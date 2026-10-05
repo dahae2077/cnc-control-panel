@@ -14,75 +14,78 @@
              xmlns:viewer="clr-namespace:GrblPilot.Wpf.App.Features.Viewer"
              AutomationProperties.AutomationId="grbl.tab">
 <DockPanel Margin="4">
-    <!-- ── Right column: DRO + signals, the switchable panel, jog, and the quick tabs ── -->
-    <!-- The DRO and the signals used to be their own column on the left. They are the readouts the
-         operator watches while jogging, so they now sit at the top of the jog's column instead — and
-         the left column is gone, which gives the program listing and the viewer that width back. -->
-    <!-- Jog is not a switchable panel: it stays at the bottom (MainViewModel.SwitchQuickPanel). -->
+    <!-- ── Right of the centre: the motion controls, then the widgets ── -->
+    <!-- Two columns, both on the operator's side of the machine. The rightmost holds the readouts
+         and controls the operator uses *while the machine moves* — the DRO they watch, the jog they
+         hold, the MDI they type into — so those are never pushed down by whatever widget is open.
+         The widgets live one column to the left, in a column of their own with the quick-tab rail
+         on its outer edge, which gives them the full window height instead of the strip that was
+         left under the jog.
+         Declaring order is placement in a DockPanel: the first Right child takes the rightmost
+         strip and the second sits to the left of it. -->
     <DockPanel DockPanel.Dock="Right" Width="420" Margin="6,0,0,0">
-        <!-- Vertical quick-tab buttons on the right edge -->
-        <Border DockPanel.Dock="Right" Width="40"
-                Background="#2D2D2D"
-                BorderBrush="#555" BorderThickness="1">
+        <!-- MDI input — bottom of the rightmost column. -->
+        <mdi:MDIView DockPanel.Dock="Bottom" DataContext="{Binding MDI}" />
+        <!-- Jog — the most used manual control, so it is never hidden behind a quick tab.
+             Wrapped in a ScrollViewer so a short window scrolls instead of squashing the buttons. -->
+        <ScrollViewer DockPanel.Dock="Bottom" Margin="0,4,0,0">
+            <jog:JogView DataContext="{Binding Jog}" />
+        </ScrollViewer>
+
+        <!-- What is left of the column: the DRO. -->
+        <ScrollViewer AutomationProperties.AutomationId="grbl.column.right">
             <StackPanel>
-                <ToggleButton Content="M" Height="36" Width="38"
-                              FontWeight="Bold" FontSize="15"
-                              ToolTip="{DynamicResource Grbl_QuickMacro}"
-                              IsChecked="{Binding IsQuickPanelMacro, Mode=OneWay}"
-                              Command="{Binding SwitchQuickPanelCommand}"
-                              CommandParameter="Macro"
-                              AutomationProperties.AutomationId="grbl.quick.toggle.macro" />
-                <ToggleButton Content="G" Height="36" Width="38"
-                              FontWeight="Bold" FontSize="15"
-                              ToolTip="{DynamicResource Grbl_QuickGoto}"
-                              IsChecked="{Binding IsQuickPanelGoto, Mode=OneWay}"
-                              Command="{Binding SwitchQuickPanelCommand}"
-                              CommandParameter="Goto"
-                              AutomationProperties.AutomationId="grbl.quick.toggle.goto" />
-                <ToggleButton Content="O" Height="36" Width="38"
-                              FontWeight="Bold" FontSize="15"
-                              ToolTip="{DynamicResource Grbl_QuickOutline}"
-                              IsChecked="{Binding IsQuickPanelOutline, Mode=OneWay}"
-                              Command="{Binding SwitchQuickPanelCommand}"
-                              CommandParameter="Outline"
-                              AutomationProperties.AutomationId="grbl.quick.toggle.outline" />
-                <ToggleButton Content="MP" Height="36" Width="38"
-                              FontWeight="Bold" FontSize="11"
-                              ToolTip="{DynamicResource Grbl_QuickMachinePos}"
-                              IsChecked="{Binding IsQuickPanelMachinePos, Mode=OneWay}"
-                              Command="{Binding SwitchQuickPanelCommand}"
-                              CommandParameter="MachinePos"
-                              AutomationProperties.AutomationId="grbl.quick.toggle.machinePos" />
+                <machineStatus:DROControl DataContext="{Binding Status}" />
             </StackPanel>
-        </Border>
+        </ScrollViewer>
+    </DockPanel>
 
-        <!-- Content area: status readouts (fills) + jog + MDI.
-             Declaring order is placement: the first Bottom child sits lowest, so MDI ends up at the
-             very bottom and the jog panel above it. -->
+    <!-- ── Widget column: the switchable panels, with their rail on the outer edge ── -->
+    <!-- The rule on the left separates the two columns; the divider that used to sit between the
+         DRO and the panels is gone with them. -->
+    <Border DockPanel.Dock="Right" Width="420" Margin="6,0,0,0"
+            BorderBrush="#444" BorderThickness="1,0,0,0">
         <DockPanel>
-            <!-- MDI input — bottom of the right column. -->
-            <mdi:MDIView DockPanel.Dock="Bottom" DataContext="{Binding MDI}" />
-            <!-- Jog — the most used manual control, so it is never hidden behind a quick tab.
-                 Wrapped in a ScrollViewer so a short window scrolls instead of squashing the buttons. -->
-            <ScrollViewer DockPanel.Dock="Bottom" Margin="0,4,0,0">
-                <jog:JogView DataContext="{Binding Jog}" />
-            </ScrollViewer>
-
-            <!-- What is left fills the gap: the readouts, then the switchable panel. One scroller for
-                 the lot — the column is taller than the window once the readouts are in it, so it
-                 scrolls rather than squeezing a panel down to nothing.
-
-                 The readouts are not boxed in a container of their own: the DRO, the machine
-                 coordinates and the limit/control signals sit directly in the column, level with the
-                 jog panel below them, so one scroll covers everything from the DRO to the last quick
-                 panel. -->
-            <ScrollViewer AutomationProperties.AutomationId="grbl.column.right">
+            <!-- Vertical quick-tab buttons on this column's right edge -->
+            <Border DockPanel.Dock="Right" Width="40"
+                    Background="#2D2D2D"
+                    BorderBrush="#555" BorderThickness="1">
                 <StackPanel>
-                    <machineStatus:DROControl DataContext="{Binding Status}" />
-                    <!-- Avalonia's Separator draws a horizontal rule in WPF; a one-pixel Border is
-                         the divider here (rule R18). -->
-                    <Border Height="1" Background="#444" Margin="0,6" />
+                    <ToggleButton Content="M" Height="36" Width="38"
+                                  FontWeight="Bold" FontSize="15"
+                                  ToolTip="{DynamicResource Grbl_QuickMacro}"
+                                  IsChecked="{Binding IsQuickPanelMacro, Mode=OneWay}"
+                                  Command="{Binding SwitchQuickPanelCommand}"
+                                  CommandParameter="Macro"
+                                  AutomationProperties.AutomationId="grbl.quick.toggle.macro" />
+                    <ToggleButton Content="G" Height="36" Width="38"
+                                  FontWeight="Bold" FontSize="15"
+                                  ToolTip="{DynamicResource Grbl_QuickGoto}"
+                                  IsChecked="{Binding IsQuickPanelGoto, Mode=OneWay}"
+                                  Command="{Binding SwitchQuickPanelCommand}"
+                                  CommandParameter="Goto"
+                                  AutomationProperties.AutomationId="grbl.quick.toggle.goto" />
+                    <ToggleButton Content="O" Height="36" Width="38"
+                                  FontWeight="Bold" FontSize="15"
+                                  ToolTip="{DynamicResource Grbl_QuickOutline}"
+                                  IsChecked="{Binding IsQuickPanelOutline, Mode=OneWay}"
+                                  Command="{Binding SwitchQuickPanelCommand}"
+                                  CommandParameter="Outline"
+                                  AutomationProperties.AutomationId="grbl.quick.toggle.outline" />
+                    <ToggleButton Content="MP" Height="36" Width="38"
+                                  FontWeight="Bold" FontSize="11"
+                                  ToolTip="{DynamicResource Grbl_QuickMachinePos}"
+                                  IsChecked="{Binding IsQuickPanelMachinePos, Mode=OneWay}"
+                                  Command="{Binding SwitchQuickPanelCommand}"
+                                  CommandParameter="MachinePos"
+                                  AutomationProperties.AutomationId="grbl.quick.toggle.machinePos" />
+                </StackPanel>
+            </Border>
 
+            <!-- The switchable panel. One scroller for all of them: the column is taller than the
+                 window, so it scrolls rather than squeezing a panel down to nothing. -->
+            <ScrollViewer AutomationProperties.AutomationId="grbl.column.quick">
+                <StackPanel>
                     <Grid>
                         <!-- ── Main panel (default) ── -->
                         <ScrollViewer Visibility="{Binding IsQuickPanelMain, Converter={StaticResource BoolToVisibility}}"
@@ -137,7 +140,7 @@
                 </StackPanel>
             </ScrollViewer>
         </DockPanel>
-    </DockPanel>
+    </Border>
 
     <!-- ── Bottom control bar ── -->
     <DockPanel DockPanel.Dock="Bottom">
