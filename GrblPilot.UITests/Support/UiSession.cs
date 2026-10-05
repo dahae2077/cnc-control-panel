@@ -116,6 +116,14 @@ public sealed class UiSession : IDisposable
                           $"theme={Application.Current?.ThemeMode}, " +
                           $"appConfigIsDark={main.AppConfig?.IsDarkTheme}, " +
                           $"appConfigIsLight={main.AppConfig?.IsLightTheme}");
+
+        // The focus contract, checked where the harness decides it: the window is really on screen (the
+        // renderer has to run), so whether it takes focus is only under our control at the moment it
+        // appears. Afterwards the operator may click it — that is not the harness taking their focus.
+        window.IsActive.Should().BeFalse(
+            "the harness window must be shown without taking the operator's focus (ShowActivated=false); " +
+            "anything after this moment is the desktop's doing, not the harness's");
+
         return session;
     }
 
