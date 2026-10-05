@@ -8,6 +8,10 @@
 
 using System.Text;
 using System.Windows;
+using GrblPilot.UI.Features.Job;
+using GrblPilot.UI.Features.Jog;
+using GrblPilot.UI.Features.MachineStatus;
+using GrblPilot.UI.Features.Mdi;
 using GrblPilot.UI.Services;
 using GrblPilot.UI.Shell;
 using GrblPilot.Wpf.App;
@@ -49,6 +53,18 @@ public sealed class UiSession : IDisposable
 
     /// <summary>Query and interaction surface, keyed on <c>AutomationId</c>.</summary>
     public Ui Ui { get; }
+
+    /// <summary>The machine status the readouts follow.</summary>
+    public StatusViewModel Status => Main.Status;
+
+    /// <summary>The running program.</summary>
+    public JobViewModel Job => Main.Job;
+
+    /// <summary>The jog panel's step, feed and commands.</summary>
+    public JogViewModel Jog => Main.Jog;
+
+    /// <summary>The manual data input box.</summary>
+    public MDIViewModel MDI => Main.MDI;
 
     /// <summary>The host's services, for scenarios that reach a Core service directly.</summary>
     public IServiceProvider Services => _host.Services;

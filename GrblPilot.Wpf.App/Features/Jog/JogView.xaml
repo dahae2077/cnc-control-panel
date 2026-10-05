@@ -1,0 +1,134 @@
+<UserControl x:Class="GrblPilot.Wpf.App.Features.Jog.JogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:GrblPilot.UI.Features.Jog;assembly=GrblPilot.UI"
+             xmlns:controls="clr-namespace:GrblPilot.Wpf.App.Controls"
+             controls:JogPanelInput.Target="{Binding}"
+             Focusable="True"
+             FocusVisualStyle="{x:Null}"
+             AutomationProperties.AutomationId="jog.view">
+
+    <!-- Keyboard jogging only works while this panel has focus. Clicking its background takes focus
+         and the frame colour reports that state (= the arrow keys jog). The Avalonia view used a
+         "focused" style class; the WPF equivalent is a DataTrigger on the panel's focus
+         (rules R7/R20). FocusAdorner does not exist in WPF — FocusVisualStyle does (rule R21). -->
+    <UserControl.Resources>
+        <Style x:Key="JogFrameStyle" TargetType="Border">
+            <Setter Property="BorderBrush" Value="#555555" />
+            <Style.Triggers>
+                <DataTrigger Value="True"
+                             Binding="{Binding IsKeyboardFocused,
+                                 RelativeSource={RelativeSource AncestorType=UserControl}}">
+                    <Setter Property="BorderBrush" Value="#3E9BFF" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Border x:Name="JogFrame" Style="{StaticResource JogFrameStyle}"
+            Padding="8" Margin="4" BorderThickness="1"
+            ToolTip="{DynamicResource Grbl_JogFocusTip}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <TextBlock Grid.Row="0" Text="{DynamicResource Grbl_QuickJog}" FontWeight="Bold"
+                       Margin="0,0,0,6" />
+
+            <!-- Step selection. The items are in step order: continuous first, then the presets that
+                 match JogViewModel.JogSteps one for one, then the typed one — so the index is the item
+                 order. The value box belongs to the typed entry. -->
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,6">
+                <TextBlock Text="{DynamicResource Common_Step}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                <ComboBox Width="84" SelectedIndex="{Binding JogStepIndex}"
+                          AutomationProperties.AutomationId="jog.combo.step">
+                    <ComboBoxItem Content="{DynamicResource Grbl_JogContinuous}" />
+                    <ComboBoxItem Content="0.001" />
+                    <ComboBoxItem Content="0.01" />
+                    <ComboBoxItem Content="0.1" />
+                    <ComboBoxItem Content="1.0" />
+                    <ComboBoxItem Content="10.0" />
+                    <ComboBoxItem Content="{DynamicResource Grbl_JogStepCustom}" />
+                </ComboBox>
+                <TextBox x:Name="CustomStepBox" Width="60" Margin="4,0,0,0"
+                         Text="{Binding CustomStepText, UpdateSourceTrigger=PropertyChanged}"
+                         Visibility="{Binding IsCustomStep, Converter={StaticResource BoolToVisibility}}"
+                         ToolTip="{DynamicResource Grbl_JogStepCustomTip}"
+                         AutomationProperties.AutomationId="jog.box.customStep" />
+                <TextBlock Text="{DynamicResource Common_FeedRate}" VerticalAlignment="Center"
+                           Margin="8,0,4,0" />
+                <TextBox Width="60" Text="{Binding JogFeedRate, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.AutomationId="jog.box.feed" />
+            </StackPanel>
+
+            <!-- Axis rows. JogButton separates press from release: in continuous mode holding keeps the
+                 machine moving, and letting go runs JogStopCommand. -->
+            <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,2">
+                <TextBlock Text="X" Width="14" VerticalAlignment="Center" FontWeight="Bold" />
+                <controls:JogButton Content="-" Width="32" Margin="2,0"
+                                    PressCommand="{Binding JogXMinusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.x.minus" />
+                <controls:JogButton Content="+" Width="32" Margin="2,0"
+                                    PressCommand="{Binding JogXPlusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.x.plus" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,2">
+                <TextBlock Text="Y" Width="14" VerticalAlignment="Center" FontWeight="Bold" />
+                <controls:JogButton Content="-" Width="32" Margin="2,0"
+                                    PressCommand="{Binding JogYMinusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.y.minus" />
+                <controls:JogButton Content="+" Width="32" Margin="2,0"
+                                    PressCommand="{Binding JogYPlusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.y.plus" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,2">
+                <TextBlock Text="Z" Width="14" VerticalAlignment="Center" FontWeight="Bold" />
+                <controls:JogButton Content="-" Width="32" Margin="2,0"
+                                    PressCommand="{Binding JogZMinusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.z.minus" />
+                <controls:JogButton Content="+" Width="32" Margin="2,0"
+                                    PressCommand="{Binding JogZPlusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.z.plus" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="5" Orientation="Horizontal" Margin="0,2">
+                <TextBlock Text="A" Width="14" VerticalAlignment="Center" FontWeight="Bold" />
+                <controls:JogButton Content="-" Width="32" Margin="2,0"
+                                    PressCommand="{Binding JogAMinusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.a.minus" />
+                <controls:JogButton Content="+" Width="32" Margin="2,0"
+                                    PressCommand="{Binding JogAPlusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.a.plus" />
+                <Button Content="{DynamicResource Common_CancelButton}" Width="48" Margin="12,0,0,0"
+                        Command="{Binding JogCancelCommand}"
+                        IsEnabled="{Binding IsJogging}"
+                        AutomationProperties.AutomationId="jog.button.cancel" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

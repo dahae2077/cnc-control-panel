@@ -25,7 +25,7 @@
                 <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="4,2">
                     <TextBlock Text="{DynamicResource Common_FeedRate}" VerticalAlignment="Center"
                                Margin="0,0,4,0" />
-                    <TextBox Text="{Binding FeedRate}" Width="60" Margin="0,0,4,0"
+                    <TextBox Text="{Binding FeedRate, UpdateSourceTrigger=PropertyChanged}" Width="60" Margin="0,0,4,0"
                              AutomationProperties.AutomationId="outline.box.feed" />
                     <TextBlock Text="mm/min" VerticalAlignment="Center" />
                 </StackPanel>

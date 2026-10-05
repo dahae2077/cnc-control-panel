@@ -77,3 +77,19 @@ public sealed class InverseBoolToVisibilityConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => value is Visibility visibility && visibility != Visibility.Visible;
 }
+
+/// <summary>
+/// Shows something while a bound string is empty — the WPF replacement for Avalonia's
+/// <c>TextBox.Watermark</c>, which does not exist here (rule R21). The hint is a TextBlock layered
+/// over the box with <c>IsHitTestVisible="False"</c> so clicks still reach the text box.
+/// </summary>
+public sealed class EmptyStringToVisibilityConverter : IValueConverter
+{
+    /// <inheritdoc />
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => string.IsNullOrEmpty(value as string) ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <inheritdoc />
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => DependencyProperty.UnsetValue;
+}

@@ -39,7 +39,7 @@
                 <StackPanel Margin="0,0,0,8">
                     <TextBlock Text="{DynamicResource Stepper_TravelDistance}" FontWeight="SemiBold"
                                Margin="0,0,0,4" />
-                    <TextBox Text="{Binding Distance}"
+                    <TextBox Text="{Binding Distance, UpdateSourceTrigger=PropertyChanged}"
                              Width="120" HorizontalAlignment="Left"
                              AutomationProperties.AutomationId="stepper.box.distance" />
                 </StackPanel>
@@ -56,7 +56,7 @@
                 <StackPanel Margin="0,0,0,8">
                     <TextBlock Text="{DynamicResource Stepper_MeasuredDistance}" FontWeight="SemiBold"
                                Margin="0,0,0,4" />
-                    <TextBox Text="{Binding MeasuredDistance}"
+                    <TextBox Text="{Binding MeasuredDistance, UpdateSourceTrigger=PropertyChanged}"
                              Width="120" HorizontalAlignment="Left"
                              AutomationProperties.AutomationId="stepper.box.measured" />
                 </StackPanel>

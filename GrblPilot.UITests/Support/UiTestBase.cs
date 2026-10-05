@@ -8,6 +8,8 @@
 
 using System.Windows;
 using System.Windows.Interop;
+using GrblPilot.Core.Communication;
+using GrblPilot.Core.Grbl;
 using Xunit.Abstractions;
 
 namespace GrblPilot.UITests.Support;
@@ -97,6 +99,36 @@ public abstract class UiTestBase
 
         if (Native.GetFocus() != IntPtr.Zero)
             throw new InvalidOperationException("The harness thread holds keyboard focus; keystrokes would be stolen.");
+    }
+
+    /// <summary>
+    /// Aims the connection bar at <paramref name="simulator"/> and presses its own Connect button, then
+    /// waits for the link and for the first status report.
+    /// </summary>
+    /// <remarks>
+    /// The barrier is the rendered state, not the flag: the controller only answers when it is asked, so
+    /// a state other than <c>Unknown</c> is what proves the poll loop is running
+    /// (docs/wpf-migration-design.md §6.6).
+    /// </remarks>
+    protected static void Connect(UiSession session, SimulatorFixture simulator)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(simulator);
+
+        session.Main.Connection.StreamType = StreamType.Tcp;
+        session.Main.Connection.ConnectionString = simulator.ConnectionString;
+        session.Ui.Pump();
+
+        session.Ui.RunModal(
+            () => session.Main.ToolWindows!.OpenConnectionSettingsCommand.Execute(null),
+            window => new Ui(window).Invoke("connection.button.connect"));
+
+        session.Ui.WaitFor(() => session.Main.Connection.IsConnected, TimeSpan.FromSeconds(5))
+            .Should().BeTrue($"the app must connect to {simulator.ConnectionString}");
+
+        session.Ui.WaitFor(() => session.Main.Status.GrblState != GrblStates.Unknown,
+            TimeSpan.FromSeconds(5)).Should().BeTrue(
+            "StatusPollingService must ask for a status report once a stream is open");
     }
 
     /// <summary>Writes the debug bundle (failure + log + state + screenshot) and returns its directory.</summary>

@@ -26,7 +26,7 @@
 
             <!-- Connection string / Port -->
             <TextBox Grid.Column="1" Width="120" Margin="4,0"
-                     Text="{Binding ConnectionString}"
+                     Text="{Binding ConnectionString, UpdateSourceTrigger=PropertyChanged}"
                      IsEnabled="{Binding IsNotConnected}"
                      AutomationProperties.AutomationId="connection.box.string" />
 

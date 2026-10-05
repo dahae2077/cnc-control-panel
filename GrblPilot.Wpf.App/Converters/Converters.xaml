@@ -17,5 +17,8 @@
     <!-- For IsVisible="{Binding !X}" — a negated bool cannot be chained through two converters. -->
     <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
     <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter" />
+    <!-- TextBox.Watermark does not exist in WPF: an overlay hint shows while the text is empty (R21). -->
+    <converters:EmptyStringToVisibilityConverter x:Key="EmptyStringToVisibility" />
+    <converters:EmptyStringToVisibilityConverter x:Key="EmptyStringToVisibilityConverter" />
 
 </ResourceDictionary>
