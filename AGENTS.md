@@ -123,6 +123,26 @@ topmost), 키·마우스를 주입하거나(`SendKeys`, `mouse_event`, `SetCurso
 > 위 "UI 디버깅 — 스크린샷 + 비전 해석"의 `screenshot-app.ps1` 절차는 **사용자 허락을 받은 경우에만**
 > 적용한다. 기본 경로는 in-process 하네스 + `view_image(screen.png)` 다.
 
+### 빌드·실행 — 실행 중 인스턴스는 먼저 종료한다 (필수)
+
+**빌드 전에 실행 중 인스턴스를 강제 종료하고, 빌드 후에는 새 앱을 실행한다.** 떠 있는 앱은 자기
+`.exe`·`.dll` 을 잠근 채라 빌드가 `MSB3027`/`MSB3021`(`file is being used by another process`)로
+실패하고, **디스크의 바이너리는 옛 빌드 그대로 남는다**(실측: 앞선 세션의 앱이 exe 를 잠가
+`dotnet build GrblPilot.slnx` 가 막혔다 — 별도 출력 경로로 빌드해 우회해야 했다). 그 상태로 앱을
+보면 "고쳤는데 그대로다"가 된다.
+
+| 규칙 | 내용 |
+|------|------|
+| **절차는 스크립트 하나로 한다** | `pwsh tools/build-and-run.ps1` — ① `GrblPilot.Wpf.App`·`GrblPilot.Wpf.ViewerHarness`·`GrblSimulator` 중 떠 있는 것을 강제 종료(파일 핸들이 풀릴 때까지 기다린다) → ② `dotnet build GrblPilot.slnx` (**실패하면 아무것도 시작하지 않는다**) → ③ 새로 빌드한 앱 실행(시작 직후 죽으면 그대로 실패로 보고한다) |
+| **테스트까지 돌릴 때는 `-NoStart`** | 앱을 띄워 둔 채 `dotnet test` 를 돌리면 그 빌드가 다시 exe 에 막힌다. 빌드만 필요하면 `pwsh tools/build-and-run.ps1 -NoStart` |
+| **정리만 할 때는 `-Stop`** | 종료만 하고 끝낸다(`run-app-with-simulator.ps1 -Stop` 과 같은 목적) |
+| **수동 디버깅 창과 겹치지 않는다** | `run-app-with-simulator.ps1` 도 앱을 띄운다 — 이미 떠 있으면 먼저 `build-and-run.ps1 -Stop` 으로 정리한다(창 두 개가 서로 다른 빌드를 보여주면 어느 쪽을 보고 있는지 알 수 없다) |
+| **옛 인스턴스를 남기지 않는다** | 수정을 넘길 때는 새 앱을 띄운다 — 화면에 있는 것이 옛 빌드면 고친 것이 아무것도 보이지 않는다 |
+| **포커스 계약과의 경계** | 이 앱은 사용자의 **실제 창**이라 포커스를 가져올 수 있다. 띄우는 것은 빌드 절차의 일부지만 **검증용 창은 남기지 않는다**(`-Stop`). UI 검증의 기본 수단은 여전히 in-process 하네스(위 절)다 |
+| **기계가 멈춰 있을 때만 종료한다** | 앱은 **송신기**다 — 잡을 스트리밍하는 도중 강제 종료하면 컨트롤러는 그대로 계속 움직인다. 잡 중이면 종료하지 않고 먼저 정지시키거나 사용자에게 확인한다. 스크립트도 앱을 종료할 때 그 줄(`the app is the sender — …`)을 함께 출력한다 |
+| **에이전트가 띄울 때는 `-Detached`** | 에이전트의 셸은 **자기가 시작한 프로세스를 명령이 끝날 때 회수**한다 — 그래서 `Start-Process` 로 띄운 앱은 화면에 나타났다가 곧 사라진다(실측: 한 명령에서 창이 뜨고 `Responding=True` 였는데 다음 명령에서는 없었고, 이벤트 로그에 크래시도 없었다). `-Detached` 는 WMI(`Win32_Process.Create`)로 만들어 셸 밖에 둔다(실측: 이 방식은 살아남는다). 사람의 터미널에서는 필요 없다 |
+| **`dotnet run --project GrblPilot.Wpf.App` 도 빌드를 한다** | 실행 중 인스턴스가 있으면 같은 이유로 실패한다. 앱을 띄우는 경로는 이 스크립트로 통일한다 |
+
 ### UI 디버깅 — 스크린샷 + 비전 해석
 
 > ⚠️ **사용자 허락 필요.** 아래 절차는 창을 최상위로 올린다. 기본은 in-process 하네스(위 절)를 쓴다.
@@ -194,11 +214,12 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 1. IXxx.cs 인터페이스 읽어 계약 파악    (작은 파일, 즉시 이해 가능)
 2. 실패하는 테스트 작성 (Red)            (기대 동작 명시)
 3. Xxx.cs 구현체 작성/수정 (Green)       (파일이 500줄 넘으면 분할 신호)
-4. dotnet build → 오류 0 확인
+4. pwsh tools/build-and-run.ps1 -NoStart → 빌드 오류 0   (실행 중 인스턴스는 스크립트가 먼저 종료한다)
 5. dotnet test  → 전량 통과 확인
 6. UI 가 바뀌면 in-process 하네스(`GrblPilot.UITests`)로 검증한다(창을 활성화하지 않는다). 실기 창 스크린샷은 사용자 허락 후에만
 7. 변경된 파일만 diff 검토
 8. 의미 있는 수정이면 커밋 (아래 "커밋 — 자동" 참조)
+9. 작업을 마치면 pwsh tools/build-and-run.ps1 -Detached 로 새 앱을 띄운다 (옛 인스턴스를 남기지 않는다 — "고쳤는데 그대로다"의 흔한 원인)
 ```
 
 ### 파일 편집 — 관찰 후 쓰기 (FS_STALE_VERSION 방지)
@@ -301,7 +322,13 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 # 새 솔루션 빌드
 dotnet build GrblPilot.slnx
 
-# 앱 실행 (WPF)
+# 빌드 → 새 앱 실행 (실행 중 인스턴스를 먼저 강제 종료한다 — 앱이 exe 를 잠그면 빌드가 MSB3027 로 실패한다)
+pwsh tools/build-and-run.ps1
+pwsh tools/build-and-run.ps1 -Detached  # 에이전트가 띄울 때 (셸이 자식을 회수하므로 셸 밖에 만든다)
+pwsh tools/build-and-run.ps1 -NoStart    # 빌드만 (dotnet test 를 이어서 돌릴 때)
+pwsh tools/build-and-run.ps1 -Stop       # 실행 중 인스턴스 종료만
+
+# 앱 실행 (WPF) — 빌드도 하므로 실행 중 인스턴스가 있으면 실패한다. 위 스크립트를 쓴다
 dotnet run --project GrblPilot.Wpf.App
 
 # 테스트 — 단위(Core) + 순수 통합(모의 통신) + UI 시나리오(실기 시뮬레이터, 실제 창)
