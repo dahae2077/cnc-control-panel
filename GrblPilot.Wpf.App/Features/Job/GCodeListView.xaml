@@ -1,0 +1,80 @@
+<UserControl x:Class="GrblPilot.Wpf.App.Features.Job.GCodeListView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:GrblPilot.UI.Features.Job;assembly=GrblPilot.UI"
+             AutomationProperties.AutomationId="gcode.list.view">
+
+    <!-- A Grid, not a Panel: WPF has no usable Panel element, and this container overlays the drop
+         hint on the grid. -->
+    <Grid>
+        <DataGrid x:Name="BlocksGrid"
+                  ItemsSource="{Binding Blocks}"
+                  SelectedItem="{Binding SelectedBlock, Mode=TwoWay}"
+                  IsReadOnly="True"
+                  AutoGenerateColumns="False"
+                  SelectionMode="Extended"
+                  CanUserResizeColumns="True"
+                  CanUserReorderColumns="False"
+                  CanUserSortColumns="False"
+                  GridLinesVisibility="Horizontal"
+                  HeadersVisibility="Column"
+                  AutomationProperties.AutomationId="gcode.list">
+            <DataGrid.ContextMenu>
+                <!-- A context menu is not part of the logical tree, so its DataContext is not
+                     inherited from the grid; bind it explicitly or every command is null.
+                     (Avalonia writes this as #BlocksGrid, WPF as ElementName.) -->
+                <ContextMenu DataContext="{Binding DataContext, ElementName=BlocksGrid}">
+                    <MenuItem Header="{DynamicResource GCode_SendSelected}"
+                              Command="{Binding SendToControllerCommand}"
+                              AutomationProperties.AutomationId="gcode.menu.sendSelected" />
+                    <MenuItem Header="{DynamicResource GCode_StartFromHere}"
+                              Command="{Binding StartFromHereCommand}"
+                              AutomationProperties.AutomationId="gcode.menu.startFromHere" />
+                    <Separator />
+                    <MenuItem Header="{DynamicResource GCode_CopyToMdi}"
+                              Command="{Binding CopyToMDICommand}"
+                              AutomationProperties.AutomationId="gcode.menu.copyToMdi" />
+                    <MenuItem Header="{DynamicResource GCode_ToggleBreak}"
+                              Command="{Binding ToggleBreakCommand}"
+                              AutomationProperties.AutomationId="gcode.menu.toggleBreak" />
+                </ContextMenu>
+            </DataGrid.ContextMenu>
+
+            <DataGrid.Columns>
+                <!-- Line number -->
+                <DataGridTextColumn Header="{DynamicResource GCode_ColumnLine}"
+                                    Binding="{Binding LineNum}"
+                                    Width="60"
+                                    IsReadOnly="True" />
+
+                <!-- Sent marker -->
+                <DataGridTextColumn Header="{DynamicResource GCode_ColumnSent}"
+                                    Binding="{Binding Sent}"
+                                    Width="50"
+                                    IsReadOnly="True" />
+
+                <!-- The program text -->
+                <DataGridTextColumn Header="{DynamicResource GCode_ColumnGCode}"
+                                    Binding="{Binding Data}"
+                                    Width="*"
+                                    IsReadOnly="True" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- Drop target overlay (declared here instead of being injected at runtime).
+             Avalonia's IsVisible is a Visibility here (rule R5), which is what the code-behind sets. -->
+        <Border x:Name="DropOverlay"
+                Visibility="Collapsed"
+                IsHitTestVisible="False"
+                Background="#280078D7"
+                BorderBrush="#B40078D7"
+                BorderThickness="2">
+            <TextBlock Text="{DynamicResource GCode_DropHint}"
+                       FontSize="18"
+                       FontWeight="Bold"
+                       Foreground="#B40050B4"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+        </Border>
+    </Grid>
+</UserControl>
