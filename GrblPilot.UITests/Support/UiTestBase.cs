@@ -6,6 +6,8 @@
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
  */
 
+using System.Windows;
+using System.Windows.Interop;
 using Xunit.Abstractions;
 
 namespace GrblPilot.UITests.Support;
@@ -64,19 +66,34 @@ public abstract class UiTestBase
         });
     }
 
-    /// <summary>The one rule that makes this harness acceptable at all: nothing on the desktop moves.</summary>
+    /// <summary>
+    /// The one rule that makes this harness acceptable at all: the harness never becomes the
+    /// foreground window, never activates its own windows and never holds keyboard focus.
+    /// </summary>
+    /// <remarks>
+    /// The check is "none of our windows is the foreground window", not "the foreground window is
+    /// unchanged": the user (or another application) may legitimately switch windows while a scenario
+    /// runs, and a failure that cannot tell the two apart is a flaky one.
+    /// </remarks>
     private static void AssertDesktopUntouched(UiSession session, IntPtr foregroundBefore)
     {
         IntPtr foregroundAfter = Native.GetForegroundWindow();
         if (foregroundAfter != foregroundBefore)
-        {
-            throw new InvalidOperationException(
-                $"The harness changed the foreground window (0x{foregroundBefore:X} → " +
-                $"0x{foregroundAfter:X}). Nothing in a UI scenario may activate a window.");
-        }
+            session.Log.Write($"ui-test: foreground window changed (0x{foregroundBefore:X} → " +
+                              $"0x{foregroundAfter:X}) — checking that none of ours took it");
 
         if (session.Window.IsActive)
             throw new InvalidOperationException("The harness window became active; it must stay inactive.");
+
+        foreach (Window window in Application.Current?.Windows.OfType<Window>() ?? [])
+        {
+            if (new WindowInteropHelper(window).Handle == foregroundAfter)
+            {
+                throw new InvalidOperationException(
+                    $"The harness window '{window.Title}' took the foreground (0x{foregroundAfter:X}). " +
+                    "Nothing in a UI scenario may activate a window.");
+            }
+        }
 
         if (Native.GetFocus() != IntPtr.Zero)
             throw new InvalidOperationException("The harness thread holds keyboard focus; keystrokes would be stolen.");

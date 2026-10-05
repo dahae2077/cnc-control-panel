@@ -48,11 +48,13 @@ public sealed class WindowService : IWindowService
         Window? owner = GetMainWindow();
         if (owner is null || ReferenceEquals(owner, window))
         {
+            window.ShowActivated = MayActivate(owner);
             window.Show();
             return Task.CompletedTask;
         }
 
         window.Owner = owner;
+        window.ShowActivated = MayActivate(owner);
         window.ShowDialog();    // blocks until the dialog closes — that is the modal contract
         return Task.CompletedTask;
     }
@@ -60,12 +62,30 @@ public sealed class WindowService : IWindowService
     /// <summary>Show the view in a modeless window.</summary>
     public void Show(object viewModel)
     {
-        if (TryCreateWindow(viewModel, out var window))
-            window.Show();
+        if (!TryCreateWindow(viewModel, out var window))
+            return;
+
+        Window? owner = GetMainWindow();
+        if (owner is not null && !ReferenceEquals(owner, window))
+            window.Owner = owner;
+
+        window.ShowActivated = MayActivate(owner);
+        window.Show();
     }
 
     /// <summary>Request application shutdown.</summary>
     public void Shutdown() => Application.Current?.Shutdown();
+
+    /// <summary>
+    /// Whether a dialog may take activation: only when the application already has it.
+    /// </summary>
+    /// <remarks>
+    /// A dialog that yanks the foreground window jumps in front of whatever the user is doing — even
+    /// when the application is in the background. Only activating while the owner is active keeps the
+    /// behaviour right for the user and for the UI tests, where the owner is deliberately inactive
+    /// (docs/wpf-migration-design.md §6.4).
+    /// </remarks>
+    private static bool MayActivate(Window? owner) => owner?.IsActive == true;
 
     private static Window? GetMainWindow() => Application.Current?.MainWindow;
 

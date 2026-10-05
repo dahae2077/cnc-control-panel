@@ -116,6 +116,10 @@ public class MessageBoxService : IMessageBoxService
         Window window = BuildWindow(title, message, buttons);
         window.Closed += (_, _) => closed.TrySetResult();   // window chrome / Esc
 
+        // Activate only when the application already has activation: a message box must not jump in
+        // front of whatever the user is doing (the same rule as WindowService, design §6.4).
+        window.ShowActivated = GetOwner()?.IsActive == true;
+
         if (GetOwner() is { } owner)
         {
             window.Owner = owner;

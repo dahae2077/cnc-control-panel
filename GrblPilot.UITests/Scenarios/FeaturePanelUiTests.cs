@@ -162,40 +162,18 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
     }
 
     /// <summary>
-    /// Puts a panel on an inactive window and checks it really laid out. A panel whose host arrives in
-    /// a later phase is still verified here, so a broken converter or a mistyped id cannot sit
-    /// unnoticed.
+    /// Puts a panel on an inactive window and checks it really laid out (<see cref="UiViewHost"/>).
     /// </summary>
     private static void AssertViewLaysOut<TView>(UiSession session, object viewModel, string rootId,
                                                 params string[] controlIds)
         where TView : UserControl, new()
     {
-        var view = new TView { DataContext = viewModel };
-        var window = new Window
+        UiViewHost.OnInactiveWindow(session, new TView(), viewModel, ui =>
         {
-            Content = view,
-            Width = 480,
-            Height = 360,
-            ShowActivated = false,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterScreen,
-        };
-
-        try
-        {
-            window.Show();
-            session.Ui.Pump();
-
-            var ui = new Ui(window);
             ui.IsVisibleAndSized(rootId).Should().BeTrue($"'{rootId}' must lay out");
 
             foreach (string id in controlIds)
                 ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
-        }
-        finally
-        {
-            window.Close();
-            session.Ui.Pump();
-        }
+        });
     }
 }
