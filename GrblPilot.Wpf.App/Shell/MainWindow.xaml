@@ -1,6 +1,7 @@
 ﻿<Window x:Class="GrblPilot.Wpf.App.Shell.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:GrblPilot.Wpf.App.Shell"
         xmlns:vm="clr-namespace:GrblPilot.UI.Shell;assembly=GrblPilot.UI"
         Title="{Binding WindowTitle}"
         Width="1920" Height="1080"
@@ -9,8 +10,9 @@
         AutomationProperties.AutomationId="shell.window">
 
     <!--
-      Phase 0/1 shell: the main tab strip only. The menu bar, icon toolbar, status bar and the real
-      feature panels arrive in Phases 2-4 (docs/wpf-migration-file-map.md §6).
+      Phase 0-2 shell: the main tab strip, with the panels that exist so far. The menu bar, icon
+      toolbar, status bar and the remaining feature panels arrive in Phases 3-4
+      (docs/wpf-migration-file-map.md §6).
 
       Tab order == MainViewModel's index contract (AppSettingsTabIndex). Adding or removing a tab
       means updating that constant and the surface tests too.
@@ -31,8 +33,7 @@
 
             <TabItem Header="{DynamicResource Menu_Probing}"
                      AutomationProperties.AutomationId="shell.tab.probing">
-                <TextBlock Text="Probing tab — ProbingView (Phase 2)"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
+                <shell:ProbingView />
             </TabItem>
 
             <TabItem Header="{DynamicResource Menu_LatheWizards}"

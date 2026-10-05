@@ -31,6 +31,11 @@
 | R9 | `Avalonia.Data.Converters.IValueConverter` → `System.Windows.Data.IValueConverter`(시그니처 동일) | 2 파일 |
 | R10 | 코드비하인드는 `InitializeComponent()`만 유지(규칙 불변) | 23 파일 |
 | R11 | 상호작용 요소에 `AutomationProperties.AutomationId` 추가 | §5 |
+| R12 | `{Binding !X}`(경로 부정) → `{Binding X, Converter={StaticResource InvertBoolConverter}}` — WPF 경로에는 `!`가 없다 | 3건 |
+| R13 | Avalonia **테마 브러시 키**(`SystemControlBackgroundChromeMediumBrush` 등) → WPF에 없음 → `{DynamicResource {x:Static SystemColors.*Key}}` 또는 제거 | 발견 시 |
+| R14 | `NumericUpDown`(Avalonia 내장) → WPF에 없음 → 공유 `NumericField`(Phase 5). 무바인딩 자리표시자 뷰는 `TextBox`로 임시 대체하고 주석에 남긴다 | 4건 |
+| R15 | `x:String`(문자열 사전) → WPF에 없음 → `sys:String` + `xmlns:sys="clr-namespace:System;assembly=mscorlib"` | Locale 2 파일 |
+| R16 | XAML 본문을 **BOM 문자로 시작하지 않는다** — 도구가 BOM을 덧붙이면 이중 BOM이 되어 MC3000(루트 수준 데이터 잘못됨)이 난다 | — |
 
 > **관찰**: 코드비하인드 다수가 "50줄"인 것은 BSD 라이선스 헤더 39줄 때문이고 실제 코드는 10줄 내외다(`ConnectionView.axaml.cs` 확인). 이식 비용은 헤더가 아니라 XAML 쪽에 있다.
 
@@ -168,8 +173,8 @@ FlaUI 조회의 유일한 언어 독립 키다(§6.5). **초안** — 실제 Vie
 |-------|------|
 | 0 | ✅ **완료(2026-10-05)** — ☑ 전 프로젝트 TFM `net10.0` ☑ `GrblPilot.Wpf.App` 생성(`UseWPF`, `NoWarn WPF0001`, `app.manifest`) ☑ `App.xaml` + Host + `AddGrblPilotWpfApp()` ☑ 빈 `MainWindow`(탭 7 + `AutomationId`) ☑ `GrblPilot.UITests` = `UiPlatform`·`UiSession`·`Ui`·`Pump`·`Capture` + 첫 시나리오(탭 7 선택·렌더·상태) ☑ §1 규칙 R1~R11 문서화. **미룸**: `AppThemes`(컨버터·문자열 사전이 생기는 Phase 1), `StatusPollingService`/`MachineModelService`/`DebugAutoConnect`(Phase 1) |
 | 1 | 🟡 **거의 완료(2026-10-05)** — ☑ 서비스 8종(`AppConfig`·`MessageBox`·`MacroEditor`·`WpfTheme`·`Url`·`WpfUiDispatcher`·`Localization` + 프레임워크 무의존 이식 2종 `StatusPolling`·`MachineModel`·`DebugAutoConnect`) ☑ `Converters.xaml`(+`BoolToVisibility`) ☑ `Locale/*.xaml`(221키×2) + `LocalizationService` ☑ `AppThemes`(컨버터 사전 단일 진입, 멱등) ☑ 하네스: 언어 전환·미지원 문화권 폴백·테마 전환·사전 키 정합성·hosted service 구성. **미룸**: 다이얼로그 시나리오(`WindowService`는 뷰가 필요 → Phase 2), `Themes/AppResources.xaml`(문자열은 `LocalizationService`, 컨버터는 `AppThemes`가 이미 소유) |
-| 2 | ☐ 소형 뷰 9종(About·ErrorsAndAlarms·Connection·Language·StepperCalibration·Goto·Probing·Outline·WorkParameters) ☐ `WindowService` `switch` + 하네스 다이얼로그 시나리오 |
-| 3 | ☐ `DROControl`·`SignalsControl`·`MachinePositionView`·`FeedOverrideView`·`Spindle`/`Coolant`·`THCMonitor`·`StatusBarView` ☐ `JogButton`·`JogPanelInput`·`JogView` ☐ `MdiInput`·`MDIView` ☐ `ConsoleView`(+자동 스크롤) ☐ `GrblTabView` ☐ 하네스: 조그·MDI·콘솔 실기 경로 |
+| 2 | ✅ **완료(2026-10-05)** — ☑ 소형 뷰 9종(About·ErrorsAndAlarms·Connection·Language·StepperCalibration·Goto·Probing·Outline·WorkParameters) ☑ `WindowService`(두 호스팅 형태: Window 자체 뷰 / 패널을 감싸는 대화상자) + 등록 ☑ `ProbingView`를 셸 탭에 연결 ☑ 하네스: 다이얼로그 5종(About은 자체 닫기 버튼까지) + Probing 탭 + Goto/Outline/WorkParameters 단독 레이아웃 |
+| 3 | ☐ `DROControl`·`SignalsControl`·`MachinePositionView`·`FeedOverrideView`·`Spindle`/`Coolant`·`THCMonitor`·`StatusBarView` ☐ `JogButton`·`JogPanelInput`·`JogView` ☐ `MdiInput`·`MDIView` ☐ `ConsoleView`(+자동 스크롤) ☐ `GrblTabView`(Goto/Outline/WorkParameters 퀵 패널 호스팅 포함) ☐ 시뮬레이터 + 실제 TCP 하네스 배선 ☐ 하네스: 조그·MDI·콘솔·상태 폴링 실기 경로 |
 | 4 | ☐ `Job`·`GCodeListView`(+D&D·따라가기) ☐ `OffsetView`·`SettingsView`(DataGrid)·`WorkParameters`·`Tools`·`Macros`·`Wizards`·`Converters` ☐ 하네스: 잡 스트리밍·공구교환 |
 | 5 | ☐ `ToolpathCanvas`·`ToolpathRenderer`·`ViewportDecorRenderer` ☐ `NumericField` ☐ `WindowFitting`(P/Invoke) ☐ `GrblPilot.Wpf.ViewerHarness` ☐ 픽셀 테스트 + FPS 실측(5만줄) |
 | 6 | ☐ `AutomationId` 전면 부여 + "모든 상호작용 요소에 ID" 테스트 ☐ 전수 조작 시나리오 ☐ 번들(`failure/log/state/screen`) ☐ 문서 갱신 ☐ **`GrblPilot.Avalonia.App` 삭제** + `Avalonia` 패키지 0건 확인 |

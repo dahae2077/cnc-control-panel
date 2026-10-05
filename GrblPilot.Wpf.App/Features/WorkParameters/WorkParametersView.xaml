@@ -1,0 +1,105 @@
+<UserControl x:Class="GrblPilot.Wpf.App.Features.WorkParameters.WorkParametersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:GrblPilot.UI.Features.WorkParameters;assembly=GrblPilot.UI"
+             AutomationProperties.AutomationId="work.view">
+
+    <!--
+      Work coordinate system, tool, and probe selection UI.
+      Spacing becomes child margins, "!IsJobRunning" becomes the InvertBoolConverter, and
+      Avalonia's IsVisible (bool) becomes Visibility through BoolToVisibility (rules R4/R5/R12).
+    -->
+    <StackPanel Width="250" IsEnabled="{Binding IsJobRunning, Converter={StaticResource InvertBoolConverter}}">
+        <TextBlock Text="{DynamicResource Work_Parameters}" FontWeight="Bold" FontSize="13"
+                   Margin="0,0,0,4" />
+        <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="6">
+            <Grid ColumnDefinitions="Auto,*"
+                  RowDefinitions="Auto,Auto,Auto"
+                  Margin="4">
+                <!-- Row 0: Offset + Tool selectors -->
+                <Grid Grid.Row="0" Grid.ColumnSpan="2"
+                      ColumnDefinitions="Auto,*,Auto,*"
+                      Margin="0,0,0,4">
+                    <TextBlock Grid.Column="0"
+                               Text="{DynamicResource Work_Offsets}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,4,0" />
+                    <ComboBox Grid.Column="1"
+                              ItemsSource="{Binding CoordinateSystems}"
+                              SelectedItem="{Binding SelectedCoordinateSystem}"
+                              MinWidth="60"
+                              AutomationProperties.AutomationId="work.combo.offsets">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Code}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+
+                    <TextBlock Grid.Column="2"
+                               Text="{DynamicResource Work_Tool}"
+                               VerticalAlignment="Center"
+                               Margin="8,0,4,0" />
+                    <ComboBox Grid.Column="3"
+                              ItemsSource="{Binding Tools}"
+                              SelectedItem="{Binding SelectedTool}"
+                              MinWidth="60"
+                              AutomationProperties.AutomationId="work.combo.tool">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Code}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </Grid>
+
+                <!-- Row 1: TLO status LEDs -->
+                <StackPanel Grid.Row="1" Grid.ColumnSpan="2"
+                            Orientation="Horizontal"
+                            Margin="0,2,0,4">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,10,0">
+                        <Border Width="12" Height="12"
+                                CornerRadius="6"
+                                Margin="0,0,4,0"
+                                Background="{Binding IsToolOffsetActive,
+                                    Converter={StaticResource BoolToLedConverter}}" />
+                        <TextBlock Text="{DynamicResource Signals_Tlo}"
+                                   VerticalAlignment="Center"
+                                   FontSize="11" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="12" Height="12"
+                                CornerRadius="6"
+                                Margin="0,0,4,0"
+                                Background="{Binding IsTloReferenceSet,
+                                    Converter={StaticResource BoolToLedConverter}}" />
+                        <TextBlock Text="{DynamicResource Signals_TloRef}"
+                                   VerticalAlignment="Center"
+                                   FontSize="11" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Row 2: Probe selector (visible only when MultiProbe) -->
+                <Grid Grid.Row="2" Grid.ColumnSpan="2"
+                      ColumnDefinitions="Auto,*"
+                      Visibility="{Binding MultiProbe, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Grid.Column="0"
+                               Text="{DynamicResource Work_Probe}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,4,0" />
+                    <ComboBox Grid.Column="1"
+                              ItemsSource="{Binding Probes}"
+                              SelectedItem="{Binding SelectedProbe}"
+                              MinWidth="90"
+                              AutomationProperties.AutomationId="work.combo.probe">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </Grid>
+            </Grid>
+        </Border>
+    </StackPanel>
+</UserControl>
