@@ -5,118 +5,237 @@
              AutomationProperties.AutomationId="dro.view">
 
     <!--
-      DRO (Digital Read Out) — live work coordinates.
-      Design: big axis label + right-aligned value box + per-axis zero button + Zero All.
+      DRO (Digital Read Out) — live work coordinates, with the machine position (MPos) for the same
+      axis directly underneath in small grey. One row therefore answers both questions an operator
+      asks at the machine: "where am I in the work" (big) and "where is the machine" (small).
 
       The zero buttons are finger-size (46x46): on the touch panel zeroing an axis is a press with
       the ball of the thumb, and a 32px target next to a value box is a miss waiting to happen.
+
+      The A/B/C rows exist only for axes the controller reported (StatusViewModel.HasAxisA…). A
+      machine without the axis gets no row and reserves no room for one — they are Collapsed, and an
+      unanswered handshake has no axes to show.
     -->
-    <StackPanel>
-        <!-- ── Work coordinates (WPos) DRO ── -->
-        <Border Padding="8" BorderBrush="LightGray" BorderThickness="1" CornerRadius="3"
-                Margin="0,0,0,6">
-            <StackPanel>
-                <TextBlock Text="{DynamicResource DRO_Title}" FontWeight="Bold" FontSize="14"
-                           Foreground="#E8E8E8" Margin="0,0,0,8" />
+    <Border Padding="8" BorderBrush="LightGray" BorderThickness="1" CornerRadius="3">
+        <StackPanel>
+            <TextBlock Text="{DynamicResource DRO_Title}" FontWeight="Bold" FontSize="14"
+                       Foreground="#E8E8E8" Margin="0,0,0,6" />
 
-                <!-- X axis -->
-                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,3">
-                    <TextBlock Grid.Column="0" Text="X" FontSize="22" FontWeight="Bold"
-                               Foreground="#D32F2F" VerticalAlignment="Center" Width="28" />
-                    <Border Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
-                            CornerRadius="2" Padding="6,4" Margin="4,0">
-                        <TextBlock Text="{Binding PosX, StringFormat={}{0:F3}}"
-                                   FontFamily="Consolas" FontSize="18"
-                                   TextAlignment="Right" VerticalAlignment="Center"
-                                   AutomationProperties.AutomationId="dro.text.x" />
-                    </Border>
-                    <Button Grid.Column="2" Content="0" Width="46" Height="46"
-                            Margin="2,0,0,0" FontWeight="Bold" FontSize="16"
-                            Background="#444" BorderBrush="#555"
-                            Command="{Binding ZeroXCommand}"
-                            ToolTip="{DynamicResource DRO_ZeroX}"
-                            AutomationProperties.AutomationId="dro.button.zero.x" />
-                </Grid>
+            <!-- ── X ── -->
+            <Grid Margin="0,4">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="30" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-                <!-- Y axis -->
-                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,3">
-                    <TextBlock Grid.Column="0" Text="Y" FontSize="22" FontWeight="Bold"
-                               Foreground="#388E3C" VerticalAlignment="Center" Width="28" />
-                    <Border Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
-                            CornerRadius="2" Padding="6,4" Margin="4,0">
-                        <TextBlock Text="{Binding PosY, StringFormat={}{0:F3}}"
-                                   FontFamily="Consolas" FontSize="18"
-                                   TextAlignment="Right" VerticalAlignment="Center"
-                                   AutomationProperties.AutomationId="dro.text.y" />
-                    </Border>
-                    <Button Grid.Column="2" Content="0" Width="46" Height="46"
-                            Margin="2,0,0,0" FontWeight="Bold" FontSize="16"
-                            Background="#444" BorderBrush="#555"
-                            Command="{Binding ZeroYCommand}"
-                            ToolTip="{DynamicResource DRO_ZeroY}"
-                            AutomationProperties.AutomationId="dro.button.zero.y" />
-                </Grid>
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="X" FontSize="26" FontWeight="Bold"
+                           Foreground="#D32F2F" VerticalAlignment="Center" />
+                <Border Grid.Row="0" Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
+                        CornerRadius="2" Padding="6,2" Margin="4,0">
+                    <TextBlock Text="{Binding PosX, StringFormat={}{0:F3}}"
+                               FontFamily="Consolas" FontSize="26"
+                               TextAlignment="Right" VerticalAlignment="Center"
+                               AutomationProperties.AutomationId="dro.text.x" />
+                </Border>
+                <Button Grid.Row="0" Grid.Column="2" Content="0" Width="46" Height="46"
+                        Margin="2,0,0,0" FontWeight="Bold" FontSize="16"
+                        Background="#444" BorderBrush="#555"
+                        Command="{Binding ZeroXCommand}"
+                        ToolTip="{DynamicResource DRO_ZeroX}"
+                        AutomationProperties.AutomationId="dro.button.zero.x" />
 
-                <!-- Z axis -->
-                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,3">
-                    <TextBlock Grid.Column="0" Text="Z" FontSize="22" FontWeight="Bold"
-                               Foreground="#1976D2" VerticalAlignment="Center" Width="28" />
-                    <Border Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
-                            CornerRadius="2" Padding="6,4" Margin="4,0">
-                        <TextBlock Text="{Binding PosZ, StringFormat={}{0:F3}}"
-                                   FontFamily="Consolas" FontSize="18"
-                                   TextAlignment="Right" VerticalAlignment="Center"
-                                   AutomationProperties.AutomationId="dro.text.z" />
-                    </Border>
-                    <Button Grid.Column="2" Content="0" Width="46" Height="46"
-                            Margin="2,0,0,0" FontWeight="Bold" FontSize="16"
-                            Background="#444" BorderBrush="#555"
-                            Command="{Binding ZeroZCommand}"
-                            ToolTip="{DynamicResource DRO_ZeroZ}"
-                            AutomationProperties.AutomationId="dro.button.zero.z" />
-                </Grid>
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MposX, StringFormat='M  {0:F3}'}"
+                           FontFamily="Consolas" FontSize="12" Foreground="#8A8A8A"
+                           TextAlignment="Right" Margin="4,1,4,0"
+                           AutomationProperties.AutomationId="dro.text.mpos.x" />
+            </Grid>
 
-                <!-- Zero All -->
-                <Button Content="{DynamicResource DRO_ZeroAllButton}" HorizontalAlignment="Stretch"
-                        Height="46" Margin="0,6,0,0" FontWeight="Bold" FontSize="15"
-                        Background="#666" Foreground="White"
-                        BorderBrush="#444"
-                        Command="{Binding ZeroAllCommand}"
-                        ToolTip="{DynamicResource DRO_ZeroAll}"
-                        AutomationProperties.AutomationId="dro.button.zeroAll" />
-            </StackPanel>
-        </Border>
+            <!-- ── Y ── -->
+            <Grid Margin="0,4">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="30" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-        <!-- ── Machine coordinates (MPos) ── -->
-        <Border Padding="8" BorderBrush="LightGray" BorderThickness="1" CornerRadius="3">
-            <StackPanel>
-                <TextBlock Text="{DynamicResource DRO_MachineCoordinates}" FontWeight="Bold" FontSize="12"
-                           Foreground="#BBBBBB" Margin="0,0,0,2" />
-                <Grid ColumnDefinitions="Auto,*" Margin="2,0">
-                    <TextBlock Grid.Column="0" Text="X:" FontWeight="Bold" Width="18" Foreground="#999" />
-                    <TextBlock Grid.Column="1" Text="{Binding MposX, StringFormat={}{0:F3}}"
-                               FontFamily="Consolas" TextAlignment="Right" Foreground="#BBBBBB"
-                               AutomationProperties.AutomationId="dro.text.mpos.x" />
-                </Grid>
-                <Grid ColumnDefinitions="Auto,*" Margin="2,0">
-                    <TextBlock Grid.Column="0" Text="Y:" FontWeight="Bold" Width="18" Foreground="#999" />
-                    <TextBlock Grid.Column="1" Text="{Binding MposY, StringFormat={}{0:F3}}"
-                               FontFamily="Consolas" TextAlignment="Right" Foreground="#BBBBBB"
-                               AutomationProperties.AutomationId="dro.text.mpos.y" />
-                </Grid>
-                <Grid ColumnDefinitions="Auto,*" Margin="2,0">
-                    <TextBlock Grid.Column="0" Text="Z:" FontWeight="Bold" Width="18" Foreground="#999" />
-                    <TextBlock Grid.Column="1" Text="{Binding MposZ, StringFormat={}{0:F3}}"
-                               FontFamily="Consolas" TextAlignment="Right" Foreground="#BBBBBB"
-                               AutomationProperties.AutomationId="dro.text.mpos.z" />
-                </Grid>
-                <Grid ColumnDefinitions="Auto,*" Margin="2,0">
-                    <TextBlock Grid.Column="0" Text="A:" FontWeight="Bold" Width="18" Foreground="#999" />
-                    <TextBlock Grid.Column="1" Text="{Binding MposA, StringFormat={}{0:F3}}"
-                               FontFamily="Consolas" TextAlignment="Right" Foreground="#BBBBBB"
-                               AutomationProperties.AutomationId="dro.text.mpos.a" />
-                </Grid>
-            </StackPanel>
-        </Border>
-    </StackPanel>
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Y" FontSize="26" FontWeight="Bold"
+                           Foreground="#388E3C" VerticalAlignment="Center" />
+                <Border Grid.Row="0" Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
+                        CornerRadius="2" Padding="6,2" Margin="4,0">
+                    <TextBlock Text="{Binding PosY, StringFormat={}{0:F3}}"
+                               FontFamily="Consolas" FontSize="26"
+                               TextAlignment="Right" VerticalAlignment="Center"
+                               AutomationProperties.AutomationId="dro.text.y" />
+                </Border>
+                <Button Grid.Row="0" Grid.Column="2" Content="0" Width="46" Height="46"
+                        Margin="2,0,0,0" FontWeight="Bold" FontSize="16"
+                        Background="#444" BorderBrush="#555"
+                        Command="{Binding ZeroYCommand}"
+                        ToolTip="{DynamicResource DRO_ZeroY}"
+                        AutomationProperties.AutomationId="dro.button.zero.y" />
+
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MposY, StringFormat='M  {0:F3}'}"
+                           FontFamily="Consolas" FontSize="12" Foreground="#8A8A8A"
+                           TextAlignment="Right" Margin="4,1,4,0"
+                           AutomationProperties.AutomationId="dro.text.mpos.y" />
+            </Grid>
+
+            <!-- ── Z ── -->
+            <Grid Margin="0,4">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="30" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Z" FontSize="26" FontWeight="Bold"
+                           Foreground="#1976D2" VerticalAlignment="Center" />
+                <Border Grid.Row="0" Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
+                        CornerRadius="2" Padding="6,2" Margin="4,0">
+                    <TextBlock Text="{Binding PosZ, StringFormat={}{0:F3}}"
+                               FontFamily="Consolas" FontSize="26"
+                               TextAlignment="Right" VerticalAlignment="Center"
+                               AutomationProperties.AutomationId="dro.text.z" />
+                </Border>
+                <Button Grid.Row="0" Grid.Column="2" Content="0" Width="46" Height="46"
+                        Margin="2,0,0,0" FontWeight="Bold" FontSize="16"
+                        Background="#444" BorderBrush="#555"
+                        Command="{Binding ZeroZCommand}"
+                        ToolTip="{DynamicResource DRO_ZeroZ}"
+                        AutomationProperties.AutomationId="dro.button.zero.z" />
+
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MposZ, StringFormat='M  {0:F3}'}"
+                           FontFamily="Consolas" FontSize="12" Foreground="#8A8A8A"
+                           TextAlignment="Right" Margin="4,1,4,0"
+                           AutomationProperties.AutomationId="dro.text.mpos.z" />
+            </Grid>
+
+            <!-- ── A (rotary) — only on a machine that has one ── -->
+            <Grid Margin="0,4"
+                  Visibility="{Binding HasAxisA, Converter={StaticResource BoolToVisibility}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="30" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="A" FontSize="26" FontWeight="Bold"
+                           Foreground="#B8860B" VerticalAlignment="Center" />
+                <Border Grid.Row="0" Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
+                        CornerRadius="2" Padding="6,2" Margin="4,0">
+                    <TextBlock Text="{Binding PosA, StringFormat={}{0:F3}}"
+                               FontFamily="Consolas" FontSize="26"
+                               TextAlignment="Right" VerticalAlignment="Center"
+                               AutomationProperties.AutomationId="dro.text.a" />
+                </Border>
+                <Button Grid.Row="0" Grid.Column="2" Content="0" Width="46" Height="46"
+                        Margin="2,0,0,0" FontWeight="Bold" FontSize="16"
+                        Background="#444" BorderBrush="#555"
+                        Command="{Binding ZeroACommand}"
+                        ToolTip="{DynamicResource DRO_ZeroA}"
+                        AutomationProperties.AutomationId="dro.button.zero.a" />
+
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MposA, StringFormat='M  {0:F3}'}"
+                           FontFamily="Consolas" FontSize="12" Foreground="#8A8A8A"
+                           TextAlignment="Right" Margin="4,1,4,0"
+                           AutomationProperties.AutomationId="dro.text.mpos.a" />
+            </Grid>
+
+            <!-- ── B (rotary) — only on a machine that has one ── -->
+            <Grid Margin="0,4"
+                  Visibility="{Binding HasAxisB, Converter={StaticResource BoolToVisibility}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="30" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="B" FontSize="26" FontWeight="Bold"
+                           Foreground="#7B1FA2" VerticalAlignment="Center" />
+                <Border Grid.Row="0" Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
+                        CornerRadius="2" Padding="6,2" Margin="4,0">
+                    <TextBlock Text="{Binding PosB, StringFormat={}{0:F3}}"
+                               FontFamily="Consolas" FontSize="26"
+                               TextAlignment="Right" VerticalAlignment="Center"
+                               AutomationProperties.AutomationId="dro.text.b" />
+                </Border>
+                <Button Grid.Row="0" Grid.Column="2" Content="0" Width="46" Height="46"
+                        Margin="2,0,0,0" FontWeight="Bold" FontSize="16"
+                        Background="#444" BorderBrush="#555"
+                        Command="{Binding ZeroBCommand}"
+                        ToolTip="{DynamicResource DRO_ZeroB}"
+                        AutomationProperties.AutomationId="dro.button.zero.b" />
+
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MposB, StringFormat='M  {0:F3}'}"
+                           FontFamily="Consolas" FontSize="12" Foreground="#8A8A8A"
+                           TextAlignment="Right" Margin="4,1,4,0"
+                           AutomationProperties.AutomationId="dro.text.mpos.b" />
+            </Grid>
+
+            <!-- ── C (rotary) — only on a machine that has one ── -->
+            <Grid Margin="0,4"
+                  Visibility="{Binding HasAxisC, Converter={StaticResource BoolToVisibility}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="30" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="C" FontSize="26" FontWeight="Bold"
+                           Foreground="#00838F" VerticalAlignment="Center" />
+                <Border Grid.Row="0" Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
+                        CornerRadius="2" Padding="6,2" Margin="4,0">
+                    <TextBlock Text="{Binding PosC, StringFormat={}{0:F3}}"
+                               FontFamily="Consolas" FontSize="26"
+                               TextAlignment="Right" VerticalAlignment="Center"
+                               AutomationProperties.AutomationId="dro.text.c" />
+                </Border>
+                <Button Grid.Row="0" Grid.Column="2" Content="0" Width="46" Height="46"
+                        Margin="2,0,0,0" FontWeight="Bold" FontSize="16"
+                        Background="#444" BorderBrush="#555"
+                        Command="{Binding ZeroCCommand}"
+                        ToolTip="{DynamicResource DRO_ZeroC}"
+                        AutomationProperties.AutomationId="dro.button.zero.c" />
+
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MposC, StringFormat='M  {0:F3}'}"
+                           FontFamily="Consolas" FontSize="12" Foreground="#8A8A8A"
+                           TextAlignment="Right" Margin="4,1,4,0"
+                           AutomationProperties.AutomationId="dro.text.mpos.c" />
+            </Grid>
+
+            <!-- Zero All -->
+            <Button Content="{DynamicResource DRO_ZeroAllButton}" HorizontalAlignment="Stretch"
+                    Height="46" Margin="0,8,0,0" FontWeight="Bold" FontSize="15"
+                    Background="#666" Foreground="White"
+                    BorderBrush="#444"
+                    Command="{Binding ZeroAllCommand}"
+                    ToolTip="{DynamicResource DRO_ZeroAll}"
+                    AutomationProperties.AutomationId="dro.button.zeroAll" />
+        </StackPanel>
+    </Border>
 </UserControl>

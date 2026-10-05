@@ -41,6 +41,7 @@ using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
+using GrblPilot.Infrastructure;
 using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.MachineStatus;
@@ -59,7 +60,7 @@ public partial class StatusViewModel : ObservableObject
     /// </summary>
     private readonly IUiDispatcher _dispatcher;
 
-    public StatusViewModel(IGrblProtocol grbl, IUiDispatcher? dispatcher = null)
+    public StatusViewModel(IGrblProtocol grbl, ICommunicationService commService, IUiDispatcher? dispatcher = null)
     {
         _grbl = grbl;
 
@@ -68,6 +69,11 @@ public partial class StatusViewModel : ObservableObject
 
         // Subscribe to Grbl push events
         _grbl.StatusReportReceived += (_, report) => OnStatusReportReceived(report);
+
+        // The controller names its axes once per link, in the $I+ handshake ("[AXS:4:XYZA]"). That is
+        // the only place the count comes from, so it is read when a link comes up rather than at
+        // construction — see ReportAxes for what the panels do with the answer.
+        commService.Connected += (_, _) => _ = DetectAxesAsync();
     }
 
     // ── Grbl state ──────────────────────────────────────
@@ -94,6 +100,60 @@ public partial class StatusViewModel : ObservableObject
 
     [ObservableProperty]
     private double _mposX, _mposY, _mposZ, _mposA, _mposB, _mposC, _mposU, _mposV, _mposW;
+
+    // ── Which axes the machine has ──────────────────────
+
+    /// <summary>
+    /// Axis letters the controller reported, or empty while it has not said. Empty is a real answer:
+    /// a controller that reports no axis list (plain Grbl) has no rotary axes to lay out.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAxisA))]
+    [NotifyPropertyChangedFor(nameof(HasAxisB))]
+    [NotifyPropertyChangedFor(nameof(HasAxisC))]
+    private string _reportedAxes = string.Empty;
+
+    /// <remarks>
+    /// The DRO's and the jog panel's A/B/C rows are built on these: the letters decide whether a row
+    /// exists at all, so a machine without the axis never shows — and never reserves — anything for
+    /// it. Letters are what counts, not the count: six axes reported as XYZUVW have no A to show.
+    /// </remarks>
+    public bool HasAxisA => ReportedAxes.Contains('A');
+
+    /// <inheritdoc cref="HasAxisA" />
+    public bool HasAxisB => ReportedAxes.Contains('B');
+
+    /// <inheritdoc cref="HasAxisA" />
+    public bool HasAxisC => ReportedAxes.Contains('C');
+
+    /// <summary>
+    /// Reads the axis list out of the controller's handshake and publishes it as
+    /// <see cref="ReportedAxes"/>.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="GrblFirmwareInfo.NumAxes"/> stays 0 until something actually reports a count —
+    /// <c>[AXS:n:letters]</c> always sets it, and only GrblHAL's <c>[OPT:...]</c> carries one — so a
+    /// zero here means "no answer", not "no axes". Without that test the default
+    /// <see cref="GrblFirmwareInfo.AxisLetters"/> ("XYZABCUVW") would read as a six-axis machine.
+    /// </remarks>
+    private async Task DetectAxesAsync()
+    {
+        try
+        {
+            GrblFirmwareInfo? info = await _grbl.GetFirmwareInfoAsync().ConfigureAwait(false);
+
+            string axes = info is { NumAxes: > 0 }
+                ? info.AxisLetters[..Math.Min(info.NumAxes, info.AxisLetters.Length)]
+                : string.Empty;
+
+            _dispatcher.Post(() => ReportedAxes = axes);
+        }
+        catch (Exception)
+        {
+            // A controller that will not answer leaves the axes unknown, so the rotary rows stay out
+            // of the layout. Failing the connect over it would be worse.
+        }
+    }
 
     // ── Overrides ───────────────────────────────────────
 
@@ -295,6 +355,27 @@ public partial class StatusViewModel : ObservableObject
     private async Task ZeroZAsync(CancellationToken ct)
     {
         await _grbl.SendLineAsync("G92 Z0", ct);
+    }
+
+    /// <summary>G92 A0 — A축(회전) 영점 설정</summary>
+    [RelayCommand]
+    private async Task ZeroAAsync(CancellationToken ct)
+    {
+        await _grbl.SendLineAsync("G92 A0", ct);
+    }
+
+    /// <summary>G92 B0 — B축(회전) 영점 설정</summary>
+    [RelayCommand]
+    private async Task ZeroBAsync(CancellationToken ct)
+    {
+        await _grbl.SendLineAsync("G92 B0", ct);
+    }
+
+    /// <summary>G92 C0 — C축(회전) 영점 설정</summary>
+    [RelayCommand]
+    private async Task ZeroCAsync(CancellationToken ct)
+    {
+        await _grbl.SendLineAsync("G92 C0", ct);
     }
 
     /// <summary>G92 X0 Y0 Z0 — 전체 축 영점 설정</summary>

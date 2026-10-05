@@ -30,10 +30,11 @@ public class JogViewModelTests : IDisposable
             .AddSingleton<ICommunicationStream>(_mockStream)
             .AddSingleton<IGrblProtocol, GrblProtocol>()
             .AddSingleton<IMachineState, MachineState>()
-            // The panel learns which axes exist when a link comes up (JogViewModel reads the $I+
-            // axis list on Connected). These tests jog without connecting, so the service is a
-            // stand-in that never raises the event.
+            // The panels learn which axes exist when a link comes up (the status ViewModel reads the
+            // $I+ axis list on Connected, and the jog panel builds its rows from that). These tests
+            // jog without connecting, so the service is a stand-in that never raises the event.
             .AddSingleton(Substitute.For<Infrastructure.ICommunicationService>())
+            .AddSingleton<UI.Features.MachineStatus.StatusViewModel>()
             .AddSingleton<JogViewModel>()
             .BuildServiceProvider();
     }

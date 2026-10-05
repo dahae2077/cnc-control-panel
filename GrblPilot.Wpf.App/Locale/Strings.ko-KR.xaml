@@ -50,7 +50,9 @@
     <sys:String x:Key="Grbl_Rapids">급이송 (Rapids)</sys:String>
     <sys:String x:Key="Grbl_RapidOverrideResetTip">급이송 Override 100% 리셋</sys:String>
     <sys:String x:Key="Grbl_QuickMachinePos">기계 위치 (Machine Pos)</sys:String>
-    <sys:String x:Key="DRO_MachineCoordinates">기계 좌표 (MPos)</sys:String>
+    <sys:String x:Key="DRO_ZeroA">A축 영점 설정 (G92 A0)</sys:String>
+    <sys:String x:Key="DRO_ZeroB">B축 영점 설정 (G92 B0)</sys:String>
+    <sys:String x:Key="DRO_ZeroC">C축 영점 설정 (G92 C0)</sys:String>
     <sys:String x:Key="App_DefaultStep">기본 단계:</sys:String>
     <sys:String x:Key="App_DefaultConnection">기본 연결</sys:String>
     <sys:String x:Key="Probing_Basic">기본 프로빙</sys:String>

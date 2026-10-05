@@ -68,8 +68,15 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 "jog.button.a.minus", "jog.button.a.plus", "jog.button.cancel",
                 "jog.button.b.minus", "jog.button.b.plus",
                 "jog.button.c.minus", "jog.button.c.plus",
-                "dro.button.zero.x", "dro.button.zero.y", "dro.button.zero.z", "dro.button.zeroAll",
+                "dro.button.zero.x", "dro.button.zero.y", "dro.button.zero.z",
+                "dro.button.zero.a", "dro.button.zero.b", "dro.button.zero.c", "dro.button.zeroAll",
             ];
+
+            // The rotary rows only exist on a machine that reports those axes — an axis the
+            // controller does not have reserves no room. Tell the panel it has them, so the audit
+            // covers the buttons that appear when it does.
+            session.Main.Status.ReportedAxes = "XYZABC";
+            session.Ui.Pump();
 
             foreach (string id in ids)
             {
@@ -83,13 +90,13 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
         });
 
     /// <summary>
-    /// The rotary pairs belong to axes the controller has not named yet, so they are laid out but
-    /// disabled — and a disabled button is exactly what the surface-wired audit skips, which is why
-    /// their wiring is pinned here. A jog button with no press/release pair would look live the
-    /// moment a four-axis machine connects.
+    /// The rotary pairs exist only for axes the controller names, so before it has answered they are
+    /// out of the layout entirely — and a button that is not on screen is exactly what the
+    /// surface-wired audit skips, which is why their wiring is pinned here. A jog button with no
+    /// press/release pair would look live the moment a four-axis machine connects.
     /// </summary>
     [Fact]
-    public void TheRotaryAxisButtons_AreLaidOutDisabledAndWired() =>
+    public void TheRotaryAxisButtons_AreWiredEvenWhileTheyAreNotShown() =>
         RunScenario("grbl-rotary-wired", (session, _) =>
         {
             foreach (string id in new[]
@@ -104,30 +111,42 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 button.PressCommand.Should().NotBeNull($"'{id}' must start a jog");
                 button.ReleaseCommand.Should().NotBeNull($"'{id}' must stop the jog it started");
 
-                // Laid out and taking its space — the panel must not resize when an axis turns out
-                // to exist — but not pressable until the controller has said which axes it has.
-                button.IsVisible.Should().BeTrue($"'{id}' keeps its place until an axis is ruled out");
-                button.IsEnabled.Should().BeFalse($"'{id}' must wait for the controller to name its axes");
+                // Nobody has named the axes yet, so nothing is reserved for them either.
+                button.IsVisible.Should().BeFalse($"'{id}' waits until the controller names its axes");
             }
+
+            // The rows take room only once the machine says it has the axes — that is the whole point
+            // of collapsing rather than hiding them.
+            var panel = session.Ui.Require<Control>("jog.view");
+            double withoutRotary = panel.ActualHeight;
+
+            session.Main.Status.ReportedAxes = "XYZABC";
+            session.Ui.Pump();
+
+            panel.ActualHeight.Should().BeGreaterThan(withoutRotary,
+                "the rotary rows take their room only when the axes exist");
+            session.Ui.Require<Wpf.App.Controls.JogButton>("jog.button.a.minus").IsVisible
+                .Should().BeTrue("the machine has the axis now");
         });
 
     /// <summary>
     /// The whole path, controller to layout: the simulator answers the handshake with three axes
-    /// ("[AXS:3:XYZ]"), so the rotary pairs must go hidden — and hidden, never collapsed, so the
-    /// panel keeps its shape.
+    /// ("[AXS:3:XYZ]"), so the rotary pairs must go — and go completely, because a machine without
+    /// an axis should not reserve a gap for it either.
     /// </summary>
     [Fact]
-    public void AThreeAxisController_HidesTheRotaryPairs() =>
+    public void AThreeAxisController_DropsTheRotaryPairs() =>
         RunScenario("grbl-rotary-hidden", (session, _) =>
         {
             using var simulator = new SimulatorFixture(session.Log);
             Connect(session, simulator);
 
-            var jog = session.Main.Jog;
-            session.Ui.WaitFor(() => jog.AxesKnown, TimeSpan.FromSeconds(10))
+            var status = session.Main.Status;
+            session.Ui.WaitFor(() => status.ReportedAxes.Length > 0, TimeSpan.FromSeconds(10))
                 .Should().BeTrue($"the handshake must name the axes\n{session.DumpState()}");
 
-            jog.ReportedAxes.Should().Be("XYZ", "the simulator answers [AXS:3:XYZ]");
+            status.ReportedAxes.Should().Be("XYZ", "the simulator answers [AXS:3:XYZ]");
+            status.HasAxisA.Should().BeFalse();
 
             foreach (string id in new[]
             {
@@ -139,10 +158,13 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                     .Should().BeFalse($"'{id}' belongs to an axis this machine does not have");
             }
 
-            // Hidden, not Collapsed: the button is gone from view but still measured, which is what
-            // keeps the panel from resizing when an axis appears or disappears.
-            session.Ui.Require<Wpf.App.Controls.JogButton>("jog.button.a.minus").ActualWidth
-                .Should().BeGreaterThan(0d, "a hidden pair still takes its place");
+            // Collapsed, not merely hidden: the row gives up its room too, so a machine without the
+            // axis carries no gap where it would have been. The button's own ActualWidth keeps
+            // whatever the last arrange gave it, so the row is the thing that has to be measured.
+            var row = (System.Windows.FrameworkElement)System.Windows.Media.VisualTreeHelper
+                .GetParent(session.Ui.Require<Wpf.App.Controls.JogButton>("jog.button.a.minus"));
+
+            row.ActualHeight.Should().Be(0d, "a collapsed pair takes no room at all");
         });
 
     /// <summary>

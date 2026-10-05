@@ -50,7 +50,9 @@
     <sys:String x:Key="Grbl_Rapids">Rapids</sys:String>
     <sys:String x:Key="Grbl_RapidOverrideResetTip">Reset the rapid override to 100%</sys:String>
     <sys:String x:Key="Grbl_QuickMachinePos">Machine position</sys:String>
-    <sys:String x:Key="DRO_MachineCoordinates">Machine coordinates (MPos)</sys:String>
+    <sys:String x:Key="DRO_ZeroA">Zero A (G92 A0)</sys:String>
+    <sys:String x:Key="DRO_ZeroB">Zero B (G92 B0)</sys:String>
+    <sys:String x:Key="DRO_ZeroC">Zero C (G92 C0)</sys:String>
     <sys:String x:Key="App_DefaultStep">Default step:</sys:String>
     <sys:String x:Key="App_DefaultConnection">Default connection</sys:String>
     <sys:String x:Key="Probing_Basic">Basic probing</sys:String>

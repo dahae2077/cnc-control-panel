@@ -1,8 +1,8 @@
 /*
  * JogAxesTests.cs - part of GrblPilot integration tests
  *
- * The jog panel's rotary axes: which of A/B/C the controller's handshake says it has, and what the
- * panel does with the ones it does not.
+ * Which rotary axes the panels build rows for: the controller names them in the handshake, and a
+ * machine without an axis must not show — or reserve — anything for it.
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
  */
@@ -10,85 +10,95 @@
 using GrblPilot.Core.Grbl;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Features.Jog;
+using GrblPilot.UI.Features.MachineStatus;
 using NSubstitute;
 using Xunit;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
 
 /// <summary>
-/// The A/B/C jog pairs are laid out on every machine and switched with Visibility: an axis the
-/// controller does not have is hidden (never collapsed, so the panel keeps its shape), and one
-/// nobody has reported yet is disabled rather than hidden.
+/// The list of axes belongs to the machine, not to a panel: <see cref="StatusViewModel"/> reads it
+/// out of the handshake, and both the DRO and the jog panel build their A/B/C rows from it. A row
+/// for an axis the machine does not have is Collapsed, so it takes no room at all.
 /// </summary>
 public sealed class JogAxesTests
 {
-    /// <summary>A jog ViewModel whose controller has not answered yet.</summary>
-    private static JogViewModel CreateJog() =>
-        new(Substitute.For<IGrblProtocol>(), Substitute.For<ICommunicationService>());
-
-    [Fact]
-    public void BeforeTheControllerAnswers_EveryRotaryAxisIsLaidOutButDisabled()
+    /// <summary>A status ViewModel whose controller has not answered yet, plus a jog panel on it.</summary>
+    private static (StatusViewModel Status, JogViewModel Jog) CreatePanel()
     {
-        JogViewModel jog = CreateJog();
+        StatusViewModel status = new(
+            Substitute.For<IGrblProtocol>(), Substitute.For<ICommunicationService>());
 
-        jog.AxesKnown.Should().BeFalse();
-        jog.ReportedAxes.Should().BeEmpty();
-
-        // Laid out: the operator sees where the axes will be, and the panel does not resize later.
-        jog.AxisAVisible.Should().BeTrue();
-        jog.AxisBVisible.Should().BeTrue();
-        jog.AxisCVisible.Should().BeTrue();
-
-        // Disabled: a machine nobody has asked yet must not offer a jog it may not have.
-        jog.AxisAEnabled.Should().BeFalse();
-        jog.AxisBEnabled.Should().BeFalse();
-        jog.AxisCEnabled.Should().BeFalse();
+        return (status, new JogViewModel(Substitute.For<IGrblProtocol>(), status));
     }
 
     [Fact]
-    public void AThreeAxisMachine_HidesAndDisablesEveryRotaryAxis()
+    public void BeforeTheControllerAnswers_NoRotaryAxisIsLaidOut()
     {
-        JogViewModel jog = CreateJog();
-        jog.ReportedAxes = "XYZ";
+        (StatusViewModel status, JogViewModel jog) = CreatePanel();
 
-        jog.AxesKnown.Should().BeTrue();
+        status.ReportedAxes.Should().BeEmpty();
 
-        foreach (bool visible in new[] { jog.AxisAVisible, jog.AxisBVisible, jog.AxisCVisible })
-            visible.Should().BeFalse("a three-axis machine has no rotary axis to jog");
-    }
+        // Nothing is reserved: an unanswered handshake has no axes to show.
+        status.HasAxisA.Should().BeFalse();
+        status.HasAxisB.Should().BeFalse();
+        status.HasAxisC.Should().BeFalse();
 
-    [Fact]
-    public void AFourAxisMachine_OffersAOnly()
-    {
-        JogViewModel jog = CreateJog();
-        jog.ReportedAxes = "XYZA";
-
-        jog.AxisAVisible.Should().BeTrue();
-        jog.AxisAEnabled.Should().BeTrue();
+        jog.AxisAVisible.Should().BeFalse();
         jog.AxisBVisible.Should().BeFalse();
         jog.AxisCVisible.Should().BeFalse();
     }
 
     [Fact]
-    public void ASixAxisMachine_OffersAllThree()
+    public void AThreeAxisMachine_HasNoRotaryAxis()
     {
-        JogViewModel jog = CreateJog();
-        jog.ReportedAxes = "XYZABC";
+        (StatusViewModel status, JogViewModel jog) = CreatePanel();
+        status.ReportedAxes = "XYZ";
 
-        foreach (bool enabled in new[] { jog.AxisAEnabled, jog.AxisBEnabled, jog.AxisCEnabled })
-            enabled.Should().BeTrue();
+        status.HasAxisA.Should().BeFalse("a three-axis machine has no rotary axis to show");
+        jog.AxisAVisible.Should().BeFalse();
+        jog.AxisBVisible.Should().BeFalse();
+        jog.AxisCVisible.Should().BeFalse();
+    }
+
+    [Fact]
+    public void AFourAxisMachine_ShowsAOnly()
+    {
+        (StatusViewModel status, JogViewModel jog) = CreatePanel();
+        status.ReportedAxes = "XYZA";
+
+        status.HasAxisA.Should().BeTrue();
+        jog.AxisAVisible.Should().BeTrue();
+        jog.AxisBVisible.Should().BeFalse();
+        jog.AxisCVisible.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ASixAxisMachine_ShowsAllThree()
+    {
+        (StatusViewModel status, JogViewModel jog) = CreatePanel();
+        status.ReportedAxes = "XYZABC";
+
+        status.HasAxisA.Should().BeTrue();
+        status.HasAxisB.Should().BeTrue();
+        status.HasAxisC.Should().BeTrue();
+
+        jog.AxisAVisible.Should().BeTrue();
+        jog.AxisBVisible.Should().BeTrue();
+        jog.AxisCVisible.Should().BeTrue();
     }
 
     /// <summary>
-    /// Letters are what decides, not the count: a controller reporting six axes as XYZUVW has no A
-    /// to jog, and reading the count alone would put three dead buttons on the panel.
+    /// Letters are what decides, not the count: a controller reporting six axes as XYZUVW has no A,
+    /// and reading the count alone would put a dead row on both panels.
     /// </summary>
     [Fact]
-    public void ARotaryAxisTheControllerDoesNotName_StaysHidden()
+    public void ARotaryAxisTheControllerDoesNotName_StaysOut()
     {
-        JogViewModel jog = CreateJog();
-        jog.ReportedAxes = "XYZUVW";
+        (StatusViewModel status, JogViewModel jog) = CreatePanel();
+        status.ReportedAxes = "XYZUVW";
 
+        status.HasAxisA.Should().BeFalse();
         jog.AxisAVisible.Should().BeFalse();
         jog.AxisBVisible.Should().BeFalse();
         jog.AxisCVisible.Should().BeFalse();

@@ -18,10 +18,8 @@
          one pair per row. Every button is 76 wide so a thumb lands on it; a plain Button look is
          enough, so nothing here restyles the controls.
 
-         The A/B/C pairs are laid out on every machine and switched with Visibility on their own row:
-         an axis the controller does not have is Hidden, never Collapsed, so the panel keeps its shape
-         and nothing shifts. Before the controller has named its axes they are on screen but disabled
-         (see JogViewModel.ReportedAxes). -->
+         A/B/C pairs exist only for the axes the machine reports (StatusViewModel.HasAxisA…), and a
+         missing one is Collapsed: no row, and no room reserved for it either. -->
     <UserControl.Resources>
         <Style x:Key="JogFrameStyle" TargetType="Border">
             <Setter Property="BorderBrush" Value="#555555" />
@@ -170,13 +168,13 @@
             </Grid>
 
             <!-- ── A (rotary), with Cancel on the same line ──
-                 The pair is wrapped so that its Visibility (laid out, or hidden where the machine has
-                 no A) and its IsEnabled (the axis exists) both apply to the pair alone: Cancel stays
-                 live whatever the controller reports, and the buttons inside keep their step gate. -->
+                 The pair is wrapped so its Visibility applies to the pair alone: Cancel stays live
+                 whatever the controller reports, and the buttons inside keep their own step gate.
+                 Collapsed, not Hidden — a machine without A loses the row entirely instead of leaving
+                 a gap where it would have been. -->
             <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,2,0,0">
                 <StackPanel Orientation="Horizontal"
-                            Visibility="{Binding AxisAVisible, Converter={StaticResource BoolToHiddenVisibility}}"
-                            IsEnabled="{Binding AxisAEnabled}">
+                            Visibility="{Binding AxisAVisible, Converter={StaticResource BoolToVisibility}}">
                     <controls:JogButton Content="-A" Width="76" Height="48" Margin="2"
                                         FontSize="18" FontWeight="Bold"
                                         PressCommand="{Binding JogAMinusCommand}"
@@ -199,8 +197,7 @@
 
             <!-- ── B (rotary) ── -->
             <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,2,0,0"
-                        Visibility="{Binding AxisBVisible, Converter={StaticResource BoolToHiddenVisibility}}"
-                        IsEnabled="{Binding AxisBEnabled}">
+                        Visibility="{Binding AxisBVisible, Converter={StaticResource BoolToVisibility}}">
                 <controls:JogButton Content="-B" Width="76" Height="48" Margin="2"
                                     FontSize="18" FontWeight="Bold"
                                     PressCommand="{Binding JogBMinusCommand}"
@@ -217,8 +214,7 @@
 
             <!-- ── C (rotary) ── -->
             <StackPanel Grid.Row="5" Orientation="Horizontal" Margin="0,2,0,0"
-                        Visibility="{Binding AxisCVisible, Converter={StaticResource BoolToHiddenVisibility}}"
-                        IsEnabled="{Binding AxisCEnabled}">
+                        Visibility="{Binding AxisCVisible, Converter={StaticResource BoolToVisibility}}">
                 <controls:JogButton Content="-C" Width="76" Height="48" Margin="2"
                                     FontSize="18" FontWeight="Bold"
                                     PressCommand="{Binding JogCMinusCommand}"

@@ -41,7 +41,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Utilities;
-using GrblPilot.Infrastructure;
+using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.Jog;
@@ -59,7 +59,12 @@ namespace GrblPilot.UI.Features.Jog;
 public partial class JogViewModel : ObservableObject
 {
     private readonly IGrblProtocol _grbl;
-    private readonly IUiDispatcher? _dispatcher;
+
+    /// <summary>
+    /// The machine's axis list, which decides whether the rotary pairs exist at all. It is the
+    /// status ViewModel's because it describes the machine, not this panel.
+    /// </summary>
+    private readonly StatusViewModel _status;
 
     /// <summary>Predefined jog step distances in mm, in the order the step selector shows them.</summary>
     public static readonly double[] JogSteps = [0.001, 0.01, 0.1, 1.0, 10.0];
@@ -89,16 +94,25 @@ public partial class JogViewModel : ObservableObject
     /// <summary>
     /// The only constructor. <paramref name="grbl"/> is the protocol service — the ViewModel
     /// never opens a stream itself, so tests can substitute the protocol.
+    /// <paramref name="status"/> owns the machine's axis list, which decides which rotary pairs the
+    /// panel lays out.
     /// </summary>
-    public JogViewModel(IGrblProtocol grbl, ICommunicationService commService, IUiDispatcher? dispatcher = null)
+    public JogViewModel(IGrblProtocol grbl, StatusViewModel status)
     {
         _grbl = grbl;
-        _dispatcher = dispatcher;
+        _status = status;
 
-        // The controller names its axes once per link, in the $I+ handshake ("[AXS:4:XYZA]"). That
-        // is the only place the count comes from, so it is read on connect rather than at
-        // construction — see ReportedAxes for what the panel does with the answer.
-        commService.Connected += (_, _) => _ = DetectAxesAsync();
+        // Which axes a machine has belongs to the machine, not to this panel: StatusViewModel reads
+        // it out of the handshake. Re-publish its changes so the A/B/C rows follow (AxisAVisible).
+        status.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(StatusViewModel.ReportedAxes))
+                return;
+
+            OnPropertyChanged(nameof(AxisAVisible));
+            OnPropertyChanged(nameof(AxisBVisible));
+            OnPropertyChanged(nameof(AxisCVisible));
+        };
     }
 
     // ── Jog parameters ──────────────────────────────────
@@ -173,46 +187,19 @@ public partial class JogViewModel : ObservableObject
 
     // ── Which axes the machine has ──────────────────────
 
-    /// <summary>
-    /// Axis letters the controller reported, or empty while it has not said. Plain Grbl answers the
-    /// handshake without an axis list, and that empty answer is itself the answer: see
-    /// <see cref="AxesKnown"/>.
-    /// </summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AxesKnown))]
-    [NotifyPropertyChangedFor(nameof(AxisAVisible))]
-    [NotifyPropertyChangedFor(nameof(AxisAEnabled))]
-    [NotifyPropertyChangedFor(nameof(AxisBVisible))]
-    [NotifyPropertyChangedFor(nameof(AxisBEnabled))]
-    [NotifyPropertyChangedFor(nameof(AxisCVisible))]
-    [NotifyPropertyChangedFor(nameof(AxisCEnabled))]
-    private string _reportedAxes = string.Empty;
-
-    /// <summary>True once the controller has said which axes it has.</summary>
-    public bool AxesKnown => ReportedAxes.Length > 0;
-
     /// <remarks>
-    /// The A/B/C pairs are laid out on every machine and switched with <see cref="Visibility"/>
-    /// only — an axis is hidden, never collapsed, so the panel keeps its shape. Before the
-    /// controller has answered they stay on screen but disabled: a machine nobody has asked yet
-    /// must not look like one that cannot jog rotary axes.
+    /// A pair exists only for an axis the machine actually has: the missing ones are
+    /// <see cref="Visibility.Collapsed"/>, not merely hidden, so they take up no room at all. The
+    /// list comes from the controller's handshake (<see cref="StatusViewModel.ReportedAxes"/>), so an
+    /// unanswered — or axis-less — handshake leaves the whole rotary block out of the panel.
     /// </remarks>
-    public bool AxisAVisible => !AxesKnown || ReportedAxes.Contains('A');
+    public bool AxisAVisible => _status.HasAxisA;
 
     /// <inheritdoc cref="AxisAVisible" />
-    public bool AxisAEnabled => AxesKnown && ReportedAxes.Contains('A');
+    public bool AxisBVisible => _status.HasAxisB;
 
     /// <inheritdoc cref="AxisAVisible" />
-    public bool AxisBVisible => !AxesKnown || ReportedAxes.Contains('B');
-
-    /// <inheritdoc cref="AxisAVisible" />
-    public bool AxisBEnabled => AxesKnown && ReportedAxes.Contains('B');
-
-    /// <inheritdoc cref="AxisAVisible" />
-    public bool AxisCVisible => !AxesKnown || ReportedAxes.Contains('C');
-
-    /// <inheritdoc cref="AxisAVisible" />
-    public bool AxisCEnabled => AxesKnown && ReportedAxes.Contains('C');
+    public bool AxisCVisible => _status.HasAxisC;
 
     // ── X axis ──────────────────────────────────────────
 
@@ -334,44 +321,6 @@ public partial class JogViewModel : ObservableObject
     }
 
     // ── Internal ────────────────────────────────────────
-
-    /// <summary>
-    /// Reads the axis list out of the controller's handshake and publishes it as
-    /// <see cref="ReportedAxes"/>.
-    /// </summary>
-    /// <remarks>
-    /// <see cref="GrblFirmwareInfo.NumAxes"/> stays 0 until something actually reports a count —
-    /// <c>[AXS:n:letters]</c> always sets it, and only GrblHAL's <c>[OPT:...]</c> carries one — so a
-    /// zero here means "no answer", not "no axes". Without that test the default
-    /// <see cref="GrblFirmwareInfo.AxisLetters"/> ("XYZABCUVW") would read as a six-axis machine.
-    /// </remarks>
-    private async Task DetectAxesAsync()
-    {
-        try
-        {
-            GrblFirmwareInfo? info = await _grbl.GetFirmwareInfoAsync().ConfigureAwait(false);
-
-            string axes = info is { NumAxes: > 0 }
-                ? info.AxisLetters[..Math.Min(info.NumAxes, info.AxisLetters.Length)]
-                : string.Empty;
-
-            Post(() => ReportedAxes = axes);
-        }
-        catch (Exception)
-        {
-            // A controller that will not answer leaves the axes unknown, which the panel shows as
-            // the extended buttons laid out but disabled. Failing the connect over it would be worse.
-        }
-    }
-
-    /// <summary>Runs bound-state changes on the UI thread; the handshake runs on a worker.</summary>
-    private void Post(Action action)
-    {
-        if (_dispatcher is null)
-            action();
-        else
-            _dispatcher.Post(action);
-    }
 
     /// <summary>
     /// Press of a jog button or key. A held key repeats at the OS rate, and holding must not
