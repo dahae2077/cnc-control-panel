@@ -8,8 +8,7 @@
 
 using System.IO;
 using System.Windows;
-using System.Windows.Automation;
-using System.Windows.Automation.Peers;
+using System.Windows.Automation;using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -331,6 +330,65 @@ public sealed class Ui
         _window.Dispatcher.BeginInvoke(DispatcherPriority.Background, waiter);
         open();
         Pump();
+        return dialog;
+    }
+
+    /// <summary>
+    /// Answers a modal dialog the <b>application</b> raises by itself (a manual tool change, say) while
+    /// running <paramref name="trigger"/>.
+    /// </summary>
+    /// <remarks>
+    /// A pumping wait cannot be used around this: the app pushes the dialog's frame from inside a queued
+    /// operation, so any frame the test has already pushed — <see cref="Pump"/>, and even
+    /// <see cref="Invoke"/>'s trailing pump — ends up <b>outside</b> the dialog's frame and never
+    /// finishes while the dialog is open (measured: the scenario thread sat in <c>Dispatcher.Invoke</c>
+    /// for ever). So the trigger runs <em>inside</em> this bare frame and the answer is queued like
+    /// <see cref="RunModal"/>'s waiter: the dialog's own loop dispatches it, and it is what ends the wait.
+    /// </remarks>
+    /// <param name="trigger">
+    /// Starts the work that leads to the dialog. It must not pump — pass a command
+    /// (<c>viewModel.SomeCommand.Execute(null)</c>): the button's own wiring is fixed by the surface audit.
+    /// </param>
+    /// <param name="answer">
+    /// Runs on the UI thread while the dialog is open, which is the only window in which it can be looked
+    /// at and answered. Inside it a pumping helper is safe — its frame nests <b>inside</b> the dialog's
+    /// loop (<see cref="Capture"/> pumps, and works).
+    /// </param>
+    /// <param name="within">How long to wait for the dialog to appear.</param>
+    /// <returns>The dialog that was answered, or null when none appeared in time.</returns>
+    public Window? RunRaisedModal(Action trigger, Action<Window> answer, TimeSpan? within = null)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(answer);
+
+        DateTime deadline = DateTime.UtcNow + (within ?? TimeSpan.FromSeconds(10));
+        var frame = new DispatcherFrame();
+        Window? dialog = null;
+
+        Action waiter = null!;
+        waiter = () =>
+        {
+            dialog = Application.Current?.Windows.OfType<Window>()
+                .LastOrDefault(candidate => !ReferenceEquals(candidate, _window));
+
+            if (dialog is null)
+            {
+                if (DateTime.UtcNow < deadline)
+                    _window.Dispatcher.BeginInvoke(DispatcherPriority.Background, waiter);
+                else
+                    frame.Continue = false;
+
+                return;
+            }
+
+            answer(dialog);
+            frame.Continue = false;
+        };
+
+        _window.Dispatcher.BeginInvoke(DispatcherPriority.Background, waiter);
+        _window.Dispatcher.BeginInvoke(DispatcherPriority.Normal, trigger);
+        Dispatcher.PushFrame(frame);
+
         return dialog;
     }
 
