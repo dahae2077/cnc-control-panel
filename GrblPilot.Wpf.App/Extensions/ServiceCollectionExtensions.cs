@@ -1,0 +1,64 @@
+/*
+ * ServiceCollectionExtensions.cs - part of ioSender App (WPF)
+ *
+ * The one and only composition root for the WPF host.
+ *
+ * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ */
+
+using GrblPilot.Core.Diagnostics;
+using GrblPilot.Core.Extensions;
+using GrblPilot.Infrastructure;
+using GrblPilot.UI.Extensions;
+using GrblPilot.UI.Features.AppConfig;
+using GrblPilot.UI.Features.Macros;
+using GrblPilot.UI.Services;
+using GrblPilot.Wpf.App.Services;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace GrblPilot.Wpf.App.Extensions;
+
+/// <summary>
+/// The one and only composition root for the WPF host.
+/// <para>
+/// The production application (<see cref="App"/>) and the in-process UI tests both call this
+/// method, so the container they exercise is identical.
+/// </para>
+/// </summary>
+public static class ServiceCollectionExtensions
+{
+    /// <summary>
+    /// Registers the Core, Infrastructure and UI layers plus every WPF-specific service and view.
+    /// </summary>
+    public static IServiceCollection AddGrblPilotWpfApp(this IServiceCollection services) =>
+        services
+            .AddGrblPilotCore()
+            .AddGrblPilotInfrastructure()
+            .AddGrblPilotUI()
+            .AddGrblPilotWpfHost();
+
+    /// <summary>
+    /// Registers everything WPF-specific — the app-layer service implementations and the shell
+    /// view — but <b>no feature</b>.
+    /// <para>
+    /// Paired with the feature-list overload of <c>AddGrblPilotUI</c>, this is what lets a test
+    /// stand a single feature up on the real host instead of only the whole application.
+    /// </para>
+    /// </summary>
+    public static IServiceCollection AddGrblPilotWpfHost(this IServiceCollection services)
+    {
+        // App-layer implementations of the shared contracts.
+        services.AddSingleton<IAppConfigService, AppConfigService>();
+        services.AddSingleton<IMessageBoxService, MessageBoxService>();
+        services.AddSingleton<IMacroEditorService, MacroEditorService>();
+        services.AddSingleton<IThemeService, WpfThemeService>();
+        services.AddSingleton<IUrlService, UrlService>();
+        services.AddSingleton<IUiDispatcher, WpfUiDispatcher>();
+
+        // The shell view. WindowService (dialogs) and the localisation service arrive in Phase 1;
+        // until then AddGrblPilotUI's NullWindowService fallback keeps dialog commands harmless.
+        services.AddSingleton<Shell.MainWindow>();
+
+        return services;
+    }
+}

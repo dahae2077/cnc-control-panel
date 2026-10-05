@@ -1,0 +1,157 @@
+/*
+ * App.xaml.cs - part of ioSender App (WPF)
+ *
+ * WPF application entry point with Generic Host DI bootstrap.
+ *
+ * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ */
+
+using System.Windows;
+using System.Windows.Threading;
+using GrblPilot.Core.Diagnostics;
+using GrblPilot.UI.Shell;
+using GrblPilot.Wpf.App.Extensions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace GrblPilot.Wpf.App;
+
+/// <summary>
+/// WPF application entry point. Builds the Generic Host through the shared composition root
+/// (<see cref="Extensions.ServiceCollectionExtensions"/>) and shows the main window.
+/// </summary>
+/// <remarks>
+/// The UI tests (<c>GrblPilot.UITests</c>) build the same host and window themselves, so this class
+/// only owns the process-level concerns: startup order, culture, and exception handling.
+/// </remarks>
+public partial class App : Application
+{
+    private IHost? _host;
+    private Task? _hostStartup;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        RegisterExceptionHandlers();
+
+        try
+        {
+            _host = BuildHost(e.Args);
+            _hostStartup = StartHostAsync(_host);
+            ShowMainWindow();
+        }
+        catch (Exception ex)
+        {
+            ReportStartupFailure(ex);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Composition root shared with the UI tests, so both run against the exact same container.
+    /// </summary>
+    private static IHost BuildHost(string[] args) =>
+        Host.CreateDefaultBuilder(args)
+            .ConfigureServices((_, services) => services.AddGrblPilotWpfApp())
+            .ConfigureLogging(logging => logging.AddDebug())
+            .Build();
+
+    /// <summary>
+    /// Starts the host without blocking the UI thread. A failing start is reported through
+    /// <see cref="IDiagnosticsService"/> instead of being swallowed or deadlocking the dispatcher.
+    /// </summary>
+    private static async Task StartHostAsync(IHost host)
+    {
+        var diagnostics = host.Services.GetRequiredService<IDiagnosticsService>();
+        try
+        {
+            await host.StartAsync();
+            diagnostics.LogTrace("GrblPilot WPF App started.");
+        }
+        catch (Exception ex)
+        {
+            diagnostics.FatalError("Host start failed", ex, "Background services may not be running.");
+        }
+    }
+
+    /// <summary>Wires the main window with its ViewModel and hands it to the application lifetime.</summary>
+    private void ShowMainWindow()
+    {
+        // 'Shell.MainWindow' is qualified because Application.MainWindow is a property of this class.
+        var window = _host!.Services.GetRequiredService<Shell.MainWindow>();
+        window.DataContext = _host.Services.GetRequiredService<MainViewModel>();
+
+        MainWindow = window;    // ShutdownMode = OnMainWindowClose
+        window.Show();
+    }
+
+    /// <summary>
+    /// Tears the host down. This is the last point at which the host can be disposed, so teardown is
+    /// deliberately synchronous (the process exits right afterwards).
+    /// </summary>
+    protected override void OnExit(ExitEventArgs e)
+    {
+        var diagnostics = _host?.Services.GetService<IDiagnosticsService>();
+        diagnostics?.LogTrace("GrblPilot WPF App shutting down.");
+
+        if (_host is not null)
+        {
+            try
+            {
+                _hostStartup?.GetAwaiter().GetResult();
+                _host.StopAsync().GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                diagnostics?.LogWarning($"Shutdown failed: {ex.Message}");
+            }
+            finally
+            {
+                _host.Dispose();
+            }
+        }
+
+        base.OnExit(e);
+    }
+
+    // ── Exception handlers (route to IDiagnosticsService) ─────────
+
+    private void RegisterExceptionHandlers()
+    {
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+    }
+
+    private void ReportStartupFailure(Exception ex)
+    {
+        var diagnostics = _host?.Services.GetService<IDiagnosticsService>();
+        if (diagnostics is not null)
+            diagnostics.FatalError("Startup failed", ex, "Application cannot start.");
+        else
+            System.Diagnostics.Trace.Fail($"Startup failed (no DI): {ex}");
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        Diagnostics()?.FatalError("UI thread exception", e.Exception, "The exception was not handled.");
+        e.Handled = true;
+    }
+
+    private void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
+    {
+        var ex = e.ExceptionObject as Exception;
+        Diagnostics()?.FatalError("AppDomain Unhandled Exception", ex,
+            e.IsTerminating ? "Application will terminate." : "Non-terminal.");
+    }
+
+    private void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        Diagnostics()?.FatalError("Unobserved Task Exception", e.Exception,
+            "A task threw an exception that was never observed.");
+        e.SetObserved();
+    }
+
+    private IDiagnosticsService? Diagnostics() => _host?.Services.GetService<IDiagnosticsService>();
+}

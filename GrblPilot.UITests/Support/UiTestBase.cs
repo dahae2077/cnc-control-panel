@@ -1,0 +1,125 @@
+/*
+ * UiTestBase.cs - part of GrblPilot UI tests
+ *
+ * Scenario runner: starts the session, guards the focus contract, saves a bundle on failure.
+ *
+ * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ */
+
+using Xunit.Abstractions;
+
+namespace GrblPilot.UITests.Support;
+
+/// <summary>
+/// Base class for UI scenarios. It owns the parts every scenario shares: booting the session,
+/// <b>proving the harness did not touch the user's desktop</b>, and leaving a debug bundle behind
+/// when a scenario fails.
+/// </summary>
+[Collection(UiCollection.Name)]
+public abstract class UiTestBase
+{
+    /// <param name="output">xUnit's output sink, used to report the artifact path of a scenario.</param>
+    protected UiTestBase(ITestOutputHelper output) => Output = output;
+
+    /// <summary>Test output, so a scenario reports through one place.</summary>
+    protected ITestOutputHelper Output { get; }
+
+    /// <summary>
+    /// Runs one scenario against a freshly booted session. The focus contract is asserted after the
+    /// scenario body, so a scenario that starts stealing focus fails here instead of silently
+    /// disturbing whoever is using the machine (docs/wpf-migration-design.md §6.4).
+    /// </summary>
+    protected void RunScenario(string name, Action<UiSession, UiArtifacts> scenario)
+    {
+        ArgumentNullException.ThrowIfNull(scenario);
+
+        var artifacts = new UiArtifacts(name);
+        IntPtr foregroundBefore = Native.GetForegroundWindow();
+
+        // Everything below runs on the harness's UI thread: the window, the view models that touch
+        // IThemeService and every automation peer belong to it (Support/UiPlatform.cs).
+        UiPlatform.Run(() =>
+        {
+            UiSession? session = null;
+            try
+            {
+                session = UiSession.Start();
+                session.Log.Write($"ui-test: scenario '{name}' started");
+
+                scenario(session, artifacts);
+
+                AssertDesktopUntouched(session, foregroundBefore);
+                Output.WriteLine($"ui-test: '{name}' passed (artifacts: {artifacts.Root})");
+            }
+            catch (Exception ex)
+            {
+                string failure = WriteBundle(artifacts, session, name, ex);
+                Output.WriteLine($"ui-test: '{name}' FAILED — bundle at {failure}");
+                throw;
+            }
+            finally
+            {
+                session?.Dispose();
+            }
+        });
+    }
+
+    /// <summary>The one rule that makes this harness acceptable at all: nothing on the desktop moves.</summary>
+    private static void AssertDesktopUntouched(UiSession session, IntPtr foregroundBefore)
+    {
+        IntPtr foregroundAfter = Native.GetForegroundWindow();
+        if (foregroundAfter != foregroundBefore)
+        {
+            throw new InvalidOperationException(
+                $"The harness changed the foreground window (0x{foregroundBefore:X} → " +
+                $"0x{foregroundAfter:X}). Nothing in a UI scenario may activate a window.");
+        }
+
+        if (session.Window.IsActive)
+            throw new InvalidOperationException("The harness window became active; it must stay inactive.");
+
+        if (Native.GetFocus() != IntPtr.Zero)
+            throw new InvalidOperationException("The harness thread holds keyboard focus; keystrokes would be stolen.");
+    }
+
+    /// <summary>Writes the debug bundle (failure + log + state + screenshot) and returns its directory.</summary>
+    private static string WriteBundle(UiArtifacts artifacts, UiSession? session, string name, Exception ex)
+    {
+        string report = $"scenario : {name}{Environment.NewLine}" +
+                        $"failed   : {ex.GetType().Name}: {ex.Message}{Environment.NewLine}" +
+                        $"{ex.StackTrace}{Environment.NewLine}";
+
+        string failurePath = artifacts.WriteFailure(report);
+
+        try
+        {
+            if (session is null)
+            {
+                artifacts.WriteState("(session did not start)");
+                return failurePath;
+            }
+
+            string state = session.DumpState();
+            artifacts.WriteState(state);
+            session.Log.Write($"ui-test: state at failure{Environment.NewLine}{state}");
+            artifacts.WriteLog(session.Log.Lines);
+            artifacts.WriteFailure(report + $"{Environment.NewLine}--- state ---{Environment.NewLine}{state}");
+            session.Ui.Capture(artifacts.ScreenPath);
+        }
+        catch (Exception bundleError)
+        {
+            // The bundle is best effort: never hide the original failure behind it.
+            try
+            {
+                artifacts.WriteFailure(report +
+                    $"{Environment.NewLine}(bundle failed: {bundleError.GetType().Name}: {bundleError.Message})");
+            }
+            catch (Exception)
+            {
+                // Nothing left to do — the original exception is what matters.
+            }
+        }
+
+        return failurePath;
+    }
+}

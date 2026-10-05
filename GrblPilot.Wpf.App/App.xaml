@@ -1,0 +1,19 @@
+﻿<Application x:Class="GrblPilot.Wpf.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ThemeMode="Light"
+             ShutdownMode="OnMainWindowClose">
+
+    <!--
+      ThemeMode is set here rather than in code so the experimental-API diagnostic (WPF0001) is not
+      reported; IThemeService switches it at runtime (ADR-W5).
+
+      Application-wide resources are merged here and nowhere else. Phase 1 adds the localisation
+      dictionaries (Locale/Strings.<culture>.xaml) and the converter dictionary; AppThemes.cs owns
+      that merge so production and the UI tests resolve the same keys.
+    -->
+    <Application.Resources>
+        <ResourceDictionary />
+    </Application.Resources>
+
+</Application>

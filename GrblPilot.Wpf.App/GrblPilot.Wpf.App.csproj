@@ -1,0 +1,41 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>GrblPilot.Wpf.App</RootNamespace>
+    <AssemblyName>GrblPilot.Wpf.App</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!--
+      ThemeMode is [Experimental("WPF0001")] even in .NET 10, and the diagnostic is reported as an
+      error. Only IThemeService/App.xaml touch it — see docs/wpf-migration-design.md ADR-W5.
+      Do NOT enable UseWindowsForms: it makes Application/Point/Color/Brushes/Pen/SystemFonts
+      ambiguous and the build collapses (measured — design §4.6-4).
+    -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GrblPilot.Core\GrblPilot.Core.csproj" />
+    <ProjectReference Include="..\GrblPilot.Infrastructure\GrblPilot.Infrastructure.csproj" />
+    <ProjectReference Include="..\GrblPilot.UI\GrblPilot.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <!-- GCode fixture loaded by DebugAutoConnect (Simulator:AutoLoadFile). -->
+    <None Include="..\test_gcode.nc" Link="test_gcode.nc" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

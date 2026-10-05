@@ -1,0 +1,62 @@
+﻿<Window x:Class="GrblPilot.Wpf.App.Shell.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:GrblPilot.UI.Shell;assembly=GrblPilot.UI"
+        Title="{Binding WindowTitle}"
+        Width="1920" Height="1080"
+        MinWidth="1050" MinHeight="650"
+        WindowStartupLocation="CenterScreen"
+        AutomationProperties.AutomationId="shell.window">
+
+    <!--
+      Phase 0 shell: the main tab strip only. The menu bar, icon toolbar, status bar and the real
+      feature panels arrive in Phases 1-4 (docs/wpf-migration-file-map.md §6).
+
+      Tab order == MainViewModel's index contract (AppSettingsTabIndex). Adding or removing a tab
+      means updating that constant and the surface tests too.
+      Tab headers carry AutomationId because the UI tests look controls up by ID, never by the
+      localised header text (design §6.8).
+    -->
+    <DockPanel>
+        <TabControl DockPanel.Dock="Top"
+                    SelectedIndex="{Binding MainTabIndex}"
+                    AutomationProperties.AutomationId="shell.tabs.main">
+
+            <TabItem Header="Grbl" AutomationProperties.AutomationId="shell.tab.grbl">
+                <TextBlock Text="Grbl tab — GrblTabView (Phase 3)"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
+            </TabItem>
+
+            <TabItem Header="Probing" AutomationProperties.AutomationId="shell.tab.probing">
+                <TextBlock Text="Probing tab — ProbingView (Phase 2)"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
+            </TabItem>
+
+            <TabItem Header="Lathe wizards" AutomationProperties.AutomationId="shell.tab.lathe">
+                <TextBlock Text="Lathe wizards tab (Phase 4)"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
+            </TabItem>
+
+            <TabItem Header="Offsets" AutomationProperties.AutomationId="shell.tab.offsets">
+                <TextBlock Text="Offsets tab — OffsetView (Phase 4)"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
+            </TabItem>
+
+            <TabItem Header="Tools" AutomationProperties.AutomationId="shell.tab.tools">
+                <TextBlock Text="Tools tab — ToolView (Phase 4)"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
+            </TabItem>
+
+            <TabItem Header="Grbl settings" AutomationProperties.AutomationId="shell.tab.settings">
+                <TextBlock Text="Grbl settings tab — SettingsView (Phase 4)"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
+            </TabItem>
+
+            <TabItem Header="App settings" AutomationProperties.AutomationId="shell.tab.appSettings">
+                <TextBlock Text="App settings tab — AppConfigView (Phase 2)"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
+            </TabItem>
+
+        </TabControl>
+    </DockPanel>
+</Window>

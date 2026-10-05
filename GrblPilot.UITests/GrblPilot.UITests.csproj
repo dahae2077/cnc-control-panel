@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>GrblPilot.UITests</RootNamespace>
+    <AssemblyName>GrblPilot.UITests</AssemblyName>
+    <!-- LibraryImport (the Win32 probes in Support/Native.cs) generates unsafe code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- ThemeMode is [Experimental("WPF0001")] in .NET 10; the app project touches it. -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Xunit.StaFact" Version="1.2.69" />
+    <PackageReference Include="FluentAssertions" Version="6.12.2" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GrblPilot.Wpf.App\GrblPilot.Wpf.App.csproj" />
+    <ProjectReference Include="..\GrblPilot.Core\GrblPilot.Core.csproj" />
+    <ProjectReference Include="..\GrblPilot.UI\GrblPilot.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="FluentAssertions" />
+    <!-- Every scenario file works through the harness, so Support is imported globally. -->
+    <Using Include="GrblPilot.UITests.Support" />
+  </ItemGroup>
+
+</Project>
