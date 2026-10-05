@@ -154,10 +154,25 @@ public sealed class Ui
             return;
         }
 
+        // A radio button is a *selection*: UIA offers SelectionItem and neither Invoke nor Toggle
+        // (measured). A real click selects it and raises Click, so this selects and runs the command —
+        // the same reasoning as the toggle case above.
+        if (peer?.GetPattern(PatternInterface.SelectionItem) is ISelectionItemProvider selection
+            && element is ButtonBase radio)
+        {
+            selection.Select();
+
+            if (radio.Command?.CanExecute(radio.CommandParameter) == true)
+                radio.Command.Execute(radio.CommandParameter);
+
+            Pump();
+            return;
+        }
+
         throw new InvalidOperationException(
-            $"'{automationId}' ({element.GetType().Name}) exposes no Invoke, Toggle or ExpandCollapse " +
-            "pattern, so it cannot be clicked. Either the wiring is missing or a plain event handler " +
-            "stands where a command should be (that is exactly the class of defect this harness exists " +
+            $"'{automationId}' ({element.GetType().Name}) exposes no Invoke, Toggle, ExpandCollapse or " +
+            "SelectionItem pattern, so it cannot be clicked. Either the wiring is missing or a plain event " +
+            "handler stands where a command should be (that is exactly the class of defect this harness " +
             "to catch).");
     }
 

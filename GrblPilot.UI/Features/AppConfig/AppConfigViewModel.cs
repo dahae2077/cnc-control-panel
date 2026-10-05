@@ -200,6 +200,32 @@ public partial class AppConfigViewModel : ObservableObject
     }
 
     /// <summary>
+    /// The theme radios are display only: clicking one runs this instead of writing back through the
+    /// binding.
+    /// </summary>
+    /// <remarks>
+    /// Measured defect (D1): with a two-way <c>IsChecked</c> binding, WPF's radio-group housekeeping —
+    /// unchecking the other radio in the group — travelled back through the binding and undid the
+    /// setting. The stack was
+    /// <c>RadioButton.UpdateRadioButtonGroup → BindingExpression.UpdateSource → set_IsDarkTheme(false)</c>,
+    /// so a view being realised could switch the theme (and the jog-mode pair had the same shape).
+    /// </remarks>
+    [RelayCommand]
+    private void UseDarkTheme() => IsDarkTheme = true;
+
+    /// <summary>Applies the light theme (see <see cref="UseDarkTheme"/>).</summary>
+    [RelayCommand]
+    private void UseLightTheme() => IsDarkTheme = false;
+
+    /// <summary>Applies the step jog mode (see <see cref="UseDarkTheme"/>).</summary>
+    [RelayCommand]
+    private void UseJogStepMode() => IsJogStepMode = true;
+
+    /// <summary>Applies the continuous jog mode (see <see cref="UseDarkTheme"/>).</summary>
+    [RelayCommand]
+    private void UseJogContinuousMode() => IsJogStepMode = false;
+
+    /// <summary>
     /// React to default stream type changes.
     /// </summary>
     partial void OnDefaultStreamTypeChanged(StreamType value)

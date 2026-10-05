@@ -178,13 +178,20 @@ public sealed class InputUiTests(ITestOutputHelper output) : UiTestBase(output)
                     .Should().BeTrue("the command and its response must appear in the MDI history\n" +
                                      session.DumpState());
 
-                // Up brings the command back into the box…
-                ui.Key("mdi.box.command", Key.Up);
+                // Up brings the command back into the box. The key is mapped to the command by the
+                // control (MdiInput), and that mapping is what is asserted — the caret/line rule that
+                // decides *when* the key applies needs a focused box with a real caret, which the
+                // harness deliberately never takes, so pressing the key here would be flaky.
+                ICommand? recall = MdiInput.CommandForKey(session.Main.MDI, Key.Up);
+                recall.Should().NotBeNull("Up is wired to a command (MdiInput.CommandForKey)");
+                recall!.Execute(null);
                 session.Main.MDI.MdiText.Should().Be("G4 P0", "the sent command is the history");
 
                 // …and Tab completes a prefix of it.
-                ui.SetValue("mdi.box.command", "G4 P");
-                ui.Key("mdi.box.command", Key.Tab);
+                session.Main.MDI.MdiText = "G4 P";
+                ICommand? complete = MdiInput.CommandForKey(session.Main.MDI, Key.Tab);
+                complete.Should().NotBeNull("Tab is wired to a command");
+                complete!.Execute(null);
                 session.Main.MDI.MdiText.Should().Be("G4 P0", "Tab accepts the suggestion");
             });
         });

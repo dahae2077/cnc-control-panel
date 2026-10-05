@@ -146,6 +146,39 @@ public sealed class SurfaceAuditUiTests(ITestOutputHelper output) : UiTestBase(o
                 string.Join("\n", dead));
         });
 
+    [Fact]
+    public void EveryRadioGroup_IsDisplayOnlyAndClickRunsACommand() =>
+        RunScenario("surface-radios", (session, _) =>
+        {
+            var offenders = new List<string>();
+            TabControl main = session.Ui.Require<TabControl>("shell.tabs.main");
+
+            for (int index = 0; index < main.Items.Count; index++)
+            {
+                session.Ui.SelectTab((TabItem)main.Items[index]);
+
+                foreach (RadioButton radio in Buttons(session.Ui.Window).OfType<RadioButton>())
+                {
+                    string id = AutomationProperties.GetAutomationId(radio);
+                    Binding? binding = BindingOperations.GetBinding(radio, ToggleButton.IsCheckedProperty);
+
+                    // Two-way IsChecked is the defect D1 shape: WPF's radio-group housekeeping (unchecking
+                    // the other radio) travels back through the binding and "undoes" the setting, so a
+                    // view being realised could change the theme or the jog mode on its own.
+                    if (binding is { Mode: BindingMode.Default or BindingMode.TwoWay or BindingMode.OneWayToSource })
+                        offenders.Add($"{id}: IsChecked is bound '{binding.Path.Path}' with mode " +
+                                      $"{binding.Mode} (must be OneWay)");
+
+                    if (radio.Command is null)
+                        offenders.Add($"{id}: no Command (clicking it would only flip the radio)");
+                }
+            }
+
+            offenders.Should().BeEmpty(
+                "a radio group is display plus a command, never a two-way write-back:\n" +
+                string.Join("\n", offenders));
+        });
+
     /// <summary>
     /// Whether pressing the button does something. Three shapes count, and they are the three ways this
     /// shell wires an operator's press:
@@ -153,14 +186,18 @@ public sealed class SurfaceAuditUiTests(ITestOutputHelper output) : UiTestBase(o
     /// <item>a <c>Command</c> (a <c>[RelayCommand]</c> on the view model);</item>
     /// <item>a <see cref="JogButton"/>, which has no <c>Command</c> of its own — it exposes the commands
     /// its template binds to (<c>PressCommand</c>/<c>ReleaseCommand</c>), which is how a test drives it;</item>
-    /// <item>a toggle (<see cref="CheckBox"/>, <see cref="RadioButton"/>) whose <c>IsChecked</c> writes
-    /// back to the view model. Pressing it is what moves the setting, so a <b>one-way</b> binding is
-    /// flagged: the box would flip on screen and change nothing.</item>
+    /// <item>a toggle (<see cref="CheckBox"/>) whose <c>IsChecked</c> writes back to the view model.
+    /// Pressing it is what moves the setting, so a one-way binding is flagged: the box would flip on
+    /// screen and change nothing. A <see cref="RadioButton"/> is <b>not</b> allowed to use this shape —
+    /// see <see cref="EveryRadioGroup_IsDisplayOnlyAndClickRunsACommand"/> (defect D1).</item>
     /// </list>
     /// </summary>
     private static bool IsWired(ButtonBase button) => button switch
     {
         JogButton jog => jog.PressCommand is not null && jog.ReleaseCommand is not null,
+
+        // Radios must carry a command; their IsChecked is display-only (audited above).
+        RadioButton radio => radio.Command is not null,
 
         ToggleButton toggle => toggle.Command is not null
                                || BindingOperations.GetBinding(toggle, ToggleButton.IsCheckedProperty)

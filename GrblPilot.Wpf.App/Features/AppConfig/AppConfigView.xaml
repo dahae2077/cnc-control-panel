@@ -29,10 +29,16 @@
                     <TextBlock Text="{DynamicResource App_Theme}" FontWeight="Bold" FontSize="13"
                                Margin="0,0,0,6" />
                     <StackPanel Orientation="Horizontal">
-                        <RadioButton GroupName="Theme" IsChecked="{Binding IsLightTheme}"
+                        <!-- Display only, click runs the command: a two-way IsChecked binding let WPF's
+                             radio-group housekeeping (unchecking the other radio) write back and undo the
+                             setting — measured defect D1, stack
+                             RadioButton.UpdateRadioButtonGroup → BindingExpression.UpdateSource → set_IsDarkTheme. -->
+                        <RadioButton GroupName="Theme" IsChecked="{Binding IsLightTheme, Mode=OneWay}"
+                                     Command="{Binding UseLightThemeCommand}"
                                      Content="{DynamicResource App_ThemeLight}" Margin="0,0,8,0"
                                      AutomationProperties.AutomationId="appconfig.radio.light" />
-                        <RadioButton GroupName="Theme" IsChecked="{Binding IsDarkTheme}"
+                        <RadioButton GroupName="Theme" IsChecked="{Binding IsDarkTheme, Mode=OneWay}"
+                                     Command="{Binding UseDarkThemeCommand}"
                                      Content="{DynamicResource App_ThemeDark}"
                                      AutomationProperties.AutomationId="appconfig.radio.dark" />
                     </StackPanel>
@@ -83,10 +89,14 @@
                         <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource App_JogMode}"
                                    VerticalAlignment="Center" />
                         <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal">
-                            <RadioButton GroupName="JogMode" IsChecked="{Binding IsJogStepMode}"
+                            <!-- Display only, click runs the command — same reason as the theme radios (D1). -->
+                            <RadioButton GroupName="JogMode" IsChecked="{Binding IsJogStepMode, Mode=OneWay}"
+                                         Command="{Binding UseJogStepModeCommand}"
                                          Content="{DynamicResource App_JogModeStep}" Margin="0,0,8,0"
                                          AutomationProperties.AutomationId="appconfig.radio.jogStep" />
-                            <RadioButton GroupName="JogMode" IsChecked="{Binding IsJogContinuousMode}"
+                            <RadioButton GroupName="JogMode"
+                                         IsChecked="{Binding IsJogContinuousMode, Mode=OneWay}"
+                                         Command="{Binding UseJogContinuousModeCommand}"
                                          Content="{DynamicResource App_JogModeContinuous}"
                                          AutomationProperties.AutomationId="appconfig.radio.jogContinuous" />
                         </StackPanel>

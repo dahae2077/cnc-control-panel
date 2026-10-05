@@ -43,7 +43,7 @@ public sealed class BootUiTests(ITestOutputHelper output) : UiTestBase(output)
     // shipped theme at session start, so something after that applies Light; the settings must not be
     // able to disagree with what is rendered. Recorded as an open defect in the migration design;
     // the theme service itself stays covered by LocalizationUiTests theme-switch.
-    [Fact(Skip = "themes leak across scenarios - see the migration design open defects")]
+    [Fact]
     public void TheHarnessRunsWithTheShippedTheme() =>
         RunScenario("boot-theme", (session, _) =>
         {
