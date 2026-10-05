@@ -4,27 +4,21 @@ using GrblPilot.Core.GCode.Viewer;
 namespace GrblPilot.Core.Tests.GCode.Viewer;
 
 /// <summary>
-/// Pins the mouse map: which button and modifier keys make which gesture, and how a frame of that
-/// gesture moves the camera. The WPF control is only the adapter that turns pointer events into
-/// these calls, so the map is checked here as numbers — a gesture that quietly does nothing is not
-/// something a screenshot can show (docs/gcode-viewer-design.md §5).
+/// Pins the mouse map: which button drags what, how the wheel is counted, and which way a drag
+/// moves the camera. The WPF control is only the adapter that turns pointer events into these
+/// calls, so the map is checked here as numbers — a gesture that quietly does nothing, or turns the
+/// part the wrong way, is not something a screenshot can show (docs/gcode-viewer-design.md §5).
 /// </summary>
 public class ViewerNavigationTests
 {
     private static readonly ViewportSize Viewport = new(800d, 600d);
 
     [Theory]
-    [InlineData(ViewerButton.Middle, false, false, ViewerDrag.Rotate)]
-    [InlineData(ViewerButton.Middle, true, false, ViewerDrag.Pan)]
-    [InlineData(ViewerButton.Middle, false, true, ViewerDrag.Zoom)]
-    [InlineData(ViewerButton.Middle, true, true, ViewerDrag.Pan)]
-    [InlineData(ViewerButton.Left, false, false, ViewerDrag.None)]
-    [InlineData(ViewerButton.Left, true, false, ViewerDrag.None)]
-    [InlineData(ViewerButton.Right, false, false, ViewerDrag.None)]
-    [InlineData(ViewerButton.Right, false, true, ViewerDrag.None)]
-    public void DragFor_FollowsTheCadMouseMap(ViewerButton button, bool control, bool shift,
-                                              ViewerDrag expected) =>
-        ViewerNavigation.DragFor(button, control, shift).Should().Be(expected);
+    [InlineData(ViewerButton.Left, ViewerDrag.Pan)]
+    [InlineData(ViewerButton.Right, ViewerDrag.Rotate)]
+    [InlineData(ViewerButton.Middle, ViewerDrag.Rotate)]
+    public void DragFor_IsThePlainMap(ViewerButton button, ViewerDrag expected) =>
+        ViewerNavigation.DragFor(button).Should().Be(expected);
 
     [Theory]
     [InlineData(120, 1d)]
@@ -33,24 +27,6 @@ public class ViewerNavigationTests
     [InlineData(0, 0d)]
     public void WheelNotches_ConvertsTheEventDeltaToNotches(int delta, double expected) =>
         ViewerNavigation.WheelNotches(delta).Should().Be(expected);
-
-    [Fact]
-    public void ZoomNotchesForDrag_ConvertsPixelsToNotches() =>
-        ViewerNavigation.ZoomNotchesForDrag(2d * ViewerNavigation.DragZoomPixelsPerNotch)
-            .Should().Be(2d);
-
-    [Fact]
-    public void Apply_Rotate_TurnsTheCameraAndLeavesAPlaneView()
-    {
-        var camera = new ViewerCamera();
-        camera.SetViewMode(ViewerCamera.ModeXY);
-
-        ViewerNavigation.Apply(camera, ViewerDrag.Rotate, 40d, 0d, Viewport);
-
-        camera.ViewMode.Should().Be(ViewerCamera.Mode3D,
-            "an orbit is a request to look from somewhere else, so the plane view is left behind");
-        camera.Yaw.Should().NotBe(0d, "the drag must turn the camera, not only unlock it");
-    }
 
     [Fact]
     public void Apply_Pan_SlidesTheTargetAndKeepsTheOrientation()
@@ -66,22 +42,48 @@ public class ViewerNavigationTests
             "dragging right moves the part right, so the camera moves left");
     }
 
+    /// <summary>
+    /// The rotation is the one a CAD viewer is known for: the part follows the pointer, and an orbit
+    /// from a standard view leaves that view behind.
+    /// </summary>
     [Fact]
-    public void Apply_Zoom_MovesTheCameraWithTheDragDirection()
+    public void Apply_Rotate_SwingsThePartWithThePointer()
     {
         var camera = new ViewerCamera();
-        double start = camera.Distance;
+        camera.SetViewMode(ViewerCamera.ModeXY);   // looking straight down, so "front" is screen-down
 
-        ViewerNavigation.Apply(camera, ViewerDrag.Zoom,
-            ViewerNavigation.DragZoomPixelsPerNotch, 0d, Viewport);
+        Vector3 front = camera.Target + new Vector3(0f, -12f, 0f);
 
-        camera.Distance.Should().BeLessThan(start, "dragging right zooms in");
+        camera.Project(front, Viewport, out Vector2 before, out _).Should().BeTrue();
 
-        ViewerNavigation.Apply(camera, ViewerDrag.Zoom,
-            -2d * ViewerNavigation.DragZoomPixelsPerNotch, 0d, Viewport);
+        ViewerNavigation.Apply(camera, ViewerDrag.Rotate, 40d, 0d, Viewport);
 
-        camera.Distance.Should().BeApproximately(start * 1.1d, 1e-9,
-            "dragging left zooms out by as many notches as the drag is worth");
+        camera.Project(front, Viewport, out Vector2 after, out _).Should().BeTrue();
+        after.X.Should().BeGreaterThan(before.X,
+            "dragging right must swing the part to the right, with the pointer");
+        camera.ViewMode.Should().Be(ViewerCamera.Mode3D,
+            "an orbit is a request to look from somewhere else, so the plane view is left behind");
+    }
+
+    /// <summary>
+    /// The other half of the rotation's feel: dragging down tips the part's top towards the viewer,
+    /// down the screen, instead of pushing it away — the part follows the pointer on both axes.
+    /// </summary>
+    [Fact]
+    public void Apply_Rotate_TipsThePartTheWayThePointerGoes()
+    {
+        var camera = new ViewerCamera();
+        camera.Orbit(0d, -200d);   // off the pole first: straight down there is no tilt to add
+
+        Vector3 top = camera.Target + new Vector3(0f, 0f, 10f);
+
+        camera.Project(top, Viewport, out Vector2 before, out _).Should().BeTrue();
+
+        ViewerNavigation.Apply(camera, ViewerDrag.Rotate, 0d, 40d, Viewport);   // drag down
+
+        camera.Project(top, Viewport, out Vector2 after, out _).Should().BeTrue();
+        after.Y.Should().BeGreaterThan(before.Y,
+            "dragging down must bring the top of the part down the screen with the pointer");
     }
 
     [Fact]

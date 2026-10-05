@@ -86,7 +86,7 @@ public sealed class ViewerCamera
 
     public ViewerCamera()
     {
-        OrbitRate = Math.PI / 360d;   // half a degree per pixel
+        OrbitRate = Math.PI / 900d;   // a fifth of a degree per pixel
         SetViewMode(Mode3D);
     }
 
@@ -122,7 +122,12 @@ public sealed class ViewerCamera
         set => _minDistance = Math.Max(1e-6d, value);
     }
 
-    /// <summary>Radians of orbit applied per pixel of drag.</summary>
+    /// <summary>
+    /// Radians of orbit applied per pixel of drag. It is a fifth of a degree by default: the slow,
+    /// fine rotation a CAD viewer is known for, where a sweep across the pane is worth about a
+    /// turn. Half a degree per pixel (which is what this started as) spins the part twice over in
+    /// the same sweep and reads as jumpy rather than as a part being turned.
+    /// </summary>
     public double OrbitRate { get; set; }
 
     /// <summary>True by default: CNC geometry is measured orthographically.</summary>

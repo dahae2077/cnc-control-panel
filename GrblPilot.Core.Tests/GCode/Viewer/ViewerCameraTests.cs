@@ -227,6 +227,23 @@ public class ViewerCameraTests
         camera.IsPlaneLocked.Should().BeFalse();
     }
 
+    /// <summary>
+    /// The rotation rate is the "feel" of the gesture: a sweep of the pane has to be worth about a
+    /// turn, so the part can be placed. The first cut was half a degree per pixel, which turned the
+    /// part more than twice over in the same sweep and read as jumpy rather than as turning.
+    /// </summary>
+    [Fact]
+    public void Orbit_TurnsThePartAboutOnceAcrossThePane()
+    {
+        var camera = new ViewerCamera();
+
+        camera.Orbit(1000d, 0d);
+
+        double degrees = Math.Abs(camera.Yaw) * 180d / Math.PI;
+
+        degrees.Should().BeInRange(120d, 360d);
+    }
+
     [Fact]
     public void Pan_SlidesTheTargetPerpendicularToTheViewDirection()
     {

@@ -52,26 +52,21 @@ public enum ViewerDrag
     /// <summary>The drag is not a navigation gesture; the view must not move.</summary>
     None,
 
-    /// <summary>Turn the part around (the middle button).</summary>
-    Rotate,
-
-    /// <summary>Slide the part with the pointer (Ctrl and the middle button).</summary>
+    /// <summary>Slide the part with the pointer.</summary>
     Pan,
 
-    /// <summary>Move the camera closer/further by dragging (Shift and the middle button).</summary>
-    Zoom
+    /// <summary>Turn the part around, the way a CAD viewer does.</summary>
+    Rotate
 }
 
 /// <summary>
-/// The mouse map of the toolpath viewport: which drag does what, and how far.
+/// The mouse map of the toolpath viewport: which drag does what.
 /// </summary>
 /// <remarks>
 /// <para>
-/// It is SolidWorks' map, because that is the muscle memory a CNC operator arrives with: the
-/// <b>middle button</b> is the whole of the navigation — drag to rotate, Ctrl + drag to pan,
-/// Shift + drag to zoom — and neither the left nor the right button is a navigation gesture, so a
-/// left press is free for the view cube and for whatever the pane grows later. Scrolling the wheel
-/// zooms about the pointer, and double-clicking the middle button frames the part.
+/// Deliberately the plainest map there is — <b>left drags pan, right drags rotate</b>, the wheel
+/// zooms about the pointer, and no modifier key has to be held for any of it. The middle button
+/// rotates as well, because that is the muscle memory a SolidWorks-trained operator arrives with.
 /// </para>
 /// <para>
 /// The policy lives here rather than in the WPF control so that it can be tested without a window
@@ -81,33 +76,15 @@ public enum ViewerDrag
 /// </remarks>
 public static class ViewerNavigation
 {
-    /// <summary>Pixels of drag that add up to one wheel notch of zoom.</summary>
-    /// <remarks>
-    /// A drag is a longer gesture than a notch, so it is deliberately more sensitive than the
-    /// wheel: a quarter of a 1200-pixel pane is worth ten notches, which is about 2.6 times.
-    /// </remarks>
-    public const double DragZoomPixelsPerNotch = 30d;
-
-    /// <summary>What a press of <paramref name="button"/> starts, given the modifier keys held.</summary>
+    /// <summary>What a press of <paramref name="button"/> starts.</summary>
     /// <param name="button">Button that went down.</param>
-    /// <param name="control">Ctrl was held.</param>
-    /// <param name="shift">Shift was held.</param>
-    public static ViewerDrag DragFor(ViewerButton button, bool control, bool shift)
+    public static ViewerDrag DragFor(ViewerButton button) => button switch
     {
-        if (button != ViewerButton.Middle)
-            return ViewerDrag.None;
-
-        if (control)
-            return ViewerDrag.Pan;
-
-        // Ctrl wins when both are held: it is the one that keeps the part on screen.
-        return shift ? ViewerDrag.Zoom : ViewerDrag.Rotate;
-    }
-
-    /// <summary>Wheel notches a horizontal drag is worth: dragging right zooms in.</summary>
-    /// <param name="dxPixels">Horizontal drag since the last frame, in pixels.</param>
-    public static double ZoomNotchesForDrag(double dxPixels) =>
-        dxPixels / DragZoomPixelsPerNotch;
+        ViewerButton.Left => ViewerDrag.Pan,
+        ViewerButton.Middle => ViewerDrag.Rotate,
+        ViewerButton.Right => ViewerDrag.Rotate,
+        _ => ViewerDrag.None
+    };
 
     /// <summary>One notch of the wheel, in the units a wheel event reports.</summary>
     public const int WheelUnitsPerNotch = 120;
@@ -142,18 +119,12 @@ public static class ViewerNavigation
 
         switch (drag)
         {
-            case ViewerDrag.Rotate:
-                camera.Orbit(dxPixels, dyPixels);
-                break;
-
             case ViewerDrag.Pan:
                 camera.Pan(dxPixels, dyPixels, viewport);
                 break;
 
-            case ViewerDrag.Zoom:
-                // About the target, not the pointer: a dynamic zoom that re-aimed itself while the
-                // pointer crossed the pane would slide the part sideways as it grew.
-                camera.Zoom(ZoomNotchesForDrag(dxPixels));
+            case ViewerDrag.Rotate:
+                camera.Orbit(dxPixels, dyPixels);
                 break;
         }
     }

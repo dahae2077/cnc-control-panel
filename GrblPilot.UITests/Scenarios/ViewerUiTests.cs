@@ -11,6 +11,7 @@ using System.Numerics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Wpf.App.Controls;
 using GrblPilot.Wpf.App.Features.Viewer;
 using Xunit.Abstractions;
@@ -216,6 +217,60 @@ public sealed class ViewerUiTests(ITestOutputHelper output) : UiTestBase(output)
                     session.Main.GCodeViewer!.Camera.IsPlaneLocked.Should().BeTrue(
                         "the XY button must lock the camera to the XY plane");
                 });
+        });
+
+    /// <summary>
+    /// The pane the operator actually has. The viewer lives in a tab of the shell, and panning and
+    /// pointer zooming are the two gestures that need the camera to have been told how big the pane
+    /// is — so a pane that was never laid out pans nowhere while its rotate works, which is exactly
+    /// how it was found. Input is never injected, so this drives the pane the way the drag does and
+    /// checks the camera it moved.
+    /// </summary>
+    [Fact]
+    public void TheShellsViewerPane_PansAndZoomsWhereThePointerIs() =>
+        RunScenario("viewer-pane-navigation", (session, artifacts) =>
+        {
+            var viewModel = session.Main.GCodeViewer!;
+
+            // The real shell: the program tab is where the viewer pane lives.
+            session.Ui.SelectTab("grbl.subtab.program");
+
+            string path = WriteProgram(artifacts, Program);
+            _ = session.Job.LoadFileCommand.ExecuteAsync(path);
+
+            session.Ui.WaitFor(() => viewModel.HasToolpath, TimeSpan.FromSeconds(5))
+                .Should().BeTrue($"the viewer must build geometry from the loaded program\n{session.DumpState()}");
+
+            var canvas = session.Ui.Require<ToolpathCanvas>("viewer.canvas");
+
+            canvas.RenderSize.Width.Should().BeGreaterThan(0d, "the pane must be on screen");
+            canvas.RenderSize.Height.Should().BeGreaterThan(0d);
+
+            // Panning slides the camera: without a pane size to measure the drag against there is
+            // nothing to move it by and the drag is a no-op.
+            Vector3 target = viewModel.Camera.Target;
+
+            viewModel.Navigate(ViewerDrag.Pan, 60d, 0d);
+
+            viewModel.Camera.Target.Should().NotBe(target,
+                "a pan of sixty pixels must slide the camera, not nothing");
+
+            Vector3 panned = viewModel.Camera.Target;
+
+            viewModel.Navigate(ViewerDrag.Pan, -60d, 0d);
+
+            viewModel.Camera.Target.X.Should().BeApproximately(target.X, 1e-3f,
+                "panning back must land where it started (panned was {0})", panned.X);
+
+            // The wheel pivots on the pointer: zooming over a corner pulls the target out to it.
+            double distance = viewModel.Camera.Distance;
+            var corner = new Vector2((float)(canvas.RenderSize.Width - 5d), 5f);
+
+            viewModel.ZoomAtPointer(1d, corner);
+
+            viewModel.Camera.Distance.Should().BeLessThan(distance);
+            viewModel.Camera.Target.Should().NotBe(target,
+                "the wheel zooms about the pointer, so the target moves out to the corner");
         });
 
     /// <summary>

@@ -1,7 +1,7 @@
 /*
  * ToolpathCanvas.cs - part of ioSender App (WPF)
  *
- * v0.02 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.03 / 2026-10-05 / Io Engineering (Terje Io)
  */
 
 using System.Globalization;
@@ -18,9 +18,8 @@ using GrblPilot.Wpf.App.Rendering;
 namespace GrblPilot.Wpf.App.Controls;
 
 /// <summary>
-/// Draws a toolpath and lets the user look at it with the mouse map a CAD viewer has: the middle
-/// button rotates, Ctrl with the middle button pans, Shift with the middle button zooms, the wheel
-/// zooms about the pointer, and double-clicking the middle button frames the part
+/// Draws a toolpath and lets the user look at it: <b>left drags pan, right drags rotate</b> (so does
+/// the middle button), the wheel zooms about the pointer, and a middle double-click frames the part
 /// (see <see cref="ViewerNavigation"/>).
 /// </summary>
 /// <remarks>
@@ -31,12 +30,24 @@ namespace GrblPilot.Wpf.App.Controls;
 /// </remarks>
 public sealed class ToolpathCanvas : FrameworkElement
 {
+    /// <summary>How far a press may wander and still count as a click rather than as a drag.</summary>
+    private const double ClickSlop = 3d;
+
     private readonly ToolpathRenderer _toolpath = new();
     private readonly ViewportDecorRenderer _decor = new();
     private readonly DispatcherTimer _settle = new();
 
     /// <summary>Gesture the held button is making, or <see cref="ViewerDrag.None"/> when none is.</summary>
     private ViewerDrag _drag;
+
+    /// <summary>Button the gesture started with, so its release can be watched for.</summary>
+    private MouseButton _dragButton;
+
+    /// <summary>True while the gesture under way may still turn out to be a double click.</summary>
+    private bool _maybeFrame;
+
+    /// <summary>Where the press landed; a double click must not have moved from it.</summary>
+    private Point _pressPoint;
 
     /// <summary>True while the camera is moving: a large program is then drawn coarsely.</summary>
     private bool _moving;
@@ -99,7 +110,7 @@ public sealed class ToolpathCanvas : FrameworkElement
         GCodeViewerViewModel? viewModel = ViewModel;
 
         // A filled rectangle over the whole element also makes it hit-testable everywhere, which is
-        // what lets an empty viewport answer the orbit and pan gestures.
+        // what lets an empty viewport answer the pan and rotate gestures.
         Rect area = new(RenderSize);
 
         if (viewModel == null || viewModel.Config.BlackBackground)
@@ -201,35 +212,32 @@ public sealed class ToolpathCanvas : FrameworkElement
             return;
 
         // The view cube is a control, not decoration: a click on it changes the view instead of
-        // starting a navigation drag.
+        // starting a pan.
         if (e.ChangedButton == MouseButton.Left && TryClickViewCube(e.GetPosition(this)))
         {
             e.Handled = true;
             return;
         }
 
-        // The second press of a middle double-click frames the part, the way the toolbar's Fit does.
-        if (e.ChangedButton == MouseButton.Middle && e.ClickCount == 2)
-        {
-            viewModel.FitToViewCommand.Execute(null);
-            InvalidateVisual();
-            e.Handled = true;
-            return;
-        }
-
-        ViewerDrag drag = ViewerNavigation.DragFor(
-            ButtonOf(e.ChangedButton),
-            (Keyboard.Modifiers & ModifierKeys.Control) != 0,
-            (Keyboard.Modifiers & ModifierKeys.Shift) != 0);
+        ViewerDrag drag = ViewerNavigation.DragFor(ButtonOf(e.ChangedButton));
 
         if (drag == ViewerDrag.None)
             return;
 
         _drag = drag;
+        _dragButton = e.ChangedButton;
 
         // The drag is measured from where the press landed, not from wherever the pointer happened
         // to be when it last entered the pane.
-        _lastPointer = e.GetPosition(this);
+        _pressPoint = e.GetPosition(this);
+        _lastPointer = _pressPoint;
+
+        // The second click of a middle-button double-click frames the part — but a drag outranks it:
+        // the press still starts the gesture, and it only counts as a double-click if the pointer
+        // never left the spot. Without that, a second attempt at a drag was swallowed by the frame,
+        // and a frame of an already framed part looks like nothing happened at all — the gesture
+        // read as dead.
+        _maybeFrame = e.ChangedButton == MouseButton.Middle && e.ClickCount == 2;
 
         CaptureMouse();
         Focus();
@@ -274,6 +282,15 @@ public sealed class ToolpathCanvas : FrameworkElement
         _ => ViewerButton.Left
     };
 
+    /// <summary>True while the button that started the gesture is still down.</summary>
+    private bool IsStillHeld(MouseEventArgs e) => _dragButton switch
+    {
+        MouseButton.Left => e.LeftButton == MouseButtonState.Pressed,
+        MouseButton.Right => e.RightButton == MouseButtonState.Pressed,
+        MouseButton.Middle => e.MiddleButton == MouseButtonState.Pressed,
+        _ => false
+    };
+
     /// <inheritdoc />
     protected override void OnMouseMove(MouseEventArgs e)
     {
@@ -285,7 +302,7 @@ public sealed class ToolpathCanvas : FrameworkElement
         // A drag whose button is no longer down must not keep steering the view. A release the canvas
         // never saw — the capture taken away, the button let go over another window — otherwise left
         // the camera following the pointer with nothing held at all.
-        if (e.MiddleButton != MouseButtonState.Pressed)
+        if (!IsStillHeld(e))
         {
             EndDrag();
             return;
@@ -295,6 +312,13 @@ public sealed class ToolpathCanvas : FrameworkElement
         double dx = position.X - _lastPointer.X;
         double dy = position.Y - _lastPointer.Y;
         _lastPointer = position;
+
+        // Moving makes it a drag for good: whatever the click count said, this press is not a click.
+        if (_maybeFrame && (Math.Abs(position.X - _pressPoint.X) > ClickSlop ||
+                            Math.Abs(position.Y - _pressPoint.Y) > ClickSlop))
+        {
+            _maybeFrame = false;
+        }
 
         viewModel.Navigate(_drag, dx, dy);
 
@@ -307,7 +331,15 @@ public sealed class ToolpathCanvas : FrameworkElement
     {
         base.OnMouseUp(e);
 
+        bool frame = _maybeFrame;
         EndDrag();
+
+        if (!frame)
+            return;
+
+        // A middle double-click that never moved frames the part, the way the toolbar's Fit does.
+        ViewModel?.FitToViewCommand.Execute(null);
+        InvalidateVisual();
     }
 
     /// <inheritdoc />
@@ -344,6 +376,8 @@ public sealed class ToolpathCanvas : FrameworkElement
     /// <summary>Stop following the pointer, whatever ended the drag, and redraw in full.</summary>
     private void EndDrag()
     {
+        _maybeFrame = false;
+
         if (_drag == ViewerDrag.None)
             return;
 

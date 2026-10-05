@@ -22,7 +22,7 @@
     <sys:String x:Key="Viewer_Tool">공구</sys:String>
     <sys:String x:Key="Viewer_Executed">실행 구간</sys:String>
     <sys:String x:Key="Viewer_Overlay">좌표 표시</sys:String>
-    <sys:String x:Key="Viewer_View3DTip">자유 시점 — 가운데 드래그 회전, Ctrl+가운데 이동, Shift+가운데 확대/축소, 휠 확대(커서 기준), 가운데 더블클릭 맞춤</sys:String>
+    <sys:String x:Key="Viewer_View3DTip">자유 시점 — 좌드래그 이동, 우드래그(또는 가운데) 회전, 휠 확대(커서 기준), 가운데 더블클릭 맞춤</sys:String>
     <sys:String x:Key="Viewer_ViewXYTip">상면도(XY 평면)</sys:String>
     <sys:String x:Key="Viewer_ViewXZTip">정면도(XZ 평면)</sys:String>
     <sys:String x:Key="Viewer_ViewYZTip">측면도(YZ 평면)</sys:String>
