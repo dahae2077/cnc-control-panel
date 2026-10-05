@@ -14,24 +14,10 @@
              xmlns:viewer="clr-namespace:GrblPilot.Wpf.App.Features.Viewer"
              AutomationProperties.AutomationId="grbl.tab">
 <DockPanel Margin="4">
-    <!-- ── Left column: DRO + signals ── -->
-    <Border DockPanel.Dock="Left" Width="228" Padding="6"
-            Margin="0,0,6,0"
-            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
-            Background="#2D2D2D"
-            AutomationProperties.AutomationId="grbl.panel.left">
-        <ScrollViewer>
-            <StackPanel DataContext="{Binding Status}">
-                <machineStatus:DROControl />
-                <!-- Avalonia's Separator draws a horizontal rule in WPF; a one-pixel Border is the
-                     divider here (rule R18). -->
-                <Border Height="1" Background="#444" Margin="0,6" />
-                <machineStatus:SignalsControl />
-            </StackPanel>
-        </ScrollViewer>
-    </Border>
-
-    <!-- ── Right column: control panels + vertical quick tabs ── -->
+    <!-- ── Right column: DRO + signals, the switchable panel, jog, and the quick tabs ── -->
+    <!-- The DRO and the signals used to be their own column on the left. They are the readouts the
+         operator watches while jogging, so they now sit at the top of the jog's column instead — and
+         the left column is gone, which gives the program listing and the viewer that width back. -->
     <!-- Jog is not a switchable panel: it stays at the bottom (MainViewModel.SwitchQuickPanel). -->
     <DockPanel DockPanel.Dock="Right" Width="420" Margin="6,0,0,0">
         <!-- Vertical quick-tab buttons on the right edge -->
@@ -70,7 +56,7 @@
             </StackPanel>
         </Border>
 
-        <!-- Content area: quick panel (fills) + jog + MDI.
+        <!-- Content area: status readouts (fills) + jog + MDI.
              Declaring order is placement: the first Bottom child sits lowest, so MDI ends up at the
              very bottom and the jog panel above it. -->
         <DockPanel>
@@ -81,57 +67,78 @@
             <ScrollViewer DockPanel.Dock="Bottom" Margin="0,4,0,0">
                 <jog:JogView DataContext="{Binding Jog}" />
             </ScrollViewer>
-            <Grid>
-                <!-- ── Main panel (default) ── -->
-                <ScrollViewer Visibility="{Binding IsQuickPanelMain, Converter={StaticResource BoolToVisibility}}"
-                              AutomationProperties.AutomationId="grbl.quick.panel.main">
-                    <StackPanel>
-                        <Border Padding="6" Margin="0,0,0,4"
-                                BorderBrush="#555" BorderThickness="1" CornerRadius="3"
-                                Background="#2D2D2D">
-                            <workParameters:WorkParametersView DataContext="{Binding WorkParameters}" />
-                        </Border>
-                        <!-- Coolant / spindle / feed — one panel view per feature, all bound to the
-                             StatusViewModel. -->
-                        <machineStatus:CoolantPanelView DataContext="{Binding Status}" />
-                        <machineStatus:SpindlePanelView DataContext="{Binding Status}" />
-                        <machineStatus:FeedOverrideView DataContext="{Binding Status}" />
-                        <machineStatus:THCMonitorView DataContext="{Binding THCMonitor}" Margin="0,4,0,0" />
-                    </StackPanel>
-                </ScrollViewer>
 
-                <!-- ── Macro panel ── -->
-                <ScrollViewer Visibility="{Binding IsQuickPanelMacro, Converter={StaticResource BoolToVisibility}}"
-                              AutomationProperties.AutomationId="grbl.quick.panel.macro">
-                    <StackPanel Margin="4">
-                        <macros:MacroExecuteView DataContext="{Binding MacroExecute}" />
-                    </StackPanel>
-                </ScrollViewer>
+            <!-- What is left fills the gap: DRO and signals first, then the switchable panel.
+                 One scroller for the lot — the column is taller than the window once the readouts
+                 are in it, so it scrolls rather than squeezing a panel down to nothing. -->
+            <ScrollViewer AutomationProperties.AutomationId="grbl.column.right">
+                <StackPanel>
+                    <Border Padding="6" Margin="0,0,0,4"
+                            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
+                            Background="#2D2D2D"
+                            AutomationProperties.AutomationId="grbl.panel.status">
+                        <StackPanel DataContext="{Binding Status}">
+                            <machineStatus:DROControl />
+                            <!-- Avalonia's Separator draws a horizontal rule in WPF; a one-pixel
+                                 Border is the divider here (rule R18). -->
+                            <Border Height="1" Background="#444" Margin="0,6" />
+                            <machineStatus:SignalsControl />
+                        </StackPanel>
+                    </Border>
 
-                <!-- ── Goto panel ── -->
-                <ScrollViewer Visibility="{Binding IsQuickPanelGoto, Converter={StaticResource BoolToVisibility}}"
-                              AutomationProperties.AutomationId="grbl.quick.panel.goto">
-                    <StackPanel Margin="4">
-                        <goto:GotoView DataContext="{Binding Goto}" />
-                    </StackPanel>
-                </ScrollViewer>
+                    <Grid>
+                        <!-- ── Main panel (default) ── -->
+                        <ScrollViewer Visibility="{Binding IsQuickPanelMain, Converter={StaticResource BoolToVisibility}}"
+                                      AutomationProperties.AutomationId="grbl.quick.panel.main">
+                            <StackPanel>
+                                <Border Padding="6" Margin="0,0,0,4"
+                                        BorderBrush="#555" BorderThickness="1" CornerRadius="3"
+                                        Background="#2D2D2D">
+                                    <workParameters:WorkParametersView DataContext="{Binding WorkParameters}" />
+                                </Border>
+                                <!-- Coolant / spindle / feed — one panel view per feature, all bound to the
+                                     StatusViewModel. -->
+                                <machineStatus:CoolantPanelView DataContext="{Binding Status}" />
+                                <machineStatus:SpindlePanelView DataContext="{Binding Status}" />
+                                <machineStatus:FeedOverrideView DataContext="{Binding Status}" />
+                                <machineStatus:THCMonitorView DataContext="{Binding THCMonitor}" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </ScrollViewer>
 
-                <!-- ── Outline panel ── -->
-                <ScrollViewer Visibility="{Binding IsQuickPanelOutline, Converter={StaticResource BoolToVisibility}}"
-                              AutomationProperties.AutomationId="grbl.quick.panel.outline">
-                    <StackPanel Margin="4">
-                        <outline:OutlineView DataContext="{Binding Outline}" />
-                    </StackPanel>
-                </ScrollViewer>
+                        <!-- ── Macro panel ── -->
+                        <ScrollViewer Visibility="{Binding IsQuickPanelMacro, Converter={StaticResource BoolToVisibility}}"
+                                      AutomationProperties.AutomationId="grbl.quick.panel.macro">
+                            <StackPanel Margin="4">
+                                <macros:MacroExecuteView DataContext="{Binding MacroExecute}" />
+                            </StackPanel>
+                        </ScrollViewer>
 
-                <!-- ── Machine position panel ── -->
-                <ScrollViewer Visibility="{Binding IsQuickPanelMachinePos, Converter={StaticResource BoolToVisibility}}"
-                              AutomationProperties.AutomationId="grbl.quick.panel.machinePos">
-                    <StackPanel Margin="4">
-                        <machineStatus:MachinePositionView DataContext="{Binding MachinePosition}" />
-                    </StackPanel>
-                </ScrollViewer>
-            </Grid>
+                        <!-- ── Goto panel ── -->
+                        <ScrollViewer Visibility="{Binding IsQuickPanelGoto, Converter={StaticResource BoolToVisibility}}"
+                                      AutomationProperties.AutomationId="grbl.quick.panel.goto">
+                            <StackPanel Margin="4">
+                                <goto:GotoView DataContext="{Binding Goto}" />
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- ── Outline panel ── -->
+                        <ScrollViewer Visibility="{Binding IsQuickPanelOutline, Converter={StaticResource BoolToVisibility}}"
+                                      AutomationProperties.AutomationId="grbl.quick.panel.outline">
+                            <StackPanel Margin="4">
+                                <outline:OutlineView DataContext="{Binding Outline}" />
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- ── Machine position panel ── -->
+                        <ScrollViewer Visibility="{Binding IsQuickPanelMachinePos, Converter={StaticResource BoolToVisibility}}"
+                                      AutomationProperties.AutomationId="grbl.quick.panel.machinePos">
+                            <StackPanel Margin="4">
+                                <machineStatus:MachinePositionView DataContext="{Binding MachinePosition}" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
         </DockPanel>
     </DockPanel>
 
