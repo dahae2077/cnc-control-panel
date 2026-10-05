@@ -62,6 +62,10 @@ function Stop-TrackedProcesses {
         if (Get-Process -Id $processId -ErrorAction SilentlyContinue) {
             Stop-Process -Id $processId -Force
             Write-Host ("stopped {0} (pid {1})" -f $parts[0], $processId)
+
+            # Wait for the exit: a running app holds its own bin DLLs, and the build below would
+            # fail to copy them (MSB3027) while it is still shutting down.
+            Wait-Process -Id $processId -Timeout 10 -ErrorAction SilentlyContinue
         }
     }
 
@@ -72,6 +76,9 @@ if ($Stop) {
     Stop-TrackedProcesses
     exit 0
 }
+
+# Stop the previous pair *before* building: the app locks the DLLs in its own output folder.
+Stop-TrackedProcesses
 
 Write-Host "Building $Configuration..."
 dotnet build (Join-Path $repo 'GrblPilot.slnx') -c $Configuration -v q --nologo
@@ -94,8 +101,6 @@ $appExe = Join-Path $repo "GrblPilot.Wpf.App\bin\$Configuration\net10.0-windows\
 foreach ($exe in @($simulatorExe, $appExe)) {
     if ([string]::IsNullOrEmpty($exe) -or -not (Test-Path $exe)) { throw "Not found: $exe" }
 }
-
-Stop-TrackedProcesses   # never leave a previous pair behind
 
 $simulator = Start-Process -FilePath $simulatorExe `
     -ArgumentList '--port', $Port, '--plan-buffer', $PlanBufferSize `
