@@ -46,6 +46,14 @@ public sealed class ToolpathCanvas : FrameworkElement
         Focusable = true;
         AllowDrop = true;
 
+        // Everything drawn here is projected from wherever the camera happens to be looking, and that
+        // is not always inside the pane: zooming in on a detail puts most of the part outside it, and
+        // the machine can be parked away from the program. WPF does not clip an element's own drawing
+        // to its layout bounds (measured — 51,600 pixels of a bare FrameworkElement's rectangle landed
+        // outside it), so without this the path, the grid and the tool crosshair are painted over the
+        // toolbar above the viewport and the program listing beside it.
+        ClipToBounds = true;
+
         DragOver += OnDragOver;
         Drop += OnDrop;
 

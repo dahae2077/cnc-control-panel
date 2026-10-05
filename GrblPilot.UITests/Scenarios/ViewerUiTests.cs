@@ -7,6 +7,9 @@
  */
 
 using System.IO;
+using System.Numerics;
+using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using GrblPilot.Wpf.App.Controls;
 using GrblPilot.Wpf.App.Features.Viewer;
@@ -118,6 +121,74 @@ public sealed class ViewerUiTests(ITestOutputHelper output) : UiTestBase(output)
                 ui.Capture(artifacts.ScreenPath);
                 Output.WriteLine($"decorated viewer pixels: {pixels}");
             });
+        });
+
+    /// <summary>
+    /// The viewer paints in its own pane and nowhere else.
+    /// </summary>
+    /// <remarks>
+    /// WPF does not clip an element to its layout bounds, so a viewer whose geometry does not fit the
+    /// pane — the machine parked away from the program, or the operator zoomed in on a detail — painted
+    /// over the toolbar above it and the program listing beside it (measured on a bare
+    /// <c>FrameworkElement</c>: 51,600 pixels past its own bounds, all of them gone with
+    /// <c>ClipToBounds = true</c>). The path here is zoomed past the pane on purpose, and it is the only
+    /// thing drawn, so every pixel outside the canvas is a pixel that left the pane.
+    /// </remarks>
+    [Fact]
+    public void EverythingTheViewerDraws_StaysInsideItsPane() =>
+        RunScenario("viewer-clipping", (session, artifacts) =>
+        {
+            var viewModel = session.Main.GCodeViewer!;
+
+            Quiet(viewModel);
+
+            // The pane's own fill is pinned, so the pixels counted inside it are the path's: the
+            // viewer configuration is persisted between runs and cannot be trusted.
+            viewModel.Config.BlackBackground = false;
+
+            string path = WriteProgram(artifacts, Program);
+            _ = session.Job.LoadFileCommand.ExecuteAsync(path);
+
+            session.Ui.WaitFor(() => viewModel.HasToolpath, TimeSpan.FromSeconds(5))
+                .Should().BeTrue($"the viewer must build geometry from the loaded program\n{session.DumpState()}");
+
+            // A pane of its own on a plain white surface: what the canvas draws beyond its own
+            // rectangle shows up as a pixel that is not the surface.
+            var surface = new Grid { Background = Brushes.White };
+            var canvas = new ToolpathCanvas
+            {
+                DataContext = viewModel,
+                Width = 200d,
+                Height = 150d,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+
+            surface.Children.Add(canvas);
+
+            UiViewHost.OnInactiveWindow(session, surface, ui =>
+            {
+                // Look closely at the middle of the bottom edge of the part (10, 0): the pane then
+                // covers a millimetre or so of the path while the other twenty millimetres of it
+                // reach far outside — the operator's "zoom in on a detail", and the case in which
+                // the drawing left the pane.
+                viewModel.Camera.SetView(new Vector3(10f, 0f, 2f), new Vector3(0f, 0f, -2f), Vector3.UnitY);
+                canvas.Refresh();
+                ui.Pump();
+
+                Rect pane = canvas.TransformToAncestor(surface)
+                    .TransformBounds(new Rect(new Point(0d, 0d), canvas.RenderSize));
+
+                int drawn = Pixels.CountNonBackground(ui.Window, BackgroundOf(viewModel), pane);
+                int outside = Pixels.CountNonBackgroundOutside(ui.Window, Colors.White, pane);
+
+                drawn.Should().BeGreaterThan(100, "the piece of the path in the pane must be drawn");
+                outside.Should().Be(0,
+                    $"nothing the viewer draws may leave the pane (pane={pane}, outside={outside} pixels)");
+
+                ui.Capture(artifacts.ScreenPath);
+                Output.WriteLine($"viewer clipping: pane={pane}, drawn={drawn}, outside={outside}");
+            }, 900d, 700d);
         });
 
     [Fact]

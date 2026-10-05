@@ -26,17 +26,34 @@ public static class UiViewHost
     public static void OnInactiveWindow(UiSession session, UserControl view, object viewModel,
                                         Action<Ui> assert)
     {
-        ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(view);
-        ArgumentNullException.ThrowIfNull(assert);
 
         view.DataContext = viewModel;
 
+        OnInactiveWindow(session, view, assert, 480d, 360d);
+    }
+
+    /// <summary>
+    /// Shows arbitrary content on an inactive window — for a claim about <b>what a control paints
+    /// around itself</b>, which needs a surface whose pixels can be read next to it.
+    /// </summary>
+    /// <remarks>
+    /// The caller owns <paramref name="content"/>: it is expected to carry a known background, so a
+    /// pixel that is not that background was drawn by the control under test. The window is the caller's
+    /// size, because a claim about what is painted <em>around</em> a control needs room around it.
+    /// </remarks>
+    public static void OnInactiveWindow(UiSession session, FrameworkElement content, Action<Ui> assert,
+                                        double width, double height)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(assert);
+
         var window = new Window
         {
-            Content = view,
-            Width = 480,
-            Height = 360,
+            Content = content,
+            Width = width,
+            Height = height,
             ShowActivated = false,
             ShowInTaskbar = false,
             WindowStartupLocation = WindowStartupLocation.CenterScreen,
