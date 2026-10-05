@@ -25,5 +25,7 @@
     <!-- false keeps the element's place (Hidden, not Collapsed): the jog panel's A/B/C pairs are
          laid out for axes the controller may not have, and hiding one must not shift the rest. -->
     <converters:BoolToHiddenVisibilityConverter x:Key="BoolToHiddenVisibility" />
+    <!-- The jog step row: the selector takes all of it until a step is typed beside it. -->
+    <converters:StepSelectorTrackConverter x:Key="StepSelectorTrack" />
 
 </ResourceDictionary>

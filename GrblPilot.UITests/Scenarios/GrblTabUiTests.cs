@@ -146,24 +146,37 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
         });
 
     /// <summary>
-    /// The step row: F and its box are pinned to the right edge, and the typed step fills what the
-    /// fixed ends leave. The typed box used to be a fixed 60px beside the words "Feed rate:", which
-    /// on this panel left it too narrow to type into.
+    /// The step row: the selector takes the whole row while a preset step is chosen, F and its box
+    /// stay pinned to the right edge, and picking the typed entry hands the middle to the box beside
+    /// the selector. That box used to be a fixed 60px next to the words "Feed rate:", which on this
+    /// panel left it too narrow to type into.
     /// </summary>
     [Fact]
-    public void TheTypedStepBox_FillsWhatTheRightHandPairLeaves() =>
+    public void TheStepRow_ShrinksTheSelectorOnlyForATypedStep() =>
         RunScenario("grbl-jog-step-row", (session, artifacts) =>
         {
-            session.Main.Jog.JogStepIndex = UI.Features.Jog.JogViewModel.CustomStepIndex;
-            session.Ui.Pump();
-
+            var jog = session.Main.Jog;
+            var selector = session.Ui.Require<ComboBox>("jog.combo.step");
             var typed = session.Ui.Require<TextBox>("jog.box.customStep");
             var feed = session.Ui.Require<TextBox>("jog.box.feed");
             Control panel = session.Ui.Require<Control>("jog.view");
 
+            // A preset step: the selector has the row to itself.
+            jog.JogStepIndex = 1;
+            session.Ui.Pump();
+
+            selector.ActualWidth.Should().BeGreaterThan(150d,
+                $"a preset step leaves the selector the whole row (it is {selector.ActualWidth:F0} wide)");
+
+            // The typed entry: the selector gives the middle back to the box.
+            jog.JogStepIndex = UI.Features.Jog.JogViewModel.CustomStepIndex;
+            session.Ui.Pump();
+
             typed.IsVisible.Should().BeTrue("the typed entry is the step the selector is on");
             typed.ActualWidth.Should().BeGreaterThan(60d,
                 "the box it replaced was a fixed, cramped 60px");
+            selector.ActualWidth.Should().BeLessThan(120d,
+                $"the selector drops back to its usual width (it is {selector.ActualWidth:F0} wide)");
 
             double feedRight = feed.TranslatePoint(
                 new System.Windows.Point(feed.ActualWidth, 0d), panel).X;

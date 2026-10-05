@@ -113,3 +113,38 @@ public sealed class BoolToHiddenVisibilityConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => value is Visibility visibility && visibility == Visibility.Visible;
 }
+
+/// <summary>
+/// Shares the jog step row between the selector and the box for a typed step: while a preset step is
+/// chosen the selector takes the whole row, and once the operator types their own step it drops back
+/// to its usual width so the box beside it has something to type into.
+/// </summary>
+/// <remarks>
+/// This returns a <see cref="GridLength"/> — a track width — rather than a width for the control, so
+/// the split lives in the row's column definitions and the selector stays a plain <c>ComboBox</c>
+/// with no style of its own. <c>ConverterParameter</c> names the track: <c>"selector"</c> for the
+/// selector's, anything else for the typed-entry one.
+/// </remarks>
+public sealed class StepSelectorTrackConverter : IValueConverter
+{
+    /// <summary>
+    /// Width of the selector's track once the typed box appears beside it. A little wider than the
+    /// selector itself, because the selector carries a margin on that side.
+    /// </summary>
+    private const double SelectorWidth = 90d;
+
+    /// <inheritdoc />
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        bool typed = value is bool flag && flag;
+
+        if ((parameter as string) != "typed")
+            return typed ? new GridLength(SelectorWidth) : new GridLength(1d, GridUnitType.Star);
+
+        return typed ? new GridLength(1d, GridUnitType.Star) : new GridLength(0d);
+    }
+
+    /// <inheritdoc />
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => DependencyProperty.UnsetValue;
+}
