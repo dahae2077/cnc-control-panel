@@ -9,50 +9,58 @@
         AutomationProperties.AutomationId="shell.window">
 
     <!--
-      Phase 0 shell: the main tab strip only. The menu bar, icon toolbar, status bar and the real
-      feature panels arrive in Phases 1-4 (docs/wpf-migration-file-map.md §6).
+      Phase 0/1 shell: the main tab strip only. The menu bar, icon toolbar, status bar and the real
+      feature panels arrive in Phases 2-4 (docs/wpf-migration-file-map.md §6).
 
       Tab order == MainViewModel's index contract (AppSettingsTabIndex). Adding or removing a tab
       means updating that constant and the surface tests too.
       Tab headers carry AutomationId because the UI tests look controls up by ID, never by the
-      localised header text (design §6.8).
+      localised header text (design §6.8). Headers come from the string dictionaries through
+      {DynamicResource}, so switching culture updates them without a restart.
     -->
     <DockPanel>
         <TabControl DockPanel.Dock="Top"
                     SelectedIndex="{Binding MainTabIndex}"
                     AutomationProperties.AutomationId="shell.tabs.main">
 
+            <!-- 'Grbl' is a protocol name, not a translated word. -->
             <TabItem Header="Grbl" AutomationProperties.AutomationId="shell.tab.grbl">
                 <TextBlock Text="Grbl tab — GrblTabView (Phase 3)"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
             </TabItem>
 
-            <TabItem Header="Probing" AutomationProperties.AutomationId="shell.tab.probing">
+            <TabItem Header="{DynamicResource Menu_Probing}"
+                     AutomationProperties.AutomationId="shell.tab.probing">
                 <TextBlock Text="Probing tab — ProbingView (Phase 2)"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
             </TabItem>
 
-            <TabItem Header="Lathe wizards" AutomationProperties.AutomationId="shell.tab.lathe">
+            <TabItem Header="{DynamicResource Menu_LatheWizards}"
+                     AutomationProperties.AutomationId="shell.tab.lathe">
                 <TextBlock Text="Lathe wizards tab (Phase 4)"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
             </TabItem>
 
-            <TabItem Header="Offsets" AutomationProperties.AutomationId="shell.tab.offsets">
+            <TabItem Header="{DynamicResource Menu_Offsets}"
+                     AutomationProperties.AutomationId="shell.tab.offsets">
                 <TextBlock Text="Offsets tab — OffsetView (Phase 4)"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
             </TabItem>
 
-            <TabItem Header="Tools" AutomationProperties.AutomationId="shell.tab.tools">
+            <TabItem Header="{DynamicResource Menu_Tools}"
+                     AutomationProperties.AutomationId="shell.tab.tools">
                 <TextBlock Text="Tools tab — ToolView (Phase 4)"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
             </TabItem>
 
-            <TabItem Header="Grbl settings" AutomationProperties.AutomationId="shell.tab.settings">
+            <TabItem Header="{DynamicResource Main_TabGrblSettings}"
+                     AutomationProperties.AutomationId="shell.tab.settings">
                 <TextBlock Text="Grbl settings tab — SettingsView (Phase 4)"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
             </TabItem>
 
-            <TabItem Header="App settings" AutomationProperties.AutomationId="shell.tab.appSettings">
+            <TabItem Header="{DynamicResource Main_TabAppSettings}"
+                     AutomationProperties.AutomationId="shell.tab.appSettings">
                 <TextBlock Text="App settings tab — AppConfigView (Phase 2)"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
             </TabItem>

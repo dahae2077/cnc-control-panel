@@ -9,8 +9,11 @@
 using System.Windows;
 using System.Windows.Threading;
 using GrblPilot.Core.Diagnostics;
+using GrblPilot.UI.Services;
 using GrblPilot.UI.Shell;
 using GrblPilot.Wpf.App.Extensions;
+using GrblPilot.Wpf.App.Services;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -37,8 +40,15 @@ public partial class App : Application
 
         try
         {
+            // Resources first: the views are loaded while the window is created below.
+            AppThemes.Install(this);
+
             _host = BuildHost(e.Args);
             _hostStartup = StartHostAsync(_host);
+
+            // Default language first: creating the ViewModels applies the user's persisted
+            // selection (AppConfig), which must win over appsettings.
+            ApplyConfiguredCulture();
             ShowMainWindow();
         }
         catch (Exception ex)
@@ -46,6 +56,20 @@ public partial class App : Application
             ReportStartupFailure(ex);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Applies the UI language from appsettings (<c>App:Locale</c>). Unknown values fall back to the
+    /// default culture inside <see cref="LocalizationService"/>.
+    /// </summary>
+    private void ApplyConfiguredCulture()
+    {
+        if (_host is null)
+            return;
+
+        var configuration = _host.Services.GetRequiredService<IConfiguration>();
+        var localization = _host.Services.GetRequiredService<ILocalizationService>();
+        localization.Apply(configuration.GetValue("App:Locale", LocalizationService.DefaultCulture));
     }
 
     /// <summary>

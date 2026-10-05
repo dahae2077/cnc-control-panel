@@ -1,0 +1,98 @@
+/*
+ * LocalizationUiTests.cs - part of GrblPilot UI tests
+ *
+ * Phase 1 acceptance: the string dictionaries are wired into the rendered shell, culture switching
+ * changes what is on screen, and neither culture is missing a key.
+ *
+ * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ */
+
+using System.Windows;
+using GrblPilot.UI.Services;
+using GrblPilot.Wpf.App.Services;
+using Xunit.Abstractions;
+
+namespace GrblPilot.UITests.Scenarios;
+
+/// <summary>
+/// Holds the resource plumbing that the Avalonia head had: strings come from per-culture
+/// dictionaries, switching culture updates the live UI, and the two dictionaries stay complete.
+/// </summary>
+public sealed class LocalizationUiTests(ITestOutputHelper output) : UiTestBase(output)
+{
+    /// <summary>A header that exists in both dictionaries (tab 1: Probing).</summary>
+    private const string ProbingTabId = "shell.tab.probing";
+
+    [Fact]
+    public void SwitchingCulture_ChangesWhatTheUserSees() =>
+        RunScenario("language-switch-headers", (session, _) =>
+        {
+            var localization = session.Services.GetRequiredService<ILocalizationService>();
+
+            localization.Apply("ko-KR");
+            session.Ui.Pump();
+            string? korean = session.Ui.Text(ProbingTabId);
+            korean.Should().NotBeNullOrWhiteSpace("the header must resolve from the Korean dictionary");
+
+            localization.Apply("en-US");
+            session.Ui.Pump();
+            string? english = session.Ui.Text(ProbingTabId);
+            english.Should().NotBeNullOrWhiteSpace("the header must resolve from the English dictionary");
+
+            english.Should().NotBe(korean,
+                "switching culture must change the rendered header, or DynamicResource is not wired");
+
+            Output.WriteLine($"ko='{korean}' en='{english}'");
+        });
+
+    [Fact]
+    public void UnknownCulture_FallsBackToTheDefaultAndStillRenders() =>
+        RunScenario("language-unknown-culture", (session, _) =>
+        {
+            var localization = session.Services.GetRequiredService<ILocalizationService>();
+
+            localization.Apply("xx-XX");
+            session.Ui.Pump();
+
+            localization.CurrentCulture.Should().Be(LocalizationService.DefaultCulture,
+                "a stale setting must never leave the UI without strings");
+            session.Ui.Text(ProbingTabId).Should().NotBeNullOrWhiteSpace();
+        });
+
+    [Fact]
+    public void SwitchingTheme_KeepsTheShellRendered() =>
+        RunScenario("theme-switch", (session, _) =>
+        {
+            var theme = session.Services.GetRequiredService<IThemeService>();
+
+            theme.Apply(true);
+            session.Ui.Pump();
+            Application.Current!.ThemeMode.Should().Be(ThemeMode.Dark);
+            session.Ui.IsVisibleAndSized("shell.tabs.main").Should().BeTrue(
+                "the Fluent theme swap must not tear the layout down");
+
+            theme.Apply(false);
+            session.Ui.Pump();
+            Application.Current.ThemeMode.Should().Be(ThemeMode.Light);
+            session.Ui.IsVisibleAndSized("shell.tabs.main").Should().BeTrue();
+        });
+
+    [Fact]
+    public void BothCultureDictionaries_DefineTheSameKeys() =>
+        UiPlatform.Run(() =>
+        {
+            ICollection<object?> korean = KeysOf("ko-KR");
+            ICollection<object?> english = KeysOf("en-US");
+
+            korean.Should().NotBeEmpty();
+            english.Should().BeEquivalentTo(korean,
+                "a key missing from one culture renders an empty control instead of a translated one");
+        });
+
+    /// <summary>Keys of a culture dictionary, loaded exactly the way the service loads it.</summary>
+    private static ICollection<object?> KeysOf(string culture)
+    {
+        var dictionary = new ResourceDictionary { Source = new Uri(LocalizationService.UriFor(culture)) };
+        return dictionary.Keys.Cast<object?>().ToList();
+    }
+}

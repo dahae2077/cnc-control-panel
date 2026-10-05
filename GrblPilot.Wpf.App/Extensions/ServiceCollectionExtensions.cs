@@ -54,9 +54,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IThemeService, WpfThemeService>();
         services.AddSingleton<IUrlService, UrlService>();
         services.AddSingleton<IUiDispatcher, WpfUiDispatcher>();
+        services.AddSingleton<ILocalizationService, LocalizationService>();
 
-        // The shell view. WindowService (dialogs) and the localisation service arrive in Phase 1;
-        // until then AddGrblPilotUI's NullWindowService fallback keeps dialog commands harmless.
+        // The shell view. WindowService (dialogs) arrives with the dialog views in Phase 2; until then
+        // AddGrblPilotUI's NullWindowService fallback keeps dialog commands harmless.
         services.AddSingleton<Shell.MainWindow>();
 
         return services;

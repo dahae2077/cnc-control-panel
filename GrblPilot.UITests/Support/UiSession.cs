@@ -8,8 +8,11 @@
 
 using System.Text;
 using System.Windows;
+using GrblPilot.UI.Services;
 using GrblPilot.UI.Shell;
+using GrblPilot.Wpf.App;
 using GrblPilot.Wpf.App.Extensions;
+using GrblPilot.Wpf.App.Services;
 using GrblPilot.Wpf.App.Shell;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -69,6 +72,12 @@ public sealed class UiSession : IDisposable
             .Build();
 
         host.Start();
+
+        // Resources and the default culture: production does this in App.OnStartup, and a scenario
+        // must see the same strings the user would. Idempotent, so repeated sessions are fine.
+        AppThemes.Install(Application.Current!);
+        host.Services.GetRequiredService<ILocalizationService>()
+            .Apply(LocalizationService.DefaultCulture);
 
         var window = host.Services.GetRequiredService<MainWindow>();
         var main = host.Services.GetRequiredService<MainViewModel>();

@@ -33,6 +33,8 @@
     <Using Include="FluentAssertions" />
     <!-- Every scenario file works through the harness, so Support is imported globally. -->
     <Using Include="GrblPilot.UITests.Support" />
+    <!-- Scenarios resolve services from the session's container. -->
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
   </ItemGroup>
 
 </Project>
