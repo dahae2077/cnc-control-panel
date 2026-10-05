@@ -12,8 +12,8 @@ namespace GrblPilot.IntegrationTests.ViewModel;
 
 /// <summary>
 /// Pins the viewer ViewModel contract: a loaded program becomes one snapshot with real bounds,
-/// the progress highlight follows the source lines, and the camera round-trips through the
-/// viewer settings.
+/// the progress highlight follows the machine's reported coordinates
+/// (<c>GCodeViewerToolMotionTests</c>), and the camera round-trips through the viewer settings.
 /// </summary>
 public class GCodeViewerViewModelTests
 {
@@ -78,8 +78,6 @@ public class GCodeViewerViewModelTests
     {
         var viewModel = CreateViewModel();
         Load(viewModel, "G1 X10");
-        viewModel.SetProgress(1);
-        viewModel.ExecutedSegmentCount.Should().Be(1);
 
         viewModel.ClearCommand.Execute(null);
 
@@ -97,18 +95,6 @@ public class GCodeViewerViewModelTests
         viewModel.RenderCommand.Execute(null);
 
         viewModel.HasToolpath.Should().BeFalse();
-    }
-
-    [Fact]
-    public void SetProgress_HighlightsTheSegmentsAlreadyExecuted()
-    {
-        var viewModel = CreateViewModel();
-        Load(viewModel, "G1 X1", "G1 X2", "G1 X3");
-        uint secondLine = viewModel.Geometry.LineNumbers[1];
-
-        viewModel.SetProgress(secondLine);
-
-        viewModel.ExecutedSegmentCount.Should().Be(2);
     }
 
     [Fact]

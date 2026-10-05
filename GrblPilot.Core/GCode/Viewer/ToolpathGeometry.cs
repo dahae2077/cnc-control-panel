@@ -1,7 +1,7 @@
 /*
  * ToolpathGeometry.cs - part of ioSender Core library
  *
- * v0.01 / 2026-10-04 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-05 / Io Engineering (Terje Io)
  */
 
 /*
@@ -65,7 +65,8 @@ public enum ToolpathMoveType
 /// a job with hundreds of thousands of moves must not allocate an object — or raise a
 /// collection-changed event — per move. Grouping by move type is done by the renderer
 /// while it walks <see cref="Kinds"/>, and progress highlighting is a prefix of the
-/// program-order array (see <see cref="ExecutedSegmentCount"/>).
+/// program-order array (<see cref="ToolpathProgress"/> turns the machine's reported
+/// position into that prefix).
 /// </para>
 /// </summary>
 public sealed class ToolpathGeometry
@@ -89,7 +90,7 @@ public sealed class ToolpathGeometry
     }
 
     public ToolpathGeometry(float[] segments, byte[] kinds, uint[] lineNumbers,
-                            GcodeBoundingBox bounds, float[]? durations = null)
+                            GcodeBoundingBox bounds)
     {
         ArgumentNullException.ThrowIfNull(segments);
         ArgumentNullException.ThrowIfNull(kinds);
@@ -106,19 +107,10 @@ public sealed class ToolpathGeometry
                 $"Expected {kinds.Length} line numbers for {kinds.Length} segments, got {lineNumbers.Length}.",
                 nameof(lineNumbers));
 
-        if (durations is not null && durations.Length != kinds.Length)
-            throw new ArgumentException(
-                $"Expected {kinds.Length} durations for {kinds.Length} segments, got {durations.Length}.",
-                nameof(durations));
-
         Segments = segments;
         Kinds = kinds;
         LineNumbers = lineNumbers;
         Bounds = bounds;
-
-        // A geometry built without them simply has no timing, and the tool marker then jumps
-        // from move to move as the controller's acknowledgements arrive.
-        Durations = durations ?? new float[kinds.Length];
 
         foreach (byte kind in kinds)
         {
@@ -134,24 +126,10 @@ public sealed class ToolpathGeometry
     public byte[] Kinds { get; }
 
     /// <summary>
-    /// Source line number of each segment, ascending in program order. The renderer uses
-    /// this to highlight the part of the path the controller has already executed.
+    /// Source line number of each segment, ascending in program order — which line a segment came
+    /// from, so a line-based view (the program listing) can be mapped onto the path.
     /// </summary>
     public uint[] LineNumbers { get; }
-
-    /// <summary>
-    /// Estimated seconds each segment takes, parallel to <see cref="Kinds"/>; 0 when unknown.
-    /// </summary>
-    /// <remarks>
-    /// Distance over the programmed feed rate. The viewer uses it to show the tool travelling
-    /// along the move it has already sent instead of standing still until the controller
-    /// acknowledges it, which on a slow move is seconds away.
-    /// </remarks>
-    public float[] Durations { get; }
-
-    /// <summary>Estimated seconds for one segment; 0 when the timing is unknown.</summary>
-    public double DurationOf(int index) =>
-        index >= 0 && index < Durations.Length ? Durations[index] : 0d;
 
     /// <summary>Axis-aligned bounds of every emitted segment endpoint.</summary>
     public GcodeBoundingBox Bounds { get; }
@@ -180,25 +158,4 @@ public sealed class ToolpathGeometry
         Segments[index * FloatsPerSegment + 3],
         Segments[index * FloatsPerSegment + 4],
         Segments[index * FloatsPerSegment + 5]);
-
-    /// <summary>
-    /// How many leading segments the controller has already executed when it is about to
-    /// run <paramref name="lineNumber"/>. Segments are in program order and
-    /// <see cref="LineNumbers"/> ascends, so this is a binary search.
-    /// </summary>
-    public int ExecutedSegmentCount(uint lineNumber)
-    {
-        int low = 0, high = SegmentCount;
-
-        while (low < high)
-        {
-            int mid = (low + high) >> 1;
-            if (LineNumbers[mid] <= lineNumber)
-                low = mid + 1;
-            else
-                high = mid;
-        }
-
-        return low;
-    }
 }

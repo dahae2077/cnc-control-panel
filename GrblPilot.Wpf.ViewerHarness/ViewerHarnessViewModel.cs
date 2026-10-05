@@ -2,16 +2,19 @@
  * ViewerHarnessViewModel.cs - part of the GrblPilot viewer harness
  *
  * Drives the real GCodeViewerViewModel from a standalone window: inject a program, stream it line by
- * line the way a running job does, and read the numbers the viewer works with — including the frame
- * counter, which is what tells a slow repaint apart from a frozen window.
+ * line the way a running job does, report where the machine stands after each line, and read the
+ * numbers the viewer works with — including the frame counter, which is what tells a slow repaint
+ * apart from a frozen window.
  *
- * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-05 / Io Engineering (Terje Io)
  */
 
 using System.Text;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GrblPilot.Core.GCode.Tokens;
+using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Job;
 using GrblPilot.UI.Features.Viewer;
 
@@ -27,6 +30,7 @@ public sealed partial class ViewerHarnessViewModel : ObservableObject, IDisposab
     private static readonly int[] PresetSizes = [1_000, 10_000, 50_000];
 
     private readonly ScriptedJobRunner _runner;
+    private readonly ScriptedCommunicationStream _stream;
     private readonly DispatcherTimer _timer;
     private long _frames;
     private long _framesAtLastSample;
@@ -35,14 +39,19 @@ public sealed partial class ViewerHarnessViewModel : ObservableObject, IDisposab
     private double _framesPerSecondSum;
     private int _fpsSamples;
 
+    /// <summary>Path segment the scripted machine is standing at the end of; -1 before the first.</summary>
+    private int _positionSegment = -1;
+
     /// <summary>The viewer under test.</summary>
     public GCodeViewerViewModel Viewer { get; }
 
     /// <summary>Wires the panel to the viewer and the scripted controller.</summary>
-    public ViewerHarnessViewModel(GCodeViewerViewModel viewer, ScriptedJobRunner runner)
+    public ViewerHarnessViewModel(GCodeViewerViewModel viewer, ScriptedJobRunner runner,
+                                  ScriptedCommunicationStream stream)
     {
         Viewer = viewer;
         _runner = runner;
+        _stream = stream;
 
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Background, OnTick, Dispatcher.CurrentDispatcher);
         GcodeText = SampleProgram;
@@ -110,6 +119,7 @@ public sealed partial class ViewerHarnessViewModel : ObservableObject, IDisposab
     private void Inject()
     {
         StopTimer();
+        _positionSegment = -1;
         _runner.Publish(SplitLines(GcodeText));
         CurrentLine = 0;
         OnPropertyChanged(nameof(TotalLines));
@@ -147,6 +157,9 @@ public sealed partial class ViewerHarnessViewModel : ObservableObject, IDisposab
     [RelayCommand]
     private void Start()
     {
+        _positionSegment = -1;
+        ReportProgramStart();
+
         _ = _runner.StartAsync();
         _timer.Interval = TickInterval();
         _timer.Start();
@@ -167,15 +180,24 @@ public sealed partial class ViewerHarnessViewModel : ObservableObject, IDisposab
         StopTimer();
         _ = _runner.StopAsync();
         CurrentLine = 0;
+        _positionSegment = -1;
     }
 
     /// <summary>Report one line as done (the smallest step a running job makes).</summary>
     [RelayCommand]
-    private void Step() => CurrentLine = _runner.Advance(1);
+    private void Step()
+    {
+        CurrentLine = _runner.Advance(1);
+        ReportMachinePosition(CurrentLine);
+    }
 
     /// <summary>Report a hundred lines as done, in one burst.</summary>
     [RelayCommand]
-    private void StepBurst() => CurrentLine = _runner.Advance(100);
+    private void StepBurst()
+    {
+        CurrentLine = _runner.Advance(100);
+        ReportMachinePosition(CurrentLine);
+    }
 
     /// <summary>Park on a manual tool change (`M6`) without streaming anything.</summary>
     [RelayCommand]
@@ -203,6 +225,11 @@ public sealed partial class ViewerHarnessViewModel : ObservableObject, IDisposab
     /// controller does while it executes a long move with a full planner buffer. Watch the line counter
     /// stop while the frame counter keeps climbing: that difference is the whole diagnosis.
     /// </summary>
+    /// <remarks>
+    /// The machine stops reporting with it (the timer is what reports lines and positions), which is
+    /// what the 15-second silence button in the viewer docs is about: the tool marker stops moving
+    /// because nothing says it moved.
+    /// </remarks>
     [RelayCommand]
     private async Task SimulateLongMoveAsync()
     {
@@ -245,9 +272,45 @@ public sealed partial class ViewerHarnessViewModel : ObservableObject, IDisposab
     private void OnTick(object? sender, EventArgs e)
     {
         CurrentLine = _runner.Advance(1);
+        ReportMachinePosition(CurrentLine);
 
         if (_runner.State is GrblPilot.Core.Job.JobState.Completed)
             StopTimer();
+    }
+
+    /// <summary>
+    /// Put the scripted machine where the controller would be after the given line: at the end of
+    /// the last move that line made. The harness only knows "line N is done", and this is the same
+    /// information a real controller turns into the position it reports.
+    /// </summary>
+    private void ReportMachinePosition(int line)
+    {
+        ToolpathGeometry geometry = Viewer.Geometry;
+
+        if (geometry.IsEmpty)
+            return;
+
+        int segment = Math.Max(0, _positionSegment);
+
+        while (segment + 1 < geometry.SegmentCount && geometry.LineNumbers[segment + 1] <= line)
+            segment++;
+
+        // The line has not produced a move yet (it is a modal or comment block, or the program has
+        // not got that far): a controller would still be standing where it was.
+        if (geometry.LineNumbers[segment] > line)
+            return;
+
+        _positionSegment = segment;
+        _stream.Report(geometry.EndOf(segment));
+    }
+
+    /// <summary>Report the start of the program, so the marker begins at the first move.</summary>
+    private void ReportProgramStart()
+    {
+        ToolpathGeometry geometry = Viewer.Geometry;
+
+        if (!geometry.IsEmpty)
+            _stream.Report(geometry.StartOf(0));
     }
 
     private TimeSpan TickInterval() =>

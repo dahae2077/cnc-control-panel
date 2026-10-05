@@ -1,7 +1,7 @@
 /*
  * ToolpathMotion.cs - part of ioSender Core library
  *
- * v0.01 / 2026-10-04 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-05 / Io Engineering (Terje Io)
  */
 
 /*
@@ -21,8 +21,8 @@ modification, are permitted provided that the following conditions are met:
    and/or other materials provided with the distribution.
 
 3. Neither the name of the copyright holder nor the names of its
-   contributors may be used to endorse or promote products derived from this
-   software without specific prior written permission.
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
 AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
@@ -41,47 +41,18 @@ using GrblPilot.Core.GCode.Tokens;
 namespace GrblPilot.Core.GCode.Viewer;
 
 /// <summary>
-/// Where the tool is on a move that is under way.
+/// Geometry maths the viewer needs to follow the tool along the path: a point between two
+/// machine positions, and how far a reported position is from a segment.
 /// </summary>
 /// <remarks>
-/// A controller answers a move when it has taken the line, which on a long cut can be seconds
-/// after the app handed it over, and many report their position only afterwards. The viewer
-/// therefore draws the tool travelling along the move it has already sent, at the pace the
-/// program's feed rate implies, and switches to the next move when the controller acknowledges
-/// the line (see <c>GCodeViewerViewModel</c>).
+/// The tool marker is driven by the coordinates the controller reports (see
+/// <c>GCodeViewerViewModel</c>): a report says where the machine is, and the marker is
+/// interpolated to it so motion stays smooth between two reports. Both directions are also the
+/// inputs of <see cref="ToolpathProgress"/>, which turns the same reports into "how far along the
+/// path the machine has got".
 /// </remarks>
 public static class ToolpathMotion
 {
-    /// <summary>
-    /// Position along segment <paramref name="index"/> after <paramref name="seconds"/>, in
-    /// machine coordinates.
-    /// </summary>
-    /// <param name="geometry">Toolpath the segment belongs to.</param>
-    /// <param name="index">Segment index; clamped to the geometry.</param>
-    /// <param name="seconds">Time since the move was sent.</param>
-    /// <returns>
-    /// The point on the segment, or a zero point for an empty geometry. A segment with no
-    /// estimated duration reports its end: the move is over as far as the viewer is concerned.
-    /// </returns>
-    public static Point3D PositionAt(ToolpathGeometry geometry, int index, double seconds)
-    {
-        ArgumentNullException.ThrowIfNull(geometry);
-
-        if (geometry.IsEmpty)
-            return default;
-
-        index = Math.Clamp(index, 0, geometry.SegmentCount - 1);
-
-        Point3D start = geometry.StartOf(index);
-        Point3D end = geometry.EndOf(index);
-        double duration = geometry.DurationOf(index);
-
-        if (duration <= 0d)
-            return end;
-
-        return PositionOnSegment(start, end, seconds / duration);
-    }
-
     /// <summary>Interpolate between two points, with <paramref name="progress"/> clamped to 0..1.</summary>
     public static Point3D PositionOnSegment(Point3D start, Point3D end, double progress)
     {
@@ -91,5 +62,39 @@ public static class ToolpathMotion
             start.X + (end.X - start.X) * t,
             start.Y + (end.Y - start.Y) * t,
             start.Z + (end.Z - start.Z) * t);
+    }
+
+    /// <summary>Distance from <paramref name="point"/> to the segment, in the geometry's units.</summary>
+    /// <remarks>
+    /// The segment is what matters, not its endpoints: a machine part way along a long cut is on
+    /// the path, and comparing against endpoints alone would call it "off the path" for the whole
+    /// move.
+    /// </remarks>
+    public static double DistanceToSegment(Point3D start, Point3D end, Point3D point)
+    {
+        double dx = end.X - start.X;
+        double dy = end.Y - start.Y;
+        double dz = end.Z - start.Z;
+        double lengthSquared = dx * dx + dy * dy + dz * dz;
+
+        if (lengthSquared <= 0d)
+            return Distance(start, point);
+
+        // Projection of the point onto the segment, clamped to it.
+        double t = ((point.X - start.X) * dx + (point.Y - start.Y) * dy + (point.Z - start.Z) * dz)
+                   / lengthSquared;
+        t = Math.Clamp(t, 0d, 1d);
+
+        return Distance(new Point3D(start.X + dx * t, start.Y + dy * t, start.Z + dz * t), point);
+    }
+
+    /// <summary>Straight-line distance between two points.</summary>
+    public static double Distance(Point3D a, Point3D b)
+    {
+        double dx = b.X - a.X;
+        double dy = b.Y - a.Y;
+        double dz = b.Z - a.Z;
+
+        return Math.Sqrt(dx * dx + dy * dy + dz * dz);
     }
 }

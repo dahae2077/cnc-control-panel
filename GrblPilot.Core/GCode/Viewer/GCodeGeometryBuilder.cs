@@ -109,8 +109,7 @@ public sealed class GCodeGeometryBuilder : IGCodeGeometryBuilder
             if (!HasExtent(action))
                 continue;
 
-            accumulator.AddMove(
-                action.End, action.LineNumber, ClassifyMove(action), action.UnitFactor, action.Feed);
+            accumulator.AddMove(action.End, action.LineNumber, ClassifyMove(action), action.UnitFactor);
         }
 
         return accumulator.ToGeometry();

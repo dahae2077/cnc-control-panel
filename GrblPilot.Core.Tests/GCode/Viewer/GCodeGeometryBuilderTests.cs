@@ -349,15 +349,14 @@ public class GCodeGeometryBuilderTests
     }
 
     [Fact]
-    public void LineNumbers_AscendSoExecutedProgressCanBeFoundBySearch()
+    public void LineNumbers_AscendSoALineCanBeMappedOntoThePath()
     {
         ToolpathGeometry geometry = ViewerTestSupport.Build("G1 X10", "G1 X20", "G1 X30");
 
+        // One segment per move here, so the mapping is the identity: segment i came from line i+1.
         geometry.LineNumbers.Should().BeInAscendingOrder();
-        geometry.ExecutedSegmentCount(0).Should().Be(0);
-        geometry.ExecutedSegmentCount(geometry.LineNumbers[0]).Should().Be(1);
-        geometry.ExecutedSegmentCount(geometry.LineNumbers[^1]).Should().Be(3);
-        geometry.ExecutedSegmentCount(uint.MaxValue).Should().Be(3);
+        geometry.LineNumbers.Should().HaveCount(3);
+        geometry.LineNumbers[0].Should().Be(1);
     }
 
     [Fact]

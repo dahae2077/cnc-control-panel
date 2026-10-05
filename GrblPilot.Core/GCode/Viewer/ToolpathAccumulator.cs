@@ -58,16 +58,9 @@ using GrblPilot.Core.GCode.Tokens;
 /// </summary>
 internal sealed class ToolpathAccumulator
 {
-    /// <summary>
-    /// Feed rate assumed for moves that have none: rapids, and any move whose program never
-    /// programmed one (millimetres per minute).
-    /// </summary>
-    private const double NominalRapidFeed = 3000d;
-
     private readonly List<float> _segments = [];
     private readonly List<byte> _kinds = [];
     private readonly List<uint> _lineNumbers = [];
-    private readonly List<float> _durations = [];
     private readonly GcodeBoundingBox _bounds = new();
 
     /// <summary>Minimum spacing between kept cutting points, in millimetres.</summary>
@@ -100,13 +93,12 @@ internal sealed class ToolpathAccumulator
     /// program never programmed one.
     /// </param>
     public void AddMove(Point3D point, uint lineNumber, ToolpathMoveType moveType,
-                        double unitFactor = 1d, double feedRate = 0d)
+                        double unitFactor = 1d)
     {
         if (IsTooCloseToLastKeptCut(point, unitFactor))
             return;
 
-        AddSegment(Scale(_point0, unitFactor), Scale(point, unitFactor), moveType, lineNumber,
-            feedRate);
+        AddSegment(Scale(_point0, unitFactor), Scale(point, unitFactor), moveType, lineNumber);
 
         _point0 = point;
         _lastType = moveType;
@@ -117,8 +109,7 @@ internal sealed class ToolpathAccumulator
     {
         _bounds.Conclude();
         return new ToolpathGeometry(
-            _segments.ToArray(), _kinds.ToArray(), _lineNumbers.ToArray(), _bounds,
-            _durations.ToArray());
+            _segments.ToArray(), _kinds.ToArray(), _lineNumbers.ToArray(), _bounds);
     }
 
     /// <summary>
@@ -143,8 +134,7 @@ internal sealed class ToolpathAccumulator
         return dx * dx + dy * dy + dz * dz < threshold * threshold;
     }
 
-    private void AddSegment(Point3D start, Point3D end, ToolpathMoveType moveType, uint lineNumber,
-                            double feedRate)
+    private void AddSegment(Point3D start, Point3D end, ToolpathMoveType moveType, uint lineNumber)
     {
         if (start.X == end.X && start.Y == end.Y && start.Z == end.Z)
             return;
@@ -158,33 +148,9 @@ internal sealed class ToolpathAccumulator
 
         _kinds.Add((byte)moveType);
         _lineNumbers.Add(lineNumber);
-        _durations.Add((float)SegmentSeconds(start, end, moveType, feedRate));
 
         _bounds.AddPoint(start);
         _bounds.AddPoint(end);
-    }
-
-    /// <summary>
-    /// How long the move takes, from its length and the feed rate, in millimetres per minute.
-    /// </summary>
-    /// <remarks>
-    /// A rapid has no programmed feed rate and an unknown one is treated the same way: the move
-    /// then takes as long as a rapid would, which keeps the tool marker moving at a plausible
-    /// pace instead of standing still.
-    /// </remarks>
-    private static double SegmentSeconds(Point3D start, Point3D end, ToolpathMoveType moveType,
-                                         double feedRate)
-    {
-        double dx = end.X - start.X;
-        double dy = end.Y - start.Y;
-        double dz = end.Z - start.Z;
-        double distance = Math.Sqrt(dx * dx + dy * dy + dz * dz);
-
-        double rate = moveType == ToolpathMoveType.Rapid || feedRate <= 0d
-            ? NominalRapidFeed
-            : feedRate;
-
-        return rate > 0d ? distance / rate * 60d : 0d;
     }
 
     private static Point3D Scale(Point3D point, double unitFactor) => unitFactor == 1d

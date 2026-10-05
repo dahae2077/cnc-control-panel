@@ -12,6 +12,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
+using GrblPilot.Core.Communication;
 using GrblPilot.Core.Job;
 using GrblPilot.UI.Services;
 using GrblPilot.Wpf.App;
@@ -69,9 +70,10 @@ public partial class App : Application
 
     /// <summary>
     /// Core services plus the harness overrides. <c>AddGrblPilotWpfApp</c> is the application's own
-    /// composition, so the viewer under test is wired exactly as it ships; the scripted runner is
-    /// registered <b>after</b> it, which is what makes it win the single resolve of
-    /// <see cref="IJobRunner"/>.
+    /// composition, so the viewer under test is wired exactly as it ships; the scripted runner and
+    /// the scripted link are registered <b>after</b> it, which is what makes them win the single
+    /// resolves of <see cref="IJobRunner"/> and <see cref="ICommunicationStream"/>. The viewer
+    /// follows the coordinates the controller reports, so the harness has to be the controller.
     /// </summary>
     private static ServiceProvider BuildServices()
     {
@@ -82,6 +84,10 @@ public partial class App : Application
 
         services.AddSingleton<ScriptedJobRunner>();
         services.AddSingleton<IJobRunner>(provider => provider.GetRequiredService<ScriptedJobRunner>());
+
+        services.AddSingleton<ScriptedCommunicationStream>();
+        services.AddSingleton<ICommunicationStream>(provider => provider.GetRequiredService<ScriptedCommunicationStream>());
+
         services.AddSingleton<ViewerHarnessViewModel>();
 
         return services.BuildServiceProvider();

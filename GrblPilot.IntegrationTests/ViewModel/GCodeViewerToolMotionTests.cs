@@ -11,10 +11,10 @@ using GrblPilot.UI.Features.Viewer;
 namespace GrblPilot.IntegrationTests.ViewModel;
 
 /// <summary>
-/// A controller answers a move when it has taken the line, and reports its position only when the
-/// move is over: on a long cut the tool marker would stand still for seconds at a time. These pin
-/// the animation that fills that gap - the move that was sent is drawn travelling at the pace the
-/// program's feed rate implies, and the next acknowledgement starts the next move.
+/// The viewer follows the machine: the progress highlight is how far the reported coordinates have
+/// got along the path, and the marker is moved to each reported position. Acknowledged lines do
+/// nothing — a controller acknowledges a block when it takes it into its planner, which on a short
+/// program is the whole program at once, and a viewer driven by that runs ahead of the axes.
 /// </summary>
 public class GCodeViewerToolMotionTests
 {
@@ -51,108 +51,124 @@ public class GCodeViewerToolMotionTests
     }
 
     [Fact]
-    public void WhileAMoveIsUnderWay_TheMarkerTravelsAlongIt()
+    public void TheHighlightFollowsTheMachineCoordinates()
     {
-        GCodeViewerViewModel viewModel = CreateViewModel(out IJobRunner jobs, out IGrblProtocol grbl);
+        GCodeViewerViewModel viewModel = CreateViewModel(out _, out IGrblProtocol grbl);
 
-        // Two moves: 100 mm, then 500 mm at 600 mm/min (50 seconds, so there is time to watch).
-        viewModel.RenderCommand.Execute(["G21", "G90", "G1 X100 F600", "G1 X600 F600"]);
-        viewModel.SegmentCount.Should().Be(2);
+        // Three 10 mm moves: 0→10, 10→20, 20→30.
+        viewModel.RenderCommand.Execute(["G21", "G90", "G1 X10 F600", "G1 X20", "G1 X30"]);
+        viewModel.SegmentCount.Should().Be(3);
+        viewModel.ExecutedSegmentCount.Should().Be(0);
 
-        // The controller reports the tool where the first move left it.
-        Report(grbl, 100d, 0d, 0d);
-        viewModel.ToolMarker.X.Should().Be(100d);
-
-        // The first line is acknowledged: the second move is on its way to the controller.
-        jobs.LineCompleted += Raise.Event<EventHandler<int>>(jobs, 3);
-
-        WaitFor(() => viewModel.ToolMarker.X > 100d).Should().BeTrue(
-            "the second move must be shown travelling, not standing still");
-
-        viewModel.ToolMarker.X.Should().BeLessThan(600d, "the move is still running");
-        viewModel.ToolMarker.X.Should().NotBe(100d);
-    }
-
-    [Fact]
-    public void OnceTheMoveIsDone_TheReportedPositionTakesOverAgain()
-    {
-        GCodeViewerViewModel viewModel = CreateViewModel(out IJobRunner jobs, out IGrblProtocol grbl);
-
-        // A whole move in one line: the animation is over the moment it starts.
-        viewModel.RenderCommand.Execute(["G21", "G90", "G1 X10 F6000"]);
-        jobs.LineCompleted += Raise.Event<EventHandler<int>>(jobs, 2);
+        Report(grbl, 5d, 0d, 0d);
+        viewModel.ExecutedSegmentCount.Should().Be(0, "the first move is under way, not done");
 
         Report(grbl, 10d, 0d, 0d);
+        viewModel.ExecutedSegmentCount.Should().Be(1);
 
-        WaitFor(() => viewModel.ToolMarker.X == 10d).Should().BeTrue(
-            "with no move of its own to animate, the marker follows the controller");
+        Report(grbl, 30d, 0d, 0d);
+        viewModel.ExecutedSegmentCount.Should().Be(3, "the machine has reached the end of the path");
     }
 
     [Fact]
-    public void WithoutAProgram_AMoveIsNotAnimated()
+    public void AnAcknowledgedLineDoesNotMoveTheHighlight()
     {
-        GCodeViewerViewModel viewModel = CreateViewModel(out IJobRunner jobs, out IGrblProtocol grbl);
+        GCodeViewerViewModel viewModel = CreateViewModel(out IJobRunner jobs, out _);
+
+        viewModel.RenderCommand.Execute(["G21", "G90", "G1 X10 F600", "G1 X20", "G1 X30"]);
+
+        // The controller took every line into its planner - but it has not moved yet.
+        jobs.LineCompleted += Raise.Event<EventHandler<int>>(jobs, 3);
+        jobs.LineCompleted += Raise.Event<EventHandler<int>>(jobs, 4);
+
+        viewModel.ExecutedSegmentCount.Should().Be(0,
+            "an acknowledged line says nothing about where the machine is");
+    }
+
+    [Fact]
+    public void TheMarkerTravelsToTheReportedPosition_AndNeverPastIt()
+    {
+        GCodeViewerViewModel viewModel = CreateViewModel(out _, out IGrblProtocol grbl);
+
+        viewModel.RenderCommand.Execute(["G21", "G90", "G1 X100 F600"]);
+        Report(grbl, 100d, 0d, 0d);
+
+        WaitFor(() => viewModel.ToolMarker.X > 0d).Should().BeTrue(
+            "the marker is moving towards the reported position");
+
+        viewModel.ToolMarker.X.Should().BeLessThanOrEqualTo(100d, "it cannot run ahead of the machine");
+
+        WaitFor(() => viewModel.ToolMarker.X == 100d).Should().BeTrue(
+            "the marker arrives at the position the controller reported");
+    }
+
+    [Fact]
+    public void WithoutAProgram_TheMarkerStillFollowsTheMachine()
+    {
+        GCodeViewerViewModel viewModel = CreateViewModel(out _, out IGrblProtocol grbl);
 
         Report(grbl, 5d, 6d, 7d);
-        jobs.LineCompleted += Raise.Event<EventHandler<int>>(jobs, 1);
 
-        viewModel.ToolMarker.X.Should().Be(5d);
+        WaitFor(() => viewModel.ToolMarker.X == 5d).Should().BeTrue("a jog moves the tool as well");
+
         viewModel.ToolMarker.Y.Should().Be(6d);
         viewModel.ToolMarker.Z.Should().Be(7d);
     }
 
     [Fact]
-    public void UnloadingTheProgram_StopsTheAnimation()
+    public void UnloadingTheProgram_StopsFollowingAndKeepsTheReportedPosition()
     {
-        GCodeViewerViewModel viewModel = CreateViewModel(out IJobRunner jobs, out IGrblProtocol grbl);
+        GCodeViewerViewModel viewModel = CreateViewModel(out _, out IGrblProtocol grbl);
 
-        viewModel.RenderCommand.Execute(["G21", "G90", "G1 X100 F600", "G1 X600 F600"]);
+        viewModel.RenderCommand.Execute(["G21", "G90", "G1 X100 F600"]);
         Report(grbl, 100d, 0d, 0d);
-        jobs.LineCompleted += Raise.Event<EventHandler<int>>(jobs, 3);
-
-        WaitFor(() => viewModel.ToolMarker.X > 100d).Should().BeTrue("the animation is running");
+        WaitFor(() => viewModel.ToolMarker.X > 0d).Should().BeTrue("the marker is following the machine");
 
         viewModel.ClearCommand.Execute(null);
 
         viewModel.ToolMarker.X.Should().Be(100d, "a new program starts from what the machine reported");
         viewModel.SegmentCount.Should().Be(0);
+        viewModel.ExecutedSegmentCount.Should().Be(0);
     }
 
     /// <summary>
-    /// The view draws the path coarsely while the marker animates (see
+    /// The view draws the path coarsely while the marker is moving (see
     /// <c>ToolpathCanvas.IsPathStrided</c>). A full redraw of a big toolpath costs tens of
-    /// milliseconds, and the marker ticks 20 times a second: drawing the whole path on each tick
+    /// milliseconds, and the marker is redrawn as it travels: drawing the whole path on each step
     /// left the UI thread unable to answer anyone - the app looked frozen and a jog could not be
     /// released.
     /// </summary>
     [Fact]
-    public void WhileAMoveIsUnderWay_TheViewIsToldToDrawCoarsely()
+    public void WhileTheMarkerFollowsTheMachine_TheViewIsToldToDrawCoarsely()
     {
-        GCodeViewerViewModel viewModel = CreateViewModel(out IJobRunner jobs, out IGrblProtocol grbl);
+        GCodeViewerViewModel viewModel = CreateViewModel(out _, out IGrblProtocol grbl);
 
-        viewModel.RenderCommand.Execute(["G21", "G90", "G1 X100 F600", "G1 X600 F600"]);
+        viewModel.RenderCommand.Execute(["G21", "G90", "G1 X100 F600"]);
+
+        viewModel.IsToolMoving.Should().BeFalse("the machine has not reported a new position yet");
+
         Report(grbl, 100d, 0d, 0d);
 
-        viewModel.IsToolMoving.Should().BeFalse("nothing has been sent to the controller yet");
+        viewModel.IsToolMoving.Should().BeTrue("the marker is moving, so the path is drawn coarsely");
 
-        jobs.LineCompleted += Raise.Event<EventHandler<int>>(jobs, 3);
-
-        viewModel.IsToolMoving.Should().BeTrue("the marker is animating, so the path is drawn coarsely");
+        WaitFor(() => !viewModel.IsToolMoving).Should().BeTrue(
+            "the complete path comes back once the marker has arrived");
     }
 
     [Fact]
-    public void WhenTheAnimationEnds_TheViewIsToldToDrawTheCompletePathAgain()
+    public void AReportThatDoesNotMoveTheMachine_DoesNotStartAFollow()
     {
-        GCodeViewerViewModel viewModel = CreateViewModel(out IJobRunner jobs, out IGrblProtocol grbl);
+        GCodeViewerViewModel viewModel = CreateViewModel(out _, out IGrblProtocol grbl);
 
-        // The second move is 10 mm at 6000 mm/min - a tenth of a second, so it ends on its own.
-        viewModel.RenderCommand.Execute(["G21", "G90", "G1 X100 F600", "G1 X110 F6000"]);
+        viewModel.RenderCommand.Execute(["G21", "G90", "G1 X100 F600"]);
         Report(grbl, 100d, 0d, 0d);
-        jobs.LineCompleted += Raise.Event<EventHandler<int>>(jobs, 3);
+        WaitFor(() => !viewModel.IsToolMoving).Should().BeTrue();
 
-        viewModel.IsToolMoving.Should().BeTrue("the second move is being animated");
+        // The machine is standing still and keeps reporting the same position (every 250 ms in the
+        // app): the path must go back to being drawn in full, not stay strided for ever.
+        Report(grbl, 100d, 0d, 0d);
+        Report(grbl, 100d, 0d, 0d);
 
-        WaitFor(() => !viewModel.IsToolMoving).Should().BeTrue(
-            "the complete path comes back once the move is over");
+        viewModel.IsToolMoving.Should().BeFalse();
     }
 }
