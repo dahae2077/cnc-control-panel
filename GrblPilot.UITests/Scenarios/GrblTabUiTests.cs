@@ -48,6 +48,38 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
             session.Ui.Capture(artifacts.ScreenPath);
         });
 
+    /// <summary>
+    /// The shell ships to an FHD touch panel, so the controls an operator drives without a keyboard —
+    /// the main tab strip down the left edge, the jog buttons and the DRO zero buttons — have to be
+    /// finger-sized. 44px is the smallest comfortable target; the 32px buttons these replaced were
+    /// pointer-sized, and a miss next to a value box is what the touch layout exists to prevent.
+    /// </summary>
+    [Fact]
+    public void TheTouchTargets_AreFingerSized() =>
+        RunScenario("grbl-touch-targets", (session, _) =>
+        {
+            string[] ids =
+            [
+                "shell.tab.grbl", "shell.tab.probing", "shell.tab.lathe", "shell.tab.offsets",
+                "shell.tab.tools", "shell.tab.settings", "shell.tab.appSettings",
+                "jog.button.x.minus", "jog.button.x.plus",
+                "jog.button.y.minus", "jog.button.y.plus",
+                "jog.button.z.minus", "jog.button.z.plus",
+                "jog.button.a.minus", "jog.button.a.plus", "jog.button.cancel",
+                "dro.button.zero.x", "dro.button.zero.y", "dro.button.zero.z", "dro.button.zeroAll",
+            ];
+
+            foreach (string id in ids)
+            {
+                Control control = session.Ui.Require<Control>(id);
+
+                control.ActualWidth.Should().BeGreaterThanOrEqualTo(44d,
+                    $"'{id}' is a finger target on the touch panel ({control.ActualWidth:F0}x{control.ActualHeight:F0})");
+                control.ActualHeight.Should().BeGreaterThanOrEqualTo(44d,
+                    $"'{id}' is a finger target on the touch panel ({control.ActualWidth:F0}x{control.ActualHeight:F0})");
+            }
+        });
+
     [Fact]
     public void TheQuickTabs_SwitchWhichControlPanelIsShown() =>
         RunScenario("grbl-quick-tabs", (session, _) =>

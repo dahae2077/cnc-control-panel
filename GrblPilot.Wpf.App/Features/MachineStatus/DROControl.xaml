@@ -7,6 +7,9 @@
     <!--
       DRO (Digital Read Out) — live work coordinates.
       Design: big axis label + right-aligned value box + per-axis zero button + Zero All.
+
+      The zero buttons are finger-size (46x46): on the touch panel zeroing an axis is a press with
+      the ball of the thumb, and a 32px target next to a value box is a miss waiting to happen.
     -->
     <StackPanel>
         <!-- ── Work coordinates (WPos) DRO ── -->
@@ -17,7 +20,7 @@
                            Foreground="#E8E8E8" Margin="0,0,0,8" />
 
                 <!-- X axis -->
-                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2">
+                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,3">
                     <TextBlock Grid.Column="0" Text="X" FontSize="22" FontWeight="Bold"
                                Foreground="#D32F2F" VerticalAlignment="Center" Width="28" />
                     <Border Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
@@ -27,8 +30,8 @@
                                    TextAlignment="Right" VerticalAlignment="Center"
                                    AutomationProperties.AutomationId="dro.text.x" />
                     </Border>
-                    <Button Grid.Column="2" Content="0" Width="32" Height="32"
-                            Margin="2,0,0,0" FontWeight="Bold" FontSize="14"
+                    <Button Grid.Column="2" Content="0" Width="46" Height="46"
+                            Margin="2,0,0,0" FontWeight="Bold" FontSize="16"
                             Background="#444" BorderBrush="#555"
                             Command="{Binding ZeroXCommand}"
                             ToolTip="{DynamicResource DRO_ZeroX}"
@@ -36,7 +39,7 @@
                 </Grid>
 
                 <!-- Y axis -->
-                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2">
+                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,3">
                     <TextBlock Grid.Column="0" Text="Y" FontSize="22" FontWeight="Bold"
                                Foreground="#388E3C" VerticalAlignment="Center" Width="28" />
                     <Border Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
@@ -46,8 +49,8 @@
                                    TextAlignment="Right" VerticalAlignment="Center"
                                    AutomationProperties.AutomationId="dro.text.y" />
                     </Border>
-                    <Button Grid.Column="2" Content="0" Width="32" Height="32"
-                            Margin="2,0,0,0" FontWeight="Bold" FontSize="14"
+                    <Button Grid.Column="2" Content="0" Width="46" Height="46"
+                            Margin="2,0,0,0" FontWeight="Bold" FontSize="16"
                             Background="#444" BorderBrush="#555"
                             Command="{Binding ZeroYCommand}"
                             ToolTip="{DynamicResource DRO_ZeroY}"
@@ -55,7 +58,7 @@
                 </Grid>
 
                 <!-- Z axis -->
-                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2">
+                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,3">
                     <TextBlock Grid.Column="0" Text="Z" FontSize="22" FontWeight="Bold"
                                Foreground="#1976D2" VerticalAlignment="Center" Width="28" />
                     <Border Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
@@ -65,8 +68,8 @@
                                    TextAlignment="Right" VerticalAlignment="Center"
                                    AutomationProperties.AutomationId="dro.text.z" />
                     </Border>
-                    <Button Grid.Column="2" Content="0" Width="32" Height="32"
-                            Margin="2,0,0,0" FontWeight="Bold" FontSize="14"
+                    <Button Grid.Column="2" Content="0" Width="46" Height="46"
+                            Margin="2,0,0,0" FontWeight="Bold" FontSize="16"
                             Background="#444" BorderBrush="#555"
                             Command="{Binding ZeroZCommand}"
                             ToolTip="{DynamicResource DRO_ZeroZ}"
@@ -75,7 +78,7 @@
 
                 <!-- Zero All -->
                 <Button Content="{DynamicResource DRO_ZeroAllButton}" HorizontalAlignment="Stretch"
-                        Height="34" Margin="0,4,0,0" FontWeight="Bold"
+                        Height="46" Margin="0,6,0,0" FontWeight="Bold" FontSize="15"
                         Background="#666" Foreground="White"
                         BorderBrush="#444"
                         Command="{Binding ZeroAllCommand}"
