@@ -46,7 +46,11 @@ public class FeatureModuleTests
     private static readonly Dictionary<string, Type[]> OwnedViewModels = new()
     {
         ["Connection"] = [typeof(ConnectionViewModel)],
-        ["MachineStatus"] = [typeof(StatusViewModel), typeof(MachinePositionViewModel), typeof(THCMonitorViewModel)],
+        ["MachineStatus"] =
+        [
+            typeof(StatusViewModel), typeof(OverrideViewModel),
+            typeof(MachinePositionViewModel), typeof(THCMonitorViewModel),
+        ],
         ["Jog"] = [typeof(JogViewModel)],
         ["Job"] =
         [

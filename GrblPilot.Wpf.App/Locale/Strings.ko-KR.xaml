@@ -47,8 +47,6 @@
     <sys:String x:Key="Menu_Tools">공구</sys:String>
     <sys:String x:Key="Tool_Add">공구 추가</sys:String>
     <sys:String x:Key="Work_Tool">공구:</sys:String>
-    <sys:String x:Key="Grbl_Rapids">급이송 (Rapids)</sys:String>
-    <sys:String x:Key="Grbl_RapidOverrideResetTip">급이송 Override 100% 리셋</sys:String>
     <sys:String x:Key="Grbl_QuickMachinePos">기계 위치 (Machine Pos)</sys:String>
     <sys:String x:Key="DRO_ZeroA">A축 영점 설정 (G92 A0)</sys:String>
     <sys:String x:Key="DRO_ZeroB">B축 영점 설정 (G92 B0)</sys:String>
@@ -86,7 +84,6 @@
     <sys:String x:Key="Menu_Tuning">튜닝(_T)</sys:String>
     <sys:String x:Key="Menu_StepperCalibration">스테퍼 보정...(_C)</sys:String>
     <sys:String x:Key="Window_StepperCalibration">스테퍼 보정</sys:String>
-    <sys:String x:Key="Grbl_SpindleOverrideResetTip">스핀들 Override 100% 리셋</sys:String>
     <sys:String x:Key="Console_FilterRealtime">실시간 응답 필터</sys:String>
     <sys:String x:Key="Job_StopTip">실행 정지</sys:String>
     <sys:String x:Key="Errors_Alarms">알람</sys:String>
@@ -119,9 +116,8 @@
     <sys:String x:Key="Common_Move">이동</sys:String>
     <sys:String x:Key="Grbl_QuickGoto">이동 (Goto)</sys:String>
     <sys:String x:Key="Stepper_TravelDistance">이동 거리 (mm)</sys:String>
-    <sys:String x:Key="Grbl_FeedSection">이송 속도 (Feed)</sys:String>
+    <sys:String x:Key="Grbl_OverrideSection">오버라이드 (Overrides)</sys:String>
     <sys:String x:Key="Probing_FeedRate">이송 속도:</sys:String>
-    <sys:String x:Key="Grbl_FeedOverrideResetTip">이송 Override 100% 리셋</sys:String>
     <sys:String x:Key="Job_PauseTip">일시 정지</sys:String>
     <sys:String x:Key="Work_Parameters">작업 매개변수</sys:String>
     <sys:String x:Key="Grbl_Unlock">잠금 해제</sys:String>

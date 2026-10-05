@@ -1,0 +1,77 @@
+<UserControl x:Class="GrblPilot.Wpf.App.Features.MachineStatus.OverrideView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:GrblPilot.UI.Features.MachineStatus;assembly=GrblPilot.UI"
+             AutomationProperties.AutomationId="override.view">
+
+    <!--
+      Override widget — the live feed rate and the three override dials (feed, rapid, spindle).
+      The host passes the OverrideViewModel as DataContext.
+
+      Grbl only takes relative override commands, so a slider cannot simply state its value: the
+      ViewModel walks the controller to it with +10/-1 steps (OverrideViewModel). The 200 ms delay
+      on the bindings is what makes a drag one request instead of one per pixel, which is both what
+      the link wants and what the walk assumes.
+
+      Each dial stays inside what the controller can do — 10-200% for feed and spindle, Grbl's three
+      rapid stops (25/50/100) — so there is no ↺ reset button next to the value: to go back to 100%
+      the operator drags there, and the machine follows.
+
+      Avalonia's Button.CornerRadius has no WPF counterpart (rule R17); the Fluent theme supplies the
+      rounding.
+    -->
+    <Border Padding="6" Margin="0,0,0,4"
+            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
+            Background="#2D2D2D">
+        <StackPanel>
+            <TextBlock Text="{DynamicResource Grbl_OverrideSection}" FontWeight="Bold" FontSize="15"
+                       Foreground="#E8E8E8" Margin="0,0,0,6" />
+
+            <Border BorderBrush="#505050" BorderThickness="1" CornerRadius="2" Padding="4,3"
+                    Margin="0,0,0,6">
+                <TextBlock Text="{Binding FeedRate, StringFormat={}{0:F0} mm/min}" FontSize="15"
+                           TextAlignment="Center"
+                           AutomationProperties.AutomationId="override.text.rate" />
+            </Border>
+
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,2">
+                <TextBlock Grid.Column="0" Text="F:" Width="22" VerticalAlignment="Center" />
+                <Slider Grid.Column="1" Minimum="10" Maximum="200"
+                        TickFrequency="10" IsSnapToTickEnabled="True"
+                        Value="{Binding FeedOverride, Delay=200}"
+                        Margin="4,0"
+                        AutomationProperties.AutomationId="override.slider.feed" />
+                <TextBlock Grid.Column="2" Text="{Binding FeedOverride, StringFormat={}{0}%}"
+                           Width="46" TextAlignment="Right" VerticalAlignment="Center"
+                           FontWeight="SemiBold" FontSize="15"
+                           AutomationProperties.AutomationId="override.text.feed" />
+            </Grid>
+
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,2">
+                <TextBlock Grid.Column="0" Text="R:" Width="22" VerticalAlignment="Center" />
+                <Slider Grid.Column="1" Minimum="25" Maximum="100"
+                        Ticks="25,50,100" IsSnapToTickEnabled="True"
+                        Value="{Binding RapidOverride, Delay=200}"
+                        Margin="4,0"
+                        AutomationProperties.AutomationId="override.slider.rapid" />
+                <TextBlock Grid.Column="2" Text="{Binding RapidOverride, StringFormat={}{0}%}"
+                           Width="46" TextAlignment="Right" VerticalAlignment="Center"
+                           FontWeight="SemiBold" FontSize="15"
+                           AutomationProperties.AutomationId="override.text.rapid" />
+            </Grid>
+
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <TextBlock Grid.Column="0" Text="S:" Width="22" VerticalAlignment="Center" />
+                <Slider Grid.Column="1" Minimum="10" Maximum="200"
+                        TickFrequency="10" IsSnapToTickEnabled="True"
+                        Value="{Binding SpindleOverride, Delay=200}"
+                        Margin="4,0"
+                        AutomationProperties.AutomationId="override.slider.spindle" />
+                <TextBlock Grid.Column="2" Text="{Binding SpindleOverride, StringFormat={}{0}%}"
+                           Width="46" TextAlignment="Right" VerticalAlignment="Center"
+                           FontWeight="SemiBold" FontSize="15"
+                           AutomationProperties.AutomationId="override.text.spindle" />
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>

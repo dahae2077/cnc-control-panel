@@ -45,6 +45,7 @@ public class StatusReportThreadingTests
         IUiDispatcher dispatcher = DeferredDispatcher(out Func<Action?> take);
         var viewModel = new StatusViewModel(
             grbl, Substitute.For<Core.Machine.IMachineState>(),
+            new OverrideViewModel(grbl),
             Substitute.For<Infrastructure.ICommunicationService>(), dispatcher);
 
         Publish(grbl, Report());
@@ -112,6 +113,7 @@ public class StatusReportThreadingTests
     {
         IGrblProtocol grbl = Substitute.For<IGrblProtocol>();
         var viewModel = new StatusViewModel(grbl, Substitute.For<Core.Machine.IMachineState>(),
+            new OverrideViewModel(grbl),
             Substitute.For<Infrastructure.ICommunicationService>());
 
         Publish(grbl, Report(7d));

@@ -93,11 +93,11 @@
                                         Background="#2D2D2D">
                                     <workParameters:WorkParametersView DataContext="{Binding WorkParameters}" />
                                 </Border>
-                                <!-- Coolant / spindle / feed — one panel view per feature, all bound to the
-                                     StatusViewModel. -->
+                                <!-- Coolant / spindle / overrides — one panel view per feature. The override
+                                     widget has its own ViewModel, so it takes its own DataContext. -->
                                 <machineStatus:CoolantPanelView DataContext="{Binding Status}" />
                                 <machineStatus:SpindlePanelView DataContext="{Binding Status}" />
-                                <machineStatus:FeedOverrideView DataContext="{Binding Status}" />
+                                <machineStatus:OverrideView DataContext="{Binding Status.Overrides}" />
                                 <machineStatus:THCMonitorView DataContext="{Binding THCMonitor}" Margin="0,4,0,0" />
                             </StackPanel>
                         </ScrollViewer>

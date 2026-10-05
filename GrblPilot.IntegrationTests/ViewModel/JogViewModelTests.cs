@@ -34,6 +34,7 @@ public class JogViewModelTests : IDisposable
             // $I+ axis list on Connected, and the jog panel builds its rows from that). These tests
             // jog without connecting, so the service is a stand-in that never raises the event.
             .AddSingleton(Substitute.For<Infrastructure.ICommunicationService>())
+            .AddSingleton<UI.Features.MachineStatus.OverrideViewModel>()
             .AddSingleton<UI.Features.MachineStatus.StatusViewModel>()
             .AddSingleton<JogViewModel>()
             .BuildServiceProvider();

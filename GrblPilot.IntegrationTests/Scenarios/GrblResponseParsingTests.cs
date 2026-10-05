@@ -35,6 +35,7 @@ public class GrblResponseParsingTests : IDisposable
             // The jog panel reads the controller's axis list when a link comes up. These scenarios
             // drive status reports directly, so the service is a stand-in that never connects.
             .AddSingleton(Substitute.For<Infrastructure.ICommunicationService>())
+            .AddSingleton<OverrideViewModel>()
             .AddSingleton<StatusViewModel>()
             .AddSingleton<JogViewModel>()
             .AddSingleton<MDIViewModel>()
@@ -82,11 +83,11 @@ public class GrblResponseParsingTests : IDisposable
         _statusVm.MposX.Should().Be(1.0);
         _statusVm.MposY.Should().Be(2.0);
         _statusVm.MposZ.Should().Be(-3.5);
-        _statusVm.FeedRate.Should().Be(500);
+        _statusVm.Overrides.FeedRate.Should().Be(500);
         _statusVm.SpindleRPM.Should().Be(12000);
-        _statusVm.FeedOverride.Should().Be(80);
-        _statusVm.SpindleOverride.Should().Be(110);
-        _statusVm.RapidOverride.Should().Be(50);
+        _statusVm.Overrides.FeedOverride.Should().Be(80);
+        _statusVm.Overrides.SpindleOverride.Should().Be(110);
+        _statusVm.Overrides.RapidOverride.Should().Be(50);
         _statusVm.PlanBufferAvailable.Should().Be(28);
         _statusVm.RxBufferAvailable.Should().Be(120);
     }
@@ -120,11 +121,7 @@ public class GrblResponseParsingTests : IDisposable
             .And.Contain(nameof(StatusViewModel.MposA))
             .And.Contain(nameof(StatusViewModel.PosX))
             .And.Contain(nameof(StatusViewModel.PosZ))
-            .And.Contain(nameof(StatusViewModel.FeedRate))
-            .And.Contain(nameof(StatusViewModel.SpindleRPM))
-            .And.Contain(nameof(StatusViewModel.FeedOverride))
-            .And.Contain(nameof(StatusViewModel.SpindleOverride))
-            .And.Contain(nameof(StatusViewModel.RapidOverride));
+            .And.Contain(nameof(StatusViewModel.SpindleRPM));
     }
 
     [Fact]

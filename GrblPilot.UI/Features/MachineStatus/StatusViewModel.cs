@@ -66,11 +66,12 @@ public partial class StatusViewModel : ObservableObject
     /// </summary>
     private readonly IUiDispatcher _dispatcher;
 
-    public StatusViewModel(IGrblProtocol grbl, IMachineState machine, ICommunicationService commService,
-                           IUiDispatcher? dispatcher = null)
+    public StatusViewModel(IGrblProtocol grbl, IMachineState machine, OverrideViewModel overrides,
+                           ICommunicationService commService, IUiDispatcher? dispatcher = null)
     {
         _grbl = grbl;
         _machine = machine;
+        Overrides = overrides;
 
         // Applied straight away when no UI framework registered one (unit tests, headless services).
         _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
@@ -83,6 +84,13 @@ public partial class StatusViewModel : ObservableObject
         // construction — see ReportAxes for what the panels do with the answer.
         commService.Connected += (_, _) => _ = DetectAxesAsync();
     }
+
+    /// <summary>
+    /// The override dials and the live feed rate. They are their own widget, so they are their own
+    /// ViewModel — reports are handed over rather than copied, because only it knows whether a dial
+    /// is still waiting for the steps it sent to land.
+    /// </summary>
+    public OverrideViewModel Overrides { get; }
 
     // ── Grbl state ──────────────────────────────────────
 
@@ -164,21 +172,7 @@ public partial class StatusViewModel : ObservableObject
         }
     }
 
-    // ── Overrides ───────────────────────────────────────
-
-    [ObservableProperty]
-    private int _feedOverride = 100;
-
-    [ObservableProperty]
-    private int _rapidOverride = 100;
-
-    [ObservableProperty]
-    private int _spindleOverride = 100;
-
     // ── Feed / spindle ──────────────────────────────────
-
-    [ObservableProperty]
-    private double _feedRate;
 
     [ObservableProperty]
     private double _spindleRPM;
@@ -331,13 +325,11 @@ public partial class StatusViewModel : ObservableObject
         MposA = mp.A; MposB = mp.B; MposC = mp.C;
         MposU = mp.U; MposV = mp.V; MposW = mp.W;
 
-        // Overrides
-        FeedOverride = report.FeedOverride;
-        RapidOverride = report.RapidOverride;
-        SpindleOverride = report.SpindleOverride;
+        // Overrides and the live feed rate belong to the override widget, which decides for itself
+        // which of them a report may move (see OverrideViewModel).
+        Overrides.ApplyReport(report);
 
         // Feed / spindle
-        FeedRate = report.FeedRate;
         SpindleRPM = report.SpindleRPM;
         ActualSpindleRPM = report.ActualSpindleRPM;
 
@@ -480,29 +472,6 @@ public partial class StatusViewModel : ObservableObject
     private async Task SpindleCCWAsync(CancellationToken ct)
     {
         await _grbl.SendLineAsync("M4", ct);
-    }
-
-    // ── Override resets ────────────────────────────────
-
-    /// <summary>이송 오버라이드 100% 리셋</summary>
-    [RelayCommand]
-    private async Task FeedOverrideResetAsync(CancellationToken ct)
-    {
-        await _grbl.FeedOverrideResetAsync(ct);
-    }
-
-    /// <summary>급이송 오버라이드 100% 리셋</summary>
-    [RelayCommand]
-    private async Task RapidOverrideResetAsync(CancellationToken ct)
-    {
-        await _grbl.RapidOverrideResetAsync(ct);
-    }
-
-    /// <summary>스핀들 오버라이드 100% 리셋</summary>
-    [RelayCommand]
-    private async Task SpindleOverrideResetAsync(CancellationToken ct)
-    {
-        await _grbl.SpindleOverrideResetAsync(ct);
     }
 
     // ── Coolant ────────────────────────────────────────

@@ -28,6 +28,7 @@ public sealed class JogAxesTests
     {
         StatusViewModel status = new(
             Substitute.For<IGrblProtocol>(), Substitute.For<Core.Machine.IMachineState>(),
+            new OverrideViewModel(Substitute.For<IGrblProtocol>()),
             Substitute.For<ICommunicationService>());
 
         return (status, new JogViewModel(Substitute.For<IGrblProtocol>(), status));

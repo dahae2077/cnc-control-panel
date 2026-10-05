@@ -29,6 +29,7 @@ public class ConnectionScenarioTests : IDisposable
             .AddSingleton<IGrblProtocol, GrblProtocol>()
             .AddSingleton<IMachineState, MachineState>()
             .AddSingleton<ConnectionViewModel>()
+            .AddSingleton<OverrideViewModel>()
             .AddSingleton<StatusViewModel>()
             .AddSingleton<ICommunicationService, CommunicationService>()
             .AddSingleton<IStreamFactory, StreamFactory>()

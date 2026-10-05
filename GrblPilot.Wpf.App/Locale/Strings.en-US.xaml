@@ -47,8 +47,6 @@
     <sys:String x:Key="Menu_Tools">Tools</sys:String>
     <sys:String x:Key="Tool_Add">Add tool</sys:String>
     <sys:String x:Key="Work_Tool">Tool:</sys:String>
-    <sys:String x:Key="Grbl_Rapids">Rapids</sys:String>
-    <sys:String x:Key="Grbl_RapidOverrideResetTip">Reset the rapid override to 100%</sys:String>
     <sys:String x:Key="Grbl_QuickMachinePos">Machine position</sys:String>
     <sys:String x:Key="DRO_ZeroA">Zero A (G92 A0)</sys:String>
     <sys:String x:Key="DRO_ZeroB">Zero B (G92 B0)</sys:String>
@@ -86,7 +84,6 @@
     <sys:String x:Key="Menu_Tuning">_Tuning</sys:String>
     <sys:String x:Key="Menu_StepperCalibration">_Stepper calibration…</sys:String>
     <sys:String x:Key="Window_StepperCalibration">Stepper calibration</sys:String>
-    <sys:String x:Key="Grbl_SpindleOverrideResetTip">Reset the spindle override to 100%</sys:String>
     <sys:String x:Key="Console_FilterRealtime">Filter real-time responses</sys:String>
     <sys:String x:Key="Job_StopTip">Stop the job</sys:String>
     <sys:String x:Key="Errors_Alarms">Alarms</sys:String>
@@ -119,9 +116,8 @@
     <sys:String x:Key="Common_Move">Move</sys:String>
     <sys:String x:Key="Grbl_QuickGoto">Move to</sys:String>
     <sys:String x:Key="Stepper_TravelDistance">Travel distance (mm)</sys:String>
-    <sys:String x:Key="Grbl_FeedSection">Feed rate</sys:String>
+    <sys:String x:Key="Grbl_OverrideSection">Overrides</sys:String>
     <sys:String x:Key="Probing_FeedRate">Feed rate:</sys:String>
-    <sys:String x:Key="Grbl_FeedOverrideResetTip">Reset the feed override to 100%</sys:String>
     <sys:String x:Key="Job_PauseTip">Pause the job</sys:String>
     <sys:String x:Key="Work_Parameters">Work parameters</sys:String>
     <sys:String x:Key="Grbl_Unlock">Unlock</sys:String>

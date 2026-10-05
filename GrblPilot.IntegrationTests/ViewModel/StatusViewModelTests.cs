@@ -22,6 +22,7 @@ public sealed class StatusViewModelTests
 {
     private static StatusViewModel CreateStatus() =>
         new(Substitute.For<IGrblProtocol>(), Substitute.For<Core.Machine.IMachineState>(),
+            new OverrideViewModel(Substitute.For<IGrblProtocol>()),
             Substitute.For<ICommunicationService>());
 
     /// <summary>
@@ -68,6 +69,7 @@ public sealed class StatusViewModelTests
     {
         IGrblProtocol grbl = Substitute.For<IGrblProtocol>();
         StatusViewModel status = new(grbl, Substitute.For<Core.Machine.IMachineState>(),
+            new OverrideViewModel(grbl),
             Substitute.For<ICommunicationService>());
 
         status.SpindleRpmTarget = 6000;
@@ -84,6 +86,7 @@ public sealed class StatusViewModelTests
     {
         IGrblProtocol grbl = Substitute.For<IGrblProtocol>();
         StatusViewModel status = new(grbl, Substitute.For<Core.Machine.IMachineState>(),
+            new OverrideViewModel(grbl),
             Substitute.For<ICommunicationService>());
 
         status.SpindleRpmTarget = 0;

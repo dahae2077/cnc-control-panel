@@ -92,11 +92,44 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
                 "dro.text.mpos.x"));
 
     [Fact]
-    public void TheFeedOverridePanel_LaysOut() =>
-        RunScenario("panel-feed", (session, _) =>
-            AssertViewLaysOut<FeedOverrideView, StatusViewModel>(session, "feed.view",
-                "feed.text.rate", "feed.slider.override", "feed.button.reset",
-                "feed.slider.rapid", "feed.button.rapidReset"));
+    public void TheOverridePanel_LaysOut() =>
+        RunScenario("panel-override", (session, _) =>
+            AssertViewLaysOut<OverrideView, OverrideViewModel>(session, "override.view",
+                "override.text.rate", "override.slider.feed",
+                "override.slider.rapid", "override.slider.spindle"));
+
+    /// <summary>
+    /// 다이얼을 돌리면 컨트롤러가 실제로 따라오고, 그 값이 붙는다(100% 로 되돌아가지 않는다).
+    /// </summary>
+    /// <remarks>
+    /// Grbl 은 절대값을 받지 않으므로 다이얼은 스텝을 보내 컨트롤러를 그 값까지 데려간다. 스텝이
+    /// 나가지 않던 구현에서는 다음 상태보고(아직 100%)가 슬라이더를 되돌려 놓았다 — 사용자 보고가
+    /// "100% 에서 조정하면 다시 100% 로 돌아온다"였다. 그래서 여기서는 **상태보고가 여러 번 오갈
+    /// 시간을 준 뒤에도** 값이 남아 있는지 본다.
+    /// </remarks>
+    [Fact]
+    public void TheFeedOverrideDial_MovesTheController_AndTheSettingSticks() =>
+        RunScenario("override-dial", (session, artifacts) =>
+        {
+            using var simulator = new SimulatorFixture(session.Log);
+            Connect(session, simulator);
+
+            OverrideViewModel overrides = session.Main.Status.Overrides;
+            overrides.FeedOverride.Should().Be(100, "the controller starts at 100%");
+
+            overrides.FeedOverride = 150;
+            session.Ui.PumpFor(TimeSpan.FromSeconds(1.5));
+
+            overrides.FeedOverride.Should().Be(150,
+                "the steps must have reached the controller; otherwise the next report puts the dial back to 100");
+
+            overrides.FeedOverride = 80;
+            session.Ui.PumpFor(TimeSpan.FromSeconds(1.5));
+
+            overrides.FeedOverride.Should().Be(80, "dialling down goes the same way");
+
+            session.Ui.Capture(artifacts.ScreenPath);
+        });
 
     [Fact]
     public void TheSpindlePanel_LaysOut() =>
