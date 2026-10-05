@@ -22,7 +22,7 @@
     <sys:String x:Key="Viewer_Tool">Tool</sys:String>
     <sys:String x:Key="Viewer_Executed">Executed</sys:String>
     <sys:String x:Key="Viewer_Overlay">Position</sys:String>
-    <sys:String x:Key="Viewer_View3DTip">Free view — drag with the left button, wheel to zoom</sys:String>
+    <sys:String x:Key="Viewer_View3DTip">Free view — middle-drag to rotate, Ctrl+middle to pan, Shift+middle to zoom, wheel zooms at the pointer, middle double-click fits</sys:String>
     <sys:String x:Key="Viewer_ViewXYTip">Top view (XY plane)</sys:String>
     <sys:String x:Key="Viewer_ViewXZTip">Front view (XZ plane)</sys:String>
     <sys:String x:Key="Viewer_ViewYZTip">Side view (YZ plane)</sys:String>

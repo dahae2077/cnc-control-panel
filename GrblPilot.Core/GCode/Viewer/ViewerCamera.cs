@@ -254,8 +254,15 @@ public sealed class ViewerCamera
     }
 
     /// <summary>Orbit the camera around <see cref="Target"/> from a mouse drag in pixels.</summary>
+    /// <remarks>
+    /// Orbiting leaves a plane view behind — the mode goes back to the free view — because a
+    /// standard view is a place to start from, not a lock: whoever drags has just asked to look
+    /// from somewhere else, and a fit or a saved camera that followed would otherwise still
+    /// describe the view they left.
+    /// </remarks>
     public void Orbit(double dxPixels, double dyPixels)
     {
+        ViewMode = Mode3D;
         Yaw -= dxPixels * OrbitRate;
         Pitch = Math.Clamp(Pitch + dyPixels * OrbitRate, -Quadrant, Quadrant);
     }
@@ -282,6 +289,49 @@ public sealed class ViewerCamera
             return;
 
         Distance = Math.Max(_minDistance, Distance * Math.Pow(ZoomFactor, -notches));
+    }
+
+    /// <summary>
+    /// Zoom in (<paramref name="notches"/> &gt; 0) or out about a point on screen, so whatever is
+    /// under that point stays under it.
+    /// </summary>
+    /// <param name="notches">Wheel notches; one notch changes the distance by 10 percent.</param>
+    /// <param name="screen">Pointer position in pixels: X right, Y down, origin at the top left.</param>
+    /// <param name="viewport">Render surface size.</param>
+    /// <remarks>
+    /// This is what makes the wheel zoom into the detail the pointer is over instead of the middle
+    /// of the pane — the behaviour a CAD viewer's wheel has, and the reason a corner can be zoomed
+    /// into without panning to it first. The pivot is taken on the target plane, where both
+    /// projections agree on scale, so it holds for either one; it is the middle of the pane when
+    /// there is no viewport to measure yet.
+    /// </remarks>
+    public void ZoomAt(double notches, Vector2 screen, ViewportSize viewport)
+    {
+        if (!double.IsFinite(notches))
+            return;
+
+        if (viewport.IsEmpty)
+        {
+            Zoom(notches);
+            return;
+        }
+
+        double before = Distance;
+        Zoom(notches);
+
+        // Distance per pixel at the target plane, which is where the pivot point is taken.
+        double unitsPerPixel = 2d * before * Math.Tan(HalfFieldOfView) / viewport.Height;
+
+        // The pivot's offset from the middle of the pane, in machine units on that plane.
+        float right = (float)((screen.X - viewport.Width * 0.5d) * unitsPerPixel);
+        float up = (float)((viewport.Height * 0.5d - screen.Y) * unitsPerPixel);
+
+        // Moving the target by the part of that offset the zoom did not consume keeps the pivot
+        // where it was: the offset from the target to it shrinks by the same factor as the
+        // distance, so it projects to the same pixel.
+        float scale = (float)(1d - Distance / before);
+
+        Target += (Right * right + UpDirection * up) * scale;
     }
 
     /// <summary>

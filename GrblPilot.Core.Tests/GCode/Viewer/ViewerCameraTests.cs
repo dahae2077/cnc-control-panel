@@ -215,6 +215,19 @@ public class ViewerCameraTests
     }
 
     [Fact]
+    public void Orbit_LeavesAPlaneViewBehind()
+    {
+        var camera = new ViewerCamera();
+        camera.SetViewMode(ViewerCamera.ModeXY);
+
+        camera.Orbit(30d, 0d);
+
+        camera.ViewMode.Should().Be(ViewerCamera.Mode3D,
+            "a standard view is a place to start from, not a lock the drag has to respect");
+        camera.IsPlaneLocked.Should().BeFalse();
+    }
+
+    [Fact]
     public void Pan_SlidesTheTargetPerpendicularToTheViewDirection()
     {
         var camera = new ViewerCamera();
@@ -276,6 +289,42 @@ public class ViewerCameraTests
         camera.Zoom(1000d);
 
         camera.Distance.Should().Be(10d);
+    }
+
+    [Theory]
+    [InlineData(2d)]
+    [InlineData(-2d)]
+    public void ZoomAt_KeepsThePointUnderThePointerWhereItIs(double notches)
+    {
+        var camera = new ViewerCamera();
+        camera.FitToBox(SampleBox(), Viewport);
+
+        // A point on the target plane, off centre: the plane the pivot is taken on, where both
+        // projections agree on scale.
+        Vector3 point = camera.Target + camera.Right * 12f + camera.UpDirection * 7f;
+
+        camera.Project(point, Viewport, out Vector2 pointer, out _).Should().BeTrue();
+        double before = camera.Distance;
+
+        camera.ZoomAt(notches, pointer, Viewport);
+
+        (camera.Distance < before).Should().Be(notches > 0d);
+
+        camera.Project(point, Viewport, out Vector2 after, out _).Should().BeTrue();
+        after.X.Should().BeApproximately(pointer.X, 1e-3f);
+        after.Y.Should().BeApproximately(pointer.Y, 1e-3f);
+    }
+
+    [Fact]
+    public void ZoomAt_WithNoViewport_ZoomsAboutTheTarget()
+    {
+        var camera = new ViewerCamera();
+        double before = camera.Distance;
+
+        camera.ZoomAt(1d, new Vector2(700f, 100f), new ViewportSize(0d, 0d));
+
+        camera.Distance.Should().BeLessThan(before);
+        camera.Target.Should().Be(Vector3.Zero, "there is no pointer to pivot on without a viewport");
     }
 
     [Fact]

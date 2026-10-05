@@ -422,6 +422,34 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
+    /// Apply one frame of a navigation drag from the viewport (see <see cref="ViewerNavigation"/>).
+    /// </summary>
+    /// <param name="drag">Gesture the drag is.</param>
+    /// <param name="dxPixels">Pointer movement since the previous frame, in pixels.</param>
+    /// <param name="dyPixels">Pointer movement since the previous frame, in pixels.</param>
+    /// <remarks>
+    /// A drag that orbits leaves a plane view behind, and the saved mode is corrected here rather
+    /// than in the view: the camera is the one that knows, and the configuration must not keep
+    /// claiming a lock the operator has already turned out of.
+    /// </remarks>
+    public void Navigate(ViewerDrag drag, double dxPixels, double dyPixels)
+    {
+        ViewerNavigation.Apply(Camera, drag, dxPixels, dyPixels, _viewport);
+
+        if (_config.ViewMode != Camera.ViewMode)
+            _config.ViewMode = Camera.ViewMode;
+    }
+
+    /// <summary>
+    /// Zoom by mouse-wheel notches about the pointer, so the detail under it stays under it
+    /// (see <see cref="ViewerCamera.ZoomAt"/>).
+    /// </summary>
+    /// <param name="notches">Wheel notches; positive zooms in.</param>
+    /// <param name="screen">Pointer position in pixels, from the top left corner of the viewport.</param>
+    public void ZoomAtPointer(double notches, Vector2 screen) =>
+        Camera.ZoomAt(notches, screen, _viewport);
+
+    /// <summary>
     /// Tell the camera how big the surface is. Fitting needs the aspect ratio, and only the
     /// view knows it.
     /// </summary>

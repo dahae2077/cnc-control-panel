@@ -1,7 +1,7 @@
 /*
  * ToolpathCanvas.cs - part of ioSender App (WPF)
  *
- * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-05 / Io Engineering (Terje Io)
  */
 
 using System.Globalization;
@@ -18,13 +18,16 @@ using GrblPilot.Wpf.App.Rendering;
 namespace GrblPilot.Wpf.App.Controls;
 
 /// <summary>
-/// Draws a toolpath and lets the user look at it: orbit with the left button, pan with the middle or
-/// right button, zoom with the wheel.
+/// Draws a toolpath and lets the user look at it with the mouse map a CAD viewer has: the middle
+/// button rotates, Ctrl with the middle button pans, Shift with the middle button zooms, the wheel
+/// zooms about the pointer, and double-clicking the middle button frames the part
+/// (see <see cref="ViewerNavigation"/>).
 /// </summary>
 /// <remarks>
 /// This is the view's rendering and input concern, not business logic: the geometry, the camera and the
-/// projection all live in Core (<see cref="ViewerCamera"/>, <see cref="ToolpathProjector"/>). The
-/// control only turns them into pixels and gestures.
+/// projection all live in Core (<see cref="ViewerCamera"/>, <see cref="ToolpathProjector"/>), and which
+/// drag means what lives in <see cref="ViewerNavigation"/>. The control only turns them into pixels and
+/// hands its pointer events over.
 /// </remarks>
 public sealed class ToolpathCanvas : FrameworkElement
 {
@@ -32,8 +35,8 @@ public sealed class ToolpathCanvas : FrameworkElement
     private readonly ViewportDecorRenderer _decor = new();
     private readonly DispatcherTimer _settle = new();
 
-    private bool _isOrbiting;
-    private bool _isPanning;
+    /// <summary>Gesture the held button is making, or <see cref="ViewerDrag.None"/> when none is.</summary>
+    private ViewerDrag _drag;
 
     /// <summary>True while the camera is moving: a large program is then drawn coarsely.</summary>
     private bool _moving;
@@ -192,27 +195,49 @@ public sealed class ToolpathCanvas : FrameworkElement
     {
         base.OnMouseDown(e);
 
+        GCodeViewerViewModel? viewModel = ViewModel;
+
+        if (viewModel == null)
+            return;
+
         // The view cube is a control, not decoration: a click on it changes the view instead of
-        // starting an orbit.
+        // starting a navigation drag.
         if (e.ChangedButton == MouseButton.Left && TryClickViewCube(e.GetPosition(this)))
         {
             e.Handled = true;
             return;
         }
 
-        _isOrbiting = e.ChangedButton == MouseButton.Left;
-        _isPanning = e.ChangedButton is MouseButton.Middle or MouseButton.Right;
-
-        if (_isOrbiting || _isPanning)
+        // The second press of a middle double-click frames the part, the way the toolbar's Fit does.
+        if (e.ChangedButton == MouseButton.Middle && e.ClickCount == 2)
         {
-            CaptureMouse();
-            Focus();
+            viewModel.FitToViewCommand.Execute(null);
+            InvalidateVisual();
+            e.Handled = true;
+            return;
         }
+
+        ViewerDrag drag = ViewerNavigation.DragFor(
+            ButtonOf(e.ChangedButton),
+            (Keyboard.Modifiers & ModifierKeys.Control) != 0,
+            (Keyboard.Modifiers & ModifierKeys.Shift) != 0);
+
+        if (drag == ViewerDrag.None)
+            return;
+
+        _drag = drag;
+
+        // The drag is measured from where the press landed, not from wherever the pointer happened
+        // to be when it last entered the pane.
+        _lastPointer = e.GetPosition(this);
+
+        CaptureMouse();
+        Focus();
     }
 
     /// <summary>
     /// Hand a click to the view cube. True when it landed on the cube and asked for a view, so the
-    /// caller must not start an orbit with the same press.
+    /// caller must not start a navigation drag with the same press.
     /// </summary>
     /// <remarks>
     /// The cube is drawn by the decor renderer, which owns its rectangle; this only maps a point in it
@@ -241,25 +266,37 @@ public sealed class ToolpathCanvas : FrameworkElement
         return true;
     }
 
+    /// <summary>Mouse button the WPF event names, as the navigation map knows it.</summary>
+    private static ViewerButton ButtonOf(MouseButton button) => button switch
+    {
+        MouseButton.Middle => ViewerButton.Middle,
+        MouseButton.Right => ViewerButton.Right,
+        _ => ViewerButton.Left
+    };
+
     /// <inheritdoc />
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
 
-        GCodeViewerViewModel? viewModel = ViewModel;
-
-        if (viewModel == null || (!_isOrbiting && !_isPanning))
+        if (ViewModel is not { } viewModel || _drag == ViewerDrag.None)
             return;
+
+        // A drag whose button is no longer down must not keep steering the view. A release the canvas
+        // never saw — the capture taken away, the button let go over another window — otherwise left
+        // the camera following the pointer with nothing held at all.
+        if (e.MiddleButton != MouseButtonState.Pressed)
+        {
+            EndDrag();
+            return;
+        }
 
         Point position = e.GetPosition(this);
         double dx = position.X - _lastPointer.X;
         double dy = position.Y - _lastPointer.Y;
         _lastPointer = position;
 
-        if (_isOrbiting && !viewModel.Camera.IsPlaneLocked)
-            viewModel.Camera.Orbit(dx, dy);
-        else if (_isPanning)
-            viewModel.Camera.Pan(dx, dy, new ViewportSize(ActualWidth, ActualHeight));
+        viewModel.Navigate(_drag, dx, dy);
 
         BeginMove();
         InvalidateVisual();
@@ -270,12 +307,16 @@ public sealed class ToolpathCanvas : FrameworkElement
     {
         base.OnMouseUp(e);
 
-        _isOrbiting = false;
-        _isPanning = false;
-        ReleaseMouseCapture();
+        EndDrag();
+    }
 
-        // The drag is over, so the next frame draws the complete path.
-        EndMove();
+    /// <inheritdoc />
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e);
+
+        // The gesture is over however the capture ended; this also runs for our own release.
+        EndDrag();
     }
 
     /// <inheritdoc />
@@ -283,28 +324,34 @@ public sealed class ToolpathCanvas : FrameworkElement
     {
         base.OnMouseWheel(e);
 
-        if (ViewModel is { } viewModel)
-        {
-            viewModel.Camera.Zoom(e.Delta);
-            BeginMove();
-            InvalidateVisual();
-            e.Handled = true;
-        }
+        if (ViewModel is not { } viewModel)
+            return;
+
+        // The event reports the wheel in 120 units per notch and the camera counts in notches —
+        // handing over the raw delta made a single click of the wheel a hundred and twenty of them
+        // (see ViewerNavigation.WheelNotches).
+        Point pointer = e.GetPosition(this);
+
+        viewModel.ZoomAtPointer(
+            ViewerNavigation.WheelNotches(e.Delta),
+            new Vector2((float)pointer.X, (float)pointer.Y));
+
+        BeginMove();
+        InvalidateVisual();
+        e.Handled = true;
     }
 
-    /// <inheritdoc />
-    protected override void OnMouseEnter(MouseEventArgs e)
+    /// <summary>Stop following the pointer, whatever ended the drag, and redraw in full.</summary>
+    private void EndDrag()
     {
-        base.OnMouseEnter(e);
-        _lastPointer = e.GetPosition(this);
-    }
+        if (_drag == ViewerDrag.None)
+            return;
 
-    /// <inheritdoc />
-    protected override void OnMouseLeave(MouseEventArgs e)
-    {
-        base.OnMouseLeave(e);
-        _isOrbiting = false;
-        _isPanning = false;
+        _drag = ViewerDrag.None;
+        ReleaseMouseCapture();
+
+        // The drag is over, so the next frame draws the complete path.
+        EndMove();
     }
 
     /// <summary>

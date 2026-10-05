@@ -139,6 +139,39 @@ public class GCodeViewerViewModelTests
     }
 
     [Fact]
+    public void Navigate_OrbitingAPlaneView_LeavesItAndRecordsTheFreeView()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.SetViewport(new ViewportSize(800, 600));
+        viewModel.SetViewModeCommand.Execute(ViewerCamera.ModeXY);
+
+        viewModel.Navigate(ViewerDrag.Rotate, 40d, 0d);
+
+        viewModel.Camera.ViewMode.Should().Be(ViewerCamera.Mode3D);
+        viewModel.Camera.IsPlaneLocked.Should().BeFalse();
+        _provider.GetRequiredService<IGCodeViewerConfig>().ViewMode.Should().Be(ViewerCamera.Mode3D,
+            "the saved mode must follow the camera out of the plane view it was dragged off");
+    }
+
+    [Fact]
+    public void ZoomAtPointer_ZoomsAboutThePointerRatherThanThePane()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.SetViewport(new ViewportSize(800, 600));
+        Load(viewModel, "G0 X0 Y0", "G1 X100 Y50");
+
+        System.Numerics.Vector3 target = viewModel.Camera.Target;
+        double before = viewModel.Camera.Distance;
+
+        // The top right corner of the pane: zooming there must pull the target towards it.
+        viewModel.ZoomAtPointer(1d, new System.Numerics.Vector2(790f, 10f));
+
+        viewModel.Camera.Distance.Should().BeLessThan(before);
+        viewModel.Camera.Target.Should().NotBe(target,
+            "zooming about a corner moves the target out to it, not about the middle of the pane");
+    }
+
+    [Fact]
     public void RestoreView_WithoutASavedView_LeavesTheCameraWhereItIs()
     {
         var viewModel = CreateViewModel();
