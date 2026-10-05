@@ -131,7 +131,11 @@
     <sys:String x:Key="About_Title">정보</sys:String>
     <sys:String x:Key="Menu_About">정보(_A)</sys:String>
     <sys:String x:Key="Macro_EmptyList">정의된 매크로가 없습니다. 편집 버튼으로 추가하세요.</sys:String>
-    <sys:String x:Key="Signals_ControlSignals">제어 신호</sys:String>
+    <sys:String x:Key="Signals_LimitTip">리미트 스위치 — 이 축이 리미트에 닿으면 켜집니다</sys:String>
+    <sys:String x:Key="Signals_HoldTip">피드 홀드 — 컨트롤러가 프로그램을 잡고 있습니다</sys:String>
+    <sys:String x:Key="Signals_CycleStartTip">사이클 시작 — 프로그램이 돌고 있습니다</sys:String>
+    <sys:String x:Key="Signals_ProbeTip">프로브 — 프로브가 접촉을 감지했습니다</sys:String>
+    <sys:String x:Key="Signals_EStopTip">비상정지 — E-Stop 입력이 들어와 있습니다</sys:String>
     <sys:String x:Key="Grbl_QuickJog">조그 (Jog)</sys:String>
     <sys:String x:Key="App_JogMode">조그 모드:</sys:String>
     <sys:String x:Key="App_JogSettings">조그 설정</sys:String>
@@ -140,7 +144,6 @@
     <sys:String x:Key="GCode_ToggleBreak">중단점 토글</sys:String>
     <sys:String x:Key="Console_Clear">지우기</sys:String>
     <sys:String x:Key="Probing_MaxDistance">최대 거리:</sys:String>
-    <sys:String x:Key="Signals_AxisLimits">축 리미트</sys:String>
     <sys:String x:Key="Probing_AxisDirection">축 방향:</sys:String>
     <sys:String x:Key="Trinamic_AxisLoad">축 부하: </sys:String>
     <sys:String x:Key="Common_SelectAxis">축 선택</sys:String>

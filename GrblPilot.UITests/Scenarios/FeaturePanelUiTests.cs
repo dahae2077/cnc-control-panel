@@ -94,8 +94,9 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
     [Fact]
     public void TheSignalsPanel_LaysOut() =>
         RunScenario("panel-signals", (session, _) =>
+            // The lamps moved to the status bar; what is left in this panel is the check-mode switch.
             AssertViewLaysOut<SignalsControl, StatusViewModel>(session, "signals.view",
-                "signals.lamp.limitX", "signals.lamp.hold", "signals.check.checkMode"));
+                "signals.check.checkMode"));
 
     [Fact]
     public void TheFeedOverridePanel_LaysOut() =>

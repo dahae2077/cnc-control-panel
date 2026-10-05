@@ -131,7 +131,11 @@
     <sys:String x:Key="About_Title">About</sys:String>
     <sys:String x:Key="Menu_About">_About</sys:String>
     <sys:String x:Key="Macro_EmptyList">No macros defined. Use the edit button to add some.</sys:String>
-    <sys:String x:Key="Signals_ControlSignals">Control signals</sys:String>
+    <sys:String x:Key="Signals_LimitTip">Limit switch — lit while this axis is against its limit</sys:String>
+    <sys:String x:Key="Signals_HoldTip">Feed hold — the controller is holding the program</sys:String>
+    <sys:String x:Key="Signals_CycleStartTip">Cycle start — the program is running</sys:String>
+    <sys:String x:Key="Signals_ProbeTip">Probe — the probe is touching</sys:String>
+    <sys:String x:Key="Signals_EStopTip">Emergency stop — the E-stop input is active</sys:String>
     <sys:String x:Key="Grbl_QuickJog">Jog</sys:String>
     <sys:String x:Key="App_JogMode">Jog mode:</sys:String>
     <sys:String x:Key="App_JogSettings">Jog settings</sys:String>
@@ -140,7 +144,6 @@
     <sys:String x:Key="GCode_ToggleBreak">Toggle breakpoint</sys:String>
     <sys:String x:Key="Console_Clear">Clear</sys:String>
     <sys:String x:Key="Probing_MaxDistance">Maximum distance:</sys:String>
-    <sys:String x:Key="Signals_AxisLimits">Axis limits</sys:String>
     <sys:String x:Key="Probing_AxisDirection">Axis direction:</sys:String>
     <sys:String x:Key="Trinamic_AxisLoad">Axis load:</sys:String>
     <sys:String x:Key="Common_SelectAxis">Select axis</sys:String>
