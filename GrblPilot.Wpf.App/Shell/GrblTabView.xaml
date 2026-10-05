@@ -11,6 +11,7 @@
              xmlns:mdi="clr-namespace:GrblPilot.Wpf.App.Features.Mdi"
              xmlns:outline="clr-namespace:GrblPilot.Wpf.App.Features.Outline"
              xmlns:workParameters="clr-namespace:GrblPilot.Wpf.App.Features.WorkParameters"
+             xmlns:viewer="clr-namespace:GrblPilot.Wpf.App.Features.Viewer"
              AutomationProperties.AutomationId="grbl.tab">
 <DockPanel Margin="4">
     <!-- ── Left column: DRO + signals ── -->
@@ -275,9 +276,8 @@
                                   Background="#484848"
                                   HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
 
-                    <TextBlock Grid.Column="2" Margin="4"
-                               Text="3D toolpath view — ToolpathView (Phase 5)"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
+                    <viewer:ToolpathView x:Name="Viewer3DPane" Grid.Column="2" Margin="4"
+                                         DataContext="{Binding GCodeViewer}" />
                 </Grid>
             </TabItem>
             <TabItem Header="{DynamicResource Grbl_ConsoleTab}"

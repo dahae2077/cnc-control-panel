@@ -45,6 +45,8 @@
 | R23 | `{Binding !X}`의 상태 표현(Avalonia `Classes.focused`) → WPF는 `DataTrigger`(`AncestorType` 바인딩)로 바꾼다. `Style`은 `x:Key`를 붙여 `Resources`에 두고 `StaticResource`로 참조한다(`Styles`에 둔 키는 조회 범위 밖) | JogView |
 | R24 | **읽기 전용 속성을 TwoWay 기본 속성에 바인딩하면 예외**다 — WPF는 `ToggleButton/CheckBox.IsChecked`, `RangeBase.Value`(Slider·ProgressBar), `Selector.SelectedIndex/Item/Value`, `TextBox.Text`가 기본 TwoWay이고, 소스가 읽기 전용이면 `InvalidOperationException`("TwoWay … 읽기 전용 속성")으로 UI 스레드가 죽는다(Avalonia는 조용히 무시). **표시 전용 바인딩은 `Mode=OneWay` 명시** — 실측: 퀵 탭 토글 4개와 `ProgressBar.Value`가 이 이유로 탭 로딩 시 치명 예외를 냈다 | 5건 |
 | R25 | `ToggleButton`은 UIA에 **Invoke 패턴이 없다**(`IToggleProvider`만) → 하네스의 "클릭"은 Toggle + `ButtonBase.Command` 실행으로 구현한다(실제 `OnClick`과 같게). `ListBox`가 만드는 `ScrollViewer`처럼 컨트롤이 스스로 만든 자식은 id가 없으므로 `Ui.DescendantsOf<T>`로 찾는다 | 하네스 |
+| R26 | **뷰어 그리기 API**: `StreamGeometryContext.EndFigure` 없음 → `BeginFigure(p, isFilled, isClosed)`, `LineTo(p, isStroked, isSmoothJoin)`. `Color.FromUInt32` 없음 → `FromArgb` 어댑터(`ArgbColor`). `Typeface.Default` 없음 → `SystemFonts.MessageFontFamily` 기반(단 `SystemFonts.MessageFontStretch`도 **없다** → `FontStretches.Normal`). `FormattedText`는 `pixelsPerDip` **필수** → 캔버스가 `VisualTreeHelper.GetDpi(this).PixelsPerDip`를 넘긴다. `DrawingContext.FillRectangle` 없음 → `DrawRectangle`. 브러시·펜·지오메트리는 **`Freeze()`**(WPF는 아니면 매 프레임 비용을 다시 낸다) | Rendering·Controls |
+| R27 | 커스텀 그리기 요소는 `Control`이 아니라 **`FrameworkElement` + `OnRender`**로 만든다(템플릿 불필요). 입력은 `OnPointer*` → `OnMouseDown/Move/Up/Wheel`, `Capture`/`ReleaseMouseCapture`, `TopLevel`→`Window.GetWindow`. **배경 사각형을 채워야** 빈 영역도 히트테스트가 되어 제스처가 먹는다 | ToolpathCanvas |
 
 > **관찰**: 코드비하인드 다수가 "50줄"인 것은 BSD 라이선스 헤더 39줄 때문이고 실제 코드는 10줄 내외다(`ConnectionView.axaml.cs` 확인). 이식 비용은 헤더가 아니라 XAML 쪽에 있다.
 
