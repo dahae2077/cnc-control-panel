@@ -250,6 +250,13 @@ public sealed class MovePlanner : IDisposable
         if (_machine.State != GrblState.Jog && !_machine.ToolChangePending)
             _machine.SetState(GrblState.Run);
 
+        // 진행률은 **실제 경과 시간**으로 잰다. 틱 수를 세면(`_elapsed += 10`) 실제 틱이
+        // `Task.Delay(10)` 의 해상도(~15.6ms) 때문에 길어져 이동이 명목 시간의 65% 속도로만
+        // 흘러간다 — 이동 시간도 보간 위치도 실제와 어긋난다. 홀드 중에는 시간이 흐르지
+        // 않으므로 진행이 그 자리에 멈추고, 사이클 시작이 남은 구간을 잇는다(§7.3).
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        double lastTick = 0d;
+
         while (!_cts.IsCancellationRequested)
         {
             double elapsed;
@@ -260,8 +267,12 @@ public sealed class MovePlanner : IDisposable
                 if (move.Generation != _generation)
                     return;   // Clear() 가 끊었다
 
+                double now = clock.Elapsed.TotalMilliseconds;
+                double sinceLastTick = now - lastTick;
+                lastTick = now;
+
                 if (!_held)
-                    _elapsed += TickMilliseconds;
+                    _elapsed += sinceLastTick;
 
                 elapsed = _elapsed;
                 moving = !_held;
