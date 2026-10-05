@@ -1,10 +1,7 @@
-using Avalonia.Headless.XUnit;
-using GrblPilot.Avalonia.App.Extensions;
 using GrblPilot.Core.Extensions;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Features;
 using GrblPilot.UI.Extensions;
-using Microsoft.Extensions.Hosting;
 
 using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Features.Connection;
@@ -33,6 +30,11 @@ namespace GrblPilot.IntegrationTests.Features;
 /// (docs/feature-modules-redesign.md). No feature depends on another feature's ViewModel — the one
 /// that used to (the application menu) moved to the shell.
 /// </summary>
+/// <remarks>
+/// Composed through the <b>UI layer</b> (<c>AddGrblPilotUI</c>) rather than a UI head: the modules and
+/// their ViewModels live there, and the head only adds the services a window needs. That keeps these
+/// tests free of any UI framework — the head itself is covered by the UI scenario suite.
+/// </remarks>
 public class FeatureModuleTests
 {
     /// <summary>
@@ -103,44 +105,41 @@ public class FeatureModuleTests
     }
 
     /// <summary>
-    /// Every feature composes on its own — the real host services plus that one module, and nothing
-    /// else. A feature that reached for another feature's ViewModel would fail here, which is what
-    /// keeps "individually testable" true rather than aspirational.
+    /// Every feature composes on its own — the shared layer plus that one module, and nothing else. A
+    /// feature that reached for another feature's ViewModel would fail here, which is what keeps
+    /// "individually testable" true rather than aspirational.
     /// </summary>
-    [AvaloniaFact]
+    [Fact]
     public void EachFeature_ComposesOnItsOwn()
     {
         foreach (IFeatureModule module in FeatureModules.All)
         {
-            using IHost host = Host.CreateDefaultBuilder([])
-                .ConfigureServices((_, services) => services
-                    .AddGrblPilotCore()
-                    .AddGrblPilotInfrastructure()
-                    .AddGrblPilotAvaloniaHost()
-                    .AddGrblPilotUI([module]))
-                .Build();
+            var services = SharedComposition.Create();
+            services.AddGrblPilotUI([module]);
+
+            using ServiceProvider provider = services.BuildServiceProvider();
 
             foreach (Type viewModel in OwnedViewModels[module.Name])
             {
-                host.Services.GetService(viewModel).Should().NotBeNull(
+                provider.GetService(viewModel).Should().NotBeNull(
                     $"'{module.Name}' must compose without any other feature registered " +
                     $"(missing: {viewModel.Name})");
             }
         }
     }
 
-    /// <summary>Every feature ViewModel resolves from the production composition root.</summary>
-    [AvaloniaFact]
-    public void EveryFeatureViewModel_ResolvesFromTheProductionContainer()
+    /// <summary>Every feature ViewModel resolves from the shared composition root.</summary>
+    [Fact]
+    public void EveryFeatureViewModel_ResolvesFromTheSharedContainer()
     {
-        using IHost host = Host.CreateDefaultBuilder([])
-            .ConfigureServices((_, services) => services.AddGrblPilotAvaloniaApp())
-            .Build();
+        var services = SharedComposition.Create();
+
+        using ServiceProvider provider = services.BuildServiceProvider();
 
         foreach (Type viewModel in OwnedViewModels.Values.SelectMany(types => types))
         {
-            host.Services.GetService(viewModel).Should().NotBeNull(
-                $"{viewModel.Name} must resolve from AddGrblPilotAvaloniaApp()");
+            provider.GetService(viewModel).Should().NotBeNull(
+                $"{viewModel.Name} must resolve from AddGrblPilotUI()");
         }
     }
 }

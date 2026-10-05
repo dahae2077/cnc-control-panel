@@ -22,6 +22,7 @@ namespace GrblPilot.UITests.Scenarios;
 /// A menu item only exists once its submenu is open, and it then lives in a popup visual tree of its
 /// own — <see cref="Ui"/> searches every presentation source for that reason.
 /// </remarks>
+[Collection(UiCollection.Name)]
 public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
     [Fact]

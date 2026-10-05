@@ -16,6 +16,7 @@ using Xunit.Abstractions;
 namespace GrblPilot.UITests.Scenarios;
 
 /// <summary>The probing panel's numeric fields, wired through the shared control.</summary>
+[Collection(UiCollection.Name)]
 public sealed class NumericFieldUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
     private const string FeedRate = "probing.field.feedRate";

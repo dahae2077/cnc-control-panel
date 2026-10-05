@@ -15,6 +15,7 @@ using Xunit.Abstractions;
 namespace GrblPilot.UITests.Scenarios;
 
 /// <summary>Fitting a window to the work area of the monitor it opens on.</summary>
+[Collection(UiCollection.Name)]
 public sealed class WindowFittingUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
     [Theory]

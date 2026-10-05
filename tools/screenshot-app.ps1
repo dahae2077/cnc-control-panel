@@ -44,7 +44,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Process = 'GrblPilot.Avalonia.App',
+    [string]$Process = 'GrblPilot.Wpf.App',
     [string]$Out,
     [string]$Crop,
     [string]$Tag,

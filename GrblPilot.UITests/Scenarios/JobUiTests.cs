@@ -19,6 +19,7 @@ namespace GrblPilot.UITests.Scenarios;
 /// controller. This is where "the button looked fine but nothing happened" (docs/project-status.md
 /// §3.8) has to stay fixed.
 /// </summary>
+[Collection(UiCollection.Name)]
 public sealed class JobUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
     private static readonly string[] Program =

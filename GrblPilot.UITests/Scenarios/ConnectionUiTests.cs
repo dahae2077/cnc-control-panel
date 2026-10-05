@@ -23,6 +23,7 @@ namespace GrblPilot.UITests.Scenarios;
 /// controller only answers when asked, so a state other than <c>Unknown</c> on screen can only come
 /// from the poll loop (docs/wpf-migration-design.md §6.6).
 /// </remarks>
+[Collection(UiCollection.Name)]
 public sealed class ConnectionUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
     [Fact]

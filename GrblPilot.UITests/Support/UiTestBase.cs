@@ -40,6 +40,8 @@ public abstract class UiTestBase
         var artifacts = new UiArtifacts(name);
         IntPtr foregroundBefore = Native.GetForegroundWindow();
         UiPlatform.RecordScenario(name);
+        BindingWarnings.Start();
+        BindingWarnings.Clear();
 
         // Everything below runs on the harness's UI thread: the window, the view models that touch
         // IThemeService and every automation peer belong to it (Support/UiPlatform.cs).
@@ -59,6 +61,16 @@ public abstract class UiTestBase
                 {
                     throw new InvalidOperationException(
                         $"The UI thread threw during '{name}': {unhandled!.Message}", unhandled);
+                }
+
+                // Every scenario also pins "no binding warnings": a path that resolves to nothing shows
+                // an empty panel and nothing else, and that is invisible without collecting them.
+                IReadOnlyList<string> warnings = BindingWarnings.Messages;
+                if (warnings.Count > 0)
+                {
+                    throw new InvalidOperationException(
+                        $"'{name}' produced {warnings.Count} binding warning(s):\n" +
+                        string.Join("\n", warnings));
                 }
 
                 AssertDesktopUntouched(session, foregroundBefore);

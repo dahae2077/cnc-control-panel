@@ -1,4 +1,4 @@
-using GrblPilot.Avalonia.App.Extensions;
+using GrblPilot.UI.Extensions;
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
@@ -21,7 +21,7 @@ public class GCodeViewerViewModelTests
 
     public GCodeViewerViewModelTests()
     {
-        _provider = new ServiceCollection().AddGrblPilotAvaloniaApp().BuildServiceProvider();
+        _provider = SharedComposition.Create().BuildServiceProvider();
     }
 
     private GCodeViewerViewModel CreateViewModel() =>

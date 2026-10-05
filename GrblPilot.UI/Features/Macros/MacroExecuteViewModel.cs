@@ -127,7 +127,7 @@ public partial class MacroExecuteViewModel : ObservableObject
     }
 
     /// <summary>
-    /// True when the host provides a macro editor. The Avalonia head does not (yet), so the
+    /// True when the host provides a macro editor. A host without one leaves this false, so the
     /// edit action is disabled rather than presenting a button that does nothing.
     /// </summary>
     public bool CanEditMacros => _macroEditor.IsAvailable;

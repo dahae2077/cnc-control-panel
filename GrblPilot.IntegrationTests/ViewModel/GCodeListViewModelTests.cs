@@ -1,4 +1,4 @@
-using GrblPilot.Avalonia.App.Extensions;
+using GrblPilot.UI.Extensions;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.Core.Job;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,8 +19,7 @@ public class GCodeListViewModelTests : IDisposable
 
     public GCodeListViewModelTests()
     {
-        _provider = new ServiceCollection()
-            .AddGrblPilotAvaloniaApp()
+        _provider = SharedComposition.Create()
             .AddSingleton(_messageBox)
             .AddSingleton(_jobRunner)
             .BuildServiceProvider();

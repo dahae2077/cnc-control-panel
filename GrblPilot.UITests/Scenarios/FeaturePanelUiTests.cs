@@ -38,6 +38,7 @@ namespace GrblPilot.UITests.Scenarios;
 /// Panels whose host arrives later are still verified here, so a broken converter or a mistyped
 /// automation id cannot sit unnoticed until then.
 /// </remarks>
+[Collection(UiCollection.Name)]
 public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
     [Fact]

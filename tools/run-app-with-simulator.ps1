@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-    Starts the GrblSimulator and the GrblPilot Avalonia app for manual debugging, and stops
+    Starts the GrblSimulator and the GrblPilot WPF app for manual debugging, and stops
     both again.
 
 .DESCRIPTION
     The app's DEBUG build auto-connects to a simulator on the port configured in
-    GrblPilot.Avalonia.App/appsettings.json ("Simulator:Port", default 2324) about two
+    GrblPilot.Wpf.App/appsettings.json ("Simulator:Port", default 2324) about two
     seconds after start-up, so the simulator must be listening first — this script starts
     them in that order and keeps their output in log files.
 
@@ -17,7 +17,7 @@
 #>
 [CmdletBinding()]
 param(
-    # Must match "Simulator:Port" in GrblPilot.Avalonia.App/appsettings.json for auto-connect.
+    # Must match "Simulator:Port" in GrblPilot.Wpf.App/appsettings.json for auto-connect.
     [int]$Port = 2324,
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug',
     [switch]$Stop
@@ -66,7 +66,7 @@ dotnet build (Join-Path $repo 'GrblPilot.slnx') -c $Configuration -v q --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 
 $simulatorExe = Join-Path $repo "GrblSimulator\bin\$Configuration\net9.0\GrblSimulator.exe"
-$appExe = Join-Path $repo "GrblPilot.Avalonia.App\bin\$Configuration\net9.0\GrblPilot.Avalonia.App.exe"
+$appExe = Join-Path $repo "GrblPilot.Wpf.App\bin\$Configuration\net10.0-windows\GrblPilot.Wpf.App.exe"
 
 foreach ($exe in @($simulatorExe, $appExe)) {
     if (-not (Test-Path $exe)) { throw "Not found: $exe" }

@@ -1,13 +1,10 @@
 <Solution>
-  <Project Path="GrblPilot.Avalonia.App/GrblPilot.Avalonia.App.csproj" />
   <Project Path="GrblPilot.Core.Tests/GrblPilot.Core.Tests.csproj" />
   <Project Path="GrblPilot.Core/GrblPilot.Core.csproj" />
-  <Project Path="GrblPilot.E2ETests/GrblPilot.E2ETests.csproj" />
   <Project Path="GrblPilot.Infrastructure/GrblPilot.Infrastructure.csproj" />
   <Project Path="GrblPilot.IntegrationTests/GrblPilot.IntegrationTests.csproj" />
   <Project Path="GrblPilot.UI/GrblPilot.UI.csproj" />
   <Project Path="GrblPilot.UITests/GrblPilot.UITests.csproj" />
-  <Project Path="GrblPilot.ViewerHarness/GrblPilot.ViewerHarness.csproj" />
   <Project Path="GrblPilot.Wpf.App/GrblPilot.Wpf.App.csproj" />
   <Project Path="GrblPilot.Wpf.ViewerHarness/GrblPilot.Wpf.ViewerHarness.csproj" />
 </Solution>

@@ -25,6 +25,7 @@ namespace GrblPilot.UITests.Scenarios;
 /// hold for both: About and the error reference are windows themselves, while the connection bar,
 /// language panel and stepper wizard are panels that <c>WindowService</c> wraps in a dialog.
 /// </remarks>
+[Collection(UiCollection.Name)]
 public sealed class DialogUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
     [Fact]

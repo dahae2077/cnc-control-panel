@@ -1,14 +1,9 @@
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.LogicalTree;
-using Avalonia.Threading;
-using GrblPilot.Avalonia.App.Features.Console;
+using GrblPilot.UI.Features.Console;
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
 using GrblPilot.IntegrationTests.Mocks;
 using Microsoft.Extensions.DependencyInjection;
 
-using GrblPilot.UI.Features.Console;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
 
@@ -177,31 +172,6 @@ public class ConsoleViewModelTests : IDisposable
         Report("ok");
 
         _console.OutputLog.Should().ContainSingle().Which.Number.Should().Be(1);
-    }
-
-    /// <summary>
-    /// The numbers have to reach the screen, not just the collection: the item template is what
-    /// puts them to the left of every line.
-    /// </summary>
-    [AvaloniaFact]
-    public void ConsoleView_RendersTheLineNumbers()
-    {
-        Report("ok");
-        Report("ALARM:1");
-
-        var view = new ConsoleView { DataContext = _console };
-        var host = new Window { Content = view, Width = 600, Height = 300 };
-        host.Show();
-        Dispatcher.UIThread.RunJobs();
-
-        var texts = host.GetLogicalDescendants()
-            .OfType<TextBlock>()
-            .Select(text => text.Text)
-            .ToList();
-
-        texts.Should().Contain("1");
-        texts.Should().Contain("2");
-        texts.Should().Contain("ALARM:1");
     }
 
     public void Dispose() => _services.Dispose();

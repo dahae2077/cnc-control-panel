@@ -23,6 +23,7 @@ namespace GrblPilot.UITests.Scenarios;
 /// <summary>
 /// The surface as a whole: every tab and sub-tab clicked, every interaction point named and wired.
 /// </summary>
+[Collection(UiCollection.Name)]
 public sealed class SurfaceAuditUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
     /// <summary>Sub-tab strips inside the shell, by the id of the TabControl that holds them.</summary>

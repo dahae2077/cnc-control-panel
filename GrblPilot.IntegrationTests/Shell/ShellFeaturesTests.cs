@@ -1,9 +1,8 @@
-using Avalonia.Headless.XUnit;
-using GrblPilot.Avalonia.App.Extensions;
+using GrblPilot.Core.Extensions;
 using GrblPilot.Infrastructure;
+using GrblPilot.UI.Extensions;
 using GrblPilot.UI.Features.Connection;
 using GrblPilot.UI.Shell;
-using Microsoft.Extensions.Hosting;
 
 namespace GrblPilot.IntegrationTests.Shell;
 
@@ -12,6 +11,10 @@ namespace GrblPilot.IntegrationTests.Shell;
 /// instead of taking twenty constructor parameters
 /// (docs/feature-modules-redesign.md §2.1·§4-2).
 /// </summary>
+/// <remarks>
+/// Composed through the shared UI layer, so this needs no UI framework: the shell's ViewModel and the
+/// feature modules live there, and only a window needs a head.
+/// </remarks>
 public class ShellFeaturesTests
 {
     private static IShellFeatures Empty() =>
@@ -50,14 +53,13 @@ public class ShellFeaturesTests
     /// without its feature module — or a feature dropped from <c>FeatureModules.All</c> — fails here
     /// instead of showing the operator an empty panel.
     /// </summary>
-    [AvaloniaFact]
+    [Fact]
     public void MainViewModel_ExposesOnlyComposedFeatures()
     {
-        using IHost host = Host.CreateDefaultBuilder([])
-            .ConfigureServices((_, services) => services.AddGrblPilotAvaloniaApp())
-            .Build();
+        var services = SharedComposition.Create();
 
-        var main = host.Services.GetRequiredService<MainViewModel>();
+        using ServiceProvider provider = services.BuildServiceProvider();
+        var main = provider.GetRequiredService<MainViewModel>();
 
         var exposed = typeof(MainViewModel).GetProperties()
             .Where(property => property.PropertyType.Name.EndsWith("ViewModel", StringComparison.Ordinal))

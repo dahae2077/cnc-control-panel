@@ -18,6 +18,7 @@ namespace GrblPilot.UITests.Scenarios;
 /// A host that boots but forgot a background service looks exactly like a working one — until the DRO
 /// freezes. These scenarios make the registration itself observable.
 /// </summary>
+[Collection(UiCollection.Name)]
 public sealed class HostCompositionUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
     [Fact]

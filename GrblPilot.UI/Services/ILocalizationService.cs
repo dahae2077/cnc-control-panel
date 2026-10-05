@@ -38,7 +38,7 @@ namespace GrblPilot.UI.Services;
 
 /// <summary>
 /// Switches the UI language at runtime. Implemented per UI framework so ViewModels stay
-/// framework-agnostic (the Avalonia implementation swaps merged resource dictionaries).
+/// framework-agnostic (each head swaps the merged resource dictionaries).
 /// </summary>
 public interface ILocalizationService
 {

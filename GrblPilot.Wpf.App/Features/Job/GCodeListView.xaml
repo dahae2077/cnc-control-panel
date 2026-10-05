@@ -20,10 +20,13 @@
                   HeadersVisibility="Column"
                   AutomationProperties.AutomationId="gcode.list">
             <DataGrid.ContextMenu>
-                <!-- A context menu is not part of the logical tree, so its DataContext is not
-                     inherited from the grid; bind it explicitly or every command is null.
-                     (Avalonia writes this as #BlocksGrid, WPF as ElementName.) -->
-                <ContextMenu DataContext="{Binding DataContext, ElementName=BlocksGrid}">
+                <!-- A context menu lives in a popup of its own, so it neither inherits the grid's
+                     DataContext nor resolves an ElementName pointing at it (measured: WPF logs
+                     "Cannot find source for binding with reference 'ElementName=BlocksGrid'" and every
+                     command in the menu is null — the right-click menu was dead). PlacementTarget is
+                     the grid the menu was opened on, which is the one reference that works here. -->
+                <ContextMenu DataContext="{Binding PlacementTarget.DataContext,
+                                                  RelativeSource={RelativeSource Self}}">
                     <MenuItem Header="{DynamicResource GCode_SendSelected}"
                               Command="{Binding SendToControllerCommand}"
                               AutomationProperties.AutomationId="gcode.menu.sendSelected" />

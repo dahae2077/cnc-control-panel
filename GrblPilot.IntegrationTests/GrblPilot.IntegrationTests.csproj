@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -7,12 +8,18 @@
     <RootNamespace>GrblPilot.IntegrationTests</RootNamespace>
   </PropertyGroup>
 
+  <!--
+    No UI framework: these tests are ViewModels, services and composition, which live in the shared
+    layers. Anything that needs a window belongs to GrblPilot.UITests (the WPF scenario suite).
+    The projects referenced below are the whole dependency set — Core is pure .NET, UI has no UI
+    framework, Infrastructure adds the transports.
+  -->
+
   <ItemGroup>
-    <PackageReference Include="Avalonia.Headless.XUnit" Version="11.2.3" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
     <PackageReference Include="coverlet.collector" Version="6.0.2" />
     <PackageReference Include="FluentAssertions" Version="6.12.2" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
     <PackageReference Include="NSubstitute" Version="5.3.0" />
     <PackageReference Include="xunit" Version="2.9.2" />
@@ -20,7 +27,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\GrblPilot.Avalonia.App\GrblPilot.Avalonia.App.csproj" />
+    <!-- The debug fixture the viewer tests load: production deploys it next to the app, and the tests
+         read it from where the app would. -->
+    <None Include="..\test_gcode.nc" Link="test_gcode.nc" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\GrblPilot.Core\GrblPilot.Core.csproj" />
     <ProjectReference Include="..\GrblPilot.Infrastructure\GrblPilot.Infrastructure.csproj" />
     <ProjectReference Include="..\GrblPilot.UI\GrblPilot.UI.csproj" />

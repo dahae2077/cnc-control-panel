@@ -18,6 +18,7 @@ namespace GrblPilot.UITests.Scenarios;
 /// Holds the assembly: the screens the operator reaches from the Grbl tab, and the console, which is
 /// the one place a real conversation with a controller is visible line by line.
 /// </summary>
+[Collection(UiCollection.Name)]
 public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
     [Fact]
