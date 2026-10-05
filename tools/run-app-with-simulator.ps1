@@ -11,8 +11,16 @@
 
     PIDs are recorded so -Stop can clean up exactly the processes this script started.
 
+    The simulator runs with a one-block planner buffer (-PlanBufferSize 1) by default:
+    its `ok` for a line waits until the previous move has finished, so the app's progress
+    (program listing, toolpath viewer) follows the axes line by line. With the real
+    controller depth (15) a whole short program is acknowledged up front and the viewer
+    jumps to the end before the machine has moved — fine for unit tests, useless for
+    watching the two stay in step. Pass -PlanBufferSize 15 for that behaviour.
+
 .EXAMPLE
     ./tools/run-app-with-simulator.ps1
+    ./tools/run-app-with-simulator.ps1 -PlanBufferSize 15
     ./tools/run-app-with-simulator.ps1 -Stop
 #>
 [CmdletBinding()]
@@ -20,6 +28,10 @@ param(
     # Must match "Simulator:Port" in GrblPilot.Wpf.App/appsettings.json for auto-connect.
     [int]$Port = 2324,
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug',
+
+    # Planner blocks the simulator accepts ahead of the motion. 1 = line-by-line acks.
+    [ValidateRange(1, 1000)][int]$PlanBufferSize = 1,
+
     [switch]$Stop
 )
 
@@ -65,20 +77,34 @@ Write-Host "Building $Configuration..."
 dotnet build (Join-Path $repo 'GrblPilot.slnx') -c $Configuration -v q --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 
-$simulatorExe = Join-Path $repo "GrblSimulator\bin\$Configuration\net9.0\GrblSimulator.exe"
+# The simulator is not part of GrblPilot.slnx, so build it on its own and find its output by
+# glob: the target framework folder (net10.0) moved once already, and a hardcoded path kept
+# launching a stale exe from the previous one without saying so.
+Write-Host "Building GrblSimulator $Configuration..."
+dotnet build (Join-Path $repo 'GrblSimulator\GrblSimulator.csproj') -c $Configuration -v q --nologo
+if ($LASTEXITCODE -ne 0) { throw 'Simulator build failed.' }
+
+$simulatorExe = Get-ChildItem -Path (Join-Path $repo "GrblSimulator\bin\$Configuration") `
+        -Filter 'GrblSimulator.exe' -Recurse -File -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending |
+    Select-Object -First 1 -ExpandProperty FullName
+
 $appExe = Join-Path $repo "GrblPilot.Wpf.App\bin\$Configuration\net10.0-windows\GrblPilot.Wpf.App.exe"
 
 foreach ($exe in @($simulatorExe, $appExe)) {
-    if (-not (Test-Path $exe)) { throw "Not found: $exe" }
+    if ([string]::IsNullOrEmpty($exe) -or -not (Test-Path $exe)) { throw "Not found: $exe" }
 }
 
 Stop-TrackedProcesses   # never leave a previous pair behind
 
-$simulator = Start-Process -FilePath $simulatorExe -ArgumentList '--port', $Port `
+$simulator = Start-Process -FilePath $simulatorExe `
+    -ArgumentList '--port', $Port, '--plan-buffer', $PlanBufferSize `
     -RedirectStandardOutput (Join-Path $logDir 'simulator.log') `
     -RedirectStandardError (Join-Path $logDir 'simulator.err.log') `
     -WindowStyle Hidden -PassThru
-Write-Host ("simulator started (pid {0}) on port {1}" -f $simulator.Id, $Port)
+Write-Host ("simulator started (pid {0}) on port {1}, plan buffer {2} block(s)" -f `
+    $simulator.Id, $Port, $PlanBufferSize)
+Write-Host ("  exe: {0}" -f $simulatorExe)
 
 Start-Sleep -Seconds 2   # the app auto-connects ~2s after it starts
 
@@ -94,4 +120,9 @@ Write-Host ""
 Write-Host "Logs   : $logDir"
 Write-Host "  app.log        app diagnostics (auto-connect result, errors)"
 Write-Host "  simulator.log  controller protocol traffic"
+if ($PlanBufferSize -eq 1) {
+    Write-Host "Motion : acks wait for the previous move — the viewer follows the axes 1:1"
+} else {
+    Write-Host "Motion : the controller accepts $PlanBufferSize blocks ahead (real controller = 15)"
+}
 Write-Host "Stop   : ./tools/run-app-with-simulator.ps1 -Stop"
