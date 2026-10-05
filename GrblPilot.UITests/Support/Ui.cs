@@ -228,17 +228,37 @@ public sealed class Ui
         Pump();
     }
 
-    /// <summary>Raises a key-down event on the element: no focus, no injected input.</summary>
+    /// <summary>
+    /// Raises a key press on the element: no focus, no injected input.
+    /// </summary>
+    /// <remarks>
+    /// Both the tunnelling preview and the bubbling key event are raised, in that order, the way a real
+    /// keyboard press reaches a control. Raising only <c>KeyDown</c> silently skipped handlers attached
+    /// to <c>PreviewKeyDown</c> — measured with the MDI box's Up/Tab handling
+    /// (<see cref="GrblPilot.Wpf.App.Controls.MdiInput"/>), which does nothing until the preview event
+    /// arrives.
+    /// </remarks>
     public void Key(string automationId, Key key)
     {
         UIElement element = Require<UIElement>(automationId);
         PresentationSource source = PresentationSource.FromVisual(element)
             ?? throw new InvalidOperationException($"'{automationId}' is not attached to a presentation source.");
 
-        element.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key)
+        var preview = new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key)
         {
-            RoutedEvent = Keyboard.KeyDownEvent,
-        });
+            RoutedEvent = Keyboard.PreviewKeyDownEvent,
+        };
+
+        element.RaiseEvent(preview);
+
+        if (!preview.Handled)
+        {
+            element.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key)
+            {
+                RoutedEvent = Keyboard.KeyDownEvent,
+            });
+        }
+
         Pump();
     }
 

@@ -7,7 +7,9 @@
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
  */
 
+using System.Windows.Input;
 using GrblPilot.Core.Grbl;
+using GrblPilot.UI.Features.Jog;
 using GrblPilot.Wpf.App.Controls;
 using GrblPilot.Wpf.App.Features.Jog;
 using GrblPilot.Wpf.App.Features.Mdi;
@@ -25,6 +27,7 @@ namespace GrblPilot.UITests.Scenarios;
 /// exactly what the mouse handlers run, and the result is checked at the controller: one <c>$J=</c>
 /// line, the machine in <c>Jog</c>, and a <c>JOG_CANCEL</c> when the button comes up.
 /// </remarks>
+[Collection(UiCollection.Name)]
 public sealed class InputUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
     [Fact]
@@ -117,6 +120,73 @@ public sealed class InputUiTests(ITestOutputHelper output) : UiTestBase(output)
 
             SentLines(session, "G0 X2").Should().NotBeEmpty(
                 "the sent command appears in the protocol log");
+        });
+
+    [Fact]
+    public void TheStepSelector_DecidesWhatTheJogMoves() =>
+        RunScenario("jog-step-selector", (session, _) =>
+        {
+            using var simulator = new SimulatorFixture(session.Log);
+            Connect(session, simulator);
+
+            // The list itself: continuous first, a typed step last — the contract the panel and the
+            // protocol both depend on.
+            session.Main.Jog.JogStepIndex = JogViewModel.ContinuousIndex;
+            session.Ui.Pump();
+            session.Main.Jog.IsContinuous.Should().BeTrue("the first entry is continuous jogging");
+            session.Main.Jog.CurrentStepDistance.Should().Be(0.0);
+
+            session.Main.Jog.JogStepIndex = 5;
+            session.Ui.Pump();
+            session.Main.Jog.IsContinuous.Should().BeFalse();
+            session.Main.Jog.CurrentStepDistance.Should().Be(10.0, "the fifth entry is a 10 mm step");
+
+            // The typed step: what the operator types is exactly what the controller is told to move.
+            session.Main.Jog.JogStepIndex = JogViewModel.CustomStepIndex;
+            session.Ui.Pump();
+            session.Main.Jog.IsCustomStep.Should().BeTrue("the last entry takes a typed step");
+
+            UiViewHost.OnInactiveWindow(session, new JogView(), session.Main.Jog, ui =>
+            {
+                ui.SetValue("jog.box.customStep", "0.25");
+
+                var plus = ui.Require<JogButton>("jog.button.x.plus");
+                plus.Press();
+                plus.Release();
+            });
+
+            WaitForJogLines(session, 1);
+            SentJogLines(session).Should().ContainSingle().Which.Should().Contain("X0.250",
+                "the typed step is sent as written");
+        });
+
+    [Fact]
+    public void TheMdiBox_RecallsTheLastCommandAndCompletesIt() =>
+        RunScenario("mdi-history", (session, _) =>
+        {
+            using var simulator = new SimulatorFixture(session.Log);
+            Connect(session, simulator);
+
+            UiViewHost.OnInactiveWindow(session, new MDIView(), session.Main.MDI, ui =>
+            {
+                ui.SetValue("mdi.box.command", "G4 P0");
+                ui.Invoke("mdi.button.send");
+
+                session.Ui.WaitFor(
+                        () => session.Main.MDI.ResponseHistory.Any(entry => entry.Contains("> G4 P0")),
+                        TimeSpan.FromSeconds(5))
+                    .Should().BeTrue("the command and its response must appear in the MDI history\n" +
+                                     session.DumpState());
+
+                // Up brings the command back into the box…
+                ui.Key("mdi.box.command", Key.Up);
+                session.Main.MDI.MdiText.Should().Be("G4 P0", "the sent command is the history");
+
+                // …and Tab completes a prefix of it.
+                ui.SetValue("mdi.box.command", "G4 P");
+                ui.Key("mdi.box.command", Key.Tab);
+                session.Main.MDI.MdiText.Should().Be("G4 P0", "Tab accepts the suggestion");
+            });
         });
 
     // ── Observing what the controller received ─────────────────────────────
