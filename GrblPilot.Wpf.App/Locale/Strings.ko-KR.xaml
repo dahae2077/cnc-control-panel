@@ -63,6 +63,7 @@
     <sys:String x:Key="Common_State">상태:</sys:String>
     <sys:String x:Key="Common_Refresh">새로고침</sys:String>
     <sys:String x:Key="Menu_LatheWizards">선반 마법사</sys:String>
+    <sys:String x:Key="Menu_LatheWizards_NoView">선반 마법사 탭 — 아직 뷰가 없다 (docs/wpf-migration-file-map.md §2.2)</sys:String>
     <sys:String x:Key="Main_LathePlaceholder">선반 마법사 (Lathe Wizards) — 추후 이식</sys:String>
     <sys:String x:Key="GCode_SendSelected">선택 라인 전송</sys:String>
     <sys:String x:Key="Main_Settings">설정</sys:String>

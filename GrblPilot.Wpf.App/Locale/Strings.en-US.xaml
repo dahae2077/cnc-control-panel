@@ -63,6 +63,7 @@
     <sys:String x:Key="Common_State">State:</sys:String>
     <sys:String x:Key="Common_Refresh">Refresh</sys:String>
     <sys:String x:Key="Menu_LatheWizards">Lathe wizards</sys:String>
+    <sys:String x:Key="Menu_LatheWizards_NoView">Lathe wizards tab — no view yet (docs/wpf-migration-file-map.md §2.2)</sys:String>
     <sys:String x:Key="Main_LathePlaceholder">Lathe wizards — to be ported</sys:String>
     <sys:String x:Key="GCode_SendSelected">Send selected lines</sys:String>
     <sys:String x:Key="Main_Settings">Settings</sys:String>

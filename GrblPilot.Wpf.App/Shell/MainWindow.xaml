@@ -163,7 +163,7 @@
 
             <TabItem Header="{DynamicResource Menu_LatheWizards}"
                      AutomationProperties.AutomationId="shell.tab.lathe">
-                <TextBlock Text="Lathe wizards tab — no view in the Avalonia head either (Phase 6 decision)"
+                <TextBlock Text="{DynamicResource Menu_LatheWizards_NoView}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
             </TabItem>
 
