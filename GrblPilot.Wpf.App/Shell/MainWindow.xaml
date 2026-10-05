@@ -147,7 +147,13 @@
              space the menu, toolbar and status bar leave (DockPanel.LastChildFill). -->
         <shell:StatusBarView DockPanel.Dock="Bottom" />
 
-        <TabControl DockPanel.Dock="Top"
+        <!-- The main tab strip runs down the left edge as large finger blocks (ShellMainTab): the
+             operator picks a screen with a fingertip on an FHD touch panel, not by aiming at a thin
+             label. Same TabControl, same item order and same AutomationIds — only the placement and
+             the header size change, so MainViewModel's index contract is untouched. -->
+        <TabControl TabStripPlacement="Left"
+                    Background="#1E1E1E"
+                    ItemContainerStyle="{StaticResource ShellMainTab}"
                     SelectedIndex="{Binding MainTabIndex}"
                     AutomationProperties.AutomationId="shell.tabs.main">
 

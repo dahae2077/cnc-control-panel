@@ -31,6 +31,10 @@ public static class AppThemes
     public const string ControlsUri =
         "pack://application:,,,/GrblPilot.Wpf.App;component/Controls/NumericField.xaml";
 
+    /// <summary>The shell's main tab strip, sized as finger blocks for the touch panel.</summary>
+    public const string TouchTabsUri =
+        "pack://application:,,,/GrblPilot.Wpf.App;component/Controls/TouchTabs.xaml";
+
     private static bool _installed;
 
     /// <summary>
@@ -47,6 +51,7 @@ public static class AppThemes
 
         app.Resources.MergedDictionaries.Add(Include(ConvertersUri));
         app.Resources.MergedDictionaries.Add(Include(ControlsUri));
+        app.Resources.MergedDictionaries.Add(Include(TouchTabsUri));
         _installed = true;
     }
 
