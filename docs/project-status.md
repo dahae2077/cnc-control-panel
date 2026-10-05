@@ -23,11 +23,11 @@ Avalonia 헤드를 WPF(.NET 10)로 이식하고 Avalonia 코드를 전부 삭제
 | `GrblPilot.slnx` (v3.0) 빌드 | ✅ **오류 0 / 경고 0** (Avalonia 패키지 0건 — 헤드의 `NU1903` 경고도 함께 소멸) |
 | `GrblPilot.Core.Tests` | ✅ **421 / 421** |
 | `GrblPilot.IntegrationTests` | ✅ **226 통과 / 0 실패 / 1 skip** (UI 프레임워크 무의존 순수 테스트) |
-| `GrblPilot.UITests` | ✅ **85 통과 / 0 실패 / 1 skip** (보류: 테마 누수 결함 D1) — 실기 경로(in-process 시뮬레이터 + 실제 TCP + 실제 창) |
+| `GrblPilot.UITests` | ✅ **88 통과 / 0 실패** — 실기 경로(in-process 시뮬레이터 + 실제 TCP + 실제 창) |
 | 바인딩 경고 | ✅ **0건** — 모든 시나리오가 `PresentationTraceSources` 수집기로 자기 실행의 경고 0을 단언 |
 | `GrblPilot.Wpf.ViewerHarness` | ✅ 뷰어 단독 FPS 실측: 5만 줄(세그먼트 50,002)에서 **평균 45~51 / 최소 15~23 / 마지막 49~59 FPS** |
 | AutomationId 감사 | ✅ 누르거나 입력할 수 있는 컨트롤 전부 ID 보유(`surface-ids`), 활성 버튼 전부 배선(`surface-wired`) |
-| 미해결 결함 | 🟡 D1 — 테마가 시나리오 사이에 누수(화면 Light / 설정 Dark): `wpf-migration-design.md` §10.1 |
+| 결함 D1 | ✅ 해결 — 라디오 그룹이 TwoWay 바인딩으로 설정을 되돌리던 결함(설정 탭을 열면 테마가 Light). 표시 전용 + 커맨드로 수정, 감사 `surface-radios`·가드 `boot-theme`로 고정 |
 | 미이식 계약 | 🟡 공구교환(M6) 시나리오(시뮬레이터 모델링 후), 뷰어 마커 애니메이션·작업 영역 렌더, MDI/조그 외 소수 |
 ---
 

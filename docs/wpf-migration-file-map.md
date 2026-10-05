@@ -1,4 +1,4 @@
-# GrblPilot WPF 이식 — 파일 매핑과 작업 체크리스트
+#| R36 | **라디오 그룹은 표시 전용 + 클릭 커맨드** — `RadioButton.IsChecked`를 **TwoWay**로 두면 WPF의 그룹 하우스키핑("다른 라디오 해제")이 바인딩을 타고 뷰모델로 되쓰여 설정을 스스로 되돌린다(실측 결함 D1: 설정 탭을 여는 것만으로 테마가 Light가 됐다). `Mode=OneWay` + `Command`(설정을 소유한 커맨드)로 둔다. 감사 `surface-radios`가 전수 검사한다 — 라디오에는 `Invoke`도 `Toggle`도 없고 `SelectionItem`만 있다(하네스 `Ui.Invoke`가 선택+커맨드로 흉내 낸다) | AppConfigView·하네스 | GrblPilot WPF 이식 — 파일 매핑과 작업 체크리스트
 
 > `docs/wpf-migration-design.md`(설계)의 **부속 문서**다. 이식 대상 파일을 하나씩 나열하고,
 > 각 파일의 처리(기계적 변환 / 개별 판단 / 삭제)를 정한다.

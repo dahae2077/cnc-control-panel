@@ -535,7 +535,7 @@ in-process이므로 **프로세스 경계가 없다** → 현재 계약을 그�
 
 | # | 결함 | 근거(실측) | 상태 |
 |---|------|-----------|------|
-| D1 | **테마가 시나리오 사이에 누수** — 같은 프로세스에서 앞선 시나리오가 돈 뒤에는 렌더된 테마가 Light인데 `AppConfigViewModel.IsDarkTheme`은 True다(설정과 화면이 어긋난다) | 세션 시작 로그: `theme=Light, appConfigIsDark=True`. `ThemeMode`는 프로세스 전역이고 하네스가 세션 시작 때 출시 테마(Dark)를 적용하는데도 그 뒤에 무언가 Light를 적용한다. `IThemeService.Apply` 호출 지점은 `AppConfigViewModel` 하나뿐이라, AppConfig 뷰의 테마 라디오(2-way `IsChecked`)가 초기화 중 되쓰는 경로가 유력하다 | **미해결** — 가드 시나리오 `boot-theme`를 `Skip`으로 보류(사유에 이 결함 명시). 테마 서비스 자체는 `theme-switch` 시나리오가 덮는다 |
+| D1 | **라디오 그룹이 설정을 거꾸로 덮어씀** — 앱 설정 탭을 열기만 해도 렌더된 테마가 Light가 되는데 `AppConfigViewModel.IsDarkTheme`은 True다(설정과 화면이 어긋난다). 조그 모드 라디오도 같은 모양 | 실측 스택: `RadioButton.UpdateRadioButtonGroup() → SetCurrentValue(IsChecked=false) → BindingExpression.UpdateSource → set_IsDarkTheme(false) → Apply(Light)`. 즉 그룹의 "다른 라디오 해제"가 **TwoWay 바인딩을 타고 뷰모델로 되썼다**(`WpfThemeService.Apply`에 임시 추적을 넣어 확인) | ✅ **해결(2026-10-05)** — 라디오를 표시 전용(`Mode=OneWay`) + 클릭 커맨드로 바꿨다. 회귀 고정: `boot-theme` 가드 활성(수정 전 실패→수정 후 통과), 감사 `surface-radios`(모든 라디오의 OneWay + Command 전수, TwoWay 변이에서 정확히 지목), 행동 시나리오 `appconfig-radios-do-not-apply` |
 
 ---
 
