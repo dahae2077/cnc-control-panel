@@ -1,5 +1,9 @@
 # GrblPilot 프로젝트 현황 (스냅샷)
 
+> **⚠️ 2026-10-05 — 이 스냅샷은 WPF 이행 이전의 기록이다.** 아래 본문은 Avalonia 헤드 기준이며,
+> 그 헤드는 삭제됐다(`GrblPilot.Avalonia.App`·`GrblPilot.E2ETests`·`GrblPilot.ViewerHarness`).
+> 현재 상태는 맨 위의 "WPF 이행 결과" 절과
+> [`wpf-migration-design.md`](wpf-migration-design.md)·[`wpf-migration-file-map.md`](wpf-migration-file-map.md)를 본다.
 > **기준 리비전**: `7adaf7c` (업스트림 2.0.47) + 이번 세션 커밋 50 건
 > **스냅샷 일자**: 2026-09-30
 > **워크스페이스**: `C:\SynologyDrive\Work\ioSenderMod`
@@ -10,7 +14,24 @@
 
 ---
 
-## 0. 한눈에 보기
+## WPF 이행 결과 (2026-10-05)
+
+Avalonia 헤드를 WPF(.NET 10)로 이식하고 Avalonia 코드를 전부 삭제했다.
+
+| 항목 | 상태 |
+|------|------|
+| `GrblPilot.slnx` (v3.0) 빌드 | ✅ **오류 0 / 경고 0** (Avalonia 패키지 0건 — 헤드의 `NU1903` 경고도 함께 소멸) |
+| `GrblPilot.Core.Tests` | ✅ **421 / 421** |
+| `GrblPilot.IntegrationTests` | ✅ **226 통과 / 0 실패 / 1 skip** (UI 프레임워크 무의존 순수 테스트) |
+| `GrblPilot.UITests` | ✅ **85 통과 / 0 실패 / 1 skip** (보류: 테마 누수 결함 D1) — 실기 경로(in-process 시뮬레이터 + 실제 TCP + 실제 창) |
+| 바인딩 경고 | ✅ **0건** — 모든 시나리오가 `PresentationTraceSources` 수집기로 자기 실행의 경고 0을 단언 |
+| `GrblPilot.Wpf.ViewerHarness` | ✅ 뷰어 단독 FPS 실측: 5만 줄(세그먼트 50,002)에서 **평균 45~51 / 최소 15~23 / 마지막 49~59 FPS** |
+| AutomationId 감사 | ✅ 누르거나 입력할 수 있는 컨트롤 전부 ID 보유(`surface-ids`), 활성 버튼 전부 배선(`surface-wired`) |
+| 미해결 결함 | 🟡 D1 — 테마가 시나리오 사이에 누수(화면 Light / 설정 Dark): `wpf-migration-design.md` §10.1 |
+| 미이식 계약 | 🟡 공구교환(M6) 시나리오(시뮬레이터 모델링 후), 뷰어 마커 애니메이션·작업 영역 렌더, MDI/조그 외 소수 |
+---
+
+## 0. 한눈에 보기 (Avalonia 헤드 시절 기록)
 
 | 항목 | 상태 |
 |------|------|

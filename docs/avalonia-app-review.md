@@ -1,4 +1,9 @@
-# GrblPilot Avalonia 앱(`GrblPilot.Avalonia.App`) 코드 평가 보고서
+# GrblPilot Avalonia 앱(`GrblPilot.Avalonia.App`) 코드 평가 보고서
+
+> **⚠️ 2026-10-05 — 이 문서는 이력이다.** 평가 대상인 GrblPilot.Avalonia.App은 WPF 이행이 끝나면서
+> 삭제됐다(Avalonia 코드 전부 삭제). 여기 적힌 결함(D-1~D-7 등)은 그 헤드에서 발견·수정된 기록이며,
+> 그 교훈은 wpf-migration-file-map.md의 규칙 R1~R35와 wpf-migration-design.md로 이어졌다.
+
 
 > **평가 리비전**: `master` @ `1c5df33` (평가 시점 워크트리: `GrblPilot.Core/Expressions/NGCExpr*.cs` 2건 수정 + 신규 테스트 2건 미추적)
 > **평가 일자**: 2026-10-02

@@ -1,6 +1,6 @@
 # GrblPilot — Grbl/GrblHAL GCode 송신기
 
-Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크톱 애플리케이션 (UI: Avalonia).
+Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱 애플리케이션 (UI: WPF — Avalonia 헤드는 2026-10-05에 삭제).
 
 ---
 
@@ -30,24 +30,26 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크�
 
 | 계층 | TFM | 허용 의존성 |
 |------|-----|------------|
-| `GrblPilot.Core` | `net9.0` | **순수 .NET만** (UI 프레임워크·System.Drawing 금지) |
-| `GrblPilot.Infrastructure` | `net9.0` | System.IO.Ports, System.Net.Sockets |
-| `GrblPilot.UI` | `net9.0` | **UI 프레임워크 무의존** — CommunityToolkit.Mvvm만 (ViewModel 공유 계층) |
-| `GrblPilot.Avalonia.App` | `net9.0` | Avalonia 11 + Generic Host (단일 UI 헤드) |
+| `GrblPilot.Core` | `net10.0` | **순수 .NET만** (UI 프레임워크·System.Drawing 금지) |
+| `GrblPilot.Infrastructure` | `net10.0` | System.IO.Ports, System.Net.Sockets |
+| `GrblPilot.UI` | `net10.0` | **UI 프레임워크 무의존** — CommunityToolkit.Mvvm만 (ViewModel 공유 계층) |
+| `GrblPilot.Wpf.App` | `net10.0-windows` | WPF(.NET 10) + Generic Host (**단일 UI 헤드**) |
+| `GrblPilot.Wpf.ViewerHarness` | `net10.0-windows` | WPF 뷰어 단독 하네스(`--measure`로 FPS 실측) |
+| `GrblPilot.UITests` | `net10.0-windows` | WPF in-process 시나리오 하네스(실기 경로) |
 
-### UI (Avalonia) / MVVM
+### UI (WPF) / MVVM
 
 | 규칙 | 근거 |
 |------|------|
 | **코드비하인드는 `InitializeComponent()`만** (15줄 이하) | ViewModel이 모든 로직 소유 |
 | **예외**: View 전용 관심사(자동 스크롤, 드래그&드롭)만 허용 | `ConsoleView`, `GCodeListView` 2곳뿐 — 그 외 금지 |
 | **`CommunityToolkit.Mvvm` 필수 사용** | `[ObservableProperty]`, `[RelayCommand]` 소스 제너레이터 |
-| **XAML 바인딩 + 컴파일 바인딩** (`x:DataType` 필수) | 바인딩 오류를 컴파일 타임에 검출 (`AvaloniaUseCompiledBindingsByDefault=true`) |
+| **모든 상호작용 요소에 `AutomationId`** | 시나리오가 텍스트가 아니라 ID로 찾는다(`surface-ids` 감사가 전수 검사). 바인딩은 런타임 경고 0으로 고정 |
 | **ViewModel은 생성자 주입으로 모든 의존성 획득** | `new` 키워드로 ViewModel 생성 금지 |
-| **등록은 `AddGrblPilotAvaloniaApp()` 한 곳에서만** | 프로덕션·E2E 테스트가 동일 DI 컨테이너를 쓰도록 |
+| **등록은 `AddGrblPilotWpfApp()` 한 곳에서만** | 프로덕션·UI 테스트가 동일 DI 컨테이너를 쓰도록 |
 | **기능은 `IFeatureModule`이 자기 등록을 소유** (`Features/<기능>/`) | `AddGrblPilotUI`에 직접 추가하지 않는다 — 기능 하나만 조립해 개별 테스트할 수 있게 (`AddGrblPilotUI(modules)` 오버로드) |
 | **새 ViewModel은 그 기능의 모듈에서 등록** | `AddGrblPilotUI`의 평면 목록으로 되돌아가지 않는다 |
-| **패널은 자기 `x:DataType`을 선언한 별도 뷰** | 셸 XAML에 마크업을 인라인하지 않는다 (`GrblTabView`의 냉각수·스핀들·피드 패널을 분해한 이유) |
+| **패널은 자기 `AutomationId` 접두사를 가진 별도 뷰** | 셸 XAML에 마크업을 인라인하지 않는다 (`GrblTabView`의 냉각수·스핀들·피드 패널을 분해한 이유) |
 | **셸은 `IShellFeatures`로 기능을 합성** (`Require<T>`/`Optional<T>`) | `MainViewModel` 생성자에 기능 ViewModel을 나열하지 않는다 — 없는 기능은 빈 패널이 아니라 이름을 대는 실패가 되게 |
 | **테마/리소스는 `AppThemes.Install()` 한 곳에서만** | 누락 시 컨트롤(예: DataGrid)이 아무것도 그리지 않음 |
 
@@ -57,28 +59,28 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 9.0 데스크�
 |------|------|
 | **모든 public 메서드에 단위 테스트 작성** | xUnit + NSubstitute + FluentAssertions |
 | **비즈니스 로직 수정 시 테스트 먼저 작성** (Red → Green) | 회귀 방지 |
-| **View 배선도 테스트로 고정** (headless `[AvaloniaFact]`) | "무반응 버튼" 같은 무음 실패 방지 |
+| **View 배선도 테스트로 고정** (in-process 하네스 시나리오) | "무반응 버튼" 같은 무음 실패 방지 — `surface-wired` 감사가 활성 버튼 전수 검사 |
 | `dotnet test` 통과 후에만 작업 완료 | CI 파이프라인 |
 
-### E2E 테스트 · 디버그 시스템
+### UI 시나리오 테스트 · 디버그 시스템
 
-`GrblPilot.E2ETests`는 **실기 경로**를 검증한다. GrblSimulator를 테스트 프로세스 안에서 임시 포트로
-띄우고, 실제 앱 호스트(`AddGrblPilotAvaloniaApp()`)의 창을 headless로 렌더한 뒤 **실제 TCP**로 연결한다.
+`GrblPilot.UITests`는 **실기 경로**를 검증한다. GrblSimulator를 테스트 프로세스 안에서 임시 포트로
+띄우고, 실제 앱 호스트(`AddGrblPilotWpfApp()`)의 창을 **실제로 띄우되 활성화하지 않고**(`ShowActivated=false`) 렌더한 뒤 **실제 TCP**로 연결한다.
 통신 모의는 `GrblPilot.IntegrationTests`에만 둔다.
 
 | 규칙 | 내용 |
 |------|------|
-| 시나리오 작성 | `E2ETestBase.RunScenario("이름", session => { ... })` |
-| UI 조작 | 기본은 `E2EInput`(클릭·타이핑·프레임 펌프) + `VisualQuery`(렌더 트리/텍스트 조회). 단 **누름/뗌처럼 입력 이벤트를 흉내 내야만 재현되는 동작(조그 홀드 등)은 키보드/마우스를 주입하지 않는다** — 버튼이 배선된 ViewModel 명령을 직접 실행하고 결과는 시뮬레이터가 받은 라인·상태로 확인한다. 배선 자체는 headless 뷰 테스트(`IntegrationTests`)가 고정한다 |
-| 대기 | 비동기 호출을 UI 스레드에서 블로킹하지 않는다. 명령을 띄워 두고 `E2EInput.WaitFor(...)`로 디스패처를 펌프하며 기다린다 |
-| 병렬 실행 | 시나리오 클래스는 `[Collection(E2ECollection.Name)]`으로 직렬화한다 (전역 `Logger.Sink`·창·호스트 공유) |
-| 로그 | `LogCapture`가 Avalonia 경고↑ + 앱 진단(Trace) + 시뮬레이터 로그를 한곳에 모은다 |
+| 시나리오 작성 | `UiTestBase.RunScenario("이름", (session, artifacts) => { ... })` — 시나리오 클래스는 `[Collection(UiCollection.Name)]`으로 직렬화(정의에 `DisableParallelization = true`) |
+| UI 조작 | 기본은 `Ui`(`AutomationId` 조회 + AutomationPeer 패턴) + `Pump`(디스패처 플러시). 단 **누름/뗌처럼 입력 이벤트를 흉내 내야만 재현되는 동작(조그 홀드 등)은 키보드/마우스를 주입하지 않는다** — 버튼이 배선된 ViewModel 명령을 직접 실행하고 결과는 시뮬레이터가 받은 라인·상태로 확인한다. 배선 자체는 `GrblPilot.UITests`의 감사(`surface-wired`)가 고정한다 |
+| 대기 | 비동기 호출을 UI 스레드에서 블로킹하지 않는다. 명령을 띄워 두고 `Ui.WaitFor(...)`로 디스패처를 펌프하며 기다린다 |
+| 병렬 실행 | 시나리오 클래스는 `[Collection(UiCollection.Name)]`으로 직렬화한다 (프로세스 전역 `Application`·창·테마 공유 — 직렬화하지 않으면 서로를 덮는다) |
+| 로그 | `UiLogCapture`가 앱 진단(Trace) + 시뮬레이터 로그를 한곳에 모은다. **모든 시나리오가 바인딩 경고 0을 단언**한다(`PresentationTraceSources` 수집기) |
 | **실패 시 디버그 번들** | 자동 생성: `failure.txt` + `log.txt` + `state.txt`(VM 스냅샷) + `screen.png`(실제 렌더). 위치 `%TEMP%\grblpilot-e2e\…` 또는 `GRBLPILOT_E2E_ARTIFACTS`, 경로가 테스트 출력에 찍힌다 |
 | 수동 디버깅 | `pwsh tools/run-app-with-simulator.ps1` (시뮬레이터+앱 동시 실행, 로그 파일, `-Stop`으로 정리) |
-| **화면 확인** | 기본은 headless E2E — `screen.png`(실패 번들)를 `view_image`로 읽는다. 실기 창을 찍는 `pwsh tools/screenshot-app.ps1 -Crop x,y,w,h -Tag 이름` 은 **포커스를 훔치므로 사용자 허락을 받은 뒤에만** 쓴다(아래 "UI 검증은 사용자 데스크톱을 침범하지 않는다" 참조) |
-| **UI 전수 조작 (필수)** | UI 먹통·무반응 사고는 "화면을 조작해 보는 테스트가 없어서" 놓친다. 메인 탭·서브 탭을 **전부 실제 클릭**(`E2EInput`)하고, 클릭할 때마다 ① 해당 컨트롤이 선택됐는지(`MainTabIndex`·`GcodeAreaTabIndex`) ② 그 탭의 내용이 **붙어 있고 보이며 크기가 0이 아닌지** ③ 사용자에게 보이는 버튼이 **죽어 있지 않은지**(Command 배선 또는 클릭 후 VM/수신 라인 변화) 를 단언한다 |
-| 회귀 고정 | 위 전수 조작은 `GrblPilot.E2ETests/Scenarios/UiSurfaceE2ETests.cs` 가 담당한다. UI 표면을 추가/변경하면 여기에도 시나리오를 추가한다 |
-| **통신 단절 재현** | `session.Simulator.DropConnection()` — 연결된 클라이언트를 모두 끊는다(케이블 분리). 링크 감시 계약은 `Scenarios/LinkLossE2ETests.cs` 가 고정한다 |
+| **화면 확인** | 기본은 in-process 하네스 — `screen.png`(실패 번들)를 `view_image`로 읽는다. 실기 창을 찍는 `pwsh tools/screenshot-app.ps1 -Crop x,y,w,h -Tag 이름` 은 **포커스를 훔치므로 사용자 허락을 받은 뒤에만** 쓴다(아래 "UI 검증은 사용자 데스크톱을 침범하지 않는다" 참조) |
+| **UI 전수 조작 (필수)** | UI 먹통·무반응 사고는 "화면을 조작해 보는 테스트가 없어서" 놓친다. 메인 탭·서브 탭을 **전부 실제 클릭**(`Ui.SelectTab`)하고, 클릭할 때마다 ① 해당 컨트롤이 선택됐는지(`MainTabIndex`·`GcodeAreaTabIndex`) ② 그 탭의 내용이 **붙어 있고 보이며 크기가 0이 아닌지** ③ 사용자에게 보이는 버튼이 **죽어 있지 않은지**(Command 배선 또는 클릭 후 VM/수신 라인 변화) 를 단언한다 |
+| 회귀 고정 | 위 전수 조작은 `GrblPilot.UITests/Scenarios/SurfaceAuditUiTests.cs`(탭 전수·ID 감사·배선 감사)가 담당한다. UI 표면을 추가/변경하면 여기에도 시나리오를 추가한다 |
+| **통신 단절 재현** | `session.Simulator.DropConnection()` — 연결된 클라이언트를 모두 끊는다(케이블 분리). 링크 감시 계약은 `Scenarios/LinkLossUiTests.cs` 가 고정한다 |
 | **시뮬레이터 로그** | 실시간 명령뿐 아니라 **문자 명령(`!`/`~`, 지금까지 무로그였다)** 과 **플래너 버퍼 대기**(`waited: …ms for a free planner block`)까지 기록한다. "누가 홀드를 걸었나"·"통신이 느린가" 를 로그만으로 판별한다 |
 
 ### 통신 지연·단절 — UI 는 멈추지 않는다 (필수)
@@ -93,14 +95,16 @@ UI 는 멈추지 않아야 한다.**
 | **"무한 대기" 금지** | `keepWaitingWhenLate` 처럼 타임아웃을 무효화하는 분기를 만들 때는 **다른 감시가 반드시 그 대기를 끊어야** 한다. 이걸 빠뜨려 잡이 무한 대기하고 UI 에 표시가 없던 것이 §3.9 의 결함이었다 |
 | **감시는 활성 상태에서만** | 감시는 Running/Paused/AwaitingToolChange 에서만 돈다. **홀드 중에도 상태보고는 계속 오므로 홀드를 단절로 오탐하지 않는다** |
 | **오프스레드 통보는 마샬링** | 감시 이벤트는 타이머 스레드에서 온다 → `IUiDispatcher.Post` 로 UI 스레드에 올린 뒤 바인딩 상태를 만진다 |
-| **단절을 화면으로 고정** | 표면을 바꾸면 `LinkLossE2ETests` 처럼 **VM 값이 아니라 실제로 그려진 컨트롤**(`TextBlock.IsVisible`)까지 단언한다 |
+| **단절을 화면으로 고정** | 표면을 바꾸면 `LinkLossUiTests` 처럼 **VM 값이 아니라 실제로 그려진 컨트롤**(`TextBlock.IsVisible`)까지 단언한다 |
 
 > 뷰어·잡 로직이 의심될 때는 **앱 전체(시뮬레이터+호스트)를 띄우지 말고** 뷰어 단독 하네스를 쓴다:
-> `dotnet run --project GrblPilot.ViewerHarness` — G코드 주입(1천/1만/5만줄) · 실행 라인 통지 ·
+> `dotnet run --project GrblPilot.Wpf.ViewerHarness` — G코드 주입(1천/1만/5만줄) · 실행 라인 통지 ·
 > **FPS·프레임 계기판** · 뷰어 명령 일체 · `링크 침묵`/`긴 이동 15초` 재현 버튼.
-> 실측 기준: 5만 줄(세그먼트 50,002) 실행 중 **36~42 FPS**(유휴 60) — 뷰어 단독으로는 멈추지 않는다.
+> 실측 기준: 5만 줄(세그먼트 50,002) 실행 중 **평균 45~51 FPS / 최소 15~23 / 마지막 49~59**
+> (WPF 헤드, 4회 반복) — 뷰어 단독으로는 멈추지 않는다. `--measure=50000:10`로 같은 측정을 다시 한다
+> (창은 `ShowActivated=false`로 뜨므로 포커스를 가져가지 않는다).
 
-### UI 검증은 사용자 데스크톱을 침범하지 않는다 — headless 우선 (필수)
+### UI 검증은 사용자 데스크톱을 침범하지 않는다 — in-process 하네스 우선 (필수)
 
 **에이전트는 사용자 PC의 포커스를 훔치지 않는다.** 실기 창을 앞으로 올리거나(`SetForegroundWindow`,
 topmost), 키·마우스를 주입하거나(`SendKeys`, `mouse_event`, `SetCursorPos`), 화면을 캡처하면
@@ -108,19 +112,19 @@ topmost), 키·마우스를 주입하거나(`SendKeys`, `mouse_event`, `SetCurso
 
 | 규칙 | 내용 |
 |------|------|
-| **기본 수단은 headless E2E** | `GrblPilot.E2ETests`는 in-process GrblSimulator + headless Avalonia로 창을 렌더하고 `E2EInput`(클릭·타이핑)으로 조작한다. **화면을 띄우지 않으므로 포커스를 건드리지 않는다.** UI를 관찰·검증할 때는 이 경로를 먼저 쓴다 |
-| **WPF 이행 중·이후는 in-process 하네스** | `GrblPilot.UITests`가 창을 **실제로 띄우되** `ShowActivated=false` + `ShowInTaskbar=false`로 띄우고(포커스·입력·작업 표시줄 무접촉), 조작은 `AutomationId` + `AutomationPeer` 패턴으로 한다. 좌표 클릭·마우스/키 주입은 **금지**(합성 라우티드 이벤트도 창을 활성화시킨다). 근거·측정: `docs/wpf-migration-design.md` §6 |
-| **픽셀이 필요하면 headless로 찍는다** | E2E는 실 Skia 프레임을 렌더하므로 `screen.png`(실패 번들)로 픽셀을 볼 수 있다. `view_image`로 그 PNG를 읽어라 |
+| **기본 수단은 in-process 하네스** | `GrblPilot.UITests`는 in-process GrblSimulator + 실제 창(`ShowActivated=false`)으로 렌더하고 `AutomationId`/컨트롤 API로 조작한다. **포커스를 건드리지 않는다.** UI를 관찰·검증할 때는 이 경로를 먼저 쓴다 |
+| **조작 방식** | 조작은 `AutomationId` + `AutomationPeer` 패턴, 그리고 컨트롤이 공개한 API(`JogButton.Press/Release`, `NumericField` 커맨드)로 한다. 좌표 클릭·마우스/키 주입은 **금지**(합성 라우티드 이벤트도 창을 활성화시킨다). 근거·측정: `docs/wpf-migration-design.md` §6 |
+| **픽셀이 필요하면 하네스가 찍는다** | 하네스는 실제 WPF 프레임을 렌더하므로 `screen.png`(실패 번들, `Ui.Capture`)로 픽셀을 볼 수 있다. `view_image`로 그 PNG를 읽어라 |
 | **실기 창 검증은 금지가 아니라 `ask` 대상** | "실제 모니터에 뜬 창"을 봐야만 하는 상황이면 **먼저 사용자에게 물어라**. 허락받았더라도 포커스를 훔치지 않는 방식만 쓴다 |
 | **앱을 띄워 두지 않는다** | 검증이 끝나면 `pwsh tools/run-app-with-simulator.ps1 -Stop` 로 정리한다. 방치된 창은 사용자의 작업을 가린다 |
 | **`tools/screenshot-app.ps1` 는 최후 수단** | 이 스크립트는 창을 최상위로 올린다(= 포커스 탈취). 사용자 허락 없이 실행하지 않는다. 굳이 쓸 때는 `-NoTopmost` 로 이미 앞에 있는 창만 찍고, 입력 주입은 하지 않는다 |
 
 > 위 "UI 디버깅 — 스크린샷 + 비전 해석"의 `screenshot-app.ps1` 절차는 **사용자 허락을 받은 경우에만**
-> 적용한다. 기본 경로는 headless E2E + `view_image(screen.png)` 다.
+> 적용한다. 기본 경로는 in-process 하네스 + `view_image(screen.png)` 다.
 
 ### UI 디버깅 — 스크린샷 + 비전 해석
 
-> ⚠️ **사용자 허락 필요.** 아래 절차는 창을 최상위로 올린다. 기본은 headless E2E(위 절)를 쓴다.
+> ⚠️ **사용자 허락 필요.** 아래 절차는 창을 최상위로 올린다. 기본은 in-process 하네스(위 절)를 쓴다.
 
 UI 문제(패널이 비어 보임, 숫자가 안 바뀜, 버튼이 무반응처럼 보임)는 **로그에 안 남는다.**
 `tools/screenshot-app.ps1` 로 창을 찍고 그 PNG 를 **비전 모델(`view_image`)로 직접 읽어라** —
@@ -155,7 +159,7 @@ WPF 이행 후에는 실패 번들의 `screen.png` 가 **실제 창 렌더**(`Re
 - **"화면이 비었다"와 "컨트롤이 없다"는 다른 문제다.** 픽셀이 비면 UIA 요소 트리(`AutomationElement` 덤프)로 컨트롤 존재 여부를 확인해 원인 범주를 가른다.
 - **stale 이미지로 "UI 스레드가 막혔다"고 단정 금지.** 디스패처 생존은 `Dispatcher.UIThread.InvokeAsync` 프로브로, 창 응답은 밖에서 `SendMessageTimeout(WM_NULL)` 로 잰다(0 이면 hang).
 - **포인터가 창 위에 있어야만 재현되는 버그가 있다.** 자동 재현만 돌리면 마우스 경로(팬/줌/캡처/호버)가 아예 실행되지 않는다. 시각 결함을 재현할 때는 창을 최상위로 올려 두고, 필요하면 합성 클릭(`SetCursorPos` + `mouse_event`)까지 쓴다.
-- **결함 캡처는 E2E 디버그 번들의 `screen.png` 와 같은 시점을 본다.** 실패 번들(`%TEMP%\grblpilot-e2e\…`)의 `screen.png`·`state.txt` 와 손으로 찍은 샷을 나란히 비교한다.
+- **결함 캡처는 하네스 디버그 번들의 `screen.png` 와 같은 시점을 본다.** 실패 번들(`%TEMP%\grblpilot-e2e\…`)의 `screen.png`·`state.txt` 와 손으로 찍은 샷을 나란히 비교한다.
 - **PS 5.1 보조 스크립트에 한글을 쓰면 BOM 을 붙인다.** `Out-File -Encoding utf8` 은 BOM 없는 UTF-8 이라 `powershell.exe`(5.1)가 ANSI 로 읽어 한글 문자열이 깨진다 → `[System.IO.File]::WriteAllText($p, $s, [System.Text.UTF8Encoding]::new($true))`. (`tools/screenshot-app.ps1` 은 파일 자체에 BOM 이 있어 안전하다.)
 
 **실패 → 스크린샷 관측 → 디버깅 루프 (테스트가 실패하면 이 순서로 돈다)**
@@ -174,7 +178,7 @@ WPF 이행 후에는 실패 번들의 `screen.png` 가 **실제 창 렌더**(`Re
 
 ```powershell
 dotnet tool install -g dotnet-stack          # 없으면 먼저 설치한다(설치가 되면 여기서 대개 끝난다)
-Get-Process testhost,GrblPilot.Avalonia.App | Sort-Object CPU -Descending |
+Get-Process testhost,GrblPilot.Wpf.App | Sort-Object CPU -Descending |
   Select-Object Id,ProcessName,@{n='cpu';e={[int]$_.CPU}},Threads   # 뜨거운 프로세스·스레드 찾기
 dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME 표시된 스레드가 범인이다
 ```
@@ -191,7 +195,7 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 3. Xxx.cs 구현체 작성/수정 (Green)       (파일이 500줄 넘으면 분할 신호)
 4. dotnet build → 오류 0 확인
 5. dotnet test  → 전량 통과 확인
-6. UI 가 바뀌면 headless E2E 로 검증한다(창을 띄우지 않는다). 실기 창 스크린샷은 사용자 허락 후에만
+6. UI 가 바뀌면 in-process 하네스(`GrblPilot.UITests`)로 검증한다(창을 활성화하지 않는다). 실기 창 스크린샷은 사용자 허락 후에만
 7. 변경된 파일만 diff 검토
 8. 의미 있는 수정이면 커밋 (아래 "커밋 — 자동" 참조)
 ```
@@ -257,10 +261,10 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 **커밋 타입·scope** (기존 이력과 동일하게)
 
 - 타입: `feat` · `fix` · `refactor` · `test` · `docs` · `build` · `chore` · `perf` · `style`
-- scope 예: `core`, `infra`, `ui`, `avalonia`, `tests`, `docs`, `legacy`
+- scope 예: `core`, `infra`, `ui`, `wpf`, `avalonia`(이력), `tests`, `docs`, `legacy`
 - 예시:
   - `fix(ui): SD 카드 버튼이 눌려도 아무 동작도 하지 않던 문제`
-  - `fix(avalonia): 앱 설정 언어 콤보가 지원하지 않는 6개 언어를 나열하던 문제`
+  - `fix(wpf): 프로그램 목록의 우클릭 메뉴가 죽어 있던 문제(팝업이 ElementName을 해석하지 못함)`
   - `test(ui): 바인딩 경고 0건을 회귀 테스트로 고정`
 
 ### 금지 패턴
@@ -273,8 +277,8 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 
 ### 네이밍
 
-- 네임스페이스: `GrblPilot.Core.GCode`, `GrblPilot.Infrastructure`, `GrblPilot.UI.Features.<기능>`, `GrblPilot.UI.Shell`, `GrblPilot.Avalonia.App.Features.<기능>`, `GrblPilot.Avalonia.App.Shell`
-- **기능 폴더 = 네임스페이스**: ViewModel·모듈은 `GrblPilot.UI/Features/<기능>/`에, 그 기능의 패널 뷰는 `GrblPilot.Avalonia.App/Features/<기능>/`에 있고 네임스페이스도 각각 `…Features.<기능>`이다. 폴더와 네임스페이스가 어긋나면 에이전트가 경로로 책임을 찾지 못한다. 셸이 호스팅하는 뷰(MainWindow·GrblTabView·StatusBarView)는 `Shell/`
+- 네임스페이스: `GrblPilot.Core.GCode`, `GrblPilot.Infrastructure`, `GrblPilot.UI.Features.<기능>`, `GrblPilot.UI.Shell`, `GrblPilot.Wpf.App.Features.<기능>`, `GrblPilot.Wpf.App.Shell`, `GrblPilot.Wpf.App.Controls`
+- **기능 폴더 = 네임스페이스**: ViewModel·모듈은 `GrblPilot.UI/Features/<기능>/`에, 그 기능의 패널 뷰는 `GrblPilot.Wpf.App/Features/<기능>/`에 있고 네임스페이스도 각각 `…Features.<기능>`이다. 폴더와 네임스페이스가 어긋나면 에이전트가 경로로 책임을 찾지 못한다. 셸이 호스팅하는 뷰(MainWindow·GrblTabView·StatusBarView)는 `Shell/`
 - 인터페이스: `IXxx` (예: `IGCodeParser`, `IGrblProtocol`)
 - 구현체: `Xxx` (예: `GCodeParser`, `GrblProtocol`)
 - ViewModel: `XxxViewModel` (예: `JobViewModel`)
@@ -284,7 +288,8 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 
 ## 프로젝트
 
-- **스택**: C# / .NET 9.0, Avalonia 11. **단일 UI 헤드** — WPF 헤드(`ioSender.App`)와 FlaUI UI 테스트(`ioSender.UITests`)는 2026-10-02에 폐기
+- **스택**: C# / .NET 10, **WPF 단일 UI 헤드** — Avalonia 헤드와 그 테스트(`GrblPilot.Avalonia.App`·`GrblPilot.E2ETests`·`GrblPilot.ViewerHarness`)는 2026-10-05에 삭제(이력은 git에 있다). FlaUI 기반 자동화는 채택하지 않았다
+- **새 솔루션**: `GrblPilot.slnx` (8개 프로젝트: Core · Infrastructure · UI · Wpf.App · Wpf.ViewerHarness · Core.Tests · IntegrationTests · UITests)
 - **새 솔루션**: `GrblPilot.slnx` (7개 프로젝트, 재작성 완료)
 - **구 솔루션**: `ioSender/ioSender.slnx` (레거시 v2), `ioSender XL/ioSender XL.slnx` (레거시 XL)
 - **소스**: https://github.com/terjeio/ioSender
@@ -295,18 +300,22 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 # 새 솔루션 빌드
 dotnet build GrblPilot.slnx
 
-# 앱 실행 (Avalonia)
-dotnet run --project GrblPilot.Avalonia.App
+# 앱 실행 (WPF)
+dotnet run --project GrblPilot.Wpf.App
 
-# 테스트 — 단위(Core) + headless 통합(모의 통신) + E2E(실기 시뮬레이터)
+# 테스트 — 단위(Core) + 순수 통합(모의 통신) + UI 시나리오(실기 시뮬레이터, 실제 창)
 dotnet test GrblPilot.Core.Tests
 dotnet test GrblPilot.IntegrationTests
-dotnet test GrblPilot.E2ETests
+dotnet test GrblPilot.UITests
 
 # 수동 디버깅 — 시뮬레이터 + 앱을 함께 띄우고 로그를 남긴다 (-Stop으로 정리)
 pwsh tools/run-app-with-simulator.ps1
 
-# 화면 확인 — 기본은 headless E2E(창을 띄우지 않는다). 실기 창 캡처는 포커스를 훔치므로 사용자 허락 후에만
+# 뷰어 단독 하네스 — FPS 계기판. --measure=줄수:초 로 측정만 하고 종료한다(포커스 비탈취)
+dotnet run --project GrblPilot.Wpf.ViewerHarness
+dotnet run --project GrblPilot.Wpf.ViewerHarness -- --measure=50000:10
+
+# 화면 확인 — 기본은 in-process 하네스(창을 활성화하지 않는다). 실기 창 캡처는 포커스를 훔치므로 사용자 허락 후에만
 pwsh tools/screenshot-app.ps1 -Crop 0,150,1250,780 -Tag grbl-body
 
 # 구 메인 솔루션 빌드/실행 (레거시 v2)
@@ -318,7 +327,7 @@ dotnet run --project ioSender/ioSender/ioSender.csproj
 
 ```
 GrblPilot.slnx                      # 새 솔루션
-├── GrblPilot.Core/                 # 순수 비즈니스 로직 (net9.0)
+├── GrblPilot.Core/                 # 순수 비즈니스 로직 (net10.0)
 │   ├── GCode/                     # Enums, Data, Tokens(36종), Parsing
 │   ├── Grbl/                      # 프로토콜, 설정, 상태파싱
 │   ├── Expressions/               # NGCExpr 분할 구현
@@ -326,13 +335,13 @@ GrblPilot.slnx                      # 새 솔루션
 │   ├── Machine/                   # IMachineState + MachineState
 │   ├── Job/                       # IJobRunner
 │   └── Diagnostics/               # IDiagnosticsService, IMessageBoxService
-├── GrblPilot.Infrastructure/       # 통신 구현체 (net9.0)
+├── GrblPilot.Infrastructure/       # 통신 구현체 (net10.0)
 │   ├── SerialCommunicationStream.cs
 │   ├── TelnetCommunicationStream.cs
 │   ├── WebSocketCommunicationStream.cs
 │   ├── StreamFactory.cs
 │   └── CommunicationService.cs    # Comms.com 대체
-├── GrblPilot.UI/                   # ViewModels + 서비스 계약 (net9.0, UI 프레임워크 무의존)
+├── GrblPilot.UI/                   # ViewModels + 서비스 계약 (net10.0, UI 프레임워크 무의존)
 │   ├── Features/                  # 기능 모듈: IFeatureModule, FeatureModules.cs
 │   │   └── <기능>/                 #   기능 폴더 = 네임스페이스 GrblPilot.UI.Features.<기능>
 │   │       ├── <기능>Feature.cs          # 기능의 DI 등록 (IFeatureModule)
@@ -340,29 +349,31 @@ GrblPilot.slnx                      # 새 솔루션
 │   ├── Shell/                     # MainViewModel — 셸(창 크롬·탭·퀵 패널). 기능이 아니다
 │   ├── Services/                  # IWindowService, IThemeService, IUrlService, IClosableDialog
 │   ├── Localization/              # ILocalizationService (문화권 전환 계약)
+│   ├── Controls/                  # 프레임워크 무의존 공용 로직 (NumericFieldViewModel 등)
 │   └── Extensions/                # AddGrblPilotUI() — 기능 모듈을 순회 등록
-├── GrblPilot.Avalonia.App/         # Avalonia Views + DI Host (WinExe, net9.0)
-│   ├── Features/                  # 기능 패널 뷰 — 네임스페이스 GrblPilot.Avalonia.App.Features.<기능>
-│   │   └── <기능>/                 #   (Job/GCodeListView.axaml, MachineStatus/DROControl.axaml, …)
+├── GrblPilot.Wpf.App/              # WPF Views + DI Host (WinExe, net10.0-windows, 단일 UI 헤드)
+│   ├── Features/                  # 기능 패널 뷰 — 네임스페이스 GrblPilot.Wpf.App.Features.<기능>
+│   │   └── <기능>/                 #   (Job/GCodeListView.xaml, MachineStatus/DROControl.xaml, …)
 │   ├── Shell/                     # 셸이 직접 호스팅하는 뷰 (MainWindow, GrblTabView, StatusBarView, ProbingView)
-│   ├── Controls/                  # 기능 무관 공용 컨트롤 (JogButton, ToolpathCanvas, …)
+│   ├── Controls/                  # 기능 무관 공용 컨트롤 (JogButton, NumericField, ToolpathCanvas, …)
 │   ├── Services/                  # WindowService, MessageBoxService, ThemeService, DebugAutoConnect, ...
-│   ├── Converters/                # IValueConverter 구현 + Converters.axaml
-│   ├── Locale/                    # Strings.ko-KR.axaml / Strings.en-US.axaml
-│   ├── AppThemes.cs               # Fluent + DataGrid 테마 + 변환기 리소스(단일 진입)
-│   ├── Extensions/                # AddGrblPilotAvaloniaApp() — 유일한 컴포지션 루트 (+ AddGrblPilotAvaloniaHost())
-│   ├── App.axaml(.cs)             # Generic Host 구성
+│   ├── Converters/                # IValueConverter 구현 + Converters.xaml
+│   ├── Locale/                    # Strings.ko-KR.xaml / Strings.en-US.xaml
+│   ├── AppThemes.cs               # 변환기·컨트롤 템플릿 리소스(단일 진입)
+│   ├── Extensions/                # AddGrblPilotWpfApp() — 유일한 컴포지션 루트 (+ AddGrblPilotWpfHost())
+│   ├── App.xaml(.cs)              # Generic Host 구성
 │   └── appsettings.json           # 배포됨 — Simulator/Logging 설정
+├── GrblPilot.Wpf.ViewerHarness/    # 뷰어 단독 하네스 (net10.0-windows) — FPS 계기판, --measure=줄수:초
 ├── GrblPilot.Core.Tests/           # 단위 테스트
-├── GrblPilot.IntegrationTests/     # Avalonia headless 통합 테스트 — 모의 통신 (+ Features/ 기능 모듈 테스트)
-└── GrblPilot.E2ETests/             # E2E — in-process GrblSimulator + 실제 TCP
-    └── Support/                   # E2ESession, LogCapture(통합 로그), E2EArtifacts(디버그 번들)
+├── GrblPilot.IntegrationTests/     # 순수 통합 테스트 (UI 프레임워크 무의존) — ViewModel·서비스·조합
+└── GrblPilot.UITests/              # UI 시나리오 — in-process GrblSimulator + 실제 TCP + 실제 창
+    └── Support/                    # UiPlatform(STA 소유)·UiSession·Ui(peer 패턴)·UiArtifacts(번들)
 ```
 
 ### 의존성 그래프
 
 ```
-GrblPilot.Avalonia.App ──── GrblPilot.UI ──── GrblPilot.Core
+GrblPilot.Wpf.App ──── GrblPilot.UI ──── GrblPilot.Core
         │                      │                  │
         └──────────────────────┼── GrblPilot.Infrastructure
                                │         │
@@ -387,7 +398,7 @@ ioSender/                         # 구 메인 솔루션 루트
 - **파일 헤더**: 모든 소스 파일은 `/* Name.cs - part of ioSender Core library * vX.XX / YYYY-MM-DD / Io Engineering (Terje Io) */`로 시작하며 BSD 라이선스 블록이 뒤따름
 - **네이밍**: 타입/메서드는 PascalCase, private 필드는 `_` 접두어
 - **조건부 컴파일**: `USEWEBSOCKET`, `ADD_CAMERA`, `RESPONSELOG` (Debug 전용, 구 프로젝트만)
-- **지역화**: Avalonia 앱은 `GrblPilot.Avalonia.App/Locale/Strings.<culture>.axaml` 리소스 사전 + `ILocalizationService`로 전환(기본 문화권 `ko-KR`, `en-US` 제공). 새 문구는 반드시 리소스에 추가하고 XAML에는 키만 둔다
+- **지역화**: WPF 헤드는 `GrblPilot.Wpf.App/Locale/Strings.<culture>.xaml` 리소스 사전 + `ILocalizationService`로 전환(기본 문화권 `ko-KR`, `en-US` 제공). 새 문구는 반드시 리소스에 추가하고 XAML에는 키만 둔다
 - **에러 처리 인프라**:
   - `IDiagnosticsService.FatalError(title, ex, message)` — 치명적 예외 처리
   - `IMessageBoxService` — MessageBox 추상화 (테스트 시 모의 가능)
@@ -395,6 +406,10 @@ ioSender/                         # 구 메인 솔루션 루트
 ## 참고
 
 - 저장소 루트의 `changelog.md`가 버전을 추적하며, 최신 릴리스: 2.0.47
-- `docs/architecture-redesign.md` — v3.0 전체 재설계 문서 (UI 헤드는 Avalonia 단일로 확정)
-- `docs/avalonia-app-review.md` — Avalonia 앱 코드 평가 보고서 (발견·조치 이력)
+- `docs/wpf-migration-design.md` — Avalonia → WPF(.NET 10) 이행 설계(결정·테스트 전략·ADR·미해결 결함)
+
+- `docs/wpf-migration-file-map.md` — 이식 규칙 R1~R35와 파일별 매핑, Phase 0~6 진행
+
+- `docs/architecture-redesign.md` — v3.0 전체 재설계 문서 (UI 헤드는 WPF로 확정 — 문서 상단 배너 참조)
+- `docs/avalonia-app-review.md` — 폐기된 Avalonia 헤드의 코드 평가(이력 — 결함 D-1~D-7의 출처)
 - `docs/project-status.md` — 현재 상태 스냅샷

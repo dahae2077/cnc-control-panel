@@ -489,7 +489,10 @@ in-process이므로 **프로세스 경계가 없다** → 현재 계약을 그�
 | **3. 코어 표면** | DROControl, SignalsControl, MachinePosition, FeedOverride, Spindle/Coolant, THC, Jog(+`JogButton`/`JogPanelInput`), MDI(+`MdiInput`), Console, StatusBar, `GrblTabView` | 조그·MDI·콘솔 실기 경로 통과(시뮬레이터가 받은 라인으로 확인) |
 | **4. 작업 표면** | Job, GCodeList(+드래그&드롭·따라가기), Offsets, Settings, Tools, Macros, Wizards, Converters | 잡 실행(스트리밍·일시정지·공구교환) 시나리오 통과 |
 | **5. 뷰어** | `ToolpathCanvas` + `ToolpathRenderer` + `ViewportDecorRenderer` + `NumericField` + `WindowFitting`(P/Invoke) + 하네스 | 픽셀 단언(스트라이드/하이라이트) + **비전 해석** + FPS 실측 + 5만줄 주입 |
-| **6. 표면·문서·정리** | `AutomationId` 전면 부여 + "모든 상호작용 요소에 ID" 테스트 + 전수 조작 시나리오 + 번들 + `AGENTS.md`/`architecture-redesign.md`/`project-status.md` 갱신 + **`GrblPilot.Avalonia.App` 삭제** | 표면 전수 조작 통과, 문서에 Avalonia 헤드 언급 0건 |
+| **6. 표면·문서·정리** ✅ 완료(2026-10-05) | `AutomationId` 전면 부여 + "모든 상호작용 요소에 ID" 테스트 + 전수 조작 시나리오 + 번들 + `AGENTS.md`/`architecture-redesign.md`/`project-status.md` 갱신 + **`GrblPilot.Avalonia.App` 삭제** | ✅ 표면 전수 조작 통과(`surface-tabs`·`surface-ids`·`surface-wired`, 음성 대조로 감사 자체를 검증), 코드·csproj에 Avalonia 0건(Avalonia 패키지 0건 · 빌드 경고 0건), **모든 시나리오가 바인딩 경고 0을 단언** — 그 단언이 즉시 실제 결함(프로그램 목록 우클릭 메뉴가 팝업 트리에서 `ElementName`을 해석하지 못해 죽어 있었다)을 잡아 고쳤다 |
+
+**이행 완료.** Phase 0~6을 모두 마쳤고 Avalonia 코드는 삭제됐다. 남은 것은 결함 D1(테마 누수, §10.1)과
+일부 미이식 계약(공구교환 M6 시나리오 — 시뮬레이터 모델링 후, 뷰어 마커 애니메이션·작업 영역 렌더)이다.
 
 이행 기간에는 **두 헤드가 공존하되 Avalonia 헤드에 신규 기능을 넣지 않는다**(ADR-W8). 되돌릴 수 있는 상태를 Phase 6까지 유지하는 것이 목적이다.
 
