@@ -341,7 +341,9 @@ Skia 배치는 세그먼트당 비용을 더 줄이지만 `Avalonia.Skia` 참조
 
 진행 하이라이트는 **컨트롤러가 보고한 기계 좌표**를 따른다(2026-10-05 변경): `ToolpathProgress` 가 보고된 위치가 경로의 어느 세그먼트 위인지 찾아 그 앞은 지나간 것으로 세고, 그 값이 `ExecutedSegmentCount` 다. `RenderExecuted`가 켜져 있으면 실행 구간을 `HighlightColor`(Crimson)로 덧그린다. 갱신은 UI 스레드에서 필드 대입 + `InvalidateVisual()`만 하고 렌더 루프가 병합하도록 둔다(블로킹 금지 규칙 준수).
 
-`JobViewModel.CurrentLine`(송신자가 받은 ack 수)은 **진행 표시에 쓰지 않는다** — 컨트롤러는 블록을 planner 에 받아들인 시점에 ack 하고(짧은 프로그램은 통째로), 그 진행은 축보다 앞서 나간다. 프로그램 목록의 색은 여전히 `CurrentLine` 기준이며(송신자 관점), 뷰어와 목록이 어긋날 수 있는 지점이다 — 목록까지 기계 좌표로 맞추려면 `GcodeGeometryBuilder`가 남기는 `ToolpathGeometry.LineNumbers`(세그먼트 → 원본 줄)로 진행 인덱스를 줄 번호로 되돌리면 된다.
+`JobViewModel.CurrentLine`(송신자가 받은 ack 수)은 일시정지·재개·중단 지점이라 송신자 상태로 남지만, **진행 표시에는 쓰지 않는다** — 컨트롤러는 블록을 planner 에 받아들인 시점에 ack 하고(짧은 프로그램은 통째로), 그 진행은 축보다 앞서 나간다.
+
+**프로그램 목록의 색도 같은 줄을 쓴다**: 뷰어가 `ToolpathGeometry.LineNumbers`(세그먼트 → 원본 줄)로 진행 인덱스를 줄 번호로 되돌려 `GCodeViewerViewModel.MachineLine` 으로 공개하고, 셸(`MainViewModel`)이 그 값을 목록(`GCodeListViewModel.ShowMachineLine`)에 넘긴다 — 두 기능이 서로를 모르게 두는 자리가 셸이다. 목록의 "지금 줄"(초록)은 여전히 잡이 도는 동안만이고, 강조는 기계가 경로 끝에 닿으면 끝난다(`MachineLine` 은 마지막 이동 줄 + 1).
 
 ---
 
