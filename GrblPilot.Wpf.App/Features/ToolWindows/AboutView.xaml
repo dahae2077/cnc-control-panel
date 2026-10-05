@@ -1,0 +1,28 @@
+<Window x:Class="GrblPilot.Wpf.App.Features.ToolWindows.AboutView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:GrblPilot.UI.Features.ToolWindows;assembly=GrblPilot.UI"
+        Width="400" Height="300"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        AutomationProperties.AutomationId="dialog.about"
+        Title="{DynamicResource About_Title}">
+
+    <!-- Spacing="12" in the Avalonia view becomes a bottom margin on every child but the last
+         (rule R4: WPF panels have no spacing). -->
+    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24">
+        <TextBlock Text="{Binding AppName}" FontSize="20" FontWeight="Bold"
+                   HorizontalAlignment="Center" Margin="0,0,0,12" />
+        <TextBlock Text="{Binding Version}" HorizontalAlignment="Center" Margin="0,0,0,12" />
+        <TextBlock Text="{Binding Copyright}" HorizontalAlignment="Center" Margin="0,0,0,12" />
+        <TextBlock Text="{Binding Description}" TextWrapping="Wrap"
+                   HorizontalAlignment="Center" Margin="0,0,0,12" />
+        <TextBlock Text="{Binding RepositoryUrl}" Foreground="Blue" Cursor="Hand"
+                   HorizontalAlignment="Center" Margin="0,0,0,12" />
+        <Button Content="{DynamicResource Common_Close}"
+                Command="{Binding CloseCommand}"
+                HorizontalAlignment="Center"
+                Width="80"
+                AutomationProperties.AutomationId="dialog.close" />
+    </StackPanel>
+</Window>

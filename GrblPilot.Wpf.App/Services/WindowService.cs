@@ -1,0 +1,139 @@
+/*
+ * WindowService.cs - part of ioSender App (WPF)
+ *
+ * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ */
+
+using System.Windows;
+using System.Windows.Automation;
+using GrblPilot.Core.Diagnostics;
+using GrblPilot.UI.Features.AppConfig;
+using GrblPilot.UI.Features.Connection;
+using GrblPilot.UI.Features.ToolWindows;
+using GrblPilot.UI.Services;
+using GrblPilot.Wpf.App.Features.AppConfig;
+using GrblPilot.Wpf.App.Features.Connection;
+using GrblPilot.Wpf.App.Features.ToolWindows;
+
+namespace GrblPilot.Wpf.App.Services;
+
+/// <summary>
+/// WPF implementation of <see cref="IWindowService"/>. Maps a ViewModel to its View and hosts it in
+/// a dialog or modeless window.
+/// <para>
+/// A ViewModel without a registered view is reported through <see cref="IDiagnosticsService"/> and
+/// ignored instead of throwing on the UI thread, so a missing registration degrades into "nothing
+/// happened" rather than a crash.
+/// </para>
+/// </summary>
+public sealed class WindowService : IWindowService
+{
+    private readonly IDiagnosticsService? _diagnostics;
+    private readonly ILocalizationService? _localization;
+
+    public WindowService(
+        IDiagnosticsService? diagnostics = null,
+        ILocalizationService? localization = null)
+    {
+        _diagnostics = diagnostics;
+        _localization = localization;
+    }
+
+    /// <summary>Show the view as a modal dialog owned by the main window.</summary>
+    public Task ShowDialogAsync(object viewModel)
+    {
+        if (!TryCreateWindow(viewModel, out var window))
+            return Task.CompletedTask;
+
+        Window? owner = GetMainWindow();
+        if (owner is null || ReferenceEquals(owner, window))
+        {
+            window.Show();
+            return Task.CompletedTask;
+        }
+
+        window.Owner = owner;
+        window.ShowDialog();    // blocks until the dialog closes — that is the modal contract
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Show the view in a modeless window.</summary>
+    public void Show(object viewModel)
+    {
+        if (TryCreateWindow(viewModel, out var window))
+            window.Show();
+    }
+
+    /// <summary>Request application shutdown.</summary>
+    public void Shutdown() => Application.Current?.Shutdown();
+
+    private static Window? GetMainWindow() => Application.Current?.MainWindow;
+
+    /// <summary>
+    /// Creates the window for a ViewModel. Returns false (and logs) when no view is registered for the
+    /// given ViewModel type.
+    /// </summary>
+    private bool TryCreateWindow(object viewModel, out Window window)
+    {
+        switch (viewModel)
+        {
+            case AboutViewModel:
+                window = new AboutView();
+                break;
+            case ErrorsAndAlarmsViewModel:
+                window = new ErrorsAndAlarmsView();
+                break;
+            case ConnectionViewModel:
+                window = Host(new ConnectionView(), "dialog.connection",
+                    Text("Window_ConnectionSettings", "Connection settings"), 460, 300);
+                break;
+            case LanguageViewModel:
+                window = Host(new LanguageView(), "dialog.language",
+                    Text("Window_LanguageSettings", "Language settings"), 420, 200);
+                break;
+            case StepperCalibrationViewModel:
+                window = Host(new StepperCalibrationView(), "dialog.stepperCalibration",
+                    Text("Window_StepperCalibration", "Stepper calibration"), 460, 420);
+                break;
+            default:
+                window = null!;
+                _diagnostics?.LogWarning(
+                    $"WindowService: no view is registered for '{viewModel.GetType().Name}'.");
+                return false;
+        }
+
+        if (viewModel is IClosableDialog closable)
+        {
+            var dialogWindow = window;
+            closable.OnClose = () => dialogWindow.Close();
+        }
+
+        window.DataContext = viewModel;
+        return true;
+    }
+
+    /// <summary>
+    /// Wraps a panel in a dialog window. <c>ShowInTaskbar=false</c> keeps an auxiliary window out of
+    /// the taskbar, and the automation id is what the UI tests look the dialog up by (design §6.8).
+    /// </summary>
+    private static Window Host(UIElement content, string automationId, string title, double width,
+                              double height)
+    {
+        var window = new Window
+        {
+            Content = content,
+            Title = title,
+            Width = width,
+            Height = height,
+            ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+
+        AutomationProperties.SetAutomationId(window, automationId);
+        return window;
+    }
+
+    /// <summary>Localised text for a key; the fallback keeps the dialog usable without DI.</summary>
+    private string Text(string key, string fallback) =>
+        _localization?.GetString(key, fallback) ?? fallback;
+}

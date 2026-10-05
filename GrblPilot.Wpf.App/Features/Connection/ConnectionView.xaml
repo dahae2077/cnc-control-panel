@@ -1,0 +1,57 @@
+<UserControl x:Class="GrblPilot.Wpf.App.Features.Connection.ConnectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:GrblPilot.UI.Features.Connection;assembly=GrblPilot.UI"
+             AutomationProperties.AutomationId="connection.view">
+
+    <!-- The Avalonia view used {DynamicResource SystemControlBackgroundChromeMediumBrush}, an
+         Avalonia theme key that does not exist in WPF; the system colour key always resolves. -->
+    <Border Padding="4" Background="{DynamicResource {x:Static SystemColors.ControlBrushKey}}">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Stream type (Serial / Telnet / TCP) -->
+            <ComboBox Grid.Column="0" Width="80"
+                      ItemsSource="{Binding StreamTypes}"
+                      SelectedItem="{Binding StreamType}"
+                      IsEnabled="{Binding IsNotConnected}"
+                      AutomationProperties.AutomationId="connection.combo.streamType" />
+
+            <!-- Connection string / Port -->
+            <TextBox Grid.Column="1" Width="120" Margin="4,0"
+                     Text="{Binding ConnectionString}"
+                     IsEnabled="{Binding IsNotConnected}"
+                     AutomationProperties.AutomationId="connection.box.string" />
+
+            <!-- Baud rate (serial only) — integer items so the selection round-trips -->
+            <ComboBox Grid.Column="2" Width="80"
+                      ItemsSource="{Binding BaudRates}"
+                      SelectedItem="{Binding BaudRate}"
+                      IsEnabled="{Binding IsNotConnected}"
+                      AutomationProperties.AutomationId="connection.combo.baud" />
+
+            <!-- Connect / Disconnect -->
+            <Button Grid.Column="3" Content="{DynamicResource Connection_ConnectButton}" Margin="4,0" Width="70"
+                    Command="{Binding ConnectCommand}"
+                    IsEnabled="{Binding IsNotConnected}"
+                    AutomationProperties.AutomationId="connection.button.connect" />
+            <Button Grid.Column="4" Content="{DynamicResource Connection_DisconnectButton}" Width="70"
+                    Command="{Binding DisconnectCommand}"
+                    IsEnabled="{Binding IsConnected}"
+                    AutomationProperties.AutomationId="connection.button.disconnect" />
+
+            <!-- Last error -->
+            <TextBlock Grid.Column="5" Margin="8,0" VerticalAlignment="Center"
+                       Text="{Binding LastError}" Foreground="Red"
+                       TextTrimming="CharacterEllipsis"
+                       AutomationProperties.AutomationId="connection.text.error" />
+        </Grid>
+    </Border>
+</UserControl>

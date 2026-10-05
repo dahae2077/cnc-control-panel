@@ -159,6 +159,38 @@ public sealed class Ui
             : (element as TextBlock)?.Text;
     }
 
+    /// <summary>
+    /// Runs <paramref name="open"/> — which shows a modal dialog — and returns the dialog that
+    /// appeared, already closed.
+    /// </summary>
+    /// <remarks>
+    /// A modal <c>ShowDialog()</c> pumps the dispatcher while it waits, so the close is queued
+    /// <b>before</b> the command runs: the dialog opens, the queued action closes it, and the command
+    /// returns. <paramref name="inspect"/> runs while the dialog is still open, which is the only
+    /// window in which its own controls can be driven.
+    /// </remarks>
+    public Window? RunModal(Action open, Action<Window>? inspect = null)
+    {
+        ArgumentNullException.ThrowIfNull(open);
+
+        Window? dialog = null;
+        _window.Dispatcher.BeginInvoke(new Action(() =>
+        {
+            dialog = Application.Current?.Windows.OfType<Window>()
+                .LastOrDefault(candidate => !ReferenceEquals(candidate, _window));
+
+            if (dialog is null)
+                return;
+
+            inspect?.Invoke(dialog);
+            dialog.Close();
+        }));
+
+        open();
+        Pump();
+        return dialog;
+    }
+
     /// <summary>Whether the control is laid out with a real size — "not a blank panel".</summary>
     public bool IsVisibleAndSized(string automationId)
     {
@@ -169,6 +201,19 @@ public sealed class Ui
         bool onScreen = (element as UIElement) is not { } ui || PeerOf(ui)?.IsOffscreen() != true;
         return onScreen && framework.ActualWidth > 0 && framework.ActualHeight > 0;
     }
+
+    /// <summary>
+    /// The view a dialog shows, whichever way it is hosted: a view that is itself a
+    /// <see cref="Window"/> (About, the error reference) <b>is</b> the dialog, while a panel view
+    /// (connection bar, language, stepper wizard) sits in the dialog's <see cref="Window.Content"/>.
+    /// Asserting on the view instead of on <c>Content</c> keeps the scenario about what the user sees.
+    /// </summary>
+    public static T RequireView<T>(Window dialog) where T : UIElement =>
+        dialog as T
+        ?? dialog.Content as T
+        ?? throw new InvalidOperationException(
+            $"Dialog '{dialog.Title}' does not show a {typeof(T).Name} " +
+            $"(window={dialog.GetType().Name}, content={dialog.Content?.GetType().Name ?? "null"}).");
 
     // ── Pumping ─────────────────────────────────────────────
 

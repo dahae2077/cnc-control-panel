@@ -56,6 +56,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IUiDispatcher, WpfUiDispatcher>();
         services.AddSingleton<ILocalizationService, LocalizationService>();
 
+        // Dialogs: maps a ViewModel to its View and hosts it in a window (About, error reference,
+        // connection settings, language, stepper calibration).
+        services.AddSingleton<IWindowService, WindowService>();
+
         // The shell view. WindowService (dialogs) arrives with the dialog views in Phase 2; until then
         // AddGrblPilotUI's NullWindowService fallback keeps dialog commands harmless.
         services.AddSingleton<Shell.MainWindow>();
