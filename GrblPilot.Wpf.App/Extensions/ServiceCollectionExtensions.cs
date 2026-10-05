@@ -60,6 +60,14 @@ public static class ServiceCollectionExtensions
         // AddGrblPilotUI's NullWindowService fallback keeps dialog commands harmless.
         services.AddSingleton<Shell.MainWindow>();
 
+        // Background work: keeps the DRO / signals / buffer readouts live while a controller is
+        // connected (it polls nothing when there is no open stream).
+        services.AddHostedService<StatusPollingService>();
+
+        // Start-up work: builds the machine model mirror so it follows the controller from the first
+        // status report on (it subscribes in its constructor).
+        services.AddHostedService<MachineModelService>();
+
         return services;
     }
 }

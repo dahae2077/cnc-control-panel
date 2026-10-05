@@ -50,6 +50,7 @@ public partial class App : Application
             // selection (AppConfig), which must win over appsettings.
             ApplyConfiguredCulture();
             ShowMainWindow();
+            ScheduleDebugAutoConnect();
         }
         catch (Exception ex)
         {
@@ -70,6 +71,22 @@ public partial class App : Application
         var configuration = _host.Services.GetRequiredService<IConfiguration>();
         var localization = _host.Services.GetRequiredService<ILocalizationService>();
         localization.Apply(configuration.GetValue("App:Locale", LocalizationService.DefaultCulture));
+    }
+
+    /// <summary>
+    /// Debug builds only: attaches to the simulator configured in appsettings (and loads the test
+    /// fixture) so the UI can be exercised without a controller. No-op in Release builds.
+    /// </summary>
+    private void ScheduleDebugAutoConnect()
+    {
+        if (_host is null)
+            return;
+
+        DebugAutoConnect.Schedule(
+            _host.Services.GetRequiredService<IConfiguration>(),
+            _host.Services.GetRequiredService<MainViewModel>(),
+            _host.Services,
+            _host.Services.GetRequiredService<IDiagnosticsService>());
     }
 
     /// <summary>

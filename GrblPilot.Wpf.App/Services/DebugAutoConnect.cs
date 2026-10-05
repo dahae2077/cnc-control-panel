@@ -1,0 +1,124 @@
+/*
+ * DebugAutoConnect.cs - part of ioSender App (WPF)
+ *
+ * Debug-only convenience: attach to GrblSimulator and load the test fixture.
+ * Values come from appsettings.json (Simulator section) instead of being hard coded.
+ *
+ * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ */
+
+using System.IO;
+using System.Windows;
+using GrblPilot.Core.Communication;
+using GrblPilot.Core.Diagnostics;
+using GrblPilot.Core.Grbl;
+using GrblPilot.Infrastructure;
+using GrblPilot.UI.Shell;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace GrblPilot.Wpf.App.Services;
+
+/// <summary>
+/// Development helper that connects to a running GrblSimulator a few seconds after startup and loads
+/// a GCode fixture, so the UI can be exercised without a real controller. Configured through the
+/// <c>Simulator</c> section of appsettings.json.
+/// </summary>
+internal static class DebugAutoConnect
+{
+#if DEBUG
+    /// <summary>
+    /// Schedules the auto-connect when <c>Simulator:Enabled</c> and <c>Simulator:AutoConnect</c> are
+    /// both true. Never throws.
+    /// </summary>
+    public static void Schedule(
+        IConfiguration config,
+        MainViewModel mainVm,
+        IServiceProvider services,
+        IDiagnosticsService diagnostics)
+    {
+        var simulator = config.GetSection("Simulator");
+        if (!simulator.GetValue("Enabled", false) || !simulator.GetValue("AutoConnect", false))
+            return;
+
+        string host = simulator.GetValue("Host", "localhost");
+        int port = simulator.GetValue("Port", 2324);
+        string fixture = simulator.GetValue("AutoLoadFile", "test_gcode.nc");
+        int delayMs = simulator.GetValue("StartupDelayMs", 2000);
+
+        _ = Task.Run(async () =>
+        {
+            if (delayMs > 0)
+                await Task.Delay(delayMs);
+
+            try
+            {
+                // ViewModel state must be mutated on the UI thread. The lambda is cast to Func<Task>
+                // so the InvokeAsync overload that keeps the result is chosen: the Action overload
+                // would silently drop the task and with it any connect failure.
+                Task connected = await Application.Current.Dispatcher.InvokeAsync(
+                    (Func<Task>)(() => ConnectAndLoadAsync(mainVm, services, diagnostics, host, port, fixture)));
+
+                await connected;
+            }
+            catch (Exception ex)
+            {
+                diagnostics.LogWarning($"[DEBUG] Auto-connect failed: {ex.Message}");
+            }
+        });
+    }
+
+    private static async Task ConnectAndLoadAsync(
+        MainViewModel mainVm,
+        IServiceProvider services,
+        IDiagnosticsService diagnostics,
+        string host,
+        int port,
+        string fixture)
+    {
+        var connection = mainVm.Connection;
+        connection.StreamType = StreamType.Tcp;
+        connection.ConnectionString = $"{host}:{port}";
+
+        diagnostics.LogTrace($"[DEBUG] Auto-connecting to {connection.ConnectionString}...");
+
+        var comms = services.GetRequiredService<ICommunicationService>();
+        await comms.ConnectAsync(connection.StreamType, connection.ConnectionString, CancellationToken.None);
+        connection.IsConnected = comms.ActiveStream?.IsOpen == true;
+
+        if (!connection.IsConnected)
+        {
+            diagnostics.LogWarning("[DEBUG] GrblSimulator is not listening; skipping auto-connect.");
+            return;
+        }
+
+        var grbl = services.GetRequiredService<IGrblProtocol>();
+        await grbl.StatusReportAsync(CancellationToken.None);
+
+        if (string.IsNullOrWhiteSpace(fixture))
+            return;
+
+        string path = Path.IsPathRooted(fixture)
+            ? fixture
+            : Path.Combine(AppContext.BaseDirectory, fixture);
+
+        if (!File.Exists(path))
+        {
+            diagnostics.LogWarning($"[DEBUG] Fixture not found: {path} (Simulator:AutoLoadFile)");
+            return;
+        }
+
+        await mainVm.Job.LoadFileCommand.ExecuteAsync(path);
+        diagnostics.LogTrace($"[DEBUG] GCode loaded: {mainVm.Job.TotalLines} lines");
+    }
+#else
+    /// <summary>No-op in Release builds.</summary>
+    public static void Schedule(
+        IConfiguration config,
+        MainViewModel mainVm,
+        IServiceProvider services,
+        IDiagnosticsService diagnostics)
+    {
+    }
+#endif
+}

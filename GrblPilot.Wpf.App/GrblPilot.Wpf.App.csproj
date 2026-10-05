@@ -24,6 +24,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The UI tests assert on internal app-layer services (hosted services, debug auto-connect)
+         without widening the public surface of the head. -->
+    <InternalsVisibleTo Include="GrblPilot.UITests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\GrblPilot.Core\GrblPilot.Core.csproj" />
     <ProjectReference Include="..\GrblPilot.Infrastructure\GrblPilot.Infrastructure.csproj" />
     <ProjectReference Include="..\GrblPilot.UI\GrblPilot.UI.csproj" />
