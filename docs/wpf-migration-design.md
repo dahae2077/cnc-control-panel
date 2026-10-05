@@ -113,7 +113,7 @@
 |--------|------|------|
 | `Microsoft.Extensions.Hosting` / `DependencyInjection` / `Logging` | `10.0.x` | 런타임 `10.0.12` 설치됨. 정확한 패치는 `dotnet add package`로 확정 |
 | `CommunityToolkit.Mvvm` | `8.4.2` | 현행 유지(프레임워크 무관) |
-| `Xunit.StaFact` | **`1.2.69`** | `[WpfFact]`가 STA 스레드 + `DispatcherSynchronizationContext`를 준다. xunit **v2**용 1.x 계열(2.x/3.x/4.x는 xunit.v3용이라 `xunit` 2.9.2와 **충돌**) |
+| ~~`Xunit.StaFact`~~ | — | **채택하지 않았다**: `[WpfFact]`는 테스트마다 새 STA 스레드를 주는데 `Application`은 프로세스 전역·첫 스레드 고정이라 두 번째 테스트부터 `VerifyAccess`로 실패한다(§6.3-4, 실측). 하네스가 UI 스레드를 직접 소유하므로 테스트는 평범한 `[Fact]`다 |
 | xunit / NSubstitute / FluentAssertions | 현행 | 유지 |
 
 ### 3.2 솔루션 구조 (목표)
@@ -177,7 +177,8 @@ GrblPilot.slnx
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Xunit.StaFact" Version="1.2.69" />
+    <!-- No Xunit.StaFact: the harness owns the UI thread (Support/UiPlatform.cs), so scenarios are
+         plain [Fact] methods. See §6.3-4 for the measured reason. -->
     <PackageReference Include="FluentAssertions" Version="6.12.2" />
     <PackageReference Include="NSubstitute" Version="5.3.0" />
     <PackageReference Include="xunit" Version="2.9.2" />
@@ -336,6 +337,7 @@ GrblPilot.slnx
 
 | 구성 요소 | 제공 | 근거(실측) |
 |-----------|------|------------|
+| `UiPlatform` | **프로세스 전역 UI 스레드 1개**(STA + `Application` + `Dispatcher.Run`)를 소유하고 시나리오를 그 위에서 실행 | §6.3-4 |
 | `UiSession.Start()` | 실제 컴포지션 루트 + `MainWindow`를 **`ShowActivated=false` + `ShowInTaskbar=false`로 `Show()`** | 포커스 탈취 0 (§6.2) |
 | `Ui.Find<T>(id)` | `AutomationProperties.AutomationId`로 시각 트리 조회 | 동작 확인 |
 | `Ui.Invoke(id)` | peer `InvokePattern.Invoke()` — 버튼·메뉴항목 "클릭" | 바인딩된 명령 실행 확인(invoked=1) |
@@ -372,13 +374,20 @@ GrblPilot.slnx
 
 → **FlaUI 없이, 좌표 없이, 포커스 없이, ID만으로 실기 경로를 검증할 수 있다.**
 
-### 6.3 함정 3개 (실측)
+### 6.3 함정 (실측)
 
 1. **펌프 우선순위** — peer는 클릭을 `DispatcherPriority.Input`(5)으로 게시한다. `Loaded`(6)에서 flush하면 **작업이 남는다**(실측: Loaded 펌프 후 `invoked=0`, Background 펌프 후 `invoked=1`). 하네스의 `Pump()`는 **`Background`** 기준으로 내려서 flush한다. (Avalonia의 `Dispatcher.UIThread.RunJobs()`에 해당)
 2. **구체 peer 타입에 캐스팅하지 않는다** — `TabItem`의 자체 peer는 `TabItemWrapperAutomationPeer`이고 그 부모는 `FrameworkElementAutomationPeer`이며 **`SelectionItem` 패턴이 없다**(실측). 항목 peer는 컨트롤 peer를 통해 얻는다: `TabControlAutomationPeer.GetChildren()` → `TabItemAutomationPeer`(패턴 있음). 규칙: **항상 provider 인터페이스(`IInvokeProvider` 등)로만 다룬다.**
 3. **마우스/키 합성은 홀드형 입력에 쓸 수 없고 창을 활성화시킨다** — `MouseLeftButtonDownEvent`를 라우티드 이벤트로 발생시키면 `ButtonBase`가 **장치의 버튼 상태**를 읽으므로 `IsPressed=false`, `Mouse.Captured=null`, `Click` 없음이었고, **오히려 `window.IsActive`가 true가 됐다**(실측). 따라서:
    - 조그 홀드(누름/뗌)는 **컨트롤의 공개 API**로 구동한다(예: `JogButton.StartJog()`/`StopJog()` 또는 조그 전용 UIA 패턴).
    - 누름/뗌 → 명령 배선 자체는 뷰 단위 테스트(`Wpf.Tests`)가 고정한다.
+4. **`[WpfFact]`(Xunit.StaFact)와 프로세스 전역 `Application`은 함께 쓸 수 없다** — StaFact는 테스트마다 새 STA 스레드를 주는데 `Application.Current`는 프로세스 전역이고 **처음 만든 스레드에 고정**된다. 그래서 두 번째 테스트부터 ViewModel의 `IThemeService.Apply` → `Application.ThemeMode`가 `VerifyAccess`로 실패한다(실측: Phase 0 첫 실행에서 3건 중 2건 실패, 원인이 이 한 줄로 드러남).
+   - 해법: 하네스가 **UI 스레드 1개를 직접 소유**한다(`Support/UiPlatform.cs` — 백그라운드 STA 스레드가 `Application`을 만들고 `Dispatcher.Run()`으로 계속 펌프). 시나리오 본문 전체가 `UiPlatform.Run(...)`으로 그 스레드에 실린다.
+   - 결과: 테스트 메서드는 평범한 `[Fact]`이고 **`Xunit.StaFact` 의존이 사라진다**(패키지 1개 제거).
+   - 파생: `GetFocus()` 같은 스레드 단위 Win32 질의는 **UI 스레드에서** 물어야 의미가 있다(테스트 스레드에는 입력 큐가 없다). 그래서 포커스 단언도 `UiPlatform.Run` 안에서 한다.
+5. **`Dispatcher.BeginInvoke`의 반환값은 awaitable이라 폐기를 명시해야 한다** — `async` 메서드에서 반환값을 버리면 CS4014가 뜬다(실측: 경고가 `BeginInvoke` 호출 위치를 가리킴). `_ = dispatcher.BeginInvoke(...)`로 명시 폐기하고, 실행 본문은 `async void` 헬퍼에 둔다(결과·예외는 모두 `TaskCompletionSource`로 흘려보내므로 누출이 없다).
+6. **셸 부팅에는 앱 계층 서비스 3종이 필수**다 — `IShellFeatures.Optional<T>()`도 `GetService`로 **인스턴스를 만들기** 때문이다: `IAppConfigService`(AppConfig·GCodeViewerConfig VM), `IMessageBoxService`(GCodeList·MacroExecute·Tool VM), `IMacroEditorService`(MacroExecute VM). Phase 0이 셋을 함께 이식한 이유이고, 나머지 UI 프레임워크 의존 구현은 Phase 1로 미뤘다.
+7. **WPF 프로젝트의 암시적 using에는 `System.IO`가 없다**(Avalonia/일반 SDK와 다름) — 파일 IO를 쓰는 이식 파일에는 `using System.IO;`를 명시한다(실측: `File`/`Path`/`Directory` CS0103).
 
 ### 6.4 포커스 계율 (창을 띄우는 것이 허용된 전제)
 
@@ -472,7 +481,7 @@ in-process이므로 **프로세스 경계가 없다** → 현재 계약을 그�
 
 | Phase | 작업 | 완료 기준 |
 |-------|------|-----------|
-| **0. TFM·골격·하네스** | 전 프로젝트 `net10.0` 승격, `GrblPilot.Wpf.App` 생성 + `App.xaml` + Host + `AddGrblPilotWpfApp()` + 빈 `MainWindow`(탭 7개) + `AppThemes`, **`GrblPilot.UITests` 부트스트랩 = `UiSession`/`Ui`/`Pump`/`Capture`** | 앱이 뜨고 `Ui.SelectTab`/`Ui.Invoke`로 첫 탭을 선택한다(포커스·전경 창 불변) |
+| **0. TFM·골격·하네스** ✅ 완료(2026-10-05) | 전 프로젝트 `net10.0` 승격, `GrblPilot.Wpf.App` 생성 + `App.xaml` + Host + `AddGrblPilotWpfApp()` + 빈 `MainWindow`(탭 7개), **`GrblPilot.UITests` 부트스트랩 = `UiPlatform`/`UiSession`/`Ui`/`Pump`/`Capture`** | ✅ 탭 7개를 ID로 선택해 VM에 반영되고 모든 헤더가 화면에 있음(포커스·전경 창 불변). `AppThemes`는 컨버터·문자열 사전이 생기는 Phase 1로 미뤘다 |
 | **1. 공용 인프라** | 서비스 9종 이식, 변환기 + `Converters.xaml`, `Locale/*.xaml`(221키×2) + `LocalizationService`, 테마(`ThemeMode`) | 언어 전환·테마 전환·다이얼로그 열기가 하네스로 통과 |
 | **2. 소형 패널** | About, ErrorsAndAlarms, Connection, Language, StepperCalibration, Goto, Probing, Outline, WorkParameters | 각 뷰가 렌더되고 버튼이 산다(표면 조작) |
 | **3. 코어 표면** | DROControl, SignalsControl, MachinePosition, FeedOverride, Spindle/Coolant, THC, Jog(+`JogButton`/`JogPanelInput`), MDI(+`MdiInput`), Console, StatusBar, `GrblTabView` | 조그·MDI·콘솔 실기 경로 통과(시뮬레이터가 받은 라인으로 확인) |
