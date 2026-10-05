@@ -13,9 +13,10 @@
          "focused" style class; the WPF equivalent is a DataTrigger on the panel's focus
          (rules R7/R20). FocusAdorner does not exist in WPF — FocusVisualStyle does (rule R21).
 
-         The axis buttons are sized as finger targets (72x48): this is the control an operator
-         holds down to move the machine, and on the touch panel it is pressed with a thumb rather
-         than a pointer. -->
+         Layout: X and Y are a cross — the direction an operator reaches for without reading — and Z
+         is a vertical pair to its right, the axis the head moves along. A (rotary) and Cancel sit
+         underneath. Every button is 76 wide so a thumb lands on it; a plain Button look is enough,
+         so nothing here restyles the controls. -->
     <UserControl.Resources>
         <Style x:Key="JogFrameStyle" TargetType="Border">
             <Setter Property="BorderBrush" Value="#555555" />
@@ -34,8 +35,6 @@
             ToolTip="{DynamicResource Grbl_JogFocusTip}">
         <Grid>
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -74,72 +73,92 @@
                          AutomationProperties.AutomationId="jog.box.feed" />
             </StackPanel>
 
-            <!-- Axis rows. JogButton separates press from release: in continuous mode holding keeps the
-                 machine moving, and letting go runs JogStopCommand. -->
-            <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,3">
-                <TextBlock Text="X" Width="26" FontSize="18" VerticalAlignment="Center" FontWeight="Bold" />
-                <controls:JogButton Content="-" Width="72" Height="48" Margin="3,0"
-                                    FontSize="22" FontWeight="Bold"
-                                    PressCommand="{Binding JogXMinusCommand}"
-                                    ReleaseCommand="{Binding JogStopCommand}"
-                                    IsEnabled="{Binding IsStepUsable}"
-                                    AutomationProperties.AutomationId="jog.button.x.minus" />
-                <controls:JogButton Content="+" Width="72" Height="48" Margin="3,0"
-                                    FontSize="22" FontWeight="Bold"
-                                    PressCommand="{Binding JogXPlusCommand}"
-                                    ReleaseCommand="{Binding JogStopCommand}"
-                                    IsEnabled="{Binding IsStepUsable}"
-                                    AutomationProperties.AutomationId="jog.button.x.plus" />
-            </StackPanel>
+            <!-- X/Y cross (left) and the Z pair (right).
+                 JogButton separates press from release: in continuous mode holding keeps the machine
+                 moving, and letting go runs JogStopCommand. -->
+            <Grid Grid.Row="2" Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="80" />
+                    <ColumnDefinition Width="80" />
+                    <ColumnDefinition Width="80" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="80" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="52" />
+                    <RowDefinition Height="52" />
+                    <RowDefinition Height="52" />
+                </Grid.RowDefinitions>
 
-            <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,3">
-                <TextBlock Text="Y" Width="26" FontSize="18" VerticalAlignment="Center" FontWeight="Bold" />
-                <controls:JogButton Content="-" Width="72" Height="48" Margin="3,0"
-                                    FontSize="22" FontWeight="Bold"
-                                    PressCommand="{Binding JogYMinusCommand}"
-                                    ReleaseCommand="{Binding JogStopCommand}"
-                                    IsEnabled="{Binding IsStepUsable}"
-                                    AutomationProperties.AutomationId="jog.button.y.minus" />
-                <controls:JogButton Content="+" Width="72" Height="48" Margin="3,0"
-                                    FontSize="22" FontWeight="Bold"
+                <!-- ── X/Y cross ── -->
+                <controls:JogButton Grid.Row="0" Grid.Column="1" Content="+Y"
+                                    Width="76" Height="48" Margin="2"
+                                    FontSize="18" FontWeight="Bold"
                                     PressCommand="{Binding JogYPlusCommand}"
                                     ReleaseCommand="{Binding JogStopCommand}"
                                     IsEnabled="{Binding IsStepUsable}"
                                     AutomationProperties.AutomationId="jog.button.y.plus" />
-            </StackPanel>
-
-            <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,3">
-                <TextBlock Text="Z" Width="26" FontSize="18" VerticalAlignment="Center" FontWeight="Bold" />
-                <controls:JogButton Content="-" Width="72" Height="48" Margin="3,0"
-                                    FontSize="22" FontWeight="Bold"
-                                    PressCommand="{Binding JogZMinusCommand}"
+                <controls:JogButton Grid.Row="1" Grid.Column="0" Content="-X"
+                                    Width="76" Height="48" Margin="2"
+                                    FontSize="18" FontWeight="Bold"
+                                    PressCommand="{Binding JogXMinusCommand}"
                                     ReleaseCommand="{Binding JogStopCommand}"
                                     IsEnabled="{Binding IsStepUsable}"
-                                    AutomationProperties.AutomationId="jog.button.z.minus" />
-                <controls:JogButton Content="+" Width="72" Height="48" Margin="3,0"
-                                    FontSize="22" FontWeight="Bold"
-                                    PressCommand="{Binding JogZPlusCommand}"
+                                    AutomationProperties.AutomationId="jog.button.x.minus" />
+                <controls:JogButton Grid.Row="1" Grid.Column="2" Content="+X"
+                                    Width="76" Height="48" Margin="2"
+                                    FontSize="18" FontWeight="Bold"
+                                    PressCommand="{Binding JogXPlusCommand}"
                                     ReleaseCommand="{Binding JogStopCommand}"
                                     IsEnabled="{Binding IsStepUsable}"
-                                    AutomationProperties.AutomationId="jog.button.z.plus" />
-            </StackPanel>
+                                    AutomationProperties.AutomationId="jog.button.x.plus" />
+                <controls:JogButton Grid.Row="2" Grid.Column="1" Content="-Y"
+                                    Width="76" Height="48" Margin="2"
+                                    FontSize="18" FontWeight="Bold"
+                                    PressCommand="{Binding JogYMinusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.y.minus" />
 
-            <StackPanel Grid.Row="5" Orientation="Horizontal" Margin="0,3">
-                <TextBlock Text="A" Width="26" FontSize="18" VerticalAlignment="Center" FontWeight="Bold" />
-                <controls:JogButton Content="-" Width="72" Height="48" Margin="3,0"
-                                    FontSize="22" FontWeight="Bold"
+                <!-- ── Z, a vertical pair ── -->
+                <Grid Grid.Row="0" Grid.RowSpan="3" Grid.Column="4">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <controls:JogButton Grid.Row="0" Content="+Z"
+                                        Width="76" Margin="2"
+                                        FontSize="18" FontWeight="Bold"
+                                        PressCommand="{Binding JogZPlusCommand}"
+                                        ReleaseCommand="{Binding JogStopCommand}"
+                                        IsEnabled="{Binding IsStepUsable}"
+                                        AutomationProperties.AutomationId="jog.button.z.plus" />
+                    <controls:JogButton Grid.Row="1" Content="-Z"
+                                        Width="76" Margin="2"
+                                        FontSize="18" FontWeight="Bold"
+                                        PressCommand="{Binding JogZMinusCommand}"
+                                        ReleaseCommand="{Binding JogStopCommand}"
+                                        IsEnabled="{Binding IsStepUsable}"
+                                        AutomationProperties.AutomationId="jog.button.z.minus" />
+                </Grid>
+            </Grid>
+
+            <!-- A (rotary) and Cancel. -->
+            <StackPanel Grid.Row="3" Orientation="Horizontal">
+                <controls:JogButton Content="-A" Width="76" Height="48" Margin="2"
+                                    FontSize="18" FontWeight="Bold"
                                     PressCommand="{Binding JogAMinusCommand}"
                                     ReleaseCommand="{Binding JogStopCommand}"
                                     IsEnabled="{Binding IsStepUsable}"
                                     AutomationProperties.AutomationId="jog.button.a.minus" />
-                <controls:JogButton Content="+" Width="72" Height="48" Margin="3,0"
-                                    FontSize="22" FontWeight="Bold"
+                <controls:JogButton Content="+A" Width="76" Height="48" Margin="2"
+                                    FontSize="18" FontWeight="Bold"
                                     PressCommand="{Binding JogAPlusCommand}"
                                     ReleaseCommand="{Binding JogStopCommand}"
                                     IsEnabled="{Binding IsStepUsable}"
                                     AutomationProperties.AutomationId="jog.button.a.plus" />
-                <Button Content="{DynamicResource Common_CancelButton}" Width="72" Height="48"
-                        Margin="16,0,0,0" FontSize="16"
+                <Button Content="{DynamicResource Common_CancelButton}" Width="76" Height="48"
+                        Margin="16,2,2,2" FontSize="16"
                         Command="{Binding JogCancelCommand}"
                         IsEnabled="{Binding IsJogging}"
                         AutomationProperties.AutomationId="jog.button.cancel" />
