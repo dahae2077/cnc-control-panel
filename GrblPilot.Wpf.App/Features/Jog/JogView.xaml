@@ -60,20 +60,19 @@
                  all of it, and choosing the typed entry drops the selector back to its usual width so
                  the box beside it has something to type into. That split is two track widths, not a
                  width set on the control — the selector stays a plain ComboBox (StepSelectorTrack).
-                 The feed-rate pair stays pinned to the right edge; its label is the GCode word "F",
-                 not prose, so it is not translated. -->
+
+                 No label in front of the selector: both entries name themselves ("0.001", the typed
+                 one), and the row is the jog panel's, so the word "Step:" earned nothing. The
+                 feed-rate pair stays pinned to the right edge with a gap in front of it; its label is
+                 the GCode word "F", not prose, so it is not translated. -->
             <Grid Grid.Row="1" Margin="0,0,0,8">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="{Binding IsCustomStep, Converter={StaticResource StepSelectorTrack}, ConverterParameter=selector}" />
                     <ColumnDefinition Width="{Binding IsCustomStep, Converter={StaticResource StepSelectorTrack}, ConverterParameter=typed}" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <TextBlock Grid.Column="0" Text="{DynamicResource Common_Step}" VerticalAlignment="Center"
-                           Margin="0,0,4,0" />
-
-                <ComboBox Grid.Column="1" Height="30" Margin="0,0,6,0"
+                <ComboBox Grid.Column="0" Height="30" Margin="0,0,6,0"
                           SelectedIndex="{Binding JogStepIndex}"
                           AutomationProperties.AutomationId="jog.combo.step">
                     <ComboBoxItem Content="{DynamicResource Grbl_JogContinuous}" />
@@ -85,15 +84,15 @@
                     <ComboBoxItem Content="{DynamicResource Grbl_JogStepCustom}" />
                 </ComboBox>
 
-                <TextBox Grid.Column="2" x:Name="CustomStepBox" Height="30" Margin="0,0,8,0"
+                <TextBox Grid.Column="1" x:Name="CustomStepBox" Height="30" Margin="0,0,8,0"
                          VerticalContentAlignment="Center"
                          Text="{Binding CustomStepText, UpdateSourceTrigger=PropertyChanged}"
                          Visibility="{Binding IsCustomStep, Converter={StaticResource BoolToVisibility}}"
                          ToolTip="{DynamicResource Grbl_JogStepCustomTip}"
                          AutomationProperties.AutomationId="jog.box.customStep" />
 
-                <StackPanel Grid.Column="3" Orientation="Horizontal">
-                    <TextBlock Text="F" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,4,0" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <TextBlock Text="F" FontWeight="Bold" VerticalAlignment="Center" Margin="14,0,4,0" />
                     <TextBox Width="60" Height="30" VerticalContentAlignment="Center"
                              Text="{Binding JogFeedRate, UpdateSourceTrigger=PropertyChanged}"
                              AutomationProperties.AutomationId="jog.box.feed" />
