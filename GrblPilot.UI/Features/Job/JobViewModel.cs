@@ -85,6 +85,7 @@ public partial class JobViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(CanLoad))]
     [NotifyPropertyChangedFor(nameof(IsNotRunning))]
     [NotifyPropertyChangedFor(nameof(IsAwaitingToolChange))]
+    [NotifyCanExecuteChangedFor(nameof(StartJobCommand))]
     private JobState _state = JobState.Idle;
 
     /// <summary>
@@ -118,6 +119,7 @@ public partial class JobViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanStart))]
     [NotifyPropertyChangedFor(nameof(CanCycleStart))]
+    [NotifyCanExecuteChangedFor(nameof(StartJobCommand))]
     private string _filePath = string.Empty;
 
     [ObservableProperty]
@@ -226,8 +228,15 @@ public partial class JobViewModel : ObservableObject, IDisposable
     /// <see cref="AsyncRelayCommand"/> that waits disables itself while it executes, so the
     /// button went grey exactly when a manual tool change had to be acknowledged with it.
     /// </para>
+    /// <para>
+    /// The command carries the gate (<see cref="CanCycleStart"/>) and the button binds only to the
+    /// command. A button with <b>both</b> a command and an <c>IsEnabled</c> binding was measured dead
+    /// after a controller reset: the gate's value and <c>CanExecute</c> were both true while the button
+    /// still measured disabled, and removing either one alone did not fix it — one gate per control is
+    /// what the framework can keep straight.
+    /// </para>
     /// </summary>
-    [RelayCommand(AllowConcurrentExecutions = true)]
+    [RelayCommand(CanExecute = nameof(CanCycleStart), AllowConcurrentExecutions = true)]
     private async Task StartJobAsync()
     {
         // No per-invocation token: a cancelable async command cancels its previous execution when
@@ -311,32 +320,42 @@ public partial class JobViewModel : ObservableObject, IDisposable
     /// is what makes the progress bar and the "current/total" readout real: nothing used to
     /// set <see cref="TotalLines"/>, so progress stayed at 0% for every job.
     /// </summary>
-    private void OnRunnerFileChanged(object? sender, EventArgs e)
-    {
-        TotalLines = _runner.TotalLines;
-        CurrentLine = _runner.CurrentLine;
-        _elapsed.Reset();
-        ElapsedTime = TimeSpan.Zero;
-    }
-
-    private void OnRunnerStateChanged(object? sender, JobState newState)
-    {
-        State = newState;
-
-        if (newState == JobState.Completed || newState == JobState.Error)
+    /// <remarks>
+    /// Marshalled like the silence handler below: the runner reports from its own thread, and these
+    /// properties drive bindings <b>and</b> the cycle-start command's gate. Setting them off the UI
+    /// thread left that button disabled after a controller reset — the command notification went out
+    /// from a thread that did not own the button, the write was rejected, and the button kept the
+    /// stale state (measured; the harness caught the cross-thread write it had been swallowing).
+    /// </remarks>
+    private void OnRunnerFileChanged(object? sender, EventArgs e) =>
+        _dispatcher.Post(() =>
         {
-            _elapsed.Stop();
-            ElapsedTime = _elapsed.Elapsed;
-        }
-    }
+            TotalLines = _runner.TotalLines;
+            CurrentLine = _runner.CurrentLine;
+            _elapsed.Reset();
+            ElapsedTime = TimeSpan.Zero;
+        });
 
-    private void OnLineCompleted(object? sender, int line)
-    {
-        CurrentLine = line;
-        ElapsedTime = _elapsed.Elapsed;
-        OnPropertyChanged(nameof(ProgressPercent));
-        OnPropertyChanged(nameof(Title));
-    }
+    private void OnRunnerStateChanged(object? sender, JobState newState) =>
+        _dispatcher.Post(() =>
+        {
+            State = newState;
+
+            if (newState == JobState.Completed || newState == JobState.Error)
+            {
+                _elapsed.Stop();
+                ElapsedTime = _elapsed.Elapsed;
+            }
+        });
+
+    private void OnLineCompleted(object? sender, int line) =>
+        _dispatcher.Post(() =>
+        {
+            CurrentLine = line;
+            ElapsedTime = _elapsed.Elapsed;
+            OnPropertyChanged(nameof(ProgressPercent));
+            OnPropertyChanged(nameof(Title));
+        });
 
     /// <summary>
     /// The link watchdog reports silence from its own timer thread, so the bound state is set

@@ -176,7 +176,7 @@
                             Background="#4CAF50" Foreground="White"
                             BorderBrush="#388E3C" Margin="0,0,4,0"
                             Command="{Binding StartJobCommand}"
-                            IsEnabled="{Binding CanCycleStart}"
+                            
                             ToolTip="{DynamicResource Job_StartTip}"
                             AutomationProperties.AutomationId="job.button.cycleStart" />
                     <Button Content="{DynamicResource Job_FeedHold}" Width="110" Height="34"
