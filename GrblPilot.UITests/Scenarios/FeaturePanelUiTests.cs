@@ -94,9 +94,38 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
     [Fact]
     public void TheOverridePanel_LaysOut() =>
         RunScenario("panel-override", (session, _) =>
-            AssertViewLaysOut<OverrideView, OverrideViewModel>(session, "override.view",
-                "override.text.rate", "override.slider.feed",
-                "override.slider.rapid", "override.slider.spindle"));
+        {
+            OverrideViewModel overrides = session.Services.GetRequiredService<OverrideViewModel>();
+            overrides.ApplyReport(new GrblPilot.Core.Grbl.GrblStateReport
+            {
+                FeedRate = 850,
+                FeedOverride = 175,
+                RapidOverride = 50,
+                SpindleOverride = 120,
+            });
+
+            UiViewHost.OnInactiveWindow(session, new OverrideView(), overrides, ui =>
+            {
+                foreach (string id in new[] { "override.view", "override.text.rate", "override.slider.feed",
+                                              "override.slider.rapid", "override.slider.spindle" })
+                    ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
+
+                // 이송·주축 슬라이더의 상한이 곧 컨트롤러가 받는 상한이다 — 여기서 줄이면 작업자가
+                // 올릴 수 있는 값이 조용히 줄어든다.
+                ui.Require<Slider>("override.slider.feed").Maximum.Should().Be(200,
+                    "the feed override reaches 200%");
+                ui.Require<Slider>("override.slider.spindle").Maximum.Should().Be(200,
+                    "and so does the spindle override");
+
+                // 급이송은 Grbl 이 세 단계만 받으므로 눈금으로 그 사실이 보여야 한다(100% 에서 멈춘
+                // 것처럼 보이지 않도록).
+                Slider rapid = ui.Require<Slider>("override.slider.rapid");
+                rapid.Maximum.Should().Be(100);
+                rapid.Ticks.Should().Equal(25d, 50d, 100d);
+                rapid.TickPlacement.Should().NotBe(System.Windows.Controls.Primitives.TickPlacement.None,
+                    "the three stops must be visible");
+            });
+        });
 
     /// <summary>
     /// 다이얼을 돌리면 컨트롤러가 실제로 따라오고, 그 값이 붙는다(100% 로 되돌아가지 않는다).
@@ -117,11 +146,17 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
             OverrideViewModel overrides = session.Main.Status.Overrides;
             overrides.FeedOverride.Should().Be(100, "the controller starts at 100%");
 
-            overrides.FeedOverride = 150;
+            // 상한까지 올려 본다: 작업자가 200% 를 원할 때 실제로 거기까지 가는지.
+            overrides.FeedOverride = 200;
             session.Ui.PumpFor(TimeSpan.FromSeconds(1.5));
 
-            overrides.FeedOverride.Should().Be(150,
+            overrides.FeedOverride.Should().Be(200,
                 "the steps must have reached the controller; otherwise the next report puts the dial back to 100");
+
+            overrides.SpindleOverride = 200;
+            session.Ui.PumpFor(TimeSpan.FromSeconds(1.5));
+
+            overrides.SpindleOverride.Should().Be(200, "the spindle override has the same range");
 
             overrides.FeedOverride = 80;
             session.Ui.PumpFor(TimeSpan.FromSeconds(1.5));

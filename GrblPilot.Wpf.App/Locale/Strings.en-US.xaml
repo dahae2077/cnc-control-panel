@@ -117,6 +117,9 @@
     <sys:String x:Key="Grbl_QuickGoto">Move to</sys:String>
     <sys:String x:Key="Stepper_TravelDistance">Travel distance (mm)</sys:String>
     <sys:String x:Key="Grbl_OverrideSection">Overrides</sys:String>
+    <sys:String x:Key="Grbl_OverrideFeedLabel">Feed:</sys:String>
+    <sys:String x:Key="Grbl_OverrideRapidLabel">Rapid:</sys:String>
+    <sys:String x:Key="Grbl_OverrideSpindleLabel">Spindle:</sys:String>
     <sys:String x:Key="Probing_FeedRate">Feed rate:</sys:String>
     <sys:String x:Key="Job_PauseTip">Pause the job</sys:String>
     <sys:String x:Key="Work_Parameters">Work parameters</sys:String>

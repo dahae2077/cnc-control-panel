@@ -117,6 +117,9 @@
     <sys:String x:Key="Grbl_QuickGoto">이동 (Goto)</sys:String>
     <sys:String x:Key="Stepper_TravelDistance">이동 거리 (mm)</sys:String>
     <sys:String x:Key="Grbl_OverrideSection">오버라이드 (Overrides)</sys:String>
+    <sys:String x:Key="Grbl_OverrideFeedLabel">Feed:</sys:String>
+    <sys:String x:Key="Grbl_OverrideRapidLabel">Rapid:</sys:String>
+    <sys:String x:Key="Grbl_OverrideSpindleLabel">Spindle:</sys:String>
     <sys:String x:Key="Probing_FeedRate">이송 속도:</sys:String>
     <sys:String x:Key="Job_PauseTip">일시 정지</sys:String>
     <sys:String x:Key="Work_Parameters">작업 매개변수</sys:String>

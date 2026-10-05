@@ -13,9 +13,13 @@
       on the bindings is what makes a drag one request instead of one per pixel, which is both what
       the link wants and what the walk assumes.
 
-      Each dial stays inside what the controller can do — 10-200% for feed and spindle, Grbl's three
-      rapid stops (25/50/100) — so there is no ↺ reset button next to the value: to go back to 100%
-      the operator drags there, and the machine follows.
+      Ranges are the controller's, not a choice made here. Feed and spindle run 10-200% (Grbl's
+      $F / $S override range). Rapid is 100/50/25% and nothing else: Grbl's real-time channel has a
+      100% reset and two reductions, so there is no way to ask for faster rapids — the ticks are
+      drawn so the operator can see this slider has three stops rather than being stuck at 100%.
+
+      There is no ↺ reset button next to the values: to go back to 100% the operator drags there and
+      the machine follows.
 
       Avalonia's Button.CornerRadius has no WPF counterpart (rule R17); the Fluent theme supplies the
       rounding.
@@ -35,7 +39,8 @@
             </Border>
 
             <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,2">
-                <TextBlock Grid.Column="0" Text="F:" Width="22" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_OverrideFeedLabel}"
+                           Width="68" FontSize="14" VerticalAlignment="Center" />
                 <Slider Grid.Column="1" Minimum="10" Maximum="200"
                         TickFrequency="10" IsSnapToTickEnabled="True"
                         Value="{Binding FeedOverride, Delay=200}"
@@ -47,10 +52,11 @@
                            AutomationProperties.AutomationId="override.text.feed" />
             </Grid>
 
-            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,2">
-                <TextBlock Grid.Column="0" Text="R:" Width="22" VerticalAlignment="Center" />
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,4">
+                <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_OverrideRapidLabel}"
+                           Width="68" FontSize="14" VerticalAlignment="Center" />
                 <Slider Grid.Column="1" Minimum="25" Maximum="100"
-                        Ticks="25,50,100" IsSnapToTickEnabled="True"
+                        Ticks="25,50,100" TickPlacement="BottomRight" IsSnapToTickEnabled="True"
                         Value="{Binding RapidOverride, Delay=200}"
                         Margin="4,0"
                         AutomationProperties.AutomationId="override.slider.rapid" />
@@ -61,7 +67,8 @@
             </Grid>
 
             <Grid ColumnDefinitions="Auto,*,Auto">
-                <TextBlock Grid.Column="0" Text="S:" Width="22" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_OverrideSpindleLabel}"
+                           Width="68" FontSize="14" VerticalAlignment="Center" />
                 <Slider Grid.Column="1" Minimum="10" Maximum="200"
                         TickFrequency="10" IsSnapToTickEnabled="True"
                         Value="{Binding SpindleOverride, Delay=200}"
