@@ -72,6 +72,34 @@ public class GCodeListViewModelTests : IDisposable
     }
 
     /// <summary>
+    /// The listing colours itself by one shared value: the line the controller has reached. The
+    /// ViewModel is the only place that knows it, so it has to follow the runner's line reports — and
+    /// a freshly loaded program must not look half-executed.
+    /// </summary>
+    [Fact]
+    public void TheExecutedLine_FollowsTheRunner_AndResetsWhenTheProgramChanges()
+    {
+        var viewModel = _provider.GetRequiredService<GCodeListViewModel>();
+        _jobRunner.Lines.Returns(new List<string> { "G21", "G0 X0", "G1 X5", "M2" });
+        _jobRunner.TotalLines.Returns(4);
+
+        _jobRunner.FileChanged += Raise.Event<EventHandler>(_jobRunner, EventArgs.Empty);
+        viewModel.ExecutedLine.Should().Be(0, "nothing has run yet");
+
+        _jobRunner.LineCompleted += Raise.Event<EventHandler<int>>(_jobRunner, 2);
+        viewModel.ExecutedLine.Should().Be(2);
+        viewModel.ExecutingBlock?.LineNum.Should().Be(2, "the block the view scrolls to is the same line");
+
+        _jobRunner.LineCompleted += Raise.Event<EventHandler<int>>(_jobRunner, 3);
+        viewModel.ExecutedLine.Should().Be(3);
+
+        // A new program: the previous run's progress must not carry over.
+        _jobRunner.FileChanged += Raise.Event<EventHandler>(_jobRunner, EventArgs.Empty);
+        viewModel.ExecutedLine.Should().Be(0);
+        viewModel.ExecutingBlock.Should().BeNull();
+    }
+
+    /// <summary>
     /// The listing mirrors the runner. It used to be filled only by the drag-and-drop path,
     /// so opening a file from the File menu left the program list empty.
     /// </summary>

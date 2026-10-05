@@ -43,6 +43,31 @@
                 </ContextMenu>
             </DataGrid.ContextMenu>
 
+            <!--
+              The executed part of the program is dimmed and the line the controller is on is green, so
+              the operator reads progress from the listing itself. Both are deliberately different from
+              the *selection* highlight (the system's blue), which stays untouched: a selected row keeps
+              its blue background and only its text colour follows the run. The colour is computed per
+              row from the block's line number and the view model's executed line — one shared value —
+              instead of a flag per block, which would fire a change notification for every line of a
+              50,000-line program.
+            -->
+            <DataGrid.RowStyle>
+                <Style TargetType="DataGridRow">
+                    <Setter Property="Foreground">
+                        <Setter.Value>
+                            <MultiBinding Converter="{StaticResource ExecutedLineToForeground}">
+                                <Binding Path="LineNum" />
+                                <Binding Path="DataContext.ExecutedLine"
+                                         RelativeSource="{RelativeSource AncestorType=DataGrid}" />
+                                <Binding Path="DataContext.IsJobRunning"
+                                         RelativeSource="{RelativeSource AncestorType=DataGrid}" />
+                            </MultiBinding>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </DataGrid.RowStyle>
+
             <DataGrid.Columns>
                 <!-- Line number -->
                 <DataGridTextColumn Header="{DynamicResource GCode_ColumnLine}"

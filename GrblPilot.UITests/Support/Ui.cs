@@ -469,6 +469,39 @@ public sealed class Ui
         encoder.Save(stream);
     }
 
+    /// <summary>
+    /// Saves one control's pixels. Used when a claim is about a *part* of the window — the colours of
+    /// the program listing, say — so the picture that is looked at is the control itself instead of a
+    /// crop of the whole frame (which means guessing where the control sits).
+    /// </summary>
+    /// <remarks>
+    /// A control with a transparent background comes out transparent, and a viewer shows that as white
+    /// (measured on the program listing). Read the colours, not the background, in such a PNG.
+    /// </remarks>
+    public void CaptureElement(string automationId, string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(automationId);
+        Pump();
+
+        var element = Require<FrameworkElement>(automationId);
+        int width = (int)Math.Ceiling(element.ActualWidth);
+        int height = (int)Math.Ceiling(element.ActualHeight);
+
+        if (width <= 0 || height <= 0)
+            throw new InvalidOperationException(
+                $"'{automationId}' has no size ({width}x{height}); it is not laid out");
+
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(element);
+
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using FileStream stream = File.Create(path);
+        encoder.Save(stream);
+    }
+
     // ── Helpers ─────────────────────────────────────────────
 
     /// <summary>

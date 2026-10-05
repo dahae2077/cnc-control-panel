@@ -14,6 +14,8 @@
     <!-- Avalonia's IsVisible (bool) has no WPF equivalent; Visibility is an enum (rule R5). -->
     <converters:BoolToVisibilityConverter x:Key="BoolToVisibility" />
     <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+    <!-- The program listing's row colour: executed lines dimmed, the current line green. -->
+    <converters:ExecutedLineToForegroundConverter x:Key="ExecutedLineToForeground" />
     <!-- For IsVisible="{Binding !X}" — a negated bool cannot be chained through two converters. -->
     <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
     <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter" />

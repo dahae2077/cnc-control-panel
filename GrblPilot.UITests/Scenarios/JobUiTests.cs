@@ -8,7 +8,10 @@
  */
 
 using System.IO;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using GrblPilot.Core.Job;
 using GrblPilot.UI.Features.Job;
 using Xunit.Abstractions;
 
@@ -68,6 +71,131 @@ public sealed class JobUiTests(ITestOutputHelper output) : UiTestBase(output)
             Output.WriteLine($"streamed program: {session.Job.TotalLines} line(s), " +
                              $"now X={session.Status.MposX:F3} Y={session.Status.MposY:F3}");
         });
+
+    [Fact]
+    public void TheListing_ColoursTheRun_WithoutTouchingTheSelectionHighlight() =>
+        RunScenario("job-listing-colours", (session, artifacts) =>
+        {
+            using var simulator = new SimulatorFixture(session.Log);
+            Connect(session, simulator);
+
+            // A program long enough that the run is still in flight while the colours are read, and that
+            // keeps lines *after* the current one on screen (a short program finishes before it can be
+            // looked at — measured).
+            var lines = new List<string> { "G21", "G0 X0 Y0" };
+
+            for (int i = 0; i < 40; i++)
+                lines.Add($"G1 X{i * 0.25} Y{i % 8} F200");
+
+            lines.Add("M2");
+
+            string path = WriteProgram(artifacts, [.. lines]);
+            _ = session.Job.LoadFileCommand.ExecuteAsync(path);
+
+            session.Ui.WaitFor(() => session.Job.TotalLines > 0, TimeSpan.FromSeconds(5))
+                .Should().BeTrue($"the program must load first\n{session.DumpState()}");
+
+            session.Ui.SelectTab("grbl.subtab.program");
+            var grid = session.Ui.Require<DataGrid>("gcode.list");
+            session.Ui.Pump();
+
+            // Nothing has run yet: the rows are untouched.
+            Color theme = TextColorOf(session, grid, index: 1);
+            Color beforeAny = TextColorOf(session, grid, index: 1);
+            beforeAny.Should().Be(theme, "no line has been reached, so none is coloured");
+
+            session.Ui.Invoke("job.button.cycleStart");
+
+            session.Ui.WaitFor(() => session.Job.CurrentLine >= 6, TimeSpan.FromSeconds(20))
+                .Should().BeTrue($"the run must get going before its colours mean anything\n" +
+                                 session.DumpState());
+
+            session.Ui.Pump();
+
+            int current = session.Job.CurrentLine;
+            session.Job.State.Should().Be(JobState.Running,
+                "the colours mean 'behind' and 'in progress', so the run has to still be in flight");
+            current.Should().BeLessThan(grid.Items.Count - 1,
+                $"a line after the current one must exist to check ({current} of {grid.Items.Count})");
+
+            session.Main.GCodeList!.ExecutedLine.Should().Be(current,
+                "the listing follows the same line reports the job bar shows");
+
+            Color executed = TextColorOf(session, grid, (int)current - 3);
+            Color inProgress = TextColorOf(session, grid, (int)current - 1);
+            Color pending = TextColorOf(session, grid, (int)current + 1);
+
+            executed.R.Should().Be(executed.G).And.Be(executed.B, "lines behind are grey");
+            executed.Should().NotBe(theme, "and visibly dimmer than an untouched line");
+
+            inProgress.G.Should().BeGreaterThan(inProgress.R, "the current line is green");
+            inProgress.G.Should().BeGreaterThan(inProgress.B);
+            inProgress.Should().NotBe(executed, "past and current must be told apart");
+
+            pending.Should().Be(theme, "a line still to come keeps the theme's foreground");
+
+            session.Ui.Capture(artifacts.ScreenPath);
+
+            // The listing on its own, so the colours can be looked at without guessing where it sits in
+            // the frame (the vision pass reads this, the assertions above read the rendered text).
+            session.Ui.CaptureElement("gcode.list", Path.Combine(artifacts.Root, "listing.png"));
+
+            // The operator's selection is a separate channel: selecting a row paints the theme's own
+            // highlight, whose colour is neither of ours, so "selected" and "already cut / cutting now"
+            // can never be read as the same thing. (While a row *is* selected the theme's selected-row
+            // style owns its text colour — the highlight is what the operator is looking at, so the
+            // state colours are asserted on the rows the selection is not on.)
+            grid.SelectedItem = grid.Items[(int)current - 1];
+            session.Ui.Pump();
+
+            var selectedRow = (DataGridRow)grid.ItemContainerGenerator.ContainerFromIndex((int)current - 1);
+            selectedRow.IsSelected.Should().BeTrue();
+
+            Color selectionBackground = ((SolidColorBrush)selectedRow.Background).Color;
+            selectionBackground.Should().NotBe(inProgress, "the selection is not the in-progress colour");
+            selectionBackground.Should().NotBe(executed, "nor the executed colour");
+
+            // And the selection does not disturb the rest of the listing.
+            TextColorOf(session, grid, (int)current - 4).Should().Be(executed,
+                "the line above is still dimmed while another one is selected");
+
+            Output.WriteLine($"listing colours: executed=grey ({executed}), current=green ({inProgress}), " +
+                             $"untouched=theme ({theme}), selection background={selectionBackground}");
+        });
+
+    /// <summary>
+    /// The colour a rendered row's text actually has (row inheritance included). The row is scrolled
+    /// into view first: the grid virtualises, so a row outside the visible window has no container at
+    /// all (measured: reading line 16 of a program the pane was too short to show failed).
+    /// </summary>
+    private static Color TextColorOf(UiSession session, DataGrid grid, int index)
+    {
+        grid.ScrollIntoView(grid.Items[index]);
+        grid.UpdateLayout();
+        session.Ui.Pump();
+
+        var row = (DataGridRow?)grid.ItemContainerGenerator.ContainerFromIndex(index)
+                  ?? throw new InvalidOperationException($"row {index} is not realised");
+
+        TextBlock? text = Descendants(row).OfType<TextBlock>().FirstOrDefault();
+        text.Should().NotBeNull($"row {index} must render its text");
+
+        return ((SolidColorBrush)text!.Foreground).Color;
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject node)
+    {
+        int count = VisualTreeHelper.GetChildrenCount(node);
+
+        for (int i = 0; i < count; i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(node, i);
+            yield return child;
+
+            foreach (DependencyObject grandChild in Descendants(child))
+                yield return grandChild;
+        }
+    }
 
     [Fact]
     public void TheListing_ShowsTheProgramBeforeItRuns() =>

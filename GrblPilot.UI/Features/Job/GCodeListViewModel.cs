@@ -124,12 +124,16 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
     private static bool IsRunning(JobState state) =>
         state is JobState.Running or JobState.Paused or JobState.AwaitingToolChange;
 
-    /// <summary>Moves the highlight to the line the controller has just finished.</summary>
+    /// <summary>
+    /// Moves the highlight to the line the controller has just finished, which is what the listing
+    /// colours itself by: everything behind it is dimmed and it is green while the job runs.
+    /// </summary>
     private void OnRunnerLineCompleted(object? sender, int line) =>
         _dispatcher.Post(() =>
         {
             int index = line - 1;
             ExecutingBlock = index >= 0 && index < Blocks.Count ? Blocks[index] : null;
+            ExecutedLine = line;
         });
 
     /// <summary>Parses the runner's lines into <see cref="GCodeBlock"/> entries.</summary>
@@ -157,6 +161,10 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
 
         LoadBlocks(blocks);
         OnPropertyChanged(nameof(Blocks));
+
+        // A freshly loaded program has nothing behind it yet: the listing must not look half-executed.
+        ExecutedLine = 0;
+        ExecutingBlock = null;
     }
 
     /// <inheritdoc />
@@ -192,6 +200,18 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
     /// </summary>
     [ObservableProperty]
     private GCodeBlock? _executingBlock;
+
+    /// <summary>
+    /// The line number the controller has reached (0 when nothing has run yet), which is what the
+    /// listing colours itself by: everything behind it is dimmed, and it is green while the job runs.
+    /// </summary>
+    /// <remarks>
+    /// One value for the whole list rather than a flag per block: every realised row reads it and
+    /// recomputes its own colour, so a 50,000-line program costs the same as a ten-line one
+    /// (<c>ExecutedLineToForegroundConverter</c>).
+    /// </remarks>
+    [ObservableProperty]
+    private int _executedLine;
 
     /// <summary>
     /// True while the controller is working through the program. The view starts following the
