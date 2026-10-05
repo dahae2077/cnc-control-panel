@@ -101,8 +101,26 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
     [Fact]
     public void TheSpindlePanel_LaysOut() =>
         RunScenario("panel-spindle", (session, _) =>
-            AssertViewLaysOut<SpindlePanelView, StatusViewModel>(session, "spindle.view",
-                "spindle.text.rpm", "spindle.button.off", "spindle.button.cw", "spindle.button.ccw"));
+        {
+            StatusViewModel vm = session.Services.GetRequiredService<StatusViewModel>();
+
+            // Give it the values a real controller would have reported, so the shot is the panel an
+            // operator sees rather than a disabled one.
+            vm.SpindleMinRpm = 0d;
+            vm.SpindleMaxRpm = 12000d;
+            vm.SpindleRpmTarget = 6000d;
+            vm.SpindleDirection = 'S';
+
+            UiViewHost.OnInactiveWindow(session, new SpindlePanelView(), vm, ui =>
+            {
+                ui.IsVisibleAndSized("spindle.view").Should().BeTrue("'spindle.view' must lay out");
+                ui.IsVisibleAndSized("spindle.slider.rpm").Should().BeTrue("'spindle.slider.rpm' must be on screen");
+                ui.IsVisibleAndSized("spindle.text.rpm").Should().BeTrue("'spindle.text.rpm' must be on screen");
+                ui.IsVisibleAndSized("spindle.button.ccw").Should().BeTrue("'spindle.button.ccw' must be on screen");
+                ui.IsVisibleAndSized("spindle.button.off").Should().BeTrue("'spindle.button.off' must be on screen");
+                ui.IsVisibleAndSized("spindle.button.cw").Should().BeTrue("'spindle.button.cw' must be on screen");
+            });
+        });
 
     [Fact]
     public void TheCoolantPanel_LaysOut() =>

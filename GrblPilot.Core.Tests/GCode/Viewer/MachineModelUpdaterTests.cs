@@ -100,6 +100,48 @@ public class MachineModelUpdaterTests
         _state.MaxTravel.Z.Should().Be(80d);
     }
 
+    /// <summary>
+    /// 스핀들 범위는 설정에만 있다($31 최소, $30 최대). 슬라이더가 그 범위로 스케일되려면 여기서
+    /// 읽어 모델에 넣어야 한다.
+    /// </summary>
+    [Fact]
+    public async Task RefreshTravel_AlsoReadsTheSpindleRange()
+    {
+        _grbl.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<GrblSettingDetail>
+        {
+            Setting(30, "24000"),
+            Setting(31, "500"),
+        });
+
+        using var updater = CreateUpdater();
+
+        await updater.RefreshTravelAsync();
+
+        _state.SpindleMaxRPM.Should().Be(24000d);
+        _state.SpindleMinRPM.Should().Be(500d);
+    }
+
+    /// <summary>
+    /// $30 이 0 이면 가변 주축이 없는 컨트롤러다 — 범위를 지어내지 않는다. 슬라이더가 0~0 으로
+    /// 스케일되면 안 되므로 패널은 비활성으로 둔다.
+    /// </summary>
+    [Fact]
+    public async Task RefreshTravel_WithoutAMaxSpindleSpeed_LeavesTheRangeUnset()
+    {
+        _grbl.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<GrblSettingDetail>
+        {
+            Setting(30, "0"),
+            Setting(31, "100"),
+        });
+
+        using var updater = CreateUpdater();
+
+        await updater.RefreshTravelAsync();
+
+        _state.SpindleMaxRPM.Should().Be(0d, "the controller has no variable spindle to scale against");
+        _state.SpindleMinRPM.Should().Be(0d);
+    }
+
     [Fact]
     public void ApplyTravel_IgnoresASettingsListWithoutTravelLimits()
     {

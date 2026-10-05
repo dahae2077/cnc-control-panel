@@ -21,7 +21,8 @@ namespace GrblPilot.IntegrationTests.ViewModel;
 public sealed class StatusViewModelTests
 {
     private static StatusViewModel CreateStatus() =>
-        new(Substitute.For<IGrblProtocol>(), Substitute.For<ICommunicationService>());
+        new(Substitute.For<IGrblProtocol>(), Substitute.For<Core.Machine.IMachineState>(),
+            Substitute.For<ICommunicationService>());
 
     /// <summary>
     /// 드라이런 중 Grbl 은 상태를 <c>Check</c> 로 보고한다. 체크 표시가 그 값을 따르므로, 리셋으로
@@ -56,5 +57,39 @@ public sealed class StatusViewModelTests
 
         changed.Should().Contain(nameof(StatusViewModel.IsCheckMode),
             "the menu's check mark is bound to it");
+    }
+
+    /// <summary>
+    /// 슬라이더가 움직이면 컨트롤러에 S 워드를 보낸다. S 는 모달이라 스핀들을 돌리지 않고 속도만
+    /// 정한다 — 방향 버튼이 그 속도로 돌리기 시작한다.
+    /// </summary>
+    [Fact]
+    public async Task SpindleSpeed_GoesOutAsABareSWord()
+    {
+        IGrblProtocol grbl = Substitute.For<IGrblProtocol>();
+        StatusViewModel status = new(grbl, Substitute.For<Core.Machine.IMachineState>(),
+            Substitute.For<ICommunicationService>());
+
+        status.SpindleRpmTarget = 6000;
+
+        // 전송은 fire-and-forget 이라 한 박자 기다린다.
+        await Task.Delay(50);
+
+        await grbl.Received(1).SendLineAsync("S6000", Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>속도 0 은 보낼 것이 없다 — 스핀들 정지는 M5 의 일이다.</summary>
+    [Fact]
+    public async Task SpindleSpeed_OfZero_IsNotSent()
+    {
+        IGrblProtocol grbl = Substitute.For<IGrblProtocol>();
+        StatusViewModel status = new(grbl, Substitute.For<Core.Machine.IMachineState>(),
+            Substitute.For<ICommunicationService>());
+
+        status.SpindleRpmTarget = 0;
+
+        await Task.Delay(50);
+
+        await grbl.DidNotReceive().SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 }

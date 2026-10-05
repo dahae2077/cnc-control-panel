@@ -27,7 +27,8 @@ public sealed class JogAxesTests
     private static (StatusViewModel Status, JogViewModel Jog) CreatePanel()
     {
         StatusViewModel status = new(
-            Substitute.For<IGrblProtocol>(), Substitute.For<ICommunicationService>());
+            Substitute.For<IGrblProtocol>(), Substitute.For<Core.Machine.IMachineState>(),
+            Substitute.For<ICommunicationService>());
 
         return (status, new JogViewModel(Substitute.For<IGrblProtocol>(), status));
     }

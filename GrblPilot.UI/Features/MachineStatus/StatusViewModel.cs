@@ -55,14 +55,22 @@ public partial class StatusViewModel : ObservableObject
     private readonly IGrblProtocol _grbl;
 
     /// <summary>
+    /// The machine model, for the values only the controller's settings carry — the travel limits and
+    /// the spindle speed range.
+    /// </summary>
+    private readonly IMachineState _machine;
+
+    /// <summary>
     /// Reports arrive on the link's receive thread. Bound state is only ever touched through this,
     /// so the UI thread owns every change the DRO, the signals and the buffers show.
     /// </summary>
     private readonly IUiDispatcher _dispatcher;
 
-    public StatusViewModel(IGrblProtocol grbl, ICommunicationService commService, IUiDispatcher? dispatcher = null)
+    public StatusViewModel(IGrblProtocol grbl, IMachineState machine, ICommunicationService commService,
+                           IUiDispatcher? dispatcher = null)
     {
         _grbl = grbl;
+        _machine = machine;
 
         // Applied straight away when no UI framework registered one (unit tests, headless services).
         _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
@@ -177,6 +185,57 @@ public partial class StatusViewModel : ObservableObject
 
     [ObservableProperty]
     private double _actualSpindleRPM = double.NaN;
+
+    // ── Spindle speed: the range the controller allows, and the speed dialled in ──
+
+    /// <summary>
+    /// Spindle speed range the controller allows, from its settings (<c>$31</c> minimum, <c>$30</c>
+    /// maximum). Zero until the machine model has read them on connect.
+    /// </summary>
+    [ObservableProperty]
+    private double _spindleMinRpm;
+
+    /// <summary>
+    /// Upper end of that range. Also the flag for "the range is known": a controller that reports no
+    /// <c>$30</c> has no variable spindle for a slider to scale against.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSpindleRange))]
+    private double _spindleMaxRpm;
+
+    /// <summary>True once the controller has told us its spindle speed range.</summary>
+    public bool HasSpindleRange => SpindleMaxRpm > 0d;
+
+    /// <summary>
+    /// The speed the operator dialled in, in RPM — what the slider shows and what the direction
+    /// buttons start the spindle at.
+    /// </summary>
+    /// <remarks>
+    /// A change goes out as a bare <c>S</c> word, which is modal: it sets the speed without starting
+    /// anything, so dialling while the spindle is stopped is safe and turning it up while it runs
+    /// takes effect at once.
+    /// </remarks>
+    [ObservableProperty]
+    private double _spindleRpmTarget;
+
+    partial void OnSpindleRpmTargetChanged(double value) => _ = SendSpindleSpeedAsync(value);
+
+    /// <summary>Tells the controller the new speed. Neither starts nor stops the spindle.</summary>
+    private async Task SendSpindleSpeedAsync(double rpm)
+    {
+        // Nothing to say to a controller that is not answering; the next move of the slider tries
+        // again, which is better than failing the panel over a speed the operator can re-dial.
+        if (rpm <= 0d)
+            return;
+
+        try
+        {
+            await _grbl.SendLineAsync($"S{rpm:F0}", CancellationToken.None);
+        }
+        catch (Exception)
+        {
+        }
+    }
 
     // ── Signals ─────────────────────────────────────────
 
@@ -302,6 +361,12 @@ public partial class StatusViewModel : ObservableObject
         IsMist = report.Mist;
         IsFlood = report.Flood;
         SpindleDirection = report.SpindleState;
+
+        // Only the settings carry the spindle range, so the machine model is the source; it stays
+        // zero until MachineModelUpdater has read $30/$31 after a connect.
+        SpindleMinRpm = _machine.SpindleMinRPM;
+        SpindleMaxRpm = _machine.SpindleMaxRPM;
+
         LineNumber = report.LineNumber;
 
         // WCS

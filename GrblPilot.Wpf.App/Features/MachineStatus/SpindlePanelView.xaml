@@ -4,47 +4,108 @@
              xmlns:vm="clr-namespace:GrblPilot.UI.Features.MachineStatus;assembly=GrblPilot.UI"
              AutomationProperties.AutomationId="spindle.view">
 
-    <!-- Spindle panel — RPM readout, direction buttons and the override slider.
-         The host passes the StatusViewModel as DataContext.
-         Avalonia's Button.CornerRadius has no WPF counterpart (rule R17); the Fluent theme supplies
-         the rounding. -->
+    <!--
+      Spindle panel — speed, direction and the override.
+
+      The speed slider is scaled to what the controller allows: $31 (minimum) to $30 (maximum), read
+      from the settings on connect, so a 24000 rpm machine and an 8000 rpm one do not share a track.
+      Until that range arrives the slider is disabled and the number stays a plain readout. The value
+      beside it is what the spindle will run at; the write is delayed 200 ms so dragging the thumb
+      does not put a line on the link for every pixel.
+
+      Direction is three buttons with OFF in the middle and CW, the usual choice, on the right where
+      the operator's hand is. The one that is active is filled, so the panel says which way the
+      spindle is turning instead of leaving three identical buttons.
+
+      Avalonia's Button.CornerRadius has no WPF counterpart (rule R17); the Fluent theme supplies the
+      rounding.
+    -->
     <Border Padding="6" Margin="0,0,0,4"
             BorderBrush="#555" BorderThickness="1" CornerRadius="3"
             Background="#2D2D2D">
         <StackPanel>
             <TextBlock Text="{DynamicResource Grbl_SpindleSection}" FontWeight="Bold" FontSize="15"
                        Foreground="#E8E8E8" Margin="0,0,0,6" />
-            <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,6">
+
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,6">
                 <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_RpmLabel}" Width="32"
                            VerticalAlignment="Center" FontWeight="SemiBold" />
-                <Border Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
-                        CornerRadius="2" Padding="4,3" Margin="4,0">
-                    <TextBlock Text="{Binding SpindleRPM, StringFormat={}{0:F0}}" FontSize="14"
-                               TextAlignment="Center"
-                               AutomationProperties.AutomationId="spindle.text.rpm" />
-                </Border>
+                <Slider Grid.Column="1" Minimum="0" Maximum="{Binding SpindleMaxRpm}"
+                        Value="{Binding SpindleRpmTarget, Delay=200}"
+                        IsSnapToTickEnabled="True" TickFrequency="100"
+                        Margin="4,0" VerticalAlignment="Center"
+                        IsEnabled="{Binding HasSpindleRange}"
+                        AutomationProperties.AutomationId="spindle.slider.rpm" />
+                <TextBlock Grid.Column="2" Text="{Binding SpindleRpmTarget, StringFormat={}{0:F0}}"
+                           Width="56" TextAlignment="Right" VerticalAlignment="Center"
+                           FontWeight="SemiBold" FontSize="16"
+                           AutomationProperties.AutomationId="spindle.text.rpm" />
             </Grid>
+
             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                 <TextBlock Text="{DynamicResource Grbl_SpindleDirection}" VerticalAlignment="Center"
                            FontWeight="SemiBold" Margin="0,0,8,0" />
-                <Button Content="{DynamicResource Grbl_SpindleOff}" Width="48" Height="28" FontSize="14"
-                        FontWeight="SemiBold"
-                        Command="{Binding SpindleOffCommand}"
-                        Background="#444" Foreground="#BBBBBB" BorderBrush="#999"
-                        Margin="0,0,8,0"
-                        AutomationProperties.AutomationId="spindle.button.off" />
-                <Button Content="{DynamicResource Grbl_SpindleCW}" Width="48" Height="28" FontSize="14"
-                        FontWeight="SemiBold"
-                        Command="{Binding SpindleCWCommand}"
-                        Background="#444" Foreground="#BBBBBB" BorderBrush="#999"
-                        Margin="0,0,8,0"
-                        AutomationProperties.AutomationId="spindle.button.cw" />
-                <Button Content="{DynamicResource Grbl_SpindleCCW}" Width="48" Height="28" FontSize="14"
-                        FontWeight="SemiBold"
+                <Button x:Name="CcwButton" Content="{DynamicResource Grbl_SpindleCCW}"
+                        Width="56" Height="40" FontSize="14" FontWeight="SemiBold"
+                        Margin="0,0,6,0"
                         Command="{Binding SpindleCCWCommand}"
-                        Background="#444" Foreground="#BBBBBB" BorderBrush="#999"
-                        AutomationProperties.AutomationId="spindle.button.ccw" />
+                        AutomationProperties.AutomationId="spindle.button.ccw">
+                    <Button.Style>
+                        <Style TargetType="Button">
+                            <Setter Property="Background" Value="#444" />
+                            <Setter Property="Foreground" Value="#BBBBBB" />
+                            <Setter Property="BorderBrush" Value="#666" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSpindleCCW}" Value="True">
+                                    <Setter Property="Background" Value="#26C6DA" />
+                                    <Setter Property="Foreground" Value="#10262B" />
+                                    <Setter Property="BorderBrush" Value="#6FE3F5" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button x:Name="OffButton" Content="{DynamicResource Grbl_SpindleOff}"
+                        Width="56" Height="46" FontSize="14" FontWeight="SemiBold"
+                        Margin="0,0,6,0"
+                        Command="{Binding SpindleOffCommand}"
+                        AutomationProperties.AutomationId="spindle.button.off">
+                    <Button.Style>
+                        <Style TargetType="Button">
+                            <Setter Property="Background" Value="#444" />
+                            <Setter Property="Foreground" Value="#BBBBBB" />
+                            <Setter Property="BorderBrush" Value="#666" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSpindleOff}" Value="True">
+                                    <Setter Property="Background" Value="#6E6E6E" />
+                                    <Setter Property="Foreground" Value="#F0F0F0" />
+                                    <Setter Property="BorderBrush" Value="#9A9A9A" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button x:Name="CwButton" Content="{DynamicResource Grbl_SpindleCW}"
+                        Width="56" Height="46" FontSize="14" FontWeight="SemiBold"
+                        Command="{Binding SpindleCWCommand}"
+                        AutomationProperties.AutomationId="spindle.button.cw">
+                    <Button.Style>
+                        <Style TargetType="Button">
+                            <Setter Property="Background" Value="#444" />
+                            <Setter Property="Foreground" Value="#BBBBBB" />
+                            <Setter Property="BorderBrush" Value="#666" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSpindleCW}" Value="True">
+                                    <Setter Property="Background" Value="#26C6DA" />
+                                    <Setter Property="Foreground" Value="#10262B" />
+                                    <Setter Property="BorderBrush" Value="#6FE3F5" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
             </StackPanel>
+
             <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,2,0,0">
                 <TextBlock Grid.Column="0" Text="S:" Width="22" VerticalAlignment="Center" />
                 <Slider Grid.Column="1" Minimum="50" Maximum="200" Value="{Binding SpindleOverride}"

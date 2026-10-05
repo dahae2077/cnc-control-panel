@@ -76,6 +76,12 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
     /// <summary>Setting ids of the X/Y/Z travel limits.</summary>
     private static readonly int[] TravelSettingIds = [130, 131, 132];
 
+    /// <summary>Setting id of the minimum spindle speed (<c>$31</c>).</summary>
+    private const int SpindleMinRpmSettingId = 31;
+
+    /// <summary>Setting id of the maximum spindle speed (<c>$30</c>).</summary>
+    private const int SpindleMaxRpmSettingId = 30;
+
     private readonly IGrblProtocol _grbl;
     private readonly IMachineState _state;
     private readonly IJobRunner _jobs;
@@ -112,6 +118,7 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
         }
 
         ApplyTravel(settings);
+        ApplySpindle(settings);
         return true;
     }
 
@@ -141,6 +148,21 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
 
         _state.SetMaxTravel(travel);
         _travelRequested = true;
+    }
+
+    /// <summary>Record the spindle speed range from a settings list.</summary>
+    /// <remarks>
+    /// A controller that leaves <c>$30</c> at 0 has no variable spindle speed to scale against, so
+    /// the range is left alone and the panel's slider falls back to a plain number entry.
+    /// </remarks>
+    private void ApplySpindle(IReadOnlyList<GrblSettingDetail> settings)
+    {
+        if (!TryReadSetting(settings, SpindleMaxRpmSettingId, out double max) || max <= 0d)
+            return;
+
+        TryReadSetting(settings, SpindleMinRpmSettingId, out double min);
+
+        _state.SetSpindleRange(Math.Max(0d, min), max);
     }
 
     /// <summary>Read a numeric setting, false when it is missing or not a number.</summary>

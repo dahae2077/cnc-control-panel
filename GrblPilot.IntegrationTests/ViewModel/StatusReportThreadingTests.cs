@@ -44,7 +44,8 @@ public class StatusReportThreadingTests
         IGrblProtocol grbl = Substitute.For<IGrblProtocol>();
         IUiDispatcher dispatcher = DeferredDispatcher(out Func<Action?> take);
         var viewModel = new StatusViewModel(
-            grbl, Substitute.For<Infrastructure.ICommunicationService>(), dispatcher);
+            grbl, Substitute.For<Core.Machine.IMachineState>(),
+            Substitute.For<Infrastructure.ICommunicationService>(), dispatcher);
 
         Publish(grbl, Report());
 
@@ -110,7 +111,8 @@ public class StatusReportThreadingTests
     public void WithoutARegisteredDispatcher_TheReportIsAppliedStraightAway()
     {
         IGrblProtocol grbl = Substitute.For<IGrblProtocol>();
-        var viewModel = new StatusViewModel(grbl, Substitute.For<Infrastructure.ICommunicationService>());
+        var viewModel = new StatusViewModel(grbl, Substitute.For<Core.Machine.IMachineState>(),
+            Substitute.For<Infrastructure.ICommunicationService>());
 
         Publish(grbl, Report(7d));
 
