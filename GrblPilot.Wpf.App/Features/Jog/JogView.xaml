@@ -54,31 +54,48 @@
 
             <!-- Step selection. The items are in step order: continuous first, then the presets that
                  match JogViewModel.JogSteps one for one, then the typed one — so the index is the item
-                 order. The value box belongs to the typed entry. -->
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
-                <TextBlock Text="{DynamicResource Common_Step}" VerticalAlignment="Center" Margin="0,0,4,0" />
-                <ComboBox Width="84" Height="30" SelectedIndex="{Binding JogStepIndex}"
-                          AutomationProperties.AutomationId="jog.combo.step">
-                    <ComboBoxItem Content="{DynamicResource Grbl_JogContinuous}" />
-                    <ComboBoxItem Content="0.001" />
-                    <ComboBoxItem Content="0.01" />
-                    <ComboBoxItem Content="0.1" />
-                    <ComboBoxItem Content="1.0" />
-                    <ComboBoxItem Content="10.0" />
-                    <ComboBoxItem Content="{DynamicResource Grbl_JogStepCustom}" />
-                </ComboBox>
-                <TextBox x:Name="CustomStepBox" Width="60" Height="30" Margin="4,0,0,0"
+                 order. The value box belongs to the typed entry.
+
+                 Three columns, not a row of boxes: the typed step takes whatever the two fixed ends
+                 leave, so it stays wide enough to type into, and the feed-rate pair is pinned to the
+                 right edge (fingers reach right). The label is the GCode word "F", not prose — it is
+                 the letter the operator types, so it is not translated. -->
+            <Grid Grid.Row="1" Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" MinWidth="64" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                    <TextBlock Text="{DynamicResource Common_Step}" VerticalAlignment="Center"
+                               Margin="0,0,4,0" />
+                    <ComboBox Width="84" Height="30" SelectedIndex="{Binding JogStepIndex}"
+                              AutomationProperties.AutomationId="jog.combo.step">
+                        <ComboBoxItem Content="{DynamicResource Grbl_JogContinuous}" />
+                        <ComboBoxItem Content="0.001" />
+                        <ComboBoxItem Content="0.01" />
+                        <ComboBoxItem Content="0.1" />
+                        <ComboBoxItem Content="1.0" />
+                        <ComboBoxItem Content="10.0" />
+                        <ComboBoxItem Content="{DynamicResource Grbl_JogStepCustom}" />
+                    </ComboBox>
+                </StackPanel>
+
+                <TextBox Grid.Column="1" x:Name="CustomStepBox" Height="30" Margin="6,0,8,0"
                          VerticalContentAlignment="Center"
                          Text="{Binding CustomStepText, UpdateSourceTrigger=PropertyChanged}"
                          Visibility="{Binding IsCustomStep, Converter={StaticResource BoolToVisibility}}"
                          ToolTip="{DynamicResource Grbl_JogStepCustomTip}"
                          AutomationProperties.AutomationId="jog.box.customStep" />
-                <TextBlock Text="{DynamicResource Common_FeedRate}" VerticalAlignment="Center"
-                           Margin="8,0,4,0" />
-                <TextBox Width="60" Height="30" VerticalContentAlignment="Center"
-                         Text="{Binding JogFeedRate, UpdateSourceTrigger=PropertyChanged}"
-                         AutomationProperties.AutomationId="jog.box.feed" />
-            </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <TextBlock Text="F" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <TextBox Width="60" Height="30" VerticalContentAlignment="Center"
+                             Text="{Binding JogFeedRate, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.AutomationId="jog.box.feed" />
+                </StackPanel>
+            </Grid>
 
             <!-- X/Y cross (left) and the Z pair (right).
                  JogButton separates press from release: in continuous mode holding keeps the machine

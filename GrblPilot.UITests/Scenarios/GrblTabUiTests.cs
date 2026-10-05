@@ -145,6 +145,34 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 .Should().BeGreaterThan(0d, "a hidden pair still takes its place");
         });
 
+    /// <summary>
+    /// The step row: F and its box are pinned to the right edge, and the typed step fills what the
+    /// fixed ends leave. The typed box used to be a fixed 60px beside the words "Feed rate:", which
+    /// on this panel left it too narrow to type into.
+    /// </summary>
+    [Fact]
+    public void TheTypedStepBox_FillsWhatTheRightHandPairLeaves() =>
+        RunScenario("grbl-jog-step-row", (session, artifacts) =>
+        {
+            session.Main.Jog.JogStepIndex = UI.Features.Jog.JogViewModel.CustomStepIndex;
+            session.Ui.Pump();
+
+            var typed = session.Ui.Require<TextBox>("jog.box.customStep");
+            var feed = session.Ui.Require<TextBox>("jog.box.feed");
+            Control panel = session.Ui.Require<Control>("jog.view");
+
+            typed.IsVisible.Should().BeTrue("the typed entry is the step the selector is on");
+            typed.ActualWidth.Should().BeGreaterThan(60d,
+                "the box it replaced was a fixed, cramped 60px");
+
+            double feedRight = feed.TranslatePoint(
+                new System.Windows.Point(feed.ActualWidth, 0d), panel).X;
+            feedRight.Should().BeGreaterThan(panel.ActualWidth - 40d,
+                $"F belongs under the thumb (the feed box ends at {feedRight:F0} of {panel.ActualWidth:F0})");
+
+            session.Ui.Capture(artifacts.ScreenPath);
+        });
+
     [Fact]
     public void TheQuickTabs_SwitchWhichControlPanelIsShown() =>
         RunScenario("grbl-quick-tabs", (session, _) =>
