@@ -48,6 +48,16 @@
                           Command="{Binding Job.UnloadFileCommand}"
                           AutomationProperties.AutomationId="shell.menu.file.close" />
                 <Separator />
+                <!-- Dry run: the controller parses and validates the program without moving anything
+                     ($C). It is not a mode the operator sits in for long, so it belongs in a menu
+                     rather than on the machine panel. While it is on, the status bar already reads
+                     "Check" with the purple operator-mode lamp, so nothing else has to show it. -->
+                <MenuItem Header="{DynamicResource Menu_DryRun}"
+                          IsCheckable="True"
+                          IsChecked="{Binding Status.IsCheckMode, Mode=OneWay}"
+                          Command="{Binding Status.CheckModeToggleCommand}"
+                          AutomationProperties.AutomationId="shell.menu.file.dryRun" />
+                <Separator />
                 <MenuItem Header="{DynamicResource Menu_OpenConsole}"
                           Command="{Binding OpenConsoleCommand}"
                           AutomationProperties.AutomationId="shell.menu.file.console" />

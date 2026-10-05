@@ -79,6 +79,7 @@ public partial class StatusViewModel : ObservableObject
     // ── Grbl state ──────────────────────────────────────
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCheckMode))]
     private GrblStates _grblState = GrblStates.Unknown;
 
     [ObservableProperty]
@@ -235,8 +236,15 @@ public partial class StatusViewModel : ObservableObject
 
     // ── Check mode ─────────────────────────────────────
 
-    [ObservableProperty]
-    private bool _isCheckMode;
+    /// <summary>
+    /// True while the controller is running a check-mode pass.
+    /// </summary>
+    /// <remarks>
+    /// Taken from the reported state rather than remembered from the last command sent: a reset, the
+    /// operator's reset button or another sender can turn check mode off without this app hearing
+    /// about it, and a checkbox that disagreed with the controller would be worse than none.
+    /// </remarks>
+    public bool IsCheckMode => GrblState == GrblStates.Check;
 
     /// <summary>
     /// Called when a new Grbl status report is received (e.g. from ? or auto-report).
@@ -450,12 +458,17 @@ public partial class StatusViewModel : ObservableObject
 
     // ── Check mode ─────────────────────────────────────
 
-    /// <summary>$C — 검사 모드 토글</summary>
+    /// <summary>
+    /// $C — 드라이런 토글. 컨트롤러가 프로그램을 해석·검증만 하고 움직이지 않는다.
+    /// </summary>
+    /// <remarks>
+    /// 상태는 여기서 뒤집지 않는다: 컨트롤러가 다음 상태보고에서 <c>Check</c> 로 알려주고
+    /// <see cref="IsCheckMode"/> 가 그것을 읽는다.
+    /// </remarks>
     [RelayCommand]
     private async Task CheckModeToggleAsync(CancellationToken ct)
     {
         await _grbl.CheckModeToggleAsync(ct);
-        IsCheckMode = !IsCheckMode;
     }
 
     // ── Spindle direction computed properties ──────────

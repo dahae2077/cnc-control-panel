@@ -45,8 +45,8 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
             // A submenu's items only exist while it is open, so each one is opened, inspected and closed
             // again — the way an operator finds out what is in it.
             AssertMenu(session, "shell.menu.file",
-                "shell.menu.file.open", "shell.menu.file.close", "shell.menu.file.console",
-                "shell.menu.file.exit");
+                "shell.menu.file.open", "shell.menu.file.close", "shell.menu.file.dryRun",
+                "shell.menu.file.console", "shell.menu.file.exit");
             AssertMenu(session, "shell.menu.connect",
                 "shell.menu.connect.connect", "shell.menu.connect.disconnect",
                 "shell.menu.connect.settings");

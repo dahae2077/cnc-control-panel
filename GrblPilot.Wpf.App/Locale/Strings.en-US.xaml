@@ -69,7 +69,7 @@
     <sys:String x:Key="Menu_Open">_Open</sys:String>
     <sys:String x:Key="Common_Delete">Delete</sys:String>
     <sys:String x:Key="Console_Verbose">Verbose</sys:String>
-    <sys:String x:Key="Signals_Mode">Mode</sys:String>
+    <sys:String x:Key="Menu_DryRun">_Dry run</sys:String>
     <sys:String x:Key="Common_State">State:</sys:String>
     <sys:String x:Key="Common_Refresh">Refresh</sys:String>
     <sys:String x:Key="Menu_LatheWizards">Lathe wizards</sys:String>
@@ -239,6 +239,5 @@
     <sys:String x:Key="App_JogModeStep">Step</sys:String>
     <sys:String x:Key="App_JogModeContinuous">Continuous</sys:String>
     <sys:String x:Key="App_Baud">Baud:</sys:String>
-    <sys:String x:Key="Signals_CheckMode">Check mode</sys:String>
     <sys:String x:Key="Common_ElapsedTime">Elapsed:</sys:String>
 </ResourceDictionary>

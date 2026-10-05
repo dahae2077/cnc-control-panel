@@ -27,8 +27,8 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
         {
             foreach (string id in new[]
             {
-                "grbl.tab", "dro.view", "signals.view",  // readouts, bare in the right column
-                "dro.text.x", "signals.check.checkMode", // their contents
+                "grbl.tab", "dro.view",                  // readouts, bare in the right column
+                "dro.text.x", "dro.button.zero.x",       // their contents
                 "jog.view", "mdi.view",                  // always-on manual controls
                 "grbl.button.home", "grbl.button.unlock", "grbl.button.reset",
                 "job.button.cycleStart", "job.button.feedHold", "job.button.stop",

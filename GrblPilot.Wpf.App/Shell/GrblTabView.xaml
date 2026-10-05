@@ -82,7 +82,6 @@
                     <!-- Avalonia's Separator draws a horizontal rule in WPF; a one-pixel Border is
                          the divider here (rule R18). -->
                     <Border Height="1" Background="#444" Margin="0,6" />
-                    <machineStatus:SignalsControl DataContext="{Binding Status}" />
 
                     <Grid>
                         <!-- ── Main panel (default) ── -->

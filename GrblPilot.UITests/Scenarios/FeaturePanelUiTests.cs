@@ -92,13 +92,6 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
                 "dro.text.mpos.x"));
 
     [Fact]
-    public void TheSignalsPanel_LaysOut() =>
-        RunScenario("panel-signals", (session, _) =>
-            // The lamps moved to the status bar; what is left in this panel is the check-mode switch.
-            AssertViewLaysOut<SignalsControl, StatusViewModel>(session, "signals.view",
-                "signals.check.checkMode"));
-
-    [Fact]
     public void TheFeedOverridePanel_LaysOut() =>
         RunScenario("panel-feed", (session, _) =>
             AssertViewLaysOut<FeedOverrideView, StatusViewModel>(session, "feed.view",
