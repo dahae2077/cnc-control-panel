@@ -12,6 +12,7 @@ using System.Windows;
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Job;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Shell;
 using Microsoft.Extensions.Configuration;
@@ -109,7 +110,13 @@ internal static class DebugAutoConnect
         }
 
         await mainVm.Job.LoadFileCommand.ExecuteAsync(path);
-        diagnostics.LogTrace($"[DEBUG] GCode loaded: {mainVm.Job.TotalLines} lines");
+
+        // Counted from the runner, not the view model: the view model takes TotalLines from a
+        // notification it posts to the UI thread, so it still read 0 here and the log said the
+        // fixture was empty when it had in fact loaded (measured — 0 lines logged, the listing
+        // full of the program).
+        diagnostics.LogTrace(
+            $"[DEBUG] GCode loaded: {services.GetRequiredService<IJobRunner>().TotalLines} lines");
     }
 #else
     /// <summary>No-op in Release builds.</summary>
