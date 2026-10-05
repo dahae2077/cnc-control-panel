@@ -31,6 +31,14 @@
     <sys:String x:Key="Job_CycleStart">▶ Cycle Start</sys:String>
     <sys:String x:Key="Job_ToolChangePrompt">⚠ Change the tool, then press Cycle Start</sys:String>
     <sys:String x:Key="Job_ControllerSilentFormat">No response from controller ({0}s)</sys:String>
+
+    <!-- Manual tool change prompt (M6): the status line alone is easy to miss, so it asks modally -->
+    <sys:String x:Key="Window_ToolChange">Tool change</sys:String>
+    <sys:String x:Key="ToolChange_Headline">Change the tool</sys:String>
+    <sys:String x:Key="ToolChange_ToolFormat">Tool: T{0}</sys:String>
+    <sys:String x:Key="ToolChange_Message">Press Continue when the tool is changed; the program carries on from where it stopped.</sys:String>
+    <sys:String x:Key="ToolChange_Continue">Tool changed — continue</sys:String>
+    <sys:String x:Key="ToolChange_Abort">Abort job</sys:String>
     <sys:String x:Key="Grbl_HomeTip">$H — Home the machine</sys:String>
     <sys:String x:Key="Grbl_UnlockTip">$X — Clear the alarm lock</sys:String>
     <sys:String x:Key="Grbl_Tab3DView">3D View</sys:String>

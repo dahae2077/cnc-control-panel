@@ -40,6 +40,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GrblPilot.Core.GCode;
 using GrblPilot.Core.Job;
 using GrblPilot.UI.Services;
 
@@ -54,15 +55,24 @@ public partial class JobViewModel : ObservableObject, IDisposable
     private readonly IJobRunner _runner;
     private readonly IUiDispatcher _dispatcher;
     private readonly ILocalizationService? _localization;
+    private readonly IWindowService _windowService;
+    private readonly ToolChangePromptViewModel _toolChangePrompt;
     private readonly Stopwatch _elapsed = new();
     private bool _disposed;
 
     public JobViewModel(IJobRunner runner, IUiDispatcher? dispatcher = null,
-                        ILocalizationService? localization = null)
+                        ILocalizationService? localization = null,
+                        IWindowService? windowService = null,
+                        ToolChangePromptViewModel? toolChangePrompt = null)
     {
         _runner = runner;
         _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
         _localization = localization;
+
+        // Applied straight away where no UI framework registered a host (unit tests, headless
+        // services): the prompt is skipped, and the job bar still says what is happening.
+        _windowService = windowService ?? new NullWindowService();
+        _toolChangePrompt = toolChangePrompt ?? new ToolChangePromptViewModel(localization);
 
         // Subscribe to runner events
         _runner.StateChanged += OnRunnerStateChanged;
@@ -339,6 +349,10 @@ public partial class JobViewModel : ObservableObject, IDisposable
     private void OnRunnerStateChanged(object? sender, JobState newState) =>
         _dispatcher.Post(() =>
         {
+            // A park that starts here is what needs an answer from the operator; a state report that
+            // repeats it (every report while the change is pending) must not raise a second dialog.
+            bool parked = newState == JobState.AwaitingToolChange && State != newState;
+
             State = newState;
 
             if (newState == JobState.Completed || newState == JobState.Error)
@@ -346,7 +360,41 @@ public partial class JobViewModel : ObservableObject, IDisposable
                 _elapsed.Stop();
                 ElapsedTime = _elapsed.Elapsed;
             }
+
+            if (parked)
+                AskForTheToolChange();
         });
+
+    /// <summary>
+    /// Ask the operator for the tool change the controller is holding the program for.
+    /// </summary>
+    /// <remarks>
+    /// Modal on purpose: the machine is standing still until someone acts, and a status line was easy
+    /// to miss. Both of the dialog's answers go through this view model's own commands, so the
+    /// acknowledgement the controller waits for (and the abort) have one path each.
+    /// </remarks>
+    private void AskForTheToolChange()
+    {
+        _toolChangePrompt.ToolNumber = ToolNumberForTheHeldLine();
+        _toolChangePrompt.ContinueRequested = () => StartJobCommand.Execute(null);
+        _toolChangePrompt.AbortRequested = () => StopJobCommand.Execute(null);
+
+        // A modal show blocks here until it is answered - WPF's nested loop keeps the UI and the
+        // status reports running meanwhile - and there is nothing to do with the result afterwards.
+        _ = _windowService.ShowDialogAsync(_toolChangePrompt);
+    }
+
+    /// <summary>Tool the block the controller is holding asks for; 0 when it names none.</summary>
+    private int ToolNumberForTheHeldLine()
+    {
+        IReadOnlyList<string> lines = _runner.Lines;
+
+        // The runner is waiting for this line's acknowledgement, and CurrentLine is how many lines it
+        // has taken so far - which is this one's index.
+        int index = CurrentLine;
+
+        return index >= 0 && index < lines.Count ? GCodeUtils.ToolNumber(lines[index]) : 0;
+    }
 
     private void OnLineCompleted(object? sender, int line) =>
         _dispatcher.Post(() =>

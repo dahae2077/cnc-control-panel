@@ -6,6 +6,7 @@ using GrblPilot.IntegrationTests.Mocks;
 using Microsoft.Extensions.DependencyInjection;
 
 using GrblPilot.UI.Features.Job;
+using GrblPilot.UI.Services;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
 
@@ -334,6 +335,68 @@ public class JobViewModelTests : IDisposable
         parkedRun.SetResult();
         await first;
         await second;
+    }
+
+    /// <summary>
+    /// A manual tool change parks the machine until the operator acts, and the status line alone was
+    /// easy to miss: the job raises a modal dialog naming the tool the parked block asks for, and
+    /// both of its answers go through the same commands the panel's own buttons use.
+    /// </summary>
+    [Fact]
+    public async Task JobViewModel_AwaitingToolChange_AsksWithAModalDialog()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var windows = Substitute.For<IWindowService>();
+        var prompt = new ToolChangePromptViewModel();
+        var vm = new JobViewModel(runner, windowService: windows, toolChangePrompt: prompt);
+
+        // The runner is holding the third line (index 2) and waiting for its acknowledgement.
+        runner.Lines.Returns(new List<string> { "G21", "G0 X0 Y0", "T2 M6", "G0 X5", "M2" });
+        runner.CurrentLine.Returns(2);
+        runner.FileChanged += Raise.Event<EventHandler>(runner, EventArgs.Empty);
+
+        runner.StateChanged += Raise.Event<EventHandler<JobState>>(runner, JobState.AwaitingToolChange);
+
+        await windows.Received(1).ShowDialogAsync(prompt);
+        prompt.ToolNumber.Should().Be(2, "the dialog names the tool the parked block asks for");
+
+        // "계속" is the cycle start the controller is waiting for.
+        prompt.ContinueCommand.Execute(null);
+
+        await runner.Received(1).ResumeAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task JobViewModel_ToolChangeDialog_CanAbortTheJob()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var prompt = new ToolChangePromptViewModel();
+        var vm = new JobViewModel(runner, toolChangePrompt: prompt);
+        await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
+        runner.StateChanged += Raise.Event<EventHandler<JobState>>(runner, JobState.AwaitingToolChange);
+
+        prompt.AbortCommand.Execute(null);
+
+        await runner.Received(1).StopAsync(Arg.Any<CancellationToken>());
+        await runner.DidNotReceive().ResumeAsync(Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// The dialog is raised once per park: the controller keeps reporting the Tool state, and every
+    /// report sets the same job state — a second dialog for each of them would be unusable.
+    /// </summary>
+    [Fact]
+    public async Task JobViewModel_AwaitingToolChange_AsksOnce()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var windows = Substitute.For<IWindowService>();
+        var vm = new JobViewModel(runner, windowService: windows);
+        await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
+
+        for (int i = 0; i < 3; i++)
+            runner.StateChanged += Raise.Event<EventHandler<JobState>>(runner, JobState.AwaitingToolChange);
+
+        await windows.Received(1).ShowDialogAsync(Arg.Any<object>());
     }
 
     public void Dispose()

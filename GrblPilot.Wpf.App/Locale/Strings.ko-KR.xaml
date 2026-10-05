@@ -31,6 +31,14 @@
     <sys:String x:Key="Job_CycleStart">▶ 사이클 시작</sys:String>
     <sys:String x:Key="Job_ToolChangePrompt">⚠ 공구를 교체한 뒤 사이클 시작을 누르세요</sys:String>
     <sys:String x:Key="Job_ControllerSilentFormat">컨트롤러 응답 없음 ({0}초)</sys:String>
+
+    <!-- 수동 공구 교체 안내 대화상자 (M6): 상태줄만으로는 놓치기 쉬워 모달로 묻는다 -->
+    <sys:String x:Key="Window_ToolChange">공구 교체</sys:String>
+    <sys:String x:Key="ToolChange_Headline">공구를 교체하세요</sys:String>
+    <sys:String x:Key="ToolChange_ToolFormat">공구: T{0}</sys:String>
+    <sys:String x:Key="ToolChange_Message">교체를 마친 뒤 계속을 누르면 프로그램이 멈춘 자리에서 이어집니다.</sys:String>
+    <sys:String x:Key="ToolChange_Continue">교체했음 · 계속</sys:String>
+    <sys:String x:Key="ToolChange_Abort">작업 중단</sys:String>
     <sys:String x:Key="Grbl_HomeTip">$H — 원점 복귀</sys:String>
     <sys:String x:Key="Grbl_UnlockTip">$X — 알람 잠금 해제</sys:String>
     <sys:String x:Key="Grbl_Tab3DView">3D 뷰</sys:String>

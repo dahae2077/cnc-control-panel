@@ -48,7 +48,11 @@ public class FeatureModuleTests
         ["Connection"] = [typeof(ConnectionViewModel)],
         ["MachineStatus"] = [typeof(StatusViewModel), typeof(MachinePositionViewModel), typeof(THCMonitorViewModel)],
         ["Jog"] = [typeof(JogViewModel)],
-        ["Job"] = [typeof(JobViewModel), typeof(GCodeListViewModel), typeof(JobParametersViewModel)],
+        ["Job"] =
+        [
+            typeof(JobViewModel), typeof(GCodeListViewModel), typeof(JobParametersViewModel),
+            typeof(ToolChangePromptViewModel),
+        ],
         ["Mdi"] = [typeof(MDIViewModel)],
         ["Macro"] = [typeof(MacroExecuteViewModel), typeof(MacroEditorViewModel)],
         ["Goto"] = [typeof(GotoViewModel)],

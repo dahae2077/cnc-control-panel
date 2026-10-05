@@ -9,10 +9,12 @@ using System.Windows.Automation;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Features.Connection;
+using GrblPilot.UI.Features.Job;
 using GrblPilot.UI.Features.ToolWindows;
 using GrblPilot.UI.Services;
 using GrblPilot.Wpf.App.Features.AppConfig;
 using GrblPilot.Wpf.App.Features.Connection;
+using GrblPilot.Wpf.App.Features.Job;
 using GrblPilot.Wpf.App.Features.ToolWindows;
 
 namespace GrblPilot.Wpf.App.Services;
@@ -114,6 +116,11 @@ public sealed class WindowService : IWindowService
             case StepperCalibrationViewModel:
                 window = Host(new StepperCalibrationView(), "dialog.stepperCalibration",
                     Text("Window_StepperCalibration", "Stepper calibration"), 460, 420);
+                break;
+            case ToolChangePromptViewModel:
+                // Small and to the point: the machine is standing still until this is answered.
+                window = Host(new ToolChangePromptView(), "dialog.toolChange",
+                    Text("Window_ToolChange", "Tool change"), 480, 240);
                 break;
             default:
                 window = null!;

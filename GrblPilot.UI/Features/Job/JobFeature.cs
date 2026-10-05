@@ -20,5 +20,9 @@ public sealed class JobFeature : IFeatureModule
         services.AddTransient<JobViewModel>();
         services.AddTransient<GCodeListViewModel>();
         services.AddTransient<JobParametersViewModel>();
+
+        // The manual tool change dialog (WindowService maps it to its view). Transient like the view
+        // model that raises it: the shell resolves one job view model, so there is one prompt.
+        services.AddTransient<ToolChangePromptViewModel>();
     }
 }
