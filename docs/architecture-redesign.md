@@ -6,7 +6,9 @@
 
 > **⚠️ 2026-10-05 갱신 — UI 헤드를 WPF(.NET 10)로 전환 결정**: 위 "Avalonia 단일 헤드" 결정을
 > **번복**한다. 최신 .NET WPF로 전환하며 Avalonia 헤드(`GrblPilot.Avalonia.App`)는 이식 완료 후
-> 삭제하고 **크로스플랫폼 실행은 포기**한다. UI 실기 검증은 **FlaUI 실기 창 자동화**로 돌린다.
+> 삭제하고 **크로스플랫폼 실행은 포기**한다. UI 실기 검증은 **in-process UI 하네스**(`AutomationId` +
+> `AutomationPeer`, 창은 `ShowActivated=false`로 띄운다)로 한다 — FlaUI는 채택하지 않았다(오프스크린
+> 의존·프로세스 경계). **UI 외형 판정은 비전 모델로 한다**: 픽셀 계수는 "그려졌나"까지만 답한다(`AGENTS.md`).
 > `GrblPilot.Core`/`Infrastructure`/`UI`는 계속 UI 프레임워크 무의존으로 유지된다(UI만 `net10.0`).
 > 설계·API 매핑·테스트 전략·단계별 계획은 **`docs/wpf-migration-design.md`**,
 > 파일별 작업 목록은 **`docs/wpf-migration-file-map.md`** 참조.

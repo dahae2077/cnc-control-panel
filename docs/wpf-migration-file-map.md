@@ -130,9 +130,9 @@
 
 | 처리 | 파일 |
 |------|------|
-| **지원 계층 재작성** (8) | `E2ESession`(앱 프로세스 기동·종료 + 시뮬레이터 + FlaUI 창 루트), `E2EInput`(패턴 우선 입력 + 창 대기), `LogCapture`(파일 tail + 시뮬레이터 로그), `E2EArtifacts`(경로 규칙만 변경), `VisualQuery`(→ FlaUI 자동화 트리 + `AutomationId` 조회), `CaptureLogger`, `E2ETestBase`, `SimulatorFixture`(**거의 그대로**) |
-| **그대로 이식** (10) | `E2ECollection`, `Scenarios/ConnectE2ETests`, `ResetE2ETests`, `MdiE2ETests`, `ProgramListE2ETests`, `ToolChangeE2ETests`, `LinkLossE2ETests`, `LanguageE2ETests`, `ArtifactE2ETests`, `UiSurfaceE2ETests` |
-| **`Wpf.Tests`로 이동** (3) | `ToolpathRendererTests`(픽셀), `ViewportDecorRendererTests`(픽셀), `GCodeViewerRenderTests`(픽셀) — 창 스크린샷으로 픽셀을 단언하면 취약하다 |
+| **지원 계층 재작성** (8) | `E2ESession`(앱 호스트·시뮬레이터·비활성 창), `E2EInput` → `Ui.Invoke/SetValue/SelectTab/Key`(peer 패턴), `VisualQuery` → `Ui.Find/Text/IsVisible`(`AutomationId` 조회), `LogCapture`(**그대로** + `PresentationTraceSources` 추가), `E2EArtifacts`(캡처만 `RenderTargetBitmap`으로), `CaptureLogger`(**그대로**), `E2ETestBase`(`[WpfFact]`), `SimulatorFixture`(**그대로**) |
+| **그대로 이식** (10) | `E2ECollection`, `Scenarios/ConnectE2ETests`, `ResetE2ETests`, `MdiE2ETests`, `ProgramListE2ETests`, `ToolChangeE2ETests`, `LinkLossE2ETests`, `LanguageE2ETests`, `ArtifactE2ETests`, `UiSurfaceE2ETests` — 시나리오 본문 유지, 입력 헬퍼 호출만 치환 |
+| **`Wpf.Tests`로 이동** (3) | `ToolpathRendererTests`(픽셀), `ViewportDecorRendererTests`(픽셀), `GCodeViewerRenderTests`(픽셀) — 픽셀 계수는 창 단위가 아니라 컨트롤 단위로 돌린다 |
 | **분해** (2) | `JogE2ETests`(누름/뗌 배선은 `Wpf.Tests`, 실기 경로는 `UITests` — 설계 §10 Q1), `ViewerE2ETests`(기하·실행 라인 통지는 `Wpf.Tests`, 그려진 결과 확인은 `UITests`) |
 | **삭제** (2) | `TestApp.axaml`, Avalonia 전용 프레임 캡처 경로 |
 
@@ -166,11 +166,11 @@ FlaUI 조회의 유일한 언어 독립 키다(§6.5). **초안** — 실제 Vie
 
 | Phase | 체크 |
 |-------|------|
-| 0 | ☐ 전 프로젝트 TFM `net10.0` ☐ `GrblPilot.Wpf.App` 생성(`UseWPF`, `NoWarn WPF0001`, `app.manifest`) ☐ `App.xaml` + Host + `AddGrblPilotWpfApp()` ☐ 빈 `MainWindow`(탭 7) ☐ `AppThemes` ☐ `GrblPilot.UITests` 부트스트랩(시뮬레이터 + 앱 기동 + 첫 클릭) ☐ §1 규칙 R1~R11 문서화 |
-| 1 | ☐ 서비스 7종(§2.2 앞 7개) ☐ `Converters.xaml`(+`BoolToVisibility`) ☐ `Locale/*.xaml` + `LocalizationService` ☐ `WpfThemeService` ☐ FlaUI: 언어 전환·테마 전환·다이얼로그 |
+| 0 | ☐ 전 프로젝트 TFM `net10.0` ☐ `GrblPilot.Wpf.App` 생성(`UseWPF`, `NoWarn WPF0001`, `app.manifest`) ☐ `App.xaml` + Host + `AddGrblPilotWpfApp()` ☐ 빈 `MainWindow`(탭 7) ☐ `AppThemes` ☐ `GrblPilot.UITests` 부트스트랩 = `UiSession`·`Ui`·`Pump`·`Capture` + 첫 시나리오(첫 탭 선택) ☐ §1 규칙 R1~R11 문서화 |
+| 1 | ☐ 서비스 7종(§2.2 앞 7개) ☐ `Converters.xaml`(+`BoolToVisibility`) ☐ `Locale/*.xaml` + `LocalizationService` ☐ `WpfThemeService` ☐ 하네스: 언어 전환·테마 전환·다이얼로그 |
 | 2 | ☐ 소형 뷰 9종(About·ErrorsAndAlarms·Connection·Language·StepperCalibration·Goto·Probing·Outline·WorkParameters) ☐ `WindowService` `switch` 갱신 |
-| 3 | ☐ `DROControl`·`SignalsControl`·`MachinePositionView`·`FeedOverrideView`·`Spindle`/`Coolant`·`THCMonitor`·`StatusBarView` ☐ `JogButton`·`JogPanelInput`·`JogView` ☐ `MdiInput`·`MDIView` ☐ `ConsoleView`(+자동 스크롤) ☐ `GrblTabView` ☐ FlaUI: 조그·MDI·콘솔 실기 경로 |
-| 4 | ☐ `Job`·`GCodeListView`(+D&D·따라가기) ☐ `OffsetView`·`SettingsView`(DataGrid)·`WorkParameters`·`Tools`·`Macros`·`Wizards`·`Converters` ☐ FlaUI: 잡 스트리밍·공구교환 |
+| 3 | ☐ `DROControl`·`SignalsControl`·`MachinePositionView`·`FeedOverrideView`·`Spindle`/`Coolant`·`THCMonitor`·`StatusBarView` ☐ `JogButton`·`JogPanelInput`·`JogView` ☐ `MdiInput`·`MDIView` ☐ `ConsoleView`(+자동 스크롤) ☐ `GrblTabView` ☐ 하네스: 조그·MDI·콘솔 실기 경로 |
+| 4 | ☐ `Job`·`GCodeListView`(+D&D·따라가기) ☐ `OffsetView`·`SettingsView`(DataGrid)·`WorkParameters`·`Tools`·`Macros`·`Wizards`·`Converters` ☐ 하네스: 잡 스트리밍·공구교환 |
 | 5 | ☐ `ToolpathCanvas`·`ToolpathRenderer`·`ViewportDecorRenderer` ☐ `NumericField` ☐ `WindowFitting`(P/Invoke) ☐ `GrblPilot.Wpf.ViewerHarness` ☐ 픽셀 테스트 + FPS 실측(5만줄) |
 | 6 | ☐ `AutomationId` 전면 부여 + "모든 상호작용 요소에 ID" 테스트 ☐ 전수 조작 시나리오 ☐ 번들(`failure/log/state/screen`) ☐ 문서 갱신 ☐ **`GrblPilot.Avalonia.App` 삭제** + `Avalonia` 패키지 0건 확인 |
 
