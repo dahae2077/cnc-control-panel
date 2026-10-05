@@ -25,8 +25,35 @@ namespace GrblPilot.UITests.Support;
 public static class UiPlatform
 {
     private static readonly object Gate = new();
+    private static readonly List<string> History = new();
     private static Dispatcher? _dispatcher;
     private static Exception? _unhandled;
+
+    /// <summary>
+    /// Remembers that a scenario ran. Scenarios share one process-wide application, so a state that
+    /// leaks (a theme, a culture, a saved setting) shows up as a failure in a *different* scenario —
+    /// the history is what names the one that left it behind.
+    /// </summary>
+    public static void RecordScenario(string name)
+    {
+        lock (Gate)
+        {
+            History.Add(name);
+
+            if (History.Count > 20)
+                History.RemoveAt(0);
+        }
+    }
+
+    /// <summary>The scenarios that ran, newest last.</summary>
+    public static IReadOnlyList<string> ScenarioHistory
+    {
+        get
+        {
+            lock (Gate)
+                return History.ToList();
+        }
+    }
 
     /// <summary>
     /// Takes the exception the UI thread hit outside any scenario body, if there was one.

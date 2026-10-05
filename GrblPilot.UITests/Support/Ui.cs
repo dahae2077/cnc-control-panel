@@ -360,7 +360,18 @@ public sealed class Ui
     /// bindings and layout all settle. Stopping at <c>Loaded</c> is not enough (see the class
     /// remarks).
     /// </summary>
-    public void Pump() => _window.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
+    /// <remarks>
+    /// It also asks WPF to re-query every command (<c>CommandManager.InvalidateRequerySuggested</c>).
+    /// WPF does that on user input, and the harness drives the tree without any — so a button whose
+    /// command became executable stays disabled until something else moves the mouse (measured: the
+    /// cycle-start button after a controller reset, where the gate's value and the command's
+    /// <c>CanExecute</c> were both true while the button still measured disabled).
+    /// </remarks>
+    public void Pump()
+    {
+        _window.Dispatcher.Invoke(CommandManager.InvalidateRequerySuggested, DispatcherPriority.Background);
+        _window.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
+    }
 
     /// <summary>Pumps until <paramref name="condition"/> holds, or returns false on timeout.</summary>
     public bool WaitFor(Func<bool> condition, TimeSpan timeout)

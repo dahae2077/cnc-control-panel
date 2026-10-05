@@ -39,6 +39,7 @@ public abstract class UiTestBase
 
         var artifacts = new UiArtifacts(name);
         IntPtr foregroundBefore = Native.GetForegroundWindow();
+        UiPlatform.RecordScenario(name);
 
         // Everything below runs on the harness's UI thread: the window, the view models that touch
         // IThemeService and every automation peer belong to it (Support/UiPlatform.cs).

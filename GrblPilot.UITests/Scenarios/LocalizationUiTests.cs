@@ -18,6 +18,7 @@ namespace GrblPilot.UITests.Scenarios;
 /// Holds the resource plumbing that the Avalonia head had: strings come from per-culture
 /// dictionaries, switching culture updates the live UI, and the two dictionaries stay complete.
 /// </summary>
+[Collection(UiCollection.Name)]
 public sealed class LocalizationUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
     /// <summary>A header that exists in both dictionaries (tab 1: Probing).</summary>
@@ -75,6 +76,12 @@ public sealed class LocalizationUiTests(ITestOutputHelper output) : UiTestBase(o
             session.Ui.Pump();
             Application.Current.ThemeMode.Should().Be(ThemeMode.Light);
             session.Ui.IsVisibleAndSized("shell.tabs.main").Should().BeTrue();
+
+            // The Application is process-wide, so the light theme would leak into whatever scenario runs
+            // next — boot-theme exists to pin the shipped theme and would fail on the leftovers (measured;
+            // the suite is otherwise order-dependent). Put the shipped theme back.
+            theme.Apply(true);
+            session.Ui.Pump();
         });
 
     [Fact]

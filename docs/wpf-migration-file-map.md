@@ -52,6 +52,9 @@
 | R30 | **`RenderTargetBitmap` 캡처**: 비트맵 크기는 **콘텐츠** 크기로, 렌더는 **창**을 한다(`Window.ActualHeight`는 프레임 포함 → 하단에 투명 띠, 콘텐츠만 렌더하면 루트 패널에 배경이 없어 상단 메뉴 띠가 사라진다 — 둘 다 실측). 창에 `Background`를 반드시 준다(없으면 메뉴 띠가 비어 데스크톱이 비친다) | 하네스·셸 |
 | R31 | **`NumericField`의 텍스트는 타이핑 중에 재포맷하지 않는다**(실측으로 고침): 값만 클램프되고 상자는 입력한 그대로 두며, `Commit`(포커스 이탈·Enter) 때 값에서 다시 쓴다. 타이핑 중 재포맷하면 소수 자리 필드에서 "1"이 "1.0"이 되어 다음 키가 뒤로 들어간다. 커밋에서 클램프·반올림이 **눈에 보인다** | Controls·ProbingView |
 | R32 | 커스텀 컨트롤은 `Control` + `DefaultStyleKeyProperty.OverrideMetadata` + **템플릿을 `AppThemes`가 병합하는 별도 사전**에 둔다(뷰마다 복제하지 않는다). VM → DP 반영은 `SetCurrentValue`(기존 바인딩을 지우지 않는다), DP → VM 반영은 콜백. 두 방향은 "값이 실제로 바뀔 때만 알린다"로 수렴한다 | Controls |
+| R33 | **한 컨트롤의 게이트는 하나** — `Button`에 `Command`와 `IsEnabled` 바인딩을 **함께** 두지 않는다. 둘 다 있으면 커맨드의 `CanExecute` 캐시와 바인딩이 다투어 버튼이 stale-disabled로 남는다(실측: 컨트롤러 리셋 후 사이클 시작 버튼이 비활성인데 `CanCycleStart=True`, `CanExecute=True`였다. 바인딩을 빼면 즉시 정상, 통보를 UI 스레드로 올려도 안 고쳐졌다). 커맨드가 게이트를 갖는다: `[RelayCommand(CanExecute = nameof(Gate), …)]` + `[NotifyCanExecuteChangedFor(nameof(XxxCommand))]` | 셸·기능 뷰 |
+| R34 | **러너·감시 통보는 UI 스레드로 마샬링**한다(`IUiDispatcher.Post`) — 잡 러너는 스트리밍 스레드에서 상태/라인을 알린다. 마샬링을 빠뜨리면 교차 스레드 쓰기로 죽거나(하네스가 잡아낸다) 커맨드 통보가 조용히 무효가 된다(실측: `JobViewModel`의 세 핸들러를 `Post`로 감싸기 전에는 리셋 후 사이클 시작이 죽어 있었다) | JobViewModel |
+| R35 | **시나리오 클래스는 `[Collection(UiCollection.Name)]`으로 직렬화**한다(정의에 `DisableParallelization = true`). 프로세스 전역 `Application`·창·테마를 공유하므로 병렬로 돌면 서로의 상태를 덮는다(실측: 직렬화 전에는 두 세션이 겹쳐 실행됐다). 세션 시작에서 **문화권과 테마를 모두 출시값으로 되돌린다** | 하네스 |
 
 > **관찰**: 코드비하인드 다수가 "50줄"인 것은 BSD 라이선스 헤더 39줄 때문이고 실제 코드는 10줄 내외다(`ConnectionView.axaml.cs` 확인). 이식 비용은 헤더가 아니라 XAML 쪽에 있다.
 

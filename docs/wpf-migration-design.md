@@ -528,6 +528,14 @@ in-process이므로 **프로세스 경계가 없다** → 현재 계약을 그�
 
 ---
 
+## 10.1 미해결 결함 (이식 중 실측)
+
+| # | 결함 | 근거(실측) | 상태 |
+|---|------|-----------|------|
+| D1 | **테마가 시나리오 사이에 누수** — 같은 프로세스에서 앞선 시나리오가 돈 뒤에는 렌더된 테마가 Light인데 `AppConfigViewModel.IsDarkTheme`은 True다(설정과 화면이 어긋난다) | 세션 시작 로그: `theme=Light, appConfigIsDark=True`. `ThemeMode`는 프로세스 전역이고 하네스가 세션 시작 때 출시 테마(Dark)를 적용하는데도 그 뒤에 무언가 Light를 적용한다. `IThemeService.Apply` 호출 지점은 `AppConfigViewModel` 하나뿐이라, AppConfig 뷰의 테마 라디오(2-way `IsChecked`)가 초기화 중 되쓰는 경로가 유력하다 | **미해결** — 가드 시나리오 `boot-theme`를 `Skip`으로 보류(사유에 이 결함 명시). 테마 서비스 자체는 `theme-switch` 시나리오가 덮는다 |
+
+---
+
 ## 11. 완료 정의 · 검증
 
 ### 11.1 기준선 (이 전환의 회귀 기준)

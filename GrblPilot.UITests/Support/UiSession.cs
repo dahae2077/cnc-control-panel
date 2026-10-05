@@ -9,6 +9,7 @@
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using GrblPilot.UI.Features.Job;
 using GrblPilot.UI.Features.Jog;
 using GrblPilot.UI.Features.MachineStatus;
@@ -96,6 +97,11 @@ public sealed class UiSession : IDisposable
         host.Services.GetRequiredService<ILocalizationService>()
             .Apply(LocalizationService.DefaultCulture);
 
+        // The shipped theme too: the Application is process-wide, so a scenario that switches it (or the
+        // settings view that applies a preference) would leave the next one — and every screenshot it
+        // captures — on the wrong theme. Measured: after one scenario ran, a later theme check saw Light.
+        host.Services.GetRequiredService<IThemeService>().Apply(true);
+
         var window = host.Services.GetRequiredService<MainWindow>();
         var main = host.Services.GetRequiredService<MainViewModel>();
         window.DataContext = main;
@@ -106,11 +112,19 @@ public sealed class UiSession : IDisposable
 
         var session = new UiSession(host, log, window, main);
         session.Ui.Pump();
-        session.Log.Write($"ui-session: window shown (visible={window.IsVisible}, active={window.IsActive})");
+        session.Log.Write($"ui-session: window shown (visible={window.IsVisible}, active={window.IsActive}), " +
+                          $"theme={Application.Current?.ThemeMode}, " +
+                          $"appConfigIsDark={main.AppConfig?.IsDarkTheme}, " +
+                          $"appConfigIsLight={main.AppConfig?.IsLightTheme}");
         return session;
     }
 
     /// <summary>Human-readable snapshot of the state a failing scenario would care about.</summary>
+    /// <remarks>
+    /// A failure report is only useful if it says what the app was doing, so this carries the values a
+    /// scenario asserts on: the controller's state and position, the job's state and progress, and the
+    /// link. It is the first thing to read in <c>state.txt</c>.
+    /// </remarks>
     public string DumpState()
     {
         var text = new StringBuilder();
@@ -121,7 +135,86 @@ public sealed class UiSession : IDisposable
         var mainTabs = Ui.Find("shell.tabs.main") as TabControl;
         text.AppendLine($"tabs        : {mainTabs?.Items.Count ?? 0} main tab(s), " +
                         $"{Ui.FindAll<System.Windows.Controls.TabItem>().Count()} tab item(s) in the tree");
+
+        text.AppendLine($"connection  : connected={Main.Connection.IsConnected} " +
+                        $"type={Main.Connection.StreamType} " +
+                        $"target='{Main.Connection.ConnectionString}' " +
+                        $"lastError='{Main.Connection.LastError}'");
+        text.AppendLine($"controller  : state={Status.GrblState} mpos=({Status.MposX:F3}, {Status.MposY:F3}, " +
+                        $"{Status.MposZ:F3}) wpos=({Status.PosX:F3}, {Status.PosY:F3}, {Status.PosZ:F3}) " +
+                        $"rx={Status.RxBufferAvailable} plan={Status.PlanBufferAvailable} " +
+                        $"message='{Status.Message}'");
+        text.AppendLine($"job         : state={Job.State} file='{Job.FileName}' lines={Job.TotalLines} " +
+                        $"current={Job.CurrentLine} progress={Job.ProgressPercent:F1}% " +
+                        $"silent={Job.IsControllerSilent} title='{Job.Title}'");
+        text.AppendLine($"job gates   : canStart={Job.CanStart} canCycleStart={Job.CanCycleStart} " +
+                        $"canResume={Job.CanResume} canStop={Job.CanStop} " +
+                        $"startCommandCanExecute={Job.StartJobCommand.CanExecute(null)} " +
+                        $"startButtonEnabled={StartButtonEnabled()}");
+        text.AppendLine($"theme       : {Application.Current?.ThemeMode}");
+        text.AppendLine($"scenarios   : {string.Join(" → ", UiPlatform.ScenarioHistory)}");
         return text.ToString();
+    }
+
+    /// <summary>
+    /// The cycle-start button as rendered, with the ancestors that could be holding it down: an
+    /// element's effective <c>IsEnabled</c> is its own value <b>and</b> every ancestor's, so a button
+    /// can measure false while its own binding says true (measured on a reset).
+    /// </summary>
+    private string StartButtonEnabled()
+    {
+        List<DependencyObject> matches = Ui.FindAllAnywhere<DependencyObject>()
+            .Where(element => System.Windows.Automation.AutomationProperties.GetAutomationId(element)
+                              == "job.button.cycleStart")
+            .ToList();
+
+        if (matches.Count == 0)
+            return "not in the tree";
+
+        if (matches[0] is not System.Windows.Controls.Control console)
+            return $"{matches.Count} match(es), first is not a Control";
+
+        var chain = new List<string>();
+        DependencyObject? node = console;
+
+        while (node is not null && chain.Count < 8)
+        {
+            if (node is System.Windows.Controls.Control control && !control.IsEnabled)
+            {
+                string name = control is FrameworkElement element && !string.IsNullOrEmpty(element.Name)
+                    ? $"{control.GetType().Name}#{element.Name}"
+                    : control.GetType().Name;
+
+                chain.Add(name);
+            }
+
+            node = node is Visual
+                ? VisualTreeHelper.GetParent(node)
+                : LogicalTreeHelper.GetParent(node);
+        }
+
+        System.Windows.Data.BindingExpression? expression = System.Windows.Data.BindingOperations
+            .GetBindingExpression(console, System.Windows.Controls.Control.IsEnabledProperty);
+
+        string data = console.DataContext switch
+        {
+            JobViewModel job => $"JobViewModel(canCycleStart={job.CanCycleStart}, " +
+                                $"canStart={job.CanStart}, state={job.State})",
+            null => "null",
+            var other => other.GetType().Name,
+        };
+
+        string command = console is System.Windows.Controls.Primitives.ButtonBase button
+            ? $"command={button.Command?.GetType().Name ?? "none"} " +
+              $"canExecute={button.Command?.CanExecute(button.CommandParameter)} " +
+              $"isStartCommand={ReferenceEquals(button.Command, Job.StartJobCommand)}"
+            : "not a ButtonBase";
+
+        return $"{console.IsEnabled} (matches={matches.Count}, loaded={console.IsLoaded}, " +
+               $"visible={console.Visibility}, binding='{expression?.ParentBinding.Path.Path ?? "none"}', " +
+               $"bindingStatus={expression?.Status.ToString() ?? "no expression"}, " +
+               $"dataContext={data}, {command}, " +
+               $"self+ancestorsDisabled=[{string.Join(" < ", chain)}])";
     }
 
     /// <inheritdoc />
