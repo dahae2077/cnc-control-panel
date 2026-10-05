@@ -62,3 +62,18 @@ public sealed class BoolToVisibilityConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => value is Visibility visibility && visibility == Visibility.Visible;
 }
+
+/// <summary>
+/// The same, inverted — for Avalonia's <c>IsVisible="{Binding !X}"</c> (rule R12). WPF cannot chain
+/// converters inside one binding, so a negated bool needs its own converter.
+/// </summary>
+public sealed class InverseBoolToVisibilityConverter : IValueConverter
+{
+    /// <inheritdoc />
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => value is bool flag && flag ? Visibility.Collapsed : Visibility.Visible;
+
+    /// <inheritdoc />
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => value is Visibility visibility && visibility != Visibility.Visible;
+}

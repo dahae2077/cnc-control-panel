@@ -14,5 +14,8 @@
     <!-- Avalonia's IsVisible (bool) has no WPF equivalent; Visibility is an enum (rule R5). -->
     <converters:BoolToVisibilityConverter x:Key="BoolToVisibility" />
     <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+    <!-- For IsVisible="{Binding !X}" — a negated bool cannot be chained through two converters. -->
+    <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
+    <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter" />
 
 </ResourceDictionary>

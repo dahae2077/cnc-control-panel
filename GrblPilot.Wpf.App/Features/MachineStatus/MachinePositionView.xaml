@@ -1,0 +1,121 @@
+<UserControl x:Class="GrblPilot.Wpf.App.Features.MachineStatus.MachinePositionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:GrblPilot.UI.Features.MachineStatus;assembly=GrblPilot.UI"
+             Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}"
+             AutomationProperties.AutomationId="machinePos.view">
+
+    <!-- Machine position flyout panel -->
+    <Border BorderBrush="DarkGray"
+            BorderThickness="1"
+            CornerRadius="3"
+            Background="#FFE5E5EA"
+            Padding="6">
+        <Grid Width="275"
+              RowDefinitions="Auto,Auto,Auto">
+
+            <!-- Row 0: header + close button -->
+            <Grid Grid.Row="0"
+                  ColumnDefinitions="*,Auto"
+                  Margin="0,0,0,4">
+                <TextBlock Grid.Column="0"
+                           Text="{DynamicResource MachinePos_Title}"
+                           FontWeight="Bold"
+                           FontSize="13"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="1"
+                        Content="&#x00D7;"
+                        Width="22"
+                        Height="22"
+                        Padding="0"
+                        FontSize="14"
+                        FontWeight="Bold"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Foreground="Gray"
+                        Command="{Binding CloseCommand}"
+                        ToolTip="{DynamicResource Common_CloseButton}"
+                        AutomationProperties.AutomationId="machinePos.button.close" />
+            </Grid>
+
+            <!-- Row 1: X, Y, Z coordinates -->
+            <StackPanel Grid.Row="1"
+                        Orientation="Horizontal"
+                        Margin="0,0,0,4">
+                <TextBlock Text="X:"
+                           VerticalAlignment="Center"
+                           Margin="0,0,2,0"
+                           FontWeight="Bold" />
+                <TextBox Text="{Binding X, StringFormat='{}{0:0.000}'}"
+                         IsReadOnly="True"
+                         Width="70"
+                         Margin="2"
+                         FontFamily="Consolas"
+                         AutomationProperties.AutomationId="machinePos.box.x" />
+                <TextBlock Text="Y:"
+                           VerticalAlignment="Center"
+                           Margin="0,0,2,0"
+                           FontWeight="Bold" />
+                <TextBox Text="{Binding Y, StringFormat='{}{0:0.000}'}"
+                         IsReadOnly="True"
+                         Width="70"
+                         Margin="2"
+                         FontFamily="Consolas"
+                         Visibility="{Binding IsYAxisVisible, Converter={StaticResource BoolToVisibility}}"
+                         AutomationProperties.AutomationId="machinePos.box.y" />
+                <TextBlock Text="Z:"
+                           VerticalAlignment="Center"
+                           Margin="0,0,2,0"
+                           FontWeight="Bold" />
+                <TextBox Text="{Binding Z, StringFormat='{}{0:0.000}'}"
+                         IsReadOnly="True"
+                         Width="70"
+                         Margin="2"
+                         FontFamily="Consolas"
+                         AutomationProperties.AutomationId="machinePos.box.z" />
+            </StackPanel>
+
+            <!-- Row 2: A, B, C axes (conditional) -->
+            <StackPanel Grid.Row="2"
+                        Orientation="Horizontal"
+                        Margin="0,0,0,4">
+                <TextBlock Text="A:"
+                           VerticalAlignment="Center"
+                           Margin="0,0,2,0"
+                           FontWeight="Bold"
+                           Visibility="{Binding IsAXVisible, Converter={StaticResource BoolToVisibility}}" />
+                <TextBox Text="{Binding A, StringFormat='{}{0:0.000}'}"
+                         IsReadOnly="True"
+                         Width="70"
+                         Margin="2"
+                         FontFamily="Consolas"
+                         Visibility="{Binding IsAXVisible, Converter={StaticResource BoolToVisibility}}"
+                         AutomationProperties.AutomationId="machinePos.box.a" />
+                <TextBlock Text="B:"
+                           VerticalAlignment="Center"
+                           Margin="0,0,2,0"
+                           FontWeight="Bold"
+                           Visibility="{Binding IsBVisible, Converter={StaticResource BoolToVisibility}}" />
+                <TextBox Text="{Binding B, StringFormat='{}{0:0.000}'}"
+                         IsReadOnly="True"
+                         Width="70"
+                         Margin="2"
+                         FontFamily="Consolas"
+                         Visibility="{Binding IsBVisible, Converter={StaticResource BoolToVisibility}}"
+                         AutomationProperties.AutomationId="machinePos.box.b" />
+                <TextBlock Text="C:"
+                           VerticalAlignment="Center"
+                           Margin="0,0,2,0"
+                           FontWeight="Bold"
+                           Visibility="{Binding IsCVisible, Converter={StaticResource BoolToVisibility}}" />
+                <TextBox Text="{Binding C, StringFormat='{}{0:0.000}'}"
+                         IsReadOnly="True"
+                         Width="70"
+                         Margin="2"
+                         FontFamily="Consolas"
+                         Visibility="{Binding IsCVisible, Converter={StaticResource BoolToVisibility}}"
+                         AutomationProperties.AutomationId="machinePos.box.c" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

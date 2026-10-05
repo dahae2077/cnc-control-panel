@@ -1,8 +1,8 @@
 /*
  * FeaturePanelUiTests.cs - part of GrblPilot UI tests
  *
- * Phase 2 acceptance: the panels that exist are reachable from the shell, and the ones whose host
- * (the Grbl tab's quick panels) is still to come at least load, bind and lay out on their own.
+ * Phase 2/3 acceptance: the panels that exist are reachable from the shell, and the rest at least
+ * load, bind and lay out on their own.
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
  */
@@ -10,9 +10,11 @@
 using System.Windows;
 using System.Windows.Controls;
 using GrblPilot.UI.Features.Goto;
+using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Outline;
 using GrblPilot.UI.Features.WorkParameters;
 using GrblPilot.Wpf.App.Features.Goto;
+using GrblPilot.Wpf.App.Features.MachineStatus;
 using GrblPilot.Wpf.App.Features.Outline;
 using GrblPilot.Wpf.App.Features.WorkParameters;
 using GrblPilot.Wpf.App.Shell;
@@ -24,6 +26,10 @@ namespace GrblPilot.UITests.Scenarios;
 /// A view that parses but never lays out, or whose converters do not resolve, is invisible to a build
 /// and to a binding-warning scan. These scenarios put each ported panel on a real window.
 /// </summary>
+/// <remarks>
+/// Panels whose host arrives later are still verified here, so a broken converter or a mistyped
+/// automation id cannot sit unnoticed until then.
+/// </remarks>
 public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
     [Fact]
@@ -40,6 +46,89 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
                 session.Ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
             }
         });
+
+    [Fact]
+    public void TheStatusBar_ShowsTheMachineStateAndBuffers() =>
+        RunScenario("panel-status-bar", (session, _) =>
+        {
+            // The status bar is docked in the shell and binds the shell's own view model.
+            session.Ui.Require<StatusBarView>("status.bar");
+
+            // An empty WCS text is zero-width in an Auto column, so give the report a value the way a
+            // status report would — otherwise this asserts layout of nothing.
+            session.Main.Status.WorkCoordinateSystem = "G54";
+            session.Ui.Pump();
+
+            foreach (string id in new[] { "status.lamp.grblState", "status.text.grblState",
+                                          "status.text.rxBuffer", "status.text.planBuffer",
+                                          "status.text.wcs", "status.text.jogStep" })
+            {
+                session.Ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
+            }
+
+            session.Ui.Text("status.text.wcs").Should().Be("G54",
+                "the status bar shows the WCS the controller reported");
+
+            Output.WriteLine($"state text: '{session.Ui.Text("status.text.grblState")}'");
+        });
+
+    // ── Machine-status panels (they live in the Grbl tab from Phase 3 on) ──
+
+    [Fact]
+    public void TheDro_LaysOutAndShowsAWorkPosition() =>
+        RunScenario("panel-dro", (session, _) =>
+            AssertViewLaysOut<DROControl, StatusViewModel>(session, "dro.view",
+                "dro.text.x", "dro.text.y", "dro.text.z", "dro.button.zero.x", "dro.button.zeroAll",
+                "dro.text.mpos.x"));
+
+    [Fact]
+    public void TheSignalsPanel_LaysOut() =>
+        RunScenario("panel-signals", (session, _) =>
+            AssertViewLaysOut<SignalsControl, StatusViewModel>(session, "signals.view",
+                "signals.lamp.limitX", "signals.lamp.hold", "signals.check.checkMode"));
+
+    [Fact]
+    public void TheFeedOverridePanel_LaysOut() =>
+        RunScenario("panel-feed", (session, _) =>
+            AssertViewLaysOut<FeedOverrideView, StatusViewModel>(session, "feed.view",
+                "feed.text.rate", "feed.slider.override", "feed.button.reset",
+                "feed.slider.rapid", "feed.button.rapidReset"));
+
+    [Fact]
+    public void TheSpindlePanel_LaysOut() =>
+        RunScenario("panel-spindle", (session, _) =>
+            AssertViewLaysOut<SpindlePanelView, StatusViewModel>(session, "spindle.view",
+                "spindle.text.rpm", "spindle.button.off", "spindle.button.cw", "spindle.button.ccw"));
+
+    [Fact]
+    public void TheCoolantPanel_LaysOut() =>
+        RunScenario("panel-coolant", (session, _) =>
+            AssertViewLaysOut<CoolantPanelView, StatusViewModel>(session, "coolant.view",
+                "coolant.toggle.flood", "coolant.toggle.mist"));
+
+    [Fact]
+    public void TheMachinePositionFlyout_LaysOutWhenVisible() =>
+        RunScenario("panel-machine-position", (session, _) =>
+        {
+            var viewModel = session.Services.GetRequiredService<MachinePositionViewModel>();
+            viewModel.IsVisible = true;     // it is a flyout: hidden until asked for
+
+            AssertViewLaysOut<MachinePositionView>(session, viewModel, "machinePos.view",
+                "machinePos.box.x", "machinePos.box.y", "machinePos.box.z", "machinePos.button.close");
+        });
+
+    [Fact]
+    public void TheThcMonitor_LaysOutWhenVisible() =>
+        RunScenario("panel-thc", (session, _) =>
+        {
+            var viewModel = session.Services.GetRequiredService<THCMonitorViewModel>();
+            viewModel.IsVisible = true;
+
+            AssertViewLaysOut<THCMonitorView>(session, viewModel, "thc.view",
+                "thc.text.voltage", "thc.button.close");
+        });
+
+    // ── Quick panels (their host, the Grbl tab, arrives later) ──
 
     [Fact]
     public void TheGotoPanel_LaysOutOnItsOwn() =>
@@ -59,10 +148,7 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
             AssertViewLaysOut<WorkParametersView, WorkParametersViewModel>(session, "work.view",
                 "work.combo.offsets", "work.combo.tool"));
 
-    /// <summary>
-    /// Puts a panel on an inactive window and checks it really laid out. Panels whose host arrives in a
-    /// later phase are still verified here, so a broken converter or a mistyped id cannot sit unnoticed.
-    /// </summary>
+    /// <summary>Resolves the ViewModel from the container and hosts the view on an inactive window.</summary>
     private static void AssertViewLaysOut<TView, TViewModel>(UiSession session, string rootId,
                                                              params string[] controlIds)
         where TView : UserControl, new()
@@ -71,7 +157,20 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
         session.Services.GetService(typeof(TViewModel)).Should().NotBeNull(
             $"'{typeof(TViewModel).Name}' must be in the container, or the panel binds to nothing");
 
-        var view = new TView { DataContext = session.Services.GetRequiredService<TViewModel>() };
+        AssertViewLaysOut<TView>(session, session.Services.GetRequiredService<TViewModel>(), rootId,
+            controlIds);
+    }
+
+    /// <summary>
+    /// Puts a panel on an inactive window and checks it really laid out. A panel whose host arrives in
+    /// a later phase is still verified here, so a broken converter or a mistyped id cannot sit
+    /// unnoticed.
+    /// </summary>
+    private static void AssertViewLaysOut<TView>(UiSession session, object viewModel, string rootId,
+                                                params string[] controlIds)
+        where TView : UserControl, new()
+    {
+        var view = new TView { DataContext = viewModel };
         var window = new Window
         {
             Content = view,

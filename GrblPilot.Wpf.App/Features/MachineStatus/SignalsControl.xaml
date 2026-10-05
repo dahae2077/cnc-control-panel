@@ -1,0 +1,120 @@
+<UserControl x:Class="GrblPilot.Wpf.App.Features.MachineStatus.SignalsControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:GrblPilot.UI.Features.MachineStatus;assembly=GrblPilot.UI"
+             AutomationProperties.AutomationId="signals.view">
+
+    <!--
+      Signals &amp; status — limit switches, control signals, mode.
+    -->
+    <StackPanel>
+        <!-- ── Axis limits (X Y Z) ── -->
+        <Border Padding="6" BorderBrush="LightGray" BorderThickness="1" CornerRadius="3"
+                Margin="0,0,0,6">
+            <StackPanel>
+                <TextBlock Text="{DynamicResource Signals_AxisLimits}" FontWeight="Bold" FontSize="12"
+                           Foreground="#CCCCCC" Margin="0,0,0,3" />
+                <!-- X -->
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Grid.Column="0" Text="X" FontWeight="Bold" Width="16"
+                               Foreground="#D32F2F" VerticalAlignment="Center" />
+                    <Border Grid.Column="1" Width="16" Height="16" CornerRadius="3"
+                            Margin="4,0" VerticalAlignment="Center"
+                            Background="{Binding IsLimitX, Converter={StaticResource BoolToLedConverter}}"
+                            AutomationProperties.AutomationId="signals.lamp.limitX" />
+                    <TextBlock Grid.Column="2" Text="{Binding IsLimitX}"
+                               FontSize="10" Foreground="#999" VerticalAlignment="Center" />
+                </Grid>
+                <!-- Y -->
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Grid.Column="0" Text="Y" FontWeight="Bold" Width="16"
+                               Foreground="#388E3C" VerticalAlignment="Center" />
+                    <Border Grid.Column="1" Width="16" Height="16" CornerRadius="3"
+                            Margin="4,0" VerticalAlignment="Center"
+                            Background="{Binding IsLimitY, Converter={StaticResource BoolToLedConverter}}"
+                            AutomationProperties.AutomationId="signals.lamp.limitY" />
+                    <TextBlock Grid.Column="2" Text="{Binding IsLimitY}"
+                               FontSize="10" Foreground="#999" VerticalAlignment="Center" />
+                </Grid>
+                <!-- Z -->
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Grid.Column="0" Text="Z" FontWeight="Bold" Width="16"
+                               Foreground="#1976D2" VerticalAlignment="Center" />
+                    <Border Grid.Column="1" Width="16" Height="16" CornerRadius="3"
+                            Margin="4,0" VerticalAlignment="Center"
+                            Background="{Binding IsLimitZ, Converter={StaticResource BoolToLedConverter}}"
+                            AutomationProperties.AutomationId="signals.lamp.limitZ" />
+                    <TextBlock Grid.Column="2" Text="{Binding IsLimitZ}"
+                               FontSize="10" Foreground="#999" VerticalAlignment="Center" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ── Control signals (H S P) ── -->
+        <Border Padding="6" BorderBrush="LightGray" BorderThickness="1" CornerRadius="3"
+                Margin="0,0,0,6">
+            <StackPanel>
+                <TextBlock Text="{DynamicResource Signals_ControlSignals}" FontWeight="Bold" FontSize="12"
+                           Foreground="#CCCCCC" Margin="0,0,0,3" />
+                <!-- Hold -->
+                <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,3">
+                    <Border Grid.Column="0" Width="14" Height="14" CornerRadius="3"
+                            VerticalAlignment="Center"
+                            Background="{Binding IsHold, Converter={StaticResource BoolToLedConverter}}"
+                            AutomationProperties.AutomationId="signals.lamp.hold" />
+                    <TextBlock Grid.Column="1" Text="{DynamicResource Signals_Hold}" Margin="6,0,0,0"
+                               VerticalAlignment="Center" FontSize="12" />
+                    <TextBlock Grid.Column="2" Text="{Binding IsHold}"
+                               FontSize="10" Foreground="#999" TextAlignment="Right"
+                               VerticalAlignment="Center" />
+                </Grid>
+                <!-- Cycle start -->
+                <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,3">
+                    <Border Grid.Column="0" Width="14" Height="14" CornerRadius="3"
+                            VerticalAlignment="Center"
+                            Background="{Binding IsCycleStart, Converter={StaticResource BoolToLedConverter}}"
+                            AutomationProperties.AutomationId="signals.lamp.cycleStart" />
+                    <TextBlock Grid.Column="1" Text="{DynamicResource Common_StartButton}" Margin="6,0,0,0"
+                               VerticalAlignment="Center" FontSize="12" />
+                    <TextBlock Grid.Column="2" Text="{Binding IsCycleStart}"
+                               FontSize="10" Foreground="#999" TextAlignment="Right"
+                               VerticalAlignment="Center" />
+                </Grid>
+                <!-- Probe -->
+                <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,3">
+                    <Border Grid.Column="0" Width="14" Height="14" CornerRadius="3"
+                            VerticalAlignment="Center"
+                            Background="{Binding IsProbe, Converter={StaticResource BoolToLedConverter}}"
+                            AutomationProperties.AutomationId="signals.lamp.probe" />
+                    <TextBlock Grid.Column="1" Text="{DynamicResource Signals_Probe}" Margin="6,0,0,0"
+                               VerticalAlignment="Center" FontSize="12" />
+                    <TextBlock Grid.Column="2" Text="{Binding IsProbe}"
+                               FontSize="10" Foreground="#999" TextAlignment="Right"
+                               VerticalAlignment="Center" />
+                </Grid>
+                <!-- E-Stop -->
+                <Grid ColumnDefinitions="Auto,Auto,*">
+                    <Border Grid.Column="0" Width="14" Height="14" CornerRadius="3"
+                            VerticalAlignment="Center"
+                            Background="{Binding IsEStop, Converter={StaticResource BoolToLedConverter}}"
+                            AutomationProperties.AutomationId="signals.lamp.eStop" />
+                    <TextBlock Grid.Column="1" Text="{DynamicResource Signals_EStop}" Margin="6,0,0,0"
+                               VerticalAlignment="Center" FontSize="12" Foreground="Red" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ── Mode ── -->
+        <Border Padding="6" BorderBrush="LightGray" BorderThickness="1" CornerRadius="3">
+            <StackPanel>
+                <TextBlock Text="{DynamicResource Signals_Mode}" FontWeight="Bold" FontSize="12"
+                           Foreground="#CCCCCC" />
+                <!-- The machine state (Idle, …) lives in the status bar together with its lamp. -->
+                <CheckBox IsChecked="{Binding IsCheckMode}" Margin="0,2,0,0"
+                          FontSize="12"
+                          Content="{DynamicResource Signals_CheckMode}"
+                          AutomationProperties.AutomationId="signals.check.checkMode" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

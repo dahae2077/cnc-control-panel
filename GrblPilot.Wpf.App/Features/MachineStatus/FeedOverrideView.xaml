@@ -1,0 +1,53 @@
+<UserControl x:Class="GrblPilot.Wpf.App.Features.MachineStatus.FeedOverrideView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:GrblPilot.UI.Features.MachineStatus;assembly=GrblPilot.UI"
+             AutomationProperties.AutomationId="feed.view">
+
+    <!-- Feed / rapid override panel — rate readout and the two override sliders.
+         The host passes the StatusViewModel as DataContext. -->
+    <Border Padding="6" Margin="0,0,0,4"
+            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
+            Background="#2D2D2D">
+        <StackPanel>
+            <TextBlock Text="{DynamicResource Grbl_FeedSection}" FontWeight="Bold" FontSize="15"
+                       Foreground="#E8E8E8" Margin="0,0,0,6" />
+            <Border BorderBrush="#505050" BorderThickness="1" CornerRadius="2" Padding="4,3"
+                    Margin="0,0,0,6">
+                <TextBlock Text="{Binding FeedRate, StringFormat={}{0:F0} mm/min}" FontSize="15"
+                           TextAlignment="Center"
+                           AutomationProperties.AutomationId="feed.text.rate" />
+            </Border>
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                <TextBlock Grid.Column="0" Text="F:" Width="22" VerticalAlignment="Center" />
+                <Slider Grid.Column="1" Minimum="10" Maximum="200" Value="{Binding FeedOverride}"
+                        Margin="4,0"
+                        AutomationProperties.AutomationId="feed.slider.override" />
+                <TextBlock Grid.Column="2" Text="{Binding FeedOverride, StringFormat={}{0}%}"
+                           Width="40" TextAlignment="Right" VerticalAlignment="Center"
+                           FontWeight="SemiBold" FontSize="15" />
+                <Button Grid.Column="3" Content="↺" Width="26" Height="24" Margin="6,0,0,0" FontSize="14"
+                        Background="#404040" BorderBrush="#505050"
+                        Command="{Binding FeedOverrideResetCommand}"
+                        ToolTip="{DynamicResource Grbl_FeedOverrideResetTip}"
+                        AutomationProperties.AutomationId="feed.button.reset" />
+            </Grid>
+            <TextBlock Text="{DynamicResource Grbl_Rapids}" FontWeight="SemiBold" FontSize="14"
+                       Foreground="#CCCCCC" Margin="0,8,0,6" />
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                <TextBlock Grid.Column="0" Text="R:" Width="22" VerticalAlignment="Center" />
+                <Slider Grid.Column="1" Minimum="25" Maximum="100" Value="{Binding RapidOverride}"
+                        Margin="4,0"
+                        AutomationProperties.AutomationId="feed.slider.rapid" />
+                <TextBlock Grid.Column="2" Text="{Binding RapidOverride, StringFormat={}{0}%}"
+                           Width="40" TextAlignment="Right" VerticalAlignment="Center"
+                           FontWeight="SemiBold" FontSize="15" />
+                <Button Grid.Column="3" Content="↺" Width="26" Height="24" Margin="6,0,0,0" FontSize="14"
+                        Background="#404040" BorderBrush="#505050"
+                        Command="{Binding RapidOverrideResetCommand}"
+                        ToolTip="{DynamicResource Grbl_RapidOverrideResetTip}"
+                        AutomationProperties.AutomationId="feed.button.rapidReset" />
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>

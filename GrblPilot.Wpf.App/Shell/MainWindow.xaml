@@ -21,6 +21,10 @@
       {DynamicResource}, so switching culture updates them without a restart.
     -->
     <DockPanel>
+        <!-- Docked children come before the filling child: the tab strip is last, so it takes the
+             space the status bar leaves (DockPanel.LastChildFill). -->
+        <shell:StatusBarView DockPanel.Dock="Bottom" />
+
         <TabControl DockPanel.Dock="Top"
                     SelectedIndex="{Binding MainTabIndex}"
                     AutomationProperties.AutomationId="shell.tabs.main">
