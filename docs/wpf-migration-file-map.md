@@ -55,6 +55,7 @@
 | R33 | **한 컨트롤의 게이트는 하나** — `Button`에 `Command`와 `IsEnabled` 바인딩을 **함께** 두지 않는다. 둘 다 있으면 커맨드의 `CanExecute` 캐시와 바인딩이 다투어 버튼이 stale-disabled로 남는다(실측: 컨트롤러 리셋 후 사이클 시작 버튼이 비활성인데 `CanCycleStart=True`, `CanExecute=True`였다. 바인딩을 빼면 즉시 정상, 통보를 UI 스레드로 올려도 안 고쳐졌다). 커맨드가 게이트를 갖는다: `[RelayCommand(CanExecute = nameof(Gate), …)]` + `[NotifyCanExecuteChangedFor(nameof(XxxCommand))]` | 셸·기능 뷰 |
 | R34 | **러너·감시 통보는 UI 스레드로 마샬링**한다(`IUiDispatcher.Post`) — 잡 러너는 스트리밍 스레드에서 상태/라인을 알린다. 마샬링을 빠뜨리면 교차 스레드 쓰기로 죽거나(하네스가 잡아낸다) 커맨드 통보가 조용히 무효가 된다(실측: `JobViewModel`의 세 핸들러를 `Post`로 감싸기 전에는 리셋 후 사이클 시작이 죽어 있었다) | JobViewModel |
 | R35 | **시나리오 클래스는 `[Collection(UiCollection.Name)]`으로 직렬화**한다(정의에 `DisableParallelization = true`). 프로세스 전역 `Application`·창·테마를 공유하므로 병렬로 돌면 서로의 상태를 덮는다(실측: 직렬화 전에는 두 세션이 겹쳐 실행됐다). 세션 시작에서 **문화권과 테마를 모두 출시값으로 되돌린다** | 하네스 |
+| R37 | **포커스 계약은 창이 나타나는 순간에만 단언**한다 — 창은 렌더러 때문에 실제로 화면에 뜨므로, 시나리오가 도는 동안 운영자가 그 창을 클릭하면 활성화된다. 그걸 실패로 만들면 flaky다(실측: 7회 중 1회 `jog-continuous-hold`가 "window became active"로 실패). 하네스가 통제하는 것은 `ShowActivated=false`로 **뜨는 순간**이므로 거기서 `IsActive == false`를 단언하고, 이후의 활성/전경 변화는 로그로만 남긴다 | 하네스 |
 
 > **관찰**: 코드비하인드 다수가 "50줄"인 것은 BSD 라이선스 헤더 39줄 때문이고 실제 코드는 10줄 내외다(`ConnectionView.axaml.cs` 확인). 이식 비용은 헤더가 아니라 XAML 쪽에 있다.
 
