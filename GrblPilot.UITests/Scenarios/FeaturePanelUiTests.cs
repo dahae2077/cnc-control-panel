@@ -48,7 +48,8 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
 
             session.Ui.SelectTab("shell.tab.probing");
 
-            foreach (string id in new[] { "probing.combo.axis", "probing.box.feed",
+            foreach (string id in new[] { "probing.combo.axis", "probing.field.feedRate",
+                                          "probing.field.maxDistance",
                                           "probing.button.start", "probing.button.cancel" })
             {
                 session.Ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");

@@ -1,12 +1,13 @@
 <UserControl x:Class="GrblPilot.Wpf.App.Shell.ProbingView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GrblPilot.Wpf.App.Controls"
              AutomationProperties.AutomationId="probing.view">
 
     <!--
       Placeholder panel: the Avalonia head shipped it with no ViewModel and its buttons disabled, and
-      this port keeps that shape. The two NumericUpDown controls were Avalonia-only; they are text
-      boxes here until the probing wizard gets a ViewModel and the shared NumericField (Phase 5).
+      this port keeps that shape. The two NumericUpDown controls are now the shared NumericField (R14):
+      the field itself parses, clamps and steps; the wizard around it does not exist yet.
     -->
     <DockPanel Margin="8">
         <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Menu_Probing}" FontWeight="Bold"
@@ -33,15 +34,17 @@
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                         <TextBlock Text="{DynamicResource Probing_FeedRate}" VerticalAlignment="Center"
                                    Width="60" Margin="0,0,8,0" />
-                        <TextBox Text="50" Width="100" Margin="0,0,8,0"
-                                 AutomationProperties.AutomationId="probing.box.feed" />
+                        <controls:NumericField Value="50" Minimum="1" Maximum="5000" Width="100"
+                                               Margin="0,0,8,0"
+                                               AutomationProperties.AutomationId="probing.field.feedRate" />
                         <TextBlock Text="mm/min" VerticalAlignment="Center" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                         <TextBlock Text="{DynamicResource Probing_MaxDistance}" VerticalAlignment="Center"
                                    Width="60" Margin="0,0,8,0" />
-                        <TextBox Text="10" Width="100" Margin="0,0,8,0"
-                                 AutomationProperties.AutomationId="probing.box.maxDistance" />
+                        <controls:NumericField Value="10" Minimum="0.1" Maximum="500" Increment="0.1"
+                                               DecimalPlaces="1" Width="100" Margin="0,0,8,0"
+                                               AutomationProperties.AutomationId="probing.field.maxDistance" />
                         <TextBlock Text="mm" VerticalAlignment="Center" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal">
