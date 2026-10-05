@@ -68,23 +68,21 @@
                 <jog:JogView DataContext="{Binding Jog}" />
             </ScrollViewer>
 
-            <!-- What is left fills the gap: DRO and signals first, then the switchable panel.
-                 One scroller for the lot — the column is taller than the window once the readouts
-                 are in it, so it scrolls rather than squeezing a panel down to nothing. -->
+            <!-- What is left fills the gap: the readouts, then the switchable panel. One scroller for
+                 the lot — the column is taller than the window once the readouts are in it, so it
+                 scrolls rather than squeezing a panel down to nothing.
+
+                 The readouts are not boxed in a container of their own: the DRO, the machine
+                 coordinates and the limit/control signals sit directly in the column, level with the
+                 jog panel below them, so one scroll covers everything from the DRO to the last quick
+                 panel. -->
             <ScrollViewer AutomationProperties.AutomationId="grbl.column.right">
                 <StackPanel>
-                    <Border Padding="6" Margin="0,0,0,4"
-                            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
-                            Background="#2D2D2D"
-                            AutomationProperties.AutomationId="grbl.panel.status">
-                        <StackPanel DataContext="{Binding Status}">
-                            <machineStatus:DROControl />
-                            <!-- Avalonia's Separator draws a horizontal rule in WPF; a one-pixel
-                                 Border is the divider here (rule R18). -->
-                            <Border Height="1" Background="#444" Margin="0,6" />
-                            <machineStatus:SignalsControl />
-                        </StackPanel>
-                    </Border>
+                    <machineStatus:DROControl DataContext="{Binding Status}" />
+                    <!-- Avalonia's Separator draws a horizontal rule in WPF; a one-pixel Border is
+                         the divider here (rule R18). -->
+                    <Border Height="1" Background="#444" Margin="0,6" />
+                    <machineStatus:SignalsControl DataContext="{Binding Status}" />
 
                     <Grid>
                         <!-- ── Main panel (default) ── -->
