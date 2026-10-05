@@ -104,13 +104,9 @@
     <sys:String x:Key="Menu_Offsets">오프셋</sys:String>
     <sys:String x:Key="Offset_Values">오프셋 값</sys:String>
     <sys:String x:Key="Work_Offsets">오프셋:</sys:String>
-    <sys:String x:Key="Outline_Move">외곽선</sys:String>
     <sys:String x:Key="Settings_RestoreDefaults">원상복구</sys:String>
     <sys:String x:Key="Grbl_Home">원점 (Home)</sys:String>
-    <sys:String x:Key="Goto_Position1">위치 1로 이동 (G28)</sys:String>
-    <sys:String x:Key="Goto_Position2">위치 2로 이동 (G30)</sys:String>
     <sys:String x:Key="Menu_Wiki">위키(_W)</sys:String>
-    <sys:String x:Key="Common_Move">이동</sys:String>
     <sys:String x:Key="Stepper_TravelDistance">이동 거리 (mm)</sys:String>
     <sys:String x:Key="Grbl_OverrideSection">오버라이드 (Overrides)</sys:String>
     <sys:String x:Key="Grbl_OverrideFeedLabel">Feed:</sys:String>
@@ -169,7 +165,6 @@
     <sys:String x:Key="Main_PidPlaceholder">PID 튜너 — 추후 구현</sys:String>
     <sys:String x:Key="Trinamic_StallValue">Stall 값: </sys:String>
     <sys:String x:Key="Main_TrinamicPlaceholder">Trinamic 모터 드라이버 튜너 — 추후 구현</sys:String>
-    <sys:String x:Key="Outline_SafetyNote">X, Y 프로그램 한계를 따라 이동합니다.&amp;#x0a;공구 팁이 장애물에 닿지 않는지 확인하세요!</sys:String>
     <sys:String x:Key="DRO_ZeroX">X축 영점 설정 (G92 X0)</sys:String>
     <sys:String x:Key="DRO_ZeroY">Y축 영점 설정 (G92 Y0)</sys:String>
     <sys:String x:Key="DRO_ZeroZ">Z축 영점 설정 (G92 Z0)</sys:String>

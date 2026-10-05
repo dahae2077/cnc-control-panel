@@ -3,13 +3,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:GrblPilot.UI.Shell;assembly=GrblPilot.UI"
              xmlns:console="clr-namespace:GrblPilot.Wpf.App.Features.Console"
-             xmlns:goto="clr-namespace:GrblPilot.Wpf.App.Features.Goto"
              xmlns:job="clr-namespace:GrblPilot.Wpf.App.Features.Job"
              xmlns:jog="clr-namespace:GrblPilot.Wpf.App.Features.Jog"
              xmlns:machineStatus="clr-namespace:GrblPilot.Wpf.App.Features.MachineStatus"
              xmlns:macros="clr-namespace:GrblPilot.Wpf.App.Features.Macros"
              xmlns:mdi="clr-namespace:GrblPilot.Wpf.App.Features.Mdi"
-             xmlns:outline="clr-namespace:GrblPilot.Wpf.App.Features.Outline"
              xmlns:workParameters="clr-namespace:GrblPilot.Wpf.App.Features.WorkParameters"
              xmlns:viewer="clr-namespace:GrblPilot.Wpf.App.Features.Viewer"
              AutomationProperties.AutomationId="grbl.tab">
@@ -61,8 +59,6 @@
                 <machineStatus:OverrideView DataContext="{Binding Status.Overrides}" />
                 <machineStatus:THCMonitorView DataContext="{Binding THCMonitor}" Margin="0,4,0,0" />
                 <macros:MacroExecuteView DataContext="{Binding MacroExecute}" Margin="0,4,0,0" />
-                <goto:GotoView DataContext="{Binding Goto}" Margin="0,4,0,0" />
-                <outline:OutlineView DataContext="{Binding Outline}" Margin="0,4,0,0" />
             </StackPanel>
         </ScrollViewer>
     </Border>

@@ -63,13 +63,11 @@ GrblPilot.UI/                             GrblPilot.Avalonia.App/
 | 모듈 | 소유 ViewModel |
 |------|----------------|
 | `ConnectionFeature` | `ConnectionViewModel` |
-| `MachineStatusFeature` | `StatusViewModel`, `MachinePositionViewModel`, `THCMonitorViewModel` |
+| `MachineStatusFeature` | `StatusViewModel`, `OverrideViewModel`, `THCMonitorViewModel` |
 | `JogFeature` | `JogViewModel` |
 | `JobFeature` | `JobViewModel`, `GCodeListViewModel`, `JobParametersViewModel` |
 | `MdiFeature` | `MDIViewModel` |
 | `MacroFeature` | `MacroExecuteViewModel`, `MacroEditorViewModel` |
-| `GotoFeature` | `GotoViewModel` |
-| `OutlineFeature` | `OutlineViewModel` |
 | `WorkParametersFeature` | `WorkParametersViewModel` |
 | `ConsoleFeature` | `ConsoleViewModel` |
 | `OffsetsFeature` | `OffsetViewModel` |

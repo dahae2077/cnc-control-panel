@@ -9,19 +9,15 @@
 
 using System.Windows;
 using System.Windows.Controls;
-using GrblPilot.UI.Features.Goto;
 using GrblPilot.UI.Features.Macros;
 using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Offsets;
-using GrblPilot.UI.Features.Outline;
 using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.Tools;
 using GrblPilot.UI.Features.WorkParameters;
-using GrblPilot.Wpf.App.Features.Goto;
 using GrblPilot.Wpf.App.Features.Macros;
 using GrblPilot.Wpf.App.Features.MachineStatus;
 using GrblPilot.Wpf.App.Features.Offsets;
-using GrblPilot.Wpf.App.Features.Outline;
 using GrblPilot.Wpf.App.Features.Settings;
 using GrblPilot.Wpf.App.Features.Tools;
 using GrblPilot.Wpf.App.Features.WorkParameters;
@@ -208,18 +204,6 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
         });
 
     // ── Quick panels (their host, the Grbl tab, arrives later) ──
-
-    [Fact]
-    public void TheGotoPanel_LaysOutOnItsOwn() =>
-        RunScenario("panel-goto", (session, _) =>
-            AssertViewLaysOut<GotoView, GotoViewModel>(session, "goto.view",
-                "goto.button.g28", "goto.button.g30", "goto.combo.wcs", "goto.button.move"));
-
-    [Fact]
-    public void TheOutlinePanel_LaysOutOnItsOwn() =>
-        RunScenario("panel-outline", (session, _) =>
-            AssertViewLaysOut<OutlineView, OutlineViewModel>(session, "outline.view",
-                "outline.box.feed", "outline.button.move"));
 
     [Fact]
     public void TheWorkParametersPanel_LaysOutOnItsOwn() =>

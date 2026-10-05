@@ -254,8 +254,7 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
             // THC 모니터는 조건부라 뺀다(컨트롤러가 보고할 때만 보인다).
             string[] widgets =
             [
-                "work.view", "coolant.view", "spindle.view", "override.view",
-                "macro.view", "goto.view", "outline.view",
+                "work.view", "coolant.view", "spindle.view", "override.view", "macro.view",
             ];
 
             foreach (string id in widgets)

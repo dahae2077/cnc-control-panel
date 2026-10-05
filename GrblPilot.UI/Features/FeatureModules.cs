@@ -10,14 +10,12 @@ using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Features.Connection;
 using GrblPilot.UI.Features.Console;
 using GrblPilot.UI.Features.Converters;
-using GrblPilot.UI.Features.Goto;
 using GrblPilot.UI.Features.Job;
 using GrblPilot.UI.Features.Jog;
 using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Macros;
 using GrblPilot.UI.Features.Mdi;
 using GrblPilot.UI.Features.Offsets;
-using GrblPilot.UI.Features.Outline;
 using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.ToolWindows;
 using GrblPilot.UI.Features.Tools;
@@ -46,8 +44,6 @@ public static class FeatureModules
         new JobFeature(),
         new MdiFeature(),
         new MacroFeature(),
-        new GotoFeature(),
-        new OutlineFeature(),
         new WorkParametersFeature(),
         new ConsoleFeature(),
         new OffsetsFeature(),

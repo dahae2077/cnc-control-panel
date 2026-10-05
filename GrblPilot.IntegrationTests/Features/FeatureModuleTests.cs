@@ -7,14 +7,12 @@ using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Features.Connection;
 using GrblPilot.UI.Features.Console;
 using GrblPilot.UI.Features.Converters;
-using GrblPilot.UI.Features.Goto;
 using GrblPilot.UI.Features.Job;
 using GrblPilot.UI.Features.Jog;
 using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Macros;
 using GrblPilot.UI.Features.Mdi;
 using GrblPilot.UI.Features.Offsets;
-using GrblPilot.UI.Features.Outline;
 using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.Tools;
 using GrblPilot.UI.Features.ToolWindows;
@@ -58,8 +56,6 @@ public class FeatureModuleTests
         ],
         ["Mdi"] = [typeof(MDIViewModel)],
         ["Macro"] = [typeof(MacroExecuteViewModel), typeof(MacroEditorViewModel)],
-        ["Goto"] = [typeof(GotoViewModel)],
-        ["Outline"] = [typeof(OutlineViewModel)],
         ["WorkParameters"] = [typeof(WorkParametersViewModel)],
         ["Console"] = [typeof(ConsoleViewModel)],
         ["Offsets"] = [typeof(OffsetViewModel)],

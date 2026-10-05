@@ -42,14 +42,12 @@ using CommunityToolkit.Mvvm.Input;
 using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Features.Connection;
 using GrblPilot.UI.Features.Console;
-using GrblPilot.UI.Features.Goto;
 using GrblPilot.UI.Features.Job;
 using GrblPilot.UI.Features.Jog;
 using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Macros;
 using GrblPilot.UI.Features.Mdi;
 using GrblPilot.UI.Features.Offsets;
-using GrblPilot.UI.Features.Outline;
 using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.Tools;
 using GrblPilot.UI.Features.Viewer;
@@ -87,9 +85,7 @@ public partial class MainViewModel : ObservableObject
         AppConfig = features.Optional<AppConfigViewModel>();
         GCodeList = features.Optional<GCodeListViewModel>();
         MacroExecute = features.Optional<MacroExecuteViewModel>();
-        Goto = features.Optional<GotoViewModel>();
         WorkParameters = features.Optional<WorkParametersViewModel>();
-        Outline = features.Optional<OutlineViewModel>();
         THCMonitor = features.Optional<THCMonitorViewModel>();
         Language = features.Optional<LanguageViewModel>();
         GCodeViewer = features.Optional<GCodeViewerViewModel>();
@@ -138,9 +134,7 @@ public partial class MainViewModel : ObservableObject
     // Phase 1-2: New ViewModels for migrated controls
     public GCodeListViewModel? GCodeList { get; }
     public MacroExecuteViewModel? MacroExecute { get; }
-    public GotoViewModel? Goto { get; }
     public WorkParametersViewModel? WorkParameters { get; }
-    public OutlineViewModel? Outline { get; }
     public THCMonitorViewModel? THCMonitor { get; }
 
     public LanguageViewModel? Language { get; }

@@ -104,13 +104,9 @@
     <sys:String x:Key="Menu_Offsets">Offsets</sys:String>
     <sys:String x:Key="Offset_Values">Offset values</sys:String>
     <sys:String x:Key="Work_Offsets">Offsets:</sys:String>
-    <sys:String x:Key="Outline_Move">Outline</sys:String>
     <sys:String x:Key="Settings_RestoreDefaults">Restore defaults</sys:String>
     <sys:String x:Key="Grbl_Home">Home</sys:String>
-    <sys:String x:Key="Goto_Position1">Go to position 1 (G28)</sys:String>
-    <sys:String x:Key="Goto_Position2">Go to position 2 (G30)</sys:String>
     <sys:String x:Key="Menu_Wiki">_Wiki</sys:String>
-    <sys:String x:Key="Common_Move">Move</sys:String>
     <sys:String x:Key="Stepper_TravelDistance">Travel distance (mm)</sys:String>
     <sys:String x:Key="Grbl_OverrideSection">Overrides</sys:String>
     <sys:String x:Key="Grbl_OverrideFeedLabel">Feed:</sys:String>
@@ -169,7 +165,6 @@
     <sys:String x:Key="Main_PidPlaceholder">PID tuner — not implemented yet</sys:String>
     <sys:String x:Key="Trinamic_StallValue">Stall value:</sys:String>
     <sys:String x:Key="Main_TrinamicPlaceholder">Trinamic stepper driver tuner — not implemented yet</sys:String>
-    <sys:String x:Key="Outline_SafetyNote">Moves along the programmed X, Y limits.&amp;#x0a;Make sure the tool tip does not touch anything!</sys:String>
     <sys:String x:Key="DRO_ZeroX">Zero X (G92 X0)</sys:String>
     <sys:String x:Key="DRO_ZeroY">Zero Y (G92 Y0)</sys:String>
     <sys:String x:Key="DRO_ZeroZ">Zero Z (G92 Z0)</sys:String>
