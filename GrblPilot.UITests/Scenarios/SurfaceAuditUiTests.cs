@@ -1,0 +1,295 @@
+/*
+ * SurfaceAuditUiTests.cs - part of GrblPilot UI tests
+ *
+ * Phase 6 acceptance: the whole surface, not just the panels that happened to get a scenario. These
+ * three audits are what catches a dead button or a nameless control on the tab nobody clicked yet
+ * (docs/wpf-migration-file-map.md §6, Phase 6).
+ *
+ * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ */
+
+using System.Text;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Media;
+using GrblPilot.Wpf.App.Controls;
+using Xunit.Abstractions;
+
+namespace GrblPilot.UITests.Scenarios;
+
+/// <summary>
+/// The surface as a whole: every tab and sub-tab clicked, every interaction point named and wired.
+/// </summary>
+public sealed class SurfaceAuditUiTests(ITestOutputHelper output) : UiTestBase(output)
+{
+    /// <summary>Sub-tab strips inside the shell, by the id of the TabControl that holds them.</summary>
+    private static readonly string[] SubTabIds = ["grbl.subtabs"];
+
+    [Fact]
+    public void EveryMainTabAndSubTab_ShowsItsContent() =>
+        RunScenario("surface-tabs", (session, artifacts) =>
+        {
+            TabControl main = session.Ui.Require<TabControl>("shell.tabs.main");
+            var report = new StringBuilder();
+
+            for (int index = 0; index < main.Items.Count; index++)
+            {
+                var tab = (TabItem)main.Items[index];
+                session.Ui.SelectTab(tab);
+
+                session.Main.MainTabIndex.Should().Be(index,
+                    "selecting a tab must reach the view model (it owns the index)");
+                tab.IsSelected.Should().BeTrue("the tab the operator clicked is the one that shows");
+
+                // The content is attached and really laid out: a zero-sized panel is a blank tab.
+                var content = (FrameworkElement)tab.Content;
+                content.IsVisible.Should().BeTrue($"tab {index} content must be visible");
+                content.ActualWidth.Should().BeGreaterThan(0, $"tab {index} content must have a width");
+                content.ActualHeight.Should().BeGreaterThan(0, $"tab {index} content must have a height");
+
+                report.AppendLine($"tab {index} '{tab.Header}': " +
+                                  $"{content.ActualWidth:F0}x{content.ActualHeight:F0}, " +
+                                  content.GetType().Name);
+
+                foreach (string subTabId in SubTabIds)
+                {
+                    if (session.Ui.Find(subTabId) is not TabControl subTabs)
+                        continue;
+
+                    for (int sub = 0; sub < subTabs.Items.Count; sub++)
+                    {
+                        var subTab = (TabItem)subTabs.Items[sub];
+                        session.Ui.SelectTab(subTab);
+
+                        subTab.IsSelected.Should().BeTrue($"sub-tab {sub} of '{subTabId}' must select");
+
+                        var subContent = (FrameworkElement)subTab.Content;
+                        subContent.IsVisible.Should().BeTrue($"sub-tab {sub} content must be visible");
+                        subContent.ActualHeight.Should().BeGreaterThan(0);
+
+                        report.AppendLine($"  sub-tab {sub} '{subTab.Header}': " +
+                                          $"{subContent.ActualWidth:F0}x{subContent.ActualHeight:F0}");
+                    }
+
+                    session.Ui.SelectTab((TabItem)subTabs.Items[0]);
+                }
+            }
+
+            Output.WriteLine(report.ToString());
+            session.Ui.Capture(artifacts.ScreenPath);
+        });
+
+    [Fact]
+    public void EveryInteractionPoint_CarriesAnAutomationId() =>
+        RunScenario("surface-ids", (session, _) =>
+        {
+            var offenders = new List<string>();
+            TabControl main = session.Ui.Require<TabControl>("shell.tabs.main");
+
+            // Every tab's content, not only the one that is showing: walk them one by one.
+            for (int index = 0; index < main.Items.Count; index++)
+            {
+                var tab = (TabItem)main.Items[index];
+                session.Ui.SelectTab(tab);
+
+                Walk(session.Ui.Window, offenders, $"tab {index} '{tab.Header}'");
+            }
+
+            // Menu items only exist while their menu is open, and they live in a popup of their own.
+            foreach (MenuItem menu in session.Ui.FindAll<MenuItem>().Where(m => m.HasItems).ToList())
+            {
+                string id = AutomationProperties.GetAutomationId(menu);
+                session.Ui.Invoke(id);
+
+                foreach (DependencyObject root in session.Ui.PopupRoots)
+                    Walk(root, offenders, $"menu '{menu.Header}'");
+
+                session.Ui.Invoke(id);
+            }
+
+            offenders.Should().BeEmpty(
+                "every control the operator can press or type into needs an AutomationId so a test can " +
+                "reach it without depending on text:\n" + string.Join("\n", offenders));
+        });
+
+    [Fact]
+    public void EveryEnabledButton_IsWired() =>
+        RunScenario("surface-wired", (session, _) =>
+        {
+            var dead = new List<string>();
+            TabControl main = session.Ui.Require<TabControl>("shell.tabs.main");
+
+            for (int index = 0; index < main.Items.Count; index++)
+            {
+                session.Ui.SelectTab((TabItem)main.Items[index]);
+
+                foreach (ButtonBase button in Buttons(session.Ui.Window))
+                {
+                    if (!button.IsEnabled || button.Visibility != Visibility.Visible)
+                        continue;   // a disabled placeholder is a documented state, not a defect
+
+                    if (IsWired(button))
+                        continue;
+
+                    dead.Add($"{AutomationProperties.GetAutomationId(button)} " +
+                             $"({button.GetType().Name} '{Label(button)}') on tab {index}");
+                }
+            }
+
+            dead.Should().BeEmpty(
+                "an enabled button with nothing behind it is the '무반응 버튼' defect this harness " +
+                "exists to catch (a Command, or a control that exposes its own press/release API):\n" +
+                string.Join("\n", dead));
+        });
+
+    /// <summary>
+    /// Whether pressing the button does something. Three shapes count, and they are the three ways this
+    /// shell wires an operator's press:
+    /// <list type="bullet">
+    /// <item>a <c>Command</c> (a <c>[RelayCommand]</c> on the view model);</item>
+    /// <item>a <see cref="JogButton"/>, which has no <c>Command</c> of its own — it exposes the commands
+    /// its template binds to (<c>PressCommand</c>/<c>ReleaseCommand</c>), which is how a test drives it;</item>
+    /// <item>a toggle (<see cref="CheckBox"/>, <see cref="RadioButton"/>) whose <c>IsChecked</c> writes
+    /// back to the view model. Pressing it is what moves the setting, so a <b>one-way</b> binding is
+    /// flagged: the box would flip on screen and change nothing.</item>
+    /// </list>
+    /// </summary>
+    private static bool IsWired(ButtonBase button) => button switch
+    {
+        JogButton jog => jog.PressCommand is not null && jog.ReleaseCommand is not null,
+
+        ToggleButton toggle => toggle.Command is not null
+                               || BindingOperations.GetBinding(toggle, ToggleButton.IsCheckedProperty)
+                                   is { Mode: BindingMode.Default or BindingMode.TwoWay or BindingMode.OneWayToSource },
+
+        _ => button.Command is not null,
+    };
+
+    /// <summary>
+    /// Adds every interactive element without an <c>AutomationId</c> to <paramref name="offenders"/>.
+    /// </summary>
+    /// <remarks>
+    /// Almost nothing is skipped, and that is deliberate: an earlier version stopped at any control
+    /// that had an id, which silenced the whole audit — every view is a <see cref="UserControl"/> with a
+    /// <c>*.view</c> id, so nothing inside any tab was ever looked at (found by removing one id on
+    /// purpose and watching the audit pass anyway). The only subtrees that are skipped are
+    /// <see cref="ScrollBar"/> (chrome in every scrollable panel) and the insides of the controls whose
+    /// parts are generated by their own template — <see cref="MenuItem"/>, <see cref="Expander"/>,
+    /// <see cref="ComboBox"/>, <see cref="DataGrid"/> headers and <see cref="NumericField"/>/<see
+    /// cref="JogButton"/> spinners — since those are driven through the identified control itself.
+    /// A failing line names the whole ancestor chain, so an unexpected offender shows who owns it.
+    /// </remarks>
+    private static void Walk(DependencyObject node, List<string> offenders, string where)
+    {
+        if (node is ScrollBar)
+            return;
+
+        if (node is UIElement element && IsInteractive(element) && !HasId(element)
+            && OwnedByItsControl(element) is null)
+        {
+            offenders.Add($"{where}: {element.GetType().Name} '{Label(element)}' " +
+                          $"← {Chain(element)}");
+        }
+
+        foreach (DependencyObject child in Children(node))
+            Walk(child, offenders, where);
+    }
+
+    /// <summary>Every button in the tree, control internals excluded (same two rules as the id audit).</summary>
+    private static IEnumerable<ButtonBase> Buttons(DependencyObject node)
+    {
+        if (node is ScrollBar)
+            yield break;
+
+        if (node is UIElement element && IsInteractive(element) && HasId(element))
+        {
+            if (element is ButtonBase button)
+                yield return button;
+
+            yield break;
+        }
+
+        if (node is ButtonBase orphan)
+            yield return orphan;
+
+        foreach (DependencyObject child in Children(node))
+            foreach (ButtonBase found in Buttons(child))
+                yield return found;
+    }
+
+    private static IEnumerable<DependencyObject> Children(DependencyObject node)
+    {
+        if (node is not Visual and not System.Windows.Media.Media3D.Visual3D)
+            yield break;
+
+        int count = VisualTreeHelper.GetChildrenCount(node);
+
+        for (int i = 0; i < count; i++)
+            yield return VisualTreeHelper.GetChild(node, i);
+    }
+
+    /// <summary>
+    /// The control that owns <paramref name="element"/> as one of its own template parts, or <c>null</c>
+    /// when the element is something a view placed. Those parts have no id of their own by design: the
+    /// identified control is what the operator (and a test) reaches.
+    /// </summary>
+    private static DependencyObject? OwnedByItsControl(DependencyObject element)
+    {
+        for (DependencyObject? parent = ParentOf(element); parent is not null; parent = ParentOf(parent))
+        {
+            // Each of these generates its own parts and is itself the identified control: a menu item's
+            // header button, an expander's header, a combo box's entry, a text box's clear button, a
+            // slider's track buttons, a grid's corner button and column headers, a numeric field's or jog
+            // button's spinner. Measured with the ancestor chain this audit prints.
+            if (parent is MenuItem or Expander or ComboBox or TextBoxBase or Slider or DataGrid
+                or DataGridColumnHeader or NumericField or JogButton)
+                return parent;
+        }
+
+        return null;
+    }
+
+    /// <summary>The ancestor chain a failing line reports, so an unexpected offender shows who owns it.</summary>
+    private static string Chain(DependencyObject element)
+    {
+        var chain = new List<string>();
+
+        for (DependencyObject? parent = ParentOf(element); parent is not null && chain.Count < 6;
+             parent = ParentOf(parent))
+        {
+            chain.Add(parent is FrameworkElement { } framework && !string.IsNullOrEmpty(framework.Name)
+                ? $"{parent.GetType().Name}#{framework.Name}"
+                : parent.GetType().Name);
+        }
+
+        return string.Join(" > ", chain);
+    }
+
+    private static DependencyObject? ParentOf(DependencyObject element) =>
+        element is Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
+
+    /// <summary>
+    /// What an operator can act on. <see cref="DataGridColumnHeader"/> is left out on purpose: the grid
+    /// generates one per column definition, and nothing in this shell sorts or filters by them (wired
+    /// sorting would have to add them back here).
+    /// </summary>
+    private static bool IsInteractive(UIElement element) =>
+        element is (ButtonBase or TextBoxBase or ComboBox or TabItem or Slider or DataGrid
+                    or PasswordBox or Calendar or DatePicker)
+        && element is not DataGridColumnHeader;
+
+    private static bool HasId(DependencyObject element) =>
+        !string.IsNullOrEmpty(AutomationProperties.GetAutomationId(element));
+
+    private static string Label(UIElement element) => element switch
+    {
+        ContentControl { Content: string text } => text,
+        ContentControl { Content: TextBlock block } => block.Text,
+        ContentControl content => content.Content?.ToString() ?? string.Empty,
+        TextBox box => box.Text,
+        _ => string.Empty,
+    };
+}

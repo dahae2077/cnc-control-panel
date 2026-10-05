@@ -57,6 +57,20 @@ public sealed class Ui
     public IEnumerable<T> FindAll<T>() where T : DependencyObject => Descendants(_window).OfType<T>();
 
     /// <summary>
+    /// Every descendant of the given type in every open tree — the window plus any popup (an open
+    /// submenu, a drop-down). Used by the surface audit, which has to see what the operator can reach,
+    /// not only what is in the window's own tree.
+    /// </summary>
+    public IEnumerable<T> FindAllAnywhere<T>() where T : DependencyObject =>
+        Roots().SelectMany(Descendants).OfType<T>();
+
+    /// <summary>
+    /// The roots of every open popup (an open submenu, a drop-down) — everything the window is not.
+    /// The surface audit walks these separately, because a popup is not part of the window's tree.
+    /// </summary>
+    public IEnumerable<DependencyObject> PopupRoots => Roots().Skip(1);
+
+    /// <summary>
     /// The first element with the given <c>AutomationId</c>, or <c>null</c>.
     /// </summary>
     /// <remarks>
@@ -185,6 +199,25 @@ public sealed class Ui
         TabControl? tabs = tab.Parent as TabControl ?? FindAncestor<TabControl>(tab);
 
         var selection = ItemPeer(tabs, tabAutomationId)?.GetPattern(PatternInterface.SelectionItem)
+                        as ISelectionItemProvider;
+
+        if (selection is not null)
+            selection.Select();
+        else
+            tab.IsSelected = true;
+
+        Pump();
+    }
+
+    /// <summary>
+    /// Selects a tab the caller already holds. Used by the surface audit, which walks the strip's items
+    /// rather than naming them: it has to click every tab there is, including ones added later.
+    /// </summary>
+    public void SelectTab(TabItem tab)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+
+        var selection = PeerOf(tab)?.GetPattern(PatternInterface.SelectionItem)
                         as ISelectionItemProvider;
 
         if (selection is not null)
