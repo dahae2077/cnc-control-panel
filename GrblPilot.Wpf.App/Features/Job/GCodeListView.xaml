@@ -7,6 +7,13 @@
     <!-- A Grid, not a Panel: WPF has no usable Panel element, and this container overlays the drop
          hint on the grid. -->
     <Grid>
+        <!--
+          The surface colours are spelled out because the DataGrid's own defaults are the light ones
+          here: the theme styles the standard controls for dark, but a grid came out with a grey
+          background and black text, which is unreadable in this window (reported by the operator, and
+          measured: the not-yet-executed lines had no contrast against the listing). Every other panel in
+          this head sets its surface the same way, so the listing now matches them.
+        -->
         <DataGrid x:Name="BlocksGrid"
                   ItemsSource="{Binding Blocks}"
                   SelectedItem="{Binding SelectedBlock, Mode=TwoWay}"
@@ -18,7 +25,31 @@
                   CanUserSortColumns="False"
                   GridLinesVisibility="Horizontal"
                   HeadersVisibility="Column"
+                  Background="#1E1E1E"
+                  Foreground="#E0E0E0"
+                  RowBackground="#1E1E1E"
+                  HorizontalGridLinesBrush="#3C3C3C"
+                  BorderBrush="#484848"
                   AutomationProperties.AutomationId="gcode.list">
+            <DataGrid.ColumnHeaderStyle>
+                <Style TargetType="DataGridColumnHeader">
+                    <Setter Property="Background" Value="#2D2D2D" />
+                    <Setter Property="Foreground" Value="#E0E0E0" />
+                    <Setter Property="BorderBrush" Value="#484848" />
+                    <Setter Property="Padding" Value="6,4" />
+                </Style>
+            </DataGrid.ColumnHeaderStyle>
+
+            <DataGrid.CellStyle>
+                <Style TargetType="DataGridCell">
+                    <!-- The cell itself stays transparent so the row's surface shows through, and the
+                         selection highlight keeps being the theme's own blue. -->
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="BorderThickness" Value="0" />
+                    <Setter Property="Padding" Value="6,2" />
+                </Style>
+            </DataGrid.CellStyle>
+
             <DataGrid.ContextMenu>
                 <!-- A context menu lives in a popup of its own, so it neither inherits the grid's
                      DataContext nor resolves an ElementName pointing at it (measured: WPF logs

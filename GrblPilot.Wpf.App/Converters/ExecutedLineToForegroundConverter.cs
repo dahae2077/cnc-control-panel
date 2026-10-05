@@ -36,6 +36,14 @@ public sealed class ExecutedLineToForegroundConverter : IMultiValueConverter
     /// <summary>The line the controller is working on.</summary>
     private static readonly SolidColorBrush CurrentBrush = Frozen(Color.FromRgb(0x4C, 0xAF, 0x50));
 
+    /// <summary>
+    /// A line that has not been reached yet: the head's own light text colour. Returned explicitly
+    /// rather than left to inheritance, because the row style is the only thing that sets this property
+    /// — falling back hands the colour to whatever the grid's theme says, and that is how the
+    /// not-yet-executed lines ended up black on a grey listing (reported by the operator).
+    /// </summary>
+    private static readonly SolidColorBrush PendingBrush = Frozen(Color.FromRgb(0xE0, 0xE0, 0xE0));
+
     /// <inheritdoc />
     public object Convert(object[] values, Type targetType, object? parameter, CultureInfo culture)
     {
@@ -44,16 +52,16 @@ public sealed class ExecutedLineToForegroundConverter : IMultiValueConverter
             || values[1] is not int executedLine
             || values[2] is not bool running)
         {
-            return DependencyProperty.UnsetValue;
+            return PendingBrush;
         }
 
         if (executedLine <= 0)
-            return DependencyProperty.UnsetValue;
+            return PendingBrush;
 
         if (lineNumber == (uint)executedLine && running)
             return CurrentBrush;
 
-        return lineNumber < (uint)executedLine ? ExecutedBrush : DependencyProperty.UnsetValue;
+        return lineNumber < (uint)executedLine ? ExecutedBrush : PendingBrush;
     }
 
     /// <inheritdoc />

@@ -132,7 +132,20 @@ public sealed class JobUiTests(ITestOutputHelper output) : UiTestBase(output)
             inProgress.G.Should().BeGreaterThan(inProgress.B);
             inProgress.Should().NotBe(executed, "past and current must be told apart");
 
-            pending.Should().Be(theme, "a line still to come keeps the theme's foreground");
+            pending.Should().Be(theme, "a line still to come keeps the head's text colour");
+
+            // Readability, measured: the listing's surface must be the dark one the rest of the window
+            // uses — the grid's own default is a light theme, which left the code black on grey
+            // (reported by the operator) — and every state must have contrast on it.
+            Color surface = ((SolidColorBrush)grid.Background).Color;
+            surface.Should().Be(Color.FromRgb(0x1E, 0x1E, 0x1E),
+                "the listing is a dark surface, like the panels around it");
+            Contrast.Ratio(pending, surface).Should().BeGreaterThanOrEqualTo(4.5,
+                "the program text must be comfortably readable on the listing's own surface");
+            Contrast.Ratio(inProgress, surface).Should().BeGreaterThanOrEqualTo(4.5,
+                "the line being cut must be read at a glance");
+            Contrast.Ratio(executed, surface).Should().BeGreaterThanOrEqualTo(3.0,
+                "a dimmed line must still be readable");
 
             session.Ui.Capture(artifacts.ScreenPath);
 
