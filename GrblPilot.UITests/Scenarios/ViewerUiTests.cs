@@ -147,6 +147,75 @@ public sealed class ViewerUiTests(ITestOutputHelper output) : UiTestBase(output)
                 });
         });
 
+    /// <summary>
+    /// The viewer follows the machine, not the acknowledgements. A controller acknowledges a block
+    /// when it takes it into its planner — a whole short program at once — so a viewer driven by
+    /// acknowledged lines is finished before the axes have moved. That is the defect this pins: the
+    /// progress highlight and the tool marker follow the coordinates the controller reports.
+    /// </summary>
+    [Fact]
+    public void TheProgress_FollowsTheMachineCoordinates_NotTheAcknowledgedLines() =>
+        RunScenario("viewer-follows-machine", (session, artifacts) =>
+        {
+            using var simulator = new SimulatorFixture(session.Log);
+            Connect(session, simulator);
+
+            var viewModel = session.Main.GCodeViewer!;
+
+            // Six 5 mm cuts at F300: a second of motion each. The whole program fits in the
+            // controller's planner buffer, so every line is acknowledged almost immediately.
+            var program = new List<string> { "G21", "G90", "G0 X0 Y0" };
+
+            for (int i = 1; i <= 6; i++)
+                program.Add($"G1 X{i * 5} F300");
+
+            program.Add("M2");
+
+            string path = WriteProgram(artifacts, program.ToArray());
+            _ = session.Job.LoadFileCommand.ExecuteAsync(path);
+
+            session.Ui.WaitFor(() => viewModel.HasToolpath, TimeSpan.FromSeconds(5))
+                .Should().BeTrue($"the viewer must build geometry from the loaded program\n{session.DumpState()}");
+
+            int segments = viewModel.SegmentCount;
+            segments.Should().BeGreaterThanOrEqualTo(6, "each cut is a segment of its own");
+
+            session.Ui.Invoke("job.button.cycleStart");
+
+            // The controller takes the lines faster than the axes move: from the sender's point of
+            // view the program is done while the machine is still at the beginning of the path.
+            session.Ui.WaitFor(() => session.Job.ProgressPercent >= 99.0, TimeSpan.FromSeconds(10))
+                .Should().BeTrue($"the program must be streamed\n{session.DumpState()}");
+
+            session.Status.MposX.Should().BeLessThan(24d,
+                "the machine is still at the start of the program, so the ack count is not where it is");
+            viewModel.ExecutedSegmentCount.Should().BeLessThan(segments,
+                "acknowledged lines are not the machine's position — the highlight must not run ahead");
+
+            // …and the highlight catches up once the machine has actually got there.
+            session.Ui.WaitFor(() => session.Status.MposX >= 24.9, TimeSpan.FromSeconds(20))
+                .Should().BeTrue($"the machine must run the program to the end\n{session.DumpState()}");
+
+            session.Ui.WaitFor(() => viewModel.ExecutedSegmentCount == segments, TimeSpan.FromSeconds(5))
+                .Should().BeTrue("the highlight follows the machine to the end of the path " +
+                                 $"(executed={viewModel.ExecutedSegmentCount}/{segments})");
+
+            // The marker is the machine's position: never ahead of it, and on it once the machine
+            // has stopped reporting new ones.
+            viewModel.ToolMarker.X.Should().BeLessThanOrEqualTo(session.Status.MposX + 0.05d,
+                $"the marker cannot run ahead of the reported position " +
+                $"(marker={viewModel.ToolMarker.X:F3}, machine={session.Status.MposX:F3})");
+
+            session.Ui.WaitFor(() => Math.Abs(viewModel.ToolMarker.X - session.Status.MposX) < 0.05d,
+                    TimeSpan.FromSeconds(5))
+                .Should().BeTrue($"the marker settles on the reported machine position " +
+                                 $"(marker={viewModel.ToolMarker.X:F3}, machine={session.Status.MposX:F3})");
+
+            session.Ui.Capture(artifacts.ScreenPath);
+            Output.WriteLine($"viewer followed the machine: segments={segments}, " +
+                             $"executed={viewModel.ExecutedSegmentCount}, X={session.Status.MposX:F3}");
+        });
+
     /// <summary>Turns off everything the canvas draws without a toolpath.</summary>
     private static void Quiet(UI.Features.Viewer.GCodeViewerViewModel viewModel)
     {
