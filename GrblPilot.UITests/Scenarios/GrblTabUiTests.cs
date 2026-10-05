@@ -111,6 +111,40 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
             }
         });
 
+    /// <summary>
+    /// The whole path, controller to layout: the simulator answers the handshake with three axes
+    /// ("[AXS:3:XYZ]"), so the rotary pairs must go hidden — and hidden, never collapsed, so the
+    /// panel keeps its shape.
+    /// </summary>
+    [Fact]
+    public void AThreeAxisController_HidesTheRotaryPairs() =>
+        RunScenario("grbl-rotary-hidden", (session, _) =>
+        {
+            using var simulator = new SimulatorFixture(session.Log);
+            Connect(session, simulator);
+
+            var jog = session.Main.Jog;
+            session.Ui.WaitFor(() => jog.AxesKnown, TimeSpan.FromSeconds(10))
+                .Should().BeTrue($"the handshake must name the axes\n{session.DumpState()}");
+
+            jog.ReportedAxes.Should().Be("XYZ", "the simulator answers [AXS:3:XYZ]");
+
+            foreach (string id in new[]
+            {
+                "jog.button.a.minus", "jog.button.a.plus",
+                "jog.button.b.minus", "jog.button.c.plus",
+            })
+            {
+                session.Ui.Require<Wpf.App.Controls.JogButton>(id).IsVisible
+                    .Should().BeFalse($"'{id}' belongs to an axis this machine does not have");
+            }
+
+            // Hidden, not Collapsed: the button is gone from view but still measured, which is what
+            // keeps the panel from resizing when an axis appears or disappears.
+            session.Ui.Require<Wpf.App.Controls.JogButton>("jog.button.a.minus").ActualWidth
+                .Should().BeGreaterThan(0d, "a hidden pair still takes its place");
+        });
+
     [Fact]
     public void TheQuickTabs_SwitchWhichControlPanelIsShown() =>
         RunScenario("grbl-quick-tabs", (session, _) =>

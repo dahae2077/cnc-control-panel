@@ -130,7 +130,22 @@ public class GrblProtocol : IGrblProtocol, IDisposable
     #region IGrblProtocol – Multi-line response collection
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<string>> SendAndCollectAsync(string command, CancellationToken ct = default)
+    public Task<IReadOnlyList<string>> SendAndCollectAsync(string command, CancellationToken ct = default) =>
+        SendAndCollectAsync(command, includeBracketed: false, ct);
+
+    /// <summary>
+    /// Send a command and collect its answer lines until "ok" or the bus goes idle.
+    /// </summary>
+    /// <param name="command">The command to send.</param>
+    /// <param name="includeBracketed">
+    /// Keep lines wrapped in <c>[...]</c> as well. A settings dump (<c>$$</c>, <c>$ES</c>) answers
+    /// with bare <c>$id=value</c> lines, so a bracketed line during one is somebody else's push and
+    /// counting it would keep the collection "busy" for as long as the poller runs. The <c>$I+</c>
+    /// handshake is the opposite: it answers with nothing <b>but</b> bracketed lines —
+    /// <c>[VER:…]</c>, <c>[AXS:…]</c>, <c>[OPT:…]</c> — so asking for firmware info has to keep them.
+    /// </param>
+    /// <param name="ct">Cancels the wait.</param>
+    public async Task<IReadOnlyList<string>> SendAndCollectAsync(string command, bool includeBracketed, CancellationToken ct = default)
     {
         if (string.IsNullOrEmpty(command))
             return Array.Empty<string>();
@@ -150,10 +165,13 @@ public class GrblProtocol : IGrblProtocol, IDisposable
             if (trimmed == "ok")
                 return;
 
-            // Status reports and pushed messages are not part of this command's answer. Counting
-            // them also kept the collection below "busy" for as long as the poller ran, which held
-            // the link (and with it every other command) for its whole timeout.
-            if (trimmed.StartsWith('<') || trimmed.StartsWith('['))
+            // A status report is never this command's answer, and counting it would hold the
+            // collection open for as long as the poller ran — and with it the link.
+            if (trimmed.StartsWith('<'))
+                return;
+
+            // A bracketed line is either a push or the answer; only the caller knows which.
+            if (!includeBracketed && trimmed.StartsWith('['))
                 return;
 
             results.Add(data);
@@ -196,16 +214,35 @@ public class GrblProtocol : IGrblProtocol, IDisposable
     #region IGrblProtocol – Firmware info
 
     /// <inheritdoc />
+    /// <remarks>
+    /// A <c>$I+</c> answer is several <c>[KEY:value]</c> lines, one fact per line, and every one of
+    /// them counts: <c>[VER:]</c> the version, <c>[AXS:]</c> the axis letters, <c>[OPT:]</c> the
+    /// buffer sizes. Reading only the first line left everything after it unread — measured: a
+    /// controller answering <c>[AXS:3:XYZ]</c> on the second line still came back with
+    /// <c>NumAxes == 0</c>, so the jog panel's A/B/C pairs had no axis list to work from. A legacy
+    /// controller answers with one <c>[$I:...]</c> line instead, which is parsed as a whole.
+    /// </remarks>
     public async Task<GrblFirmwareInfo?> GetFirmwareInfoAsync(CancellationToken ct = default)
     {
         var info = new GrblFirmwareInfo();
-        var response = await SendAndWaitAsync(GrblConstants.CMD_GETINFO_EXTENDED, ct).ConfigureAwait(false);
 
-        if (response == null)
-            response = await SendAndWaitAsync(GrblConstants.CMD_GETINFO, ct).ConfigureAwait(false);
+        IReadOnlyList<string> lines = await SendAndCollectAsync(
+            GrblConstants.CMD_GETINFO_EXTENDED, includeBracketed: true, ct).ConfigureAwait(false);
 
-        if (response != null)
-            info.ParseIdentity(response);
+        if (lines.Count == 0)
+            lines = await SendAndCollectAsync(
+                GrblConstants.CMD_GETINFO, includeBracketed: true, ct).ConfigureAwait(false);
+
+        if (lines.Count == 0)
+            return null;
+
+        foreach (string line in lines)
+            info.ParseInfoExtended(line);
+
+        // The legacy single-line answer carries version and identity together, and has no
+        // [KEY:value] shape for the per-line parse to read.
+        if (lines[0].StartsWith("[$I", StringComparison.Ordinal))
+            info.ParseIdentity(lines[0]);
 
         info.IsLoaded = info.Version.Length > 0;
         return info.IsLoaded ? info : null;
