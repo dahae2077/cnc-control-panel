@@ -168,6 +168,42 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
         });
 
     /// <summary>
+    /// DRO 의 0 은 工件원점을 쓰고 기계는 그대로 둔다. 셋 중 하나라도 어긋나면 화면에 엉뚱한 값이
+    /// 뜬다 — 실제로 그랬다: 상태보고의 WCO 부호가 뒤집혀 있어서 0 을 누르면 DRO 에 MPos 의 두 배가
+    /// 떴다.
+    /// </summary>
+    [Fact]
+    public void TheDroZero_SetsTheWorkOriginAndLeavesTheMachineWhereItIs() =>
+        RunScenario("dro-zero", (session, _) =>
+        {
+            using var simulator = new SimulatorFixture(session.Log);
+            Connect(session, simulator);
+
+            var status = session.Main.Status;
+
+            // Move the machine off zero first, so a zero that misses would show up.
+            session.Main.Jog.JogStepIndex = 5;   // 10 mm
+            session.Main.Jog.JogXPlusCommand.Execute(null);
+
+            session.Ui.WaitFor(() => status.MposX >= 9.9, TimeSpan.FromSeconds(20))
+                .Should().BeTrue($"the machine must move\n{session.DumpState()}");
+
+            double machineX = status.MposX;
+            status.PosX.Should().BeApproximately(machineX, 0.05,
+                "with no work origin set, the work position is the machine position");
+
+            session.Ui.Invoke("dro.button.zero.x");
+
+            session.Ui.WaitFor(() => Math.Abs(status.PosX) < 0.05, TimeSpan.FromSeconds(10))
+                .Should().BeTrue($"the DRO must read zero\n{session.DumpState()}");
+
+            status.PosX.Should().BeApproximately(0d, 0.05,
+                "twice the machine position is what the wrong WCO sign looked like");
+            status.MposX.Should().BeApproximately(machineX, 0.05,
+                "zeroing the work origin must not move the machine");
+        });
+
+    /// <summary>
     /// The step row: the selector takes the whole row while a preset step is chosen, F and its box
     /// stay pinned to the right edge, and picking the typed entry hands the middle to the box beside
     /// the selector. That box used to be a fixed 60px next to the words "Feed rate:", which on this

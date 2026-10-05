@@ -37,12 +37,13 @@ public class ResponseBuilder
             _ => _machine.State.ToString()
         };
 
-        // WCO is what WPos falls short of MPos by (WPos = MPos - WCO), and a G92 offset is part of it,
-        // exactly as the machine works it out in WorkX. Leaving G92 out of this sum made the reported
-        // WPos disagree with the position the machine actually drives to.
-        double wcoX = -(_machine.WorkOffsetX + _machine.G92OffsetX);
-        double wcoY = -(_machine.WorkOffsetY + _machine.G92OffsetY);
-        double wcoZ = -(_machine.WorkOffsetZ + _machine.G92OffsetZ);
+        // WCO is the difference between machine position and work position — a work origin 10mm up the
+        // machine reports +10, and a receiver recovers WorkX = X - WCO. Negating it here (which is
+        // what this did) turned every work position into machine + offset: zeroing the DRO showed
+        // twice the machine coordinate. A G92 offset is part of the sum, exactly as it is in WorkX.
+        double wcoX = _machine.WorkOffsetX + _machine.G92OffsetX;
+        double wcoY = _machine.WorkOffsetY + _machine.G92OffsetY;
+        double wcoZ = _machine.WorkOffsetZ + _machine.G92OffsetZ;
 
         string acc = BuildAccessoryString();
 

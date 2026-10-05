@@ -74,6 +74,22 @@ public class ResponseBuilderTests
         Assert.Contains("FS:500.0,8000", report);
     }
 
+    /// <summary>
+    /// WCO 는 "기계좌표 - 작업좌표" 다. 공작물 원점이 기계 +10 에 있으면 +10 을 보고해야 받는 쪽이
+    /// WPos = MPos - WCO 로 0 을 얻는다. 부호를 뒤집어 보내면 10mm 지점이 20 으로 읽힌다 — DRO 의 0 을
+    /// 누른 뒤 화면에 MPos 의 두 배가 뜨던 증상이 정확히 그것이었다.
+    /// </summary>
+    [Fact]
+    public void BuildStatusReport_ReportsTheWorkOffsetWithItsSign()
+    {
+        _machine.WorkOffsets[0] = 10;   // G54 X 원점이 기계 +10 에 있다
+        _machine.G92OffsetX = 2.5;      // 임시 오프셋도 합에 들어간다
+
+        var report = _builder.BuildStatusReport();
+
+        Assert.Contains("WCO:12.500,0.000,0.000", report);
+    }
+
     [Fact]
     public void BuildStatusReport_ReflectsSpindleState()
     {

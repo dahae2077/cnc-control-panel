@@ -132,7 +132,9 @@ public class GrblStateReport
             {
                 if (HasWorkCoordinateOffset)
                 {
-                    // Work = Machine - WCO
+                    // Work = Machine - WCO. Grbl defines WCO as MPos - WPos (its wiki: "the difference
+                    // between machine position and work position"), so subtracting it is what recovers
+                    // the work position. The controller sends the work origin as a positive offset.
                     var result = new Point6D();
                     result.Set(MachinePosition);
                     result.Subtract(WorkCoordinateOffset, AxisFlags.All);
