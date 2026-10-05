@@ -82,6 +82,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 | 회귀 고정 | 위 전수 조작은 `GrblPilot.UITests/Scenarios/SurfaceAuditUiTests.cs`(탭 전수·ID 감사·배선 감사)가 담당한다. UI 표면을 추가/변경하면 여기에도 시나리오를 추가한다 |
 | **통신 단절 재현** | `session.Simulator.DropConnection()` — 연결된 클라이언트를 모두 끊는다(케이블 분리). 링크 감시 계약은 `Scenarios/LinkLossUiTests.cs` 가 고정한다 |
 | **시뮬레이터 로그** | 실시간 명령뿐 아니라 **문자 명령(`!`/`~`, 지금까지 무로그였다)** 과 **플래너 버퍼 대기**(`waited: …ms for a free planner block`)까지 기록한다. "누가 홀드를 걸었나"·"통신이 느린가" 를 로그만으로 판별한다 |
+| **앱이 스스로 띄운 모달** (M6 공구교체 등) | `Ui.RunRaisedModal(창 => …)` 로 **베어 `DispatcherFrame`** 에서 기다리고 그 안에서 조작한다. `Ui.WaitFor` 로 기다리면 **교착한다** — 앱은 큐에 넣은 작업에서 대화상자 프레임을 밀어 올리므로 그 프레임이 펌프 프레임 **안**에 중첩되어 끝나지 않는다(실측: 시나리오 스레드가 `Dispatcher.Invoke` 에 머묾). `answer` 안에서는 펌프가 안전하다(프레임이 모달 **안쪽**에 중첩된다). 모달 창 자체는 `RenderTargetBitmap` 에 그려지지 않으니 **패널을 `CaptureElement` 로 찍어** 비전 모델로 읽는다 |
 
 ### 통신 지연·단절 — UI 는 멈추지 않는다 (필수)
 
