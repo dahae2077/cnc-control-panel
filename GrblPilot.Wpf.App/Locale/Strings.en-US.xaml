@@ -126,7 +126,6 @@
     <sys:String x:Key="Work_Parameters">Work parameters</sys:String>
     <sys:String x:Key="Grbl_Unlock">Unlock</sys:String>
     <sys:String x:Key="Common_Save">Save</sys:String>
-    <sys:String x:Key="DRO_ZeroAll">Zero all axes (G92 X0 Y0 Z0)</sys:String>
     <sys:String x:Key="Grbl_CoolantSection">Coolant</sys:String>
     <sys:String x:Key="About_Title">About</sys:String>
     <sys:String x:Key="Menu_About">_About</sys:String>
@@ -202,7 +201,6 @@
     <sys:String x:Key="Grbl_CoolantFlood">Flood</sys:String>
     <sys:String x:Key="Grbl_CoolantMist">Mist</sys:String>
     <sys:String x:Key="DRO_Title">DRO</sys:String>
-    <sys:String x:Key="DRO_ZeroAllButton">Zero all</sys:String>
     <sys:String x:Key="MDI_InputWatermark">GCode / M-code — Enter on an empty line sends</sys:String>
     <sys:String x:Key="MDI_AutoCompleteHint">Tab ↹ complete: </sys:String>
     <sys:String x:Key="MDI_CycleStart">Cycle Start</sys:String>

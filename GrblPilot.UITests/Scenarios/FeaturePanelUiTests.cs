@@ -88,7 +88,7 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
     public void TheDro_LaysOutAndShowsAWorkPosition() =>
         RunScenario("panel-dro", (session, _) =>
             AssertViewLaysOut<DROControl, StatusViewModel>(session, "dro.view",
-                "dro.text.x", "dro.text.y", "dro.text.z", "dro.button.zero.x", "dro.button.zeroAll",
+                "dro.text.x", "dro.text.y", "dro.text.z", "dro.button.zero.x",
                 "dro.text.mpos.x"));
 
     [Fact]

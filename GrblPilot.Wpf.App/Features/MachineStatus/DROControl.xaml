@@ -227,15 +227,6 @@
                            TextAlignment="Right" Margin="4,1,4,0"
                            AutomationProperties.AutomationId="dro.text.mpos.c" />
             </Grid>
-
-            <!-- Zero All -->
-            <Button Content="{DynamicResource DRO_ZeroAllButton}" HorizontalAlignment="Stretch"
-                    Height="46" Margin="0,8,0,0" FontWeight="Bold" FontSize="15"
-                    Background="#666" Foreground="White"
-                    BorderBrush="#444"
-                    Command="{Binding ZeroAllCommand}"
-                    ToolTip="{DynamicResource DRO_ZeroAll}"
-                    AutomationProperties.AutomationId="dro.button.zeroAll" />
         </StackPanel>
     </Border>
 </UserControl>

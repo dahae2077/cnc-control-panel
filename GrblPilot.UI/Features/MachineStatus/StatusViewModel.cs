@@ -386,13 +386,6 @@ public partial class StatusViewModel : ObservableObject
         await _grbl.SendLineAsync("G10 L20 P0 C0", ct);
     }
 
-    /// <summary>G90 G10 L20 P0 X0 Y0 Z0 — 전체 축을 지금 위치로</summary>
-    [RelayCommand]
-    private async Task ZeroAllAsync(CancellationToken ct)
-    {
-        await _grbl.SendLineAsync("G90 G10 L20 P0 X0 Y0 Z0", ct);
-    }
-
     // ── Spindle direction ──────────────────────────────
 
     /// <summary>M5 — 스핀들 정지</summary>
