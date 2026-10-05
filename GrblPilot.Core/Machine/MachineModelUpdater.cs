@@ -117,7 +117,9 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
 
     /// <summary>Record travel limits from a settings list the caller already has.</summary>
     /// <remarks>
-    /// The settings panel loads the same list, so it can hand it over instead of asking again.
+    /// The settings panel loads the same list; <c>IGrblProtocol.LoadSettingsAsync</c> asks the
+    /// controller once per link and shares the answer, so either side can hand its list over
+    /// without another exchange.
     /// </remarks>
     public void ApplyTravel(IReadOnlyList<GrblSettingDetail> settings)
     {

@@ -151,4 +151,99 @@ public class GrblProtocolTests
 
         protocol.Dispose();
     }
+
+    // ── Settings are asked for once per link ─────────────────────────────────────
+    //
+    // 두 소비자가 같은 목록을 필요로 한다: 설정 패널(`SettingsViewModel`, 연결 시 로드)과 머신 모델
+    // (`MachineModelUpdater`, 이동 한계 $130-$132). 각자 묻으면 연결할 때마다 $ES/$$/$EG 가 두 번
+    // 나가고(관측: 연결 직후 시퀀스가 그대로 두 번) 약 190줄을 두 번 받는다. 답은 연결마다 같으므로
+    // 프로토콜이 한 번만 묻고 나눠 준다.
+
+    [Fact]
+    public async Task LoadSettingsAsync_AsksTheControllerOncePerLink()
+    {
+        var stream = CreateMockStream();
+        AnswerSettings(stream);
+        var protocol = new GrblProtocol(stream);
+
+        var first = await protocol.LoadSettingsAsync();
+        var second = await protocol.LoadSettingsAsync();
+
+        stream.Received(1).WriteCommand(GrblConstants.CMD_GETSETTINGSDETAILS);
+        stream.Received(1).WriteCommand(GrblConstants.CMD_GETSETTINGS);
+        stream.Received(1).WriteCommand(GrblConstants.CMD_GETSETTINGSGROUPS);
+        second.Should().BeSameAs(first, "두 번째 소비자는 같은 목록을 받는다");
+        protocol.Dispose();
+    }
+
+    [Fact]
+    public async Task LoadSettingsAsync_OverlappingCallers_ShareOneExchange()
+    {
+        var stream = CreateMockStream();
+        AnswerSettings(stream);
+        var protocol = new GrblProtocol(stream);
+
+        // 연결 직후처럼 두 소비자가 겹쳐서 묻는다 (하나는 기다리지 않고 시작한다).
+        Task<IReadOnlyList<GrblSettingDetail>> settings = protocol.LoadSettingsAsync();
+        Task<IReadOnlyList<GrblSettingDetail>> travel = protocol.LoadSettingsAsync();
+
+        await Task.WhenAll(settings, travel);
+
+        stream.Received(1).WriteCommand(GrblConstants.CMD_GETSETTINGS);
+        protocol.Dispose();
+    }
+
+    [Fact]
+    public async Task LoadSettingsAsync_AfterANewLink_AsksAgain()
+    {
+        var first = CreateMockStream();
+        AnswerSettings(first);
+        var protocol = new GrblProtocol(first);
+        await protocol.LoadSettingsAsync();
+
+        // 새 연결 = 새 컨트롤러. 이전 연결의 답을 그대로 쓰면 안 된다.
+        var second = CreateMockStream();
+        AnswerSettings(second);
+        protocol.SetStream(second);
+
+        await protocol.LoadSettingsAsync();
+
+        second.Received(1).WriteCommand(GrblConstants.CMD_GETSETTINGSDETAILS);
+        second.Received(1).WriteCommand(GrblConstants.CMD_GETSETTINGS);
+        second.Received(1).WriteCommand(GrblConstants.CMD_GETSETTINGSGROUPS);
+        protocol.Dispose();
+    }
+
+    [Fact]
+    public async Task SavingASetting_DropsTheSharedSettings()
+    {
+        var stream = CreateMockStream();
+        AnswerSettings(stream);
+        var protocol = new GrblProtocol(stream);
+        await protocol.LoadSettingsAsync();
+
+        await protocol.SaveSettingAsync(0, 10.0);
+        await protocol.LoadSettingsAsync();
+
+        // 저장하면 값이 바뀌었다 — 다음 읽기는 컨트롤러에 다시 물어야 한다.
+        stream.Received(2).WriteCommand(GrblConstants.CMD_GETSETTINGS);
+        protocol.Dispose();
+    }
+
+    /// <summary>Fake controller: $ES/$$/$EG 는 목록을, 그 밖의 명령은 ok 를 답한다.</summary>
+    private static void AnswerSettings(ICommunicationStream stream) =>
+        stream.When(x => x.WriteCommand(Arg.Any<string>()))
+              .Do(callInfo =>
+              {
+                  string response = callInfo.Arg<string>() switch
+                  {
+                      GrblConstants.CMD_GETSETTINGSDETAILS => "0|0|Step pulse|us|5|###0.000|3|100\n",
+                      GrblConstants.CMD_GETSETTINGS => "$0=10.000\n",
+                      GrblConstants.CMD_GETSETTINGSGROUPS => "0|Motor control\nok\n",
+                      _ => "ok\n"
+                  };
+
+                  foreach (string line in response.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                      stream.DataReceived += Raise.Event<EventHandler<string>>(stream, line);
+              });
 }

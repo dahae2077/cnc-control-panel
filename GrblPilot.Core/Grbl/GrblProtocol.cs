@@ -55,6 +55,11 @@ public class GrblProtocol : IGrblProtocol, IDisposable
     private readonly object _lock = new();
     private readonly ICommandArbiter _arbiter;
 
+    /// <summary>설정 목록을 읽는 중이거나 이미 읽은 작업. 연결마다 하나다(아래 설정 영역 참조).</summary>
+    private readonly object _settingsGate = new();
+    private ICommunicationStream? _settingsLink;
+    private Task<IReadOnlyList<GrblSettingDetail>>? _settingsLoad;
+
     public GrblProtocol(ICommunicationStream stream, ICommandArbiter? arbiter = null)
     {
         _stream = stream ?? throw new ArgumentNullException(nameof(stream));
@@ -210,8 +215,54 @@ public class GrblProtocol : IGrblProtocol, IDisposable
 
     #region IGrblProtocol – Settings
 
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<GrblSettingDetail>> LoadSettingsAsync(CancellationToken ct = default)
+    /// <summary>
+    /// Read the controller's settings, asking the controller **once per link**.
+    /// </summary>
+    /// <remarks>
+    /// Two consumers need the same list at the same moment: the settings panel (it loads on connect)
+    /// and the machine model (<c>MachineModelUpdater</c> reads the travel limits $130-$132). Asked
+    /// separately, `$ES`/`$$`/`$EG` went out twice — about 190 lines twice on every connect, and the
+    /// two exchanges interleaved (a lease is per command, not per consumer). The answer is the same
+    /// for the whole link, so the load is shared: concurrent callers wait for the same task and later
+    /// callers get the same list. A new link (`SetStream`) or a settings write drops it.
+    /// </remarks>
+    public Task<IReadOnlyList<GrblSettingDetail>> LoadSettingsAsync(CancellationToken ct = default)
+    {
+        lock (_settingsGate)
+        {
+            // A different stream is a different controller: its settings are its own.
+            if (!ReferenceEquals(_settingsLink, _stream))
+            {
+                _settingsLink = _stream;
+                _settingsLoad = null;
+            }
+
+            return _settingsLoad ??= LoadSettingsCoreAsync(ct);
+        }
+    }
+
+    /// <summary>Ask the controller for the settings and build the list.</summary>
+    private async Task<IReadOnlyList<GrblSettingDetail>> LoadSettingsCoreAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await ReadSettingsAsync(ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            // A load that failed (a timeout, a link that went away while it was reading) must not stay
+            // cached: every consumer after it would be handed the failure without asking again.
+            lock (_settingsGate)
+            {
+                _settingsLoad = null;
+                _settingsLink = null;
+            }
+
+            throw;
+        }
+    }
+
+    private async Task<IReadOnlyList<GrblSettingDetail>> ReadSettingsAsync(CancellationToken ct)
     {
         // 1. Load setting metadata ($ES)
         var metadata = new Dictionary<int, GrblSettingDetail>();
@@ -278,6 +329,13 @@ public class GrblProtocol : IGrblProtocol, IDisposable
     {
         string cmd = $"${index}={value.ToString(CultureInfo.InvariantCulture)}";
         await SendAndWaitAsync(cmd, ct).ConfigureAwait(false);
+
+        // The values just changed under the shared list: the next reader must ask again.
+        lock (_settingsGate)
+        {
+            _settingsLoad = null;
+            _settingsLink = null;
+        }
     }
 
     #endregion
