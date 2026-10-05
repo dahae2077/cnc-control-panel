@@ -76,12 +76,6 @@ public partial class MacroExecuteViewModel : ObservableObject
 
     // ── Callbacks ────────────────────────────────────────
 
-    /// <summary>
-    /// Invoked when the user clicks the close button on the flyout.
-    /// The parent (e.g. MainViewModel or MainWindow) subscribes to hide the panel.
-    /// </summary>
-    public Action? OnClose { get; set; }
-
     // ── Public methods ───────────────────────────────────
 
     /// <summary>
@@ -115,15 +109,6 @@ public partial class MacroExecuteViewModel : ObservableObject
         }
 
         await _grbl.SendLineAsync(macro.Code, ct);
-    }
-
-    /// <summary>
-    /// Hide the macro flyout by invoking the <see cref="OnClose"/> callback.
-    /// </summary>
-    [RelayCommand]
-    private void Close()
-    {
-        OnClose?.Invoke();
     }
 
     /// <summary>

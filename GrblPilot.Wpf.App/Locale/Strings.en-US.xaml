@@ -47,7 +47,6 @@
     <sys:String x:Key="Menu_Tools">Tools</sys:String>
     <sys:String x:Key="Tool_Add">Add tool</sys:String>
     <sys:String x:Key="Work_Tool">Tool:</sys:String>
-    <sys:String x:Key="Grbl_QuickMachinePos">Machine position</sys:String>
     <sys:String x:Key="DRO_ZeroA">Zero A (G92 A0)</sys:String>
     <sys:String x:Key="DRO_ZeroB">Zero B (G92 B0)</sys:String>
     <sys:String x:Key="DRO_ZeroC">Zero C (G92 C0)</sys:String>
@@ -60,7 +59,6 @@
     <sys:String x:Key="Menu_Close">_Close</sys:String>
     <sys:String x:Key="Menu_Help">_Help</sys:String>
     <sys:String x:Key="Grbl_Reset">Reset</sys:String>
-    <sys:String x:Key="Grbl_QuickMacro">Macro</sys:String>
     <sys:String x:Key="Macro_EditUnavailableTip">Macro editor (not supported by this host yet)</sys:String>
     <sys:String x:Key="Console_ShowAllRealtime">Show all real-time responses</sys:String>
     <sys:String x:Key="Grbl_SpindleDirection">Direction:</sys:String>
@@ -107,14 +105,12 @@
     <sys:String x:Key="Offset_Values">Offset values</sys:String>
     <sys:String x:Key="Work_Offsets">Offsets:</sys:String>
     <sys:String x:Key="Outline_Move">Outline</sys:String>
-    <sys:String x:Key="Grbl_QuickOutline">Outline</sys:String>
     <sys:String x:Key="Settings_RestoreDefaults">Restore defaults</sys:String>
     <sys:String x:Key="Grbl_Home">Home</sys:String>
     <sys:String x:Key="Goto_Position1">Go to position 1 (G28)</sys:String>
     <sys:String x:Key="Goto_Position2">Go to position 2 (G30)</sys:String>
     <sys:String x:Key="Menu_Wiki">_Wiki</sys:String>
     <sys:String x:Key="Common_Move">Move</sys:String>
-    <sys:String x:Key="Grbl_QuickGoto">Move to</sys:String>
     <sys:String x:Key="Stepper_TravelDistance">Travel distance (mm)</sys:String>
     <sys:String x:Key="Grbl_OverrideSection">Overrides</sys:String>
     <sys:String x:Key="Grbl_OverrideFeedLabel">Feed:</sys:String>
@@ -178,7 +174,6 @@
     <sys:String x:Key="DRO_ZeroY">Zero Y (G92 Y0)</sys:String>
     <sys:String x:Key="DRO_ZeroZ">Zero Z (G92 Z0)</sys:String>
     <sys:String x:Key="Common_CancelButton">Cancel</sys:String>
-    <sys:String x:Key="Common_CloseButton">Close</sys:String>
     <sys:String x:Key="Common_SaveButton">Save</sys:String>
     <sys:String x:Key="Common_SendButton">Send</sys:String>
     <sys:String x:Key="Common_StartButton">Start</sys:String>
@@ -204,7 +199,6 @@
     <sys:String x:Key="MDI_AutoCompleteHint">Tab ↹ complete: </sys:String>
     <sys:String x:Key="MDI_CycleStart">Cycle Start</sys:String>
     <sys:String x:Key="MDI_FeedHold">Feed Hold</sys:String>
-    <sys:String x:Key="MachinePos_Title">Machine position</sys:String>
     <sys:String x:Key="THC_ArcOk">Arc ok</sys:String>
     <sys:String x:Key="THC_ArcVoltage">Arc voltage:</sys:String>
     <sys:String x:Key="THC_Breakaway">Breakaway</sys:String>

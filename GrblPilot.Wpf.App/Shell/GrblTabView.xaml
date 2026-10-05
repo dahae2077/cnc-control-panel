@@ -40,106 +40,31 @@
         </ScrollViewer>
     </DockPanel>
 
-    <!-- ── Widget column: the switchable panels, with their rail on the outer edge ── -->
-    <!-- The rule on the left separates the two columns; the divider that used to sit between the
-         DRO and the panels is gone with them. -->
+    <!-- ── Widget column: every widget, one under the other ── -->
+    <!-- These used to be switchable panels behind a quick-tab rail — one at a time, and only the
+         space left under the jog. They are all worth a glance, and the column now has the window's
+         height, so the rail is gone and they are simply stacked. The rule on the left separates this
+         column from the motion controls. -->
     <Border DockPanel.Dock="Right" Width="420" Margin="6,0,0,0"
             BorderBrush="#444" BorderThickness="1,0,0,0">
-        <DockPanel>
-            <!-- Vertical quick-tab buttons on this column's right edge -->
-            <Border DockPanel.Dock="Right" Width="40"
-                    Background="#2D2D2D"
-                    BorderBrush="#555" BorderThickness="1">
-                <StackPanel>
-                    <ToggleButton Content="M" Height="36" Width="38"
-                                  FontWeight="Bold" FontSize="15"
-                                  ToolTip="{DynamicResource Grbl_QuickMacro}"
-                                  IsChecked="{Binding IsQuickPanelMacro, Mode=OneWay}"
-                                  Command="{Binding SwitchQuickPanelCommand}"
-                                  CommandParameter="Macro"
-                                  AutomationProperties.AutomationId="grbl.quick.toggle.macro" />
-                    <ToggleButton Content="G" Height="36" Width="38"
-                                  FontWeight="Bold" FontSize="15"
-                                  ToolTip="{DynamicResource Grbl_QuickGoto}"
-                                  IsChecked="{Binding IsQuickPanelGoto, Mode=OneWay}"
-                                  Command="{Binding SwitchQuickPanelCommand}"
-                                  CommandParameter="Goto"
-                                  AutomationProperties.AutomationId="grbl.quick.toggle.goto" />
-                    <ToggleButton Content="O" Height="36" Width="38"
-                                  FontWeight="Bold" FontSize="15"
-                                  ToolTip="{DynamicResource Grbl_QuickOutline}"
-                                  IsChecked="{Binding IsQuickPanelOutline, Mode=OneWay}"
-                                  Command="{Binding SwitchQuickPanelCommand}"
-                                  CommandParameter="Outline"
-                                  AutomationProperties.AutomationId="grbl.quick.toggle.outline" />
-                    <ToggleButton Content="MP" Height="36" Width="38"
-                                  FontWeight="Bold" FontSize="11"
-                                  ToolTip="{DynamicResource Grbl_QuickMachinePos}"
-                                  IsChecked="{Binding IsQuickPanelMachinePos, Mode=OneWay}"
-                                  Command="{Binding SwitchQuickPanelCommand}"
-                                  CommandParameter="MachinePos"
-                                  AutomationProperties.AutomationId="grbl.quick.toggle.machinePos" />
-                </StackPanel>
-            </Border>
-
-            <!-- The switchable panel. One scroller for all of them: the column is taller than the
-                 window, so it scrolls rather than squeezing a panel down to nothing. -->
-            <ScrollViewer AutomationProperties.AutomationId="grbl.column.quick">
-                <StackPanel>
-                    <Grid>
-                        <!-- ── Main panel (default) ── -->
-                        <ScrollViewer Visibility="{Binding IsQuickPanelMain, Converter={StaticResource BoolToVisibility}}"
-                                      AutomationProperties.AutomationId="grbl.quick.panel.main">
-                            <StackPanel>
-                                <Border Padding="6" Margin="0,0,0,4"
-                                        BorderBrush="#555" BorderThickness="1" CornerRadius="3"
-                                        Background="#2D2D2D">
-                                    <workParameters:WorkParametersView DataContext="{Binding WorkParameters}" />
-                                </Border>
-                                <!-- Coolant / spindle / overrides — one panel view per feature. The override
-                                     widget has its own ViewModel, so it takes its own DataContext. -->
-                                <machineStatus:CoolantPanelView DataContext="{Binding Status}" />
-                                <machineStatus:SpindlePanelView DataContext="{Binding Status}" />
-                                <machineStatus:OverrideView DataContext="{Binding Status.Overrides}" />
-                                <machineStatus:THCMonitorView DataContext="{Binding THCMonitor}" Margin="0,4,0,0" />
-                            </StackPanel>
-                        </ScrollViewer>
-
-                        <!-- ── Macro panel ── -->
-                        <ScrollViewer Visibility="{Binding IsQuickPanelMacro, Converter={StaticResource BoolToVisibility}}"
-                                      AutomationProperties.AutomationId="grbl.quick.panel.macro">
-                            <StackPanel Margin="4">
-                                <macros:MacroExecuteView DataContext="{Binding MacroExecute}" />
-                            </StackPanel>
-                        </ScrollViewer>
-
-                        <!-- ── Goto panel ── -->
-                        <ScrollViewer Visibility="{Binding IsQuickPanelGoto, Converter={StaticResource BoolToVisibility}}"
-                                      AutomationProperties.AutomationId="grbl.quick.panel.goto">
-                            <StackPanel Margin="4">
-                                <goto:GotoView DataContext="{Binding Goto}" />
-                            </StackPanel>
-                        </ScrollViewer>
-
-                        <!-- ── Outline panel ── -->
-                        <ScrollViewer Visibility="{Binding IsQuickPanelOutline, Converter={StaticResource BoolToVisibility}}"
-                                      AutomationProperties.AutomationId="grbl.quick.panel.outline">
-                            <StackPanel Margin="4">
-                                <outline:OutlineView DataContext="{Binding Outline}" />
-                            </StackPanel>
-                        </ScrollViewer>
-
-                        <!-- ── Machine position panel ── -->
-                        <ScrollViewer Visibility="{Binding IsQuickPanelMachinePos, Converter={StaticResource BoolToVisibility}}"
-                                      AutomationProperties.AutomationId="grbl.quick.panel.machinePos">
-                            <StackPanel Margin="4">
-                                <machineStatus:MachinePositionView DataContext="{Binding MachinePosition}" />
-                            </StackPanel>
-                        </ScrollViewer>
-                    </Grid>
-                </StackPanel>
-            </ScrollViewer>
-        </DockPanel>
+        <ScrollViewer AutomationProperties.AutomationId="grbl.column.widgets">
+            <StackPanel Margin="4">
+                <Border Padding="6" Margin="0,0,0,4"
+                        BorderBrush="#555" BorderThickness="1" CornerRadius="3"
+                        Background="#2D2D2D">
+                    <workParameters:WorkParametersView DataContext="{Binding WorkParameters}" />
+                </Border>
+                <!-- Coolant / spindle / overrides — one panel view per feature. The override
+                     widget has its own ViewModel, so it takes its own DataContext. -->
+                <machineStatus:CoolantPanelView DataContext="{Binding Status}" />
+                <machineStatus:SpindlePanelView DataContext="{Binding Status}" />
+                <machineStatus:OverrideView DataContext="{Binding Status.Overrides}" />
+                <machineStatus:THCMonitorView DataContext="{Binding THCMonitor}" Margin="0,4,0,0" />
+                <macros:MacroExecuteView DataContext="{Binding MacroExecute}" Margin="0,4,0,0" />
+                <goto:GotoView DataContext="{Binding Goto}" Margin="0,4,0,0" />
+                <outline:OutlineView DataContext="{Binding Outline}" Margin="0,4,0,0" />
+            </StackPanel>
+        </ScrollViewer>
     </Border>
 
     <!-- ── Bottom control bar ── -->

@@ -19,7 +19,6 @@ public sealed class MachineStatusFeature : IFeatureModule
     {
         services.AddSingleton<OverrideViewModel>();
         services.AddSingleton<StatusViewModel>();
-        services.AddSingleton<MachinePositionViewModel>();
         services.AddSingleton<THCMonitorViewModel>();
     }
 }

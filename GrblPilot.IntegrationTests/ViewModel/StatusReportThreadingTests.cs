@@ -63,27 +63,6 @@ public class StatusReportThreadingTests
     }
 
     [Fact]
-    public void AStatusReport_ReachesTheMachinePositionThroughTheUiDispatcher()
-    {
-        IGrblProtocol grbl = Substitute.For<IGrblProtocol>();
-        IUiDispatcher dispatcher = DeferredDispatcher(out Func<Action?> take);
-        var viewModel = new MachinePositionViewModel(grbl, dispatcher);
-
-        Publish(grbl, Report(4d));
-
-        viewModel.X.Should().Be(0d,
-            "bound state must not change before the UI thread runs the update");
-
-        Action? update = take();
-        update.Should().NotBeNull("the report has to be handed to the UI thread, not applied here");
-
-        update!();
-
-        viewModel.X.Should().Be(4d);
-        viewModel.Y.Should().Be(2d);
-    }
-
-    [Fact]
     public void AStatusReport_ReachesTheOffsetPanelThroughTheUiDispatcher()
     {
         IGrblProtocol grbl = Substitute.For<IGrblProtocol>();

@@ -9,7 +9,6 @@
 
 using System.Windows.Controls;
 using GrblPilot.Wpf.App.Features.Console;
-using GrblPilot.Wpf.App.Features.Goto;
 using Xunit.Abstractions;
 
 namespace GrblPilot.UITests.Scenarios;
@@ -244,32 +243,28 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
             session.Ui.Capture(artifacts.ScreenPath);
         });
 
+    /// <summary>
+    /// 우측 위젯 컬럼은 위젯을 전부 상시 표시한다 — 예전에는 퀵 탭 레일로 하나씩 골라 봐야 했고
+    /// 나머지는 조그 아래 남은 띠에서 숨겨져 있었다.
+    /// </summary>
     [Fact]
-    public void TheQuickTabs_SwitchWhichControlPanelIsShown() =>
-        RunScenario("grbl-quick-tabs", (session, _) =>
+    public void TheWidgetColumn_ShowsEveryWidgetAtOnce() =>
+        RunScenario("grbl-widget-column", (session, _) =>
         {
-            // The main panel is the default.
-            session.Ui.IsVisibleAndSized("grbl.quick.panel.main").Should().BeTrue();
+            // THC 모니터는 조건부라 뺀다(컨트롤러가 보고할 때만 보인다).
+            string[] widgets =
+            [
+                "work.view", "coolant.view", "spindle.view", "override.view",
+                "macro.view", "goto.view", "outline.view",
+            ];
 
-            session.Ui.Invoke("grbl.quick.toggle.goto");
+            foreach (string id in widgets)
+                session.Ui.IsVisibleAndSized(id).Should().BeTrue(
+                    $"'{id}' must be in the widget column, visible without switching to it");
 
-            session.Main.QuickPanel.Should().Be("Goto", "the click must reach the view model");
-            session.Ui.Require<GotoView>("goto.view").Should().NotBeNull();
-            session.Ui.IsVisibleAndSized("grbl.quick.panel.goto").Should().BeTrue("the Goto panel is shown");
-            session.Ui.IsVisibleAndSized("grbl.quick.panel.main").Should().BeFalse("and the main panel is not");
-
-            // Clicking the same quick tab again goes back to the main panel (MainViewModel's rule).
-            session.Ui.Invoke("grbl.quick.toggle.goto");
-
-            session.Main.QuickPanel.Should().Be("Main");
-            session.Ui.IsVisibleAndSized("grbl.quick.panel.main").Should().BeTrue();
-
-            // The macro panel carries the real view now, not a placeholder.
-            session.Ui.Invoke("grbl.quick.toggle.macro");
-
-            session.Main.QuickPanel.Should().Be("Macro");
-            session.Ui.IsVisibleAndSized("grbl.quick.panel.macro").Should().BeTrue();
-            session.Ui.IsVisibleAndSized("macro.view").Should().BeTrue("the macro grid is inside the panel");
+            // 기계 좌표 위젯은 DRO 가 축마다 M 값을 보여 주므로 없어졌다.
+            session.Ui.Find("machinePos.view").Should().BeNull(
+                "the machine position widget was folded into the DRO");
         });
 
     [Fact]

@@ -139,7 +139,7 @@ public sealed class UiSession : IDisposable
         text.AppendLine($"window      : visible={Window.IsVisible} active={Window.IsActive} " +
                         $"title='{Window.Title}' size={Window.ActualWidth:F0}x{Window.ActualHeight:F0}");
         text.AppendLine($"view model  : title='{Main.WindowTitle}' mainTab={Main.MainTabIndex} " +
-                        $"gcodeAreaTab={Main.GcodeAreaTabIndex} quickPanel='{Main.QuickPanel}'");
+                        $"gcodeAreaTab={Main.GcodeAreaTabIndex}");
         var mainTabs = Ui.Find("shell.tabs.main") as TabControl;
         text.AppendLine($"tabs        : {mainTabs?.Items.Count ?? 0} main tab(s), " +
                         $"{Ui.FindAll<System.Windows.Controls.TabItem>().Count()} tab item(s) in the tree");

@@ -197,17 +197,6 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
                 "coolant.toggle.flood", "coolant.toggle.mist"));
 
     [Fact]
-    public void TheMachinePositionFlyout_LaysOutWhenVisible() =>
-        RunScenario("panel-machine-position", (session, _) =>
-        {
-            var viewModel = session.Services.GetRequiredService<MachinePositionViewModel>();
-            viewModel.IsVisible = true;     // it is a flyout: hidden until asked for
-
-            AssertViewLaysOut<MachinePositionView>(session, viewModel, "machinePos.view",
-                "machinePos.box.x", "machinePos.box.y", "machinePos.box.z", "machinePos.button.close");
-        });
-
-    [Fact]
     public void TheThcMonitor_LaysOutWhenVisible() =>
         RunScenario("panel-thc", (session, _) =>
         {
@@ -265,7 +254,7 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
     public void TheMacroPanel_LaysOutOnItsOwn() =>
         RunScenario("panel-macros", (session, _) =>
             AssertViewLaysOut<MacroExecuteView, MacroExecuteViewModel>(session, "macro.view",
-                "macro.button.edit", "macro.button.close"));
+                "macro.button.edit"));
 
     /// <summary>Resolves the ViewModel from the container and hosts the view on an inactive window.</summary>
     private static void AssertViewLaysOut<TView, TViewModel>(UiSession session, string rootId,

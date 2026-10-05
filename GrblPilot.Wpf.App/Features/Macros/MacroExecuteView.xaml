@@ -4,8 +4,14 @@
              xmlns:vm="clr-namespace:GrblPilot.UI.Features.Macros;assembly=GrblPilot.UI"
              AutomationProperties.AutomationId="macro.view">
 
-    <Border BorderBrush="DarkGray" BorderThickness="1" CornerRadius="3"
-            Background="#FFE5E5EA" Width="315" Height="220">
+    <!-- A widget in the widget column, not a flyout: the card spans the column, so the fixed width
+         and the close button the Avalonia port carried are both gone — nothing was subscribed to
+         that button's OnClose, so it did nothing, and a panel that cannot be reopened has no
+         business offering to close itself. The colours are the dark ones every other panel uses
+         (the ported light background read as a defect once the panel stopped being a flyout).
+         The list keeps a fixed height because a vertical WrapPanel needs one to wrap into columns. -->
+    <Border BorderBrush="#555" BorderThickness="1" CornerRadius="3"
+            Background="#2D2D2D" Height="220" Margin="0,0,0,4" Padding="6">
         <Grid>
             <!-- Macro button list (wrapped). Avalonia binds the command through the visual ancestor
                  with a cast; WPF's RelativeSource does the same without one. -->
@@ -13,7 +19,7 @@
                           AutomationProperties.AutomationId="macro.list">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <WrapPanel Height="180" Width="300" Margin="0,5,0,0"
+                        <WrapPanel Height="180" Margin="0,5,0,0"
                                    Orientation="Vertical" ItemWidth="145"
                                    VerticalAlignment="Top" />
                     </ItemsPanelTemplate>
@@ -35,7 +41,7 @@
                        TextWrapping="Wrap"
                        Visibility="{Binding IsMessageVisible, Converter={StaticResource BoolToVisibility}}"
                        HorizontalAlignment="Center"
-                       Margin="0,80,0,0" Width="290" VerticalAlignment="Top"
+                       Margin="0,80,0,0" VerticalAlignment="Top"
                        AutomationProperties.AutomationId="macro.text.empty" />
 
             <!-- Edit button (bottom-right) -->
@@ -46,15 +52,6 @@
                     ToolTip="{DynamicResource Macro_EditUnavailableTip}"
                     Command="{Binding EditMacrosCommand}"
                     AutomationProperties.AutomationId="macro.button.edit" />
-
-            <!-- Close button (top-right) -->
-            <Button Content="×" Focusable="False"
-                    Background="Transparent"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Top"
-                    Width="18" Height="18" Margin="0,0,1,0"
-                    Command="{Binding CloseCommand}"
-                    AutomationProperties.AutomationId="macro.button.close" />
         </Grid>
     </Border>
 </UserControl>
