@@ -58,6 +58,49 @@ public class GCodeInterpreterTests
         Assert.Equal(5, _machine.Y, 0.01);
     }
 
+    /// <summary>
+    /// G92 는 이동이 아니라 좌표 오프셋이다: 기계는 그대로 있고, 그 자리가 지정한 값으로 **읽히도록**
+    /// 오프셋이 정해진다. X/Y/Z 단어를 목적지로 다루면 기계가 그 값으로 달려가는데, 실제로 그랬다 —
+    /// DRO 의 0 을 누르면 축이 X0 으로 끌려가고 WPos·MPos 가 함께 0 이 되었다.
+    /// </summary>
+    [Fact]
+    public async Task G92_SetsAnOffsetWithoutMovingTheMachine()
+    {
+        await ExecuteAsync("G1 X10 F1000");
+
+        await ExecuteAsync("G92 X0");
+
+        Assert.Equal(10, _machine.X, 0.001);      // 기계는 그대로
+        Assert.Equal(0, _machine.WorkX, 0.001);   // 그 자리가 0 으로 읽힌다
+
+        // 단어 없이 G92 만 보내면 오프셋이 지워진다 — Grbl 이 G92 를 떼는 방식이다.
+        await ExecuteAsync("G92");
+
+        Assert.Equal(10, _machine.WorkX, 0.001);
+    }
+
+    /// <summary>
+    /// G10 L20 은 이동이 아니라 工件좌표계 원점 기록이다 — DRO 의 0 버튼이 보내는 줄이 이것이다.
+    /// 기계는 그대로 있고, 그 자리가 DRO 에서 0 으로 읽힌다. G92 와 달리 G54 에 남으므로 G 코드가
+    /// 참조하는 값 자체가 바뀐다.
+    /// </summary>
+    [Fact]
+    public async Task G10_L20_SetsTheWorkOriginWithoutMovingTheMachine()
+    {
+        await ExecuteAsync("G1 X10 F1000");
+
+        await ExecuteAsync("G10 L20 P0 X0");
+
+        Assert.Equal(10, _machine.X, 0.001);              // 기계는 그대로
+        Assert.Equal(0, _machine.WorkX, 0.001);           // 그 자리가 0 으로 읽힌다
+        Assert.Equal(10, _machine.WorkOffsets[0], 0.001); // G54 X 오프셋에 기록됐다
+
+        // P 는 좌표계를 고른다: P1 = G54, P2 = G55.
+        await ExecuteAsync("G10 L20 P2 X0");
+
+        Assert.Equal(10, _machine.WorkOffsets[3], 0.001);
+    }
+
     [Fact]
     public async Task G1_Linear_MovesCorrectly()
     {

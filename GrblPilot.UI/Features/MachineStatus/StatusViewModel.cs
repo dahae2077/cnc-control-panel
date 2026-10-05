@@ -334,55 +334,63 @@ public partial class StatusViewModel : ObservableObject
         await _grbl.UnlockAsync(ct);
     }
 
-    // ── Zero axes (G92) ────────────────────────────────
+    // ── Zero axes ──────────────────────────────────────
+    //
+    // G10 L20 P0 writes the *active work coordinate system* (G54 unless the operator picked another),
+    // so the value the DRO shows and the value a program reads are the same one — the DRO is the
+    // origin GCode works from. G92 would leave only a temporary offset that the next program does not
+    // see. P0 means "the active system", and the legacy ioSender zeroed the same way
+    // (CNC Controls/DROControl.xaml.cs: "G10L20P0" + axis + "0").
+    //
+    // None of these touch the machine coordinates: only homing can move that origin.
 
-    /// <summary>G92 X0 — X축 영점 설정</summary>
+    /// <summary>G10 L20 P0 X0 — X축을 지금 위치로 (활성 工件좌표계의 원점)</summary>
     [RelayCommand]
     private async Task ZeroXAsync(CancellationToken ct)
     {
-        await _grbl.SendLineAsync("G92 X0", ct);
+        await _grbl.SendLineAsync("G10 L20 P0 X0", ct);
     }
 
-    /// <summary>G92 Y0 — Y축 영점 설정</summary>
+    /// <summary>G10 L20 P0 Y0 — Y축을 지금 위치로</summary>
     [RelayCommand]
     private async Task ZeroYAsync(CancellationToken ct)
     {
-        await _grbl.SendLineAsync("G92 Y0", ct);
+        await _grbl.SendLineAsync("G10 L20 P0 Y0", ct);
     }
 
-    /// <summary>G92 Z0 — Z축 영점 설정</summary>
+    /// <summary>G10 L20 P0 Z0 — Z축을 지금 위치로</summary>
     [RelayCommand]
     private async Task ZeroZAsync(CancellationToken ct)
     {
-        await _grbl.SendLineAsync("G92 Z0", ct);
+        await _grbl.SendLineAsync("G10 L20 P0 Z0", ct);
     }
 
-    /// <summary>G92 A0 — A축(회전) 영점 설정</summary>
+    /// <summary>G10 L20 P0 A0 — A축(회전)을 지금 위치로</summary>
     [RelayCommand]
     private async Task ZeroAAsync(CancellationToken ct)
     {
-        await _grbl.SendLineAsync("G92 A0", ct);
+        await _grbl.SendLineAsync("G10 L20 P0 A0", ct);
     }
 
-    /// <summary>G92 B0 — B축(회전) 영점 설정</summary>
+    /// <summary>G10 L20 P0 B0 — B축(회전)을 지금 위치로</summary>
     [RelayCommand]
     private async Task ZeroBAsync(CancellationToken ct)
     {
-        await _grbl.SendLineAsync("G92 B0", ct);
+        await _grbl.SendLineAsync("G10 L20 P0 B0", ct);
     }
 
-    /// <summary>G92 C0 — C축(회전) 영점 설정</summary>
+    /// <summary>G10 L20 P0 C0 — C축(회전)을 지금 위치로</summary>
     [RelayCommand]
     private async Task ZeroCAsync(CancellationToken ct)
     {
-        await _grbl.SendLineAsync("G92 C0", ct);
+        await _grbl.SendLineAsync("G10 L20 P0 C0", ct);
     }
 
-    /// <summary>G92 X0 Y0 Z0 — 전체 축 영점 설정</summary>
+    /// <summary>G90 G10 L20 P0 X0 Y0 Z0 — 전체 축을 지금 위치로</summary>
     [RelayCommand]
     private async Task ZeroAllAsync(CancellationToken ct)
     {
-        await _grbl.SendLineAsync("G92 X0 Y0 Z0", ct);
+        await _grbl.SendLineAsync("G90 G10 L20 P0 X0 Y0 Z0", ct);
     }
 
     // ── Spindle direction ──────────────────────────────

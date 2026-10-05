@@ -64,6 +64,10 @@ public class GCodeInterpreter
 
         bool hasMotion = false;
         bool isRapid = false;
+        bool isG92 = false;
+        bool isG10 = false;
+        double? g10L = null;
+        int? g10P = null;
 
         foreach (var (letter, value) in words)
         {
@@ -101,7 +105,11 @@ public class GCodeInterpreter
                             break;
                         case 90: _machine.IsAbsoluteMode = true; break;
                         case 91: _machine.IsAbsoluteMode = false; break;
-                        case 92: // G92 offsets handled via X/Y/Z words
+                        case 10: // G10 — write a work coordinate system's origin (see isG10 below)
+                            isG10 = true;
+                            break;
+                        case 92: // G92 — a coordinate offset, not a move (handled after the words)
+                            isG92 = true;
                             break;
                         case 93: break; // Inverse time
                         case 94: break; // Feed per minute
@@ -132,17 +140,21 @@ public class GCodeInterpreter
                     }
                     break;
 
+                // G92 and G10 both name axes in order to set up a coordinate system: those words are a
+                // value to hold the position at, not a destination, so they must not arm a move.
+                // Arming one — which is what happened before — drove the machine to the value:
+                // zeroing the DRO yanked the axis to X0 instead of leaving an origin behind.
                 case 'X':
                     targetX = value;
-                    if (!hasMotion) hasMotion = _machine.IsAbsoluteMode;
+                    if (!hasMotion && !isG92 && !isG10) hasMotion = _machine.IsAbsoluteMode;
                     break;
                 case 'Y':
                     targetY = value;
-                    if (!hasMotion) hasMotion = _machine.IsAbsoluteMode;
+                    if (!hasMotion && !isG92 && !isG10) hasMotion = _machine.IsAbsoluteMode;
                     break;
                 case 'Z':
                     targetZ = value;
-                    if (!hasMotion) hasMotion = _machine.IsAbsoluteMode;
+                    if (!hasMotion && !isG92 && !isG10) hasMotion = _machine.IsAbsoluteMode;
                     break;
                 case 'F':
                     feedRate = value;
@@ -152,8 +164,15 @@ public class GCodeInterpreter
                     spindleRpm = value;
                     _machine.SpindleRPM = (int)value;
                     break;
+                case 'L':
+                    g10L = value; // G10: 2 = absolute offset, 20 = "this position is the origin"
+                    break;
                 case 'P':
-                    dwellSeconds = value; // seconds for G4
+                    // One word, two meanings: G4's dwell in seconds, G10's coordinate system number.
+                    if (isG10)
+                        g10P = (int)value;
+                    else
+                        dwellSeconds = value;
                     break;
                 case 'T':
                     toolIndex = (int)value;
@@ -166,6 +185,58 @@ public class GCodeInterpreter
         // executed (and not acknowledged) until the operator confirms the change.
         if (_machine.ToolChangePending)
             return (string.Empty, 0);
+
+        // G10 — write a work coordinate system's origin, and the machine does not move. L20 takes the
+        // value as the position the machine is standing at ("this spot is X0"), L2 as an absolute
+        // offset in machine coordinates; P names the system (0 = the active one, 1..6 = G54..G59).
+        // The L20 sum is the one WorkX uses: WorkX = X - WorkOffsetX - G92OffsetX.
+        if (isG10)
+        {
+            if (g10L is 2d or 20d)
+            {
+                int system = g10P ?? 0;
+                int index = system == 0 ? _machine.ActiveCoordSystem : system;
+
+                if (index is >= 1 and <= 6)
+                {
+                    int slot = (index - 1) * 3;
+
+                    if (targetX.HasValue)
+                        _machine.WorkOffsets[slot] = g10L == 20d
+                            ? _machine.X - _machine.G92OffsetX - targetX.Value
+                            : targetX.Value;
+                    if (targetY.HasValue)
+                        _machine.WorkOffsets[slot + 1] = g10L == 20d
+                            ? _machine.Y - _machine.G92OffsetY - targetY.Value
+                            : targetY.Value;
+                    if (targetZ.HasValue)
+                        _machine.WorkOffsets[slot + 2] = g10L == 20d
+                            ? _machine.Z - _machine.G92OffsetZ - targetZ.Value
+                            : targetZ.Value;
+                }
+            }
+
+            return ("ok", 0);
+        }
+
+        // G92 — a coordinate offset, and the machine does not move. The offset is picked so the
+        // current position *reads* as the value given; with no words at all the offset is cleared,
+        // which is how Grbl takes a G92 back off. The model is
+        // WorkX = X - WorkOffsetX - G92OffsetX.
+        if (isG92)
+        {
+            if (targetX.HasValue)
+                _machine.G92OffsetX = _machine.X - _machine.WorkOffsetX - targetX.Value;
+            if (targetY.HasValue)
+                _machine.G92OffsetY = _machine.Y - _machine.WorkOffsetY - targetY.Value;
+            if (targetZ.HasValue)
+                _machine.G92OffsetZ = _machine.Z - _machine.WorkOffsetZ - targetZ.Value;
+
+            if (!targetX.HasValue && !targetY.HasValue && !targetZ.HasValue)
+                _machine.G92OffsetX = _machine.G92OffsetY = _machine.G92OffsetZ = 0d;
+
+            return ("ok", 0);
+        }
 
         // Handle G4 dwell
         if (dwellSeconds.HasValue)

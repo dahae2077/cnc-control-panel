@@ -37,9 +37,12 @@ public class ResponseBuilder
             _ => _machine.State.ToString()
         };
 
-        double wcoX = -_machine.WorkOffsetX;
-        double wcoY = -_machine.WorkOffsetY;
-        double wcoZ = -_machine.WorkOffsetZ;
+        // WCO is what WPos falls short of MPos by (WPos = MPos - WCO), and a G92 offset is part of it,
+        // exactly as the machine works it out in WorkX. Leaving G92 out of this sum made the reported
+        // WPos disagree with the position the machine actually drives to.
+        double wcoX = -(_machine.WorkOffsetX + _machine.G92OffsetX);
+        double wcoY = -(_machine.WorkOffsetY + _machine.G92OffsetY);
+        double wcoZ = -(_machine.WorkOffsetZ + _machine.G92OffsetZ);
 
         string acc = BuildAccessoryString();
 
