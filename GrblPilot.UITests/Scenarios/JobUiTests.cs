@@ -106,24 +106,27 @@ public sealed class JobUiTests(ITestOutputHelper output) : UiTestBase(output)
 
             session.Ui.Invoke("job.button.cycleStart");
 
-            session.Ui.WaitFor(() => session.Job.CurrentLine >= 6, TimeSpan.FromSeconds(20))
+            session.Ui.WaitFor(() => (session.Main.GCodeList?.ExecutedLine ?? 0) >= 6, TimeSpan.FromSeconds(20))
                 .Should().BeTrue($"the run must get going before its colours mean anything\n" +
                                  session.DumpState());
 
             session.Ui.Pump();
 
-            int current = session.Job.CurrentLine;
+            // The listing colours itself by the line the *machine* has reached, which the shell relays
+            // from the viewer (the coordinates the controller reports). The lines this app has had
+            // acknowledged lead the axes by a planner buffer, so the job's own counter is ahead of it —
+            // showing that instead would tell the operator the program is further along than it is.
+            int machine = session.Main.GCodeList!.ExecutedLine;
             session.Job.State.Should().Be(JobState.Running,
                 "the colours mean 'behind' and 'in progress', so the run has to still be in flight");
-            current.Should().BeLessThan(grid.Items.Count - 1,
-                $"a line after the current one must exist to check ({current} of {grid.Items.Count})");
+            machine.Should().BeLessThan(grid.Items.Count - 1,
+                $"a line after the current one must exist to check ({machine} of {grid.Items.Count})");
+            machine.Should().BeLessThan(session.Job.CurrentLine,
+                "the listing follows the machine, not the acknowledged lines");
 
-            session.Main.GCodeList!.ExecutedLine.Should().Be(current,
-                "the listing follows the same line reports the job bar shows");
-
-            Color executed = TextColorOf(session, grid, (int)current - 3);
-            Color inProgress = TextColorOf(session, grid, (int)current - 1);
-            Color pending = TextColorOf(session, grid, (int)current + 1);
+            Color executed = TextColorOf(session, grid, machine - 3);
+            Color inProgress = TextColorOf(session, grid, machine - 1);
+            Color pending = TextColorOf(session, grid, machine + 1);
 
             executed.R.Should().Be(executed.G).And.Be(executed.B, "lines behind are grey");
             executed.Should().NotBe(theme, "and visibly dimmer than an untouched line");
@@ -158,10 +161,10 @@ public sealed class JobUiTests(ITestOutputHelper output) : UiTestBase(output)
             // can never be read as the same thing. (While a row *is* selected the theme's selected-row
             // style owns its text colour — the highlight is what the operator is looking at, so the
             // state colours are asserted on the rows the selection is not on.)
-            grid.SelectedItem = grid.Items[(int)current - 1];
+            grid.SelectedItem = grid.Items[machine - 1];
             session.Ui.Pump();
 
-            var selectedRow = (DataGridRow)grid.ItemContainerGenerator.ContainerFromIndex((int)current - 1);
+            var selectedRow = (DataGridRow)grid.ItemContainerGenerator.ContainerFromIndex(machine - 1);
             selectedRow.IsSelected.Should().BeTrue();
 
             Color selectionBackground = ((SolidColorBrush)selectedRow.Background).Color;
@@ -169,7 +172,7 @@ public sealed class JobUiTests(ITestOutputHelper output) : UiTestBase(output)
             selectionBackground.Should().NotBe(executed, "nor the executed colour");
 
             // And the selection does not disturb the rest of the listing.
-            TextColorOf(session, grid, (int)current - 4).Should().Be(executed,
+            TextColorOf(session, grid, machine - 4).Should().Be(executed,
                 "the line above is still dimmed while another one is selected");
 
             Output.WriteLine($"listing colours: executed=grey ({executed}), current=green ({inProgress}), " +

@@ -192,6 +192,12 @@ public sealed class ViewerUiTests(ITestOutputHelper output) : UiTestBase(output)
             viewModel.ExecutedSegmentCount.Should().BeLessThan(segments,
                 "acknowledged lines are not the machine's position — the highlight must not run ahead");
 
+            // The program listing reads the same line, so it lags the sender's counter too: the
+            // operator must not be told the program is further along than the machine is.
+            session.Job.CurrentLine.Should().BeGreaterThan(session.Main.GCodeList!.ExecutedLine,
+                $"the listing must show the machine's line, not the acknowledged line " +
+                $"(acked={session.Job.CurrentLine}, machine={session.Main.GCodeList.ExecutedLine})");
+
             // …and the highlight catches up once the machine has actually got there.
             session.Ui.WaitFor(() => session.Status.MposX >= 24.9, TimeSpan.FromSeconds(20))
                 .Should().BeTrue($"the machine must run the program to the end\n{session.DumpState()}");
