@@ -9,4 +9,5 @@
   <Project Path="GrblPilot.UITests/GrblPilot.UITests.csproj" />
   <Project Path="GrblPilot.ViewerHarness/GrblPilot.ViewerHarness.csproj" />
   <Project Path="GrblPilot.Wpf.App/GrblPilot.Wpf.App.csproj" />
+  <Project Path="GrblPilot.Wpf.ViewerHarness/GrblPilot.Wpf.ViewerHarness.csproj" />
 </Solution>

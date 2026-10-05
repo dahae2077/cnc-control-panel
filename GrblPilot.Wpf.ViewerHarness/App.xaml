@@ -1,0 +1,12 @@
+<Application x:Class="GrblPilot.Wpf.ViewerHarness.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ThemeMode="Dark"
+             ShutdownMode="OnMainWindowClose">
+
+    <!-- The harness shows the production canvas, so it needs the same resources (converters, control
+         templates, localisation) the application installs — see App.xaml.cs. -->
+    <Application.Resources>
+        <ResourceDictionary />
+    </Application.Resources>
+</Application>
