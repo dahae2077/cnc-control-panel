@@ -167,8 +167,8 @@ FlaUI 조회의 유일한 언어 독립 키다(§6.5). **초안** — 실제 Vie
 | Phase | 체크 |
 |-------|------|
 | 0 | ✅ **완료(2026-10-05)** — ☑ 전 프로젝트 TFM `net10.0` ☑ `GrblPilot.Wpf.App` 생성(`UseWPF`, `NoWarn WPF0001`, `app.manifest`) ☑ `App.xaml` + Host + `AddGrblPilotWpfApp()` ☑ 빈 `MainWindow`(탭 7 + `AutomationId`) ☑ `GrblPilot.UITests` = `UiPlatform`·`UiSession`·`Ui`·`Pump`·`Capture` + 첫 시나리오(탭 7 선택·렌더·상태) ☑ §1 규칙 R1~R11 문서화. **미룸**: `AppThemes`(컨버터·문자열 사전이 생기는 Phase 1), `StatusPollingService`/`MachineModelService`/`DebugAutoConnect`(Phase 1) |
-| 1 | ☐ 서비스 7종(§2.2 앞 7개) ☐ `Converters.xaml`(+`BoolToVisibility`) ☐ `Locale/*.xaml` + `LocalizationService` ☐ `WpfThemeService`(이미 있음 — 구성만) ☐ `AppThemes` + `Themes/AppResources.xaml`(production·tests가 같은 사전) ☐ 하네스: 언어 전환·테마 전환·다이얼로그 |
-| 2 | ☐ 소형 뷰 9종(About·ErrorsAndAlarms·Connection·Language·StepperCalibration·Goto·Probing·Outline·WorkParameters) ☐ `WindowService` `switch` 갱신 |
+| 1 | 🟡 **거의 완료(2026-10-05)** — ☑ 서비스 8종(`AppConfig`·`MessageBox`·`MacroEditor`·`WpfTheme`·`Url`·`WpfUiDispatcher`·`Localization` + 프레임워크 무의존 이식 2종 `StatusPolling`·`MachineModel`·`DebugAutoConnect`) ☑ `Converters.xaml`(+`BoolToVisibility`) ☑ `Locale/*.xaml`(221키×2) + `LocalizationService` ☑ `AppThemes`(컨버터 사전 단일 진입, 멱등) ☑ 하네스: 언어 전환·미지원 문화권 폴백·테마 전환·사전 키 정합성·hosted service 구성. **미룸**: 다이얼로그 시나리오(`WindowService`는 뷰가 필요 → Phase 2), `Themes/AppResources.xaml`(문자열은 `LocalizationService`, 컨버터는 `AppThemes`가 이미 소유) |
+| 2 | ☐ 소형 뷰 9종(About·ErrorsAndAlarms·Connection·Language·StepperCalibration·Goto·Probing·Outline·WorkParameters) ☐ `WindowService` `switch` + 하네스 다이얼로그 시나리오 |
 | 3 | ☐ `DROControl`·`SignalsControl`·`MachinePositionView`·`FeedOverrideView`·`Spindle`/`Coolant`·`THCMonitor`·`StatusBarView` ☐ `JogButton`·`JogPanelInput`·`JogView` ☐ `MdiInput`·`MDIView` ☐ `ConsoleView`(+자동 스크롤) ☐ `GrblTabView` ☐ 하네스: 조그·MDI·콘솔 실기 경로 |
 | 4 | ☐ `Job`·`GCodeListView`(+D&D·따라가기) ☐ `OffsetView`·`SettingsView`(DataGrid)·`WorkParameters`·`Tools`·`Macros`·`Wizards`·`Converters` ☐ 하네스: 잡 스트리밍·공구교환 |
 | 5 | ☐ `ToolpathCanvas`·`ToolpathRenderer`·`ViewportDecorRenderer` ☐ `NumericField` ☐ `WindowFitting`(P/Invoke) ☐ `GrblPilot.Wpf.ViewerHarness` ☐ 픽셀 테스트 + FPS 실측(5만줄) |
