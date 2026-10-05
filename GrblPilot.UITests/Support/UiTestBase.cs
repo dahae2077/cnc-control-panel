@@ -52,6 +52,14 @@ public abstract class UiTestBase
 
                 scenario(session, artifacts);
 
+                // A binding or layout exception the UI thread swallowed belongs to this scenario: it
+                // is the only one that was running when it happened.
+                if (UiPlatform.TryTakeUnhandledException(out Exception? unhandled))
+                {
+                    throw new InvalidOperationException(
+                        $"The UI thread threw during '{name}': {unhandled!.Message}", unhandled);
+                }
+
                 AssertDesktopUntouched(session, foregroundBefore);
                 Output.WriteLine($"ui-test: '{name}' passed (artifacts: {artifacts.Root})");
             }

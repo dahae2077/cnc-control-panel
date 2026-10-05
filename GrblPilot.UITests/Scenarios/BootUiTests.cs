@@ -40,9 +40,10 @@ public sealed class BootUiTests(ITestOutputHelper output) : UiTestBase(output)
     public void SelectingEveryMainTab_ReachesTheViewModelAndShowsItsContent() =>
         RunScenario("boot-main-tabs", (session, _) =>
         {
-            session.Ui.Require<TabControl>("shell.tabs.main");
-            session.Ui.FindAll<TabItem>().Should().HaveCount(MainTabIds.Length,
-                "MainWindow.xaml declares the seven main tabs, and MainViewModel's index constants depend on them");
+            var mainTabs = session.Ui.Require<TabControl>("shell.tabs.main");
+            mainTabs.Items.Count.Should().Be(MainTabIds.Length,
+                "MainWindow.xaml declares the seven main tabs, and MainViewModel's index constants depend on them " +
+                "(count the strip itself: nested sub-tabs are TabItems too)");
 
             // Every header must be on screen, not just realized: a strip that renders one label is a
             // defect the vision pass on screen.png cannot settle on its own (AGENTS.md: OCR 만 믿지 않는다).

@@ -26,6 +26,27 @@ public static class UiPlatform
 {
     private static readonly object Gate = new();
     private static Dispatcher? _dispatcher;
+    private static Exception? _unhandled;
+
+    /// <summary>
+    /// Takes the exception the UI thread hit outside any scenario body, if there was one.
+    /// </summary>
+    /// <remarks>
+    /// An unhandled exception on the dispatcher would otherwise end the UI thread and kill the whole
+    /// test run — one broken binding would hide every other scenario's result. The platform keeps the
+    /// dispatcher alive and hands the exception to the scenario that was running, which is where the
+    /// failure belongs (measured: a read-only binding on <c>ToggleButton.IsChecked</c> did exactly
+    /// that).
+    /// </remarks>
+    public static bool TryTakeUnhandledException(out Exception? exception)
+    {
+        lock (Gate)
+        {
+            exception = _unhandled;
+            _unhandled = null;
+            return exception is not null;
+        }
+    }
 
     /// <summary>
     /// Runs <paramref name="action"/> on the UI thread and rethrows whatever it threw there, so a
@@ -82,6 +103,16 @@ public static class UiPlatform
             // ShutdownMode is explicit: scenarios close the window between runs, and that must not
             // take the process down with it.
             _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+
+            // Keep the thread alive when the UI throws (a broken binding, for example) and hand the
+            // exception to the scenario that was running — otherwise one defect kills the whole run.
+            dispatcher.UnhandledException += (_, args) =>
+            {
+                lock (Gate)
+                    _unhandled ??= args.Exception;
+
+                args.Handled = true;
+            };
 
             ready.TrySetResult(dispatcher);
             Dispatcher.Run();

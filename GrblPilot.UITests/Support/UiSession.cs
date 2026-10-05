@@ -8,6 +8,7 @@
 
 using System.Text;
 using System.Windows;
+using System.Windows.Controls;
 using GrblPilot.UI.Features.Job;
 using GrblPilot.UI.Features.Jog;
 using GrblPilot.UI.Features.MachineStatus;
@@ -117,7 +118,9 @@ public sealed class UiSession : IDisposable
                         $"title='{Window.Title}' size={Window.ActualWidth:F0}x{Window.ActualHeight:F0}");
         text.AppendLine($"view model  : title='{Main.WindowTitle}' mainTab={Main.MainTabIndex} " +
                         $"gcodeAreaTab={Main.GcodeAreaTabIndex} quickPanel='{Main.QuickPanel}'");
-        text.AppendLine($"tabs        : {Ui.FindAll<System.Windows.Controls.TabItem>().Count()} main tab(s)");
+        var mainTabs = Ui.Find("shell.tabs.main") as TabControl;
+        text.AppendLine($"tabs        : {mainTabs?.Items.Count ?? 0} main tab(s), " +
+                        $"{Ui.FindAll<System.Windows.Controls.TabItem>().Count()} tab item(s) in the tree");
         return text.ToString();
     }
 

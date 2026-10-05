@@ -1,0 +1,269 @@
+<UserControl x:Class="GrblPilot.Wpf.App.Shell.GrblTabView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:GrblPilot.UI.Shell;assembly=GrblPilot.UI"
+             xmlns:console="clr-namespace:GrblPilot.Wpf.App.Features.Console"
+             xmlns:goto="clr-namespace:GrblPilot.Wpf.App.Features.Goto"
+             xmlns:jog="clr-namespace:GrblPilot.Wpf.App.Features.Jog"
+             xmlns:machineStatus="clr-namespace:GrblPilot.Wpf.App.Features.MachineStatus"
+             xmlns:mdi="clr-namespace:GrblPilot.Wpf.App.Features.Mdi"
+             xmlns:outline="clr-namespace:GrblPilot.Wpf.App.Features.Outline"
+             xmlns:workParameters="clr-namespace:GrblPilot.Wpf.App.Features.WorkParameters"
+             AutomationProperties.AutomationId="grbl.tab">
+<DockPanel Margin="4">
+    <!-- ── Left column: DRO + signals ── -->
+    <Border DockPanel.Dock="Left" Width="228" Padding="6"
+            Margin="0,0,6,0"
+            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
+            Background="#2D2D2D"
+            AutomationProperties.AutomationId="grbl.panel.left">
+        <ScrollViewer>
+            <StackPanel DataContext="{Binding Status}">
+                <machineStatus:DROControl />
+                <!-- Avalonia's Separator draws a horizontal rule in WPF; a one-pixel Border is the
+                     divider here (rule R18). -->
+                <Border Height="1" Background="#444" Margin="0,6" />
+                <machineStatus:SignalsControl />
+            </StackPanel>
+        </ScrollViewer>
+    </Border>
+
+    <!-- ── Right column: control panels + vertical quick tabs ── -->
+    <!-- Jog is not a switchable panel: it stays at the bottom (MainViewModel.SwitchQuickPanel). -->
+    <DockPanel DockPanel.Dock="Right" Width="420" Margin="6,0,0,0">
+        <!-- Vertical quick-tab buttons on the right edge -->
+        <Border DockPanel.Dock="Right" Width="40"
+                Background="#2D2D2D"
+                BorderBrush="#555" BorderThickness="1">
+            <StackPanel>
+                <ToggleButton Content="M" Height="36" Width="38"
+                              FontWeight="Bold" FontSize="15"
+                              ToolTip="{DynamicResource Grbl_QuickMacro}"
+                              IsChecked="{Binding IsQuickPanelMacro, Mode=OneWay}"
+                              Command="{Binding SwitchQuickPanelCommand}"
+                              CommandParameter="Macro"
+                              AutomationProperties.AutomationId="grbl.quick.toggle.macro" />
+                <ToggleButton Content="G" Height="36" Width="38"
+                              FontWeight="Bold" FontSize="15"
+                              ToolTip="{DynamicResource Grbl_QuickGoto}"
+                              IsChecked="{Binding IsQuickPanelGoto, Mode=OneWay}"
+                              Command="{Binding SwitchQuickPanelCommand}"
+                              CommandParameter="Goto"
+                              AutomationProperties.AutomationId="grbl.quick.toggle.goto" />
+                <ToggleButton Content="O" Height="36" Width="38"
+                              FontWeight="Bold" FontSize="15"
+                              ToolTip="{DynamicResource Grbl_QuickOutline}"
+                              IsChecked="{Binding IsQuickPanelOutline, Mode=OneWay}"
+                              Command="{Binding SwitchQuickPanelCommand}"
+                              CommandParameter="Outline"
+                              AutomationProperties.AutomationId="grbl.quick.toggle.outline" />
+                <ToggleButton Content="MP" Height="36" Width="38"
+                              FontWeight="Bold" FontSize="11"
+                              ToolTip="{DynamicResource Grbl_QuickMachinePos}"
+                              IsChecked="{Binding IsQuickPanelMachinePos, Mode=OneWay}"
+                              Command="{Binding SwitchQuickPanelCommand}"
+                              CommandParameter="MachinePos"
+                              AutomationProperties.AutomationId="grbl.quick.toggle.machinePos" />
+            </StackPanel>
+        </Border>
+
+        <!-- Content area: quick panel (fills) + jog + MDI.
+             Declaring order is placement: the first Bottom child sits lowest, so MDI ends up at the
+             very bottom and the jog panel above it. -->
+        <DockPanel>
+            <!-- MDI input — bottom of the right column. -->
+            <mdi:MDIView DockPanel.Dock="Bottom" DataContext="{Binding MDI}" />
+            <!-- Jog — the most used manual control, so it is never hidden behind a quick tab.
+                 Wrapped in a ScrollViewer so a short window scrolls instead of squashing the buttons. -->
+            <ScrollViewer DockPanel.Dock="Bottom" Margin="0,4,0,0">
+                <jog:JogView DataContext="{Binding Jog}" />
+            </ScrollViewer>
+            <Grid>
+                <!-- ── Main panel (default) ── -->
+                <ScrollViewer Visibility="{Binding IsQuickPanelMain, Converter={StaticResource BoolToVisibility}}"
+                              AutomationProperties.AutomationId="grbl.quick.panel.main">
+                    <StackPanel>
+                        <Border Padding="6" Margin="0,0,0,4"
+                                BorderBrush="#555" BorderThickness="1" CornerRadius="3"
+                                Background="#2D2D2D">
+                            <workParameters:WorkParametersView DataContext="{Binding WorkParameters}" />
+                        </Border>
+                        <!-- Coolant / spindle / feed — one panel view per feature, all bound to the
+                             StatusViewModel. -->
+                        <machineStatus:CoolantPanelView DataContext="{Binding Status}" />
+                        <machineStatus:SpindlePanelView DataContext="{Binding Status}" />
+                        <machineStatus:FeedOverrideView DataContext="{Binding Status}" />
+                        <machineStatus:THCMonitorView DataContext="{Binding THCMonitor}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ── Macro panel (Phase 4: MacroExecuteView) ── -->
+                <ScrollViewer Visibility="{Binding IsQuickPanelMacro, Converter={StaticResource BoolToVisibility}}"
+                              AutomationProperties.AutomationId="grbl.quick.panel.macro">
+                    <TextBlock Text="Macro panel — MacroExecuteView (Phase 4)"
+                               Margin="8" Foreground="Gray" />
+                </ScrollViewer>
+
+                <!-- ── Goto panel ── -->
+                <ScrollViewer Visibility="{Binding IsQuickPanelGoto, Converter={StaticResource BoolToVisibility}}"
+                              AutomationProperties.AutomationId="grbl.quick.panel.goto">
+                    <StackPanel Margin="4">
+                        <goto:GotoView DataContext="{Binding Goto}" />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ── Outline panel ── -->
+                <ScrollViewer Visibility="{Binding IsQuickPanelOutline, Converter={StaticResource BoolToVisibility}}"
+                              AutomationProperties.AutomationId="grbl.quick.panel.outline">
+                    <StackPanel Margin="4">
+                        <outline:OutlineView DataContext="{Binding Outline}" />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ── Machine position panel ── -->
+                <ScrollViewer Visibility="{Binding IsQuickPanelMachinePos, Converter={StaticResource BoolToVisibility}}"
+                              AutomationProperties.AutomationId="grbl.quick.panel.machinePos">
+                    <StackPanel Margin="4">
+                        <machineStatus:MachinePositionView DataContext="{Binding MachinePosition}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </DockPanel>
+    </DockPanel>
+
+    <!-- ── Bottom control bar ── -->
+    <DockPanel DockPanel.Dock="Bottom">
+        <Border Padding="6,5" BorderBrush="#555"
+                BorderThickness="0,1,0,0" Background="#252525">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                    <Button Content="{DynamicResource Grbl_Home}" Width="90" Height="34"
+                            FontWeight="Bold" FontSize="15"
+                            Background="#444" Foreground="#E8E8E8"
+                            BorderBrush="#999" Margin="0,0,4,0"
+                            Command="{Binding Status.HomeCommand}"
+                            ToolTip="{DynamicResource Grbl_HomeTip}"
+                            AutomationProperties.AutomationId="grbl.button.home" />
+                    <Button Content="{DynamicResource Grbl_Unlock}" Width="80" Height="34"
+                            FontWeight="Bold" FontSize="15"
+                            Background="#444" Foreground="#E8E8E8"
+                            BorderBrush="#999" Margin="0,0,4,0"
+                            Command="{Binding Status.UnlockCommand}"
+                            ToolTip="{DynamicResource Grbl_UnlockTip}"
+                            AutomationProperties.AutomationId="grbl.button.unlock" />
+                    <Button Content="{DynamicResource Grbl_Reset}" Width="72" Height="34"
+                            FontWeight="Bold" FontSize="15"
+                            Background="#FF0000" Foreground="White"
+                            BorderBrush="#D00000"
+                            Command="{Binding Status.SoftResetCommand}"
+                            ToolTip="{DynamicResource Grbl_SoftResetTip}"
+                            AutomationProperties.AutomationId="grbl.button.reset" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal"
+                            HorizontalAlignment="Center"
+                            DataContext="{Binding Job}">
+                    <Button Content="{DynamicResource Job_CycleStart}" Width="120" Height="34"
+                            FontWeight="Bold" FontSize="15"
+                            Background="#4CAF50" Foreground="White"
+                            BorderBrush="#388E3C" Margin="0,0,4,0"
+                            Command="{Binding StartJobCommand}"
+                            IsEnabled="{Binding CanCycleStart}"
+                            ToolTip="{DynamicResource Job_StartTip}"
+                            AutomationProperties.AutomationId="job.button.cycleStart" />
+                    <Button Content="{DynamicResource Job_FeedHold}" Width="110" Height="34"
+                            FontWeight="Bold" FontSize="15"
+                            Background="#FF9800" Foreground="White"
+                            BorderBrush="#F57C00" Margin="0,0,4,0"
+                            Command="{Binding PauseJobCommand}"
+                            IsEnabled="{Binding CanPause}"
+                            ToolTip="{DynamicResource Job_PauseTip}"
+                            AutomationProperties.AutomationId="job.button.feedHold" />
+                    <Button Content="{DynamicResource Job_Stop}" Width="90" Height="34"
+                            FontWeight="Bold" FontSize="15"
+                            Background="#F44336" Foreground="White"
+                            BorderBrush="#D32F2F" Margin="0,0,4,0"
+                            Command="{Binding StopJobCommand}"
+                            IsEnabled="{Binding CanStop}"
+                            ToolTip="{DynamicResource Job_StopTip}"
+                            AutomationProperties.AutomationId="job.button.stop" />
+                    <Button Content="{DynamicResource Job_Rewind}" Width="100" Height="34"
+                            FontWeight="Bold" FontSize="15"
+                            Background="#607D8B" Foreground="White"
+                            BorderBrush="#455A64"
+                            Command="{Binding ResetCommand}"
+                            ToolTip="{DynamicResource Job_RewindTip}"
+                            AutomationProperties.AutomationId="job.button.rewind" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            DataContext="{Binding Job}">
+                    <ProgressBar Width="100" Height="14"
+                                 Value="{Binding ProgressPercent, Mode=OneWay}"
+                                 Minimum="0" Maximum="100"
+                                 VerticalAlignment="Center"
+                                 AutomationProperties.AutomationId="job.progress" />
+                    <TextBlock Text="{Binding ProgressPercent, StringFormat={}{0:F0}%}"
+                               Margin="6,0,0,0" MinWidth="36"
+                               VerticalAlignment="Center" FontSize="14"
+                               Foreground="#BBBBBB" />
+                    <!-- Avalonia's StringFormat escaped the braces ("\{0\}"); WPF only needs the {}
+                         prefix when the format starts with a brace. -->
+                    <TextBlock Text="{Binding CurrentLine, StringFormat='  {0}'}"
+                               VerticalAlignment="Center" FontSize="14"
+                               Foreground="#888"
+                               AutomationProperties.AutomationId="job.text.currentLine" />
+                    <TextBlock Text="{Binding TotalLines, StringFormat='/{0}'}"
+                               Margin="0,0,8,0"
+                               VerticalAlignment="Center" FontSize="14"
+                               Foreground="#888" />
+                    <TextBlock Text="{Binding FileName}"
+                               VerticalAlignment="Center" FontSize="14"
+                               MaxWidth="180" TextTrimming="CharacterEllipsis"
+                               ToolTip="{DynamicResource Job_CurrentFile}"
+                               Foreground="#BBB"
+                               AutomationProperties.AutomationId="job.text.file" />
+                    <TextBlock Text="{Binding ToolIndex, StringFormat='  T{0}'}"
+                               VerticalAlignment="Center" FontSize="14"
+                               Foreground="#888" />
+                    <!-- Manual tool change: the controller is holding the program until the operator
+                         confirms the change with cycle start. -->
+                    <TextBlock Text="{DynamicResource Job_ToolChangePrompt}"
+                               Visibility="{Binding IsAwaitingToolChange,
+                                   Converter={StaticResource BoolToVisibility}}"
+                               Margin="10,0,0,0"
+                               VerticalAlignment="Center" FontSize="14" FontWeight="Bold"
+                               Foreground="#FFB300"
+                               AutomationProperties.AutomationId="job.text.toolChangePrompt" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </DockPanel>
+
+    <!-- ── Centre: GCode sub-tabs ── -->
+    <!-- NOTE: no DataContext override here — the sub-tabs resolve GCodeList / Console against
+         MainViewModel. -->
+    <DockPanel>
+        <!-- Sub-tab order == MainViewModel.GcodeAreaTabIndex contract.
+             0 = program (listing ‖ 3D view), 1 = console. -->
+        <TabControl TabStripPlacement="Bottom" Margin="0,4,0,0"
+                    SelectedIndex="{Binding GcodeAreaTabIndex}"
+                    AutomationProperties.AutomationId="grbl.subtabs">
+            <TabItem Header="{DynamicResource Grbl_ProgramTab}"
+                     AutomationProperties.AutomationId="grbl.subtab.program">
+                <!-- Phase 4/5: the listing and the 3D view go side by side here, with a splitter. -->
+                <TextBlock Text="Program listing ‖ 3D view — GCodeListView / ToolpathView (Phases 4-5)"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
+            </TabItem>
+            <TabItem Header="{DynamicResource Grbl_ConsoleTab}"
+                     AutomationProperties.AutomationId="grbl.subtab.console">
+                <console:ConsoleView DataContext="{Binding Console}" Margin="4" />
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</DockPanel>
+</UserControl>

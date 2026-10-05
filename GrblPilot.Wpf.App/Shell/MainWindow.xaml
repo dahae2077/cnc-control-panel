@@ -31,8 +31,7 @@
 
             <!-- 'Grbl' is a protocol name, not a translated word. -->
             <TabItem Header="Grbl" AutomationProperties.AutomationId="shell.tab.grbl">
-                <TextBlock Text="Grbl tab — GrblTabView (Phase 3)"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
+                <shell:GrblTabView />
             </TabItem>
 
             <TabItem Header="{DynamicResource Menu_Probing}"

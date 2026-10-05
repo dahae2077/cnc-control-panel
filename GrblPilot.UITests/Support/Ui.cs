@@ -12,6 +12,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -72,18 +73,44 @@ public sealed class Ui
 
     // ── Interaction ─────────────────────────────────────────
 
-    /// <summary>Clicks a button, menu item or anything else that exposes the Invoke pattern.</summary>
+    /// <summary>
+    /// Clicks a button, menu item, toggle button or anything else the user can press.
+    /// </summary>
+    /// <remarks>
+    /// WPF exposes a press two ways: <see cref="IInvokeProvider"/> for buttons and menu items, and
+    /// <see cref="IToggleProvider"/> for toggle buttons — a <c>ToggleButton</c> has no Invoke pattern at
+    /// all (measured), so a harness that only knows Invoke cannot click the quick tabs.
+    /// </remarks>
     public void Invoke(string automationId)
     {
         UIElement element = Require<UIElement>(automationId);
-        var invoke = PeerOf(element)?.GetPattern(PatternInterface.Invoke) as IInvokeProvider
-            ?? throw new InvalidOperationException(
-                $"'{automationId}' ({element.GetType().Name}) exposes no Invoke pattern, so it cannot be " +
-                "clicked. Either the wiring is missing or a plain event handler stands where a command " +
-                "should be (that is exactly the class of defect this harness exists to catch).");
+        AutomationPeer? peer = PeerOf(element);
 
-        invoke.Invoke();
-        Pump();
+        if (peer?.GetPattern(PatternInterface.Invoke) is IInvokeProvider invoke)
+        {
+            invoke.Invoke();
+            Pump();
+            return;
+        }
+
+        if (peer?.GetPattern(PatternInterface.Toggle) is IToggleProvider toggle)
+        {
+            toggle.Toggle();
+
+            // UIA's Toggle pattern only flips IsChecked. In this app a toggle button's command hangs
+            // off Click, which only a real press raises — ButtonBase.OnClick runs both, so the harness
+            // runs both too, or it would test a state change nobody asked for.
+            if (element is ButtonBase button && button.Command?.CanExecute(button.CommandParameter) == true)
+                button.Command.Execute(button.CommandParameter);
+
+            Pump();
+            return;
+        }
+
+        throw new InvalidOperationException(
+            $"'{automationId}' ({element.GetType().Name}) exposes neither an Invoke nor a Toggle pattern, " +
+            "so it cannot be clicked. Either the wiring is missing or a plain event handler stands where a " +
+            "command should be (that is exactly the class of defect this harness exists to catch).");
     }
 
     /// <summary>Types <paramref name="text"/> into an input control through the Value pattern.</summary>
@@ -281,6 +308,13 @@ public sealed class Ui
     /// <summary>Peer object for an element; the entry point of every interaction above.</summary>
     public static AutomationPeer? PeerOf(UIElement element) =>
         UIElementAutomationPeer.CreatePeerForElement(element);
+
+    /// <summary>
+    /// Descendants of a container, by type — for the parts a control builds itself (the ScrollViewer
+    /// inside a <c>ListBox</c>, for example, which carries no id of its own).
+    /// </summary>
+    public static IEnumerable<T> DescendantsOf<T>(DependencyObject root) where T : DependencyObject =>
+        Descendants(root).OfType<T>();
 
     private static AutomationPeer? ItemPeer(TabControl? tabs, string automationId)
     {
