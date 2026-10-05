@@ -66,6 +66,8 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 "jog.button.y.minus", "jog.button.y.plus",
                 "jog.button.z.minus", "jog.button.z.plus",
                 "jog.button.a.minus", "jog.button.a.plus", "jog.button.cancel",
+                "jog.button.b.minus", "jog.button.b.plus",
+                "jog.button.c.minus", "jog.button.c.plus",
                 "dro.button.zero.x", "dro.button.zero.y", "dro.button.zero.z", "dro.button.zeroAll",
             ];
 
@@ -77,6 +79,35 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                     $"'{id}' is a finger target on the touch panel ({control.ActualWidth:F0}x{control.ActualHeight:F0})");
                 control.ActualHeight.Should().BeGreaterThanOrEqualTo(44d,
                     $"'{id}' is a finger target on the touch panel ({control.ActualWidth:F0}x{control.ActualHeight:F0})");
+            }
+        });
+
+    /// <summary>
+    /// The rotary pairs belong to axes the controller has not named yet, so they are laid out but
+    /// disabled — and a disabled button is exactly what the surface-wired audit skips, which is why
+    /// their wiring is pinned here. A jog button with no press/release pair would look live the
+    /// moment a four-axis machine connects.
+    /// </summary>
+    [Fact]
+    public void TheRotaryAxisButtons_AreLaidOutDisabledAndWired() =>
+        RunScenario("grbl-rotary-wired", (session, _) =>
+        {
+            foreach (string id in new[]
+            {
+                "jog.button.a.minus", "jog.button.a.plus",
+                "jog.button.b.minus", "jog.button.b.plus",
+                "jog.button.c.minus", "jog.button.c.plus",
+            })
+            {
+                Wpf.App.Controls.JogButton button = session.Ui.Require<Wpf.App.Controls.JogButton>(id);
+
+                button.PressCommand.Should().NotBeNull($"'{id}' must start a jog");
+                button.ReleaseCommand.Should().NotBeNull($"'{id}' must stop the jog it started");
+
+                // Laid out and taking its space — the panel must not resize when an axis turns out
+                // to exist — but not pressable until the controller has said which axes it has.
+                button.IsVisible.Should().BeTrue($"'{id}' keeps its place until an axis is ruled out");
+                button.IsEnabled.Should().BeFalse($"'{id}' must wait for the controller to name its axes");
             }
         });
 

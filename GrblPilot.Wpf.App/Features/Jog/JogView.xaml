@@ -14,9 +14,14 @@
          (rules R7/R20). FocusAdorner does not exist in WPF — FocusVisualStyle does (rule R21).
 
          Layout: X and Y are a cross — the direction an operator reaches for without reading — and Z
-         is a vertical pair to its right, the axis the head moves along. A (rotary) and Cancel sit
-         underneath. Every button is 76 wide so a thumb lands on it; a plain Button look is enough,
-         so nothing here restyles the controls. -->
+         is a vertical pair to its right, the axis the head moves along. The rotary axes A/B/C follow,
+         one pair per row. Every button is 76 wide so a thumb lands on it; a plain Button look is
+         enough, so nothing here restyles the controls.
+
+         The A/B/C pairs are laid out on every machine and switched with Visibility on their own row:
+         an axis the controller does not have is Hidden, never Collapsed, so the panel keeps its shape
+         and nothing shifts. Before the controller has named its axes they are on screen but disabled
+         (see JogViewModel.ReportedAxes). -->
     <UserControl.Resources>
         <Style x:Key="JogFrameStyle" TargetType="Border">
             <Setter Property="BorderBrush" Value="#555555" />
@@ -35,6 +40,8 @@
             ToolTip="{DynamicResource Grbl_JogFocusTip}">
         <Grid>
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -143,25 +150,68 @@
                 </Grid>
             </Grid>
 
-            <!-- A (rotary) and Cancel. -->
-            <StackPanel Grid.Row="3" Orientation="Horizontal">
-                <controls:JogButton Content="-A" Width="76" Height="48" Margin="2"
-                                    FontSize="18" FontWeight="Bold"
-                                    PressCommand="{Binding JogAMinusCommand}"
-                                    ReleaseCommand="{Binding JogStopCommand}"
-                                    IsEnabled="{Binding IsStepUsable}"
-                                    AutomationProperties.AutomationId="jog.button.a.minus" />
-                <controls:JogButton Content="+A" Width="76" Height="48" Margin="2"
-                                    FontSize="18" FontWeight="Bold"
-                                    PressCommand="{Binding JogAPlusCommand}"
-                                    ReleaseCommand="{Binding JogStopCommand}"
-                                    IsEnabled="{Binding IsStepUsable}"
-                                    AutomationProperties.AutomationId="jog.button.a.plus" />
+            <!-- ── A (rotary), with Cancel on the same line ──
+                 The pair is wrapped so that its Visibility (laid out, or hidden where the machine has
+                 no A) and its IsEnabled (the axis exists) both apply to the pair alone: Cancel stays
+                 live whatever the controller reports, and the buttons inside keep their step gate. -->
+            <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,2,0,0">
+                <StackPanel Orientation="Horizontal"
+                            Visibility="{Binding AxisAVisible, Converter={StaticResource BoolToHiddenVisibility}}"
+                            IsEnabled="{Binding AxisAEnabled}">
+                    <controls:JogButton Content="-A" Width="76" Height="48" Margin="2"
+                                        FontSize="18" FontWeight="Bold"
+                                        PressCommand="{Binding JogAMinusCommand}"
+                                        ReleaseCommand="{Binding JogStopCommand}"
+                                        IsEnabled="{Binding IsStepUsable}"
+                                        AutomationProperties.AutomationId="jog.button.a.minus" />
+                    <controls:JogButton Content="+A" Width="76" Height="48" Margin="2"
+                                        FontSize="18" FontWeight="Bold"
+                                        PressCommand="{Binding JogAPlusCommand}"
+                                        ReleaseCommand="{Binding JogStopCommand}"
+                                        IsEnabled="{Binding IsStepUsable}"
+                                        AutomationProperties.AutomationId="jog.button.a.plus" />
+                </StackPanel>
                 <Button Content="{DynamicResource Common_CancelButton}" Width="76" Height="48"
                         Margin="16,2,2,2" FontSize="16"
                         Command="{Binding JogCancelCommand}"
                         IsEnabled="{Binding IsJogging}"
                         AutomationProperties.AutomationId="jog.button.cancel" />
+            </StackPanel>
+
+            <!-- ── B (rotary) ── -->
+            <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,2,0,0"
+                        Visibility="{Binding AxisBVisible, Converter={StaticResource BoolToHiddenVisibility}}"
+                        IsEnabled="{Binding AxisBEnabled}">
+                <controls:JogButton Content="-B" Width="76" Height="48" Margin="2"
+                                    FontSize="18" FontWeight="Bold"
+                                    PressCommand="{Binding JogBMinusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.b.minus" />
+                <controls:JogButton Content="+B" Width="76" Height="48" Margin="2"
+                                    FontSize="18" FontWeight="Bold"
+                                    PressCommand="{Binding JogBPlusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.b.plus" />
+            </StackPanel>
+
+            <!-- ── C (rotary) ── -->
+            <StackPanel Grid.Row="5" Orientation="Horizontal" Margin="0,2,0,0"
+                        Visibility="{Binding AxisCVisible, Converter={StaticResource BoolToHiddenVisibility}}"
+                        IsEnabled="{Binding AxisCEnabled}">
+                <controls:JogButton Content="-C" Width="76" Height="48" Margin="2"
+                                    FontSize="18" FontWeight="Bold"
+                                    PressCommand="{Binding JogCMinusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.c.minus" />
+                <controls:JogButton Content="+C" Width="76" Height="48" Margin="2"
+                                    FontSize="18" FontWeight="Bold"
+                                    PressCommand="{Binding JogCPlusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.c.plus" />
             </StackPanel>
         </Grid>
     </Border>

@@ -93,3 +93,23 @@ public sealed class EmptyStringToVisibilityConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => DependencyProperty.UnsetValue;
 }
+
+/// <summary>
+/// A boolean that decides whether an element keeps its place: <c>false</c> is
+/// <see cref="Visibility.Hidden"/>, never <c>Collapsed</c>, so an element that disappears leaves its
+/// space behind instead of shifting everything around it.
+/// </summary>
+/// <remarks>
+/// The jog panel's A/B/C pairs use it. Those buttons are laid out for axes the controller may not
+/// have, and hiding the ones it does not have must not move the Cancel button or resize the panel.
+/// </remarks>
+public sealed class BoolToHiddenVisibilityConverter : IValueConverter
+{
+    /// <inheritdoc />
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => value is bool flag && flag ? Visibility.Visible : Visibility.Hidden;
+
+    /// <inheritdoc />
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => value is Visibility visibility && visibility == Visibility.Visible;
+}

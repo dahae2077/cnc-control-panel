@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using GrblPilot.UI.Features.Jog;
 using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Mdi;
+using NSubstitute;
 
 namespace GrblPilot.IntegrationTests.Scenarios;
 
@@ -31,6 +32,9 @@ public class GrblResponseParsingTests : IDisposable
             .AddSingleton<ICommunicationStream>(_mockStream)
             .AddSingleton<IGrblProtocol, GrblProtocol>()
             .AddSingleton<IMachineState, MachineState>()
+            // The jog panel reads the controller's axis list when a link comes up. These scenarios
+            // drive status reports directly, so the service is a stand-in that never connects.
+            .AddSingleton(Substitute.For<Infrastructure.ICommunicationService>())
             .AddSingleton<StatusViewModel>()
             .AddSingleton<JogViewModel>()
             .AddSingleton<MDIViewModel>()

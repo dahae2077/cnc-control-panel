@@ -22,5 +22,8 @@
     <!-- TextBox.Watermark does not exist in WPF: an overlay hint shows while the text is empty (R21). -->
     <converters:EmptyStringToVisibilityConverter x:Key="EmptyStringToVisibility" />
     <converters:EmptyStringToVisibilityConverter x:Key="EmptyStringToVisibilityConverter" />
+    <!-- false keeps the element's place (Hidden, not Collapsed): the jog panel's A/B/C pairs are
+         laid out for axes the controller may not have, and hiding one must not shift the rest. -->
+    <converters:BoolToHiddenVisibilityConverter x:Key="BoolToHiddenVisibility" />
 
 </ResourceDictionary>

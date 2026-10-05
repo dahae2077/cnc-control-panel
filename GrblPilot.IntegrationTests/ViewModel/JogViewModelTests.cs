@@ -5,6 +5,7 @@ using GrblPilot.IntegrationTests.Mocks;
 using Microsoft.Extensions.DependencyInjection;
 
 using GrblPilot.UI.Features.Jog;
+using NSubstitute;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
 
@@ -29,6 +30,10 @@ public class JogViewModelTests : IDisposable
             .AddSingleton<ICommunicationStream>(_mockStream)
             .AddSingleton<IGrblProtocol, GrblProtocol>()
             .AddSingleton<IMachineState, MachineState>()
+            // The panel learns which axes exist when a link comes up (JogViewModel reads the $I+
+            // axis list on Connected). These tests jog without connecting, so the service is a
+            // stand-in that never raises the event.
+            .AddSingleton(Substitute.For<Infrastructure.ICommunicationService>())
             .AddSingleton<JogViewModel>()
             .BuildServiceProvider();
     }

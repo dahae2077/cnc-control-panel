@@ -41,6 +41,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Utilities;
+using GrblPilot.Infrastructure;
+using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.Jog;
 
@@ -57,6 +59,7 @@ namespace GrblPilot.UI.Features.Jog;
 public partial class JogViewModel : ObservableObject
 {
     private readonly IGrblProtocol _grbl;
+    private readonly IUiDispatcher? _dispatcher;
 
     /// <summary>Predefined jog step distances in mm, in the order the step selector shows them.</summary>
     public static readonly double[] JogSteps = [0.001, 0.01, 0.1, 1.0, 10.0];
@@ -87,9 +90,15 @@ public partial class JogViewModel : ObservableObject
     /// The only constructor. <paramref name="grbl"/> is the protocol service — the ViewModel
     /// never opens a stream itself, so tests can substitute the protocol.
     /// </summary>
-    public JogViewModel(IGrblProtocol grbl)
+    public JogViewModel(IGrblProtocol grbl, ICommunicationService commService, IUiDispatcher? dispatcher = null)
     {
         _grbl = grbl;
+        _dispatcher = dispatcher;
+
+        // The controller names its axes once per link, in the $I+ handshake ("[AXS:4:XYZA]"). That
+        // is the only place the count comes from, so it is read on connect rather than at
+        // construction — see ReportedAxes for what the panel does with the answer.
+        commService.Connected += (_, _) => _ = DetectAxesAsync();
     }
 
     // ── Jog parameters ──────────────────────────────────
@@ -162,6 +171,49 @@ public partial class JogViewModel : ObservableObject
     /// </summary>
     public string StepText => $"{CurrentStepDistance:0.###} mm";
 
+    // ── Which axes the machine has ──────────────────────
+
+    /// <summary>
+    /// Axis letters the controller reported, or empty while it has not said. Plain Grbl answers the
+    /// handshake without an axis list, and that empty answer is itself the answer: see
+    /// <see cref="AxesKnown"/>.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AxesKnown))]
+    [NotifyPropertyChangedFor(nameof(AxisAVisible))]
+    [NotifyPropertyChangedFor(nameof(AxisAEnabled))]
+    [NotifyPropertyChangedFor(nameof(AxisBVisible))]
+    [NotifyPropertyChangedFor(nameof(AxisBEnabled))]
+    [NotifyPropertyChangedFor(nameof(AxisCVisible))]
+    [NotifyPropertyChangedFor(nameof(AxisCEnabled))]
+    private string _reportedAxes = string.Empty;
+
+    /// <summary>True once the controller has said which axes it has.</summary>
+    public bool AxesKnown => ReportedAxes.Length > 0;
+
+    /// <remarks>
+    /// The A/B/C pairs are laid out on every machine and switched with <see cref="Visibility"/>
+    /// only — an axis is hidden, never collapsed, so the panel keeps its shape. Before the
+    /// controller has answered they stay on screen but disabled: a machine nobody has asked yet
+    /// must not look like one that cannot jog rotary axes.
+    /// </remarks>
+    public bool AxisAVisible => !AxesKnown || ReportedAxes.Contains('A');
+
+    /// <inheritdoc cref="AxisAVisible" />
+    public bool AxisAEnabled => AxesKnown && ReportedAxes.Contains('A');
+
+    /// <inheritdoc cref="AxisAVisible" />
+    public bool AxisBVisible => !AxesKnown || ReportedAxes.Contains('B');
+
+    /// <inheritdoc cref="AxisAVisible" />
+    public bool AxisBEnabled => AxesKnown && ReportedAxes.Contains('B');
+
+    /// <inheritdoc cref="AxisAVisible" />
+    public bool AxisCVisible => !AxesKnown || ReportedAxes.Contains('C');
+
+    /// <inheritdoc cref="AxisAVisible" />
+    public bool AxisCEnabled => AxesKnown && ReportedAxes.Contains('C');
+
     // ── X axis ──────────────────────────────────────────
 
     [RelayCommand]
@@ -218,6 +270,34 @@ public partial class JogViewModel : ObservableObject
         await PressJogAsync("A", positive: false, ct);
     }
 
+    // ── B axis (rotary) ─────────────────────────────────
+
+    [RelayCommand]
+    private async Task JogBPlusAsync(CancellationToken ct)
+    {
+        await PressJogAsync("B", positive: true, ct);
+    }
+
+    [RelayCommand]
+    private async Task JogBMinusAsync(CancellationToken ct)
+    {
+        await PressJogAsync("B", positive: false, ct);
+    }
+
+    // ── C axis (rotary) ─────────────────────────────────
+
+    [RelayCommand]
+    private async Task JogCPlusAsync(CancellationToken ct)
+    {
+        await PressJogAsync("C", positive: true, ct);
+    }
+
+    [RelayCommand]
+    private async Task JogCMinusAsync(CancellationToken ct)
+    {
+        await PressJogAsync("C", positive: false, ct);
+    }
+
     // ── Release / Cancel ────────────────────────────────
 
     /// <summary>
@@ -254,6 +334,44 @@ public partial class JogViewModel : ObservableObject
     }
 
     // ── Internal ────────────────────────────────────────
+
+    /// <summary>
+    /// Reads the axis list out of the controller's handshake and publishes it as
+    /// <see cref="ReportedAxes"/>.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="GrblFirmwareInfo.NumAxes"/> stays 0 until something actually reports a count —
+    /// <c>[AXS:n:letters]</c> always sets it, and only GrblHAL's <c>[OPT:...]</c> carries one — so a
+    /// zero here means "no answer", not "no axes". Without that test the default
+    /// <see cref="GrblFirmwareInfo.AxisLetters"/> ("XYZABCUVW") would read as a six-axis machine.
+    /// </remarks>
+    private async Task DetectAxesAsync()
+    {
+        try
+        {
+            GrblFirmwareInfo? info = await _grbl.GetFirmwareInfoAsync().ConfigureAwait(false);
+
+            string axes = info is { NumAxes: > 0 }
+                ? info.AxisLetters[..Math.Min(info.NumAxes, info.AxisLetters.Length)]
+                : string.Empty;
+
+            Post(() => ReportedAxes = axes);
+        }
+        catch (Exception)
+        {
+            // A controller that will not answer leaves the axes unknown, which the panel shows as
+            // the extended buttons laid out but disabled. Failing the connect over it would be worse.
+        }
+    }
+
+    /// <summary>Runs bound-state changes on the UI thread; the handshake runs on a worker.</summary>
+    private void Post(Action action)
+    {
+        if (_dispatcher is null)
+            action();
+        else
+            _dispatcher.Post(action);
+    }
 
     /// <summary>
     /// Press of a jog button or key. A held key repeats at the OS rate, and holding must not
