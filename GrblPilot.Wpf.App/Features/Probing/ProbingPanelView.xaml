@@ -23,14 +23,18 @@
       surface-wired audit skips it on purpose).
     -->
     <UserControl.Resources>
-        <!-- The pad's buttons: TouchButtonCompact with the margin the grid cells expect, filling the
-             cell rather than being as wide as its two-character label. BasedOn is required — a custom
-             Style replaces the Fluent implicit style and the button would fall back to the Aero2 look. -->
+        <!-- The pad's buttons — a fixed target, not one as wide as its two-character label: X and Y are
+             squares (76x76, a fingertip lands on them without aiming) and Z is the same fixed width
+             stretched down the pad's height. BasedOn is required — a custom Style replaces the Fluent
+             implicit style and the button would fall back to the Aero2 look. -->
         <Style x:Key="ProbeDirectionButton" TargetType="Button"
                BasedOn="{StaticResource TouchButtonCompact}">
+            <Setter Property="Width" Value="76" />
+            <Setter Property="Height" Value="76" />
             <Setter Property="MinWidth" Value="0" />
             <Setter Property="Margin" Value="2" />
             <Setter Property="Padding" Value="0" />
+            <Setter Property="FontSize" Value="17" />
             <Setter Property="FontWeight" Value="Bold" />
         </Style>
     </UserControl.Resources>
@@ -42,19 +46,20 @@
             <TextBlock Text="{DynamicResource Menu_Probing}" FontWeight="Bold" FontSize="15"
                        Foreground="#E8E8E8" Margin="0,0,0,6" />
 
-            <!-- The direction pad: X/Y cross on the left, the Z pair beside it — the jog pad's layout. -->
+            <!-- The direction pad: X/Y cross on the left, the Z pair beside it — the jog pad's layout,
+                 with the buttons as fixed squares (Z the same width, stretched down the pad's height). -->
             <Grid HorizontalAlignment="Left">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="64" />
-                    <ColumnDefinition Width="64" />
-                    <ColumnDefinition Width="64" />
+                    <ColumnDefinition Width="80" />
+                    <ColumnDefinition Width="80" />
+                    <ColumnDefinition Width="80" />
                     <ColumnDefinition Width="8" />
-                    <ColumnDefinition Width="64" />
+                    <ColumnDefinition Width="80" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="48" />
-                    <RowDefinition Height="48" />
-                    <RowDefinition Height="48" />
+                    <RowDefinition Height="80" />
+                    <RowDefinition Height="80" />
+                    <RowDefinition Height="80" />
                 </Grid.RowDefinitions>
 
                 <Button Grid.Row="0" Grid.Column="1" Style="{StaticResource ProbeDirectionButton}"
@@ -70,15 +75,19 @@
                         Content="-Y" Command="{Binding SelectDirectionCommand}" CommandParameter="-Y"
                         AutomationProperties.AutomationId="probing.button.y.minus" />
 
+                <!-- Z: the square's width, but stretched down the whole pad — the axis the head travels
+                     along, drawn as the long axis (Height=Auto overrides the style's square). -->
                 <Grid Grid.Row="0" Grid.RowSpan="3" Grid.Column="4">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <Button Grid.Row="0" Style="{StaticResource ProbeDirectionButton}"
+                            Height="Auto" VerticalAlignment="Stretch"
                             Content="+Z" Command="{Binding SelectDirectionCommand}" CommandParameter="+Z"
                             AutomationProperties.AutomationId="probing.button.z.plus" />
                     <Button Grid.Row="1" Style="{StaticResource ProbeDirectionButton}"
+                            Height="Auto" VerticalAlignment="Stretch"
                             Content="-Z" Command="{Binding SelectDirectionCommand}" CommandParameter="-Z"
                             AutomationProperties.AutomationId="probing.button.z.minus" />
                 </Grid>

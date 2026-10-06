@@ -53,6 +53,25 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
             {
                 session.Ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
             }
+
+            // The pad's shape is the contract: X and Y are fixed squares (a fingertip lands on them
+            // without aiming) and Z keeps that width stretched down the pad's height, because Z is the
+            // axis the head travels along.
+            foreach (string id in new[] { "probing.button.x.minus", "probing.button.x.plus",
+                                          "probing.button.y.minus", "probing.button.y.plus" })
+            {
+                var square = session.Ui.Require<Button>(id);
+                square.ActualWidth.Should().BeApproximately(square.ActualHeight, 0.5,
+                    $"'{id}' must be square ({square.ActualWidth:F0}x{square.ActualHeight:F0})");
+            }
+
+            foreach (string id in new[] { "probing.button.z.minus", "probing.button.z.plus" })
+            {
+                var vertical = session.Ui.Require<Button>(id);
+                vertical.ActualHeight.Should().BeGreaterThan(vertical.ActualWidth,
+                    $"'{id}' must be stretched vertically " +
+                    $"({vertical.ActualWidth:F0}x{vertical.ActualHeight:F0})");
+            }
         });
 
     /// <summary>
