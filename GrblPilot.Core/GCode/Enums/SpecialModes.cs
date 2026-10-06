@@ -6,13 +6,6 @@
 
 namespace GrblPilot.Core.GCode;
 
-public enum Dialect
-{
-    Grbl,
-    GrblHAL,
-    LinuxCNC
-}
-
 public enum ToolLengthOffset
 {
     Cancel = 0,         // G49 (Default: Must be zero)

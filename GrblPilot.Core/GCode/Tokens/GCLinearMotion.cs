@@ -26,25 +26,3 @@ public class GCLinearMotion : GCAxisCommand9
     }
 }
 
-/// <summary>
-/// Absolute linear motion with an explicit motion command reference.
-/// </summary>
-public class GCAbsLinearMotion : GCAxisCommand9
-{
-    public GCAbsLinearMotion()
-    { }
-
-    public GCAbsLinearMotion(Commands command, Commands motion, uint lnr,
-                             double[] values, AxisFlags axisFlags, bool blockDelete)
-        : base(command, lnr, values, axisFlags, blockDelete)
-    {
-        Motion = motion;
-    }
-
-    public Commands Motion { get; private set; }
-
-    public new string ToString()
-    {
-        return base.ToString();
-    }
-}

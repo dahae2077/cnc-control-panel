@@ -21,39 +21,12 @@ public enum GrblStates
     Sleep
 }
 
-public enum GrblMode
-{
-    Normal = 0,
-    Laser,
-    Lathe
-}
-
 public enum GrblEncoderMode
 {
     Unknown = 0,
     FeedRate = 1,
     RapidRate = 2,
     SpindleRPM = 3
-}
-
-public enum StreamingState
-{
-    NoFile = 0,
-    Idle,
-    Send,
-    SendMDI,
-    Home,
-    Halted,
-    FeedHold,
-    ToolChange,
-    Start,
-    Stop,
-    Paused,
-    JobFinished,
-    Reset,
-    AwaitResetAck,
-    Disabled,
-    Error
 }
 
 public enum HomedState

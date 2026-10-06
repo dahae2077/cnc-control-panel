@@ -10,11 +10,8 @@ using GrblPilot.Core.Utilities;
 namespace GrblPilot.Core.GCode.Tokens;
 
 /// <summary>
-/// Token for feed rate (F word) and G93/G94/G95 feed-rate mode selection.
+/// Token for the feed rate (F word).
 /// </summary>
-
-// ---- F word value ----
-
 public class GCFeedrate : GCodeToken
 {
     public GCFeedrate()
@@ -38,26 +35,4 @@ public class GCFeedrate : GCodeToken
     {
         return "F" + Feedrate.ToInvariantString();
     }
-}
-
-// ---- G93 / G94 / G95 mode ----
-
-public class GCFeedRateMode : GCodeToken
-{
-    public GCFeedRateMode()
-    { }
-
-    public GCFeedRateMode(Commands command, uint lnr, bool blockDelete)
-        : base(command, lnr, blockDelete)
-    { }
-
-    public GCFeedRateMode(uint lnr, FeedRateMode feedRateMode, bool blockDelete)
-        : base(feedRateMode == FeedRateMode.UnitsPerMin ? Commands.G94
-             : (feedRateMode == FeedRateMode.InverseTime ? Commands.G93 : Commands.G95),
-               lnr, blockDelete)
-    { }
-
-    public FeedRateMode FeedRateMode => Command == Commands.G94
-        ? FeedRateMode.UnitsPerMin
-        : (Command == Commands.G93 ? FeedRateMode.InverseTime : FeedRateMode.UnitsPerRev);
 }
