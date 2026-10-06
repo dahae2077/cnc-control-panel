@@ -278,8 +278,9 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 
 **커밋 금지 대상** (미추적 상태로 남긴다)
 
-- **벤더 로컬 클론** — `Vector-master/`, `toggle-switch-control-master/`, `AForge2.2.5/`.
-  자체 `.git`을 가진 클론이라 그대로 `add`하면 **깨진 gitlink**가 된다
+- **자체 `.git` 을 가진 벤더 클론** — 그대로 `add` 하면 **깨진 gitlink** 가 된다. 빌드에 필요해
+  저장소에 넣어야 하면 먼저 `.git` 을 지운다(`Vector-master/` 가 그렇게 들어왔다 —
+  `GrblPilot.Core` 가 `RP.Math`·`RP.Math.Vector3` 을 ProjectReference 로 쓴다)
 - **스크래치/도구 잔해** — `c/`, `.reasonix/`
 - **빌드 산출물** — `bin/`, `obj/` (`.gitignore`에 포함됨)
 
