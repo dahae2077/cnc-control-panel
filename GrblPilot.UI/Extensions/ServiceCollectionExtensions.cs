@@ -71,6 +71,10 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IWindowService, NullWindowService>();
         services.TryAddSingleton<IUiDispatcher, ImmediateUiDispatcher>();
 
+        // Screen requests: a feature (a wizard that just loaded a program) asks for the main screen,
+        // and the shell is the one that selects its tab. Framework-agnostic, like the modal state.
+        services.TryAddSingleton<IShellNavigation, ShellNavigation>();
+
         // Modal bookkeeping: the shell dims the main window while a modal is open. The host's
         // window service enters it around every modal show (it is framework-agnostic on purpose, so
         // the shell can bind to it without knowing how a modal is shown).

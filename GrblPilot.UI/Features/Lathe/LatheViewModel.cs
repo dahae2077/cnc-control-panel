@@ -1,13 +1,12 @@
 /*
  * LatheViewModel.cs - part of ioSender UI library
  *
- * The lathe wizard: the parameters of one operation, the program they generate, and the button that
- * hands that program to the job.
+ * The lathe wizard: the parameters of one operation, the picture and the program they add up to, and
+ * the button that hands that program to the job.
  *
  * v0.01 / 2026-10-07 / Io Engineering (Terje Io)
  */
 
-using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -18,21 +17,36 @@ using GrblPilot.UI.Services;
 namespace GrblPilot.UI.Features.Lathe;
 
 /// <summary>
-/// The lathe wizard — a small CAM: an operation, the numbers to cut it with, the GCode they add up
-/// to, and one action that puts that GCode into the job.
+/// One step of the preview's manual: where it sits in the sequence, and what to call it.
+/// </summary>
+/// <remarks>
+/// The index is the step's own place in <see cref="LathePreview.Stages"/>, which is what the drawing
+/// control needs to know which step to draw — the caption is only for the operator.
+/// </remarks>
+public sealed record LatheStep(int Index, string Caption)
+{
+    /// <summary>The step's number as the operator counts them, from one.</summary>
+    public int Number => Index + 1;
+}
+
+/// <summary>
+/// The lathe wizard — a small CAM: an operation, the numbers to cut it with, the picture and the GCode
+/// they add up to, and one action that puts that GCode into the job.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The program is regenerated as the operator changes a number, because the wizard's promise is that
-/// what is on screen <em>is</em> what will run; there is no separate "calculate" step to forget. The
-/// generator is pure, so regenerating on every keystroke costs a few hundred string formats.
+/// Both the picture and the program are rebuilt as the operator changes a number, because the wizard's
+/// promise is that what is on screen <em>is</em> what will run; there is no separate "calculate" step
+/// to forget. The generator and the preview builder are both pure and share one pass schedule
+/// (<see cref="LatheGeometry"/>), so regenerating on every keystroke costs a few hundred computations
+/// and the two cannot disagree.
 /// </para>
 /// <para>
 /// The wizard does not stream anything itself. Loading the program into <see cref="IJobRunner"/> makes
 /// it the app's loaded program: the listing and the toolpath show it, the progress follows it, and the
-/// main screen's cycle start runs it under the sender's flow control. So a generated program is
-/// reviewed and started exactly the way a file is, and there is one place in the app that sends a
-/// program to the controller.
+/// main screen's cycle start runs it under the sender's flow control. The wizard then asks the shell
+/// for the main screen (<see cref="IShellNavigation"/>), so the operator lands where the program is run
+/// rather than wondering where it went.
 /// </para>
 /// <para>
 /// Only the numbers the chosen operation reads are on screen; the rest are collapsed rather than greyed
@@ -42,22 +56,34 @@ namespace GrblPilot.UI.Features.Lathe;
 public partial class LatheViewModel : ObservableObject
 {
     private readonly ILatheProgramGenerator _generator;
+    private readonly ILathePreviewBuilder _previewBuilder;
     private readonly IJobRunner _jobs;
     private readonly ILocalizationService? _localization;
+    private readonly IShellNavigation? _navigation;
 
-    /// <summary>The program the current parameters generate, shared by the preview and the load.</summary>
+    /// <summary>The program the current parameters generate, shared by the read-out and the load.</summary>
     private LatheProgram _program = LatheProgram.Invalid(LatheError.InvalidDimensions);
 
+    /// <summary>The picture of the cut, built from the same parameters as the program.</summary>
+    private LathePreview _preview = LathePreview.Invalid(0);
+
+    /// <summary>The steps of the cut, named for the operator.</summary>
+    private IReadOnlyList<LatheStep> _steps = [];
+
     /// <summary>
-    /// Builds the wizard. The generator comes from Core (it is pure), and the job runner is what the
-    /// generated program is handed to — the one thing in the app that streams lines to a controller.
+    /// Builds the wizard. The generator and the preview builder come from Core (both are pure), the job
+    /// runner is what the generated program is handed to — the one thing in the app that streams lines
+    /// to a controller — and the navigation is how the wizard asks the shell for the main screen.
     /// </summary>
-    public LatheViewModel(ILatheProgramGenerator generator, IJobRunner jobs,
-                          ILocalizationService? localization = null)
+    public LatheViewModel(ILatheProgramGenerator generator, ILathePreviewBuilder previewBuilder,
+                          IJobRunner jobs, ILocalizationService? localization = null,
+                          IShellNavigation? navigation = null)
     {
         _generator = generator ?? throw new ArgumentNullException(nameof(generator));
+        _previewBuilder = previewBuilder ?? throw new ArgumentNullException(nameof(previewBuilder));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
         _localization = localization;
+        _navigation = navigation;
 
         Rebuild();
     }
@@ -248,8 +274,24 @@ public partial class LatheViewModel : ObservableObject
 
     // ── What the parameters add up to ───────────────────
 
+    /// <summary>
+    /// The picture of the cut: the material drawn as it comes down, one step at a time. The view draws
+    /// it rather than the ViewModel turning it into pixels, so nothing here knows about a canvas.
+    /// </summary>
+    public LathePreview Preview => _preview;
+
+    /// <summary>
+    /// The steps of the cut as the operator reads them — the manual the preview column lists beside the
+    /// drawing. Each step carries its own place in the sequence, so the drawing control can look the
+    /// step up.
+    /// </summary>
+    public IReadOnlyList<LatheStep> Steps => _steps;
+
+    /// <summary>The step the finished part is drawn in, for the large view.</summary>
+    public int LastStepIndex => _preview.LastStageIndex;
+
     /// <summary>The generated program, one line per row — what the operator reviews before loading it.</summary>
-    public string Preview => _program.Lines.Count > 0
+    public string Program => _program.Lines.Count > 0
         ? string.Join(Environment.NewLine, _program.Lines)
         : Text("Lathe_PreviewEmpty", "Nothing to generate yet.");
 
@@ -298,12 +340,14 @@ public partial class LatheViewModel : ObservableObject
 
     /// <summary>
     /// Put the generated program into the job, where it becomes the loaded program: the listing and the
-    /// toolpath show it and the main screen's cycle start runs it.
+    /// toolpath show it and the main screen's cycle start runs it. The shell is then asked for that
+    /// screen, so the operator is shown where the program is run.
     /// </summary>
     /// <remarks>
     /// Loading rather than running: the machine must not start cutting because a number was changed and
     /// a button pressed on this screen. The operator still starts the run from the one cycle-start
-    /// control the shell has, after seeing the program in the listing.
+    /// control the shell has, after seeing the program in the listing — which is the screen this hands
+    /// them to.
     /// </remarks>
     [RelayCommand(CanExecute = nameof(CanLoad))]
     private void LoadIntoJob()
@@ -315,6 +359,10 @@ public partial class LatheViewModel : ObservableObject
         Status = string.Format(CultureInfo.CurrentCulture,
             Text("Lathe_LoadedFormat", "'{0}' is loaded into the job. Press Cycle Start on the main screen to run it."),
             name);
+
+        // The program is where the main screen runs it, so take the operator there rather than leaving
+        // them on the wizard wondering where it went. The shell owns which screen that is.
+        _navigation?.ShowMainScreen();
     }
 
     /// <summary>
@@ -379,20 +427,74 @@ public partial class LatheViewModel : ObservableObject
     partial void OnSurfaceSpeedChanged(double value) => Rebuild();
     partial void OnMaxRpmChanged(double value) => Rebuild();
 
-    /// <summary>Rebuilds the program from the parameters and tells the view what changed.</summary>
+    /// <summary>Rebuilds the program and the picture from the parameters, and tells the view.</summary>
     private void Rebuild()
     {
         _program = _generator.Generate(Operation, Parameters);
+        _preview = _previewBuilder.Build(Operation, Parameters);
+        _steps = BuildSteps(_preview);
         Status = string.Empty;
 
+        OnPropertyChanged(nameof(Program));
         OnPropertyChanged(nameof(Preview));
+        OnPropertyChanged(nameof(Steps));
+        OnPropertyChanged(nameof(LastStepIndex));
         OnPropertyChanged(nameof(Summary));
         OnPropertyChanged(nameof(Error));
         OnPropertyChanged(nameof(CanLoad));
         LoadIntoJobCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>The parameters the generator is given.</summary>
+    /// <summary>Names each step of the cut, in the operator's language.</summary>
+    private IReadOnlyList<LatheStep> BuildSteps(LathePreview preview)
+    {
+        var steps = new List<LatheStep>(preview.Stages.Count);
+
+        foreach (LathePreviewStage stage in preview.Stages)
+            steps.Add(new LatheStep(steps.Count, Caption(stage)));
+
+        return steps;
+    }
+
+    /// <summary>
+    /// What one step is called: the stock it starts from, or the cut it makes and the size it reaches.
+    /// The wording follows the step's own kind, which the builder sets from the operation.
+    /// </summary>
+    private string Caption(LathePreviewStage stage)
+    {
+        string template = stage.Kind switch
+        {
+            LatheStageKind.Stock => Text("Lathe_StepStock", "Stock Ø{0}"),
+            LatheStageKind.Facing => Text("Lathe_StepFacing", "Face to {0} mm"),
+            LatheStageKind.Roughing => Text("Lathe_StepRoughing", "Rough to Ø{0}"),
+            LatheStageKind.Finishing => Text("Lathe_StepFinishing", "Finish"),
+            LatheStageKind.Grooving => Text("Lathe_StepGrooving", "Groove at {0} mm"),
+            LatheStageKind.Parting => Text("Lathe_StepParting", "Part off"),
+            LatheStageKind.Boring => Text("Lathe_StepBoring", "Bore to Ø{0}"),
+            LatheStageKind.Threading => Text("Lathe_StepThreading", "Thread infeed {0} mm"),
+            _ => string.Empty,
+        };
+
+        // The number the wording names: the size a roughing step came down to, the depth a facing or
+        // grooving step reached, the infeed a threading pass took.
+        double? number = stage.Kind switch
+        {
+            LatheStageKind.Stock => stage.KeyDiameter,
+            LatheStageKind.Facing => stage.KeyZ,
+            LatheStageKind.Roughing => stage.KeyDiameter,
+            LatheStageKind.Grooving => stage.KeyZ,
+            LatheStageKind.Boring => stage.KeyDiameter,
+            LatheStageKind.Threading => stage.KeyZ,
+            _ => null,
+        };
+
+        return number is double value
+            ? string.Format(CultureInfo.CurrentCulture, template,
+                value.ToString("0.###", CultureInfo.InvariantCulture))
+            : template;
+    }
+
+    /// <summary>The parameters the generator and the preview are given.</summary>
     private LatheParameters Parameters => new()
     {
         StockDiameter = StockDiameter,

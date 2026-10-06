@@ -69,10 +69,16 @@ public partial class MainViewModel : ObservableObject
     /// (see <c>IFeatureModule</c>), so the shell asks for the ones it needs instead of enumerating
     /// twenty constructor parameters — see <see cref="IShellFeatures"/>.
     /// </summary>
-    public MainViewModel(IShellFeatures features, IModalState modalState)
+    public MainViewModel(IShellFeatures features, IModalState modalState, IShellNavigation navigation)
     {
         ArgumentNullException.ThrowIfNull(features);
         ArgumentNullException.ThrowIfNull(modalState);
+        ArgumentNullException.ThrowIfNull(navigation);
+
+        // A feature that hands the operator something to run — a wizard that just loaded a program —
+        // asks for the main screen, and the shell is what answers. The request is the feature's, the
+        // tab is the shell's: that is what keeps the two from having to know each other.
+        navigation.MainScreenRequested += (_, _) => MainTabIndex = MainScreenTabIndex;
 
         // Features the chrome and the tab strip cannot work without.
         Connection = features.Require<ConnectionViewModel>();
@@ -180,6 +186,9 @@ public partial class MainViewModel : ObservableObject
     private void OpenProgram() => GcodeAreaTabIndex = 0;
 
     // ── Main tab selection (Main / Probing / Lathe / Offsets / Tools) ──
+
+    /// <summary>Index of the shell's main operating screen — the rail's first tab (job, DRO, program).</summary>
+    public const int MainScreenTabIndex = 0;
 
     /// <summary>Index of the selected main tab declared by <c>MainWindow.xaml</c>.</summary>
     /// <remarks>

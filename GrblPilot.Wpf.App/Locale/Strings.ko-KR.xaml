@@ -254,16 +254,27 @@
     <sys:String x:Key="Lathe_ThreadCanned">G76 캔드 사이클 (패스를 컨트롤러가 계산)</sys:String>
     <sys:String x:Key="Lathe_ThreadRepeated">G33 반복 패스 (패스를 여기서 계산)</sys:String>
     <sys:String x:Key="Lathe_ThreadingNote">나사 가공은 이송을 주축에 묶어야 합니다 — grblHAL 중에서도 일부 빌드만 G33·G76을 받습니다.</sys:String>
-    <sys:String x:Key="Lathe_Preview">생성된 G코드</sys:String>
+    <sys:String x:Key="Lathe_Preview">미리보기</sys:String>
+    <sys:String x:Key="Lathe_PreviewSteps">단계별 설명</sys:String>
     <sys:String x:Key="Lathe_PreviewEmpty">(치수를 고치면 프로그램이 만들어집니다)</sys:String>
+    <!-- 단계별 설명의 한 줄씩: 처음 소재, 그리고 패스마다 깎은 뒤의 모습. -->
+    <sys:String x:Key="Lathe_StepStock">소재 Ø{0}</sys:String>
+    <sys:String x:Key="Lathe_StepFacing">단면 {0} mm</sys:String>
+    <sys:String x:Key="Lathe_StepRoughing">황삭 Ø{0}</sys:String>
+    <sys:String x:Key="Lathe_StepFinishing">정삭</sys:String>
+    <sys:String x:Key="Lathe_StepGrooving">홈 {0} mm</sys:String>
+    <sys:String x:Key="Lathe_StepParting">절단</sys:String>
+    <sys:String x:Key="Lathe_StepBoring">내경 Ø{0}</sys:String>
+    <sys:String x:Key="Lathe_StepThreading">나사 절입 {0} mm</sys:String>
+    <sys:String x:Key="Lathe_GCode">G코드</sys:String>
     <sys:String x:Key="Lathe_SummaryFormat">프로그램: {0}줄 · {1}패스</sys:String>
     <sys:String x:Key="Lathe_SummaryDiameterFormat">프로그램: {0}줄 · {1}패스 · 목표 Ø{2} mm</sys:String>
     <sys:String x:Key="Lathe_InvalidDimensions">모든 치수·이송·절입은 0보다 커야 합니다.</sys:String>
     <sys:String x:Key="Lathe_NoMaterial">완성 치수가 소재 안에 있지 않습니다 — 깎여 나갈 것이 없습니다.</sys:String>
     <sys:String x:Key="Lathe_ToolDoesNotFit">공구가 홈보다 넓어 벽까지 함께 잘립니다.</sys:String>
     <sys:String x:Key="Lathe_Load">작업에 불러오기</sys:String>
-    <sys:String x:Key="Lathe_LoadTip">생성한 프로그램을 작업에 올립니다. 메인 화면의 사이클 시작으로 실행합니다</sys:String>
-    <sys:String x:Key="Lathe_LoadedFormat">'{0}' 프로그램을 작업에 불러왔습니다. 메인 화면에서 사이클 시작을 누르면 실행됩니다.</sys:String>
+    <sys:String x:Key="Lathe_LoadTip">생성한 프로그램을 작업에 올리고 메인 화면으로 이동합니다. 사이클 시작으로 실행합니다</sys:String>
+    <sys:String x:Key="Lathe_LoadedFormat">'{0}' 프로그램을 작업에 불러왔습니다. 메인 화면으로 이동합니다 — 사이클 시작을 누르면 실행됩니다.</sys:String>
     <sys:String x:Key="Lathe_StartNote">시작 전에 공구와 원점, 그리고 X·Z가 안전 거리 밖에 있는지 확인하십시오. 지름 모드(G7)를 받지 않는 컨트롤러는 X를 반지름으로 읽습니다.</sys:String>
     <!-- 밀링 마법사 — 간이 CAM. 면치기·사각 포켓·원형 포켓(구멍)을 G코드로 만들고 작업에 불러온다. -->
     <sys:String x:Key="Menu_MillingWizards">밀링 마법사</sys:String>

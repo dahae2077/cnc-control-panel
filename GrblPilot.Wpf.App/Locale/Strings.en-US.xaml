@@ -257,16 +257,27 @@
     <sys:String x:Key="Lathe_ThreadCanned">G76 canned cycle (the passes are the controller's)</sys:String>
     <sys:String x:Key="Lathe_ThreadRepeated">G33 repeated passes (the passes are worked out here)</sys:String>
     <sys:String x:Key="Lathe_ThreadingNote">Threading needs the feed locked to the spindle, and only some grblHAL builds accept G33 and G76.</sys:String>
-    <sys:String x:Key="Lathe_Preview">Generated GCode</sys:String>
+    <sys:String x:Key="Lathe_Preview">Preview</sys:String>
+    <sys:String x:Key="Lathe_PreviewSteps">Step by step</sys:String>
     <sys:String x:Key="Lathe_PreviewEmpty">(fix the numbers to generate a program)</sys:String>
+    <!-- The step captions: the stock, then what each pass leaves. -->
+    <sys:String x:Key="Lathe_StepStock">Stock Ø{0}</sys:String>
+    <sys:String x:Key="Lathe_StepFacing">Face to {0} mm</sys:String>
+    <sys:String x:Key="Lathe_StepRoughing">Rough to Ø{0}</sys:String>
+    <sys:String x:Key="Lathe_StepFinishing">Finish</sys:String>
+    <sys:String x:Key="Lathe_StepGrooving">Groove at {0} mm</sys:String>
+    <sys:String x:Key="Lathe_StepParting">Part off</sys:String>
+    <sys:String x:Key="Lathe_StepBoring">Bore to Ø{0}</sys:String>
+    <sys:String x:Key="Lathe_StepThreading">Thread infeed {0} mm</sys:String>
+    <sys:String x:Key="Lathe_GCode">GCode</sys:String>
     <sys:String x:Key="Lathe_SummaryFormat">Program: {0} lines · {1} passes</sys:String>
     <sys:String x:Key="Lathe_SummaryDiameterFormat">Program: {0} lines · {1} passes · Ø{2} mm</sys:String>
     <sys:String x:Key="Lathe_InvalidDimensions">Every size, feed and step has to be greater than zero.</sys:String>
     <sys:String x:Key="Lathe_NoMaterial">The finished size is not inside the material, so nothing would come off.</sys:String>
     <sys:String x:Key="Lathe_ToolDoesNotFit">The tool is wider than the groove: it would take the walls with it.</sys:String>
     <sys:String x:Key="Lathe_Load">Load into job</sys:String>
-    <sys:String x:Key="Lathe_LoadTip">Put the generated program into the job. Press Cycle Start on the main screen to run it</sys:String>
-    <sys:String x:Key="Lathe_LoadedFormat">'{0}' is loaded into the job. Press Cycle Start on the main screen to run it.</sys:String>
+    <sys:String x:Key="Lathe_LoadTip">Put the generated program into the job and go to the main screen. Press Cycle Start to run it</sys:String>
+    <sys:String x:Key="Lathe_LoadedFormat">'{0}' is loaded into the job. Switching to the main screen — press Cycle Start to run it.</sys:String>
     <sys:String x:Key="Lathe_StartNote">Check the tool, the zero, and that X and Z clear the work before you start. A controller that does not accept diameter mode (G7) reads X as a radius.</sys:String>
     <!-- Milling wizard — a small CAM: face an area, clear a pocket, bore a hole, and load the GCode
          it generates into the job. -->
