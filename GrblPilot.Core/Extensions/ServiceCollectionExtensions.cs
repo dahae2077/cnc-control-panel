@@ -81,6 +81,10 @@ public static class ServiceCollectionExtensions
         // never sends anything itself — the wizard hands its program to the job runner above.
         services.AddSingleton<IMillingProgramGenerator, MillingProgramGenerator>();
 
+        // The wizard's own picture: the block from above and from the front, and the levels between,
+        // built from the same parameters and the same pass schedule as the program (MillingGeometry).
+        services.AddSingleton<IMillingPreviewBuilder, MillingPreviewBuilder>();
+
         // The lathe wizard's CAM. The same shape as the milling one — pure and stateless, and it
         // hands its program to the job runner rather than sending anything to a controller.
         services.AddSingleton<ILatheProgramGenerator, LatheProgramGenerator>();

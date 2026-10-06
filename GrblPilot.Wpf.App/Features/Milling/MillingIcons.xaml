@@ -8,17 +8,21 @@
   Each picture is the operation it stands for, so the operator picks by what will be cut rather than by
   the name of it:
 
-    face    the area being faced, with the raster running off both edges — the cutter covers the
-            boundary, which is what makes the pass reach the whole edge. The boundary is a *dashed*
-            thin line: it is the area the operator marked out, not a wall, and a pocket's picture has
-            to be the one with solid thick walls.
-    pocket  a pocket's walls (solid and thick), with the raster kept a cutter's radius inside them.
-    round   a hole's wall (solid and thick), with the boring path: the helix entry and the widening
-            circles.
+    face     the area being faced, with the raster running off both edges — the cutter covers the
+             boundary, which is what makes the pass reach the whole edge. The boundary is a *dashed*
+             thin line: it is the area the operator marked out, not a wall, and a pocket's picture has
+             to be the one with solid thick walls.
+    pocket   a pocket's walls (solid and thick), with the raster kept a cutter's radius inside them.
+    round    a hole's wall (solid and thick), with the boring path: the helix entry and the widening
+             circles.
+    slot     the channel a cutter leaves, its walls solid and thick, with the feed running along it.
+    contour  the part (solid and thick), with the toolpath going round its outside a cutter's radius
+             clear of every wall.
+    drill    the hole, with the tool pecking down into it from above.
 
   The palette is the panels' own (ContentPanels.xaml): outlines in the muted text colour, the area's
   boundary one step dimmer, and the toolpath in the shell's blue — so the icons sit in the page instead
-  of on it. All three are drawn in the same 32x32 box (the transparent backing rectangle) so they lay
+  of on it. All six are drawn in the same 32x32 box (the transparent backing rectangle) so they lay
   out identically.
 -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -104,6 +108,97 @@
                             <EllipseGeometry Center="16,16" RadiusX="6" RadiusY="6" />
                             <EllipseGeometry Center="16,16" RadiusX="9" RadiusY="9" />
                             <LineGeometry StartPoint="19,16" EndPoint="25,16" />
+                        </GeometryGroup>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- A slot: the channel one cutter leaves, with the feed running along it. -->
+    <DrawingImage x:Key="Milling_IconSlot">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0,0 L32,0 L32,32 L0,32 Z" />
+
+                <GeometryDrawing Brush="{x:Null}">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="{StaticResource Milling_IconOutlineBrush}" Thickness="3.4"
+                             StartLineCap="Round" EndLineCap="Round" />
+                    </GeometryDrawing.Pen>
+                    <GeometryDrawing.Geometry>
+                        <GeometryGroup>
+                            <PathGeometry Figures="M5,11.5 L27,11.5" />
+                            <PathGeometry Figures="M5,20.5 L27,20.5" />
+                        </GeometryGroup>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+
+                <GeometryDrawing Brush="{x:Null}">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="{StaticResource Milling_IconPathBrush}" Thickness="1.8"
+                             StartLineCap="Round" EndLineCap="Round" />
+                    </GeometryDrawing.Pen>
+                    <GeometryDrawing.Geometry>
+                        <GeometryGroup>
+                            <PathGeometry Figures="M9,16 L24,16" />
+                            <PathGeometry Figures="M21.5,13.5 L24,16 L21.5,18.5" />
+                        </GeometryGroup>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- A contour: the part, with the toolpath going round its outside. -->
+    <DrawingImage x:Key="Milling_IconContour">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0,0 L32,0 L32,32 L0,32 Z" />
+
+                <GeometryDrawing Brush="{x:Null}" Geometry="M11,11 L21,11 L21,21 L11,21 Z">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="{StaticResource Milling_IconOutlineBrush}" Thickness="3.4" />
+                    </GeometryDrawing.Pen>
+                </GeometryDrawing>
+
+                <GeometryDrawing Brush="{x:Null}">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="{StaticResource Milling_IconPathBrush}" Thickness="1.8"
+                             StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+                    </GeometryDrawing.Pen>
+                    <GeometryDrawing.Geometry>
+                        <PathGeometry Figures="M5,26 L5,6 L27,6 L27,26 L9,26" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- A drilling: the hole, with the tool pecking down into it. -->
+    <DrawingImage x:Key="Milling_IconDrill">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0,0 L32,0 L32,32 L0,32 Z" />
+
+                <GeometryDrawing Brush="{x:Null}">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="{StaticResource Milling_IconOutlineBrush}" Thickness="3.4" />
+                    </GeometryDrawing.Pen>
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="16,20" RadiusX="8" RadiusY="8" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+
+                <GeometryDrawing Brush="{x:Null}">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="{StaticResource Milling_IconPathBrush}" Thickness="1.8"
+                             StartLineCap="Round" EndLineCap="Round" />
+                    </GeometryDrawing.Pen>
+                    <GeometryDrawing.Geometry>
+                        <GeometryGroup>
+                            <PathGeometry Figures="M16,3 L16,10" />
+                            <PathGeometry Figures="M13.5,7.5 L16,10 L18.5,7.5" />
                         </GeometryGroup>
                     </GeometryDrawing.Geometry>
                 </GeometryDrawing>

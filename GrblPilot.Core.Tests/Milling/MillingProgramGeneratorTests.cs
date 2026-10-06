@@ -308,6 +308,85 @@ public class MillingProgramGeneratorTests
         program.Error.Should().Be(MillingError.InvalidDimensions);
     }
 
+    // ── Slot ────────────────────────────────────────────
+
+    /// <summary>
+    /// A slot is as wide as the tool it is cut with, so one plunge at the zero and one straight feed its
+    /// length opens it; a wider slot is a different tool, which is how a slot is cut by hand.
+    /// </summary>
+    [Fact]
+    public void Slot_PlungesAtTheZero_AndFeedsItsLength()
+    {
+        MillingProgram program = _generator.Generate(MillingOperation.Slot,
+            new MillingParameters { SlotLength = 25, Depth = 2, StepDown = 1, ToolDiameter = 6 });
+
+        program.IsValid.Should().BeTrue();
+        program.Passes.Should().Be(2, "1 and 2mm down");
+        program.Lines.Should().Contain("G0 X0 Y0", "the slot starts at the operator's zero");
+        program.Lines.Should().Contain("G1 X25 F300", "and runs along X the length it was asked for");
+
+        program.Lines.Where(line => line.StartsWith("G1 ", StringComparison.Ordinal))
+            .Should().OnlyContain(line => !line.Contains(" Y", StringComparison.Ordinal),
+                "a slot one tool wide is cut with no Y movement at all");
+    }
+
+    // ── Contour ─────────────────────────────────────────
+
+    /// <summary>
+    /// The contour runs round the outside of the part with the tool's centre a radius clear of every
+    /// wall, so the cut lands on the part's own outline rather than inside it.
+    /// </summary>
+    [Fact]
+    public void Contour_RunsRoundTheOutside_ARadiusClearOfEveryWall()
+    {
+        MillingProgram program = _generator.Generate(MillingOperation.Contour,
+            new MillingParameters { Width = 40, Height = 20, ToolDiameter = 8, Depth = 1, StepDown = 1 });
+
+        program.IsValid.Should().BeTrue();
+        program.Lines.Should().Contain("G0 X-4 Y-4", "a Ø8 tool stands 4mm clear of the corner");
+        program.Lines.Should().Contain("G1 X44 Y-4 F300", "the far corner is 4mm past the part's edge too");
+        program.Lines.Should().Contain("G1 X44 Y24");
+        program.Lines.Should().Contain("G1 X-4 Y24");
+        program.Lines.Should().Contain("G1 X-4 Y-4", "and it closes back on the corner it started from");
+    }
+
+    // ── Drilling ────────────────────────────────────────
+
+    /// <summary>
+    /// A drilling pecks, coming back out to the safe height between pecks so the chips clear — written
+    /// out long-hand, because a canned cycle is in some Grbl builds and not in others.
+    /// </summary>
+    [Fact]
+    public void Drill_PecksAndClearsTheChips()
+    {
+        MillingProgram program = _generator.Generate(MillingOperation.Drill,
+            new MillingParameters { PeckDepth = 2, Depth = 5, PlungeFeedRate = 100 });
+
+        program.IsValid.Should().BeTrue();
+        program.Passes.Should().Be(3, "5mm of pecks at 2mm a peck");
+        program.Lines.Should().Contain("G0 X0 Y0", "the hole is at the operator's own zero");
+
+        Cuts(program).Should().Equal(new[] { -2.0, -4.0, -5.0 }, "each peck reaches its own depth");
+        program.Lines.Count(line => line == "G0 Z5").Should().Be(5,
+            "clear before the first peck, after each of the three, and once more at the end of the program");
+        program.Lines.Should().NotContain(line => line.Contains("G81", StringComparison.Ordinal)
+                                                  || line.Contains("G83", StringComparison.Ordinal),
+            "no canned cycle is handed to the controller");
+    }
+
+    [Theory]
+    [InlineData(0, 2)]
+    [InlineData(2, 0)]
+    public void Drill_RefusesWhatCannotBeCut(double depth, double peckDepth)
+    {
+        MillingProgram program = _generator.Generate(MillingOperation.Drill,
+            new MillingParameters { Depth = depth, PeckDepth = peckDepth });
+
+        program.IsValid.Should().BeFalse();
+        program.Error.Should().Be(MillingError.InvalidDimensions);
+        program.Lines.Should().BeEmpty("nothing is cut when the parameters cannot be cut");
+    }
+
     // ── Helpers ─────────────────────────────────────────
 
     /// <summary>Every X (or Y) value a program's move blocks name.</summary>
@@ -327,6 +406,9 @@ public class MillingProgramGeneratorTests
     {
         MillingOperation.Face => "face 100x50",
         MillingOperation.RectangularPocket => "pocket 100x50",
-        _ => "round pocket 20",
+        MillingOperation.CircularPocket => "round pocket 20",
+        MillingOperation.Slot => "slot 30 long",
+        MillingOperation.Contour => "contour 100x50",
+        _ => "drill Ø6 deep 2",
     };
 }

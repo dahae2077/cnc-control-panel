@@ -297,6 +297,30 @@
     <sys:String x:Key="Milling_OpFace">면치기</sys:String>
     <sys:String x:Key="Milling_OpRectPocket">사각 포켓</sys:String>
     <sys:String x:Key="Milling_OpCircularPocket">원형 포켓 (구멍)</sys:String>
+    <sys:String x:Key="Milling_OpSlot">홈 (슬롯)</sys:String>
+    <sys:String x:Key="Milling_OpSlotDesc">공구 폭만큼의 곧은 홈을 X 방향으로 파냅니다</sys:String>
+    <sys:String x:Key="Milling_OpContour">윤곽 (외형)</sys:String>
+    <sys:String x:Key="Milling_OpContourDesc">부품 바깥을 돌며 재료에서 떼어냅니다</sys:String>
+    <sys:String x:Key="Milling_OpDrill">드릴 (펙)</sys:String>
+    <sys:String x:Key="Milling_OpDrillDesc">공구 크기의 구멍을 펙으로 뚫습니다</sys:String>
+    <!-- 도면 구석의 설정 상자: 치수선이 나르지 않는 것들. -->
+    <sys:String x:Key="Milling_Settings">가공 설정</sys:String>
+    <sys:String x:Key="Milling_PeckDepth">펙 깊이 (mm)</sys:String>
+    <sys:String x:Key="Milling_PreviewSteps">단계별 설명</sys:String>
+    <sys:String x:Key="Milling_GCode">G코드</sys:String>
+    <!-- 도면의 치수선 위에 놓이는 입력상자. 짧은 이름이라 상자가 작게 유지된다. -->
+    <sys:String x:Key="Milling_FldWidth">가로</sys:String>
+    <sys:String x:Key="Milling_FldHeight">세로</sys:String>
+    <sys:String x:Key="Milling_FldDiameter">지름</sys:String>
+    <sys:String x:Key="Milling_FldSlot">길이</sys:String>
+    <sys:String x:Key="Milling_FldDepth">깊이</sys:String>
+    <!-- 단계별 설명의 한 줄씩: 처음 소재, 그리고 깊이 레벨마다 깎은 뒤의 모습. -->
+    <sys:String x:Key="Milling_StepStock">소재</sys:String>
+    <sys:String x:Key="Milling_StepRoughing">황삭 Z-{0} mm</sys:String>
+    <sys:String x:Key="Milling_StepFinishing">정삭 Z-{0} mm</sys:String>
+    <sys:String x:Key="Milling_StepSlotting">홈 Z-{0} mm</sys:String>
+    <sys:String x:Key="Milling_StepContouring">윤곽 Z-{0} mm</sys:String>
+    <sys:String x:Key="Milling_StepDrilling">드릴 Z-{0} mm</sys:String>
     <sys:String x:Key="Milling_OriginNote">X0 Y0 은 면적의 모서리(원형 포켓은 구멍 중심)이고 그 지점에서 +X·+Y 방향으로 가공합니다. Z0 은 소재 윗면입니다.</sys:String>
     <sys:String x:Key="Milling_Parameters">공구 · 이송</sys:String>
     <sys:String x:Key="Milling_Tool">공구 지름 (mm)</sys:String>
@@ -311,7 +335,7 @@
     <sys:String x:Key="Milling_Height">세로 Y (mm)</sys:String>
     <sys:String x:Key="Milling_Diameter">구멍 지름 (mm)</sys:String>
     <sys:String x:Key="Milling_Depth">깊이 (mm)</sys:String>
-    <sys:String x:Key="Milling_Preview">생성된 G코드</sys:String>
+    <sys:String x:Key="Milling_Preview">미리보기</sys:String>
     <sys:String x:Key="Milling_PreviewEmpty">(치수를 고치면 프로그램이 만들어집니다)</sys:String>
     <sys:String x:Key="Milling_SummaryFormat">프로그램: {0}줄 · {1}단 · 최대 깊이 {2} mm</sys:String>
     <sys:String x:Key="Milling_InvalidDimensions">모든 치수·이송·절입은 0보다 커야 합니다.</sys:String>

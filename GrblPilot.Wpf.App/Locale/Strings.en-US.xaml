@@ -301,6 +301,30 @@
     <sys:String x:Key="Milling_OpFace">Facing</sys:String>
     <sys:String x:Key="Milling_OpRectPocket">Rectangular pocket</sys:String>
     <sys:String x:Key="Milling_OpCircularPocket">Round pocket (hole)</sys:String>
+    <sys:String x:Key="Milling_OpSlot">Slot</sys:String>
+    <sys:String x:Key="Milling_OpSlotDesc">Cuts a straight slot one tool wide along X</sys:String>
+    <sys:String x:Key="Milling_OpContour">Contour</sys:String>
+    <sys:String x:Key="Milling_OpContourDesc">Runs round the part and frees it from the stock</sys:String>
+    <sys:String x:Key="Milling_OpDrill">Drill</sys:String>
+    <sys:String x:Key="Milling_OpDrillDesc">Pecks a hole the size of the tool</sys:String>
+    <!-- The corner box: what no dimension line carries. -->
+    <sys:String x:Key="Milling_Settings">Cut settings</sys:String>
+    <sys:String x:Key="Milling_PeckDepth">Peck depth (mm)</sys:String>
+    <sys:String x:Key="Milling_PreviewSteps">Step by step</sys:String>
+    <sys:String x:Key="Milling_GCode">GCode</sys:String>
+    <!-- The boxes that sit on the drawing's dimension lines: a short name keeps the box small. -->
+    <sys:String x:Key="Milling_FldWidth">Width</sys:String>
+    <sys:String x:Key="Milling_FldHeight">Height</sys:String>
+    <sys:String x:Key="Milling_FldDiameter">Diameter</sys:String>
+    <sys:String x:Key="Milling_FldSlot">Length</sys:String>
+    <sys:String x:Key="Milling_FldDepth">Depth</sys:String>
+    <!-- The step captions: the block, then what each depth level leaves. -->
+    <sys:String x:Key="Milling_StepStock">Block</sys:String>
+    <sys:String x:Key="Milling_StepRoughing">Rough Z-{0} mm</sys:String>
+    <sys:String x:Key="Milling_StepFinishing">Finish Z-{0} mm</sys:String>
+    <sys:String x:Key="Milling_StepSlotting">Slot Z-{0} mm</sys:String>
+    <sys:String x:Key="Milling_StepContouring">Contour Z-{0} mm</sys:String>
+    <sys:String x:Key="Milling_StepDrilling">Drill Z-{0} mm</sys:String>
     <sys:String x:Key="Milling_OriginNote">X0 Y0 is the corner of the area — the centre of a round pocket — and the cut runs from there in +X and +Y. Z0 is the top of the stock.</sys:String>
     <sys:String x:Key="Milling_Parameters">Tool and feeds</sys:String>
     <sys:String x:Key="Milling_Tool">Tool diameter (mm)</sys:String>
@@ -315,7 +339,7 @@
     <sys:String x:Key="Milling_Height">Height Y (mm)</sys:String>
     <sys:String x:Key="Milling_Diameter">Hole diameter (mm)</sys:String>
     <sys:String x:Key="Milling_Depth">Depth (mm)</sys:String>
-    <sys:String x:Key="Milling_Preview">Generated GCode</sys:String>
+    <sys:String x:Key="Milling_Preview">Preview</sys:String>
     <sys:String x:Key="Milling_PreviewEmpty">(fix the dimensions to generate a program)</sys:String>
     <sys:String x:Key="Milling_SummaryFormat">Program: {0} lines · {1} depth levels · down to {2} mm</sys:String>
     <sys:String x:Key="Milling_InvalidDimensions">Every dimension, feed and step has to be greater than zero.</sys:String>

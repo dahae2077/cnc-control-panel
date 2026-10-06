@@ -13,29 +13,45 @@ namespace GrblPilot.Core.Milling;
 /// <para>
 /// One record for every operation rather than one per operation: the operator sets up the tool, the
 /// feeds and the depth the same way whichever pattern is chosen, and an operation simply reads the
-/// fields it needs — <see cref="Width"/> / <see cref="Height"/> for a face or a rectangular pocket,
-/// <see cref="Diameter"/> for a round one. The generator is what decides which is which, so a field
-/// that does not apply cannot silently change a program.
+/// fields it needs. The generator is what decides which is which, so a field that does not apply cannot
+/// silently change a program.
 /// </para>
 /// <para>
-/// X0 Y0 is the operator's own zero and Z0 the top of the stock. The stepover is given as a
-/// percentage of the tool diameter because that is how it is chosen in practice (a fraction of the
-/// cutter's width), while the step-down is an absolute depth.
+/// Which fields each operation reads: facing and a rectangular pocket read <see cref="Width"/> and
+/// <see cref="Height"/>; a round pocket reads <see cref="Diameter"/>; a slot reads
+/// <see cref="SlotLength"/> (its width is the tool); a contour reads <see cref="Width"/> and
+/// <see cref="Height"/> (the part it runs round the outside of); a drilling reads
+/// <see cref="PeckDepth"/> and cuts a hole the size of the tool. The depth, the steps, the tool and the
+/// feeds are read by all of them.
+/// </para>
+/// <para>
+/// X0 Y0 is the operator's own zero and Z0 the top of the stock. The stepover is given as a percentage
+/// of the tool diameter because that is how it is chosen in practice (a fraction of the cutter's
+/// width), while the step-down is an absolute depth.
 /// </para>
 /// </remarks>
 public sealed record MillingParameters
 {
-    /// <summary>Width of the area (facing, rectangular pocket) along X, in millimetres.</summary>
+    /// <summary>Width of the area (facing, rectangular pocket) or the part (contour) along X, in millimetres.</summary>
     public double Width { get; init; } = 100;
 
-    /// <summary>Height of the area (facing, rectangular pocket) along Y, in millimetres.</summary>
+    /// <summary>Height of the area (facing, rectangular pocket) or the part (contour) along Y, in millimetres.</summary>
     public double Height { get; init; } = 50;
 
     /// <summary>Diameter of the hole (round pocket), in millimetres.</summary>
     public double Diameter { get; init; } = 20;
 
+    /// <summary>How long the slot runs along X from the zero, in millimetres.</summary>
+    public double SlotLength { get; init; } = 30;
+
     /// <summary>How deep to cut, in millimetres below the stock's top.</summary>
     public double Depth { get; init; } = 2;
+
+    /// <summary>
+    /// How deep one peck goes before the tool comes back out to clear its chips (drilling), in
+    /// millimetres. Only drilling reads it.
+    /// </summary>
+    public double PeckDepth { get; init; } = 2;
 
     /// <summary>Diameter of the cutter in the spindle, in millimetres.</summary>
     public double ToolDiameter { get; init; } = 6;

@@ -15,25 +15,29 @@ namespace GrblPilot.Core.Milling;
 /// <para>
 /// Everything is in millimetres and the program says so (<c>G21</c>), so a controller left in inch mode
 /// still runs the wizard's numbers in the units they were entered in. X0 Y0 is the operator's own zero
-/// (the corner of the area, or the centre of a round pocket) and Z0 is the top of the stock; every
-/// cutting move is therefore at a negative Z.
+/// (the corner of the area, the centre of a round pocket or a hole, the near end of a slot) and Z0 is
+/// the top of the stock; every cutting move is therefore at a negative Z.
 /// </para>
 /// <para>
 /// The paths are the ones an operator would follow by hand. Facing and a rectangular pocket are a
-/// raster: facing lifts between passes, because the tool runs half its diameter past the area's edge
-/// and a stepover move taken there would cut a slot into whatever surrounds the area; a pocket steps
-/// over at depth instead, because its walls bound the move and the material it travels through is
-/// already cut. A round pocket enters on a helix — a ramp rather than a straight plunge, which is what
-/// a small end mill survives — and then widens with full circles until it reaches the wall.
+/// raster: facing lifts between passes, because the tool runs half its diameter past the area's edge and
+/// a stepover move taken there would cut a slot into whatever surrounds the area; a pocket steps over at
+/// depth instead, because its walls bound the move and the material it travels through is already cut. A
+/// round pocket enters on a helix — a ramp rather than a straight plunge, which is what a small end mill
+/// survives — and then widens with full circles until it reaches the wall. A slot is a plunge at the
+/// zero and a feed its length; a contour runs round the outside of the part, where the tool's centre
+/// keeps a radius clear of every wall; and a drilling pecks, coming back out to clear its chips, because
+/// not every build takes a canned cycle.
+/// </para>
+/// <para>
+/// The pass and level schedules live in <see cref="MillingGeometry"/>, shared with the wizard's preview
+/// so the picture and the program agree.
 /// </para>
 /// </remarks>
 public sealed class MillingProgramGenerator : IMillingProgramGenerator
 {
     /// <summary>Digits kept when a value is written out; Grbl resolves finer than this.</summary>
     private const string NumberFormat = "0.###";
-
-    /// <summary>Slack for the accumulations in the pass and level lists, in millimetres.</summary>
-    private const double Tolerance = 1e-9;
 
     /// <inheritdoc />
     public MillingProgram Generate(MillingOperation operation, MillingParameters parameters)
@@ -45,6 +49,9 @@ public sealed class MillingProgramGenerator : IMillingProgramGenerator
             MillingOperation.Face => Face(parameters),
             MillingOperation.RectangularPocket => RectangularPocket(parameters),
             MillingOperation.CircularPocket => CircularPocket(parameters),
+            MillingOperation.Slot => Slot(parameters),
+            MillingOperation.Contour => Contour(parameters),
+            MillingOperation.Drill => Drill(parameters),
 
             // An operation this build does not know: refuse rather than cut something nobody asked for.
             _ => MillingProgram.Invalid(MillingError.InvalidDimensions),
@@ -61,14 +68,14 @@ public sealed class MillingProgramGenerator : IMillingProgramGenerator
     /// </remarks>
     private static MillingProgram Face(MillingParameters p)
     {
-        if (!IsCuttable(p, p.Width, p.Height))
+        if (!MillingGeometry.IsCuttable(p, p.Width, p.Height))
             return MillingProgram.Invalid(MillingError.InvalidDimensions);
 
         double radius = p.ToolRadius;
         double xFrom = -radius;
         double xTo = p.Width + radius;
-        IReadOnlyList<double> passes = Steps(-radius, p.Height + radius, p.StepOver);
-        IReadOnlyList<double> levels = Levels(p.Depth, p.StepDown);
+        IReadOnlyList<double> passes = MillingGeometry.Steps(-radius, p.Height + radius, p.StepOver);
+        IReadOnlyList<double> levels = MillingGeometry.Levels(p.Depth, p.StepDown);
 
         var lines = new List<string>();
         WriteHeader(lines, p, $"face {N(p.Width)}x{N(p.Height)}");
@@ -102,7 +109,7 @@ public sealed class MillingProgramGenerator : IMillingProgramGenerator
     /// </remarks>
     private static MillingProgram RectangularPocket(MillingParameters p)
     {
-        if (!IsCuttable(p, p.Width, p.Height))
+        if (!MillingGeometry.IsCuttable(p, p.Width, p.Height))
             return MillingProgram.Invalid(MillingError.InvalidDimensions);
 
         // The tool's centre has to stay half a diameter inside every wall, so a pocket that is not
@@ -113,8 +120,8 @@ public sealed class MillingProgramGenerator : IMillingProgramGenerator
         double radius = p.ToolRadius;
         double xFrom = radius;
         double xTo = p.Width - radius;
-        IReadOnlyList<double> passes = Steps(radius, p.Height - radius, p.StepOver);
-        IReadOnlyList<double> levels = Levels(p.Depth, p.StepDown);
+        IReadOnlyList<double> passes = MillingGeometry.Steps(radius, p.Height - radius, p.StepOver);
+        IReadOnlyList<double> levels = MillingGeometry.Levels(p.Depth, p.StepDown);
 
         var lines = new List<string>();
         WriteHeader(lines, p, $"pocket {N(p.Width)}x{N(p.Height)}");
@@ -152,7 +159,7 @@ public sealed class MillingProgramGenerator : IMillingProgramGenerator
     /// </remarks>
     private static MillingProgram CircularPocket(MillingParameters p)
     {
-        if (!IsCuttable(p, p.Diameter))
+        if (!MillingGeometry.IsCuttable(p, p.Diameter))
             return MillingProgram.Invalid(MillingError.InvalidDimensions);
 
         if (p.Diameter <= p.ToolDiameter)
@@ -162,8 +169,8 @@ public sealed class MillingProgramGenerator : IMillingProgramGenerator
         // tool, so the cut covers the centre), and every circle in between.
         double wallRadius = p.Diameter / 2.0 - p.ToolRadius;
         double entryRadius = Math.Min(Math.Min(p.StepOver, p.ToolRadius), wallRadius);
-        IReadOnlyList<double> widening = Steps(entryRadius, wallRadius, p.StepOver);
-        IReadOnlyList<double> levels = Levels(p.Depth, p.StepDown);
+        IReadOnlyList<double> widening = MillingGeometry.Steps(entryRadius, wallRadius, p.StepOver);
+        IReadOnlyList<double> levels = MillingGeometry.Levels(p.Depth, p.StepDown);
 
         var lines = new List<string>();
         WriteHeader(lines, p, $"round pocket {N(p.Diameter)}");
@@ -196,19 +203,111 @@ public sealed class MillingProgramGenerator : IMillingProgramGenerator
     }
 
     /// <summary>
-    /// Whether the values the operator entered can be cut: the operation's own dimensions are positive
-    /// (a zero would be a silent no-op) as are the tool, the depth, the steps and the feeds.
+    /// Cut a straight slot one tool width wide: a plunge at the zero, then a feed its length, once per
+    /// depth level.
     /// </summary>
-    private static bool IsCuttable(MillingParameters p, params double[] dimensions) =>
-        dimensions.All(value => value > 0)
-        && p.ToolDiameter > 0
-        && p.Depth > 0
-        && p.StepDown > 0
-        && p.StepOver > 0
-        && p.FeedRate > 0
-        && p.PlungeFeedRate > 0
-        && p.SafeZ >= 0
-        && p.SpindleRpm >= 0;
+    /// <remarks>
+    /// The width of the slot is the tool itself, which is how a slot is cut by hand — the slot is as
+    /// wide as the cutter and no wider, so the operator picks the cutter the slot is drawn with.
+    /// </remarks>
+    private static MillingProgram Slot(MillingParameters p)
+    {
+        if (!MillingGeometry.IsCuttable(p, p.SlotLength))
+            return MillingProgram.Invalid(MillingError.InvalidDimensions);
+
+        IReadOnlyList<double> levels = MillingGeometry.Levels(p.Depth, p.StepDown);
+
+        var lines = new List<string>();
+        WriteHeader(lines, p, $"slot {N(p.SlotLength)} long");
+
+        foreach (double z in levels)
+        {
+            lines.Add($"G0 Z{N(p.SafeZ)}");
+            lines.Add("G0 X0 Y0");
+            lines.Add($"G1 Z{N(-z)} F{N(p.PlungeFeedRate)}");
+            lines.Add($"G1 X{N(p.SlotLength)} F{N(p.FeedRate)}");
+        }
+
+        WriteFooter(lines, p);
+        return MillingProgram.Valid(lines, levels.Count, p.Depth);
+    }
+
+    /// <summary>
+    /// Profile a rectangular part out of the stock: run the tool round its outside, once per depth
+    /// level, the tool's centre a radius clear of every wall so the cut lands on the line.
+    /// </summary>
+    /// <remarks>
+    /// The tool goes round counter-clockwise, which is the way a right-hand cutter climbs when it is
+    /// cutting on its outside — the round pocket above goes the other way round for the same reason.
+    /// </remarks>
+    private static MillingProgram Contour(MillingParameters p)
+    {
+        if (!MillingGeometry.IsCuttable(p, p.Width, p.Height))
+            return MillingProgram.Invalid(MillingError.InvalidDimensions);
+
+        double radius = p.ToolRadius;
+        double xFrom = -radius;
+        double xTo = p.Width + radius;
+        double yFrom = -radius;
+        double yTo = p.Height + radius;
+        IReadOnlyList<double> levels = MillingGeometry.Levels(p.Depth, p.StepDown);
+
+        var lines = new List<string>();
+        WriteHeader(lines, p, $"contour {N(p.Width)}x{N(p.Height)}");
+
+        foreach (double z in levels)
+        {
+            lines.Add($"G0 Z{N(p.SafeZ)}");
+            lines.Add($"G0 X{N(xFrom)} Y{N(yFrom)}");
+            lines.Add($"G1 Z{N(-z)} F{N(p.PlungeFeedRate)}");
+            lines.Add($"G1 X{N(xTo)} Y{N(yFrom)} F{N(p.FeedRate)}");
+            lines.Add($"G1 X{N(xTo)} Y{N(yTo)}");
+            lines.Add($"G1 X{N(xFrom)} Y{N(yTo)}");
+            lines.Add($"G1 X{N(xFrom)} Y{N(yFrom)}");
+        }
+
+        WriteFooter(lines, p);
+        return MillingProgram.Valid(lines, levels.Count, p.Depth);
+    }
+
+    /// <summary>
+    /// Peck drill a hole the size of the tool at the zero: down a peck at a time, back out to the safe
+    /// height between them so the chips clear.
+    /// </summary>
+    /// <remarks>
+    /// The cycle is written out long-hand rather than handed to the controller: a canned drilling cycle
+    /// is not in every Grbl build, and a program that quietly did nothing on the controller it was sent
+    /// to would be worse than a longer listing. The spindle turns one way for the whole program, which
+    /// is what a drill needs.
+    /// </remarks>
+    private static MillingProgram Drill(MillingParameters p)
+    {
+        if (!MillingGeometry.IsCuttable(p, p.PeckDepth))
+            return MillingProgram.Invalid(MillingError.InvalidDimensions);
+
+        IReadOnlyList<double> pecks = MillingGeometry.Levels(p.Depth, p.PeckDepth);
+
+        var lines = new List<string>();
+        WriteHeader(lines, p, $"drill Ø{N(p.ToolDiameter)} deep {N(p.Depth)}");
+        lines.Add($"G0 Z{N(p.SafeZ)}");
+        lines.Add("G0 X0 Y0");
+
+        double previous = 0;
+
+        foreach (double depth in pecks)
+        {
+            // Back into the hole it has already made, then cut the next peck, then out to clear the
+            // chips before the next one.
+            lines.Add($"G0 Z{N(-previous)}");
+            lines.Add($"G1 Z{N(-depth)} F{N(p.PlungeFeedRate)}");
+            lines.Add($"G0 Z{N(p.SafeZ)}");
+
+            previous = depth;
+        }
+
+        WriteFooter(lines, p);
+        return MillingProgram.Valid(lines, pecks.Count, p.Depth);
+    }
 
     /// <summary>
     /// The block every program opens with: the units and plane it works in, and the spindle if the
@@ -236,45 +335,6 @@ public sealed class MillingProgramGenerator : IMillingProgramGenerator
             lines.Add("M5");
 
         lines.Add("M30");
-    }
-
-    /// <summary>
-    /// Positions from <paramref name="from"/> to <paramref name="to"/> no further apart than
-    /// <paramref name="step"/>, with both ends included.
-    /// </summary>
-    /// <remarks>
-    /// A step that does not divide the span evenly ends on <paramref name="to"/> rather than short of
-    /// it, so the last pass always reaches the edge it was asked to cover.
-    /// </remarks>
-    private static IReadOnlyList<double> Steps(double from, double to, double step)
-    {
-        var stops = new List<double> { from };
-
-        for (double value = from + step; value < to - Tolerance; value += step)
-            stops.Add(value);
-
-        if (stops[^1] < to - Tolerance)
-            stops.Add(to);
-
-        return stops;
-    }
-
-    /// <summary>
-    /// The depths to cut at, from one step down to <paramref name="depth"/> inclusive.
-    /// </summary>
-    /// <remarks>
-    /// The last level is the full depth, not the last multiple of the step: a step that does not divide
-    /// the depth evenly leaves a thin final pass instead of coming up short of it.
-    /// </remarks>
-    private static IReadOnlyList<double> Levels(double depth, double stepDown)
-    {
-        var levels = new List<double>();
-
-        for (double z = stepDown; z < depth - Tolerance; z += stepDown)
-            levels.Add(Math.Round(z, 6));
-
-        levels.Add(depth);
-        return levels;
     }
 
     /// <summary>
