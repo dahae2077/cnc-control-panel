@@ -25,6 +25,10 @@ namespace GrblPilot.Core.Lathe;
 /// The drawn bar extends <see cref="Hold"/> behind the cut towards the chuck, so the part sits on
 /// something rather than floating.
 /// </para>
+/// <para>
+/// Every dimension names the parameter it measures (<see cref="LatheDimension.Field"/>), which is what
+/// lets the page put an input on the dimension line rather than beside the drawing.
+/// </para>
 /// </remarks>
 public sealed class LathePreviewBuilder : ILathePreviewBuilder
 {
@@ -80,8 +84,8 @@ public sealed class LathePreviewBuilder : ILathePreviewBuilder
             Stages = stages,
             Dimensions =
             [
-                new() { Value = p.StockDiameter, Vertical = true, Z = zBack, Prefix = "Ø" },
-                new() { Value = p.Depth, Vertical = false, Z = 0, To = front },
+                Diameter(LatheField.StockDiameter, p.StockDiameter, zBack),
+                Length(LatheField.Depth, p.Depth, 0, front),
             ],
             IsValid = true,
         };
@@ -124,15 +128,15 @@ public sealed class LathePreviewBuilder : ILathePreviewBuilder
 
         var dimensions = new List<LatheDimension>
         {
-            new() { Value = p.StockDiameter, Vertical = true, Z = zBack, Prefix = "Ø" },
-            new() { Value = p.Length, Vertical = false, Z = 0, To = -p.Length },
+            Diameter(LatheField.StockDiameter, p.StockDiameter, zBack),
+            Length(LatheField.Length, p.Length, 0, -p.Length),
         };
 
         // A taper has a size at each end; a straight cut has one and naming it twice would be noise.
         if (Math.Abs(p.StartDiameter - p.EndDiameter) > LatheGeometry.Tolerance)
-            dimensions.Add(new() { Value = p.StartDiameter, Vertical = true, Z = 0, Prefix = "Ø" });
+            dimensions.Add(Diameter(LatheField.StartDiameter, p.StartDiameter, 0));
 
-        dimensions.Add(new() { Value = p.EndDiameter, Vertical = true, Z = -p.Length, Prefix = "Ø" });
+        dimensions.Add(Diameter(LatheField.EndDiameter, p.EndDiameter, -p.Length));
 
         return new LathePreview
         {
@@ -187,9 +191,9 @@ public sealed class LathePreviewBuilder : ILathePreviewBuilder
             Stages = stages,
             Dimensions =
             [
-                new() { Value = p.StockDiameter, Vertical = true, Z = zBack, Prefix = "Ø" },
-                new() { Value = p.Length, Vertical = false, Z = 0, To = -p.Length },
-                new() { Value = p.EndDiameter, Vertical = true, Z = 0, Prefix = "Ø" },
+                Diameter(LatheField.StockDiameter, p.StockDiameter, zBack),
+                Length(LatheField.Length, p.Length, 0, -p.Length),
+                Diameter(LatheField.EndDiameter, p.EndDiameter, 0),
             ],
             IsValid = true,
         };
@@ -243,9 +247,9 @@ public sealed class LathePreviewBuilder : ILathePreviewBuilder
             Stages = stages,
             Dimensions =
             [
-                new() { Value = p.StockDiameter, Vertical = true, Z = zBack, Prefix = "Ø" },
-                new() { Value = p.TargetDiameter, Vertical = true, Z = -(p.Length + p.GrooveWidth), Prefix = "Ø" },
-                new() { Value = p.GrooveWidth, Vertical = false, Z = -p.Length, To = -(p.Length + p.GrooveWidth) },
+                Diameter(LatheField.StockDiameter, p.StockDiameter, zBack),
+                Diameter(LatheField.TargetDiameter, p.TargetDiameter, -(p.Length + p.GrooveWidth)),
+                Length(LatheField.GrooveWidth, p.GrooveWidth, -p.Length, -(p.Length + p.GrooveWidth)),
             ],
             IsValid = true,
         };
@@ -299,8 +303,8 @@ public sealed class LathePreviewBuilder : ILathePreviewBuilder
             Stages = stages,
             Dimensions =
             [
-                new() { Value = p.TargetDiameter, Vertical = true, Z = 0, Prefix = "Ø" },
-                new() { Value = p.Length, Vertical = false, Z = 0, To = -p.Length },
+                Diameter(LatheField.TargetDiameter, p.TargetDiameter, 0),
+                Length(LatheField.Length, p.Length, 0, -p.Length),
             ],
             IsValid = true,
         };
@@ -340,8 +344,8 @@ public sealed class LathePreviewBuilder : ILathePreviewBuilder
             Stages = stages,
             Dimensions =
             [
-                new() { Value = p.TargetDiameter, Vertical = true, Z = 0, Prefix = "Ø" },
-                new() { Value = p.Length, Vertical = false, Z = 0, To = -p.Length },
+                Diameter(LatheField.TargetDiameter, p.TargetDiameter, 0),
+                Length(LatheField.Length, p.Length, 0, -p.Length),
             ],
             IsValid = true,
         };
@@ -436,6 +440,26 @@ public sealed class LathePreviewBuilder : ILathePreviewBuilder
 
     /// <summary>How far the bar is drawn behind the cut, towards the chuck, in millimetres.</summary>
     private static double Hold(LatheParameters p) => Math.Max(6, p.StockDiameter * 0.75);
+
+    /// <summary>A diameter across the part, standing at <paramref name="z"/>.</summary>
+    private static LatheDimension Diameter(LatheField field, double value, double z) => new()
+    {
+        Field = field,
+        Value = value,
+        Vertical = true,
+        Z = z,
+        Prefix = "Ø",
+    };
+
+    /// <summary>A length along the part, from <paramref name="z"/> to <paramref name="to"/>.</summary>
+    private static LatheDimension Length(LatheField field, double value, double z, double to) => new()
+    {
+        Field = field,
+        Value = value,
+        Vertical = false,
+        Z = z,
+        To = to,
+    };
 
     /// <summary>A step of the cut.</summary>
     private static LathePreviewStage Stage(LatheStageKind kind, IReadOnlyList<LatheProfilePoint> profile,

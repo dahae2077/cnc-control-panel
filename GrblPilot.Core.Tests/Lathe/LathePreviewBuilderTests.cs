@@ -190,6 +190,59 @@ public class LathePreviewBuilderTests
             .Should().BeApproximately(30 - (2 * 0.6134 * 1.5), 1e-3, "the full 60° thread height");
     }
 
+    // ── Each dimension names the field it edits ─────────
+
+    /// <summary>
+    /// Every dimension a picture draws names the parameter it measures, so the page can put an input on
+    /// the dimension line. An unnamed dimension would be a size the operator could see but not change.
+    /// </summary>
+    [Fact]
+    public void EveryDimension_NamesTheFieldItEdits()
+    {
+        _builder.Build(LatheOperation.Facing, Default()).Dimensions.Select(d => d.Field)
+            .Should().BeEquivalentTo([LatheField.StockDiameter, LatheField.Depth]);
+
+        _builder.Build(LatheOperation.Profiling, Default()).Dimensions.Select(d => d.Field)
+            .Should().BeEquivalentTo([LatheField.StockDiameter, LatheField.Length, LatheField.EndDiameter]);
+
+        _builder.Build(LatheOperation.Turning, Default() with { StartDiameter = 30, EndDiameter = 20 })
+            .Dimensions.Select(d => d.Field).Should().BeEquivalentTo(
+                [LatheField.StockDiameter, LatheField.Length, LatheField.StartDiameter, LatheField.EndDiameter]);
+
+        _builder.Build(LatheOperation.Grooving, Default() with { GrooveWidth = 6 }).Dimensions.Select(d => d.Field)
+            .Should().BeEquivalentTo(
+                [LatheField.StockDiameter, LatheField.TargetDiameter, LatheField.GrooveWidth]);
+
+        _builder.Build(LatheOperation.Boring, Default()).Dimensions.Select(d => d.Field)
+            .Should().BeEquivalentTo([LatheField.TargetDiameter, LatheField.Length]);
+
+        _builder.Build(LatheOperation.Threading, Default()).Dimensions.Select(d => d.Field)
+            .Should().BeEquivalentTo([LatheField.TargetDiameter, LatheField.Length]);
+    }
+
+    /// <summary>A taper names the size at each end; a straight cut names one and leaves the other out.</summary>
+    [Fact]
+    public void ATaper_NamesBothEnds_AndAStraightCut_NamesOne()
+    {
+        _builder.Build(LatheOperation.Turning, Default() with { StartDiameter = 20, EndDiameter = 20 })
+            .Dimensions.Should().NotContain(d => d.Field == LatheField.StartDiameter,
+                "a straight cut has one size, and naming it twice is noise");
+
+        _builder.Build(LatheOperation.Turning, Default() with { StartDiameter = 30, EndDiameter = 20 })
+            .Dimensions.Should().Contain(d => d.Field == LatheField.StartDiameter);
+    }
+
+    /// <summary>The number on a dimension is the parameter it names — the box on the line edits it.</summary>
+    [Fact]
+    public void ADimensionsValue_IsTheParameterItNames()
+    {
+        LathePreview preview = _builder.Build(LatheOperation.Facing,
+            Default() with { StockDiameter = 42, Depth = 1.5 });
+
+        preview.Dimensions.Single(d => d.Field == LatheField.StockDiameter).Value.Should().Be(42);
+        preview.Dimensions.Single(d => d.Field == LatheField.Depth).Value.Should().Be(1.5);
+    }
+
     // ── The refusals ────────────────────────────────────
 
     /// <summary>

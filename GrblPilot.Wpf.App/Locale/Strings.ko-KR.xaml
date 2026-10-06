@@ -228,6 +228,16 @@
     <sys:String x:Key="Lathe_OpThreading">나사 절삭</sys:String>
     <sys:String x:Key="Lathe_OriginNote">X0은 주축 중심, Z0은 소재의 오른쪽 끝입니다. X는 지름으로 입력하십시오. 모든 값은 mm입니다.</sys:String>
     <sys:String x:Key="Lathe_Dimensions">치수</sys:String>
+    <!-- 도면의 치수선 위에 놓이는 입력상자. 짧은 이름이라 상자가 작게 유지된다. -->
+    <sys:String x:Key="Lathe_FldStock">소재</sys:String>
+    <sys:String x:Key="Lathe_FldStart">시작</sys:String>
+    <sys:String x:Key="Lathe_FldEnd">끝</sys:String>
+    <sys:String x:Key="Lathe_FldTarget">목표</sys:String>
+    <sys:String x:Key="Lathe_FldLength">길이</sys:String>
+    <sys:String x:Key="Lathe_FldDepth">깊이</sys:String>
+    <sys:String x:Key="Lathe_FldGroove">홈 폭</sys:String>
+    <!-- 도면 구석의 설정 상자: 치수선이 나르지 않는 것들(이송·공구·주축·나사 방식). -->
+    <sys:String x:Key="Lathe_Settings">가공 설정</sys:String>
     <sys:String x:Key="Lathe_StockDiameter">소재 지름 (mm)</sys:String>
     <sys:String x:Key="Lathe_StartDiameter">시작 지름 (mm)</sys:String>
     <sys:String x:Key="Lathe_EndDiameter">끝 지름 (mm)</sys:String>

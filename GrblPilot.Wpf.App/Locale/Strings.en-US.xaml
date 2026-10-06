@@ -231,6 +231,16 @@
     <sys:String x:Key="Lathe_OpThreading">Threading</sys:String>
     <sys:String x:Key="Lathe_OriginNote">X0 is the spindle axis and Z0 the right-hand end of the stock. Enter X as a diameter; everything is in millimetres.</sys:String>
     <sys:String x:Key="Lathe_Dimensions">Dimensions</sys:String>
+    <!-- The boxes that sit on the drawing's dimension lines: a short name keeps the box small. -->
+    <sys:String x:Key="Lathe_FldStock">Stock</sys:String>
+    <sys:String x:Key="Lathe_FldStart">Start</sys:String>
+    <sys:String x:Key="Lathe_FldEnd">End</sys:String>
+    <sys:String x:Key="Lathe_FldTarget">Target</sys:String>
+    <sys:String x:Key="Lathe_FldLength">Length</sys:String>
+    <sys:String x:Key="Lathe_FldDepth">Depth</sys:String>
+    <sys:String x:Key="Lathe_FldGroove">Groove width</sys:String>
+    <!-- The corner box: what no dimension line carries (feeds, tool, spindle, how a thread is written). -->
+    <sys:String x:Key="Lathe_Settings">Cut settings</sys:String>
     <sys:String x:Key="Lathe_StockDiameter">Stock diameter (mm)</sys:String>
     <sys:String x:Key="Lathe_StartDiameter">Start diameter (mm)</sys:String>
     <sys:String x:Key="Lathe_EndDiameter">End diameter (mm)</sys:String>

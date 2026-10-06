@@ -229,4 +229,44 @@ public sealed class LatheViewModelTests : IDisposable
 
         asked.Should().BeTrue("the wizard hands the operator to the screen that runs the program");
     }
+
+    /// <summary>
+    /// The sizes are edited where the drawing shows them: each box is placed on the dimension the
+    /// preview drew for its parameter, and a size the operation draws no dimension for has no box.
+    /// </summary>
+    [Fact]
+    public void TheDimensionBoxes_ArePlacedOnTheSizesTheOperationDraws()
+    {
+        LatheViewModel wizard = Wizard;
+
+        wizard.SelectOperationCommand.Execute("Turning");
+
+        wizard.DimensionFields.Single(f => f.Field == LatheField.StockDiameter).IsPlaced.Should().BeTrue();
+        wizard.DimensionFields.Single(f => f.Field == LatheField.Length).IsPlaced.Should().BeTrue();
+        wizard.DimensionFields.Single(f => f.Field == LatheField.EndDiameter).IsPlaced.Should().BeTrue();
+        wizard.DimensionFields.Single(f => f.Field == LatheField.Depth).IsPlaced.Should().BeFalse(
+            "a turn has no face depth to measure");
+
+        // A box edits the parameter it sits on, and the wizard rebuilds from it.
+        wizard.DimensionFields.Single(f => f.Field == LatheField.Length).Value = "35";
+
+        wizard.Length.Should().Be(35);
+        wizard.Program.Should().Contain("over 35");
+    }
+
+    /// <summary>
+    /// A box puts back a value it cannot read, so what the operator is looking at is what the wizard
+    /// holds rather than text that means nothing.
+    /// </summary>
+    [Fact]
+    public void ABox_PutsBackAValueItCannotRead()
+    {
+        LatheViewModel wizard = Wizard;
+        LatheFieldViewModel stock = wizard.DimensionFields.Single(f => f.Field == LatheField.StockDiameter);
+
+        stock.Value = "not a number";
+
+        wizard.StockDiameter.Should().Be(40, "the wizard keeps what it had");
+        stock.Value.Should().Be("40", "and the box is put back to it");
+    }
 }

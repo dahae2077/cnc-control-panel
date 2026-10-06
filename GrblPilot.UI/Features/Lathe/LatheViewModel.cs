@@ -61,6 +61,12 @@ public partial class LatheViewModel : ObservableObject
     private readonly ILocalizationService? _localization;
     private readonly IShellNavigation? _navigation;
 
+    /// <summary>
+    /// The boxes the drawing carries, one per size it can edit. Built once: each box wraps the
+    /// parameter it edits, so the drawing only has to say where the dimension for it stands.
+    /// </summary>
+    private readonly List<LatheFieldViewModel> _fields;
+
     /// <summary>The program the current parameters generate, shared by the read-out and the load.</summary>
     private LatheProgram _program = LatheProgram.Invalid(LatheError.InvalidDimensions);
 
@@ -84,6 +90,7 @@ public partial class LatheViewModel : ObservableObject
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
         _localization = localization;
         _navigation = navigation;
+        _fields = BuildFields();
 
         Rebuild();
     }
@@ -290,6 +297,53 @@ public partial class LatheViewModel : ObservableObject
     /// <summary>The step the finished part is drawn in, for the large view.</summary>
     public int LastStepIndex => _preview.LastStageIndex;
 
+    /// <summary>
+    /// The boxes the drawing carries: one per size the operator can change, placed on the dimension line
+    /// the preview drew for it. A size this operation has no dimension for is simply not shown, so the
+    /// drawing only ever offers what it is about to cut.
+    /// </summary>
+    public IReadOnlyList<LatheFieldViewModel> DimensionFields => _fields;
+
+    /// <summary>
+    /// The boxes, each wrapping the parameter it edits. Built once: the wizard keeps them, so a box the
+    /// operator is typing in survives the operation being changed and the drawing being rebuilt.
+    /// </summary>
+    private List<LatheFieldViewModel> BuildFields() =>
+    [
+        new(LatheField.StockDiameter, () => Text("Lathe_FldStock", "Stock"),
+            () => StockDiameter, value => StockDiameter = value),
+        new(LatheField.StartDiameter, () => Text("Lathe_FldStart", "Start"),
+            () => StartDiameter, value => StartDiameter = value),
+        new(LatheField.EndDiameter, () => Text("Lathe_FldEnd", "End"),
+            () => EndDiameter, value => EndDiameter = value),
+        new(LatheField.TargetDiameter, () => Text("Lathe_FldTarget", "Target"),
+            () => TargetDiameter, value => TargetDiameter = value),
+        new(LatheField.Length, () => Text("Lathe_FldLength", "Length"),
+            () => Length, value => Length = value),
+        new(LatheField.Depth, () => Text("Lathe_FldDepth", "Depth"),
+            () => Depth, value => Depth = value),
+        new(LatheField.GrooveWidth, () => Text("Lathe_FldGroove", "Groove"),
+            () => GrooveWidth, value => GrooveWidth = value),
+    ];
+
+    /// <summary>
+    /// Tells each box where its dimension line is in the picture just rebuilt. An operation that draws
+    /// no dimension for a parameter takes its box off the drawing rather than leaving it where the last
+    /// operation put it.
+    /// </summary>
+    private void PlaceFields()
+    {
+        foreach (LatheFieldViewModel field in _fields)
+        {
+            LatheDimension? dimension = _preview.Dimensions.FirstOrDefault(d => d.Field == field.Field);
+
+            if (dimension is null)
+                field.Unplace();
+            else
+                field.Place(dimension);
+        }
+    }
+
     /// <summary>The generated program, one line per row — what the operator reviews before loading it.</summary>
     public string Program => _program.Lines.Count > 0
         ? string.Join(Environment.NewLine, _program.Lines)
@@ -433,6 +487,7 @@ public partial class LatheViewModel : ObservableObject
         _program = _generator.Generate(Operation, Parameters);
         _preview = _previewBuilder.Build(Operation, Parameters);
         _steps = BuildSteps(_preview);
+        PlaceFields();
         Status = string.Empty;
 
         OnPropertyChanged(nameof(Program));

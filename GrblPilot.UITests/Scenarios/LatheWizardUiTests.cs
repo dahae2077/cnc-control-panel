@@ -1,9 +1,9 @@
 /*
  * LatheWizardUiTests.cs - part of GrblPilot UI tests
  *
- * The lathe wizard as the operator gets it: its tab on the rail, the operation pictures, the numbers
- * on the page as the operation changes them, the picture it draws step by step, the program they add
- * up to, and the load that hands that program to the job and takes the operator to it.
+ * The lathe wizard as the operator gets it: its tab on the rail, the operation pictures, the drawing
+ * with a box on every dimension line, the step-by-step picture of the cut, the program they add up to,
+ * and the load that hands that program to the job and takes the operator to it.
  *
  * v0.01 / 2026-10-07 / Io Engineering (Terje Io)
  */
@@ -11,6 +11,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Lathe;
@@ -23,8 +24,8 @@ namespace GrblPilot.UITests.Scenarios;
 /// <summary>
 /// The wizard's own page, driven through the real shell. The surface audits cover its ids and its
 /// wiring; what is checked here is the thing only a rendered page can show — that the operation
-/// pictures, the numbers and the preview are on screen, that they change with the operation, and that
-/// the load reaches the job the rest of the app reads.
+/// pictures, the drawing and its dimension boxes are on screen, that they change with the operation,
+/// and that the load reaches the job the rest of the app reads.
 /// </summary>
 [Collection(UiCollection.Name)]
 public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(output)
@@ -35,10 +36,12 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
         "lathe.view",
         "lathe.radio.facing", "lathe.radio.turning", "lathe.radio.profiling",
         "lathe.radio.grooving", "lathe.radio.boring", "lathe.radio.threading",
-        "lathe.field.stockDiameter", "lathe.field.depth",
+        // The sizes live on the drawing's dimension lines …
+        "lathe.preview", "lathe.dim.stockDiameter", "lathe.dim.depth",
+        // … and the cut settings in the corner box beside it.
         "lathe.field.feed", "lathe.field.plungeFeed", "lathe.field.clearance",
         "lathe.radio.fixedSpeed", "lathe.radio.constantSurface", "lathe.field.spindleRpm",
-        "lathe.preview", "lathe.preview.steps",
+        "lathe.preview.steps",
         "lathe.text.summary", "lathe.text.gcode", "lathe.button.load",
     ];
 
@@ -89,9 +92,9 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
 
             shown.Should().Contain("G21").And.Contain("G18").And.Contain("G7").And.Contain("M30");
 
-            // The picture too: the material of the finished part has really been drawn (not merely laid
-            // out), which is what the wizard's preview column is for.
-            var drawing = session.Ui.Require<LatheProfileView>("lathe.preview");
+            // The drawing too: the material of the finished part has really been drawn (not merely laid
+            // out), which is what the wizard's drawing is for.
+            var drawing = session.Ui.Require<LatheDrawingPanel>("lathe.preview");
 
             Painted(session, drawing, Color.FromRgb(0x1F, 0x1F, 0x1F)).Should().BeGreaterThan(1000,
                 "the finished part must have been drawn, not only laid out");
@@ -105,11 +108,75 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
         });
 
     /// <summary>
-    /// The preview is a manual in pictures: the stock it starts from, then one card per pass, each
+    /// The sizes are typed onto the drawing: each dimension line carries a box, and the operation
+    /// decides which ones there are.
+    /// </summary>
+    [Fact]
+    public void TheDimensionBoxes_SitOnTheSizesTheOperationDraws() =>
+        RunScenario("lathe-inline-dimensions", (session, _) =>
+        {
+            session.Ui.SelectTab("shell.tab.lathe");
+            session.Ui.Invoke("lathe.radio.turning");
+
+            // A turn is measured by its stock, its length and the size it comes down to.
+            foreach (string id in new[] { "lathe.dim.stockDiameter", "lathe.dim.length", "lathe.dim.endDiameter" })
+                session.Ui.IsVisibleAndSized(id).Should().BeTrue(
+                    $"'{id}' must be on the drawing: {session.Ui.Describe(id)}");
+
+            // A turn cuts no face, so the depth box is not on the drawing at all.
+            session.Ui.IsVisibleAndSized("lathe.dim.depth").Should().BeFalse(
+                "a turn has no face depth to measure");
+
+            // A box edits the size it sits on: the drawing and the program follow it.
+            session.Ui.SetValue("lathe.dim.length", "35");
+            session.Ui.Key("lathe.dim.length", Key.Enter);
+
+            session.Main.Lathe.Length.Should().Be(35);
+            Program(session).Should().Contain("over 35", "the program is rebuilt from the box's number");
+        });
+
+    /// <summary>
+    /// A number is committed when the operator says so — Enter, or the box being left — and not on
+    /// every keystroke: typing "100" is one change, not three.
+    /// </summary>
+    [Fact]
+    public void TypingANumber_DoesNotRebuildUntilItIsCommitted() =>
+        RunScenario("lathe-commit", (session, _) =>
+        {
+            session.Ui.SelectTab("shell.tab.lathe");
+            string before = Program(session);
+
+            session.Ui.SetValue("lathe.dim.stockDiameter", "100");
+            session.Ui.Pump();
+
+            Program(session).Should().Be(before,
+                "typing must not rebuild for '1' and then '10' on the way to '100'");
+            session.Main.Lathe.StockDiameter.Should().Be(40, "uncommitted text is not the wizard's value");
+
+            session.Ui.Key("lathe.dim.stockDiameter", Key.Enter);
+
+            session.Main.Lathe.StockDiameter.Should().Be(100, "Enter commits the number");
+            Program(session).Should().Contain("face Ø100");
+
+            // Leaving the box commits too — that is the box's own LostFocus trigger, which a click
+            // elsewhere raises. The harness window is never activated, so keyboard focus cannot be
+            // moved here; the event the binding waits for is raised instead.
+            session.Ui.SetValue("lathe.dim.stockDiameter", "42");
+            session.Ui.Pump();
+
+            var box = session.Ui.Require<TextBox>("lathe.dim.stockDiameter");
+            box.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent, box));
+            session.Ui.Pump();
+
+            session.Main.Lathe.StockDiameter.Should().Be(42, "leaving the box commits it");
+        });
+
+    /// <summary>
+    /// The drawing is a manual in pictures: the stock it starts from, then one card per pass, each
     /// drawn — the series the operator reads the cut by.
     /// </summary>
     [Fact]
-    public void ThePreview_ShowsTheCutStepByStep() =>
+    public void TheDrawing_ShowsTheCutStepByStep() =>
         RunScenario("lathe-preview", (session, artifacts) =>
         {
             session.Ui.SelectTab("shell.tab.lathe");
@@ -117,22 +184,20 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             // A turn is several passes over the stock, so there is a series to see.
             session.Ui.Invoke("lathe.radio.turning");
             session.Ui.SetValue("lathe.field.stepDown", "2");
+            session.Ui.Key("lathe.field.stepDown", Key.Enter);
 
-            List<LatheProfileView> drawings = session.Ui.FindAll<LatheProfileView>().ToList();
+            List<LatheProfileView> cards = session.Ui.FindAll<LatheProfileView>().ToList();
 
-            drawings.Should().HaveCount(session.Main.Lathe.Steps.Count + 1,
-                "the large finished view plus one card per step of the cut");
-            drawings.Should().HaveCountGreaterThan(2, "a turn is more than one pass over the stock");
+            cards.Should().HaveCount(session.Main.Lathe.Steps.Count, "one card per step of the cut");
+            cards.Should().HaveCountGreaterThan(2, "a turn is more than one pass over the stock");
 
-            // Every card is inside the step strip and has really drawn its own step.
-            foreach (LatheProfileView card in drawings.Where(view => !ReferenceEquals(
-                         view, session.Ui.Require<LatheProfileView>("lathe.preview"))))
+            foreach (LatheProfileView card in cards)
             {
                 card.ActualWidth.Should().BeGreaterThan(0);
                 card.ActualHeight.Should().BeGreaterThan(0);
             }
 
-            // A shot of a turned part, so the picture can be looked at rather than only counted.
+            // A shot of a turned part, so the drawing can be looked at rather than only counted.
             string page = Path.Combine(artifacts.Root, "lathe-turning.png");
             session.Ui.CaptureElement("lathe.view", page);
             Output.WriteLine($"lathe turning page: {page}");
@@ -149,7 +214,7 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
         {
             session.Ui.SelectTab("shell.tab.lathe");
 
-            session.Ui.Require<TextBox>("lathe.field.stockDiameter").IsVisible.Should().BeTrue();
+            session.Ui.IsVisibleAndSized("lathe.dim.stockDiameter").Should().BeTrue();
             session.Ui.IsVisibleAndSized("lathe.field.pitch").Should().BeFalse(
                 "a facing pass has no thread pitch");
             session.Ui.IsVisibleAndSized("lathe.radio.threadCanned").Should().BeFalse(
@@ -162,8 +227,8 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             session.Ui.IsVisibleAndSized("lathe.field.pitch").Should().BeTrue();
             session.Ui.IsVisibleAndSized("lathe.field.threadPasses").Should().BeTrue();
             session.Ui.IsVisibleAndSized("lathe.radio.threadCanned").Should().BeTrue();
-            session.Ui.Require<TextBox>("lathe.field.stockDiameter").IsVisible.Should().BeFalse(
-                "a thread is measured by its nominal diameter");
+            session.Ui.IsVisibleAndSized("lathe.dim.stockDiameter").Should().BeFalse(
+                "a thread is measured by its nominal diameter, so no stock box is on the drawing");
             Program(session).Should().Contain("thread M30x1.5");
         });
 
@@ -190,9 +255,9 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
         });
 
     /// <summary>
-    /// Typing a number rebuilds the program on the spot, and the load hands that program to the job: it
-    /// becomes the loaded program, named in the job bar and startable from the main screen's cycle
-    /// start — while the machine stays where it is.
+    /// Typing a number and committing it rebuilds the program on the spot, and the load hands that
+    /// program to the job: it becomes the loaded program, named in the job bar and startable from the
+    /// main screen's cycle start — while the machine stays where it is.
     /// </summary>
     [Fact]
     public void TheLoadButton_HandsTheShownProgramToTheJob() =>
@@ -200,8 +265,10 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
         {
             session.Ui.SelectTab("shell.tab.lathe");
 
-            session.Ui.SetValue("lathe.field.stockDiameter", "30");
-            session.Ui.SetValue("lathe.field.depth", "1");
+            session.Ui.SetValue("lathe.dim.stockDiameter", "30");
+            session.Ui.Key("lathe.dim.stockDiameter", Key.Enter);
+            session.Ui.SetValue("lathe.dim.depth", "1");
+            session.Ui.Key("lathe.dim.depth", Key.Enter);
 
             string shown = Program(session);
             shown.Should().Contain("face Ø30", "the preview follows the number that was typed");

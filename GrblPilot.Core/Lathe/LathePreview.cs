@@ -107,6 +107,13 @@ public sealed record LatheDimension
 
     /// <summary>A short prefix shown with the value, "Ø" for a diameter and empty for a length.</summary>
     public string Prefix { get; init; } = "";
+
+    /// <summary>
+    /// The parameter this dimension measures, or <c>null</c> when it is a read-out only. The page puts
+    /// an editable box on a dimension that names a field, so the operator changes the number where the
+    /// drawing shows it.
+    /// </summary>
+    public LatheField? Field { get; init; }
 }
 
 /// <summary>
