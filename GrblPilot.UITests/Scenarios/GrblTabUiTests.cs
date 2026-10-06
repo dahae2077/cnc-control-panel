@@ -38,9 +38,20 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 session.Ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
             }
 
-            // No program is loaded, so the cycle-start button must be dead — a live button that does
-            // nothing is exactly the defect the surface scenarios exist for.
-            session.Ui.Require<Button>("job.button.cycleStart").IsEnabled.Should().BeFalse();
+            // No program is loaded, and the cycle-start button is live on purpose: it also releases a
+            // hold this app did not raise (the safety door, a physical hold switch, another sender).
+            // That it really reaches the controller is pinned in JobUiTests, where a simulator is up;
+            // here the point is that the button is not dead in the first place.
+            session.Ui.Require<Button>("job.button.cycleStart").IsEnabled.Should().BeTrue(
+                "cycle start also releases a controller-side hold");
+
+            // The MDI panel carried a second Cycle Start / Feed Hold pair. They sent the same realtime
+            // bytes as this bar, with no job state behind them, so they were duplicates — gone.
+            session.Ui.Find("mdi.button.cycleStart").Should().BeNull(
+                "the MDI duplicate of cycle start is gone; the job bar owns it");
+            session.Ui.Find("mdi.button.feedHold").Should().BeNull(
+                "the MDI duplicate of feed hold is gone; the job bar owns it");
+
             session.Ui.IsVisibleAndSized("job.text.toolChangePrompt").Should().BeFalse(
                 "the tool-change prompt is hidden until the controller asks for one");
 

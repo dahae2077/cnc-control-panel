@@ -67,7 +67,37 @@ public class JobViewModelTests : IDisposable
 
         vm.FilePath = string.Empty;
         vm.State = JobState.Idle;
-        vm.CanCycleStart.Should().BeFalse("with nothing loaded there is nothing to start");
+        vm.CanCycleStart.Should().BeTrue(
+            "with nothing loaded the controller can still be holding a run of its own (the safety " +
+            "door, a physical hold switch, another sender) — cycle start is how it is released");
+    }
+
+    /// <summary>
+    /// With nothing loaded here the bar's cycle-start button is not a dead control: it cycle-starts the
+    /// controller, which is what the MDI panel's duplicate button used to do (it is gone now).
+    /// </summary>
+    [Fact]
+    public async Task JobViewModel_CycleStart_WithNothingLoaded_CycleStartsTheController()
+    {
+        var vm = _services.GetRequiredService<JobViewModel>();
+
+        await vm.StartJobCommand.ExecuteAsync(null);
+
+        _mockStream.SentCommands.Should().Contain("0x81", "CMD_CYCLE_START = 0x81");
+    }
+
+    /// <summary>
+    /// Feed hold is the controller's hold as well as the job's: with no job running it still reaches
+    /// the machine (a jog, or a run another sender started).
+    /// </summary>
+    [Fact]
+    public async Task JobViewModel_FeedHold_WithNoJobRunning_HoldsTheController()
+    {
+        var vm = _services.GetRequiredService<JobViewModel>();
+
+        await vm.PauseJobCommand.ExecuteAsync(null);
+
+        _mockStream.SentCommands.Should().Contain("0x82", "CMD_FEED_HOLD = 0x82");
     }
 
     [Fact]
@@ -243,7 +273,7 @@ public class JobViewModelTests : IDisposable
     public async Task JobViewModel_AwaitingToolChange_KeepsCycleStartAndStopUsable()
     {
         var runner = Substitute.For<IJobRunner>();
-        var vm = new JobViewModel(runner);
+        var vm = new JobViewModel(runner, Substitute.For<IGrblProtocol>());
         await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
 
         runner.StateChanged +=
@@ -265,7 +295,7 @@ public class JobViewModelTests : IDisposable
     public async Task JobViewModel_CycleStart_WhileAwaitingToolChange_Resumes()
     {
         var runner = Substitute.For<IJobRunner>();
-        var vm = new JobViewModel(runner);
+        var vm = new JobViewModel(runner, Substitute.For<IGrblProtocol>());
         await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
         runner.StateChanged +=
             Raise.Event<EventHandler<JobState>>(runner, JobState.AwaitingToolChange);
@@ -289,7 +319,7 @@ public class JobViewModelTests : IDisposable
         var parkedRun = new TaskCompletionSource();
         runner.StartAsync(Arg.Any<CancellationToken>()).Returns(parkedRun.Task);
 
-        var vm = new JobViewModel(runner);
+        var vm = new JobViewModel(runner, Substitute.For<IGrblProtocol>());
         await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
 
         // The run neither completes nor fails (it is parked), so the command stays in flight.
@@ -318,7 +348,7 @@ public class JobViewModelTests : IDisposable
         runner.StartAsync(Arg.Do<CancellationToken>(token => runToken = token))
               .Returns(parkedRun.Task);
 
-        var vm = new JobViewModel(runner);
+        var vm = new JobViewModel(runner, Substitute.For<IGrblProtocol>());
         await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
 
         Task first = vm.StartJobCommand.ExecuteAsync(null);
@@ -348,7 +378,8 @@ public class JobViewModelTests : IDisposable
         var runner = Substitute.For<IJobRunner>();
         var windows = Substitute.For<IWindowService>();
         var prompt = new ToolChangePromptViewModel();
-        var vm = new JobViewModel(runner, windowService: windows, toolChangePrompt: prompt);
+        var vm = new JobViewModel(runner, Substitute.For<IGrblProtocol>(),
+            windowService: windows, toolChangePrompt: prompt);
 
         // The runner is holding the third line (index 2) and waiting for its acknowledgement.
         runner.Lines.Returns(new List<string> { "G21", "G0 X0 Y0", "T2 M6", "G0 X5", "M2" });
@@ -371,7 +402,7 @@ public class JobViewModelTests : IDisposable
     {
         var runner = Substitute.For<IJobRunner>();
         var prompt = new ToolChangePromptViewModel();
-        var vm = new JobViewModel(runner, toolChangePrompt: prompt);
+        var vm = new JobViewModel(runner, Substitute.For<IGrblProtocol>(), toolChangePrompt: prompt);
         await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
         runner.StateChanged += Raise.Event<EventHandler<JobState>>(runner, JobState.AwaitingToolChange);
 
@@ -390,7 +421,7 @@ public class JobViewModelTests : IDisposable
     {
         var runner = Substitute.For<IJobRunner>();
         var windows = Substitute.For<IWindowService>();
-        var vm = new JobViewModel(runner, windowService: windows);
+        var vm = new JobViewModel(runner, Substitute.For<IGrblProtocol>(), windowService: windows);
         await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
 
         for (int i = 0; i < 3; i++)

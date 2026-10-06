@@ -112,8 +112,8 @@ public sealed class ProgramAndConnectionUiTests(ITestOutputHelper output) : UiTe
             session.Ui.WaitFor(() => session.Job.StartJobCommand.CanExecute(null),
                     TimeSpan.FromSeconds(10))
                 .Should().BeTrue($"the reset must release the start command\n{session.DumpState()}");
-            // What the operator can press is the *button*, and its IsEnabled is bound to CanCycleStart
-            // rather than left to the command — so that is the gate that has to come back.
+            // What the operator can press is the *button*: the command's own gate (CanCycleStart) is
+            // what enables it, and that is the gate that has to come back.
             session.Ui.WaitFor(
                     () => session.Ui.Find("job.button.cycleStart") is System.Windows.Controls.Control
                           { IsEnabled: true },

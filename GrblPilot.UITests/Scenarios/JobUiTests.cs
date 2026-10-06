@@ -72,6 +72,38 @@ public sealed class JobUiTests(ITestOutputHelper output) : UiTestBase(output)
                              $"now X={session.Status.MposX:F3} Y={session.Status.MposY:F3}");
         });
 
+    /// <summary>
+    /// With no program loaded the bar's two controls are still controller controls: feed hold holds the
+    /// machine where it is, cycle start releases it. That is exactly what the MDI panel's duplicate pair
+    /// used to cover, so with the duplicate gone this is the only place it can be pressed.
+    /// </summary>
+    [Fact]
+    public void FeedHoldAndCycleStart_WithNoProgramLoaded_ReachTheController() =>
+        RunScenario("job-bar-no-program", (session, _) =>
+        {
+            using var simulator = new SimulatorFixture(session.Log);
+            Connect(session, simulator);
+
+            session.Job.TotalLines.Should().Be(0,
+                "nothing is loaded — these two are the controller's hold controls here");
+
+            session.Ui.Require<Button>("job.button.feedHold").IsEnabled.Should().BeTrue(
+                "a jog, or a run another sender started, must still be holdable with nothing loaded");
+            session.Ui.Require<Button>("job.button.cycleStart").IsEnabled.Should().BeTrue(
+                "cycle start releases a hold this app did not raise");
+
+            session.Ui.Invoke("job.button.feedHold");
+            session.Ui.WaitFor(() => SentLines(session, "FEED_HOLD").Count > 0, TimeSpan.FromSeconds(5))
+                .Should().BeTrue($"feed hold must reach the controller\n{session.DumpState()}");
+
+            session.Ui.Invoke("job.button.cycleStart");
+            session.Ui.WaitFor(() => SentLines(session, "CYCLE_START").Count > 0, TimeSpan.FromSeconds(5))
+                .Should().BeTrue($"cycle start must reach the controller\n{session.DumpState()}");
+
+            session.Job.State.Should().Be(JobState.Idle,
+                "no program was loaded, so nothing was started from this app");
+        });
+
     [Fact]
     public void TheListing_ColoursTheRun_WithoutTouchingTheSelectionHighlight() =>
         RunScenario("job-listing-colours", (session, artifacts) =>

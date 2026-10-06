@@ -10,7 +10,6 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <!-- MDI input. Tab takes the completion hint and ↑/↓ walk the command history, both handled
@@ -51,16 +50,6 @@
                            FontSize="12" Foreground="#8A8A8A" />
                 <TextBlock Text="{Binding Suggestion}" FontSize="12" Foreground="#C8C8C8"
                            AutomationProperties.AutomationId="mdi.text.suggestion" />
-            </StackPanel>
-
-            <!-- Quick actions -->
-            <StackPanel Grid.Row="2" Orientation="Horizontal">
-                <Button Content="{DynamicResource MDI_CycleStart}" Width="80" Margin="0,0,4,0"
-                        Command="{Binding CycleStartCommand}"
-                        AutomationProperties.AutomationId="mdi.button.cycleStart" />
-                <Button Content="{DynamicResource MDI_FeedHold}" Width="80"
-                        Command="{Binding FeedHoldCommand}"
-                        AutomationProperties.AutomationId="mdi.button.feedHold" />
             </StackPanel>
         </Grid>
     </Border>

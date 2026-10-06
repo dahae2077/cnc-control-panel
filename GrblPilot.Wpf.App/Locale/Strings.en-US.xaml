@@ -104,7 +104,7 @@
     <sys:String x:Key="Grbl_OverrideRapidLabel">Rapid:</sys:String>
     <sys:String x:Key="Grbl_OverrideSpindleLabel">Spindle:</sys:String>
     <sys:String x:Key="Probing_FeedRate">Feed rate:</sys:String>
-    <sys:String x:Key="Job_PauseTip">Pause the job</sys:String>
+    <sys:String x:Key="Job_PauseTip">Hold where it is — pauses the running program, and holds the controller with no program loaded</sys:String>
     <sys:String x:Key="Grbl_Unlock">Unlock</sys:String>
     <sys:String x:Key="Common_Save">Save</sys:String>
     <sys:String x:Key="Grbl_CoolantSection">Coolant</sys:String>
@@ -145,7 +145,7 @@
     <sys:String x:Key="Offset_SetToCurrent">Set to current position</sys:String>
     <sys:String x:Key="Job_CurrentFile">Current file</sys:String>
     <sys:String x:Key="Grbl_SoftResetTip">Ctrl-X — soft reset</sys:String>
-    <sys:String x:Key="Job_StartTip">Start G-code execution</sys:String>
+    <sys:String x:Key="Job_StartTip">Start the program, or carry on from a hold (feed hold, safety door, tool change)</sys:String>
     <sys:String x:Key="GCode_DropHint">Drop a GCode file here</sys:String>
     <sys:String x:Key="GCode_CopyToMdi">Copy to MDI</sys:String>
     <sys:String x:Key="DRO_ZeroX">Zero X (G92 X0)</sys:String>
@@ -169,8 +169,6 @@
     <sys:String x:Key="DRO_Title">DRO</sys:String>
     <sys:String x:Key="MDI_InputWatermark">GCode / M-code — Enter on an empty line sends</sys:String>
     <sys:String x:Key="MDI_AutoCompleteHint">Tab ↹ complete: </sys:String>
-    <sys:String x:Key="MDI_CycleStart">Cycle Start</sys:String>
-    <sys:String x:Key="MDI_FeedHold">Feed Hold</sys:String>
     <sys:String x:Key="THC_ArcOk">Arc ok</sys:String>
     <sys:String x:Key="THC_ArcVoltage">Arc voltage:</sys:String>
     <sys:String x:Key="THC_Breakaway">Breakaway</sys:String>

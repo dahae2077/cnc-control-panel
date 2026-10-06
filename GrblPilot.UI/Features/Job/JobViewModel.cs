@@ -41,6 +41,7 @@ using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.GCode;
+using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
 using GrblPilot.UI.Services;
 
@@ -53,6 +54,7 @@ namespace GrblPilot.UI.Features.Job;
 public partial class JobViewModel : ObservableObject, IDisposable
 {
     private readonly IJobRunner _runner;
+    private readonly IGrblProtocol _grbl;
     private readonly IUiDispatcher _dispatcher;
     private readonly ILocalizationService? _localization;
     private readonly IWindowService _windowService;
@@ -60,12 +62,13 @@ public partial class JobViewModel : ObservableObject, IDisposable
     private readonly Stopwatch _elapsed = new();
     private bool _disposed;
 
-    public JobViewModel(IJobRunner runner, IUiDispatcher? dispatcher = null,
+    public JobViewModel(IJobRunner runner, IGrblProtocol grbl, IUiDispatcher? dispatcher = null,
                         ILocalizationService? localization = null,
                         IWindowService? windowService = null,
                         ToolChangePromptViewModel? toolChangePrompt = null)
     {
         _runner = runner;
+        _grbl = grbl;
         _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
         _localization = localization;
 
@@ -188,22 +191,28 @@ public partial class JobViewModel : ObservableObject, IDisposable
     public bool CanStart =>
         (State is JobState.Idle or JobState.AwaitingToolChange) && !string.IsNullOrEmpty(FilePath);
 
+    /// <summary>The job is streaming from here, so the job bar's hold goes through the runner.</summary>
     public bool CanPause => State == JobState.Running;
+
     public bool CanResume => State == JobState.Paused;
     public bool CanStop => State is JobState.Running or JobState.Paused or JobState.AwaitingToolChange;
     public bool CanLoad => State == JobState.Idle;
 
     /// <summary>
-    /// The cycle-start button: it starts a new run, and it resumes one the controller is holding
-    /// (an operator's feed hold, the safety door, or a pending manual tool change).
+    /// The main cycle-start control: it starts the loaded program, resumes one the controller is
+    /// holding (an operator's feed hold, the safety door, a pending manual tool change), and — with
+    /// nothing loaded here — tells the controller to carry on from a hold this app did not raise.
     /// </summary>
     /// <remarks>
-    /// Binding the button to <see cref="CanStart"/> alone left it <b>disabled</b> while the job was
-    /// held, so the operator could not resume from the main control at all — the program stood
-    /// still, every cycle button looked dead, and the only way out was to unload the job. The
-    /// command itself always handled the resume (<c>StartJobAsync</c>); only the gate was wrong.
+    /// Gating it on <see cref="CanStart"/> alone left it <b>disabled</b> while the job was held, so
+    /// the operator could not resume from the main control at all — the program stood still, every
+    /// cycle button looked dead, and the only way out was to unload the job. Gating it on the job
+    /// alone left a controller-side hold (safety door, a physical hold switch, a run another sender
+    /// started) with no way out; that case used to be covered by a second, duplicate pair of buttons
+    /// in the MDI panel, which is why those are gone. The command itself always handled the resume
+    /// (<c>StartJobAsync</c>); only the gate was wrong.
     /// </remarks>
-    public bool CanCycleStart => CanStart || CanResume;
+    public bool CanCycleStart => State != JobState.Running;
 
     // ── Commands ────────────────────────────────────────
 
@@ -232,7 +241,8 @@ public partial class JobViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Start the loaded program, or cycle-start one that is paused / waiting for a tool change.
+    /// Start the loaded program, cycle-start one that is paused / waiting for a tool change, or —
+    /// with nothing loaded — cycle-start the controller itself (a hold this app did not raise).
     /// <para>
     /// Concurrent executions are allowed because this command awaits the whole run: an
     /// <see cref="AsyncRelayCommand"/> that waits disables itself while it executes, so the
@@ -258,19 +268,33 @@ public partial class JobViewModel : ObservableObject, IDisposable
             await _runner.ResumeAsync(CancellationToken.None);
             _elapsed.Start();
         }
-        else
+        else if (CanStart)
         {
             _elapsed.Restart();
             await _runner.StartAsync(CancellationToken.None);
         }
+        else
+        {
+            // Nothing loaded here, so there is no run of ours to start: the controller is holding a
+            // run of its own (the door, a physical hold switch, another sender), and cycle start is
+            // the only way to release it.
+            await _grbl.CycleStartAsync(CancellationToken.None);
+        }
     }
 
     /// <summary>
-    /// Pause (feed-hold) the running job.
+    /// Feed hold: hold where we are. It pauses the streaming job when this app is the one running
+    /// it, and otherwise holds the controller directly — a jog, or a run another sender started.
     /// </summary>
     [RelayCommand]
     private async Task PauseJobAsync()
     {
+        if (State != JobState.Running)
+        {
+            await _grbl.FeedHoldAsync(CancellationToken.None);
+            return;
+        }
+
         await _runner.PauseAsync(CancellationToken.None);
         _elapsed.Stop();
         ElapsedTime = _elapsed.Elapsed;

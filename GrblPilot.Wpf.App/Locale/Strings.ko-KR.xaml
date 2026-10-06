@@ -104,7 +104,7 @@
     <sys:String x:Key="Grbl_OverrideRapidLabel">Rapid:</sys:String>
     <sys:String x:Key="Grbl_OverrideSpindleLabel">Spindle:</sys:String>
     <sys:String x:Key="Probing_FeedRate">이송 속도:</sys:String>
-    <sys:String x:Key="Job_PauseTip">일시 정지</sys:String>
+    <sys:String x:Key="Job_PauseTip">즉시 멈춤 — 실행 중인 프로그램을 홀드하고, 프로그램이 없어도 컨트롤러를 잡습니다</sys:String>
     <sys:String x:Key="Grbl_Unlock">잠금 해제</sys:String>
     <sys:String x:Key="Common_Save">저장</sys:String>
     <sys:String x:Key="Grbl_CoolantSection">절삭유 (Coolant)</sys:String>
@@ -145,7 +145,7 @@
     <sys:String x:Key="Offset_SetToCurrent">현재 위치로 설정</sys:String>
     <sys:String x:Key="Job_CurrentFile">현재 파일</sys:String>
     <sys:String x:Key="Grbl_SoftResetTip">Ctrl-X — 소프트 리셋</sys:String>
-    <sys:String x:Key="Job_StartTip">G-code 실행 시작</sys:String>
+    <sys:String x:Key="Job_StartTip">프로그램을 시작하고, 컨트롤러가 잡고 있는 동작(피드 홀드·안전문·공구 교체)을 이어갑니다</sys:String>
     <sys:String x:Key="GCode_DropHint">GCode 파일을 여기에 놓으세요</sys:String>
     <sys:String x:Key="GCode_CopyToMdi">MDI로 복사</sys:String>
     <sys:String x:Key="DRO_ZeroX">X축 영점 설정 (G92 X0)</sys:String>
@@ -169,8 +169,6 @@
     <sys:String x:Key="DRO_Title">DRO</sys:String>
     <sys:String x:Key="MDI_InputWatermark">GCode/M 코드 — 빈 줄에서 Enter = 전송</sys:String>
     <sys:String x:Key="MDI_AutoCompleteHint">Tab ↹ 자동완성: </sys:String>
-    <sys:String x:Key="MDI_CycleStart">Cycle Start</sys:String>
-    <sys:String x:Key="MDI_FeedHold">Feed Hold</sys:String>
     <sys:String x:Key="THC_ArcOk">Arc ok</sys:String>
     <sys:String x:Key="THC_ArcVoltage">Arc voltage:</sys:String>
     <sys:String x:Key="THC_Breakaway">Breakaway</sys:String>

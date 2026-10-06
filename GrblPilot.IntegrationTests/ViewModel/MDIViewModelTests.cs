@@ -56,22 +56,6 @@ public class MDIViewModelTests : IDisposable
         vm.MdiText.Should().BeEmpty(); // cleared after send
     }
 
-    [Fact]
-    public async Task MDIViewModel_CycleStart_SendsCommand()
-    {
-        var vm = _services.GetRequiredService<MDIViewModel>();
-        await vm.CycleStartCommand.ExecuteAsync(null);
-        _mockStream.SentCommands.Should().Contain("0x81"); // CMD_CYCLE_START = 0x81
-    }
-
-    [Fact]
-    public async Task MDIViewModel_FeedHold_SendsCommand()
-    {
-        var vm = _services.GetRequiredService<MDIViewModel>();
-        await vm.FeedHoldCommand.ExecuteAsync(null);
-        _mockStream.SentCommands.Should().Contain("0x82"); // CMD_FEED_HOLD = 0x82
-    }
-
     // -- Command line: recall and completion -----------
 
     [Fact]

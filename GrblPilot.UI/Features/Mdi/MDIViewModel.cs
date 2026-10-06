@@ -206,22 +206,4 @@ public partial class MDIViewModel : ObservableObject
 
         _recallIndex = _history.Count;
     }
-
-    /// <summary>
-    /// Cycle start — resume after feed hold.
-    /// </summary>
-    [RelayCommand]
-    private async Task CycleStartAsync(CancellationToken ct)
-    {
-        await _grbl.CycleStartAsync(ct);
-    }
-
-    /// <summary>
-    /// Feed hold — pause motion immediately.
-    /// </summary>
-    [RelayCommand]
-    private async Task FeedHoldAsync(CancellationToken ct)
-    {
-        await _grbl.FeedHoldAsync(ct);
-    }
 }

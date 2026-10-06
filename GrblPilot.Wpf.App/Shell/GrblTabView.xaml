@@ -101,12 +101,15 @@
                             
                             ToolTip="{DynamicResource Job_StartTip}"
                             AutomationProperties.AutomationId="job.button.cycleStart" />
+                    <!-- Feed hold is the controller's hold, not only the job's: with nothing loaded it
+                         still holds the machine (a jog, or a run another sender started), so it is
+                         never disabled. PauseJobCommand decides which of the two is being held, and
+                         the MDI panel's duplicate cycle-start/feed-hold buttons are gone. -->
                     <Button Content="{DynamicResource Job_FeedHold}" Width="110" Height="34"
                             FontWeight="Bold" FontSize="15"
                             Background="#FF9800" Foreground="White"
                             BorderBrush="#F57C00" Margin="0,0,4,0"
                             Command="{Binding PauseJobCommand}"
-                            IsEnabled="{Binding CanPause}"
                             ToolTip="{DynamicResource Job_PauseTip}"
                             AutomationProperties.AutomationId="job.button.feedHold" />
                     <Button Content="{DynamicResource Job_Stop}" Width="90" Height="34"
