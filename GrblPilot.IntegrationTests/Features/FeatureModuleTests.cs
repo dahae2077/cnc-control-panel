@@ -6,7 +6,6 @@ using GrblPilot.UI.Extensions;
 using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Features.Connection;
 using GrblPilot.UI.Features.Console;
-using GrblPilot.UI.Features.Converters;
 using GrblPilot.UI.Features.Job;
 using GrblPilot.UI.Features.Jog;
 using GrblPilot.UI.Features.MachineStatus;
@@ -17,7 +16,6 @@ using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.Tools;
 using GrblPilot.UI.Features.ToolWindows;
 using GrblPilot.UI.Features.Viewer;
-using GrblPilot.UI.Features.Wizards;
 using GrblPilot.UI.Features.WorkParameters;
 
 namespace GrblPilot.IntegrationTests.Features;
@@ -67,13 +65,6 @@ public class FeatureModuleTests
         [
             typeof(AboutViewModel), typeof(ErrorsAndAlarmsViewModel), typeof(PIDLogViewModel),
             typeof(StepperCalibrationViewModel), typeof(TrinamicViewModel), typeof(PortDialogViewModel),
-        ],
-        ["Wizards"] = [typeof(LatheWizardsViewModel), typeof(DragKnifeViewModel), typeof(CameraViewModel)],
-        ["Converters"] =
-        [
-            typeof(ExcellonConverterViewModel), typeof(HpglConverterViewModel), typeof(GCodeRotateViewModel),
-            typeof(GCodeWrapViewModel), typeof(NumericFieldViewModel), typeof(NumericComboBoxViewModel),
-            typeof(LEDControlViewModel),
         ],
     };
 

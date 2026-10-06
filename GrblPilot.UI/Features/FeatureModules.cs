@@ -9,7 +9,6 @@
 using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Features.Connection;
 using GrblPilot.UI.Features.Console;
-using GrblPilot.UI.Features.Converters;
 using GrblPilot.UI.Features.Job;
 using GrblPilot.UI.Features.Jog;
 using GrblPilot.UI.Features.MachineStatus;
@@ -20,7 +19,6 @@ using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.ToolWindows;
 using GrblPilot.UI.Features.Tools;
 using GrblPilot.UI.Features.Viewer;
-using GrblPilot.UI.Features.Wizards;
 using GrblPilot.UI.Features.WorkParameters;
 
 namespace GrblPilot.UI.Features;
@@ -52,7 +50,5 @@ public static class FeatureModules
         new AppConfigFeature(),
         new ViewerFeature(),
         new ToolWindowsFeature(),
-        new WizardFeature(),
-        new ConverterFeature(),
     ];
 }
