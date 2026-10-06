@@ -109,11 +109,27 @@ public sealed class GCodeGeometryBuilder : IGCodeGeometryBuilder
             if (!HasExtent(action))
                 continue;
 
-            accumulator.AddMove(action.End, action.LineNumber, ClassifyMove(action), action.UnitFactor);
+            accumulator.AddMove(Radial(action.End, emulator.LatheMode), action.LineNumber,
+                                ClassifyMove(action), action.UnitFactor);
         }
 
-        return accumulator.ToGeometry();
+        return accumulator.ToGeometry(emulator.LatheMode);
     }
+
+    /// <summary>
+    /// A move's end point as the renderer draws it.
+    /// </summary>
+    /// <remarks>
+    /// A lathe program in diameter mode names X as the work's diameter (<c>G7</c>), and what is drawn
+    /// is the part's cross section — so the coordinate that goes into the path is the radius. Only X:
+    /// the tool really does travel along Z as it was written. The geometry carries the mode on, so the
+    /// positions the controller reports can be put in the same frame.
+    /// </remarks>
+    private static Point3D Radial(Point3D point, LatheMode latheMode) => latheMode switch
+    {
+        LatheMode.Diameter => new Point3D(point.X * 0.5d, point.Y, point.Z),
+        _ => point,
+    };
 
     /// <summary>True when the move actually changes the position.</summary>
     private static bool HasExtent(in RunAction action) =>

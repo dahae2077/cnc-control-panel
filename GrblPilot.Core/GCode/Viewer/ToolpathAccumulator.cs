@@ -105,11 +105,13 @@ internal sealed class ToolpathAccumulator
     }
 
     /// <summary>Freeze the collected moves into an immutable snapshot.</summary>
-    public ToolpathGeometry ToGeometry()
+    /// <param name="latheMode">The lathe mode the program ended in, carried on the geometry so a
+    /// consumer knows which frame X is in.</param>
+    public ToolpathGeometry ToGeometry(LatheMode latheMode = LatheMode.Disabled)
     {
         _bounds.Conclude();
         return new ToolpathGeometry(
-            _segments.ToArray(), _kinds.ToArray(), _lineNumbers.ToArray(), _bounds);
+            _segments.ToArray(), _kinds.ToArray(), _lineNumbers.ToArray(), _bounds, latheMode);
     }
 
     /// <summary>

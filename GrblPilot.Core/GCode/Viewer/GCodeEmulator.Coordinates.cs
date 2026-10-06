@@ -68,6 +68,16 @@ public partial class GCodeEmulator
     private const int CoordinateSystemCount = 6;
 
     /// <summary>
+    /// Lathe mode the program last selected: G7 names X as a diameter, G8 as the radius. The
+    /// emulator keeps working in the program's own numbers — this is what a consumer reads to decide
+    /// which frame the path is drawn in (a lathe turns a diameter and is drawn as a radius).
+    /// </summary>
+    private LatheMode _latheMode = LatheMode.Disabled;
+
+    /// <summary>Lathe mode the program last selected (G7 diameter / G8 radius / disabled).</summary>
+    public LatheMode LatheMode => _latheMode;
+
+    /// <summary>
     /// Recompute the machine position from the program position.
     /// </summary>
     private void UpdateMachinePosition()

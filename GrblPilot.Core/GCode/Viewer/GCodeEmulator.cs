@@ -194,6 +194,7 @@ public partial class GCodeEmulator : IGCodeEmulator
         UpdateProgramPosition();
         _isRelative = false;
         _plane = Plane.XY;
+        _latheMode = LatheMode.Disabled;
         _unitFactor = 1d;
         _feedrate = 0;
         _spindleRpm = 0;
@@ -237,6 +238,12 @@ public partial class GCodeEmulator : IGCodeEmulator
                 case Commands.G19: _plane = Plane.YZ; break;
                 case Commands.G20: _unitFactor = InchToMillimetre; break;
                 case Commands.G21: _unitFactor = 1d; break;
+
+                // ── lathe mode ──
+                // Which frame X is in — a diameter (G7) or the radius (G8). The emulator itself keeps
+                // the program's own numbers; what a consumer does with them is LatheMode's business.
+                case Commands.G7: _latheMode = LatheMode.Diameter; break;
+                case Commands.G8: _latheMode = LatheMode.Radius; break;
 
                 // ── coordinate system selection ──
                 // The stored offsets come from the machine (see SetWorkOffset); selecting one

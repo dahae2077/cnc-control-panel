@@ -44,6 +44,7 @@ using GrblPilot.UI.Features.Connection;
 using GrblPilot.UI.Features.Console;
 using GrblPilot.UI.Features.Job;
 using GrblPilot.UI.Features.Jog;
+using GrblPilot.UI.Features.Lathe;
 using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Macros;
 using GrblPilot.UI.Features.Mdi;
@@ -82,6 +83,7 @@ public partial class MainViewModel : ObservableObject
         Console = features.Require<ConsoleViewModel>();
         Settings = features.Require<SettingsViewModel>();
         Probing = features.Require<ProbingViewModel>();
+        Lathe = features.Require<LatheViewModel>();
         Milling = features.Require<MillingViewModel>();
 
         // Optional features: an absent one leaves its panel empty rather than failing the shell.
@@ -138,6 +140,7 @@ public partial class MainViewModel : ObservableObject
     public ConsoleViewModel Console { get; }
     public SettingsViewModel Settings { get; }
     public ProbingViewModel Probing { get; }
+    public LatheViewModel Lathe { get; }
     public MillingViewModel Milling { get; }
     public OffsetViewModel? Offsets { get; }
     public ToolViewModel? Tools { get; }

@@ -527,6 +527,12 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     /// <summary>Take one reported machine position and move the highlight and the marker to it.</summary>
     private void FollowMachine(Point3D reported)
     {
+        // A lathe program in diameter mode names X as a diameter while the path was built at the
+        // radius, so the report is put in the same frame before it is matched to the path — and
+        // before the marker is moved to it, or the tool would draw twice as far out as the part.
+        if (Geometry.LatheMode == LatheMode.Diameter)
+            reported = new Point3D(reported.X * 0.5d, reported.Y, reported.Z);
+
         // A stationary machine keeps reporting the same position (every 250 ms in the app): there is
         // nothing to follow, and the path must go back to being drawn in full.
         bool moved = !SamePosition(reported, ToolPosition);

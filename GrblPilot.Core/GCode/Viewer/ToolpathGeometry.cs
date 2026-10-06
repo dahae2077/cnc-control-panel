@@ -90,7 +90,7 @@ public sealed class ToolpathGeometry
     }
 
     public ToolpathGeometry(float[] segments, byte[] kinds, uint[] lineNumbers,
-                            GcodeBoundingBox bounds)
+                            GcodeBoundingBox bounds, LatheMode latheMode = LatheMode.Disabled)
     {
         ArgumentNullException.ThrowIfNull(segments);
         ArgumentNullException.ThrowIfNull(kinds);
@@ -111,6 +111,7 @@ public sealed class ToolpathGeometry
         Kinds = kinds;
         LineNumbers = lineNumbers;
         Bounds = bounds;
+        LatheMode = latheMode;
 
         foreach (byte kind in kinds)
         {
@@ -133,6 +134,17 @@ public sealed class ToolpathGeometry
 
     /// <summary>Axis-aligned bounds of every emitted segment endpoint.</summary>
     public GcodeBoundingBox Bounds { get; }
+
+    /// <summary>
+    /// The lathe mode the program ended in (G7 diameter / G8 radius / disabled).
+    /// </summary>
+    /// <remarks>
+    /// X in a diameter program is the work's diameter while these segments are stored at the radius,
+    /// which is what the builder has already done. A consumer matching a position the controller
+    /// reported — the progress highlight and the tool marker — has to put that report in the same
+    /// frame, or the machine reads as being off the path.
+    /// </remarks>
+    public LatheMode LatheMode { get; }
 
     /// <summary>Number of line segments in <see cref="Segments"/>.</summary>
     public int SegmentCount => Kinds.Length;

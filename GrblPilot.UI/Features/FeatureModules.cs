@@ -11,6 +11,7 @@ using GrblPilot.UI.Features.Connection;
 using GrblPilot.UI.Features.Console;
 using GrblPilot.UI.Features.Job;
 using GrblPilot.UI.Features.Jog;
+using GrblPilot.UI.Features.Lathe;
 using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Macros;
 using GrblPilot.UI.Features.Mdi;
@@ -47,6 +48,7 @@ public static class FeatureModules
         new ConsoleFeature(),
         new OffsetsFeature(),
         new ToolsFeature(),
+        new LatheFeature(),
         new MillingFeature(),
         new SettingsFeature(),
         new AppConfigFeature(),

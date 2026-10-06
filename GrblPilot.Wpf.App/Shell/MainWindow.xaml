@@ -4,6 +4,7 @@
         xmlns:shell="clr-namespace:GrblPilot.Wpf.App.Shell"
         xmlns:offsets="clr-namespace:GrblPilot.Wpf.App.Features.Offsets"
         xmlns:tools="clr-namespace:GrblPilot.Wpf.App.Features.Tools"
+        xmlns:lathe="clr-namespace:GrblPilot.Wpf.App.Features.Lathe"
         xmlns:milling="clr-namespace:GrblPilot.Wpf.App.Features.Milling"
         xmlns:controls="clr-namespace:GrblPilot.Wpf.App.Controls"
         xmlns:vm="clr-namespace:GrblPilot.UI.Shell;assembly=GrblPilot.UI"
@@ -159,22 +160,14 @@
                     <shell:GrblTabView />
                 </TabItem>
 
-                <!-- The lathe wizards are not ported yet, and the tab says so in the operator's own words.
-                     The port shipped its own note here instead — "선반 마법사 탭 — 아직 뷰가 없다
-                     (docs/wpf-migration-file-map.md §2.2)" — which names a document the operator has
-                     never seen. A page that is not built yet is a stated state, not a blank rectangle. -->
+                <!-- The lathe wizard is a screen of its own, on the rail's second tab: a small CAM the
+                     operator works in while setting a bar up — face an end, turn an outside diameter
+                     (or a taper), leave a shoulder, cut a groove or part off, open a bore, cut a
+                     thread. What it produces is a program, which it hands to the job rather than
+                     sending, so the listing, the toolpath and the main screen's cycle start run it. -->
                 <TabItem Header="{DynamicResource Menu_LatheWizards}"
                          AutomationProperties.AutomationId="shell.tab.lathe">
-                    <Grid AutomationProperties.AutomationId="lathe.view">
-                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="620">
-                            <TextBlock Text="{DynamicResource Menu_LatheWizards}" FontSize="24"
-                                       FontWeight="Bold" Foreground="#BFBFBF"
-                                       HorizontalAlignment="Center" />
-                            <TextBlock Text="{DynamicResource LatheWizards_Pending}" FontSize="15"
-                                       Foreground="#8A8A8A" TextAlignment="Center" TextWrapping="Wrap"
-                                       Margin="0,10,0,0" />
-                        </StackPanel>
-                    </Grid>
+                    <lathe:LatheWizardView DataContext="{Binding Lathe}" />
                 </TabItem>
 
                 <!-- The milling wizard is a screen of its own, next to the lathe wizards: it is a small

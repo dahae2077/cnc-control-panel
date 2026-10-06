@@ -73,9 +73,6 @@
     <sys:String x:Key="Common_State">State:</sys:String>
     <sys:String x:Key="Common_Refresh">Refresh</sys:String>
     <sys:String x:Key="Menu_LatheWizards">Lathe wizards</sys:String>
-    <!-- What stands in the wizards' place until they are ported. The developer's own note used to be
-         the tab's text (see MainWindow.xaml). -->
-    <sys:String x:Key="LatheWizards_Pending">The lathe wizards are not ready yet. Turning, facing and threading wizards will take this place.</sys:String>
     <sys:String x:Key="GCode_SendSelected">Send selected lines</sys:String>
     <!-- Rail tab 0's header. It used to read "Grbl" — the protocol name, which said nothing about the
          screen; the operator's main screen now says what it is. -->
@@ -213,6 +210,64 @@
     <sys:String x:Key="App_JogModeContinuous">Continuous</sys:String>
     <sys:String x:Key="App_Baud">Baud:</sys:String>
     <sys:String x:Key="Common_ElapsedTime">Elapsed:</sys:String>
+    <!-- Lathe wizard — a small CAM: face an end, turn an outside diameter (or a taper), leave a
+         shoulder, cut a groove or part off, open a bore, cut a thread, and load the GCode it
+         generates into the job. X is a diameter (G7) and Z0 the right-hand end of the stock, so a
+         cut is made at a negative Z. -->
+    <sys:String x:Key="Lathe_Intro">The GCode is rebuilt as you change a number. X is a diameter (G7), Z0 is the right-hand end of the stock, and everything is in millimetres.</sys:String>
+    <sys:String x:Key="Lathe_Operation">Operation</sys:String>
+    <!-- The operation's own line under its picture: what the cut is, in the operator's words. -->
+    <sys:String x:Key="Lathe_OpFacingDesc">Levels the end face flat</sys:String>
+    <sys:String x:Key="Lathe_OpTurningDesc">Turns the outside down to size, taper included</sys:String>
+    <sys:String x:Key="Lathe_OpProfilingDesc">Turns a step and leaves its shoulder standing</sys:String>
+    <sys:String x:Key="Lathe_OpGroovingDesc">Cuts a groove, or parts the work off</sys:String>
+    <sys:String x:Key="Lathe_OpBoringDesc">Opens a bore out to size</sys:String>
+    <sys:String x:Key="Lathe_OpThreadingDesc">Cuts a thread with the spindle synchronised</sys:String>
+    <sys:String x:Key="Lathe_OpFacing">Facing</sys:String>
+    <sys:String x:Key="Lathe_OpTurning">Turning</sys:String>
+    <sys:String x:Key="Lathe_OpProfiling">Shoulder</sys:String>
+    <sys:String x:Key="Lathe_OpGrooving">Grooving / parting</sys:String>
+    <sys:String x:Key="Lathe_OpBoring">Boring</sys:String>
+    <sys:String x:Key="Lathe_OpThreading">Threading</sys:String>
+    <sys:String x:Key="Lathe_OriginNote">X0 is the spindle axis and Z0 the right-hand end of the stock. Enter X as a diameter; everything is in millimetres.</sys:String>
+    <sys:String x:Key="Lathe_Dimensions">Dimensions</sys:String>
+    <sys:String x:Key="Lathe_StockDiameter">Stock diameter (mm)</sys:String>
+    <sys:String x:Key="Lathe_StartDiameter">Start diameter (mm)</sys:String>
+    <sys:String x:Key="Lathe_EndDiameter">End diameter (mm)</sys:String>
+    <sys:String x:Key="Lathe_TargetDiameter">Target diameter (mm)</sys:String>
+    <sys:String x:Key="Lathe_Length">Length Z (mm)</sys:String>
+    <sys:String x:Key="Lathe_Depth">Face depth (mm)</sys:String>
+    <sys:String x:Key="Lathe_GrooveWidth">Groove width (mm)</sys:String>
+    <sys:String x:Key="Lathe_Pitch">Pitch (mm)</sys:String>
+    <sys:String x:Key="Lathe_ThreadPasses">Thread passes</sys:String>
+    <sys:String x:Key="Lathe_StockAndTool">Stock and tool</sys:String>
+    <sys:String x:Key="Lathe_ToolWidth">Tool width (mm)</sys:String>
+    <sys:String x:Key="Lathe_StepDown">Step-down (radius, mm)</sys:String>
+    <sys:String x:Key="Lathe_Feed">Feed (mm/min)</sys:String>
+    <sys:String x:Key="Lathe_PlungeFeed">Plunge feed (mm/min)</sys:String>
+    <sys:String x:Key="Lathe_Clearance">Clearance (mm)</sys:String>
+    <sys:String x:Key="Lathe_Spindle">Spindle</sys:String>
+    <sys:String x:Key="Lathe_SpindleFixed">One fixed speed</sys:String>
+    <sys:String x:Key="Lathe_SpindleCss">Constant surface speed</sys:String>
+    <sys:String x:Key="Lathe_SpindleRpm">Speed (rpm, 0 leaves it alone)</sys:String>
+    <sys:String x:Key="Lathe_SurfaceSpeed">Surface speed (m/min)</sys:String>
+    <sys:String x:Key="Lathe_MaxRpm">Ceiling (rpm)</sys:String>
+    <sys:String x:Key="Lathe_SpindleNote">Threading always holds one speed: a spindle that changed speed part way through would change the pitch with it.</sys:String>
+    <sys:String x:Key="Lathe_Threading">Thread written as</sys:String>
+    <sys:String x:Key="Lathe_ThreadCanned">G76 canned cycle (the passes are the controller's)</sys:String>
+    <sys:String x:Key="Lathe_ThreadRepeated">G33 repeated passes (the passes are worked out here)</sys:String>
+    <sys:String x:Key="Lathe_ThreadingNote">Threading needs the feed locked to the spindle, and only some grblHAL builds accept G33 and G76.</sys:String>
+    <sys:String x:Key="Lathe_Preview">Generated GCode</sys:String>
+    <sys:String x:Key="Lathe_PreviewEmpty">(fix the numbers to generate a program)</sys:String>
+    <sys:String x:Key="Lathe_SummaryFormat">Program: {0} lines · {1} passes</sys:String>
+    <sys:String x:Key="Lathe_SummaryDiameterFormat">Program: {0} lines · {1} passes · Ø{2} mm</sys:String>
+    <sys:String x:Key="Lathe_InvalidDimensions">Every size, feed and step has to be greater than zero.</sys:String>
+    <sys:String x:Key="Lathe_NoMaterial">The finished size is not inside the material, so nothing would come off.</sys:String>
+    <sys:String x:Key="Lathe_ToolDoesNotFit">The tool is wider than the groove: it would take the walls with it.</sys:String>
+    <sys:String x:Key="Lathe_Load">Load into job</sys:String>
+    <sys:String x:Key="Lathe_LoadTip">Put the generated program into the job. Press Cycle Start on the main screen to run it</sys:String>
+    <sys:String x:Key="Lathe_LoadedFormat">'{0}' is loaded into the job. Press Cycle Start on the main screen to run it.</sys:String>
+    <sys:String x:Key="Lathe_StartNote">Check the tool, the zero, and that X and Z clear the work before you start. A controller that does not accept diameter mode (G7) reads X as a radius.</sys:String>
     <!-- Milling wizard — a small CAM: face an area, clear a pocket, bore a hole, and load the GCode
          it generates into the job. -->
     <sys:String x:Key="Menu_MillingWizards">Milling wizards</sys:String>

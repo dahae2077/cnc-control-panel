@@ -73,9 +73,6 @@
     <sys:String x:Key="Common_State">상태:</sys:String>
     <sys:String x:Key="Common_Refresh">새로고침</sys:String>
     <sys:String x:Key="Menu_LatheWizards">선반 마법사</sys:String>
-    <!-- What stands in the wizards' place until they are ported. The developer's own note used to be
-         the tab's text (see MainWindow.xaml). -->
-    <sys:String x:Key="LatheWizards_Pending">선반 마법사는 아직 준비 중입니다. 직선·단면·나사 가공 마법사가 이 자리에 들어갑니다.</sys:String>
     <sys:String x:Key="GCode_SendSelected">선택 라인 전송</sys:String>
     <!-- Rail tab 0's header. It used to read "Grbl" — the protocol name, which said nothing about the
          screen; the operator's main screen now says what it is. -->
@@ -212,6 +209,62 @@
     <sys:String x:Key="App_JogModeContinuous">Continuous</sys:String>
     <sys:String x:Key="App_Baud">Baud:</sys:String>
     <sys:String x:Key="Common_ElapsedTime">실행 시간:</sys:String>
+    <!-- 선반 마법사 — 간이 CAM. 단면·외경(테이퍼)·단차·홈/절단·내경·나사를 G코드로 만들고 작업에 불러온다.
+         X는 지름(G7)이고 Z0은 소재 오른쪽 끝이라, 절삭은 음의 Z에서 일어난다. -->
+    <sys:String x:Key="Lathe_Intro">파라미터를 바꾸면 그 자리에서 G코드가 다시 만들어집니다. X는 지름(G7), Z0은 소재의 오른쪽 끝이고 단위는 mm입니다.</sys:String>
+    <sys:String x:Key="Lathe_Operation">작업</sys:String>
+    <!-- The operation's own line under its picture: what the cut is, in the operator's words. -->
+    <sys:String x:Key="Lathe_OpFacingDesc">끝면을 평탄하게 깎습니다</sys:String>
+    <sys:String x:Key="Lathe_OpTurningDesc">바깥지름을 치수까지 깎습니다 (테이퍼 포함)</sys:String>
+    <sys:String x:Key="Lathe_OpProfilingDesc">작은 지름을 깎고 어깨를 세웁니다</sys:String>
+    <sys:String x:Key="Lathe_OpGroovingDesc">홈을 파거나 재료를 잘라냅니다</sys:String>
+    <sys:String x:Key="Lathe_OpBoringDesc">구멍을 치수까지 키웁니다</sys:String>
+    <sys:String x:Key="Lathe_OpThreadingDesc">주축과 동기시켜 나사를 냅니다</sys:String>
+    <sys:String x:Key="Lathe_OpFacing">단면 절삭</sys:String>
+    <sys:String x:Key="Lathe_OpTurning">외경 절삭</sys:String>
+    <sys:String x:Key="Lathe_OpProfiling">단차 (어깨)</sys:String>
+    <sys:String x:Key="Lathe_OpGrooving">홈 · 절단</sys:String>
+    <sys:String x:Key="Lathe_OpBoring">내경 절삭</sys:String>
+    <sys:String x:Key="Lathe_OpThreading">나사 절삭</sys:String>
+    <sys:String x:Key="Lathe_OriginNote">X0은 주축 중심, Z0은 소재의 오른쪽 끝입니다. X는 지름으로 입력하십시오. 모든 값은 mm입니다.</sys:String>
+    <sys:String x:Key="Lathe_Dimensions">치수</sys:String>
+    <sys:String x:Key="Lathe_StockDiameter">소재 지름 (mm)</sys:String>
+    <sys:String x:Key="Lathe_StartDiameter">시작 지름 (mm)</sys:String>
+    <sys:String x:Key="Lathe_EndDiameter">끝 지름 (mm)</sys:String>
+    <sys:String x:Key="Lathe_TargetDiameter">목표 지름 (mm)</sys:String>
+    <sys:String x:Key="Lathe_Length">길이 Z (mm)</sys:String>
+    <sys:String x:Key="Lathe_Depth">단면 깊이 (mm)</sys:String>
+    <sys:String x:Key="Lathe_GrooveWidth">홈 폭 (mm)</sys:String>
+    <sys:String x:Key="Lathe_Pitch">피치 (mm)</sys:String>
+    <sys:String x:Key="Lathe_ThreadPasses">나사 패스 (회)</sys:String>
+    <sys:String x:Key="Lathe_StockAndTool">소재 · 공구</sys:String>
+    <sys:String x:Key="Lathe_ToolWidth">공구 폭 (mm)</sys:String>
+    <sys:String x:Key="Lathe_StepDown">1회 절입 (반지름, mm)</sys:String>
+    <sys:String x:Key="Lathe_Feed">이송 (mm/min)</sys:String>
+    <sys:String x:Key="Lathe_PlungeFeed">플런지 이송 (mm/min)</sys:String>
+    <sys:String x:Key="Lathe_Clearance">안전 거리 (mm)</sys:String>
+    <sys:String x:Key="Lathe_Spindle">주축</sys:String>
+    <sys:String x:Key="Lathe_SpindleFixed">고정 회전수</sys:String>
+    <sys:String x:Key="Lathe_SpindleCss">일정 표면속도</sys:String>
+    <sys:String x:Key="Lathe_SpindleRpm">회전수 (rpm, 0 = 건드리지 않음)</sys:String>
+    <sys:String x:Key="Lathe_SurfaceSpeed">표면속도 (m/min)</sys:String>
+    <sys:String x:Key="Lathe_MaxRpm">상한 회전수 (rpm)</sys:String>
+    <sys:String x:Key="Lathe_SpindleNote">나사 절삭은 나사산을 깎는 동안 회전수가 변하면 피치가 틀어지므로 항상 고정 회전수로 씁니다.</sys:String>
+    <sys:String x:Key="Lathe_Threading">나사 방식</sys:String>
+    <sys:String x:Key="Lathe_ThreadCanned">G76 캔드 사이클 (패스를 컨트롤러가 계산)</sys:String>
+    <sys:String x:Key="Lathe_ThreadRepeated">G33 반복 패스 (패스를 여기서 계산)</sys:String>
+    <sys:String x:Key="Lathe_ThreadingNote">나사 가공은 이송을 주축에 묶어야 합니다 — grblHAL 중에서도 일부 빌드만 G33·G76을 받습니다.</sys:String>
+    <sys:String x:Key="Lathe_Preview">생성된 G코드</sys:String>
+    <sys:String x:Key="Lathe_PreviewEmpty">(치수를 고치면 프로그램이 만들어집니다)</sys:String>
+    <sys:String x:Key="Lathe_SummaryFormat">프로그램: {0}줄 · {1}패스</sys:String>
+    <sys:String x:Key="Lathe_SummaryDiameterFormat">프로그램: {0}줄 · {1}패스 · 목표 Ø{2} mm</sys:String>
+    <sys:String x:Key="Lathe_InvalidDimensions">모든 치수·이송·절입은 0보다 커야 합니다.</sys:String>
+    <sys:String x:Key="Lathe_NoMaterial">완성 치수가 소재 안에 있지 않습니다 — 깎여 나갈 것이 없습니다.</sys:String>
+    <sys:String x:Key="Lathe_ToolDoesNotFit">공구가 홈보다 넓어 벽까지 함께 잘립니다.</sys:String>
+    <sys:String x:Key="Lathe_Load">작업에 불러오기</sys:String>
+    <sys:String x:Key="Lathe_LoadTip">생성한 프로그램을 작업에 올립니다. 메인 화면의 사이클 시작으로 실행합니다</sys:String>
+    <sys:String x:Key="Lathe_LoadedFormat">'{0}' 프로그램을 작업에 불러왔습니다. 메인 화면에서 사이클 시작을 누르면 실행됩니다.</sys:String>
+    <sys:String x:Key="Lathe_StartNote">시작 전에 공구와 원점, 그리고 X·Z가 안전 거리 밖에 있는지 확인하십시오. 지름 모드(G7)를 받지 않는 컨트롤러는 X를 반지름으로 읽습니다.</sys:String>
     <!-- 밀링 마법사 — 간이 CAM. 면치기·사각 포켓·원형 포켓(구멍)을 G코드로 만들고 작업에 불러온다. -->
     <sys:String x:Key="Menu_MillingWizards">밀링 마법사</sys:String>
     <sys:String x:Key="Milling_Intro">파라미터를 바꾸면 그 자리에서 G코드가 다시 만들어집니다. 현재 XY·Z 원점을 기준으로 하고 단위는 mm입니다.</sys:String>

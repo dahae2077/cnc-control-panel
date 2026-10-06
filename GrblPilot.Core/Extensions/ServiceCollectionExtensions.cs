@@ -42,6 +42,7 @@ using GrblPilot.Core.GCode.Parsing;
 using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
+using GrblPilot.Core.Lathe;
 using GrblPilot.Core.Machine;
 using GrblPilot.Core.Milling;
 
@@ -79,6 +80,10 @@ public static class ServiceCollectionExtensions
         // The milling wizard's CAM: the GCode its parameters turn into. Pure and stateless, and it
         // never sends anything itself — the wizard hands its program to the job runner above.
         services.AddSingleton<IMillingProgramGenerator, MillingProgramGenerator>();
+
+        // The lathe wizard's CAM. The same shape as the milling one — pure and stateless, and it
+        // hands its program to the job runner rather than sending anything to a controller.
+        services.AddSingleton<ILatheProgramGenerator, LatheProgramGenerator>();
 
         // A controller that stops answering must end the run instead of hanging it: the watchdog is
         // what notices the silence and what the UI shows the operator (see ILinkWatchdog).

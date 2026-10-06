@@ -252,7 +252,7 @@ E2E는 실제 창을 렌더해 탭·버튼·패널을 전수 검증하므로, �
 | ~~`GCodeListViewModel.SendToControllerCommand`~~ | **해소** — 공용 `GCodeStreamer`로 통일, 잡 실행 중에는 차단 |
 | ~~XL 언어 저장소 이원화~~ | **해소(오진 정정)** — §3.3 참고 |
 | 카메라 메뉴 2개 | Avalonia 앱에 `CameraView`가 없어 `IsEnabled="False"` 유지 |
-| ~~3D 뷰~~ | **해소(2026-10-04)** — 툴패스 캔버스가 붙었다(§3.6). 선반 마법사 탭은 안내 텍스트 유지 |
+| ~~3D 뷰~~ | **해소(2026-10-04)** — 툴패스 캔버스가 붙었다(§3.6). 선반 마법사 탭도 2026-10-07에 구현됐다 — 밀링과 같은 간이 CAM(`GrblPilot.Core/Lathe` → `GrblPilot.UI/Features/Lathe` → `GrblPilot.Wpf.App/Features/Lathe`) |
 | ~~뷰어 `GCodeViewerViewModel` / 뷰 배선 / 좌표계·워크 오프셋~~ | **해소(2026-10-04)** — 아래 §3.6 참고 |
 | WPF 앱(`ioSender.App`) | `WindowService` 미구현 → 기본 `NullWindowService`(경고 로그). WPF `MainWindow`에는 메뉴가 없어 회귀 없음 |
 | 스크래치 잔해 `c/` | 절대경로가 폴더명이 된 사고 흔적. 삭제: `Remove-Item -Recurse -Force c` |

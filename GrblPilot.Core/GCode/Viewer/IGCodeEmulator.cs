@@ -138,4 +138,14 @@ public interface IGCodeEmulator
 
     /// <summary>True when in incremental distance mode (G91).</summary>
     bool IsRelative { get; }
+
+    /// <summary>
+    /// The lathe mode the program last selected (G7 diameter / G8 radius / disabled).
+    /// </summary>
+    /// <remarks>
+    /// In diameter mode X names the work's diameter, while the tool stands at its radius. A consumer
+    /// that draws the path — a lathe's cross section — reads this and works at the radius, so a
+    /// Ø20 shaft is drawn 20 across and not 40.
+    /// </remarks>
+    LatheMode LatheMode { get; }
 }
