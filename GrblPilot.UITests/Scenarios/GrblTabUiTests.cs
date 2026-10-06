@@ -9,6 +9,7 @@
 
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using GrblPilot.Wpf.App.Controls;
 using GrblPilot.Wpf.App.Features.Console;
 using Xunit.Abstractions;
@@ -150,11 +151,27 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
         });
 
     /// <summary>
-    /// The rotary pairs exist only for axes the controller names, so before it has answered they are
-    /// out of the layout entirely — and a button that is not on screen is exactly what the
-    /// surface-wired audit skips, which is why their wiring is pinned here. A jog button with no
-    /// press/release pair would look live the moment a four-axis machine connects.
+    /// The jog buttons wear the shell's themed button look.
     /// </summary>
+    /// <remarks>
+    /// They are <see cref="JogButton"/>s — a <c>Button</c> subclass — and WPF looks an implicit style
+    /// up by the control's <b>own</b> type, so a subclass does not pick up the theme's implicit
+    /// <c>Button</c> style on its own. Without the style the pad fell back to the classic light chrome
+    /// (measured: #DDDDDD fill with black text, beside the themed #393939/white buttons in the same
+    /// column). The label's colour is the cheap witness — the fill lives in the template.
+    /// </remarks>
+    [Fact]
+    public void TheJogButtons_WearTheThemedButtonLook() =>
+        RunScenario("grbl-jog-themed", (session, _) =>
+        {
+            var jog = session.Ui.Require<JogButton>("jog.button.y.plus");
+
+            var foreground = jog.Foreground as SolidColorBrush;
+            foreground.Should().NotBeNull("a themed button states its foreground");
+            Contrast.Luminance(foreground!.Color).Should().BeGreaterThan(0.5,
+                "the jog label is light on the dark panel, not the light chrome's black text " +
+                $"(measured {foreground.Color})");
+        });
     [Fact]
     public void TheRotaryAxisButtons_AreWiredEvenWhileTheyAreNotShown() =>
         RunScenario("grbl-rotary-wired", (session, _) =>

@@ -22,7 +22,8 @@
   based on the default style.
 -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:GrblPilot.Wpf.App.Controls">
 
     <!-- ── Surfaces ── -->
     <!-- A card is a shade above the tab area's #1E1E1E, so the panel reads as a panel on the page
@@ -167,5 +168,13 @@
         <Setter Property="Margin" Value="0,0,16,0" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
+
+    <!-- The jog direction buttons. JogButton is a Button subclass, and WPF looks an implicit style up
+         by the control's *own* type — so a subclass does not pick up the theme's implicit Button style
+         on its own, and without this it fell back to the classic light chrome: measured #DDDDDD with
+         black text beside the themed #393939/white buttons in the same column. This is the one line
+         that keeps the jog pad on the same look as the rest of the shell. -->
+    <Style TargetType="{x:Type controls:JogButton}"
+           BasedOn="{StaticResource {x:Type Button}}" />
 
 </ResourceDictionary>

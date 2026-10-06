@@ -144,21 +144,25 @@
                                     IsEnabled="{Binding IsStepUsable}"
                                     AutomationProperties.AutomationId="jog.button.y.minus" />
 
-                <!-- ── Z, a vertical pair ── -->
+                <!-- ── Z, a vertical pair ──
+                     No Height of its own: the pair takes its row and divides it, so Z reads as the
+                     long axis. Height=Auto + Stretch is stated rather than inherited because the
+                     themed Button style sizes a button to its label, which would leave a short
+                     centred block here instead of the stretched pair (measured: 76x37). -->
                 <Grid Grid.Row="0" Grid.RowSpan="3" Grid.Column="4">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <controls:JogButton Grid.Row="0" Content="+Z"
-                                        Width="76" Margin="2"
+                                        Width="76" Height="Auto" VerticalAlignment="Stretch" Margin="2"
                                         FontSize="18" FontWeight="Bold"
                                         PressCommand="{Binding JogZPlusCommand}"
                                         ReleaseCommand="{Binding JogStopCommand}"
                                         IsEnabled="{Binding IsStepUsable}"
                                         AutomationProperties.AutomationId="jog.button.z.plus" />
                     <controls:JogButton Grid.Row="1" Content="-Z"
-                                        Width="76" Margin="2"
+                                        Width="76" Height="Auto" VerticalAlignment="Stretch" Margin="2"
                                         FontSize="18" FontWeight="Bold"
                                         PressCommand="{Binding JogZMinusCommand}"
                                         ReleaseCommand="{Binding JogStopCommand}"
