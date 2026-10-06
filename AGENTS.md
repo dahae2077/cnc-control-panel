@@ -278,7 +278,7 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 
 **커밋 금지 대상** (미추적 상태로 남긴다)
 
-- **벤더 로컬 클론** — `Vector-master/`, `toggle-switch-control-master/`, `websocket-sharp/`, `helix-toolkit/`, `AForge2.2.5/`.
+- **벤더 로컬 클론** — `Vector-master/`, `toggle-switch-control-master/`, `AForge2.2.5/`.
   자체 `.git`을 가진 클론이라 그대로 `add`하면 **깨진 gitlink**가 된다
 - **스크래치/도구 잔해** — `c/`, `.reasonix/`
 - **빌드 산출물** — `bin/`, `obj/` (`.gitignore`에 포함됨)
@@ -314,9 +314,8 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 ## 프로젝트
 
 - **스택**: C# / .NET 10, **WPF 단일 UI 헤드** — Avalonia 헤드와 그 테스트(`GrblPilot.Avalonia.App`·`GrblPilot.E2ETests`·`GrblPilot.ViewerHarness`)는 2026-10-05에 삭제(이력은 git에 있다). FlaUI 기반 자동화는 채택하지 않았다
-- **새 솔루션**: `GrblPilot.slnx` (8개 프로젝트: Core · Infrastructure · UI · Wpf.App · Wpf.ViewerHarness · Core.Tests · IntegrationTests · UITests)
-- **새 솔루션**: `GrblPilot.slnx` (7개 프로젝트, 재작성 완료)
-- **구 솔루션**: `ioSender/ioSender.slnx` (레거시 v2), `ioSender XL/ioSender XL.slnx` (레거시 XL)
+- **솔루션**: `GrblPilot.slnx` (8개 프로젝트: Core · Infrastructure · UI · Wpf.App · Wpf.ViewerHarness · Core.Tests · IntegrationTests · UITests)
+- **레거시 v2 트리**: `CNC *`·`ioSender`·`ioSender XL`·`Grbl Config App`(구 솔루션 `ioSender/ioSender.slnx` 포함)는 제거됨 — 이력은 git에 있다
 - **소스**: https://github.com/terjeio/ioSender
 
 ## 명령어
@@ -352,10 +351,6 @@ dotnet run --project GrblPilot.Wpf.ViewerHarness -- --measure=50000:10
 
 # 화면 확인 — 기본은 in-process 하네스(창을 활성화하지 않는다). 실기 창 캡처는 포커스를 훔치므로 사용자 허락 후에만
 pwsh tools/screenshot-app.ps1 -Crop 0,150,1250,780 -Tag grbl-body
-
-# 구 메인 솔루션 빌드/실행 (레거시 v2)
-dotnet build ioSender/ioSender.slnx
-dotnet run --project ioSender/ioSender/ioSender.csproj
 ```
 
 ## 새 아키텍처 (v3.0)
@@ -415,24 +410,17 @@ GrblPilot.Wpf.App ──── GrblPilot.UI ──── GrblPilot.Core
                                └─────────┘
 ```
 
-## 구 아키텍처 (v2.0, 레거시)
+## 구 아키텍처 (v2.0, 레거시 — 제거됨)
 
-```
-ioSender/                         # 구 메인 솔루션 루트
-├── GrblPilot.slnx
-├── ioSender/                     # 메인 WPF 앱 (WinExe)
-├── CNC Core/                     # 코어 라이브러리 (비대 파일 다수)
-├── CNC Controls/                 # 공통 UI 컨트롤
-├── CNC GCodeViewer/              # 3D GCode 뷰어
-├── ... (10개 프로젝트)
-```
+`CNC *`·`ioSender`·`ioSender XL`·`Grbl Config App` 프로젝트는 2026년에 저장소에서 제거했다
+(새 솔루션은 이들을 참조하지 않았다). 원본은 git 이력에서 볼 수 있고, upstream 은
+https://github.com/terjeio/ioSender 다.
 
 ## 규칙
 
 - **라이선스**: BSD 3-clause — 수정 시 저작권 헤더를 유지해야 함
 - **파일 헤더**: 모든 소스 파일은 `/* Name.cs - part of ioSender Core library * vX.XX / YYYY-MM-DD / Io Engineering (Terje Io) */`로 시작하며 BSD 라이선스 블록이 뒤따름
 - **네이밍**: 타입/메서드는 PascalCase, private 필드는 `_` 접두어
-- **조건부 컴파일**: `USEWEBSOCKET`, `ADD_CAMERA`, `RESPONSELOG` (Debug 전용, 구 프로젝트만)
 - **지역화**: WPF 헤드는 `GrblPilot.Wpf.App/Locale/Strings.<culture>.xaml` 리소스 사전 + `ILocalizationService`로 전환(기본 문화권 `ko-KR`, `en-US` 제공). 새 문구는 반드시 리소스에 추가하고 XAML에는 키만 둔다
 - **에러 처리 인프라**:
   - `IDiagnosticsService.FatalError(title, ex, message)` — 치명적 예외 처리
