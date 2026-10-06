@@ -52,6 +52,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 | **패널은 자기 `AutomationId` 접두사를 가진 별도 뷰** | 셸 XAML에 마크업을 인라인하지 않는다 (`GrblTabView`의 냉각수·스핀들·피드 패널을 분해한 이유) |
 | **셸은 `IShellFeatures`로 기능을 합성** (`Require<T>`/`Optional<T>`) | `MainViewModel` 생성자에 기능 ViewModel을 나열하지 않는다 — 없는 기능은 빈 패널이 아니라 이름을 대는 실패가 되게 |
 | **테마/리소스는 `AppThemes.Install()` 한 곳에서만** | 누락 시 컨트롤(예: DataGrid)이 아무것도 그리지 않음 |
+| **기능이 만든 프로그램은 잡 러너에 적재한다** (`IJobRunner.LoadProgram`) | **전송(스트리밍) 경로는 앱에 하나만** 둔다 — 마법사·생성기가 자기 방식으로 라인을 보내면 흐름제어·진행률·뷰어·정지가 전부 우회된다. 실행은 메인 화면의 사이클 시작 (밀링 마법사가 그 예) |
 
 ### 테스트 — 필수
 
@@ -167,6 +168,19 @@ UI 문제(패널이 비어 보임, 숫자가 안 바뀜, 버튼이 무반응처�
 
 WPF 이행 후에는 실패 번들의 `screen.png` 가 **실제 창 렌더**(`RenderTargetBitmap`)이므로, 그 파일을 `view_image` 로 바로 읽는다
 (창을 최상위로 올릴 필요가 없다).
+
+**`view_image` 가 도구 목록에 없어도 볼 수 있다 — 브라우저 경유 (실측 2026-10-07).**
+도구 이름과 능력은 별개다. 세션에 `view_image` 가 없으면(카탈로그에도 없다) **"비전 불가"로 단정하지 말고** 아래 경로로 직접 보고 판정한다 —
+실측: 밀링 마법사 아이콘을 2.6배로 확대해 보고 "점선 경계가 래스터와 붙어 보인다"를 찾아 고쳤다(그 전까지는 픽셀 계수로 "그려졌다"까지만 말할 수 있었다).
+
+| 단계 | 하는 일 |
+|------|---------|
+| ① | 아티팩트를 **워크스페이스 안**에 떨어뜨린다 — 테스트를 돌릴 때 `$env:GRBLPILOT_E2E_ARTIFACTS = '<워크스페이스>\c'` 로 두면 `UiArtifacts.Root = <그 경로>\<시나리오>` 가 된다(`browser_open` 은 워크스페이스 밖 `file://` 을 거부한다). `c/` 는 스크래치(커밋 금지)이고 끝나면 지운다 |
+| ② | `c/view.html` 한 장에 크롭·확대를 담는다: `<div style="position:relative;overflow:hidden;width:600px;height:400px"><img src="<시나리오>/<파일>.png" style="position:absolute;max-width:none;width:<1827x배율>px;left:<-(x*배율)>px;top:<-(y*배율)>px"></div>` — 배율을 1.3배(전체 배치)와 2.6배(세부) 두 개 두면 **한 스크린샷으로 둘 다** 본다. 페이지 좌표는 스크린샷 좌표÷배율로 되돌려 계산한다 |
+| ③ | `browser_open("file:///<워크스페이스>/c/view.html")` → **다음 호출에서** `browser_read(what="screenshot")` → 이미지가 컨텍스트로 들어온다(사용자에게도 함께 표시된다). Chrome 이미지 뷰어는 창에 맞춰 축소만 하고 영역 확대를 못 하므로 HTML 을 거친다 |
+| ④ | 실기 앱 창을 직접 찍는 `computer_read`·`screenshot-app.ps1` 은 포커스를 건드릴 수 있으므로 기본은 **하네스 PNG** 를 이 경로로 읽는다 |
+
+**수동 캡처 절차 — 실기 창을 찍어야 할 때 (사용자 허락 후에만).**
 
 | 단계 | 도구 | 요점 |
 |------|------|------|
@@ -423,6 +437,8 @@ https://github.com/terjeio/ioSender 다.
 - **파일 헤더**: 모든 소스 파일은 `/* Name.cs - part of ioSender Core library * vX.XX / YYYY-MM-DD / Io Engineering (Terje Io) */`로 시작하며 BSD 라이선스 블록이 뒤따름
 - **네이밍**: 타입/메서드는 PascalCase, private 필드는 `_` 접두어
 - **지역화**: WPF 헤드는 `GrblPilot.Wpf.App/Locale/Strings.<culture>.xaml` 리소스 사전 + `ILocalizationService`로 전환(기본 문화권 `ko-KR`, `en-US` 제공). 새 문구는 반드시 리소스에 추가하고 XAML에는 키만 둔다
+  - **`<sys:String>` 의 값이 `{` 로 시작하면 안 된다.** 그 값은 *요소 콘텐츠*라 `{}` 이스케이프가 적용되지 않는다 — `{}{0}줄…` 로 쓰면 리터럴로 남아 `String.Format` 이 예외를 던지고, 그 예외는 바인딩이 삼켜 **화면에는 빈 값**으로 보인다. 게다가 모든 UI 시나리오가 "바인딩 경고 0" 을 단언하므로 **UI 테스트 전량이 실패**한다(실측: 118건). 포맷 문자열은 `프로그램: {0}줄…` 처럼 단어로 시작하라
+  - 새 키는 두 사전(ko-KR·en-US)에 **같은 이름**으로 넣는다 — `LocalizationResourceTests` 가 뷰 키 존재와 문화권 간 키 동일성을 검사한다
 - **에러 처리 인프라**:
   - `IDiagnosticsService.FatalError(title, ex, message)` — 치명적 예외 처리
   - `IMessageBoxService` — MessageBox 추상화 (테스트 시 모의 가능)
