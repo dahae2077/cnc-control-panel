@@ -38,12 +38,20 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 session.Ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
             }
 
-            // No program is loaded, and the cycle-start button is live on purpose: it also releases a
-            // hold this app did not raise (the safety door, a physical hold switch, another sender).
-            // That it really reaches the controller is pinned in JobUiTests, where a simulator is up;
-            // here the point is that the button is not dead in the first place.
-            session.Ui.Require<Button>("job.button.cycleStart").IsEnabled.Should().BeTrue(
-                "cycle start also releases a controller-side hold");
+            // No link is open in this scenario, so the controller controls read dead: the two new
+            // ones (cycle start / feed hold) and the bar's Home / Unlock / Reset. Pressing them with
+            // no link would be a button that does nothing — the defect this suite exists for. That
+            // they come alive and reach the controller *with* a link is pinned in JobUiTests.
+            session.Ui.Require<Button>("job.button.cycleStart").IsEnabled.Should().BeFalse(
+                "cycle start needs a link: with none there is nothing to start or resume");
+            session.Ui.Require<Button>("job.button.feedHold").IsEnabled.Should().BeFalse(
+                "a feed hold could not reach the controller");
+            session.Ui.Require<Button>("grbl.button.home").IsEnabled.Should().BeFalse(
+                "Home needs a link");
+            session.Ui.Require<Button>("grbl.button.unlock").IsEnabled.Should().BeFalse(
+                "Unlock needs a link");
+            session.Ui.Require<Button>("grbl.button.reset").IsEnabled.Should().BeFalse(
+                "Reset needs a link");
 
             // The MDI panel carried a second Cycle Start / Feed Hold pair. They sent the same realtime
             // bytes as this bar, with no job state behind them, so they were duplicates — gone.

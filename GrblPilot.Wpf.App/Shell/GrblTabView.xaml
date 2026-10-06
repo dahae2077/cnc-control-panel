@@ -73,6 +73,7 @@
                             Background="#444" Foreground="#E8E8E8"
                             BorderBrush="#999" Margin="0,0,4,0"
                             Command="{Binding Status.HomeCommand}"
+                            IsEnabled="{Binding Status.CanControl}"
                             ToolTip="{DynamicResource Grbl_HomeTip}"
                             AutomationProperties.AutomationId="grbl.button.home" />
                     <Button Content="{DynamicResource Grbl_Unlock}" Width="80" Height="34"
@@ -80,6 +81,7 @@
                             Background="#444" Foreground="#E8E8E8"
                             BorderBrush="#999" Margin="0,0,4,0"
                             Command="{Binding Status.UnlockCommand}"
+                            IsEnabled="{Binding Status.CanControl}"
                             ToolTip="{DynamicResource Grbl_UnlockTip}"
                             AutomationProperties.AutomationId="grbl.button.unlock" />
                     <Button Content="{DynamicResource Grbl_Reset}" Width="72" Height="34"
@@ -87,6 +89,7 @@
                             Background="#FF0000" Foreground="White"
                             BorderBrush="#D00000"
                             Command="{Binding Status.SoftResetCommand}"
+                            IsEnabled="{Binding Status.CanControl}"
                             ToolTip="{DynamicResource Grbl_SoftResetTip}"
                             AutomationProperties.AutomationId="grbl.button.reset" />
                 </StackPanel>
@@ -102,14 +105,16 @@
                             ToolTip="{DynamicResource Job_StartTip}"
                             AutomationProperties.AutomationId="job.button.cycleStart" />
                     <!-- Feed hold is the controller's hold, not only the job's: with nothing loaded it
-                         still holds the machine (a jog, or a run another sender started), so it is
-                         never disabled. PauseJobCommand decides which of the two is being held, and
-                         the MDI panel's duplicate cycle-start/feed-hold buttons are gone. -->
+                         still holds the machine (a jog, or a run another sender started). PauseJobCommand
+                         decides which of the two is being held. It follows the link, because a press
+                         with no link is silently dropped — and the MDI panel's duplicate
+                         cycle-start/feed-hold buttons are gone. -->
                     <Button Content="{DynamicResource Job_FeedHold}" Width="110" Height="34"
                             FontWeight="Bold" FontSize="15"
                             Background="#FF9800" Foreground="White"
                             BorderBrush="#F57C00" Margin="0,0,4,0"
                             Command="{Binding PauseJobCommand}"
+                            IsEnabled="{Binding CanFeedHold}"
                             ToolTip="{DynamicResource Job_PauseTip}"
                             AutomationProperties.AutomationId="job.button.feedHold" />
                     <Button Content="{DynamicResource Job_Stop}" Width="90" Height="34"

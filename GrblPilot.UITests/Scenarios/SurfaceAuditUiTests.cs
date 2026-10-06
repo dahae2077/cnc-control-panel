@@ -120,6 +120,12 @@ public sealed class SurfaceAuditUiTests(ITestOutputHelper output) : UiTestBase(o
     public void EveryEnabledButton_IsWired() =>
         RunScenario("surface-wired", (session, _) =>
         {
+            // The bar's controller controls (Home / Unlock / Reset / Cycle Start / Feed Hold) are
+            // disabled without a link, and a disabled button is skipped below — so the audit connects
+            // first, or it would stop covering exactly the controls an operator reaches for.
+            using var simulator = new SimulatorFixture(session.Log);
+            Connect(session, simulator);
+
             var dead = new List<string>();
             TabControl main = session.Ui.Require<TabControl>("shell.tabs.main");
 

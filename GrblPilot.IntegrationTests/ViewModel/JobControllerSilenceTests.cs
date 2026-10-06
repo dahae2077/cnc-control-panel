@@ -41,7 +41,7 @@ public class JobControllerSilenceTests
         dispatcher.Post(Arg.Do<Action>(action => posted = action));
 
         using var viewModel = new JobViewModel(
-            runner, Substitute.For<IGrblProtocol>(), dispatcher);
+            runner, Substitute.For<IGrblProtocol>(), dispatcher: dispatcher);
 
         runner.ControllerSilence += Raise.Event<EventHandler<int>>(runner, 7);
 

@@ -65,6 +65,13 @@ public partial class ConnectionViewModel : ObservableObject
     public ConnectionViewModel(ICommunicationService commService)
     {
         _commService = commService;
+
+        // The service is the source of truth for the link: it raises Connected when a stream opens
+        // and Disconnected when one fails to or the operator closes it. Everything that only means
+        // something at the controller (Home, Unlock, Reset, Cycle Start, Feed Hold) keys off this.
+        IsConnected = commService.ActiveStream?.IsOpen == true;
+        commService.Connected += (_, _) => IsConnected = true;
+        commService.Disconnected += (_, _) => IsConnected = false;
     }
 
     [ObservableProperty]
@@ -105,11 +112,11 @@ public partial class ConnectionViewModel : ObservableObject
             {
                 LastError = _commService.LastError;
             }
-            else
+            else if (!IsConnected)
             {
-                IsConnected = _commService.ActiveStream?.IsOpen == true;
-                if (!IsConnected)
-                    LastError = "Connection failed — stream not open.";
+                // IsConnected comes from the service's own Connected/Disconnected events, so a
+                // stream that never opened has already reported it.
+                LastError = "Connection failed — stream not open.";
             }
         }
         catch (Exception ex)
@@ -131,7 +138,8 @@ public partial class ConnectionViewModel : ObservableObject
         }
         finally
         {
-            IsConnected = false;
+            // The service raises Disconnected (which clears IsConnected); the error is cleared here
+            // because it belongs to the attempt, not to the link.
             LastError = string.Empty;
         }
     }

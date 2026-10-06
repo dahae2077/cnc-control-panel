@@ -51,6 +51,12 @@ public interface ICommunicationService
 
     /// <summary>Fired when a connection is successfully established.</summary>
     event EventHandler? Connected;
+
+    /// <summary>
+    /// Fired when there is no open link any more: the operator disconnected, or a connect attempt
+    /// failed. Controls that only mean something at the controller key off this.
+    /// </summary>
+    event EventHandler? Disconnected;
 }
 
 /// <summary>Default implementation of <see cref="ICommunicationService"/>.</summary>
@@ -62,6 +68,7 @@ public class CommunicationService : ICommunicationService, IDisposable
     private ICommunicationStream? _activeStream;
 
     public event EventHandler? Connected;
+    public event EventHandler? Disconnected;
 
     public CommunicationService(IStreamFactory factory, IGrblProtocol grbl)
     {
@@ -131,6 +138,7 @@ public class CommunicationService : ICommunicationService, IDisposable
         {
             ActiveStream?.Dispose();
             ActiveStream = null;
+            Disconnected?.Invoke(this, EventArgs.Empty);
         }
         else if (ActiveStream != null)
         {
@@ -145,6 +153,8 @@ public class CommunicationService : ICommunicationService, IDisposable
             _activeStream?.Dispose();
             _activeStream = null;
         }
+
+        Disconnected?.Invoke(this, EventArgs.Empty);
         return Task.CompletedTask;
     }
 

@@ -85,8 +85,9 @@ internal static class DebugAutoConnect
 
         var comms = services.GetRequiredService<ICommunicationService>();
         await comms.ConnectAsync(connection.StreamType, connection.ConnectionString, CancellationToken.None);
-        connection.IsConnected = comms.ActiveStream?.IsOpen == true;
 
+        // IsConnected follows the service's own Connected/Disconnected events (the view model
+        // subscribes to them), so nothing has to be copied across here.
         if (!connection.IsConnected)
         {
             diagnostics.LogWarning("[DEBUG] GrblSimulator is not listening; skipping auto-connect.");

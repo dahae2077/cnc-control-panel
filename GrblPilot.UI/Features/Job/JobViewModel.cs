@@ -43,6 +43,7 @@ using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
+using GrblPilot.Infrastructure;
 using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.Job;
@@ -62,7 +63,8 @@ public partial class JobViewModel : ObservableObject, IDisposable
     private readonly Stopwatch _elapsed = new();
     private bool _disposed;
 
-    public JobViewModel(IJobRunner runner, IGrblProtocol grbl, IUiDispatcher? dispatcher = null,
+    public JobViewModel(IJobRunner runner, IGrblProtocol grbl, ICommunicationService? commService = null,
+                        IUiDispatcher? dispatcher = null,
                         ILocalizationService? localization = null,
                         IWindowService? windowService = null,
                         ToolChangePromptViewModel? toolChangePrompt = null)
@@ -85,6 +87,17 @@ public partial class JobViewModel : ObservableObject, IDisposable
         // Raised from the link watchdog's timer thread, so it has to be marshalled like any other
         // off-thread report before it touches bound state.
         _runner.ControllerSilence += OnControllerSilence;
+
+        // Cycle start and feed hold only mean something at the controller: with the link down they
+        // would be buttons that do nothing, so they follow the link's own state. No service means no
+        // link, which is the safe reading for a host that registered none.
+        IsControllerConnected = commService?.ActiveStream?.IsOpen == true;
+
+        if (commService is not null)
+        {
+            commService.Connected += (_, _) => _dispatcher.Post(() => IsControllerConnected = true);
+            commService.Disconnected += (_, _) => _dispatcher.Post(() => IsControllerConnected = false);
+        }
     }
 
     // ── Job state ───────────────────────────────────────
@@ -195,6 +208,22 @@ public partial class JobViewModel : ObservableObject, IDisposable
     public bool CanLoad => State == JobState.Idle;
 
     /// <summary>
+    /// The link is open, so a realtime command can reach the controller. Maintained from
+    /// <see cref="ICommunicationService"/>'s Connected/Disconnected events.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCycleStart))]
+    [NotifyPropertyChangedFor(nameof(CanFeedHold))]
+    [NotifyCanExecuteChangedFor(nameof(StartJobCommand))]
+    private bool _isControllerConnected;
+
+    /// <summary>
+    /// Feed hold goes to the controller (<c>!</c>), so the button follows the link: with it down the
+    /// press would be silently dropped.
+    /// </summary>
+    public bool CanFeedHold => IsControllerConnected;
+
+    /// <summary>
     /// The main cycle-start control: it starts the loaded program, resumes one the controller is
     /// holding (an operator's feed hold, the safety door, a pending manual tool change), and — with
     /// nothing loaded here — tells the controller to carry on from a hold this app did not raise.
@@ -206,9 +235,10 @@ public partial class JobViewModel : ObservableObject, IDisposable
     /// alone left a controller-side hold (safety door, a physical hold switch, a run another sender
     /// started) with no way out; that case used to be covered by a second, duplicate pair of buttons
     /// in the MDI panel, which is why those are gone. The command itself always handled the resume
-    /// (<c>StartJobAsync</c>); only the gate was wrong.
+    /// (<c>StartJobAsync</c>); only the gate was wrong. With the link down there is nothing to start
+    /// or resume, so the link is the last part of the gate.
     /// </remarks>
-    public bool CanCycleStart => State != JobState.Running;
+    public bool CanCycleStart => IsControllerConnected && State != JobState.Running;
 
     // ── Commands ────────────────────────────────────────
 

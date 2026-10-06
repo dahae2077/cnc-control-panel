@@ -83,6 +83,12 @@ public partial class StatusViewModel : ObservableObject
         // the only place the count comes from, so it is read when a link comes up rather than at
         // construction — see ReportAxes for what the panels do with the answer.
         commService.Connected += (_, _) => _ = DetectAxesAsync();
+
+        // Home / Unlock / Reset only mean something at the controller. They follow the link so they
+        // read dead instead of looking alive while no command can reach the machine.
+        IsControllerConnected = commService.ActiveStream?.IsOpen == true;
+        commService.Connected += (_, _) => _dispatcher.Post(() => IsControllerConnected = true);
+        commService.Disconnected += (_, _) => _dispatcher.Post(() => IsControllerConnected = false);
     }
 
     /// <summary>
@@ -91,6 +97,18 @@ public partial class StatusViewModel : ObservableObject
     /// is still waiting for the steps it sent to land.
     /// </summary>
     public OverrideViewModel Overrides { get; }
+
+    /// <summary>
+    /// The link is open. Home / Unlock / Reset only mean something at the controller, so they are
+    /// enabled by this rather than looking alive while nothing can reach the machine. Maintained from
+    /// <see cref="ICommunicationService"/>'s Connected/Disconnected events.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanControl))]
+    private bool _isControllerConnected;
+
+    /// <summary>Gate for the controller controls in the bar: Home, Unlock, Reset.</summary>
+    public bool CanControl => IsControllerConnected;
 
     // ── Grbl state ──────────────────────────────────────
 

@@ -2,6 +2,7 @@ using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Machine;
+using GrblPilot.Infrastructure;
 using GrblPilot.IntegrationTests.Mocks;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -28,8 +29,50 @@ public class JobViewModelTests : IDisposable
             .AddSingleton<IMachineState, MachineState>()
             .AddSingleton<GCodeStreamer>()
             .AddTransient<IJobRunner, JobRunner>()
+            .AddSingleton<ICommunicationService>(ConnectedLink())
             .AddTransient<JobViewModel>()
             .BuildServiceProvider();
+    }
+
+    /// <summary>
+    /// A link that is open. Cycle start and feed hold only mean something at the controller, so they
+    /// are dead without one — every test here but the gate's own needs the link live.
+    /// </summary>
+    private static ICommunicationService ConnectedLink()
+    {
+        var stream = Substitute.For<ICommunicationStream>();
+        stream.IsOpen.Returns(true);
+
+        var comms = Substitute.For<ICommunicationService>();
+        comms.ActiveStream.Returns(stream);
+        return comms;
+    }
+
+    /// <summary>
+    /// With no link the bar's two controller controls read dead instead of silently doing nothing —
+    /// pressing cycle start would send a byte nobody receives. A link that comes up makes them live,
+    /// and losing the link takes them away again.
+    /// </summary>
+    [Fact]
+    public void JobViewModel_ControllerControls_FollowTheLink()
+    {
+        var disconnected = new JobViewModel(
+            Substitute.For<IJobRunner>(), Substitute.For<IGrblProtocol>());
+
+        disconnected.CanCycleStart.Should().BeFalse("with no link there is nothing to start or resume");
+        disconnected.CanFeedHold.Should().BeFalse("a feed hold could not reach the controller");
+
+        var comms = ConnectedLink();
+        var connected = new JobViewModel(
+            Substitute.For<IJobRunner>(), Substitute.For<IGrblProtocol>(), comms);
+
+        connected.CanCycleStart.Should().BeTrue("an open link leaves cycle start available");
+        connected.CanFeedHold.Should().BeTrue();
+
+        comms.Disconnected += Raise.Event<EventHandler>(comms, EventArgs.Empty);
+
+        connected.CanCycleStart.Should().BeFalse("the link went down, so the control goes with it");
+        connected.CanFeedHold.Should().BeFalse();
     }
 
     [Fact]
@@ -319,7 +362,7 @@ public class JobViewModelTests : IDisposable
         var parkedRun = new TaskCompletionSource();
         runner.StartAsync(Arg.Any<CancellationToken>()).Returns(parkedRun.Task);
 
-        var vm = new JobViewModel(runner, Substitute.For<IGrblProtocol>());
+        var vm = new JobViewModel(runner, Substitute.For<IGrblProtocol>(), ConnectedLink());
         await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
 
         // The run neither completes nor fails (it is parked), so the command stays in flight.
