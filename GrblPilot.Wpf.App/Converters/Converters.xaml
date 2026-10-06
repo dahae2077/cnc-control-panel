@@ -5,23 +5,19 @@
     <!--
     Shared value converters.
     Merged by AppThemes.Install() so the production application and the UI tests resolve the same
-    StaticResource keys. Keep the keys identical to the Avalonia head's Converters.axaml: the view
-    XAML is ported with those keys in place.
+    StaticResource keys.
     -->
     <converters:InvertBoolConverter x:Key="InvertBoolConverter" />
     <converters:BoolToLedConverter x:Key="BoolToLedConverter" />
     <converters:GrblStateToLedConverter x:Key="GrblStateToLedConverter" />
     <!-- Avalonia's IsVisible (bool) has no WPF equivalent; Visibility is an enum (rule R5). -->
     <converters:BoolToVisibilityConverter x:Key="BoolToVisibility" />
-    <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
     <!-- The program listing's row colour: executed lines dimmed, the current line green. -->
     <converters:ExecutedLineToForegroundConverter x:Key="ExecutedLineToForeground" />
     <!-- For IsVisible="{Binding !X}" — a negated bool cannot be chained through two converters. -->
     <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
-    <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter" />
     <!-- TextBox.Watermark does not exist in WPF: an overlay hint shows while the text is empty (R21). -->
     <converters:EmptyStringToVisibilityConverter x:Key="EmptyStringToVisibility" />
-    <converters:EmptyStringToVisibilityConverter x:Key="EmptyStringToVisibilityConverter" />
     <!-- The jog step row: the selector takes all of it until a step is typed beside it. -->
     <converters:StepSelectorTrackConverter x:Key="StepSelectorTrack" />
 
