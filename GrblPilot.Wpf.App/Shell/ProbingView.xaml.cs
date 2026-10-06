@@ -9,7 +9,8 @@ using System.Windows.Controls;
 namespace GrblPilot.Wpf.App.Shell;
 
 /// <summary>
-/// Probing tab. Shell-hosted (not a feature) because the probing wizard has no ViewModel yet.
+/// Probing widget (GrblTabView's widget column). Shell-hosted, not a feature: the probing wizard has
+/// no ViewModel yet, so the panel binds nothing and its buttons stay disabled.
 /// </summary>
 public partial class ProbingView : UserControl
 {

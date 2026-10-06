@@ -5,91 +5,78 @@
              AutomationProperties.AutomationId="probing.view">
 
     <!--
-      Placeholder panel: the Avalonia head shipped it with no ViewModel and its buttons disabled, and
-      this port keeps that shape. The two NumericUpDown controls are now the shared NumericField (R14):
-      the field itself parses, clamps and steps; the wizard around it does not exist yet.
+      Probing widget — the axis, feed and distance a probe move needs.
 
-      The layout is the shared content page (Controls/ContentPanels.xaml): a title, then full-width
-      section cards. The controls used to be a 600px column that WPF centred in a 1827x930 page, with
-      every label pinned to 60px — a width the Korean labels ("이송 속도:") overflow by 9px, over the
-      field beside them. Rows are two fields wide so the page reads across instead of trailing off.
+      It used to be a rail tab; it is a widget on the main screen now (between the overrides and the
+      macros), because probing is a machine action an operator reaches for while setting a job up, not
+      a screen of its own — and a widget is always there rather than a tab away.
+
+      Placeholder shape: the Avalonia head shipped it with no ViewModel and its buttons disabled, and
+      this port keeps that. The two NumericUpDown controls are the shared NumericField (R14): the field
+      itself parses, clamps and steps; the wizard around it does not exist yet.
+
+      The card matches the other widgets (Controls/ContentPanels.xaml is for full pages). The column is
+      420px wide, so the page's two-fields-across layout folds into one field per row; auto columns let
+      each label be as wide as its own text (a pinned 60px is what the Korean labels overflowed).
     -->
-    <DockPanel Margin="16">
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}"
-                   Text="{DynamicResource Menu_Probing}" />
+    <Border Padding="6" Margin="0,0,0,4"
+            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
+            Background="#2D2D2D">
+        <StackPanel>
+            <TextBlock Text="{DynamicResource Menu_Probing}" FontWeight="Bold" FontSize="15"
+                       Foreground="#E8E8E8" Margin="0,0,0,6" />
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel>
-                <Border Style="{StaticResource SectionCard}" VerticalAlignment="Top">
-                    <StackPanel>
-                        <TextBlock Style="{StaticResource SectionHeader}"
-                                   Text="{DynamicResource Probing_Basic}" />
+            <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,6">
+                <TextBlock Grid.Column="0" Style="{StaticResource FieldLabel}"
+                           Text="{DynamicResource Probing_AxisDirection}" />
+                <ComboBox Grid.Column="1" Style="{StaticResource TouchCombo}"
+                          HorizontalAlignment="Left" SelectedIndex="0" MinWidth="120"
+                          AutomationProperties.AutomationId="probing.combo.axis">
+                    <ComboBoxItem>Z-</ComboBoxItem>
+                    <ComboBoxItem>Z+</ComboBoxItem>
+                    <ComboBoxItem>X-</ComboBoxItem>
+                    <ComboBoxItem>X+</ComboBoxItem>
+                    <ComboBoxItem>Y-</ComboBoxItem>
+                    <ComboBoxItem>Y+</ComboBoxItem>
+                </ComboBox>
+            </Grid>
 
-                        <!-- Auto columns throughout: a label is as wide as its own text, and a field
-                             is as wide as the operator's finger needs. The trailing star column
-                             absorbs the rest of the page. -->
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
+            <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,6">
+                <TextBlock Grid.Column="0" Style="{StaticResource FieldLabel}"
+                           Text="{DynamicResource Probing_FeedRate}" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <controls:NumericField Height="44" MinWidth="120" Margin="0,0,8,0"
+                                           Value="50" Minimum="1" Maximum="5000"
+                                           AutomationProperties.AutomationId="probing.field.feedRate" />
+                    <TextBlock Style="{StaticResource HintText}" Text="mm/min" />
+                </StackPanel>
+            </Grid>
 
-                            <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource FieldLabel}"
-                                       Text="{DynamicResource Probing_AxisDirection}" />
-                            <ComboBox Grid.Row="0" Grid.Column="1" Style="{StaticResource TouchCombo}"
-                                      SelectedIndex="0" MinWidth="120" Margin="0,0,36,10"
-                                      AutomationProperties.AutomationId="probing.combo.axis">
-                                <ComboBoxItem>Z-</ComboBoxItem>
-                                <ComboBoxItem>Z+</ComboBoxItem>
-                                <ComboBoxItem>X-</ComboBoxItem>
-                                <ComboBoxItem>X+</ComboBoxItem>
-                                <ComboBoxItem>Y-</ComboBoxItem>
-                                <ComboBoxItem>Y+</ComboBoxItem>
-                            </ComboBox>
+            <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,6">
+                <TextBlock Grid.Column="0" Style="{StaticResource FieldLabel}"
+                           Text="{DynamicResource Probing_MaxDistance}" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <controls:NumericField Height="44" MinWidth="120" Margin="0,0,8,0"
+                                           Value="10" Minimum="0.1" Maximum="500" Increment="0.1"
+                                           DecimalPlaces="1"
+                                           AutomationProperties.AutomationId="probing.field.maxDistance" />
+                    <TextBlock Style="{StaticResource HintText}" Text="mm" />
+                </StackPanel>
+            </Grid>
 
-                            <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource FieldLabel}"
-                                       Text="{DynamicResource Probing_FeedRate}" />
-                            <controls:NumericField Grid.Row="0" Grid.Column="3" Height="44" MinWidth="140"
-                                                   Margin="0,0,10,10"
-                                                   Value="50" Minimum="1" Maximum="5000"
-                                                   AutomationProperties.AutomationId="probing.field.feedRate" />
-                            <TextBlock Grid.Row="0" Grid.Column="4" Style="{StaticResource HintText}"
-                                       Margin="0,0,0,10" Text="mm/min" />
-
-                            <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource FieldLabel}"
-                                       Text="{DynamicResource Probing_MaxDistance}" />
-                            <controls:NumericField Grid.Row="1" Grid.Column="1" Height="44" MinWidth="140"
-                                                   Margin="0,0,10,0"
-                                                   Value="10" Minimum="0.1" Maximum="500" Increment="0.1"
-                                                   DecimalPlaces="1"
-                                                   AutomationProperties.AutomationId="probing.field.maxDistance" />
-                            <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource HintText}"
-                                       Text="mm" />
-                        </Grid>
-
-                        <!-- The action row carries the note as well: on a wide page the two belong
-                             together instead of the note floating under a centred card. -->
-                        <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
-                            <Button Style="{StaticResource TouchButton}"
-                                    Content="{DynamicResource Probing_Start}" IsEnabled="False"
-                                    AutomationProperties.AutomationId="probing.button.start" />
-                            <Button Style="{StaticResource TouchButton}" MinWidth="88"
-                                    Content="{DynamicResource Common_Cancel}" IsEnabled="False"
-                                    AutomationProperties.AutomationId="probing.button.cancel" />
-                            <TextBlock Style="{StaticResource HintText}" Margin="14,0,0,0"
-                                       Text="{DynamicResource Probing_RequiresConnection}" />
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
+            <!-- Disabled until the probing wizard exists; a disabled button is a stated state, not a
+                 dead one (the surface-wired audit skips it on purpose). -->
+            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                <Button Style="{StaticResource TouchButton}"
+                        Content="{DynamicResource Probing_Start}" IsEnabled="False"
+                        AutomationProperties.AutomationId="probing.button.start" />
+                <Button Style="{StaticResource TouchButton}" MinWidth="88"
+                        Content="{DynamicResource Common_Cancel}" IsEnabled="False"
+                        AutomationProperties.AutomationId="probing.button.cancel" />
             </StackPanel>
-        </ScrollViewer>
-    </DockPanel>
+
+            <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,6,0,0"
+                       Text="{DynamicResource Probing_RequiresConnection}" />
+        </StackPanel>
+    </Border>
 </UserControl>

@@ -7,6 +7,7 @@
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
  */
 
+using System.Windows;
 using System.Windows.Controls;
 using GrblPilot.Wpf.App.Controls;
 using GrblPilot.Wpf.App.Features.Console;
@@ -119,7 +120,7 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
         {
             string[] ids =
             [
-                "shell.tab.grbl", "shell.tab.probing", "shell.tab.lathe", "shell.tab.offsets",
+                "shell.tab.grbl", "shell.tab.lathe", "shell.tab.offsets",
                 "shell.tab.tools",
                 "jog.button.x.minus", "jog.button.x.plus",
                 "jog.button.y.minus", "jog.button.y.plus",
@@ -311,15 +312,28 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
     public void TheWidgetColumn_ShowsEveryWidgetAtOnce() =>
         RunScenario("grbl-widget-column", (session, _) =>
         {
-            // THC 모니터는 조건부라 뺀다(컨트롤러가 보고할 때만 보인다).
+            // THC 모니터는 조건부라 뺀다(컨트롤러가 보고할 때만 보인다). 프로빙은 레일 탭이었다가
+            // 위젯이 되었다 — 조그 아래 띠가 아니라 컬럼에 항상 있다.
             string[] widgets =
             [
-                "coolant.view", "spindle.view", "override.view", "macro.view",
+                "coolant.view", "spindle.view", "override.view", "probing.view", "macro.view",
             ];
 
             foreach (string id in widgets)
                 session.Ui.IsVisibleAndSized(id).Should().BeTrue(
                     $"'{id}' must be in the widget column, visible without switching to it");
+
+            // 프로빙은 오버라이드와 매크로 사이에 있다(작업자가 요청한 순서). 순서를 XAML 선언이
+            // 아니라 화면의 세로 위치로 고정한다 — 선언을 옮겨도 화면이 조용히 따라가면 안 된다.
+            var column = session.Ui.Require<FrameworkElement>("grbl.column.widgets");
+
+            double TopOf(string id) => session.Ui.Require<FrameworkElement>(id)
+                .TransformToAncestor(column).Transform(new Point(0, 0)).Y;
+
+            TopOf("override.view").Should().BeLessThan(TopOf("probing.view"),
+                "the probing widget sits below the overrides");
+            TopOf("probing.view").Should().BeLessThan(TopOf("macro.view"),
+                "and above the macros");
 
             // 기계 좌표 위젯은 DRO 가 축마다 M 값을 보여 주므로 없어졌다.
             session.Ui.Find("machinePos.view").Should().BeNull(

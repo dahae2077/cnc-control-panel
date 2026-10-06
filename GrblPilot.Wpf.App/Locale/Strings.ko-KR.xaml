@@ -59,7 +59,6 @@
     <sys:String x:Key="DRO_ZeroC">C축 영점 설정 (G92 C0)</sys:String>
     <sys:String x:Key="App_DefaultStep">기본 단계:</sys:String>
     <sys:String x:Key="App_DefaultConnection">기본 연결</sys:String>
-    <sys:String x:Key="Probing_Basic">기본 프로빙</sys:String>
     <sys:String x:Key="App_DefaultFeed">기본 피드:</sys:String>
     <sys:String x:Key="Settings_Export">내보내기</sys:String>
     <sys:String x:Key="Common_Close">닫기</sys:String>

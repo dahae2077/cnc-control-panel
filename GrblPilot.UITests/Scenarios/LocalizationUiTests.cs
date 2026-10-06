@@ -21,8 +21,8 @@ namespace GrblPilot.UITests.Scenarios;
 [Collection(UiCollection.Name)]
 public sealed class LocalizationUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
-    /// <summary>A header that exists in both dictionaries (tab 1: Probing).</summary>
-    private const string ProbingTabId = "shell.tab.probing";
+    /// <summary>A header that exists in both dictionaries and differs between them (rail tab 0: Main).</summary>
+    private const string RailTabId = "shell.tab.grbl";
 
     [Fact]
     public void SwitchingCulture_ChangesWhatTheUserSees() =>
@@ -32,12 +32,12 @@ public sealed class LocalizationUiTests(ITestOutputHelper output) : UiTestBase(o
 
             localization.Apply("ko-KR");
             session.Ui.Pump();
-            string? korean = session.Ui.Text(ProbingTabId);
+            string? korean = session.Ui.Text(RailTabId);
             korean.Should().NotBeNullOrWhiteSpace("the header must resolve from the Korean dictionary");
 
             localization.Apply("en-US");
             session.Ui.Pump();
-            string? english = session.Ui.Text(ProbingTabId);
+            string? english = session.Ui.Text(RailTabId);
             english.Should().NotBeNullOrWhiteSpace("the header must resolve from the English dictionary");
 
             english.Should().NotBe(korean,
@@ -57,7 +57,7 @@ public sealed class LocalizationUiTests(ITestOutputHelper output) : UiTestBase(o
 
             localization.CurrentCulture.Should().Be(LocalizationService.DefaultCulture,
                 "a stale setting must never leave the UI without strings");
-            session.Ui.Text(ProbingTabId).Should().NotBeNullOrWhiteSpace();
+            session.Ui.Text(RailTabId).Should().NotBeNullOrWhiteSpace();
         });
 
     [Fact]

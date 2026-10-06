@@ -8,14 +8,16 @@
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
  */
 
-using System.Windows.Controls;
 using GrblPilot.Wpf.App.Controls;
 using GrblPilot.Wpf.App.Shell;
 using Xunit.Abstractions;
 
 namespace GrblPilot.UITests.Scenarios;
 
-/// <summary>The probing panel's numeric fields, wired through the shared control.</summary>
+/// <summary>
+/// The probing widget's numeric fields, wired through the shared control. Probing is a widget on the
+/// main screen now (it was a rail tab), so the fields are on screen with no tab to select first.
+/// </summary>
 [Collection(UiCollection.Name)]
 public sealed class NumericFieldUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
@@ -26,10 +28,8 @@ public sealed class NumericFieldUiTests(ITestOutputHelper output) : UiTestBase(o
     public void TheProbingFields_AreOnScreenAndWired() =>
         RunScenario("numeric-field-surface", (session, artifacts) =>
         {
-            session.Ui.Require<TabItem>("shell.tab.probing").Content.Should().BeOfType<ProbingView>();
-
-            // The field only exists once its tab is on screen.
-            session.Ui.SelectTab("shell.tab.probing");
+            // The widget, not a tab: it is in the main screen's widget column, so it is up already.
+            session.Ui.Require<ProbingView>("probing.view");
 
             foreach (string id in new[] { FeedRate, MaxDistance })
                 session.Ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
@@ -54,8 +54,6 @@ public sealed class NumericFieldUiTests(ITestOutputHelper output) : UiTestBase(o
     public void TypingIntoTheField_MovesTheValue_AndClampingIsVisibleOnCommit() =>
         RunScenario("numeric-field-typing", (session, _) =>
         {
-            session.Ui.SelectTab("shell.tab.probing");
-
             var feed = session.Ui.Require<NumericField>(FeedRate);
 
             feed.Text = "1200";
@@ -79,8 +77,6 @@ public sealed class NumericFieldUiTests(ITestOutputHelper output) : UiTestBase(o
     public void TheSpinnerCommands_StepAndStopAtTheBounds() =>
         RunScenario("numeric-field-stepping", (session, _) =>
         {
-            session.Ui.SelectTab("shell.tab.probing");
-
             var feed = session.Ui.Require<NumericField>(FeedRate);
 
             feed.Value = 50;

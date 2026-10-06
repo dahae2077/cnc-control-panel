@@ -59,7 +59,6 @@
     <sys:String x:Key="DRO_ZeroC">Zero C (G92 C0)</sys:String>
     <sys:String x:Key="App_DefaultStep">Default step:</sys:String>
     <sys:String x:Key="App_DefaultConnection">Default connection</sys:String>
-    <sys:String x:Key="Probing_Basic">Basic probing</sys:String>
     <sys:String x:Key="App_DefaultFeed">Default feed:</sys:String>
     <sys:String x:Key="Settings_Export">Export</sys:String>
     <sys:String x:Key="Common_Close">Close</sys:String>

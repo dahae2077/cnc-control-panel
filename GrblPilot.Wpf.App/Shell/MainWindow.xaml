@@ -19,10 +19,12 @@
       bottom. Nothing else takes vertical space away from the tabs.
 
       The rail carries the screens an operator drives the machine with — Main (run/DRO/jog/program/
-      console), Probing, Lathe wizards, Offsets, Tools. The settings screens are not tabs: they are
-      configuration the operator edits between jobs, not something to reach for mid-cut, so they open
-      as modal dialogs from the "설정" menu and the main window dims while one is up
-      (shell.modalOverlay, raised by MainViewModel.IsModalOpen).
+      console), Lathe wizards, Offsets, Tools. Probing is not here: it is a widget on the main screen
+      (GrblTabView's widget column, between the overrides and the macros), because it is a machine
+      action an operator reaches for while setting a job up rather than a screen of its own. The
+      settings screens are not tabs either: they are configuration the operator edits between jobs,
+      not something to reach for mid-cut, so they open as modal dialogs from the "설정" menu and the
+      main window dims while one is up (shell.modalOverlay, raised by MainViewModel.IsModalOpen).
 
       The icon toolbar that used to sit between the menu and the body is gone (2026-10-06). It was six
       32x28 glyph buttons — open, refresh, camera, gear, connect, disconnect — a mouse-sized target on a
@@ -154,11 +156,6 @@
                 <TabItem Header="{DynamicResource Main_TabMain}"
                          AutomationProperties.AutomationId="shell.tab.grbl">
                     <shell:GrblTabView />
-                </TabItem>
-
-                <TabItem Header="{DynamicResource Menu_Probing}"
-                         AutomationProperties.AutomationId="shell.tab.probing">
-                    <shell:ProbingView />
                 </TabItem>
 
                 <!-- The lathe wizards are not ported yet, and the tab says so in the operator's own words.

@@ -9,6 +9,7 @@
              xmlns:macros="clr-namespace:GrblPilot.Wpf.App.Features.Macros"
              xmlns:mdi="clr-namespace:GrblPilot.Wpf.App.Features.Mdi"
              xmlns:viewer="clr-namespace:GrblPilot.Wpf.App.Features.Viewer"
+             xmlns:shell="clr-namespace:GrblPilot.Wpf.App.Shell"
              AutomationProperties.AutomationId="grbl.tab">
 <DockPanel Margin="4">
     <!-- ── Right of the centre: the motion controls, then the widgets ── -->
@@ -47,10 +48,16 @@
         <ScrollViewer AutomationProperties.AutomationId="grbl.column.widgets">
             <StackPanel Margin="4">
                 <!-- Coolant / spindle / overrides — one panel view per feature. The override
-                     widget has its own ViewModel, so it takes its own DataContext. -->
+                     widget has its own ViewModel, so it takes its own DataContext.
+                     Probing sits between the overrides and the macros (it was a rail tab): the
+                     overrides are what the operator dials while the machine moves and the macros are
+                     the shortcuts below them, so the probe controls belong with the machine controls
+                     rather than after the macro list. It takes no DataContext — the wizard has no
+                     ViewModel and the widget binds nothing. -->
                 <machineStatus:CoolantPanelView DataContext="{Binding Status}" />
                 <machineStatus:SpindlePanelView DataContext="{Binding Status}" />
                 <machineStatus:OverrideView DataContext="{Binding Status.Overrides}" />
+                <shell:ProbingView />
                 <machineStatus:THCMonitorView DataContext="{Binding THCMonitor}" Margin="0,4,0,0" />
                 <macros:MacroExecuteView DataContext="{Binding MacroExecute}" Margin="0,4,0,0" />
             </StackPanel>

@@ -36,12 +36,12 @@ namespace GrblPilot.UITests.Scenarios;
 public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
     [Fact]
-    public void TheProbingTab_ShowsTheProbingView() =>
+    public void TheProbingWidget_ShowsTheProbingPanel() =>
         RunScenario("panel-probing", (session, _) =>
         {
-            session.Ui.Require<TabItem>("shell.tab.probing").Content.Should().BeOfType<ProbingView>();
-
-            session.Ui.SelectTab("shell.tab.probing");
+            // Probing is a widget on the main screen now (it was a rail tab), so it is on screen the
+            // moment the main tab is — no tab to select first.
+            session.Ui.Require<ProbingView>("probing.view");
 
             foreach (string id in new[] { "probing.combo.axis", "probing.field.feedRate",
                                           "probing.field.maxDistance",
