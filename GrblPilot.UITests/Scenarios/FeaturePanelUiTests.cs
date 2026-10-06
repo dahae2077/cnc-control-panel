@@ -17,6 +17,7 @@ using GrblPilot.UI.Features.Tools;
 using GrblPilot.Wpf.App.Features.Macros;
 using GrblPilot.Wpf.App.Features.MachineStatus;
 using GrblPilot.Wpf.App.Features.Offsets;
+using GrblPilot.Wpf.App.Features.Probing;
 using GrblPilot.Wpf.App.Features.Settings;
 using GrblPilot.Wpf.App.Features.Tools;
 using GrblPilot.Wpf.App.Shell;
@@ -41,14 +42,41 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
         {
             // Probing is a widget on the main screen now (it was a rail tab), so it is on screen the
             // moment the main tab is — no tab to select first.
-            session.Ui.Require<ProbingView>("probing.view");
+            session.Ui.Require<ProbingPanelView>("probing.view");
 
-            foreach (string id in new[] { "probing.combo.axis", "probing.field.feedRate",
-                                          "probing.field.maxDistance",
+            foreach (string id in new[] { "probing.button.z.minus", "probing.button.z.plus",
+                                          "probing.button.x.minus", "probing.button.x.plus",
+                                          "probing.button.y.minus", "probing.button.y.plus",
+                                          "probing.text.direction",
+                                          "probing.field.feedRate", "probing.field.maxDistance",
                                           "probing.button.start", "probing.button.cancel" })
             {
                 session.Ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
             }
+        });
+
+    /// <summary>
+    /// The direction pad replaces the drop-down: one press picks that direction, the ViewModel holds
+    /// it and the pad reads it back. A drop-down on a touch panel was tap-open-tap-item for a choice
+    /// the operator makes between probes.
+    /// </summary>
+    [Fact]
+    public void TheProbingDirectionPad_SetsTheDirection() =>
+        RunScenario("panel-probing-direction", (session, _) =>
+        {
+            session.Main.Probing.Direction.Should().Be("-Z",
+                "a probe is set up on Z first, so it starts pointing down");
+            session.Ui.Text("probing.text.direction").Should().Be("-Z",
+                "and the pad's readout shows it");
+
+            session.Ui.Invoke("probing.button.x.plus");
+            session.Main.Probing.Direction.Should().Be("+X");
+            session.Ui.Text("probing.text.direction").Should().Be("+X",
+                "the readout follows the button that was pressed");
+
+            session.Ui.Invoke("probing.button.y.minus");
+            session.Main.Probing.Direction.Should().Be("-Y");
+            session.Ui.Text("probing.text.direction").Should().Be("-Y");
         });
 
     [Fact]

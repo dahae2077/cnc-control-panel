@@ -385,7 +385,7 @@ GrblPilot.slnx                      # 새 솔루션
 ├── GrblPilot.Wpf.App/              # WPF Views + DI Host (WinExe, net10.0-windows, 단일 UI 헤드)
 │   ├── Features/                  # 기능 패널 뷰 — 네임스페이스 GrblPilot.Wpf.App.Features.<기능>
 │   │   └── <기능>/                 #   (Job/GCodeListView.xaml, MachineStatus/DROControl.xaml, …)
-│   ├── Shell/                     # 셸이 직접 호스팅하는 뷰 (MainWindow, GrblTabView, StatusBarView, ProbingView)
+│   ├── Shell/                     # 셸이 직접 호스팅하는 뷰 (MainWindow, GrblTabView, StatusBarView)
 │   ├── Controls/                  # 기능 무관 공용 컨트롤 (JogButton, NumericField, ToolpathCanvas, …)
 │   ├── Services/                  # WindowService, MessageBoxService, ThemeService, DebugAutoConnect, ...
 │   ├── Converters/                # IValueConverter 구현 + Converters.xaml

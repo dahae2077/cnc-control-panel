@@ -12,6 +12,7 @@ using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Macros;
 using GrblPilot.UI.Features.Mdi;
 using GrblPilot.UI.Features.Offsets;
+using GrblPilot.UI.Features.Probing;
 using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.Tools;
 using GrblPilot.UI.Features.ToolWindows;
@@ -46,6 +47,7 @@ public class FeatureModuleTests
             typeof(StatusViewModel), typeof(OverrideViewModel), typeof(THCMonitorViewModel),
         ],
         ["Jog"] = [typeof(JogViewModel)],
+        ["Probing"] = [typeof(ProbingViewModel)],
         ["Job"] =
         [
             typeof(JobViewModel), typeof(GCodeListViewModel), typeof(JobParametersViewModel),

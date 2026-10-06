@@ -9,7 +9,7 @@
  */
 
 using GrblPilot.Wpf.App.Controls;
-using GrblPilot.Wpf.App.Shell;
+using GrblPilot.Wpf.App.Features.Probing;
 using Xunit.Abstractions;
 
 namespace GrblPilot.UITests.Scenarios;
@@ -29,7 +29,7 @@ public sealed class NumericFieldUiTests(ITestOutputHelper output) : UiTestBase(o
         RunScenario("numeric-field-surface", (session, artifacts) =>
         {
             // The widget, not a tab: it is in the main screen's widget column, so it is up already.
-            session.Ui.Require<ProbingView>("probing.view");
+            session.Ui.Require<ProbingPanelView>("probing.view");
 
             foreach (string id in new[] { FeedRate, MaxDistance })
                 session.Ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");

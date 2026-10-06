@@ -48,6 +48,7 @@ using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Macros;
 using GrblPilot.UI.Features.Mdi;
 using GrblPilot.UI.Features.Offsets;
+using GrblPilot.UI.Features.Probing;
 using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.Tools;
 using GrblPilot.UI.Features.Viewer;
@@ -79,6 +80,7 @@ public partial class MainViewModel : ObservableObject
         MDI = features.Require<MDIViewModel>();
         Console = features.Require<ConsoleViewModel>();
         Settings = features.Require<SettingsViewModel>();
+        Probing = features.Require<ProbingViewModel>();
 
         // Optional features: an absent one leaves its panel empty rather than failing the shell.
         Offsets = features.Optional<OffsetViewModel>();
@@ -133,6 +135,7 @@ public partial class MainViewModel : ObservableObject
     public MDIViewModel MDI { get; }
     public ConsoleViewModel Console { get; }
     public SettingsViewModel Settings { get; }
+    public ProbingViewModel Probing { get; }
     public OffsetViewModel? Offsets { get; }
     public ToolViewModel? Tools { get; }
     public AppConfigViewModel? AppConfig { get; }

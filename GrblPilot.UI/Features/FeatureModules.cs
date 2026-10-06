@@ -15,6 +15,7 @@ using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Macros;
 using GrblPilot.UI.Features.Mdi;
 using GrblPilot.UI.Features.Offsets;
+using GrblPilot.UI.Features.Probing;
 using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.ToolWindows;
 using GrblPilot.UI.Features.Tools;
@@ -38,6 +39,7 @@ public static class FeatureModules
         new ConnectionFeature(),
         new MachineStatusFeature(),
         new JogFeature(),
+        new ProbingFeature(),
         new JobFeature(),
         new MdiFeature(),
         new MacroFeature(),

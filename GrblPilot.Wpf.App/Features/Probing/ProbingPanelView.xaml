@@ -1,0 +1,133 @@
+<UserControl x:Class="GrblPilot.Wpf.App.Features.Probing.ProbingPanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GrblPilot.Wpf.App.Controls"
+             xmlns:vm="clr-namespace:GrblPilot.UI.Features.Probing;assembly=GrblPilot.UI"
+             AutomationProperties.AutomationId="probing.view">
+
+    <!--
+      Probing widget — which way the probe moves, and the feed / distance the move uses.
+
+      It used to be a rail tab; it is a widget on the main screen now (GrblTabView's widget column,
+      between the overrides and the macros), because probing is a machine action an operator reaches
+      for while setting a job up rather than a screen of its own.
+
+      The direction was a drop-down. On a touch panel that is tap-open-tap-item for a choice the
+      operator makes between probes, so it is a pad of buttons laid out exactly like the jog pad
+      (JogView): X and Y as a cross, Z as a vertical pair beside it. The chosen direction lives in the
+      ViewModel (ProbingViewModel.Direction) and the line under the pad reads it back — the same shape
+      the offsets screen uses for the coordinate system its buttons choose.
+
+      Placeholder otherwise: the wizard has nothing to start it yet, so the numbers are inert and
+      Start / Cancel stay disabled (a disabled button is a stated state, not a dead one — the
+      surface-wired audit skips it on purpose).
+    -->
+    <UserControl.Resources>
+        <!-- The pad's buttons: TouchButtonCompact with the margin the grid cells expect, filling the
+             cell rather than being as wide as its two-character label. BasedOn is required — a custom
+             Style replaces the Fluent implicit style and the button would fall back to the Aero2 look. -->
+        <Style x:Key="ProbeDirectionButton" TargetType="Button"
+               BasedOn="{StaticResource TouchButtonCompact}">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+    </UserControl.Resources>
+
+    <Border Padding="6" Margin="0,0,0,4"
+            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
+            Background="#2D2D2D">
+        <StackPanel>
+            <TextBlock Text="{DynamicResource Menu_Probing}" FontWeight="Bold" FontSize="15"
+                       Foreground="#E8E8E8" Margin="0,0,0,6" />
+
+            <!-- The direction pad: X/Y cross on the left, the Z pair beside it — the jog pad's layout. -->
+            <Grid HorizontalAlignment="Left">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="64" />
+                    <ColumnDefinition Width="64" />
+                    <ColumnDefinition Width="64" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="64" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="48" />
+                    <RowDefinition Height="48" />
+                    <RowDefinition Height="48" />
+                </Grid.RowDefinitions>
+
+                <Button Grid.Row="0" Grid.Column="1" Style="{StaticResource ProbeDirectionButton}"
+                        Content="+Y" Command="{Binding SelectDirectionCommand}" CommandParameter="+Y"
+                        AutomationProperties.AutomationId="probing.button.y.plus" />
+                <Button Grid.Row="1" Grid.Column="0" Style="{StaticResource ProbeDirectionButton}"
+                        Content="-X" Command="{Binding SelectDirectionCommand}" CommandParameter="-X"
+                        AutomationProperties.AutomationId="probing.button.x.minus" />
+                <Button Grid.Row="1" Grid.Column="2" Style="{StaticResource ProbeDirectionButton}"
+                        Content="+X" Command="{Binding SelectDirectionCommand}" CommandParameter="+X"
+                        AutomationProperties.AutomationId="probing.button.x.plus" />
+                <Button Grid.Row="2" Grid.Column="1" Style="{StaticResource ProbeDirectionButton}"
+                        Content="-Y" Command="{Binding SelectDirectionCommand}" CommandParameter="-Y"
+                        AutomationProperties.AutomationId="probing.button.y.minus" />
+
+                <Grid Grid.Row="0" Grid.RowSpan="3" Grid.Column="4">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Button Grid.Row="0" Style="{StaticResource ProbeDirectionButton}"
+                            Content="+Z" Command="{Binding SelectDirectionCommand}" CommandParameter="+Z"
+                            AutomationProperties.AutomationId="probing.button.z.plus" />
+                    <Button Grid.Row="1" Style="{StaticResource ProbeDirectionButton}"
+                            Content="-Z" Command="{Binding SelectDirectionCommand}" CommandParameter="-Z"
+                            AutomationProperties.AutomationId="probing.button.z.minus" />
+                </Grid>
+            </Grid>
+
+            <!-- The direction the pad last chose, read back in words. -->
+            <StackPanel Orientation="Horizontal" Margin="2,6,0,6">
+                <TextBlock Style="{StaticResource FieldLabel}"
+                           Text="{DynamicResource Probing_AxisDirection}" />
+                <TextBlock Text="{Binding Direction}" FontSize="15" FontWeight="Bold"
+                           VerticalAlignment="Center"
+                           Foreground="{StaticResource PanelTextPrimaryBrush}"
+                           AutomationProperties.AutomationId="probing.text.direction" />
+            </StackPanel>
+
+            <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,6">
+                <TextBlock Grid.Column="0" Style="{StaticResource FieldLabel}"
+                           Text="{DynamicResource Probing_FeedRate}" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <controls:NumericField Height="44" MinWidth="120" Margin="0,0,8,0"
+                                           Value="50" Minimum="1" Maximum="5000"
+                                           AutomationProperties.AutomationId="probing.field.feedRate" />
+                    <TextBlock Style="{StaticResource HintText}" Text="mm/min" />
+                </StackPanel>
+            </Grid>
+
+            <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,6">
+                <TextBlock Grid.Column="0" Style="{StaticResource FieldLabel}"
+                           Text="{DynamicResource Probing_MaxDistance}" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <controls:NumericField Height="44" MinWidth="120" Margin="0,0,8,0"
+                                           Value="10" Minimum="0.1" Maximum="500" Increment="0.1"
+                                           DecimalPlaces="1"
+                                           AutomationProperties.AutomationId="probing.field.maxDistance" />
+                    <TextBlock Style="{StaticResource HintText}" Text="mm" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                <Button Style="{StaticResource TouchButton}"
+                        Content="{DynamicResource Probing_Start}" IsEnabled="False"
+                        AutomationProperties.AutomationId="probing.button.start" />
+                <Button Style="{StaticResource TouchButton}" MinWidth="88"
+                        Content="{DynamicResource Common_Cancel}" IsEnabled="False"
+                        AutomationProperties.AutomationId="probing.button.cancel" />
+            </StackPanel>
+
+            <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,6,0,0"
+                       Text="{DynamicResource Probing_RequiresConnection}" />
+        </StackPanel>
+    </Border>
+</UserControl>
