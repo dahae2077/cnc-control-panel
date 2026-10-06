@@ -44,6 +44,16 @@
     <sys:String x:Key="Settings_Import">가져오기</sys:String>
     <sys:String x:Key="Menu_Tools">공구</sys:String>
     <sys:String x:Key="Tool_Add">공구 추가</sys:String>
+    <!-- The tool table's captions and its empty state. Three numbers sit side by side in a row with
+         nothing naming them, so the table says which is which rather than leaving it to the column. -->
+    <sys:String x:Key="Tool_ColumnNumber">번호</sys:String>
+    <sys:String x:Key="Tool_ColumnDescription">설명</sys:String>
+    <sys:String x:Key="Tool_ColumnLengthOffset">길이 보정</sys:String>
+    <sys:String x:Key="Tool_ColumnDiameterOffset">지름 보정</sys:String>
+    <sys:String x:Key="Tool_ColumnDiameter">지름</sys:String>
+    <sys:String x:Key="Tool_ColumnType">종류</sys:String>
+    <sys:String x:Key="Tool_ColumnComment">비고</sys:String>
+    <sys:String x:Key="Tool_Table_Empty">공구 테이블이 비어 있습니다. '공구 추가'를 누르거나 컨트롤러에서 공구 목록을 읽어 오십시오.</sys:String>
     <sys:String x:Key="DRO_ZeroA">A축 영점 설정 (G92 A0)</sys:String>
     <sys:String x:Key="DRO_ZeroB">B축 영점 설정 (G92 B0)</sys:String>
     <sys:String x:Key="DRO_ZeroC">C축 영점 설정 (G92 C0)</sys:String>
@@ -65,7 +75,9 @@
     <sys:String x:Key="Common_State">상태:</sys:String>
     <sys:String x:Key="Common_Refresh">새로고침</sys:String>
     <sys:String x:Key="Menu_LatheWizards">선반 마법사</sys:String>
-    <sys:String x:Key="Menu_LatheWizards_NoView">선반 마법사 탭 — 아직 뷰가 없다 (docs/wpf-migration-file-map.md §2.2)</sys:String>
+    <!-- What stands in the wizards' place until they are ported. The developer's own note used to be
+         the tab's text (see MainWindow.xaml). -->
+    <sys:String x:Key="LatheWizards_Pending">선반 마법사는 아직 준비 중입니다. 직선·단면·나사 가공 마법사가 이 자리에 들어갑니다.</sys:String>
     <sys:String x:Key="GCode_SendSelected">선택 라인 전송</sys:String>
     <sys:String x:Key="Main_TabAppSettings">설정: 앱</sys:String>
     <sys:String x:Key="Main_TabGrblSettings">설정: Grbl</sys:String>

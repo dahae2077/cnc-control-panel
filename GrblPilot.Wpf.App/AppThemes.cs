@@ -35,6 +35,10 @@ public static class AppThemes
     public const string TouchTabsUri =
         "pack://application:,,,/GrblPilot.Wpf.App;component/Controls/TouchTabs.xaml";
 
+    /// <summary>The card, field and button look a main tab's content page is built from.</summary>
+    public const string ContentPanelsUri =
+        "pack://application:,,,/GrblPilot.Wpf.App;component/Controls/ContentPanels.xaml";
+
     private static bool _installed;
 
     /// <summary>
@@ -52,6 +56,7 @@ public static class AppThemes
         app.Resources.MergedDictionaries.Add(Include(ConvertersUri));
         app.Resources.MergedDictionaries.Add(Include(ControlsUri));
         app.Resources.MergedDictionaries.Add(Include(TouchTabsUri));
+        app.Resources.MergedDictionaries.Add(Include(ContentPanelsUri));
         _installed = true;
     }
 

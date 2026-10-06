@@ -44,6 +44,16 @@
     <sys:String x:Key="Settings_Import">Import</sys:String>
     <sys:String x:Key="Menu_Tools">Tools</sys:String>
     <sys:String x:Key="Tool_Add">Add tool</sys:String>
+    <!-- The tool table's captions and its empty state. Three numbers sit side by side in a row with
+         nothing naming them, so the table says which is which rather than leaving it to the column. -->
+    <sys:String x:Key="Tool_ColumnNumber">No.</sys:String>
+    <sys:String x:Key="Tool_ColumnDescription">Description</sys:String>
+    <sys:String x:Key="Tool_ColumnLengthOffset">Length offset</sys:String>
+    <sys:String x:Key="Tool_ColumnDiameterOffset">Diameter offset</sys:String>
+    <sys:String x:Key="Tool_ColumnDiameter">Diameter</sys:String>
+    <sys:String x:Key="Tool_ColumnType">Type</sys:String>
+    <sys:String x:Key="Tool_ColumnComment">Comment</sys:String>
+    <sys:String x:Key="Tool_Table_Empty">The tool table is empty. Press "Add tool", or read the table from the controller.</sys:String>
     <sys:String x:Key="DRO_ZeroA">Zero A (G92 A0)</sys:String>
     <sys:String x:Key="DRO_ZeroB">Zero B (G92 B0)</sys:String>
     <sys:String x:Key="DRO_ZeroC">Zero C (G92 C0)</sys:String>
@@ -65,7 +75,9 @@
     <sys:String x:Key="Common_State">State:</sys:String>
     <sys:String x:Key="Common_Refresh">Refresh</sys:String>
     <sys:String x:Key="Menu_LatheWizards">Lathe wizards</sys:String>
-    <sys:String x:Key="Menu_LatheWizards_NoView">Lathe wizards tab — no view yet (docs/wpf-migration-file-map.md §2.2)</sys:String>
+    <!-- What stands in the wizards' place until they are ported. The developer's own note used to be
+         the tab's text (see MainWindow.xaml). -->
+    <sys:String x:Key="LatheWizards_Pending">The lathe wizards are not ready yet. Turning, facing and threading wizards will take this place.</sys:String>
     <sys:String x:Key="GCode_SendSelected">Send selected lines</sys:String>
     <sys:String x:Key="Main_TabAppSettings">Settings: App</sys:String>
     <sys:String x:Key="Main_TabGrblSettings">Settings: Grbl</sys:String>

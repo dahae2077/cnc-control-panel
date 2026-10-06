@@ -8,58 +8,88 @@
       Placeholder panel: the Avalonia head shipped it with no ViewModel and its buttons disabled, and
       this port keeps that shape. The two NumericUpDown controls are now the shared NumericField (R14):
       the field itself parses, clamps and steps; the wizard around it does not exist yet.
-    -->
-    <DockPanel Margin="8">
-        <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Menu_Probing}" FontWeight="Bold"
-                   FontSize="16" Margin="0,0,0,12" />
-        <StackPanel MaxWidth="600">
-            <!-- Basic probe controls -->
-            <Border Padding="12" BorderBrush="Gray" BorderThickness="1" CornerRadius="4">
-                <StackPanel>
-                    <TextBlock Text="{DynamicResource Probing_Basic}" FontWeight="SemiBold" FontSize="14"
-                               Margin="0,0,0,8" />
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <TextBlock Text="{DynamicResource Probing_AxisDirection}" VerticalAlignment="Center"
-                                   Width="60" Margin="0,0,8,0" />
-                        <ComboBox SelectedIndex="0" Width="80"
-                                  AutomationProperties.AutomationId="probing.combo.axis">
-                            <ComboBoxItem>Z-</ComboBoxItem>
-                            <ComboBoxItem>Z+</ComboBoxItem>
-                            <ComboBoxItem>X-</ComboBoxItem>
-                            <ComboBoxItem>X+</ComboBoxItem>
-                            <ComboBoxItem>Y-</ComboBoxItem>
-                            <ComboBoxItem>Y+</ComboBoxItem>
-                        </ComboBox>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <TextBlock Text="{DynamicResource Probing_FeedRate}" VerticalAlignment="Center"
-                                   Width="60" Margin="0,0,8,0" />
-                        <controls:NumericField Value="50" Minimum="1" Maximum="5000" Width="100"
-                                               Margin="0,0,8,0"
-                                               AutomationProperties.AutomationId="probing.field.feedRate" />
-                        <TextBlock Text="mm/min" VerticalAlignment="Center" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <TextBlock Text="{DynamicResource Probing_MaxDistance}" VerticalAlignment="Center"
-                                   Width="60" Margin="0,0,8,0" />
-                        <controls:NumericField Value="10" Minimum="0.1" Maximum="500" Increment="0.1"
-                                               DecimalPlaces="1" Width="100" Margin="0,0,8,0"
-                                               AutomationProperties.AutomationId="probing.field.maxDistance" />
-                        <TextBlock Text="mm" VerticalAlignment="Center" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <Button Content="{DynamicResource Probing_Start}" Width="100" IsEnabled="False"
-                                Margin="0,0,8,0"
-                                AutomationProperties.AutomationId="probing.button.start" />
-                        <Button Content="{DynamicResource Common_Cancel}" Width="70" IsEnabled="False"
-                                AutomationProperties.AutomationId="probing.button.cancel" />
-                    </StackPanel>
-                </StackPanel>
-            </Border>
 
-            <TextBlock Text="{DynamicResource Probing_RequiresConnection}"
-                       HorizontalAlignment="Center" Foreground="Gray" FontSize="12"
-                       Margin="0,12,0,0" />
-        </StackPanel>
+      The layout is the shared content page (Controls/ContentPanels.xaml): a title, then full-width
+      section cards. The controls used to be a 600px column that WPF centred in a 1827x930 page, with
+      every label pinned to 60px — a width the Korean labels ("이송 속도:") overflow by 9px, over the
+      field beside them. Rows are two fields wide so the page reads across instead of trailing off.
+    -->
+    <DockPanel Margin="16">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}"
+                   Text="{DynamicResource Menu_Probing}" />
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <Border Style="{StaticResource SectionCard}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeader}"
+                                   Text="{DynamicResource Probing_Basic}" />
+
+                        <!-- Auto columns throughout: a label is as wide as its own text, and a field
+                             is as wide as the operator's finger needs. The trailing star column
+                             absorbs the rest of the page. -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                       Text="{DynamicResource Probing_AxisDirection}" />
+                            <ComboBox Grid.Row="0" Grid.Column="1" Style="{StaticResource TouchCombo}"
+                                      SelectedIndex="0" MinWidth="120" Margin="0,0,36,10"
+                                      AutomationProperties.AutomationId="probing.combo.axis">
+                                <ComboBoxItem>Z-</ComboBoxItem>
+                                <ComboBoxItem>Z+</ComboBoxItem>
+                                <ComboBoxItem>X-</ComboBoxItem>
+                                <ComboBoxItem>X+</ComboBoxItem>
+                                <ComboBoxItem>Y-</ComboBoxItem>
+                                <ComboBoxItem>Y+</ComboBoxItem>
+                            </ComboBox>
+
+                            <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource FieldLabel}"
+                                       Text="{DynamicResource Probing_FeedRate}" />
+                            <controls:NumericField Grid.Row="0" Grid.Column="3" Height="44" MinWidth="140"
+                                                   Margin="0,0,10,10"
+                                                   Value="50" Minimum="1" Maximum="5000"
+                                                   AutomationProperties.AutomationId="probing.field.feedRate" />
+                            <TextBlock Grid.Row="0" Grid.Column="4" Style="{StaticResource HintText}"
+                                       Margin="0,0,0,10" Text="mm/min" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                       Text="{DynamicResource Probing_MaxDistance}" />
+                            <controls:NumericField Grid.Row="1" Grid.Column="1" Height="44" MinWidth="140"
+                                                   Margin="0,0,10,0"
+                                                   Value="10" Minimum="0.1" Maximum="500" Increment="0.1"
+                                                   DecimalPlaces="1"
+                                                   AutomationProperties.AutomationId="probing.field.maxDistance" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource HintText}"
+                                       Text="mm" />
+                        </Grid>
+
+                        <!-- The action row carries the note as well: on a wide page the two belong
+                             together instead of the note floating under a centred card. -->
+                        <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
+                            <Button Style="{StaticResource TouchButton}"
+                                    Content="{DynamicResource Probing_Start}" IsEnabled="False"
+                                    AutomationProperties.AutomationId="probing.button.start" />
+                            <Button Style="{StaticResource TouchButton}" MinWidth="88"
+                                    Content="{DynamicResource Common_Cancel}" IsEnabled="False"
+                                    AutomationProperties.AutomationId="probing.button.cancel" />
+                            <TextBlock Style="{StaticResource HintText}" Margin="14,0,0,0"
+                                       Text="{DynamicResource Probing_RequiresConnection}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
     </DockPanel>
 </UserControl>

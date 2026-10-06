@@ -18,6 +18,13 @@
       -90° (reads bottom to top, the way a bookmark on a left edge does) and therefore has to fit the
       block's *height*: at 15px the roomiest label either culture ships ("Settings: Grbl") clears the
       114px of content area the border and padding leave.
+
+      HorizontalContentAlignment / VerticalContentAlignment are Stretch, and the turned label is
+      centred in the template instead. Those two properties are not the label's alone: the tab
+      control's content host follows the *selected tab item's* alignment, so centring them here also
+      centred each tab's whole panel — every tab was laid out at its own desired size in the middle
+      of the tab area and never filled it (measured: the probing panel came out 279x267 at 851,417
+      inside a 1904x930 rail, the Grbl panel 1827x656 with ~137px of dead band above and below).
     -->
     <Style x:Key="ShellMainTab" TargetType="{x:Type TabItem}">
         <Setter Property="Width" Value="76" />
@@ -26,8 +33,8 @@
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="#E6E6E6" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type TabItem}">
@@ -48,8 +55,8 @@
                                  measuring, or the block would be sized for the upright text and clip it. -->
                             <ContentPresenter ContentSource="Header"
                                               Margin="4"
-                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center">
                                 <ContentPresenter.LayoutTransform>
                                     <RotateTransform Angle="-90" />
                                 </ContentPresenter.LayoutTransform>

@@ -4,105 +4,152 @@
              xmlns:vm="clr-namespace:GrblPilot.UI.Features.AppConfig;assembly=GrblPilot.UI"
              AutomationProperties.AutomationId="appconfig.view">
 
-    <!-- Application settings -->
-    <DockPanel Margin="12">
-        <StackPanel MaxWidth="500">
-            <TextBlock Text="{DynamicResource App_ApplicationSettings}" FontWeight="Bold" FontSize="16"
-                       Margin="0,0,0,8" />
+    <!--
+      Application settings.
 
-            <Border Padding="8" BorderBrush="Gray" BorderThickness="1" Margin="0,0,0,12">
-                <StackPanel>
-                    <TextBlock Text="{DynamicResource App_Language}" FontWeight="Bold" FontSize="13"
-                               Margin="0,0,0,6" />
-                    <!-- The options come from the ViewModel (SupportedCultures), never a hardcoded list:
-                         the first item must apply the default culture. -->
-                    <ComboBox ItemsSource="{Binding Languages}"
-                              SelectedIndex="{Binding SelectedLanguageIndex}"
-                              HorizontalAlignment="Left"
-                              MinWidth="160"
-                              AutomationProperties.AutomationId="appconfig.combo.language" />
-                </StackPanel>
-            </Border>
+      Four cards of twenty fields used to sit in a 500px column pinned to the top-left of a 1827x930
+      page, with the rest of the page empty. They are two columns now, so the page is read across and
+      the fields are finger-sized (Controls/ContentPanels.xaml).
+    -->
+    <DockPanel Margin="16">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}"
+                   Text="{DynamicResource App_ApplicationSettings}" />
 
-            <Border Padding="8" BorderBrush="Gray" BorderThickness="1" Margin="0,0,0,12">
-                <StackPanel>
-                    <TextBlock Text="{DynamicResource App_Theme}" FontWeight="Bold" FontSize="13"
-                               Margin="0,0,0,6" />
-                    <StackPanel Orientation="Horizontal">
-                        <!-- Display only, click runs the command: a two-way IsChecked binding let WPF's
-                             radio-group housekeeping (unchecking the other radio) write back and undo the
-                             setting — measured defect D1, stack
-                             RadioButton.UpdateRadioButtonGroup → BindingExpression.UpdateSource → set_IsDarkTheme. -->
-                        <RadioButton GroupName="Theme" IsChecked="{Binding IsLightTheme, Mode=OneWay}"
-                                     Command="{Binding UseLightThemeCommand}"
-                                     Content="{DynamicResource App_ThemeLight}" Margin="0,0,8,0"
-                                     AutomationProperties.AutomationId="appconfig.radio.light" />
-                        <RadioButton GroupName="Theme" IsChecked="{Binding IsDarkTheme, Mode=OneWay}"
-                                     Command="{Binding UseDarkThemeCommand}"
-                                     Content="{DynamicResource App_ThemeDark}"
-                                     AutomationProperties.AutomationId="appconfig.radio.dark" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource SectionCard}"
+                        VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeader}"
+                                   Text="{DynamicResource App_Language}" />
+                        <!-- The options come from the ViewModel (SupportedCultures), never a hardcoded list:
+                             the first item must apply the default culture. -->
+                        <ComboBox Style="{StaticResource TouchCombo}" MinWidth="260"
+                                  HorizontalAlignment="Left"
+                                  ItemsSource="{Binding Languages}"
+                                  SelectedIndex="{Binding SelectedLanguageIndex}"
+                                  AutomationProperties.AutomationId="appconfig.combo.language" />
                     </StackPanel>
-                </StackPanel>
-            </Border>
+                </Border>
 
-            <Border Padding="8" BorderBrush="Gray" BorderThickness="1" Margin="0,0,0,12">
-                <StackPanel>
-                    <TextBlock Text="{DynamicResource App_DefaultConnection}" FontWeight="Bold" FontSize="13"
-                               Margin="0,0,0,6" />
-                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource App_Port}"
-                                   VerticalAlignment="Center" Margin="0,0,8,4" />
-                        <!-- Read when a connection is opened, without the box losing focus (rule R22). -->
-                        <TextBox Grid.Row="0" Grid.Column="1" Width="120" Margin="0,0,0,4"
-                                 Text="{Binding DefaultPort, UpdateSourceTrigger=PropertyChanged}"
-                                 AutomationProperties.AutomationId="appconfig.box.port" />
-                        <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource App_Baud}"
-                                   VerticalAlignment="Center" />
-                        <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding AvailableBaudRates}"
-                                  SelectedItem="{Binding DefaultBaudRate}" Width="100"
-                                  AutomationProperties.AutomationId="appconfig.combo.baud" />
-                    </Grid>
-                </StackPanel>
-            </Border>
-
-            <Border Padding="8" BorderBrush="Gray" BorderThickness="1">
-                <StackPanel>
-                    <TextBlock Text="{DynamicResource App_JogSettings}" FontWeight="Bold" FontSize="13"
-                               Margin="0,0,0,6" />
-                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource App_DefaultFeed}"
-                                   VerticalAlignment="Center" Margin="0,0,8,4" />
-                        <TextBox Grid.Row="0" Grid.Column="1" Width="100" Margin="0,0,0,4"
-                                 Text="{Binding DefaultJogFeedRate, UpdateSourceTrigger=PropertyChanged}"
-                                 AutomationProperties.AutomationId="appconfig.box.jogFeed" />
-                        <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource App_DefaultStep}"
-                                   VerticalAlignment="Center" Margin="0,0,8,4" />
-                        <ComboBox Grid.Row="1" Grid.Column="1" SelectedIndex="{Binding DefaultJogStepIndex}"
-                                  Width="100" Margin="0,0,0,4"
-                                  AutomationProperties.AutomationId="appconfig.combo.jogStep">
-                            <ComboBoxItem Content="0.001" />
-                            <ComboBoxItem Content="0.01" />
-                            <ComboBoxItem Content="0.1" />
-                            <ComboBoxItem Content="1.0" />
-                            <ComboBoxItem Content="10.0" />
-                        </ComboBox>
-                        <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource App_JogMode}"
-                                   VerticalAlignment="Center" />
-                        <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal">
-                            <!-- Display only, click runs the command — same reason as the theme radios (D1). -->
-                            <RadioButton GroupName="JogMode" IsChecked="{Binding IsJogStepMode, Mode=OneWay}"
-                                         Command="{Binding UseJogStepModeCommand}"
-                                         Content="{DynamicResource App_JogModeStep}" Margin="0,0,8,0"
-                                         AutomationProperties.AutomationId="appconfig.radio.jogStep" />
-                            <RadioButton GroupName="JogMode"
-                                         IsChecked="{Binding IsJogContinuousMode, Mode=OneWay}"
-                                         Command="{Binding UseJogContinuousModeCommand}"
-                                         Content="{DynamicResource App_JogModeContinuous}"
-                                         AutomationProperties.AutomationId="appconfig.radio.jogContinuous" />
+                <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource SectionCard}"
+                        VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeader}"
+                                   Text="{DynamicResource App_Theme}" />
+                        <StackPanel Orientation="Horizontal">
+                            <!-- Display only, click runs the command: a two-way IsChecked binding let WPF's
+                                 radio-group housekeeping (unchecking the other radio) write back and undo the
+                                 setting — measured defect D1, stack
+                                 RadioButton.UpdateRadioButtonGroup → BindingExpression.UpdateSource → set_IsDarkTheme. -->
+                            <RadioButton Style="{StaticResource TouchRadio}" GroupName="Theme"
+                                         IsChecked="{Binding IsLightTheme, Mode=OneWay}"
+                                         Command="{Binding UseLightThemeCommand}"
+                                         Content="{DynamicResource App_ThemeLight}"
+                                         AutomationProperties.AutomationId="appconfig.radio.light" />
+                            <RadioButton Style="{StaticResource TouchRadio}" GroupName="Theme"
+                                         IsChecked="{Binding IsDarkTheme, Mode=OneWay}"
+                                         Command="{Binding UseDarkThemeCommand}"
+                                         Content="{DynamicResource App_ThemeDark}"
+                                         AutomationProperties.AutomationId="appconfig.radio.dark" />
                         </StackPanel>
-                    </Grid>
-                </StackPanel>
-            </Border>
-        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource SectionCard}"
+                        VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeader}"
+                                   Text="{DynamicResource App_DefaultConnection}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                       Text="{DynamicResource App_Port}" Margin="0,0,12,12" />
+                            <!-- Read when a connection is opened, without the box losing focus (rule R22). -->
+                            <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource TouchField}"
+                                     Margin="0,0,0,12" HorizontalAlignment="Left" MinWidth="200"
+                                     Text="{Binding DefaultPort, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.AutomationId="appconfig.box.port" />
+                            <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                       Text="{DynamicResource App_Baud}" Margin="0,0,12,0" />
+                            <ComboBox Grid.Row="1" Grid.Column="1" Style="{StaticResource TouchCombo}"
+                                      MinWidth="200" HorizontalAlignment="Left"
+                                      ItemsSource="{Binding AvailableBaudRates}"
+                                      SelectedItem="{Binding DefaultBaudRate}"
+                                      AutomationProperties.AutomationId="appconfig.combo.baud" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource SectionCard}"
+                        VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeader}"
+                                   Text="{DynamicResource App_JogSettings}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                       Text="{DynamicResource App_DefaultFeed}" Margin="0,0,12,12" />
+                            <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource TouchField}"
+                                     Margin="0,0,0,12" HorizontalAlignment="Left" MinWidth="200"
+                                     Text="{Binding DefaultJogFeedRate, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.AutomationId="appconfig.box.jogFeed" />
+                            <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                       Text="{DynamicResource App_DefaultStep}" Margin="0,0,12,12" />
+                            <ComboBox Grid.Row="1" Grid.Column="1" Style="{StaticResource TouchCombo}"
+                                      MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                                      SelectedIndex="{Binding DefaultJogStepIndex}"
+                                      AutomationProperties.AutomationId="appconfig.combo.jogStep">
+                                <ComboBoxItem Content="0.001" />
+                                <ComboBoxItem Content="0.01" />
+                                <ComboBoxItem Content="0.1" />
+                                <ComboBoxItem Content="1.0" />
+                                <ComboBoxItem Content="10.0" />
+                            </ComboBox>
+                            <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                       Text="{DynamicResource App_JogMode}" Margin="0,0,12,0" />
+                            <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal">
+                                <!-- Display only, click runs the command — same reason as the theme radios (D1). -->
+                                <RadioButton Style="{StaticResource TouchRadio}" GroupName="JogMode"
+                                             IsChecked="{Binding IsJogStepMode, Mode=OneWay}"
+                                             Command="{Binding UseJogStepModeCommand}"
+                                             Content="{DynamicResource App_JogModeStep}"
+                                             AutomationProperties.AutomationId="appconfig.radio.jogStep" />
+                                <RadioButton Style="{StaticResource TouchRadio}" GroupName="JogMode"
+                                             IsChecked="{Binding IsJogContinuousMode, Mode=OneWay}"
+                                             Command="{Binding UseJogContinuousModeCommand}"
+                                             Content="{DynamicResource App_JogModeContinuous}"
+                                             AutomationProperties.AutomationId="appconfig.radio.jogContinuous" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </ScrollViewer>
     </DockPanel>
 </UserControl>

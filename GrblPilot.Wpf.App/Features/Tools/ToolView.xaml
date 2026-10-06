@@ -4,50 +4,127 @@
              xmlns:vm="clr-namespace:GrblPilot.UI.Features.Tools;assembly=GrblPilot.UI"
              AutomationProperties.AutomationId="tool.view">
 
-    <!-- Tool table management -->
-    <DockPanel Margin="8">
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
-            <Button Content="{DynamicResource Tool_Add}" Width="80" Margin="0,0,4,0"
+    <!--
+      Tool table management.
+
+      The table used to be columns of unlabelled boxes — three numbers in a row with nothing saying
+      which is the length offset and which the diameter — under a toolbar, in an empty page with no
+      word about why it was empty. It now has captions and says when there is nothing to show, because
+      an empty table is the normal state until a controller sends one (the simulator in the UI tests
+      sends no tools at all, which is how the blank page got missed).
+    -->
+    <DockPanel Margin="16">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}"
+                   Text="{DynamicResource Menu_Tools}" />
+
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+            <Button Style="{StaticResource TouchButton}" Content="{DynamicResource Tool_Add}"
                     Command="{Binding AddToolCommand}"
                     AutomationProperties.AutomationId="tool.button.add" />
-            <Button Content="{DynamicResource Common_Delete}" Width="60" Margin="0,0,4,0"
+            <Button Style="{StaticResource TouchButton}" MinWidth="88"
+                    Content="{DynamicResource Common_Delete}"
                     Command="{Binding RemoveToolCommand}"
                     AutomationProperties.AutomationId="tool.button.remove" />
-            <Button Content="{DynamicResource Common_Save}" Width="60"
+            <Button Style="{StaticResource TouchButton}" MinWidth="88"
+                    Content="{DynamicResource Common_Save}"
                     Command="{Binding SaveToolsCommand}"
                     AutomationProperties.AutomationId="tool.button.save" />
         </StackPanel>
 
-        <ScrollViewer>
-            <ListBox ItemsSource="{Binding Tools}"
-                     AutomationProperties.AutomationId="tool.list">
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <Border Padding="4" Margin="2" BorderBrush="LightGray" BorderThickness="0,0,0,1">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="50" />
-                                    <ColumnDefinition Width="100" />
-                                    <ColumnDefinition Width="100" />
-                                    <ColumnDefinition Width="100" />
-                                    <ColumnDefinition Width="100" />
-                                    <ColumnDefinition Width="100" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="{Binding ToolNumber}" FontWeight="Bold" />
-                                <TextBlock Grid.Column="1" Text="{Binding Description}" />
-                                <!-- Read on Save, which does not move focus (rule R22). -->
-                                <TextBox Grid.Column="2" Width="80" Text="{Binding LengthOffset, UpdateSourceTrigger=PropertyChanged}" />
-                                <TextBox Grid.Column="3" Width="80" Text="{Binding DiameterOffset, UpdateSourceTrigger=PropertyChanged}" />
-                                <TextBox Grid.Column="4" Width="80" Text="{Binding Diameter, UpdateSourceTrigger=PropertyChanged}" />
-                                <TextBlock Grid.Column="5" Text="{Binding ToolType}" />
-                                <TextBlock Grid.Column="6" Text="{Binding Comment}"
-                                           TextTrimming="CharacterEllipsis" />
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
-        </ScrollViewer>
+        <Border Style="{StaticResource SectionCard}">
+            <DockPanel>
+                <!-- The captions and the rows share one set of column widths, so the numbers line up
+                     under their own heading. Both are written out here; a shared
+                     Grid.ColumnDefinitions is not expressible in XAML without a control of its own. -->
+                <Grid DockPanel.Dock="Top" Margin="6,0,6,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="70" />
+                        <ColumnDefinition Width="220" />
+                        <ColumnDefinition Width="150" />
+                        <ColumnDefinition Width="150" />
+                        <ColumnDefinition Width="150" />
+                        <ColumnDefinition Width="140" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Style="{StaticResource TableHeader}"
+                               Text="{DynamicResource Tool_ColumnNumber}" />
+                    <TextBlock Grid.Column="1" Style="{StaticResource TableHeader}"
+                               Text="{DynamicResource Tool_ColumnDescription}" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource TableHeader}"
+                               Text="{DynamicResource Tool_ColumnLengthOffset}" />
+                    <TextBlock Grid.Column="3" Style="{StaticResource TableHeader}"
+                               Text="{DynamicResource Tool_ColumnDiameterOffset}" />
+                    <TextBlock Grid.Column="4" Style="{StaticResource TableHeader}"
+                               Text="{DynamicResource Tool_ColumnDiameter}" />
+                    <TextBlock Grid.Column="5" Style="{StaticResource TableHeader}"
+                               Text="{DynamicResource Tool_ColumnType}" />
+                    <TextBlock Grid.Column="6" Style="{StaticResource TableHeader}"
+                               Text="{DynamicResource Tool_ColumnComment}" />
+                </Grid>
+
+                <Grid>
+                    <ListBox x:Name="ToolList" ItemsSource="{Binding Tools}"
+                             HorizontalContentAlignment="Stretch"
+                             Background="Transparent" BorderThickness="0"
+                             AutomationProperties.AutomationId="tool.list">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="6,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="70" />
+                                        <ColumnDefinition Width="220" />
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="140" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding ToolNumber}" FontSize="15"
+                                               FontWeight="Bold"
+                                               Foreground="{StaticResource PanelTextPrimaryBrush}"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Description}" FontSize="15"
+                                               Foreground="{StaticResource PanelTextSecondaryBrush}"
+                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <!-- Read on Save, which does not move focus (rule R22). Each row's
+                                         boxes carry their own id, so the surface audit can name the one
+                                         it means once a controller has sent a table. -->
+                                    <TextBox Grid.Column="2" Style="{StaticResource TouchFieldCompact}"
+                                             Width="130"
+                                             Text="{Binding LengthOffset, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.AutomationId="{Binding ToolNumber,
+                                                 StringFormat='tool.box.lengthOffset.{0}'}" />
+                                    <TextBox Grid.Column="3" Style="{StaticResource TouchFieldCompact}"
+                                             Width="130"
+                                             Text="{Binding DiameterOffset, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.AutomationId="{Binding ToolNumber,
+                                                 StringFormat='tool.box.diameterOffset.{0}'}" />
+                                    <TextBox Grid.Column="4" Style="{StaticResource TouchFieldCompact}"
+                                             Width="130"
+                                             Text="{Binding Diameter, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.AutomationId="{Binding ToolNumber,
+                                                 StringFormat='tool.box.diameter.{0}'}" />
+                                    <TextBlock Grid.Column="5" Text="{Binding ToolType}" FontSize="15"
+                                               Foreground="{StaticResource PanelTextSecondaryBrush}"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="6" Text="{Binding Comment}" FontSize="15"
+                                               Foreground="{StaticResource PanelTextMutedBrush}"
+                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- Shown only while there is nothing to list: the table is empty until a controller
+                         sends one, and a bare panel of nothing reads as a broken tab. -->
+                    <TextBlock Text="{DynamicResource Tool_Table_Empty}"
+                               Visibility="{Binding HasItems, ElementName=ToolList,
+                                                    Converter={StaticResource InverseBoolToVisibility}}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               TextAlignment="Center" TextWrapping="Wrap" MaxWidth="640"
+                               FontSize="15" Foreground="{StaticResource PanelTextMutedBrush}" />
+                </Grid>
+            </DockPanel>
+        </Border>
     </DockPanel>
 </UserControl>

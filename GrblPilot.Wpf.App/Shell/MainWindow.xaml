@@ -177,10 +177,22 @@
                 <shell:ProbingView />
             </TabItem>
 
+            <!-- The lathe wizards are not ported yet, and the tab says so in the operator's own words.
+                 The port shipped its own note here instead — "선반 마법사 탭 — 아직 뷰가 없다
+                 (docs/wpf-migration-file-map.md §2.2)" — which names a document the operator has
+                 never seen. A page that is not built yet is a stated state, not a blank rectangle. -->
             <TabItem Header="{DynamicResource Menu_LatheWizards}"
                      AutomationProperties.AutomationId="shell.tab.lathe">
-                <TextBlock Text="{DynamicResource Menu_LatheWizards_NoView}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="Gray" />
+                <Grid AutomationProperties.AutomationId="lathe.view">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="620">
+                        <TextBlock Text="{DynamicResource Menu_LatheWizards}" FontSize="24"
+                                   FontWeight="Bold" Foreground="#BFBFBF"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource LatheWizards_Pending}" FontSize="15"
+                                   Foreground="#8A8A8A" TextAlignment="Center" TextWrapping="Wrap"
+                                   Margin="0,10,0,0" />
+                    </StackPanel>
+                </Grid>
             </TabItem>
 
             <TabItem Header="{DynamicResource Menu_Offsets}"
