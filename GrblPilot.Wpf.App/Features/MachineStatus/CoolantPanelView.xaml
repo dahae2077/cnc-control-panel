@@ -6,71 +6,76 @@
 
     <!-- Coolant panel — flood / mist toggles. The host passes the StatusViewModel as DataContext.
 
+         It shares a row with the spindle (GrblTabView), so it is laid out for half the column: the
+         title on its own line and the two toggles side by side under it. The toggles stay a fingertip
+         tall (44px) — compact is about the chrome, not the targets.
+
          The Avalonia view styled the toggles with `Style Selector="ToggleButton:checked"`; the WPF
          equivalent is a Style with a Trigger. BasedOn is REQUIRED here: a custom Style replaces the
          Fluent implicit style, and the control would silently fall back to the Aero2 look
          (docs/wpf-migration-design.md §4.6-2). -->
-    <Border Padding="6" Margin="0,0,0,4"
+    <Border Padding="5,3" Margin="0,0,0,3"
             BorderBrush="#555" BorderThickness="1" CornerRadius="3"
             Background="#2D2D2D">
         <StackPanel>
-            <TextBlock Text="{DynamicResource Grbl_CoolantSection}" FontWeight="Bold" FontSize="15"
-                       Foreground="#E8E8E8" Margin="0,0,0,4" />
-            <Grid ColumnDefinitions="*,*">
-                <Border Grid.Column="0" Padding="4" Margin="0,0,4,0"
-                        BorderBrush="#505050" BorderThickness="1" CornerRadius="2">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{DynamicResource Grbl_CoolantFlood}" VerticalAlignment="Center"
-                                   FontSize="15" Width="40" Margin="0,0,6,0" />
-                        <ToggleButton IsChecked="{Binding IsFlood}"
-                                      Command="{Binding CoolantFloodToggleCommand}"
-                                      Width="44" Height="26" FontSize="11" FontWeight="SemiBold"
-                                      AutomationProperties.AutomationId="coolant.toggle.flood">
-                            <ToggleButton.Style>
-                                <Style TargetType="ToggleButton"
-                                       BasedOn="{StaticResource {x:Type ToggleButton}}">
-                                    <Setter Property="Background" Value="#444" />
-                                    <Setter Property="Foreground" Value="#666" />
-                                    <Setter Property="Content" Value="OFF" />
-                                    <Style.Triggers>
-                                        <Trigger Property="IsChecked" Value="True">
-                                            <Setter Property="Background" Value="#4CAF50" />
-                                            <Setter Property="Foreground" Value="White" />
-                                            <Setter Property="Content" Value="ON" />
-                                        </Trigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ToggleButton.Style>
-                        </ToggleButton>
-                    </StackPanel>
-                </Border>
-                <Border Grid.Column="1" Padding="4" Margin="4,0,0,0"
-                        BorderBrush="#505050" BorderThickness="1" CornerRadius="2">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{DynamicResource Grbl_CoolantMist}" VerticalAlignment="Center"
-                                   FontSize="15" Width="40" Margin="0,0,6,0" />
-                        <ToggleButton IsChecked="{Binding IsMist}"
-                                      Command="{Binding CoolantMistToggleCommand}"
-                                      Width="44" Height="26" FontSize="11" FontWeight="SemiBold"
-                                      AutomationProperties.AutomationId="coolant.toggle.mist">
-                            <ToggleButton.Style>
-                                <Style TargetType="ToggleButton"
-                                       BasedOn="{StaticResource {x:Type ToggleButton}}">
-                                    <Setter Property="Background" Value="#444" />
-                                    <Setter Property="Foreground" Value="#666" />
-                                    <Setter Property="Content" Value="OFF" />
-                                    <Style.Triggers>
-                                        <Trigger Property="IsChecked" Value="True">
-                                            <Setter Property="Background" Value="#2196F3" />
-                                            <Setter Property="Foreground" Value="White" />
-                                            <Setter Property="Content" Value="ON" />
-                                        </Trigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ToggleButton.Style>
-                        </ToggleButton>
-                    </StackPanel>
-                </Border>
+            <TextBlock Text="{DynamicResource Grbl_CoolantSection}" FontWeight="Bold" FontSize="14"
+                       Foreground="#E8E8E8" Margin="0,0,0,2" />
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,10,0">
+                    <TextBlock Text="{DynamicResource Grbl_CoolantFlood}" VerticalAlignment="Center"
+                               FontSize="14" Margin="0,0,5,0" />
+                    <ToggleButton IsChecked="{Binding IsFlood}"
+                                  Command="{Binding CoolantFloodToggleCommand}"
+                                  Width="48" Height="44" FontSize="12" FontWeight="SemiBold"
+                                  AutomationProperties.AutomationId="coolant.toggle.flood">
+                        <ToggleButton.Style>
+                            <Style TargetType="ToggleButton"
+                                   BasedOn="{StaticResource {x:Type ToggleButton}}">
+                                <Setter Property="Background" Value="#444" />
+                                <Setter Property="Foreground" Value="#666" />
+                                <Setter Property="Content" Value="OFF" />
+                                <Style.Triggers>
+                                    <Trigger Property="IsChecked" Value="True">
+                                        <Setter Property="Background" Value="#4CAF50" />
+                                        <Setter Property="Foreground" Value="White" />
+                                        <Setter Property="Content" Value="ON" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ToggleButton.Style>
+                    </ToggleButton>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <TextBlock Text="{DynamicResource Grbl_CoolantMist}" VerticalAlignment="Center"
+                               FontSize="14" Margin="0,0,5,0" />
+                    <ToggleButton IsChecked="{Binding IsMist}"
+                                  Command="{Binding CoolantMistToggleCommand}"
+                                  Width="48" Height="44" FontSize="12" FontWeight="SemiBold"
+                                  AutomationProperties.AutomationId="coolant.toggle.mist">
+                        <ToggleButton.Style>
+                            <Style TargetType="ToggleButton"
+                                   BasedOn="{StaticResource {x:Type ToggleButton}}">
+                                <Setter Property="Background" Value="#444" />
+                                <Setter Property="Foreground" Value="#666" />
+                                <Setter Property="Content" Value="OFF" />
+                                <Style.Triggers>
+                                    <Trigger Property="IsChecked" Value="True">
+                                        <Setter Property="Background" Value="#2196F3" />
+                                        <Setter Property="Foreground" Value="White" />
+                                        <Setter Property="Content" Value="ON" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ToggleButton.Style>
+                    </ToggleButton>
+                </StackPanel>
             </Grid>
         </StackPanel>
     </Border>

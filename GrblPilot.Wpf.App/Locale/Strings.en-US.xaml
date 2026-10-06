@@ -66,7 +66,6 @@
     <sys:String x:Key="Menu_Help">_Help</sys:String>
     <sys:String x:Key="Grbl_Reset">Reset</sys:String>
     <sys:String x:Key="Console_ShowAllRealtime">Show all real-time responses</sys:String>
-    <sys:String x:Key="Grbl_SpindleDirection">Direction:</sys:String>
     <sys:String x:Key="Menu_Open">_Open</sys:String>
     <sys:String x:Key="Common_Delete">Delete</sys:String>
     <sys:String x:Key="Console_Verbose">Verbose</sys:String>

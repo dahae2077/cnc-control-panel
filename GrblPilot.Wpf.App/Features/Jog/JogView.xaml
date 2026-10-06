@@ -36,7 +36,7 @@
     </UserControl.Resources>
 
     <Border x:Name="JogFrame" Style="{StaticResource JogFrameStyle}"
-            Padding="8" Margin="4" BorderThickness="1"
+            Padding="6" Margin="2" BorderThickness="1"
             ToolTip="{DynamicResource Grbl_JogFocusTip}">
         <Grid>
             <Grid.RowDefinitions>

@@ -12,13 +12,11 @@
              xmlns:probing="clr-namespace:GrblPilot.Wpf.App.Features.Probing"
              AutomationProperties.AutomationId="grbl.tab">
 <DockPanel Margin="4">
-    <!-- ── Right of the centre: the motion controls, then the widgets ── -->
-    <!-- Two columns, both on the operator's side of the machine. The rightmost holds the readouts
-         and controls the operator uses *while the machine moves* — the DRO they watch, the jog they
-         hold, the MDI they type into — so those are never pushed down by whatever widget is open.
-         The widgets live one column to the left, in a column of their own with the quick-tab rail
-         on its outer edge, which gives them the full window height instead of the strip that was
-         left under the jog.
+    <!-- ── Right of the centre: the operator's column ── -->
+    <!-- The readouts and controls the operator uses *while the machine moves* — the DRO they watch,
+         the coolant/spindle/override widgets they adjust mid-cut, the jog they hold, the MDI they
+         type into — stacked top to bottom in the order they are reached for. The widget column one
+         to the left holds what is set up between moves (probing, THC, macros).
          Declaring order is placement in a DockPanel: the first Right child takes the rightmost
          strip and the second sits to the left of it. -->
     <DockPanel DockPanel.Dock="Right" Width="420" Margin="6,0,0,0">
@@ -26,36 +24,45 @@
         <mdi:MDIView DockPanel.Dock="Bottom" DataContext="{Binding MDI}" />
         <!-- Jog — the most used manual control, so it is never hidden behind a quick tab.
              Wrapped in a ScrollViewer so a short window scrolls instead of squashing the buttons. -->
-        <ScrollViewer DockPanel.Dock="Bottom" Margin="0,4,0,0">
+        <ScrollViewer DockPanel.Dock="Bottom" Margin="0,2,0,0">
             <jog:JogView DataContext="{Binding Jog}" />
         </ScrollViewer>
 
-        <!-- What is left of the column: the DRO. -->
-        <ScrollViewer AutomationProperties.AutomationId="grbl.column.right">
+        <!-- What is left above the jog: the DRO, then the machine widgets (coolant, spindle,
+             overrides). Auto, not Visible: the stack fits, and a permanent bar beside three widgets
+             is noise. Coolant and spindle share a row — stacked, the three of them were taller than
+             the room the DRO and the jog leave. -->
+        <ScrollViewer AutomationProperties.AutomationId="grbl.column.right"
+                      VerticalScrollBarVisibility="Auto">
             <StackPanel>
                 <machineStatus:DROControl DataContext="{Binding Status}" />
+                <Grid Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="6" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <machineStatus:CoolantPanelView Grid.Column="0" DataContext="{Binding Status}" />
+                    <machineStatus:SpindlePanelView Grid.Column="2" DataContext="{Binding Status}" />
+                </Grid>
+                <machineStatus:OverrideView DataContext="{Binding Status.Overrides}"
+                                            Margin="0,4,0,0" />
             </StackPanel>
         </ScrollViewer>
     </DockPanel>
 
-    <!-- ── Widget column: every widget, one under the other ── -->
+    <!-- ── Widget column: what is set up between moves ── -->
     <!-- These used to be switchable panels behind a quick-tab rail — one at a time, and only the
          space left under the jog. They are all worth a glance, and the column now has the window's
          height, so the rail is gone and they are simply stacked. The rule on the left separates this
-         column from the motion controls. -->
+         column from the machine controls. -->
     <Border DockPanel.Dock="Right" Width="420" Margin="6,0,0,0"
             BorderBrush="#444" BorderThickness="1,0,0,0">
         <ScrollViewer AutomationProperties.AutomationId="grbl.column.widgets">
             <StackPanel Margin="4">
-                <!-- Coolant / spindle / overrides / probing — one panel view per feature, each taking
-                     its own ViewModel as DataContext.
-                     Probing sits between the overrides and the macros (it was a rail tab): the
-                     overrides are what the operator dials while the machine moves and the macros are
-                     the shortcuts below them, so the probe controls belong with the machine controls
-                     rather than after the macro list. -->
-                <machineStatus:CoolantPanelView DataContext="{Binding Status}" />
-                <machineStatus:SpindlePanelView DataContext="{Binding Status}" />
-                <machineStatus:OverrideView DataContext="{Binding Status.Overrides}" />
+                <!-- One panel view per feature, each taking its own ViewModel as DataContext.
+                     Probing leads: it was a rail tab, and a job is probed before it is cut. The THC
+                     monitor is conditional (plasma only) and the macro list closes the column. -->
                 <probing:ProbingPanelView DataContext="{Binding Probing}" />
                 <machineStatus:THCMonitorView DataContext="{Binding THCMonitor}" Margin="0,4,0,0" />
                 <macros:MacroExecuteView DataContext="{Binding MacroExecute}" Margin="0,4,0,0" />

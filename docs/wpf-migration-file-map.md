@@ -177,7 +177,8 @@ FlaUI 조회의 유일한 언어 독립 키다(§6.5). **초안** — 실제 Vie
 | 메뉴 | `shell.menu.file`, `.menu.file.open`, `.menu.file.close`, `.menu.file.console`, `.menu.file.exit`, `.menu.connect.connect`, `.menu.connect.disconnect`, `.menu.connect.settings`, `.menu.tuning.stepperCalibration`, `.menu.settings.controller`, `.menu.settings.app`, `.menu.help.wiki`, `.menu.help.errors`, `.menu.help.about`, `.menu.language.settings` |
 | 툴바 | `shell.toolbar.openFile`, `.refresh`, `.camera`, `.settings`, `.connect`, `.disconnect` |
 | 메인 탭 | `shell.tab.grbl`, `.lathe`, `.offsets`, `.tools` — 설정 화면은 탭이 아니다: "설정" 메뉴의 모달(`dialog.settings`·`dialog.appConfig`)로 연다. 프로빙도 탭이 아니다: 메인 화면 위젯 컬럼(`grbl.column.widgets`의 `probing.view`) |
-| 위젯 | `coolant.view`, `spindle.view`, `override.view`, `probing.view`, `thc.view`, `macro.view` (프로빙은 오버라이드와 매크로 사이) |
+| 우측 컬럼 | `dro.view` → `coolant.view`·`spindle.view`(한 줄) → `override.view` → `jog.view` → `mdi.view`, 그리고 `grbl.column.right`는 `VerticalScrollBarVisibility=Auto` — 컴팩트하게 맞춰 스크롤바가 없다 |
+| 위젯 컬럼 | `grbl.column.widgets`: `probing.view` → `thc.view`(플라스마 조건부) → `macro.view` |
 | 모달 | `shell.modalOverlay` — 모달 창이 떠 있는 동안 메인 윈도우를 회색으로 덮는다(`IModalState` → `MainViewModel.IsModalOpen`) |
 | 서브 탭 | `grbl.subtab.program`, `grbl.subtab.console` |
 | 상태 표시줄 | `status.text.grblState`, `status.lamp.grblState`, `status.text.mpos.x/y/z`, `status.text.wpos.x/y/z`, `status.text.rxBuffer`, `status.text.planBuffer`, `status.text.wcs`, `status.text.elapsed`, `status.text.controllerSilence` |

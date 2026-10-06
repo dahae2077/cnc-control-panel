@@ -21,62 +21,70 @@
       There is no ↺ reset button next to the values: to go back to 100% the operator drags there and
       the machine follows.
 
-      Avalonia's Button.CornerRadius has no WPF counterpart (rule R17); the Fluent theme supplies the
-      rounding.
+      Compact: the title and the live rate share a line — this widget sits under the DRO and above the
+      jog, and the rate strip on a line of its own was a whole row of the column. Avalonia's
+      Button.CornerRadius has no WPF counterpart (rule R17); the Fluent theme supplies the rounding.
     -->
-    <Border Padding="6" Margin="0,0,0,4"
+    <Border Padding="5,3" Margin="0,0,0,3"
             BorderBrush="#555" BorderThickness="1" CornerRadius="3"
             Background="#2D2D2D">
         <StackPanel>
-            <TextBlock Text="{DynamicResource Grbl_OverrideSection}" FontWeight="Bold" FontSize="15"
-                       Foreground="#E8E8E8" Margin="0,0,0,6" />
-
-            <Border BorderBrush="#505050" BorderThickness="1" CornerRadius="2" Padding="4,3"
-                    Margin="0,0,0,6">
-                <TextBlock Text="{Binding FeedRate, StringFormat={}{0:F0} mm/min}" FontSize="15"
-                           TextAlignment="Center"
-                           AutomationProperties.AutomationId="override.text.rate" />
-            </Border>
+            <Grid Margin="0,0,0,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_OverrideSection}"
+                           FontWeight="Bold" FontSize="14" VerticalAlignment="Center"
+                           Foreground="#E8E8E8" Margin="0,0,10,0" />
+                <Border Grid.Column="2" BorderBrush="#505050" BorderThickness="1" CornerRadius="2"
+                        Padding="6,1">
+                    <TextBlock Text="{Binding FeedRate, StringFormat={}{0:F0} mm/min}" FontSize="13"
+                               TextAlignment="Center"
+                               AutomationProperties.AutomationId="override.text.rate" />
+                </Border>
+            </Grid>
 
             <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,2">
                 <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_OverrideFeedLabel}"
-                           Width="68" FontSize="14" VerticalAlignment="Center" />
+                           Width="62" FontSize="13" VerticalAlignment="Center" />
                 <Slider Grid.Column="1" Minimum="10" Maximum="200"
                         TickFrequency="10" IsSnapToTickEnabled="True"
                         Value="{Binding FeedOverride, Delay=200}"
                         Margin="4,0"
                         AutomationProperties.AutomationId="override.slider.feed" />
                 <TextBlock Grid.Column="2" Text="{Binding FeedOverride, StringFormat={}{0}%}"
-                           Width="46" TextAlignment="Right" VerticalAlignment="Center"
-                           FontWeight="SemiBold" FontSize="15"
+                           Width="44" TextAlignment="Right" VerticalAlignment="Center"
+                           FontWeight="SemiBold" FontSize="14"
                            AutomationProperties.AutomationId="override.text.feed" />
             </Grid>
 
-            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,4">
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,2">
                 <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_OverrideRapidLabel}"
-                           Width="68" FontSize="14" VerticalAlignment="Center" />
+                           Width="62" FontSize="13" VerticalAlignment="Center" />
                 <Slider Grid.Column="1" Minimum="25" Maximum="100"
                         Ticks="25,50,100" TickPlacement="BottomRight" IsSnapToTickEnabled="True"
                         Value="{Binding RapidOverride, Delay=200}"
                         Margin="4,0"
                         AutomationProperties.AutomationId="override.slider.rapid" />
                 <TextBlock Grid.Column="2" Text="{Binding RapidOverride, StringFormat={}{0}%}"
-                           Width="46" TextAlignment="Right" VerticalAlignment="Center"
-                           FontWeight="SemiBold" FontSize="15"
+                           Width="44" TextAlignment="Right" VerticalAlignment="Center"
+                           FontWeight="SemiBold" FontSize="14"
                            AutomationProperties.AutomationId="override.text.rapid" />
             </Grid>
 
             <Grid ColumnDefinitions="Auto,*,Auto">
                 <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_OverrideSpindleLabel}"
-                           Width="68" FontSize="14" VerticalAlignment="Center" />
+                           Width="62" FontSize="13" VerticalAlignment="Center" />
                 <Slider Grid.Column="1" Minimum="10" Maximum="200"
                         TickFrequency="10" IsSnapToTickEnabled="True"
                         Value="{Binding SpindleOverride, Delay=200}"
                         Margin="4,0"
                         AutomationProperties.AutomationId="override.slider.spindle" />
                 <TextBlock Grid.Column="2" Text="{Binding SpindleOverride, StringFormat={}{0}%}"
-                           Width="46" TextAlignment="Right" VerticalAlignment="Center"
-                           FontWeight="SemiBold" FontSize="15"
+                           Width="44" TextAlignment="Right" VerticalAlignment="Center"
+                           FontWeight="SemiBold" FontSize="14"
                            AutomationProperties.AutomationId="override.text.spindle" />
             </Grid>
         </StackPanel>

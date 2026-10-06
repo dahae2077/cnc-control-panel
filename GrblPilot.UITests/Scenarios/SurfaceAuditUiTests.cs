@@ -116,6 +116,31 @@ public sealed class SurfaceAuditUiTests(ITestOutputHelper output) : UiTestBase(o
                 "reach it without depending on text:\n" + string.Join("\n", offenders));
         });
 
+    /// <summary>
+    /// No <c>AutomationId</c> is used twice in the shell.
+    /// </summary>
+    /// <remarks>
+    /// A scenario takes the <b>first</b> match for an id, so a duplicate is silent: two panels on
+    /// screen where one was meant. Found by hand once — an edit to the widget column left the macro
+    /// panel listed twice, and every assertion still passed because both copies were "on screen".
+    /// </remarks>
+    [Fact]
+    public void NoAutomationId_IsUsedTwice() =>
+        RunScenario("surface-duplicate-ids", (session, _) =>
+        {
+            List<string> duplicates = session.Ui.FindAllAnywhere<DependencyObject>()
+                .Select(AutomationProperties.GetAutomationId)
+                .Where(id => !string.IsNullOrEmpty(id))
+                .GroupBy(id => id)
+                .Where(group => group.Count() > 1)
+                .Select(group => $"{group.Key} x{group.Count()}")
+                .ToList();
+
+            duplicates.Should().BeEmpty(
+                "a duplicate id hides a second control from every scenario that looks it up:\n" +
+                string.Join("\n", duplicates));
+        });
+
     [Fact]
     public void EveryEnabledButton_IsWired() =>
         RunScenario("surface-wired", (session, _) =>

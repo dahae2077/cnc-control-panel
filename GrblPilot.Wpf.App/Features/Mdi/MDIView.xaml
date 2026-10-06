@@ -5,7 +5,7 @@
              xmlns:controls="clr-namespace:GrblPilot.Wpf.App.Controls"
              AutomationProperties.AutomationId="mdi.view">
 
-    <Border Padding="8" Margin="4" BorderBrush="Gray" BorderThickness="1">
+    <Border Padding="6" Margin="2" BorderBrush="Gray" BorderThickness="1">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />

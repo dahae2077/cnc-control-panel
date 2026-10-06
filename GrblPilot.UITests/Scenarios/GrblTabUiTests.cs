@@ -348,35 +348,54 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
         });
 
     /// <summary>
-    /// 우측 위젯 컬럼은 위젯을 전부 상시 표시한다 — 예전에는 퀵 탭 레일로 하나씩 골라 봐야 했고
-    /// 나머지는 조그 아래 남은 띠에서 숨겨져 있었다.
+    /// The two columns on the operator's side. The right one holds what is used *while the machine
+    /// moves*, stacked in the order it is reached for: DRO, the machine widgets (coolant, spindle,
+    /// overrides), the jog, the MDI. The widget column beside it holds what is set up between moves.
     /// </summary>
+    /// <remarks>
+    /// The order is pinned by on-screen position, not by the XAML declaration: moving a panel in the
+    /// markup must not silently move it on screen.
+    /// </remarks>
     [Fact]
-    public void TheWidgetColumn_ShowsEveryWidgetAtOnce() =>
+    public void TheRightColumn_StacksTheMachineWidgetsBetweenTheDroAndTheJog() =>
         RunScenario("grbl-widget-column", (session, _) =>
         {
-            // THC 모니터는 조건부라 뺀다(컨트롤러가 보고할 때만 보인다). 프로빙은 레일 탭이었다가
-            // 위젯이 되었다 — 조그 아래 띠가 아니라 컬럼에 항상 있다.
-            string[] widgets =
-            [
-                "coolant.view", "spindle.view", "override.view", "probing.view", "macro.view",
-            ];
+            var root = session.Ui.Require<FrameworkElement>("grbl.tab");
 
-            foreach (string id in widgets)
+            double TopOf(string id) => session.Ui.Require<FrameworkElement>(id)
+                .TransformToAncestor(root).Transform(new Point(0, 0)).Y;
+
+            // The right column, top to bottom. Coolant and spindle share the row under the DRO:
+            // stacked, the three widgets did not fit between it and the jog.
+            string[] stack = ["dro.view", "coolant.view", "override.view", "jog.view"];
+
+            foreach (string id in stack.Append("spindle.view"))
+                session.Ui.IsVisibleAndSized(id).Should().BeTrue(
+                    $"'{id}' must be on screen without switching to anything");
+
+            for (int i = 1; i < stack.Length; i++)
+                TopOf(stack[i - 1]).Should().BeLessThan(TopOf(stack[i]),
+                    $"'{stack[i - 1]}' must sit above '{stack[i]}'");
+
+            TopOf("spindle.view").Should().BeApproximately(TopOf("coolant.view"), 1d,
+                "coolant and spindle share the row under the DRO");
+
+            // The three widgets fit between the DRO and the jog without a scrollbar — the reason each
+            // is one line of chrome. Measured, not assumed: ScrollableHeight is how far the column
+            // would have to scroll.
+            session.Ui.Pump();
+            var column = session.Ui.Require<ScrollViewer>("grbl.column.right");
+            column.ScrollableHeight.Should().Be(0,
+                $"the right column must fit without a scrollbar " +
+                $"(extent {column.ExtentHeight:F0}, viewport {column.ViewportHeight:F0})");
+
+            // The widget column keeps what is set up between moves: probing leads, the macros close.
+            foreach (string id in new[] { "probing.view", "macro.view" })
                 session.Ui.IsVisibleAndSized(id).Should().BeTrue(
                     $"'{id}' must be in the widget column, visible without switching to it");
 
-            // 프로빙은 오버라이드와 매크로 사이에 있다(작업자가 요청한 순서). 순서를 XAML 선언이
-            // 아니라 화면의 세로 위치로 고정한다 — 선언을 옮겨도 화면이 조용히 따라가면 안 된다.
-            var column = session.Ui.Require<FrameworkElement>("grbl.column.widgets");
-
-            double TopOf(string id) => session.Ui.Require<FrameworkElement>(id)
-                .TransformToAncestor(column).Transform(new Point(0, 0)).Y;
-
-            TopOf("override.view").Should().BeLessThan(TopOf("probing.view"),
-                "the probing widget sits below the overrides");
             TopOf("probing.view").Should().BeLessThan(TopOf("macro.view"),
-                "and above the macros");
+                "probing leads the widget column and the macros close it");
 
             // 기계 좌표 위젯은 DRO 가 축마다 M 값을 보여 주므로 없어졌다.
             session.Ui.Find("machinePos.view").Should().BeNull(

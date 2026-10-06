@@ -17,21 +17,23 @@
 
       Direction is three buttons with OFF in the middle and CW, the usual choice, on the right where
       the operator's hand is. The one that is active is filled, so the panel says which way the
-      spindle is turning instead of leaving three identical buttons.
+      spindle is turning instead of leaving three identical buttons. The buttons say what they are,
+      so in this half-column width no "direction:" label stands in front of them — it only took room
+      from the three targets, which stay 44px.
 
-      Avalonia's Button.CornerRadius has no WPF counterpart (rule R17); the Fluent theme supplies the
-      rounding.
+      Compact: the title, the speed and the direction are one line each. Avalonia's Button.CornerRadius
+      has no WPF counterpart (rule R17); the Fluent theme supplies the rounding.
     -->
-    <Border Padding="6" Margin="0,0,0,4"
+    <Border Padding="5,3" Margin="0,0,0,3"
             BorderBrush="#555" BorderThickness="1" CornerRadius="3"
             Background="#2D2D2D">
         <StackPanel>
-            <TextBlock Text="{DynamicResource Grbl_SpindleSection}" FontWeight="Bold" FontSize="15"
-                       Foreground="#E8E8E8" Margin="0,0,0,6" />
+            <TextBlock Text="{DynamicResource Grbl_SpindleSection}" FontWeight="Bold" FontSize="14"
+                       Foreground="#E8E8E8" Margin="0,0,0,2" />
 
-            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,6">
-                <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_RpmLabel}" Width="32"
-                           VerticalAlignment="Center" FontWeight="SemiBold" />
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,2">
+                <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_RpmLabel}" Width="30"
+                           VerticalAlignment="Center" FontWeight="SemiBold" FontSize="13" />
                 <controls:CommitSlider Grid.Column="1" Minimum="0" Maximum="{Binding SpindleMaxRpm}"
                                        Value="{Binding SpindleRpmTarget}"
                                        CommitCommand="{Binding CommitSpindleSpeedCommand}"
@@ -40,17 +42,15 @@
                                        IsEnabled="{Binding HasSpindleRange}"
                                        AutomationProperties.AutomationId="spindle.slider.rpm" />
                 <TextBlock Grid.Column="2" Text="{Binding SpindleRpmTarget, StringFormat={}{0:F0}}"
-                           Width="56" TextAlignment="Right" VerticalAlignment="Center"
-                           FontWeight="SemiBold" FontSize="16"
+                           Width="48" TextAlignment="Right" VerticalAlignment="Center"
+                           FontWeight="SemiBold" FontSize="14"
                            AutomationProperties.AutomationId="spindle.text.rpm" />
             </Grid>
 
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                <TextBlock Text="{DynamicResource Grbl_SpindleDirection}" VerticalAlignment="Center"
-                           FontWeight="SemiBold" Margin="0,0,8,0" />
+            <StackPanel Orientation="Horizontal">
                 <Button x:Name="CcwButton" Content="{DynamicResource Grbl_SpindleCCW}"
-                        Width="56" Height="40" FontSize="14" FontWeight="SemiBold"
-                        Margin="0,0,6,0"
+                        Width="44" Height="44" FontSize="13" FontWeight="SemiBold"
+                        Margin="0,0,4,0"
                         Command="{Binding SpindleCCWCommand}"
                         AutomationProperties.AutomationId="spindle.button.ccw">
                     <Button.Style>
@@ -69,8 +69,8 @@
                     </Button.Style>
                 </Button>
                 <Button x:Name="OffButton" Content="{DynamicResource Grbl_SpindleOff}"
-                        Width="56" Height="46" FontSize="14" FontWeight="SemiBold"
-                        Margin="0,0,6,0"
+                        Width="44" Height="44" FontSize="13" FontWeight="SemiBold"
+                        Margin="0,0,4,0"
                         Command="{Binding SpindleOffCommand}"
                         AutomationProperties.AutomationId="spindle.button.off">
                     <Button.Style>
@@ -89,7 +89,7 @@
                     </Button.Style>
                 </Button>
                 <Button x:Name="CwButton" Content="{DynamicResource Grbl_SpindleCW}"
-                        Width="56" Height="46" FontSize="14" FontWeight="SemiBold"
+                        Width="44" Height="44" FontSize="13" FontWeight="SemiBold"
                         Command="{Binding SpindleCWCommand}"
                         AutomationProperties.AutomationId="spindle.button.cw">
                     <Button.Style>
