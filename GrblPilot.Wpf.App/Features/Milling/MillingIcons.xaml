@@ -1,0 +1,107 @@
+<!--
+  MillingIcons.xaml - part of ioSender App (WPF)
+
+  The milling wizard's operation pictures, drawn as vectors rather than shipped as image files: they
+  are geometry the app can scale, recolour with the panels and keep in one diffable place (R20's
+  reasoning — a control template that draws nothing is invisible to a build).
+
+  Each picture is the operation it stands for, so the operator picks by what will be cut rather than by
+  the name of it:
+
+    face    the area being faced, with the raster running off both edges — the cutter covers the
+            boundary, which is what makes the pass reach the whole edge.
+    pocket  a pocket's walls, with the raster kept a cutter's radius inside them.
+    round   a hole's wall, with the boring path: the helix entry and the widening circles.
+
+  The palette is the panels' own (ContentPanels.xaml): outlines in the muted text colour, the toolpath
+  in the shell's blue, so the icons sit in the page instead of on it. All three are drawn in the same
+  32x32 box (the transparent backing rectangle) so they lay out identically.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <SolidColorBrush x:Key="Milling_IconOutlineBrush" Color="#C8C8C8" />
+    <SolidColorBrush x:Key="Milling_IconPathBrush" Color="#5FA8F0" />
+
+    <!-- Facing: the area, and a raster that runs half a cutter past every edge. -->
+    <DrawingImage x:Key="Milling_IconFace">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0,0 L32,0 L32,32 L0,32 Z" />
+
+                <GeometryDrawing Brush="{x:Null}" Geometry="M7,6 L25,6 L25,26 L7,26 Z">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="{StaticResource Milling_IconOutlineBrush}" Thickness="1.6" />
+                    </GeometryDrawing.Pen>
+                </GeometryDrawing>
+
+                <GeometryDrawing Brush="{x:Null}">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="{StaticResource Milling_IconPathBrush}" Thickness="1.8"
+                             StartLineCap="Round" EndLineCap="Round" />
+                    </GeometryDrawing.Pen>
+                    <GeometryDrawing.Geometry>
+                        <PathGeometry Figures="M3,9 L29,9 L29,13.67 L3,13.67 L3,18.33 L29,18.33 L29,23 L3,23" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- A rectangular pocket: thick walls, with the raster inside them. -->
+    <DrawingImage x:Key="Milling_IconRectangularPocket">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0,0 L32,0 L32,32 L0,32 Z" />
+
+                <GeometryDrawing Brush="{x:Null}" Geometry="M6,5 L26,5 L26,27 L6,27 Z">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="{StaticResource Milling_IconOutlineBrush}" Thickness="3.4" />
+                    </GeometryDrawing.Pen>
+                </GeometryDrawing>
+
+                <GeometryDrawing Brush="{x:Null}">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="{StaticResource Milling_IconPathBrush}" Thickness="1.8"
+                             StartLineCap="Round" EndLineCap="Round" />
+                    </GeometryDrawing.Pen>
+                    <GeometryDrawing.Geometry>
+                        <PathGeometry Figures="M11,11 L21,11 L21,16 L11,16 L11,21 L21,21" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- A round pocket (a hole): the wall, the helix entry and the widening circles. -->
+    <DrawingImage x:Key="Milling_IconCircularPocket">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0,0 L32,0 L32,32 L0,32 Z" />
+
+                <GeometryDrawing Brush="{x:Null}">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="{StaticResource Milling_IconOutlineBrush}" Thickness="3.4" />
+                    </GeometryDrawing.Pen>
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="16,16" RadiusX="11.5" RadiusY="11.5" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+
+                <GeometryDrawing Brush="{x:Null}">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="{StaticResource Milling_IconPathBrush}" Thickness="1.8" />
+                    </GeometryDrawing.Pen>
+                    <GeometryDrawing.Geometry>
+                        <GeometryGroup>
+                            <EllipseGeometry Center="16,16" RadiusX="3" RadiusY="3" />
+                            <EllipseGeometry Center="16,16" RadiusX="6" RadiusY="6" />
+                            <EllipseGeometry Center="16,16" RadiusX="9" RadiusY="9" />
+                            <LineGeometry StartPoint="19,16" EndPoint="25,16" />
+                        </GeometryGroup>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+</ResourceDictionary>

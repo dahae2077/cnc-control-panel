@@ -216,6 +216,10 @@
     <sys:String x:Key="Menu_MillingWizards">밀링 마법사</sys:String>
     <sys:String x:Key="Milling_Intro">파라미터를 바꾸면 그 자리에서 G코드가 다시 만들어집니다. 현재 XY·Z 원점을 기준으로 하고 단위는 mm입니다.</sys:String>
     <sys:String x:Key="Milling_Operation">작업</sys:String>
+    <!-- The operation's own line under its picture: what the cut is, in the operator's words. -->
+    <sys:String x:Key="Milling_OpFaceDesc">면 전체를 평탄하게 깎습니다</sys:String>
+    <sys:String x:Key="Milling_OpRectPocketDesc">벽 안쪽을 깊이까지 파냅니다</sys:String>
+    <sys:String x:Key="Milling_OpCircularPocketDesc">나선으로 들어가 원을 넓혀 구멍을 냅니다</sys:String>
     <sys:String x:Key="Milling_OpFace">면치기</sys:String>
     <sys:String x:Key="Milling_OpRectPocket">사각 포켓</sys:String>
     <sys:String x:Key="Milling_OpCircularPocket">원형 포켓 (구멍)</sys:String>

@@ -218,6 +218,10 @@
     <sys:String x:Key="Menu_MillingWizards">Milling wizards</sys:String>
     <sys:String x:Key="Milling_Intro">The GCode is rebuilt as you change a number. Everything is measured from your own XY and Z zero, in millimetres.</sys:String>
     <sys:String x:Key="Milling_Operation">Operation</sys:String>
+    <!-- The operation's own line under its picture: what the cut is, in the operator's words. -->
+    <sys:String x:Key="Milling_OpFaceDesc">Levels the whole area flat</sys:String>
+    <sys:String x:Key="Milling_OpRectPocketDesc">Bores the pocket out, staying inside its walls</sys:String>
+    <sys:String x:Key="Milling_OpCircularPocketDesc">Helixes in, then widens the circles to the wall</sys:String>
     <sys:String x:Key="Milling_OpFace">Facing</sys:String>
     <sys:String x:Key="Milling_OpRectPocket">Rectangular pocket</sys:String>
     <sys:String x:Key="Milling_OpCircularPocket">Round pocket (hole)</sys:String>

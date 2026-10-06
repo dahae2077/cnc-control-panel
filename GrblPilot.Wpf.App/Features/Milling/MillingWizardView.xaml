@@ -13,9 +13,22 @@
       operator judges: the program is rebuilt as numbers are typed, so what is on screen is what will
       run (MillingViewModel.Rebuild).
 
+      The operation is chosen by its picture as much as by its name: each one carries a drawing of the
+      cut it makes (MillingIcons.xaml — vectors, not image files), so the operator recognises facing, a
+      pocket and a bored hole at a glance instead of reading three similar names.
+
       The wizard sends nothing to the controller. Loading hands the program to the job runner, which is
       where the listing, the toolpath and the cycle-start control pick it up.
     -->
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/GrblPilot.Wpf.App;component/Features/Milling/MillingIcons.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
     <Grid Margin="16">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="440" />
@@ -43,22 +56,63 @@
                                    Style="{StaticResource SectionHeader}" />
 
                         <RadioButton GroupName="millingOperation" Style="{StaticResource TouchRadio}"
-                                     Content="{DynamicResource Milling_OpFace}"
                                      Command="{Binding SelectOperationCommand}" CommandParameter="Face"
                                      IsChecked="{Binding IsFace, Mode=OneWay}"
-                                     AutomationProperties.AutomationId="milling.radio.face" />
+                                     AutomationProperties.AutomationId="milling.radio.face">
+                            <StackPanel Orientation="Horizontal" Margin="0,6">
+                                <Image Source="{StaticResource Milling_IconFace}" Width="52" Height="52"
+                                       Margin="0,0,12,0"
+                                       AutomationProperties.AutomationId="milling.icon.face" />
+                                <StackPanel VerticalAlignment="Center" MaxWidth="286">
+                                    <TextBlock Text="{DynamicResource Milling_OpFace}" FontSize="15"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource PanelTextPrimaryBrush}" />
+                                    <TextBlock Text="{DynamicResource Milling_OpFaceDesc}" FontSize="13"
+                                               TextWrapping="Wrap" Margin="0,2,0,0"
+                                               Foreground="{StaticResource PanelTextMutedBrush}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </RadioButton>
+
                         <RadioButton GroupName="millingOperation" Style="{StaticResource TouchRadio}"
-                                     Content="{DynamicResource Milling_OpRectPocket}"
                                      Command="{Binding SelectOperationCommand}"
                                      CommandParameter="RectangularPocket"
                                      IsChecked="{Binding IsRectangularPocket, Mode=OneWay}"
-                                     AutomationProperties.AutomationId="milling.radio.rect" />
+                                     AutomationProperties.AutomationId="milling.radio.rect">
+                            <StackPanel Orientation="Horizontal" Margin="0,6">
+                                <Image Source="{StaticResource Milling_IconRectangularPocket}"
+                                       Width="52" Height="52" Margin="0,0,12,0"
+                                       AutomationProperties.AutomationId="milling.icon.rect" />
+                                <StackPanel VerticalAlignment="Center" MaxWidth="286">
+                                    <TextBlock Text="{DynamicResource Milling_OpRectPocket}" FontSize="15"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource PanelTextPrimaryBrush}" />
+                                    <TextBlock Text="{DynamicResource Milling_OpRectPocketDesc}" FontSize="13"
+                                               TextWrapping="Wrap" Margin="0,2,0,0"
+                                               Foreground="{StaticResource PanelTextMutedBrush}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </RadioButton>
+
                         <RadioButton GroupName="millingOperation" Style="{StaticResource TouchRadio}"
-                                     Content="{DynamicResource Milling_OpCircularPocket}"
                                      Command="{Binding SelectOperationCommand}"
                                      CommandParameter="CircularPocket"
                                      IsChecked="{Binding IsCircularPocket, Mode=OneWay}"
-                                     AutomationProperties.AutomationId="milling.radio.round" />
+                                     AutomationProperties.AutomationId="milling.radio.round">
+                            <StackPanel Orientation="Horizontal" Margin="0,6">
+                                <Image Source="{StaticResource Milling_IconCircularPocket}"
+                                       Width="52" Height="52" Margin="0,0,12,0"
+                                       AutomationProperties.AutomationId="milling.icon.round" />
+                                <StackPanel VerticalAlignment="Center" MaxWidth="286">
+                                    <TextBlock Text="{DynamicResource Milling_OpCircularPocket}" FontSize="15"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource PanelTextPrimaryBrush}" />
+                                    <TextBlock Text="{DynamicResource Milling_OpCircularPocketDesc}"
+                                               FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"
+                                               Foreground="{StaticResource PanelTextMutedBrush}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </RadioButton>
 
                         <TextBlock Text="{DynamicResource Milling_OriginNote}"
                                    Style="{StaticResource HintText}" TextWrapping="Wrap"

@@ -1,13 +1,16 @@
 /*
  * MillingWizardUiTests.cs - part of GrblPilot UI tests
  *
- * The milling wizard as the operator gets it: its tab on the rail, the numbers on the page, the
- * program they add up to, and the load that hands that program to the job.
+ * The milling wizard as the operator gets it: its tab on the rail, the operation pictures, the numbers
+ * on the page, the program they add up to, and the load that hands that program to the job.
  *
- * v0.01 / 2026-10-07 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-07 / Io Engineering (Terje Io)
  */
 
+using System.IO;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Milling;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,8 +20,8 @@ namespace GrblPilot.UITests.Scenarios;
 
 /// <summary>
 /// The wizard's own page, driven through the real shell. The surface audits cover its ids and its
-/// wiring; what is checked here is the thing only a rendered page can show — that the numbers and the
-/// program are on screen, and that the load reaches the job the rest of the app reads.
+/// wiring; what is checked here is the thing only a rendered page can show — that the operation
+/// pictures and the numbers are on screen, and that the load reaches the job the rest of the app reads.
 /// </summary>
 [Collection(UiCollection.Name)]
 public sealed class MillingWizardUiTests(ITestOutputHelper output) : UiTestBase(output)
@@ -35,6 +38,14 @@ public sealed class MillingWizardUiTests(ITestOutputHelper output) : UiTestBase(
         "milling.text.summary", "milling.text.preview", "milling.button.load",
     ];
 
+    /// <summary>The operation pictures, with the choice each one labels.</summary>
+    private static readonly (string Icon, string Radio)[] OperationPictures =
+    [
+        ("milling.icon.face", "milling.radio.face"),
+        ("milling.icon.rect", "milling.radio.rect"),
+        ("milling.icon.round", "milling.radio.round"),
+    ];
+
     [Fact]
     public void TheMilllingTab_ShowsTheWizard() =>
         RunScenario("milling-panel", (session, artifacts) =>
@@ -49,8 +60,29 @@ public sealed class MillingWizardUiTests(ITestOutputHelper output) : UiTestBase(
                     $"'{id}' must be on screen: {session.Ui.Describe(id)}");
             }
 
+            // The pictures are the drawings this app ships, and each has painted: an icon whose
+            // drawing never resolved lays out perfectly and shows nothing, which is exactly what a
+            // build cannot see. Whether they *look* right is the vision pass on the PNG below — pixel
+            // counting answers "was something drawn" and nothing more (Support/Pixels.cs).
+            foreach ((string icon, string radio) in OperationPictures)
+            {
+                var picture = session.Ui.Require<Image>(icon);
+
+                picture.Source.Should().BeOfType<DrawingImage>(
+                    $"'{icon}' must be a vector drawing, not an image file that may be missing");
+                session.Ui.IsVisibleAndSized(icon).Should().BeTrue(
+                    $"'{icon}' must be laid out inside '{radio}'");
+                Painted(session, picture).Should().BeGreaterThan(100,
+                    $"'{icon}' must have painted its strokes inside '{radio}'");
+            }
+
             // The program itself is on screen, not only in the view model.
             Preview(session).Should().Contain("G21").And.Contain("M30");
+
+            // A page shot of its own, so the pictures can be looked at rather than only counted.
+            string page = Path.Combine(artifacts.Root, "milling-wizard.png");
+            session.Ui.CaptureElement("milling.view", page);
+            Output.WriteLine($"milling wizard page: {page}");
 
             session.Ui.Capture(artifacts.ScreenPath);
         });
@@ -114,4 +146,24 @@ public sealed class MillingWizardUiTests(ITestOutputHelper output) : UiTestBase(
     /// <summary>The program the preview box is showing, as the operator reads it.</summary>
     private static string Preview(UiSession session) =>
         session.Ui.Require<TextBox>("milling.text.preview").Text;
+
+    /// <summary>
+    /// The pixels <paramref name="element"/> painted within its own bounds.
+    /// </summary>
+    /// <remarks>
+    /// Measured through the shown window, not by rendering the element on its own: the element's
+    /// offset from its parent is carried into a lone render and its pixels are lost, and the operation
+    /// card does not sit at the window's origin (<see cref="Pixels.CountNonBackground(FrameworkElement,
+    /// Color)"/> documents that).
+    /// </remarks>
+    private static int Painted(UiSession session, FrameworkElement element)
+    {
+        Point origin = element
+            .TransformToAncestor((Visual)session.Window.Content)
+            .Transform(new Point(0, 0));
+
+        // The card's own colour (PanelCardBrush) is what the icon is drawn on.
+        return Pixels.CountNonBackground(session.Window, Color.FromRgb(0x2A, 0x2A, 0x2A),
+            new Rect(origin, element.RenderSize));
+    }
 }
