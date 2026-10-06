@@ -13,9 +13,7 @@ using GrblPilot.Core.Diagnostics;
 using GrblPilot.Core.Extensions;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Extensions;
-using System.Collections.ObjectModel;
 using GrblPilot.UI.Features.AppConfig;
-using GrblPilot.UI.Features.Macros;
 using Microsoft.Extensions.Logging;
 
 namespace GrblPilot.IntegrationTests;
@@ -37,7 +35,6 @@ internal static class SharedComposition
         services.AddGrblPilotInfrastructure();
         services.AddSingleton<IMessageBoxService, SilentMessageBox>();
         services.AddSingleton<IAppConfigService, MemoryAppConfig>();
-        services.AddSingleton<IMacroEditorService, NoMacroEditor>();
         services.AddGrblPilotUI();
 
         return services;
@@ -51,14 +48,6 @@ internal static class SharedComposition
         }
 
         public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(false);
-    }
-
-    /// <summary>No macro editor: the head would provide one, and a test must not open a dialog.</summary>
-    private sealed class NoMacroEditor : IMacroEditorService
-    {
-        public bool IsAvailable => false;
-
-        public bool? ShowEditor(ObservableCollection<GrblPilot.Core.GCode.Macro> macros) => false;
     }
 
     /// <summary>Settings held in memory, so a test neither reads nor writes the operator's file.</summary>

@@ -67,8 +67,7 @@ GrblPilot.UI/                             GrblPilot.Avalonia.App/
 | `JogFeature` | `JogViewModel` |
 | `JobFeature` | `JobViewModel`, `GCodeListViewModel`, `JobParametersViewModel` |
 | `MdiFeature` | `MDIViewModel` |
-| `MacroFeature` | `MacroExecuteViewModel`, `MacroEditorViewModel` |
-| `WorkParametersFeature` | `WorkParametersViewModel` |
+| `MacroFeature` | `MacroExecuteViewModel` |
 | `ConsoleFeature` | `ConsoleViewModel` |
 | `OffsetsFeature` | `OffsetViewModel` |
 | `ToolsFeature` | `ToolViewModel` |

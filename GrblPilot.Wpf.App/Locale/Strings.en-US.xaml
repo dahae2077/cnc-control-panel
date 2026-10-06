@@ -56,7 +56,6 @@
     <sys:String x:Key="Menu_Close">_Close</sys:String>
     <sys:String x:Key="Menu_Help">_Help</sys:String>
     <sys:String x:Key="Grbl_Reset">Reset</sys:String>
-    <sys:String x:Key="Macro_EditUnavailableTip">Macro editor (not supported by this host yet)</sys:String>
     <sys:String x:Key="Console_ShowAllRealtime">Show all real-time responses</sys:String>
     <sys:String x:Key="Grbl_SpindleDirection">Direction:</sys:String>
     <sys:String x:Key="Menu_Open">_Open</sys:String>
@@ -154,7 +153,6 @@
     <sys:String x:Key="Common_CancelButton">Cancel</sys:String>
     <sys:String x:Key="Common_SaveButton">Save</sys:String>
     <sys:String x:Key="Common_SendButton">Send</sys:String>
-    <sys:String x:Key="Macro_EditButton">Edit</sys:String>
     <sys:String x:Key="Connection_ConnectButton">Connect</sys:String>
     <sys:String x:Key="Connection_DisconnectButton">Disconnect</sys:String>
     <sys:String x:Key="GCode_ColumnLine">Line</sys:String>

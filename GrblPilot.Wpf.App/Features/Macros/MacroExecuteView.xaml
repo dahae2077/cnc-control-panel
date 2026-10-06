@@ -9,7 +9,9 @@
          that button's OnClose, so it did nothing, and a panel that cannot be reopened has no
          business offering to close itself. The colours are the dark ones every other panel uses
          (the ported light background read as a defect once the panel stopped being a flyout).
-         The list keeps a fixed height because a vertical WrapPanel needs one to wrap into columns. -->
+         The list keeps a fixed height because a vertical WrapPanel needs one to wrap into columns.
+         The "Edit" button is gone with the no-op editor service it called: a button that opens
+         nothing is the defect this panel was reviewed for. -->
     <Border BorderBrush="#555" BorderThickness="1" CornerRadius="3"
             Background="#2D2D2D" Height="220" Margin="0,0,0,4" Padding="6">
         <Grid>
@@ -43,15 +45,6 @@
                        HorizontalAlignment="Center"
                        Margin="0,80,0,0" VerticalAlignment="Top"
                        AutomationProperties.AutomationId="macro.text.empty" />
-
-            <!-- Edit button (bottom-right) -->
-            <Button Content="{DynamicResource Macro_EditButton}" Padding="5,0" MinWidth="60"
-                    Height="25" HorizontalAlignment="Right"
-                    Margin="0,0,8,8" VerticalAlignment="Bottom"
-                    IsEnabled="{Binding CanEditMacros}"
-                    ToolTip="{DynamicResource Macro_EditUnavailableTip}"
-                    Command="{Binding EditMacrosCommand}"
-                    AutomationProperties.AutomationId="macro.button.edit" />
         </Grid>
     </Border>
 </UserControl>

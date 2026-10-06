@@ -229,7 +229,7 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
     public void TheMacroPanel_LaysOutOnItsOwn() =>
         RunScenario("panel-macros", (session, _) =>
             AssertViewLaysOut<MacroExecuteView, MacroExecuteViewModel>(session, "macro.view",
-                "macro.button.edit"));
+                "macro.list", "macro.text.empty"));
 
     /// <summary>Resolves the ViewModel from the container and hosts the view on an inactive window.</summary>
     private static void AssertViewLaysOut<TView, TViewModel>(UiSession session, string rootId,

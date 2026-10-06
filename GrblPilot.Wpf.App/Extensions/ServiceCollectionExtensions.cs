@@ -11,7 +11,6 @@ using GrblPilot.Core.Extensions;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Extensions;
 using GrblPilot.UI.Features.AppConfig;
-using GrblPilot.UI.Features.Macros;
 using GrblPilot.UI.Services;
 using GrblPilot.Wpf.App.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -50,7 +49,6 @@ public static class ServiceCollectionExtensions
         // App-layer implementations of the shared contracts.
         services.AddSingleton<IAppConfigService, AppConfigService>();
         services.AddSingleton<IMessageBoxService, MessageBoxService>();
-        services.AddSingleton<IMacroEditorService, MacroEditorService>();
         services.AddSingleton<IThemeService, WpfThemeService>();
         services.AddSingleton<IUrlService, UrlService>();
         services.AddSingleton<IUiDispatcher, WpfUiDispatcher>();

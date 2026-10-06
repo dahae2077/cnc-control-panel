@@ -1,7 +1,7 @@
 /*
  * MacroFeature.cs - part of ioSender UI library
  *
- * Feature module: running and editing stored macros.
+ * Feature module: running stored macros.
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
  */
@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace GrblPilot.UI.Features.Macros;
 
-/// <summary>Macro panel: execute and edit the stored GCode macros.</summary>
+/// <summary>Macro panel: execute the stored GCode macros.</summary>
 public sealed class MacroFeature : IFeatureModule
 {
     public string Name => "Macro";
@@ -18,6 +18,5 @@ public sealed class MacroFeature : IFeatureModule
     public void Register(IServiceCollection services)
     {
         services.AddSingleton<MacroExecuteViewModel>();
-        services.AddTransient<MacroEditorViewModel>();
     }
 }

@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.Grbl;
@@ -17,7 +16,7 @@ public class MacroExecuteViewModelTests
     {
         var grbl = Substitute.For<IGrblProtocol>();
         var box = Substitute.For<IMessageBoxService>();
-        var viewModel = new MacroExecuteViewModel(grbl, box, Substitute.For<IMacroEditorService>());
+        var viewModel = new MacroExecuteViewModel(grbl, box);
         viewModel.LoadMacros(
         [
             new Macro { Id = 1, Name = "Home", Code = "G28", ConfirmOnExecute = confirmOnExecute },
@@ -57,21 +56,5 @@ public class MacroExecuteViewModelTests
 
         await box.DidNotReceive().ConfirmAsync(Arg.Any<string>(), Arg.Any<string>());
         await grbl.Received(1).SendLineAsync("G28", Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public void EditMacros_Is_A_NoOp_When_The_Host_Has_No_Editor()
-    {
-        var editor = Substitute.For<IMacroEditorService>();
-        editor.IsAvailable.Returns(false);
-        var viewModel = new MacroExecuteViewModel(
-            Substitute.For<IGrblProtocol>(),
-            Substitute.For<IMessageBoxService>(),
-            editor);
-
-        viewModel.CanEditMacros.Should().BeFalse();
-        viewModel.EditMacrosCommand.Execute(null);
-
-        editor.DidNotReceive().ShowEditor(Arg.Any<ObservableCollection<Macro>>());
     }
 }

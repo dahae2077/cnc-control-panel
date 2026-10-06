@@ -52,7 +52,7 @@ public class FeatureModuleTests
             typeof(ToolChangePromptViewModel),
         ],
         ["Mdi"] = [typeof(MDIViewModel)],
-        ["Macro"] = [typeof(MacroExecuteViewModel), typeof(MacroEditorViewModel)],
+        ["Macro"] = [typeof(MacroExecuteViewModel)],
         ["Console"] = [typeof(ConsoleViewModel)],
         ["Offsets"] = [typeof(OffsetViewModel)],
         ["Tools"] = [typeof(ToolViewModel)],
