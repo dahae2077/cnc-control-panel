@@ -31,22 +31,28 @@ namespace GrblPilot.Wpf.App.Features.Lathe;
 /// not the wizard's.
 /// </para>
 /// <para>
-/// A size the current operation draws no dimension for is arranged to nothing rather than left where the
-/// last operation put it, so the drawing only ever offers what it is about to cut.
+/// A box's look and size come from <see cref="FieldStyle"/>, and that is deliberate: a box built from
+/// local values (its own colours, no fixed height) kept them only while nothing was happening to it, so
+/// tapping one handed it to the theme's focused state — new colours, a new size — and the box moved
+/// under the operator's finger. A style that holds in every state is what keeps a box where the drawing
+/// put it.
+/// </para>
+/// <para>
+/// A size the current operation draws no dimension for is collapsed rather than left where the last
+/// operation put it, so the drawing only ever offers what it is about to cut.
 /// </para>
 /// </remarks>
 public sealed class LatheDrawingPanel : Panel
 {
     private const double EditorMaxWidth = 200;
-    private const double EditorMaxHeight = 30;
-    private const double EditorBoxWidth = 56;
+
+    /// <summary>Room to measure a box in: its label and a fixed-height field, plus the callout's padding.</summary>
+    private const double EditorMaxHeight = 40;
+
     private const double Edge = 2.0;
 
     private static readonly Brush EditorBackground = Frozen(Color.FromRgb(0x2B, 0x38, 0x46));
     private static readonly Brush EditorBorder = Frozen(Color.FromRgb(0x5F, 0xA8, 0xF0));
-    private static readonly Brush EditorFieldBackground = Frozen(Color.FromRgb(0x1B, 0x1B, 0x1B));
-    private static readonly Brush EditorFieldBorder = Frozen(Color.FromRgb(0x60, 0x6B, 0x78));
-    private static readonly Brush EditorText = Frozen(Color.FromRgb(0xEC, 0xF2, 0xF8));
     private static readonly Brush EditorLabel = Frozen(Color.FromRgb(0xA8, 0xC6, 0xEC));
 
     /// <summary>The boxes the drawing carries are observed so the panel re-lays out when one moves.</summary>
@@ -75,6 +81,11 @@ public sealed class LatheDrawingPanel : Panel
         nameof(Fields), typeof(IReadOnlyList<LatheFieldViewModel>), typeof(LatheDrawingPanel),
         new FrameworkPropertyMetadata(null, OnFieldsChanged));
 
+    /// <summary>The look of a box — worn in every state, so tapping one cannot move it.</summary>
+    public static readonly DependencyProperty FieldStyleProperty = DependencyProperty.Register(
+        nameof(FieldStyle), typeof(Style), typeof(LatheDrawingPanel),
+        new FrameworkPropertyMetadata(null, OnFieldsChanged));
+
     public LathePreview? Preview
     {
         get => (LathePreview?)GetValue(PreviewProperty);
@@ -97,6 +108,12 @@ public sealed class LatheDrawingPanel : Panel
     {
         get => (IReadOnlyList<LatheFieldViewModel>?)GetValue(FieldsProperty);
         set => SetValue(FieldsProperty, value);
+    }
+
+    public Style? FieldStyle
+    {
+        get => (Style?)GetValue(FieldStyleProperty);
+        set => SetValue(FieldStyleProperty, value);
     }
 
     public LatheDrawingPanel() => ClipToBounds = true;
@@ -260,9 +277,11 @@ public sealed class LatheDrawingPanel : Panel
 
     /// <summary>
     /// One box: what it measures, then the number. The number is the only editable part, and it is
-    /// committed when the operator says so — Enter, or leaving the box.
+    /// committed when the operator says so — Enter, or leaving the box. Its whole look comes from
+    /// <see cref="FieldStyle"/> rather than from here, so the box cannot end up one size when it is at
+    /// rest and another when it has been tapped.
     /// </summary>
-    private static FrameworkElement EditorFor(LatheFieldViewModel field)
+    private FrameworkElement EditorFor(LatheFieldViewModel field)
     {
         var label = new TextBlock
         {
@@ -273,18 +292,7 @@ public sealed class LatheDrawingPanel : Panel
             Margin = new Thickness(0, 0, 4, 0),
         };
 
-        var box = new TextBox
-        {
-            Width = EditorBoxWidth,
-            FontSize = 13,
-            Padding = new Thickness(4, 0, 4, 0),
-            Background = EditorFieldBackground,
-            Foreground = EditorText,
-            BorderBrush = EditorFieldBorder,
-            BorderThickness = new Thickness(1),
-            VerticalContentAlignment = VerticalAlignment.Center,
-            TextAlignment = TextAlignment.Right,
-        };
+        var box = new TextBox { Style = FieldStyle };
 
         box.SetBinding(TextBox.TextProperty, new Binding(nameof(LatheFieldViewModel.Value))
         {

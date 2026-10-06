@@ -148,6 +148,10 @@
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="Margin" Value="0,0,10,0" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
+        <!-- A field is a place to type, not a button: the dotted focus rectangle WPF draws around a
+             focused control is a mouse-era cue that reads as a defect around a bordered field (the jog
+             view disables it for the same reason). Its absence changes no layout. -->
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
     </Style>
 
     <Style x:Key="TouchCombo" TargetType="{x:Type ComboBox}"
