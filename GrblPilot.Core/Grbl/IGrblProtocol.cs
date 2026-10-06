@@ -27,7 +27,6 @@ public interface IGrblProtocol
     Task FeedHoldAsync(CancellationToken ct = default);
     Task CycleStartAsync(CancellationToken ct = default);
     Task StatusReportAsync(CancellationToken ct = default);
-    Task StopAsync(CancellationToken ct = default);
 
     // --- Real-time commands (extended) ---
     Task JogCancelAsync(CancellationToken ct = default);

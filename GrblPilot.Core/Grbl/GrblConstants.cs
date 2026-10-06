@@ -15,7 +15,6 @@ public static class GrblConstants
 
     public const byte CMD_EXIT = 0x03;
     public const byte CMD_RESET = 0x18;
-    public const byte CMD_STOP = 0x19;
     public const byte CMD_STATUS_REPORT = 0x80;
     public const byte CMD_CYCLE_START = 0x81;
     public const byte CMD_FEED_HOLD = 0x82;

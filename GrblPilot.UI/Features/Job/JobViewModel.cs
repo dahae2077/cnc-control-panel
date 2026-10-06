@@ -92,7 +92,6 @@ public partial class JobViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanStart))]
     [NotifyPropertyChangedFor(nameof(CanCycleStart))]
-    [NotifyPropertyChangedFor(nameof(CanPause))]
     [NotifyPropertyChangedFor(nameof(CanResume))]
     [NotifyPropertyChangedFor(nameof(CanStop))]
     [NotifyPropertyChangedFor(nameof(CanLoad))]
@@ -190,9 +189,6 @@ public partial class JobViewModel : ObservableObject, IDisposable
     /// </summary>
     public bool CanStart =>
         (State is JobState.Idle or JobState.AwaitingToolChange) && !string.IsNullOrEmpty(FilePath);
-
-    /// <summary>The job is streaming from here, so the job bar's hold goes through the runner.</summary>
-    public bool CanPause => State == JobState.Running;
 
     public bool CanResume => State == JobState.Paused;
     public bool CanStop => State is JobState.Running or JobState.Paused or JobState.AwaitingToolChange;

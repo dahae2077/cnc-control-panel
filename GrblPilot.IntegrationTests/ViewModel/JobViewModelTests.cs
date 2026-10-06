@@ -282,7 +282,7 @@ public class JobViewModelTests : IDisposable
         vm.IsAwaitingToolChange.Should().BeTrue();
         vm.CanStart.Should().BeTrue("cycle start is what acknowledges the tool change");
         vm.CanStop.Should().BeTrue("the operator must be able to abort a tool change");
-        vm.CanPause.Should().BeFalse("nothing is moving");
+        vm.State.Should().Be(JobState.AwaitingToolChange, "nothing is moving");
         vm.IsNotRunning.Should().BeFalse("the job is still in flight");
         vm.CanLoad.Should().BeFalse("the program cannot be swapped mid-job");
     }

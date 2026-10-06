@@ -412,9 +412,6 @@ public class GrblProtocol : IGrblProtocol, IDisposable
     public Task StatusReportAsync(CancellationToken ct = default) =>
         SendRealTimeCommandAsync(GrblConstants.CMD_STATUS_REPORT_ALL, ct);
 
-    public Task StopAsync(CancellationToken ct = default) =>
-        SendRealTimeCommandAsync(GrblConstants.CMD_STOP, ct);
-
     #endregion
 
     #region IGrblProtocol – Real-time commands (extended)
