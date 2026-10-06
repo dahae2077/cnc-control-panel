@@ -129,6 +129,36 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
 
+    <!--
+      The field box itself: a border and the text host, and nothing else.
+
+      The theme's own TextBox template puts a clear button ("✕") inside the field, and restyles the
+      field when it is focused. On a touch panel the button is easy to hit by accident, and in a
+      fixed-width box it takes room from the number the operator is reading — the value slides left as
+      the button appears. This template is what a field actually needs: the border carries the look and
+      the focus is shown by its colour alone, so nothing that happens to a field changes its size.
+    -->
+    <ControlTemplate x:Key="FieldBox" TargetType="{x:Type TextBox}">
+        <Border x:Name="Frame"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                Padding="{TemplateBinding Padding}"
+                CornerRadius="2">
+            <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
+                          HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
+                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Frame" Property="BorderBrush" Value="#5FA8F0" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Frame" Property="Opacity" Value="0.55" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
     <Style x:Key="TouchField" TargetType="{x:Type TextBox}"
            BasedOn="{StaticResource {x:Type TextBox}}">
         <Setter Property="Height" Value="44" />
@@ -148,6 +178,8 @@
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="Margin" Value="0,0,10,0" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
+        <!-- No clear button in the field, and no change to it on focus: see FieldBox. -->
+        <Setter Property="Template" Value="{StaticResource FieldBox}" />
         <!-- A field is a place to type, not a button: the dotted focus rectangle WPF draws around a
              focused control is a mouse-era cue that reads as a defect around a bordered field (the jog
              view disables it for the same reason). Its absence changes no layout. -->

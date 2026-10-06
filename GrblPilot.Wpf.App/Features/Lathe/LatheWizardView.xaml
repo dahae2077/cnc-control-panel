@@ -52,9 +52,10 @@
               A dimension box on the drawing. It takes the theme's own field colours instead of its own:
               an explicitly coloured box keeps those colours only while nothing is happening to it — the
               theme's focused state paints over them, so a box changed colour and size the moment it was
-              tapped and the drawing around it seemed to jump. Its size is fixed outright for the same
-              reason: the panel places a box from its measured size, so one that grew on focus would be
-              put somewhere else.
+              tapped and the drawing around it seemed to jump. Its template and size are fixed outright
+              for the same reason: FieldBox has no clear button to take room from the number, and the
+              panel places a box from its measured size, so one that grew on focus would be somewhere
+              else.
             -->
             <Style x:Key="LatheDimField" TargetType="{x:Type TextBox}"
                    BasedOn="{StaticResource {x:Type TextBox}}">
@@ -64,6 +65,7 @@
                 <Setter Property="Padding" Value="4,0" />
                 <Setter Property="TextAlignment" Value="Right" />
                 <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Template" Value="{StaticResource FieldBox}" />
                 <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             </Style>
         </ResourceDictionary>
