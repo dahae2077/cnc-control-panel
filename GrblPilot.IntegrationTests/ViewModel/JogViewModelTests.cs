@@ -77,7 +77,6 @@ public class JogViewModelTests : IDisposable
             vm.JogStepIndex = index + 1;
             vm.IsContinuous.Should().BeFalse();
             vm.CurrentStepDistance.Should().Be(expected[index]);
-            vm.StepText.Should().Be($"{expected[index]:0.###} mm");
         }
 
         vm.JogStepIndex = expected.Length + 2;
@@ -113,7 +112,6 @@ public class JogViewModelTests : IDisposable
         vm.CustomStepText = "0.25";
 
         vm.CurrentStepDistance.Should().Be(0.25);
-        vm.StepText.Should().Be("0.25 mm", "the status bar shows the step the buttons will use");
 
         await vm.JogXPlusCommand.ExecuteAsync(null);
 

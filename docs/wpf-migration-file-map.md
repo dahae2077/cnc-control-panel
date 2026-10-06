@@ -180,7 +180,7 @@ FlaUI 조회의 유일한 언어 독립 키다(§6.5). **초안** — 실제 Vie
 | 위젯 | `coolant.view`, `spindle.view`, `override.view`, `probing.view`, `thc.view`, `macro.view` (프로빙은 오버라이드와 매크로 사이) |
 | 모달 | `shell.modalOverlay` — 모달 창이 떠 있는 동안 메인 윈도우를 회색으로 덮는다(`IModalState` → `MainViewModel.IsModalOpen`) |
 | 서브 탭 | `grbl.subtab.program`, `grbl.subtab.console` |
-| 상태 표시줄 | `status.text.grblState`, `status.lamp.grblState`, `status.text.mpos.x/y/z`, `status.text.wpos.x/y/z`, `status.text.rxBuffer`, `status.text.planBuffer`, `status.text.wcs`, `status.text.jogStep` |
+| 상태 표시줄 | `status.text.grblState`, `status.lamp.grblState`, `status.text.mpos.x/y/z`, `status.text.wpos.x/y/z`, `status.text.rxBuffer`, `status.text.planBuffer`, `status.text.wcs`, `status.text.elapsed`, `status.text.controllerSilence` |
 | 조그 | `jog.button.x.plus/minus`, `.y.plus/minus`, `.z.plus/minus`, `jog.button.home.x/y/z`, `jog.box.step`, `jog.button.step.0/1/2`, `jog.button.stop` |
 | 잡 | `job.button.openFile`, `.unload`, `.cycleStart`, `.feedHold`, `.stop`, `job.text.progress`, `job.text.currentLine` |
 | MDI / 콘솔 | `mdi.box.command`, `mdi.button.send`, `console.list`, `console.box.command`, `console.button.send` |

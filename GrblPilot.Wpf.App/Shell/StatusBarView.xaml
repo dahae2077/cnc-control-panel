@@ -6,19 +6,21 @@
 
     <!--
       The Avalonia view used <Separator> between groups, which draws a horizontal rule in WPF; a
-      one-pixel Border is the status-bar divider here (rule R18). IsVisible is a Visibility and
-      "!Jog.IsContinuous" goes through the inverse converter (rules R5/R12).
+      one-pixel Border is the status-bar divider here (rule R18).
 
       The limit switches and the control signals read out here rather than in a panel of their own.
       They are read-only booleans — "is it touched right now" — so a lamp next to the state lamp is
       the right shape, and it is a value the operator has to be able to see without scrolling: in the
       right-hand column it sat below the DRO, out of the viewport. A lamp each, labelled with the
       letter it reports, and a tooltip for the ones whose letter is not enough (Hold/Start/Probe).
+
+      The jog step that used to sit here is gone: the jog panel's own selector is on screen with the
+      jog buttons, and a second readout of the same value in the bar earned nothing.
     -->
     <Border Padding="6,3"
             BorderBrush="#484848" BorderThickness="0,1,0,0"
             Background="#252525">
-        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto">
             <!-- Machine state: the lamp makes it readable at a glance, the name says which state it is. -->
             <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,4,0">
                 <Border x:Name="StateLamp" Width="14" Height="14" CornerRadius="3"
@@ -110,22 +112,7 @@
                            AutomationProperties.AutomationId="status.text.elapsed" />
             </StackPanel>
             <Border Grid.Column="9" Width="1" Background="#484848" Margin="4,2" />
-            <!-- Jog step: the panel's selector drives both texts, so the status bar always shows the
-                 step the jog buttons will use (continuous has no distance to show). -->
             <StackPanel Grid.Column="10" Orientation="Horizontal" Margin="4,0">
-                <TextBlock Text="{DynamicResource Common_Step}" FontWeight="Bold"
-                           Foreground="#999" Margin="0,0,4,0" FontSize="14" />
-                <TextBlock Text="{Binding Jog.StepText}" Foreground="#888" FontSize="14"
-                           Visibility="{Binding Jog.IsContinuous,
-                               Converter={StaticResource InverseBoolToVisibility}}"
-                           AutomationProperties.AutomationId="status.text.jogStep" />
-                <TextBlock Text="{DynamicResource Grbl_JogContinuous}" Foreground="#C8A03C" FontSize="14"
-                           Visibility="{Binding Jog.IsContinuous,
-                               Converter={StaticResource BoolToVisibility}}"
-                           AutomationProperties.AutomationId="status.text.jogContinuous" />
-            </StackPanel>
-            <Border Grid.Column="11" Width="1" Background="#484848" Margin="4,2" />
-            <StackPanel Grid.Column="12" Orientation="Horizontal" Margin="4,0">
                 <TextBlock Text="Rx:" FontWeight="Bold" Foreground="#888"
                            Margin="0,0,2,0" FontSize="14" />
                 <TextBlock Text="{Binding Status.RxBufferAvailable}" Foreground="#888"
@@ -137,8 +124,8 @@
                            FontSize="14"
                            AutomationProperties.AutomationId="status.text.planBuffer" />
             </StackPanel>
-            <Border Grid.Column="13" Width="1" Background="#484848" Margin="4,2" />
-            <StackPanel Grid.Column="14" Orientation="Horizontal" Margin="4,0">
+            <Border Grid.Column="11" Width="1" Background="#484848" Margin="4,2" />
+            <StackPanel Grid.Column="12" Orientation="Horizontal" Margin="4,0">
                 <TextBlock Text="WCS:" FontWeight="Bold" Foreground="#888"
                            Margin="0,0,2,0" FontSize="14" />
                 <TextBlock Text="{Binding Status.WorkCoordinateSystem}" Foreground="#888"

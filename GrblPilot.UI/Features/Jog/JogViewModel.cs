@@ -127,7 +127,6 @@ public partial class JogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsContinuous))]
     [NotifyPropertyChangedFor(nameof(IsCustomStep))]
     [NotifyPropertyChangedFor(nameof(IsStepUsable))]
-    [NotifyPropertyChangedFor(nameof(StepText))]
     private int _jogStepIndex = 1;
 
     /// <summary>
@@ -139,7 +138,6 @@ public partial class JogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CustomStep))]
     [NotifyPropertyChangedFor(nameof(CurrentStepDistance))]
     [NotifyPropertyChangedFor(nameof(IsStepUsable))]
-    [NotifyPropertyChangedFor(nameof(StepText))]
     private string _customStepText = "0.5";
 
     [ObservableProperty]
@@ -178,12 +176,6 @@ public partial class JogViewModel : ObservableObject
     /// value. The jog buttons are disabled with it, so nothing is sent that would do nothing.
     /// </summary>
     public bool IsStepUsable => IsContinuous || CurrentStepDistance > 0;
-
-    /// <summary>
-    /// Selected step for the status bar. Continuous jogging has no distance to show, so the
-    /// wording for it lives in the localized resources instead of here.
-    /// </summary>
-    public string StepText => $"{CurrentStepDistance:0.###} mm";
 
     // ── Which axes the machine has ──────────────────────
 

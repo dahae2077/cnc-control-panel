@@ -112,7 +112,7 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
 
             foreach (string id in new[] { "status.lamp.grblState", "status.text.grblState",
                                           "status.text.rxBuffer", "status.text.planBuffer",
-                                          "status.text.wcs", "status.text.jogStep" })
+                                          "status.text.wcs" })
             {
                 session.Ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
             }

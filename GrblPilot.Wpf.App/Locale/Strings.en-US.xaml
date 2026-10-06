@@ -205,7 +205,6 @@
     <sys:String x:Key="Grbl_JogStepCustom">Custom</sys:String>
     <sys:String x:Key="Grbl_JogStepCustomTip">Step you type in, in mm. Must be greater than zero</sys:String>
     <sys:String x:Key="Grbl_JogFocusTip">Click the panel to give it keyboard focus — arrow keys jog X/Y, PageUp/PageDown jog Z</sys:String>
-    <sys:String x:Key="Common_Step">Step:</sys:String>
     <sys:String x:Key="Common_Ok">OK</sys:String>
     <sys:String x:Key="Window_ConnectionSettings">Connection Settings</sys:String>
     <sys:String x:Key="Window_LanguageSettings">Language Settings</sys:String>
