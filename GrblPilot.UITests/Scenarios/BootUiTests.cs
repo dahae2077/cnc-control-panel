@@ -34,6 +34,7 @@ public sealed class BootUiTests(ITestOutputHelper output) : UiTestBase(output)
     [
         "shell.tab.grbl",
         "shell.tab.lathe",
+        "shell.tab.milling",
         "shell.tab.offsets",
         "shell.tab.tools",
     ];

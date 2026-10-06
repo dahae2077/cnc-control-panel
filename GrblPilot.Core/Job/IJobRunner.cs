@@ -37,7 +37,21 @@ public interface IJobRunner
     /// <summary>Lines of the loaded program, in file order (empty when nothing is loaded).</summary>
     IReadOnlyList<string> Lines { get; }
 
+    /// <summary>
+    /// Where the loaded program came from: the path it was read from, or the name a wizard generated it
+    /// under. Null while nothing is loaded.
+    /// </summary>
+    string? ProgramName { get; }
+
     Task LoadFileAsync(string path, CancellationToken ct = default);
+
+    /// <summary>
+    /// Load a program that was built in memory rather than read from a file — a milling wizard's own
+    /// output — under <paramref name="name"/>. It becomes the loaded program like any other: the same
+    /// progress, listing and toolpath follow it, and it runs through the same flow control, so a
+    /// generated program is reviewed and started exactly the way a file is.
+    /// </summary>
+    void LoadProgram(IReadOnlyList<string> lines, string name);
 
     /// <summary>Discard the loaded program and return to <see cref="JobState.Idle"/>.</summary>
     void Unload();

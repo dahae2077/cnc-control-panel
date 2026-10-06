@@ -4,6 +4,7 @@
         xmlns:shell="clr-namespace:GrblPilot.Wpf.App.Shell"
         xmlns:offsets="clr-namespace:GrblPilot.Wpf.App.Features.Offsets"
         xmlns:tools="clr-namespace:GrblPilot.Wpf.App.Features.Tools"
+        xmlns:milling="clr-namespace:GrblPilot.Wpf.App.Features.Milling"
         xmlns:controls="clr-namespace:GrblPilot.Wpf.App.Controls"
         xmlns:vm="clr-namespace:GrblPilot.UI.Shell;assembly=GrblPilot.UI"
         Title="{Binding WindowTitle}"
@@ -19,12 +20,12 @@
       bottom. Nothing else takes vertical space away from the tabs.
 
       The rail carries the screens an operator drives the machine with — Main (run/DRO/jog/program/
-      console), Lathe wizards, Offsets, Tools. Probing is not here: it is a widget on the main screen
-      (GrblTabView's widget column, between the overrides and the macros), because it is a machine
-      action an operator reaches for while setting a job up rather than a screen of its own. The
-      settings screens are not tabs either: they are configuration the operator edits between jobs,
-      not something to reach for mid-cut, so they open as modal dialogs from the "설정" menu and the
-      main window dims while one is up (shell.modalOverlay, raised by MainViewModel.IsModalOpen).
+      console), Lathe wizards, Milling wizards, Offsets, Tools. Probing is not here: it is a widget on
+      the main screen (GrblTabView's widget column, between the overrides and the macros), because it
+      is a machine action an operator reaches for while setting a job up rather than a screen of its
+      own. The settings screens are not tabs either: they are configuration the operator edits between
+      jobs, not something to reach for mid-cut, so they open as modal dialogs from the "설정" menu and
+      the main window dims while one is up (shell.modalOverlay, raised by MainViewModel.IsModalOpen).
 
       The icon toolbar that used to sit between the menu and the body is gone (2026-10-06). It was six
       32x28 glyph buttons — open, refresh, camera, gear, connect, disconnect — a mouse-sized target on a
@@ -174,6 +175,16 @@
                                        Margin="0,10,0,0" />
                         </StackPanel>
                     </Grid>
+                </TabItem>
+
+                <!-- The milling wizard is a screen of its own, next to the lathe wizards: it is a small
+                     CAM the operator works in while setting a job up (face an area, clear a pocket, bore
+                     a hole), and what it produces is a program — which it hands to the job rather than
+                     sending, so the listing, the toolpath and the main screen's cycle start are what run
+                     it. Its tab is an operating screen, not a setting, so it belongs on the rail. -->
+                <TabItem Header="{DynamicResource Menu_MillingWizards}"
+                         AutomationProperties.AutomationId="shell.tab.milling">
+                    <milling:MillingWizardView DataContext="{Binding Milling}" />
                 </TabItem>
 
                 <TabItem Header="{DynamicResource Menu_Offsets}"

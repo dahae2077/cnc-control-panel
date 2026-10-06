@@ -76,24 +76,37 @@ public sealed class JobRunner : IJobRunner
     // ── Loading ─────────────────────────────────────────
 
     /// <inheritdoc />
+    public string? ProgramName { get; private set; }
+
+    /// <inheritdoc />
     public Task LoadFileAsync(string path, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
 
-        string[] lines = File.ReadAllLines(path);
-        _lines.Clear();
-        _lines.AddRange(lines);
-        _currentLine = 0;
-        SetState(JobState.Idle);
-        FileChanged?.Invoke(this, EventArgs.Empty);
+        Load(File.ReadAllLines(path), path);
         return Task.CompletedTask;
     }
+
+    /// <inheritdoc />
+    public void LoadProgram(IReadOnlyList<string> lines, string name) => Load(lines, name);
 
     /// <inheritdoc />
     public void Unload()
     {
         _lines.Clear();
         _currentLine = 0;
+        ProgramName = null;
+        SetState(JobState.Idle);
+        FileChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>The one place a program goes into the runner, whoever produced it.</summary>
+    private void Load(IReadOnlyList<string> lines, string name)
+    {
+        _lines.Clear();
+        _lines.AddRange(lines);
+        _currentLine = 0;
+        ProgramName = name;
         SetState(JobState.Idle);
         FileChanged?.Invoke(this, EventArgs.Empty);
     }

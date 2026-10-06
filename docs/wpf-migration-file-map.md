@@ -176,7 +176,8 @@ FlaUI 조회의 유일한 언어 독립 키다(§6.5). **초안** — 실제 Vie
 |------|----|
 | 메뉴 | `shell.menu.file`, `.menu.file.open`, `.menu.file.close`, `.menu.file.console`, `.menu.file.exit`, `.menu.connect.connect`, `.menu.connect.disconnect`, `.menu.connect.settings`, `.menu.tuning.stepperCalibration`, `.menu.settings.controller`, `.menu.settings.app`, `.menu.help.wiki`, `.menu.help.errors`, `.menu.help.about`, `.menu.language.settings` |
 | 툴바 | `shell.toolbar.openFile`, `.refresh`, `.camera`, `.settings`, `.connect`, `.disconnect` |
-| 메인 탭 | `shell.tab.grbl`, `.lathe`, `.offsets`, `.tools` — 설정 화면은 탭이 아니다: "설정" 메뉴의 모달(`dialog.settings`·`dialog.appConfig`)로 연다. 프로빙도 탭이 아니다: 메인 화면 위젯 컬럼(`grbl.column.widgets`의 `probing.view`) |
+| 메인 탭 | `shell.tab.grbl`, `.lathe`, `.milling`, `.offsets`, `.tools` — 설정 화면은 탭이 아니다: "설정" 메뉴의 모달(`dialog.settings`·`dialog.appConfig`)로 연다. 프로빙도 탭이 아니다: 메인 화면 위젯 컬럼(`grbl.column.widgets`의 `probing.view`) |
+| 밀링 마법사 | `milling.view` — 작업(`milling.radio.face`·`.rect`·`.round`), 공구·이송(`milling.field.toolDiameter`·`.stepOver`·`.feed`·`.plungeFeed`·`.spindleRpm`·`.safeZ`·`.stepDown`), 치수(`milling.field.width`·`.height`·`.diameter`·`.depth`), 미리보기(`milling.text.preview`·`.summary`·`.error`·`.status`), 적재(`milling.button.load`). **프로그램을 만들 뿐 보내지 않는다** — `IJobRunner.LoadProgram`으로 작업에 넘기고, 실행은 메인 화면의 사이클 시작이다 |
 | 우측 컬럼 | `dro.view` → `coolant.view`·`spindle.view`(한 줄) → `override.view` → `jog.view` → `mdi.view`, 그리고 `grbl.column.right`는 `VerticalScrollBarVisibility=Auto` — 컴팩트하게 맞춰 스크롤바가 없다 |
 | 위젯 컬럼 | `grbl.column.widgets`: `probing.view` → `thc.view`(플라스마 조건부) → `macro.view` |
 | 모달 | `shell.modalOverlay` — 모달 창이 떠 있는 동안 메인 윈도우를 회색으로 덮는다(`IModalState` → `MainViewModel.IsModalOpen`) |

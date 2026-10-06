@@ -14,6 +14,7 @@ using GrblPilot.UI.Features.Jog;
 using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Macros;
 using GrblPilot.UI.Features.Mdi;
+using GrblPilot.UI.Features.Milling;
 using GrblPilot.UI.Features.Offsets;
 using GrblPilot.UI.Features.Probing;
 using GrblPilot.UI.Features.Settings;
@@ -46,6 +47,7 @@ public static class FeatureModules
         new ConsoleFeature(),
         new OffsetsFeature(),
         new ToolsFeature(),
+        new MillingFeature(),
         new SettingsFeature(),
         new AppConfigFeature(),
         new ViewerFeature(),

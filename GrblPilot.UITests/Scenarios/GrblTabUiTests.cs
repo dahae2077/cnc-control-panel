@@ -121,7 +121,7 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
         {
             string[] ids =
             [
-                "shell.tab.grbl", "shell.tab.lathe", "shell.tab.offsets",
+                "shell.tab.grbl", "shell.tab.lathe", "shell.tab.milling", "shell.tab.offsets",
                 "shell.tab.tools",
                 "jog.button.x.minus", "jog.button.x.plus",
                 "jog.button.y.minus", "jog.button.y.plus",
@@ -413,6 +413,7 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
         {
             var tabs = new[]
             {
+                ("shell.tab.milling", "milling.view"),
                 ("shell.tab.offsets", "offset.view"),
                 ("shell.tab.tools", "tool.view"),
             };

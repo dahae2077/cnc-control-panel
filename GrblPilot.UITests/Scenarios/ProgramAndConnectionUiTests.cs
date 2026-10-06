@@ -2,10 +2,10 @@
  * ProgramAndConnectionUiTests.cs - part of GrblPilot UI tests
  *
  * Porch of scenarios carried over from the Avalonia head's E2E suite before that head is deleted: the
- * program listing, a controller reset during a job, and the toolbar's connect button. Each one pins a
- * path the operator actually takes, not a view model call.
+ * program listing, a controller reset during a job, and connecting straight from the Connect menu. Each
+ * one pins a path the operator actually takes, not a view model call.
  *
- * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-07 / Io Engineering (Terje Io)
  */
 
 using System.IO;
@@ -50,9 +50,19 @@ public sealed class ProgramAndConnectionUiTests(ITestOutputHelper output) : UiTe
                 "the listing must be empty after unloading");
         });
 
+    /// <summary>
+    /// Once the connection settings are typed in, connecting is one press with no dialog in the way: the
+    /// Connect menu's own item does it.
+    /// </summary>
+    /// <remarks>
+    /// This scenario used to press the icon toolbar's connect button (<c>shell.toolbar.connect</c>). That
+    /// toolbar is gone — six 32x28 glyphs, mouse-sized targets on a touch panel (MainWindow.xaml,
+    /// 2026-10-06) — and the menu item is what replaced it. The scenario was left pointing at the deleted
+    /// id, so it had been failing ever since; the assertions here are the ones it always made.
+    /// </remarks>
     [Fact]
-    public void TheToolbarConnectButton_ReachesTheController() =>
-        RunScenario("connect-via-toolbar", (session, artifacts) =>
+    public void TheConnectMenuItem_ReachesTheController() =>
+        RunScenario("connect-via-menu", (session, artifacts) =>
         {
             using var simulator = new SimulatorFixture(session.Log);
 
@@ -60,12 +70,11 @@ public sealed class ProgramAndConnectionUiTests(ITestOutputHelper output) : UiTe
             session.Main.Connection.ConnectionString = simulator.ConnectionString;
             session.Ui.Pump();
 
-            // No dialog: the toolbar button is the operator's shortcut, so it has to connect on its own.
-            session.Ui.Invoke("shell.toolbar.connect");
+            session.Ui.Invoke("shell.menu.connect");
+            session.Ui.Invoke("shell.menu.connect.connect");
 
             session.Ui.WaitFor(() => session.Main.Connection.IsConnected, TimeSpan.FromSeconds(5))
-                .Should().BeTrue($"clicking the toolbar connect button must open the connection\n" +
-                                 session.DumpState());
+                .Should().BeTrue($"the Connect menu must open the connection\n" + session.DumpState());
 
             session.Ui.WaitFor(() => session.Status.GrblState != GrblStates.Unknown,
                     TimeSpan.FromSeconds(5))

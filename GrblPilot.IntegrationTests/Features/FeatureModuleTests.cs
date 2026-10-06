@@ -11,6 +11,7 @@ using GrblPilot.UI.Features.Jog;
 using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Macros;
 using GrblPilot.UI.Features.Mdi;
+using GrblPilot.UI.Features.Milling;
 using GrblPilot.UI.Features.Offsets;
 using GrblPilot.UI.Features.Probing;
 using GrblPilot.UI.Features.Settings;
@@ -58,6 +59,7 @@ public class FeatureModuleTests
         ["Console"] = [typeof(ConsoleViewModel)],
         ["Offsets"] = [typeof(OffsetViewModel)],
         ["Tools"] = [typeof(ToolViewModel)],
+        ["Milling"] = [typeof(MillingViewModel)],
         ["Settings"] = [typeof(SettingsViewModel)],
         ["AppConfig"] = [typeof(AppConfigViewModel), typeof(LanguageViewModel)],
         ["Viewer"] = [typeof(GCodeViewerViewModel), typeof(GCodeViewerConfigViewModel)],

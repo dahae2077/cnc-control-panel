@@ -85,14 +85,29 @@ public sealed class ScriptedJobRunner : IJobRunner
     public void AwaitToolChange() => SetState(JobState.AwaitingToolChange);
 
     /// <inheritdoc />
+    public string? ProgramName { get; private set; }
+
+    /// <inheritdoc />
     public Task LoadFileAsync(string path, CancellationToken ct = default)
     {
+        ProgramName = path;
         Publish(File.ReadAllLines(path));
         return Task.CompletedTask;
     }
 
     /// <inheritdoc />
-    public void Unload() => Publish([]);
+    public void LoadProgram(IReadOnlyList<string> lines, string name)
+    {
+        ProgramName = name;
+        Publish(lines);
+    }
+
+    /// <inheritdoc />
+    public void Unload()
+    {
+        ProgramName = null;
+        Publish([]);
+    }
 
     /// <inheritdoc />
     public Task StartAsync(CancellationToken ct = default) => StartAsync(1, ct);

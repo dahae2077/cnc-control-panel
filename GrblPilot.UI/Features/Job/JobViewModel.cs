@@ -392,6 +392,17 @@ public partial class JobViewModel : ObservableObject, IDisposable
         {
             TotalLines = _runner.TotalLines;
             CurrentLine = _runner.CurrentLine;
+
+            // Where the program came from, whoever loaded it: the file menu, a drag-and-drop, or a
+            // wizard that generated it. Reading it back from the runner is what keeps the job bar's name
+            // — and the cycle-start gate that keys off it — in step with the program that is really
+            // loaded, instead of only with the last file this view model was handed.
+            if (_runner.ProgramName is { Length: > 0 } program)
+            {
+                FilePath = program;
+                FileName = System.IO.Path.GetFileName(program);
+            }
+
             _elapsed.Reset();
             ElapsedTime = TimeSpan.Zero;
         });

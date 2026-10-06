@@ -213,4 +213,35 @@
     <sys:String x:Key="App_JogModeContinuous">Continuous</sys:String>
     <sys:String x:Key="App_Baud">Baud:</sys:String>
     <sys:String x:Key="Common_ElapsedTime">Elapsed:</sys:String>
+    <!-- Milling wizard — a small CAM: face an area, clear a pocket, bore a hole, and load the GCode
+         it generates into the job. -->
+    <sys:String x:Key="Menu_MillingWizards">Milling wizards</sys:String>
+    <sys:String x:Key="Milling_Intro">The GCode is rebuilt as you change a number. Everything is measured from your own XY and Z zero, in millimetres.</sys:String>
+    <sys:String x:Key="Milling_Operation">Operation</sys:String>
+    <sys:String x:Key="Milling_OpFace">Facing</sys:String>
+    <sys:String x:Key="Milling_OpRectPocket">Rectangular pocket</sys:String>
+    <sys:String x:Key="Milling_OpCircularPocket">Round pocket (hole)</sys:String>
+    <sys:String x:Key="Milling_OriginNote">X0 Y0 is the corner of the area — the centre of a round pocket — and the cut runs from there in +X and +Y. Z0 is the top of the stock.</sys:String>
+    <sys:String x:Key="Milling_Parameters">Tool and feeds</sys:String>
+    <sys:String x:Key="Milling_Tool">Tool diameter (mm)</sys:String>
+    <sys:String x:Key="Milling_Feed">Feed (mm/min)</sys:String>
+    <sys:String x:Key="Milling_PlungeFeed">Plunge feed (mm/min)</sys:String>
+    <sys:String x:Key="Milling_Spindle">Spindle speed (rpm, 0 leaves it alone)</sys:String>
+    <sys:String x:Key="Milling_SafeZ">Safe height (mm)</sys:String>
+    <sys:String x:Key="Milling_StepDown">Step-down (mm)</sys:String>
+    <sys:String x:Key="Milling_StepOver">Stepover (% of tool)</sys:String>
+    <sys:String x:Key="Milling_Dimensions">Dimensions</sys:String>
+    <sys:String x:Key="Milling_Width">Width X (mm)</sys:String>
+    <sys:String x:Key="Milling_Height">Height Y (mm)</sys:String>
+    <sys:String x:Key="Milling_Diameter">Hole diameter (mm)</sys:String>
+    <sys:String x:Key="Milling_Depth">Depth (mm)</sys:String>
+    <sys:String x:Key="Milling_Preview">Generated GCode</sys:String>
+    <sys:String x:Key="Milling_PreviewEmpty">(fix the dimensions to generate a program)</sys:String>
+    <sys:String x:Key="Milling_SummaryFormat">Program: {0} lines · {1} depth levels · down to {2} mm</sys:String>
+    <sys:String x:Key="Milling_InvalidDimensions">Every dimension, feed and step has to be greater than zero.</sys:String>
+    <sys:String x:Key="Milling_ToolDoesNotFit">The tool is wider than the pocket, so there is nothing left to clear.</sys:String>
+    <sys:String x:Key="Milling_Load">Load into job</sys:String>
+    <sys:String x:Key="Milling_LoadTip">Put the generated program into the job. Press Cycle Start on the main screen to run it</sys:String>
+    <sys:String x:Key="Milling_LoadedFormat">'{0}' is loaded into the job. Press Cycle Start on the main screen to run it.</sys:String>
+    <sys:String x:Key="Milling_StartNote">A rectangular pocket leaves its corners at the cutter's radius. Check the tool and the zero, and that Z clears the safe height, before you start.</sys:String>
 </ResourceDictionary>
