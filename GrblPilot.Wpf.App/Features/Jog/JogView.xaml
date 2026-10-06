@@ -15,8 +15,10 @@
 
          Layout: X and Y are a cross — the direction an operator reaches for without reading — and Z
          is a vertical pair to its right, the axis the head moves along. The rotary axes A/B/C follow,
-         one pair per row. Every button is 76 wide so a thumb lands on it; a plain Button look is
-         enough, so nothing here restyles the controls.
+         one pair per row. X/Y and Z are 76 wide — the width of a fingertip's landing — and X/Y are
+         squares while Z takes the cross's height (the same pad the probing widget uses); the A/B/C
+         pairs stay 76x48, one row each. A plain Button look is enough, so nothing here restyles the
+         controls.
 
          A/B/C pairs exist only for the axes the machine reports (StatusViewModel.HasAxisA…), and a
          missing one is Collapsed: no row, and no room reserved for it either. -->
@@ -109,35 +111,38 @@
                     <ColumnDefinition Width="80" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="52" />
-                    <RowDefinition Height="52" />
-                    <RowDefinition Height="52" />
+                    <RowDefinition Height="80" />
+                    <RowDefinition Height="80" />
+                    <RowDefinition Height="80" />
                 </Grid.RowDefinitions>
 
-                <!-- ── X/Y cross ── -->
+                <!-- ── X/Y cross ──
+                     Squares, 76x76: a fingertip lands on one without aiming, and the pad reads as a
+                     compass rather than as three rows of wide strips. The Z pair beside it keeps the
+                     same width and takes the cross's height, so Z reads as the long axis. -->
                 <controls:JogButton Grid.Row="0" Grid.Column="1" Content="+Y"
-                                    Width="76" Height="48" Margin="2"
+                                    Width="76" Height="76" Margin="2"
                                     FontSize="18" FontWeight="Bold"
                                     PressCommand="{Binding JogYPlusCommand}"
                                     ReleaseCommand="{Binding JogStopCommand}"
                                     IsEnabled="{Binding IsStepUsable}"
                                     AutomationProperties.AutomationId="jog.button.y.plus" />
                 <controls:JogButton Grid.Row="1" Grid.Column="0" Content="-X"
-                                    Width="76" Height="48" Margin="2"
+                                    Width="76" Height="76" Margin="2"
                                     FontSize="18" FontWeight="Bold"
                                     PressCommand="{Binding JogXMinusCommand}"
                                     ReleaseCommand="{Binding JogStopCommand}"
                                     IsEnabled="{Binding IsStepUsable}"
                                     AutomationProperties.AutomationId="jog.button.x.minus" />
                 <controls:JogButton Grid.Row="1" Grid.Column="2" Content="+X"
-                                    Width="76" Height="48" Margin="2"
+                                    Width="76" Height="76" Margin="2"
                                     FontSize="18" FontWeight="Bold"
                                     PressCommand="{Binding JogXPlusCommand}"
                                     ReleaseCommand="{Binding JogStopCommand}"
                                     IsEnabled="{Binding IsStepUsable}"
                                     AutomationProperties.AutomationId="jog.button.x.plus" />
                 <controls:JogButton Grid.Row="2" Grid.Column="1" Content="-Y"
-                                    Width="76" Height="48" Margin="2"
+                                    Width="76" Height="76" Margin="2"
                                     FontSize="18" FontWeight="Bold"
                                     PressCommand="{Binding JogYMinusCommand}"
                                     ReleaseCommand="{Binding JogStopCommand}"

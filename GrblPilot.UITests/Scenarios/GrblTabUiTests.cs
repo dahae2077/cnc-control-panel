@@ -172,6 +172,32 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 "the jog label is light on the dark panel, not the light chrome's black text " +
                 $"(measured {foreground.Color})");
         });
+
+    /// <summary>
+    /// The jog pad's shape: X and Y are squares, and Z keeps their width stretched down the cross's
+    /// height. It is the pad the probing widget uses — the two are read the same way, so they are laid
+    /// out the same way.
+    /// </summary>
+    [Fact]
+    public void TheJogPad_IsSquareXyAndAStretchedZ() =>
+        RunScenario("grbl-jog-shape", (session, _) =>
+        {
+            foreach (string id in new[] { "jog.button.x.minus", "jog.button.x.plus",
+                                          "jog.button.y.minus", "jog.button.y.plus" })
+            {
+                var square = session.Ui.Require<JogButton>(id);
+                square.ActualWidth.Should().BeApproximately(square.ActualHeight, 0.5,
+                    $"'{id}' must be square ({square.ActualWidth:F0}x{square.ActualHeight:F0})");
+            }
+
+            foreach (string id in new[] { "jog.button.z.minus", "jog.button.z.plus" })
+            {
+                var vertical = session.Ui.Require<JogButton>(id);
+                vertical.ActualHeight.Should().BeGreaterThan(vertical.ActualWidth,
+                    $"'{id}' must be stretched vertically " +
+                    $"({vertical.ActualWidth:F0}x{vertical.ActualHeight:F0})");
+            }
+        });
     [Fact]
     public void TheRotaryAxisButtons_AreWiredEvenWhileTheyAreNotShown() =>
         RunScenario("grbl-rotary-wired", (session, _) =>
