@@ -10,11 +10,13 @@ using GrblPilot.Core.Diagnostics;
 using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Features.Connection;
 using GrblPilot.UI.Features.Job;
+using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.ToolWindows;
 using GrblPilot.UI.Services;
 using GrblPilot.Wpf.App.Features.AppConfig;
 using GrblPilot.Wpf.App.Features.Connection;
 using GrblPilot.Wpf.App.Features.Job;
+using GrblPilot.Wpf.App.Features.Settings;
 using GrblPilot.Wpf.App.Features.ToolWindows;
 
 namespace GrblPilot.Wpf.App.Services;
@@ -32,16 +34,24 @@ public sealed class WindowService : IWindowService
 {
     private readonly IDiagnosticsService? _diagnostics;
     private readonly ILocalizationService? _localization;
+    private readonly IModalState? _modalState;
 
     public WindowService(
         IDiagnosticsService? diagnostics = null,
-        ILocalizationService? localization = null)
+        ILocalizationService? localization = null,
+        IModalState? modalState = null)
     {
         _diagnostics = diagnostics;
         _localization = localization;
+        _modalState = modalState;
     }
 
     /// <summary>Show the view as a modal dialog owned by the main window.</summary>
+    /// <remarks>
+    /// The main window is dimmed for as long as the dialog is up (<see cref="IModalState"/>): WPF
+    /// blocks the owner's input by itself, but on a touch panel the operator has to be able to see
+    /// that the panel is blocked rather than wonder why it stopped answering.
+    /// </remarks>
     public Task ShowDialogAsync(object viewModel)
     {
         if (!TryCreateWindow(viewModel, out var window))
@@ -50,6 +60,7 @@ public sealed class WindowService : IWindowService
         Window? owner = GetMainWindow();
         if (owner is null || ReferenceEquals(owner, window))
         {
+            // No owner to be modal to: it is shown on its own, so there is nothing to dim.
             window.ShowActivated = MayActivate(owner);
             window.Show();
             return Task.CompletedTask;
@@ -57,7 +68,12 @@ public sealed class WindowService : IWindowService
 
         window.Owner = owner;
         window.ShowActivated = MayActivate(owner);
-        window.ShowDialog();    // blocks until the dialog closes — that is the modal contract
+
+        // The token leaves the state when the dialog closes — the modal contract is ShowDialog
+        // blocking here — including if the show throws.
+        using (_modalState?.Begin())
+            window.ShowDialog();
+
         return Task.CompletedTask;
     }
 
@@ -116,6 +132,16 @@ public sealed class WindowService : IWindowService
             case StepperCalibrationViewModel:
                 window = Host(new StepperCalibrationView(), "dialog.stepperCalibration",
                     Text("Window_StepperCalibration", "Stepper calibration"), 460, 420);
+                break;
+            case SettingsViewModel:
+                // The controller's $$ settings: a wide list, so the dialog is wide enough for the
+                // id / name / value / unit columns and the description beside them.
+                window = Host(new SettingsView(), "dialog.settings",
+                    Text("Settings_Title", "Controller settings"), 1000, 720);
+                break;
+            case AppConfigViewModel:
+                window = Host(new AppConfigView(), "dialog.appConfig",
+                    Text("App_ApplicationSettings", "Application settings"), 860, 640);
                 break;
             case ToolChangePromptViewModel:
                 // Small and to the point: the machine is standing still until this is answered.

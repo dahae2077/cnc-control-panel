@@ -92,34 +92,47 @@ public sealed class LocalizationUiTests(ITestOutputHelper output) : UiTestBase(o
             bool darkBefore = config.IsDarkTheme;
             bool stepJogBefore = config.IsJogStepMode;
 
-            // The tab the operator opens to *read* the settings: realising the radio groups must not
-            // touch them. When they were bound two-way, WPF's radio-group housekeeping (unchecking the
-            // other radio) travelled back through the binding and undid the setting — opening this tab
-            // switched the theme to Light, and the jog-mode pair had the same shape (defect D1, stack:
-            // RadioButton.UpdateRadioButtonGroup → BindingExpression.UpdateSource → set_IsDarkTheme).
-            session.Ui.SelectTab("shell.tab.appSettings");
-            session.Ui.Pump();
+            // The screen the operator opens to *read* the settings (a modal dialog from the menu now):
+            // realising the radio groups must not touch them. When they were bound two-way, WPF's
+            // radio-group housekeeping (unchecking the other radio) travelled back through the binding
+            // and undid the setting — opening App Settings switched the theme to Light, and the jog-mode
+            // pair had the same shape (defect D1, stack: RadioButton.UpdateRadioButtonGroup →
+            // BindingExpression.UpdateSource → set_IsDarkTheme).
+            session.Ui.RunModal(
+                    () =>
+                    {
+                        session.Ui.Invoke("shell.menu.settings");
+                        session.Ui.Invoke("shell.menu.settings.app");
+                    },
+                    window =>
+                    {
+                        var ui = new Ui(window);
+                        ui.IsVisibleAndSized("appconfig.view").Should().BeTrue(
+                            "the app settings dialog must be laid out");
 
-            config.IsDarkTheme.Should().Be(darkBefore,
-                "opening App Settings must not change the theme (D1)");
-            config.IsJogStepMode.Should().Be(stepJogBefore,
-                "opening App Settings must not change the jog mode (same defect shape)");
-            Application.Current!.ThemeMode.Should().Be(darkBefore ? ThemeMode.Dark : ThemeMode.Light,
-                "and what is rendered must still be what the settings say");
+                        config.IsDarkTheme.Should().Be(darkBefore,
+                            "opening App Settings must not change the theme (D1)");
+                        config.IsJogStepMode.Should().Be(stepJogBefore,
+                            "opening App Settings must not change the jog mode (same defect shape)");
+                        Application.Current!.ThemeMode.Should().Be(
+                            darkBefore ? ThemeMode.Dark : ThemeMode.Light,
+                            "and what is rendered must still be what the settings say");
 
-            // Choosing is still possible: the click runs the command that owns the setting.
-            session.Ui.Invoke("appconfig.radio.jogContinuous");
-            config.IsJogStepMode.Should().BeFalse("clicking the radio must apply the mode");
-            session.Ui.Invoke("appconfig.radio.jogStep");
-            config.IsJogStepMode.Should().Be(stepJogBefore, "and back again");
+                        // Choosing is still possible: the click runs the command that owns the setting.
+                        ui.Invoke("appconfig.radio.jogContinuous");
+                        config.IsJogStepMode.Should().BeFalse("clicking the radio must apply the mode");
+                        ui.Invoke("appconfig.radio.jogStep");
+                        config.IsJogStepMode.Should().Be(stepJogBefore, "and back again");
 
-            session.Ui.Invoke("appconfig.radio.light");
-            Application.Current.ThemeMode.Should().Be(ThemeMode.Light,
-                "the radio really switches the theme when the operator picks it");
+                        ui.Invoke("appconfig.radio.light");
+                        Application.Current.ThemeMode.Should().Be(ThemeMode.Light,
+                            "the radio really switches the theme when the operator picks it");
 
-            // Leave the process as it was found.
-            session.Ui.Invoke("appconfig.radio.dark");
-            Application.Current.ThemeMode.Should().Be(ThemeMode.Dark);
+                        // Leave the process as it was found.
+                        ui.Invoke("appconfig.radio.dark");
+                        Application.Current.ThemeMode.Should().Be(ThemeMode.Dark);
+                    })
+                .Should().NotBeNull("설정 → 앱 must open the application settings dialog");
         });
 
     [Fact]

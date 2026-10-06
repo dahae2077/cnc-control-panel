@@ -79,8 +79,16 @@
          the tab's text (see MainWindow.xaml). -->
     <sys:String x:Key="LatheWizards_Pending">선반 마법사는 아직 준비 중입니다. 직선·단면·나사 가공 마법사가 이 자리에 들어갑니다.</sys:String>
     <sys:String x:Key="GCode_SendSelected">선택 라인 전송</sys:String>
-    <sys:String x:Key="Main_TabAppSettings">설정: 앱</sys:String>
-    <sys:String x:Key="Main_TabGrblSettings">설정: Grbl</sys:String>
+    <!-- Rail tab 0's header. It used to read "Grbl" — the protocol name, which said nothing about the
+         screen; the operator's main screen now says what it is. -->
+    <sys:String x:Key="Main_TabMain">메인</sys:String>
+
+    <!-- Settings windows: menu → modal dialog, not a rail tab (a configuration screen is not
+         something an operator reaches for mid-cut). "..." marks a menu item that opens a window. -->
+    <sys:String x:Key="Settings_Title">컨트롤러 설정</sys:String>
+    <sys:String x:Key="Menu_Settings">설정(_S)</sys:String>
+    <sys:String x:Key="Menu_SettingsController">컨트롤러...(_C)</sys:String>
+    <sys:String x:Key="Menu_SettingsApp">앱...(_A)</sys:String>
     <sys:String x:Key="Stepper_Title">스테퍼 보정 (steps/mm)</sys:String>
     <sys:String x:Key="Stepper_CurrentStepsPerMm">현재 steps/mm</sys:String>
     <sys:String x:Key="Stepper_CorrectedStepsPerMm">보정 steps/mm</sys:String>

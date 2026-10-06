@@ -174,9 +174,10 @@ FlaUI 조회의 유일한 언어 독립 키다(§6.5). **초안** — 실제 Vie
 
 | 영역 | ID |
 |------|----|
-| 메뉴 | `shell.menu.file`, `.menu.file.open`, `.menu.file.close`, `.menu.file.console`, `.menu.file.exit`, `.menu.connect.connect`, `.menu.connect.disconnect`, `.menu.connect.settings`, `.menu.tuning.stepperCalibration`, `.menu.help.wiki`, `.menu.help.errors`, `.menu.help.about`, `.menu.language.settings` |
+| 메뉴 | `shell.menu.file`, `.menu.file.open`, `.menu.file.close`, `.menu.file.console`, `.menu.file.exit`, `.menu.connect.connect`, `.menu.connect.disconnect`, `.menu.connect.settings`, `.menu.tuning.stepperCalibration`, `.menu.settings.controller`, `.menu.settings.app`, `.menu.help.wiki`, `.menu.help.errors`, `.menu.help.about`, `.menu.language.settings` |
 | 툴바 | `shell.toolbar.openFile`, `.refresh`, `.camera`, `.settings`, `.connect`, `.disconnect` |
-| 메인 탭 | `shell.tab.grbl`, `.probing`, `.lathe`, `.offsets`, `.tools`, `.settings`, `.appSettings` |
+| 메인 탭 | `shell.tab.grbl`, `.probing`, `.lathe`, `.offsets`, `.tools` — 설정 화면은 탭이 아니다: "설정" 메뉴의 모달(`dialog.settings`·`dialog.appConfig`)로 연다 |
+| 모달 | `shell.modalOverlay` — 모달 창이 떠 있는 동안 메인 윈도우를 회색으로 덮는다(`IModalState` → `MainViewModel.IsModalOpen`) |
 | 서브 탭 | `grbl.subtab.program`, `grbl.subtab.console` |
 | 상태 표시줄 | `status.text.grblState`, `status.lamp.grblState`, `status.text.mpos.x/y/z`, `status.text.wpos.x/y/z`, `status.text.rxBuffer`, `status.text.planBuffer`, `status.text.wcs`, `status.text.jogStep` |
 | 조그 | `jog.button.x.plus/minus`, `.y.plus/minus`, `.z.plus/minus`, `jog.button.home.x/y/z`, `jog.box.step`, `jog.button.step.0/1/2`, `jog.button.stop` |

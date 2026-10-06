@@ -71,6 +71,11 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IWindowService, NullWindowService>();
         services.TryAddSingleton<IUiDispatcher, ImmediateUiDispatcher>();
 
+        // Modal bookkeeping: the shell dims the main window while a modal is open. The host's
+        // window service enters it around every modal show (it is framework-agnostic on purpose, so
+        // the shell can bind to it without knowing how a modal is shown).
+        services.TryAddSingleton<IModalState, ModalState>();
+
         // The shell — the window chrome and navigation. Not a feature. It reads the feature
         // ViewModels back out of the container (IShellFeatures) instead of taking them one by one.
         services.AddSingleton<IShellFeatures, ShellFeatures>();

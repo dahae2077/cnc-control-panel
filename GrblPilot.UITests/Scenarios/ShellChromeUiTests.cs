@@ -1,12 +1,13 @@
 /*
  * ShellChromeUiTests.cs - part of GrblPilot UI tests
  *
- * Phase 5 acceptance: the menu bar and the icon toolbar are the way the operator reaches the dialogs,
- * the settings tab and the connection — so every one of them has to do what it says.
+ * Phase 5 acceptance: the menu bar is how the operator reaches the dialogs (the settings screens
+ * included, which moved off the rail), so every one of them has to do what it says.
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
  */
 
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using GrblPilot.UI.Shell;
@@ -16,27 +17,32 @@ using Xunit.Abstractions;
 namespace GrblPilot.UITests.Scenarios;
 
 /// <summary>
-/// The shell's chrome: the menu, the toolbar and the two commands the operator presses first.
+/// The shell's chrome: the menu and the commands the operator presses first.
 /// </summary>
 /// <remarks>
+/// <para>
 /// A menu item only exists once its submenu is open, and it then lives in a popup visual tree of its
 /// own — <see cref="Ui"/> searches every presentation source for that reason.
+/// </para>
+/// <para>
+/// The icon toolbar (open / refresh / camera / gear / connect / disconnect, <c>shell.toolbar.*</c>)
+/// that used to sit above the tabs is gone (MainWindow.xaml, 2026-10-06): each of its buttons either
+/// repeated a menu item or a rail tab. Nothing here replaces it — the menu assertions below and the
+/// rail tabs are the paths that remain, which is why they are the ones this file pins.
+/// </para>
 /// </remarks>
 [Collection(UiCollection.Name)]
 public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
     [Fact]
-    public void TheMenuAndToolbar_AreWired() =>
+    public void TheMenu_IsWired() =>
         RunScenario("shell-chrome", (session, artifacts) =>
         {
             var ids = new[]
             {
                 // Menu bar (the top-level items themselves are always there)
                 "shell.menu", "shell.menu.file", "shell.menu.connect", "shell.menu.camera",
-                "shell.menu.tuning", "shell.menu.help", "shell.menu.language",
-                // Icon toolbar
-                "shell.toolbar.openFile", "shell.toolbar.refresh", "shell.toolbar.camera",
-                "shell.toolbar.settings", "shell.toolbar.connect", "shell.toolbar.disconnect",
+                "shell.menu.tuning", "shell.menu.settings", "shell.menu.help", "shell.menu.language",
             };
 
             foreach (string id in ids)
@@ -53,18 +59,14 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
             AssertMenu(session, "shell.menu.camera",
                 "shell.menu.camera.open", "shell.menu.camera.capture");
             AssertMenu(session, "shell.menu.tuning", "shell.menu.tuning.stepperCalibration");
+            AssertMenu(session, "shell.menu.settings",
+                "shell.menu.settings.controller", "shell.menu.settings.app");
             AssertMenu(session, "shell.menu.help",
                 "shell.menu.help.wiki", "shell.menu.help.errors", "shell.menu.help.about");
             AssertMenu(session, "shell.menu.language", "shell.menu.language.settings");
 
-            // Nothing is connected, so Connect is available and Disconnect is not — the state the
-            // operator reads before pressing anything.
-            session.Ui.Require<Button>("shell.toolbar.connect").IsEnabled.Should().BeTrue();
-            session.Ui.Require<Button>("shell.toolbar.disconnect").IsEnabled.Should().BeFalse();
-
-            // The chrome itself, for the vision pass: the menu labels and the toolbar glyphs are the
-            // parts a scenario can only measure as "present" (design §6.5). Captured before the menu
-            // items are opened — opening and closing one leaves it highlighted, which is a harness
+            // The chrome itself, for the vision pass: what is left above the tabs. Captured before the
+            // menu items are opened — opening and closing one leaves it highlighted, which is a harness
             // artifact that would end up in the frame.
             session.Ui.Capture(artifacts.ScreenPath);
 
@@ -91,15 +93,50 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
         session.Ui.Invoke(menuId);
     }
 
+    /// <summary>
+    /// The settings screens are configuration, not operation, so they open from the "설정" menu as modal
+    /// dialogs rather than taking a rail tab — and the main window dims for as long as one is up.
+    /// </summary>
+    /// <remarks>
+    /// WPF blocks the owner's input by itself while a modal is shown; the veil is the visual half
+    /// (<c>shell.modalOverlay</c>), and it has to be up <b>only</b> while a modal is, or a touch
+    /// operator is told the panel is blocked when it is not. The capture is for the vision pass — the
+    /// modal window itself is a separate presentation source and cannot appear in the frame, so the
+    /// picture shows the dimmed shell behind it.
+    /// </remarks>
     [Fact]
-    public void TheToolbarSettingsButton_SelectsTheAppSettingsTab() =>
-        RunScenario("shell-toolbar-settings", (session, _) =>
+    public void TheSettingsMenu_OpensTheDialogAndDimsTheMainWindow() =>
+        RunScenario("shell-menu-settings", (session, artifacts) =>
         {
-            session.Ui.Invoke("shell.toolbar.settings");
+            session.Ui.IsVisibleAndSized("shell.modalOverlay").Should().BeFalse(
+                "the main window is dimmed only while a modal is up");
 
-            session.Main.MainTabIndex.Should().Be(MainViewModel.AppSettingsTabIndex,
-                "the toolbar's settings button must land on the application settings tab");
-            session.Ui.IsVisibleAndSized("appconfig.view").Should().BeTrue();
+            Window? dialog = session.Ui.RunModal(
+                () =>
+                {
+                    session.Ui.Invoke("shell.menu.settings");
+                    session.Ui.Invoke("shell.menu.settings.controller");
+                },
+                window =>
+                {
+                    session.Ui.Pump();
+
+                    new Ui(window).IsVisibleAndSized("settings.view").Should().BeTrue(
+                        "the controller settings dialog must be laid out");
+
+                    session.Ui.IsVisibleAndSized("shell.modalOverlay").Should().BeTrue(
+                        "the main window must be dimmed while the settings modal is up");
+
+                    session.Ui.Capture(Path.Combine(artifacts.Root, "main-dimmed.png"));
+                });
+
+            dialog.Should().NotBeNull("설정 → 컨트롤러 must open the controller settings dialog");
+            dialog!.Title.Should().Be("컨트롤러 설정",
+                "the dialog title must resolve from the string dictionary (Settings_Title)");
+
+            session.Ui.Pump();
+            session.Ui.IsVisibleAndSized("shell.modalOverlay").Should().BeFalse(
+                "the dim must come down when the modal closes");
         });
 
     [Fact]

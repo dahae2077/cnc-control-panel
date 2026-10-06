@@ -14,10 +14,11 @@
 
     <!--
       One tab of the shell's main strip. 76x126 is a comfortable finger target — well past the ~44px
-      a fingertip needs — and the stack of seven fits the rail without scrolling. The label is turned
+      a fingertip needs — and the stack fits the rail without scrolling. The label is turned
       -90° (reads bottom to top, the way a bookmark on a left edge does) and therefore has to fit the
-      block's *height*: at 15px the roomiest label either culture ships ("Settings: Grbl") clears the
-      114px of content area the border and padding leave.
+      block's *height*: at 15px the roomiest label either culture ships ("Lathe wizards", 96px) clears
+      the 114px of content area the border and padding leave. A longer label is clipped — that is one
+      reason the settings screens are modal dialogs from the menu rather than rail tabs.
 
       HorizontalContentAlignment / VerticalContentAlignment are Stretch, and the turned label is
       centred in the template instead. Those two properties are not the label's alone: the tab

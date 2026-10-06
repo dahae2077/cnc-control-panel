@@ -28,10 +28,12 @@ namespace GrblPilot.Wpf.App.Services;
 public class MessageBoxService : IMessageBoxService
 {
     private readonly ILocalizationService? _localization;
+    private readonly IModalState? _modalState;
 
-    public MessageBoxService(ILocalizationService? localization = null)
+    public MessageBoxService(ILocalizationService? localization = null, IModalState? modalState = null)
     {
         _localization = localization;
+        _modalState = modalState;
     }
 
     /// <inheritdoc />
@@ -123,7 +125,11 @@ public class MessageBoxService : IMessageBoxService
         if (GetOwner() is { } owner)
         {
             window.Owner = owner;
-            _ = window.ShowDialog();    // completion is signalled through Closed
+
+            // A message box is a modal window too, so the main window dims while it is up (the same
+            // veil the settings dialogs raise — IModalState counts them all).
+            using (_modalState?.Begin())
+                _ = window.ShowDialog();    // completion is signalled through Closed
         }
         else
         {

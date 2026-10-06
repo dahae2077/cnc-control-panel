@@ -79,8 +79,17 @@
          the tab's text (see MainWindow.xaml). -->
     <sys:String x:Key="LatheWizards_Pending">The lathe wizards are not ready yet. Turning, facing and threading wizards will take this place.</sys:String>
     <sys:String x:Key="GCode_SendSelected">Send selected lines</sys:String>
-    <sys:String x:Key="Main_TabAppSettings">Settings: App</sys:String>
-    <sys:String x:Key="Main_TabGrblSettings">Settings: Grbl</sys:String>
+    <!-- Rail tab 0's header. It used to read "Grbl" — the protocol name, which said nothing about the
+         screen; the operator's main screen now says what it is. -->
+    <sys:String x:Key="Main_TabMain">Main</sys:String>
+
+    <!-- Settings windows: menu → modal dialog, not a rail tab, so the rail's width budget no longer
+         applies to their titles (see Controls/TouchTabs.xaml). "..." marks a menu item that opens a
+         window. -->
+    <sys:String x:Key="Settings_Title">Controller settings</sys:String>
+    <sys:String x:Key="Menu_Settings">_Settings</sys:String>
+    <sys:String x:Key="Menu_SettingsController">_Controller...</sys:String>
+    <sys:String x:Key="Menu_SettingsApp">_App...</sys:String>
     <sys:String x:Key="Stepper_Title">Stepper calibration (steps/mm)</sys:String>
     <sys:String x:Key="Stepper_CurrentStepsPerMm">Current steps/mm</sys:String>
     <sys:String x:Key="Stepper_CorrectedStepsPerMm">Corrected steps/mm</sys:String>

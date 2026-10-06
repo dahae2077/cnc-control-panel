@@ -11,6 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 
 using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Features.Connection;
+using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.ToolWindows;
 using GrblPilot.UI.Services;
 
@@ -18,13 +19,15 @@ namespace GrblPilot.UI.Shell;
 
 /// <summary>
 /// The application menu: the commands that open the auxiliary windows (connection settings,
-/// language, about, error/alarm reference), the project link, and exit.
+/// language, the controller and application settings, about, error/alarm reference), the project
+/// link, and exit.
 /// <para>
 /// It lives in the shell rather than in a feature because it opens dialogs that belong to
 /// different features — it is the place that is allowed to know them all, and it asks for them
 /// through <see cref="IShellFeatures"/> rather than taking them as dependencies. The dialogs stay
 /// with their features (<c>Features.ToolWindows</c>, <c>Features.Connection</c>,
-/// <c>Features.AppConfig</c>), so no feature depends on another feature's ViewModel.
+/// <c>Features.Settings</c>, <c>Features.AppConfig</c>), so no feature depends on another feature's
+/// ViewModel.
 /// </para>
 /// Exposed to XAML as <see cref="MainViewModel.ToolWindows"/>.
 /// </summary>
@@ -53,6 +56,22 @@ public partial class ToolWindowsViewModel : ObservableObject
     [RelayCommand]
     private Task OpenLanguageAsync() =>
         _windows.ShowDialogAsync(_features.Require<LanguageViewModel>());
+
+    /// <summary>
+    /// Open the controller settings dialog — the Grbl <c>$$</c> settings.
+    /// </summary>
+    /// <remarks>
+    /// A configuration screen, not something an operator reaches for while a job runs, so it lives
+    /// in the menu as a modal rather than taking a rail tab away from the operating screens.
+    /// </remarks>
+    [RelayCommand]
+    private Task OpenSettingsAsync() =>
+        _windows.ShowDialogAsync(_features.Require<SettingsViewModel>());
+
+    /// <summary>Open the application settings dialog (theme, language, connection and jog defaults).</summary>
+    [RelayCommand]
+    private Task OpenAppConfigAsync() =>
+        _windows.ShowDialogAsync(_features.Require<AppConfigViewModel>());
 
     /// <summary>Open the About dialog.</summary>
     [RelayCommand]

@@ -51,6 +51,7 @@ using GrblPilot.UI.Features.Offsets;
 using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.Tools;
 using GrblPilot.UI.Features.Viewer;
+using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Shell;
 
@@ -65,9 +66,10 @@ public partial class MainViewModel : ObservableObject
     /// (see <c>IFeatureModule</c>), so the shell asks for the ones it needs instead of enumerating
     /// twenty constructor parameters — see <see cref="IShellFeatures"/>.
     /// </summary>
-    public MainViewModel(IShellFeatures features)
+    public MainViewModel(IShellFeatures features, IModalState modalState)
     {
         ArgumentNullException.ThrowIfNull(features);
+        ArgumentNullException.ThrowIfNull(modalState);
 
         // Features the chrome and the tab strip cannot work without.
         Connection = features.Require<ConnectionViewModel>();
@@ -88,6 +90,12 @@ public partial class MainViewModel : ObservableObject
         Language = features.Optional<LanguageViewModel>();
         GCodeViewer = features.Optional<GCodeViewerViewModel>();
         ToolWindows = features.Optional<ToolWindowsViewModel>();
+
+        // The main window dims itself while a modal is up — the "why did the panel stop answering"
+        // cue. The state lives in a framework-agnostic service, so the shell mirrors it into a
+        // bindable flag instead of asking a window.
+        IsModalOpen = modalState.IsModalOpen;
+        modalState.Changed += (_, _) => IsModalOpen = modalState.IsModalOpen;
 
         FollowTheMachineLine();
     }
@@ -162,22 +170,26 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void OpenProgram() => GcodeAreaTabIndex = 0;
 
-    // ── Main tab selection (Grbl / Probing / SD / … / settings) ──
+    // ── Main tab selection (Main / Probing / Lathe / Offsets / Tools) ──
 
-    /// <summary>Index of the selected main tab declared by <c>MainWindow.axaml</c>.</summary>
+    /// <summary>Index of the selected main tab declared by <c>MainWindow.xaml</c>.</summary>
+    /// <remarks>
+    /// The rail holds the screens an operator drives the machine with. The settings screens are not
+    /// tabs any more — they open as modal dialogs from the "설정" menu (<c>ToolWindowsViewModel</c>),
+    /// so there is no settings index to keep in step with the strip.
+    /// </remarks>
     [ObservableProperty]
     private int _mainTabIndex;
 
-    /// <summary>
-    /// Index of the "settings: app" tab. The main tab order in <c>MainWindow.axaml</c> is
-    /// 0 Grbl, 1 Probing, 2 Lathe, 3 Offsets, 4 Tools, 5 Grbl settings, 6 App settings —
-    /// adding or removing a tab means updating this constant.
-    /// </summary>
-    public const int AppSettingsTabIndex = 6;
+    // ── Modal dimming ───────────────────────────────────
 
-    /// <summary>Select the application settings tab (toolbar gear button).</summary>
-    [RelayCommand]
-    private void OpenAppSettings() => MainTabIndex = AppSettingsTabIndex;
+    /// <summary>
+    /// Whether a modal window is open. The main window raises a grey veil while it is — a modal
+    /// window's owner is blocked, and on a touch panel the operator needs to see that rather than
+    /// press buttons that do nothing.
+    /// </summary>
+    [ObservableProperty]
+    private bool _isModalOpen;
 
     // ── Window chrome ───────────────────────────────────
 

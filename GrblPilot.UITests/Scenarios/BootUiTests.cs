@@ -25,7 +25,10 @@ namespace GrblPilot.UITests.Scenarios;
 [Collection(UiCollection.Name)]
 public sealed class BootUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
-    /// <summary>Main tab <c>AutomationId</c>s, in the order <c>MainViewModel</c> numbers them.</summary>
+    /// <summary>
+    /// The rail's main tab <c>AutomationId</c>s, in the order <c>MainViewModel</c> numbers them.
+    /// The settings screens are not here: they are modal dialogs from the "설정" menu.
+    /// </summary>
     private static readonly string[] MainTabIds =
     [
         "shell.tab.grbl",
@@ -33,8 +36,6 @@ public sealed class BootUiTests(ITestOutputHelper output) : UiTestBase(output)
         "shell.tab.lathe",
         "shell.tab.offsets",
         "shell.tab.tools",
-        "shell.tab.settings",
-        "shell.tab.appSettings",
     ];
 
     // PARKED (2026-10-05): this fails reproducibly once other scenarios have run in the same process —
@@ -70,8 +71,8 @@ public sealed class BootUiTests(ITestOutputHelper output) : UiTestBase(output)
         {
             var mainTabs = session.Ui.Require<TabControl>("shell.tabs.main");
             mainTabs.Items.Count.Should().Be(MainTabIds.Length,
-                "MainWindow.xaml declares the seven main tabs, and MainViewModel's index constants depend on them " +
-                "(count the strip itself: nested sub-tabs are TabItems too)");
+                "MainWindow.xaml declares the rail's main tabs — the operating screens (count the strip " +
+                "itself: nested sub-tabs are TabItems too)");
 
             // Every header must be on screen, not just realized: a strip that renders one label is a
             // defect the vision pass on screen.png cannot settle on its own (AGENTS.md: OCR 만 믿지 않는다).

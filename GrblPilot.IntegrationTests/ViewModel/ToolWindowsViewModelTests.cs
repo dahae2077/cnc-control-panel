@@ -1,7 +1,9 @@
 using GrblPilot.Infrastructure;
+using GrblPilot.Core.Grbl;
 using GrblPilot.UI.Services;
 using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Features.Connection;
+using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.ToolWindows;
 using GrblPilot.UI.Shell;
 
@@ -17,6 +19,8 @@ public class ToolWindowsViewModelTests
     private readonly IWindowService _windows = Substitute.For<IWindowService>();
     private readonly ConnectionViewModel _connection;
     private readonly LanguageViewModel _language;
+    private readonly SettingsViewModel _settings;
+    private readonly AppConfigViewModel _appConfig;
     private readonly AboutViewModel _about;
     private readonly ErrorsAndAlarmsViewModel _errors;
     private readonly IShellFeatures _features;
@@ -26,12 +30,17 @@ public class ToolWindowsViewModelTests
     {
         _connection = new ConnectionViewModel(Substitute.For<ICommunicationService>());
         _language = new LanguageViewModel();
+        _settings = new SettingsViewModel(Substitute.For<IGrblProtocol>(),
+            Substitute.For<ICommunicationService>());
+        _appConfig = new AppConfigViewModel(Substitute.For<IAppConfigService>());
         _about = new AboutViewModel();
         _errors = new ErrorsAndAlarmsViewModel();
 
         var services = new ServiceCollection();
         services.AddSingleton(_connection);
         services.AddSingleton(_language);
+        services.AddSingleton(_settings);
+        services.AddSingleton(_appConfig);
         services.AddSingleton(_about);
         services.AddSingleton(_errors);
         _features = new ShellFeatures(services.BuildServiceProvider());
@@ -53,6 +62,22 @@ public class ToolWindowsViewModelTests
         await _vm.OpenLanguageCommand.ExecuteAsync(null);
 
         await _windows.Received(1).ShowDialogAsync(_language);
+    }
+
+    [Fact]
+    public async Task OpenSettingsCommand_ShowsControllerSettingsDialog()
+    {
+        await _vm.OpenSettingsCommand.ExecuteAsync(null);
+
+        await _windows.Received(1).ShowDialogAsync(_settings);
+    }
+
+    [Fact]
+    public async Task OpenAppConfigCommand_ShowsApplicationSettingsDialog()
+    {
+        await _vm.OpenAppConfigCommand.ExecuteAsync(null);
+
+        await _windows.Received(1).ShowDialogAsync(_appConfig);
     }
 
     [Fact]
