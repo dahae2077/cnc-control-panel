@@ -19,7 +19,6 @@ using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.ToolWindows;
 using GrblPilot.UI.Features.Tools;
 using GrblPilot.UI.Features.Viewer;
-using GrblPilot.UI.Features.WorkParameters;
 
 namespace GrblPilot.UI.Features;
 
@@ -42,7 +41,6 @@ public static class FeatureModules
         new JobFeature(),
         new MdiFeature(),
         new MacroFeature(),
-        new WorkParametersFeature(),
         new ConsoleFeature(),
         new OffsetsFeature(),
         new ToolsFeature(),

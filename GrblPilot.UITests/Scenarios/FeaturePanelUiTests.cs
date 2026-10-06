@@ -14,13 +14,11 @@ using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Offsets;
 using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.Tools;
-using GrblPilot.UI.Features.WorkParameters;
 using GrblPilot.Wpf.App.Features.Macros;
 using GrblPilot.Wpf.App.Features.MachineStatus;
 using GrblPilot.Wpf.App.Features.Offsets;
 using GrblPilot.Wpf.App.Features.Settings;
 using GrblPilot.Wpf.App.Features.Tools;
-using GrblPilot.Wpf.App.Features.WorkParameters;
 using GrblPilot.Wpf.App.Shell;
 using Xunit.Abstractions;
 
@@ -203,13 +201,6 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
                 "thc.text.voltage", "thc.button.close");
         });
 
-    // ── Quick panels (their host, the Grbl tab, arrives later) ──
-
-    [Fact]
-    public void TheWorkParametersPanel_LaysOutOnItsOwn() =>
-        RunScenario("panel-work-parameters", (session, _) =>
-            AssertViewLaysOut<WorkParametersView, WorkParametersViewModel>(session, "work.view",
-                "work.combo.offsets", "work.combo.tool"));
 
     // ── Phase 4: offsets, tools, settings, macros ──
 

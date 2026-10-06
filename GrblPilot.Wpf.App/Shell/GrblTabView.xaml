@@ -8,7 +8,6 @@
              xmlns:machineStatus="clr-namespace:GrblPilot.Wpf.App.Features.MachineStatus"
              xmlns:macros="clr-namespace:GrblPilot.Wpf.App.Features.Macros"
              xmlns:mdi="clr-namespace:GrblPilot.Wpf.App.Features.Mdi"
-             xmlns:workParameters="clr-namespace:GrblPilot.Wpf.App.Features.WorkParameters"
              xmlns:viewer="clr-namespace:GrblPilot.Wpf.App.Features.Viewer"
              AutomationProperties.AutomationId="grbl.tab">
 <DockPanel Margin="4">
@@ -47,11 +46,6 @@
             BorderBrush="#444" BorderThickness="1,0,0,0">
         <ScrollViewer AutomationProperties.AutomationId="grbl.column.widgets">
             <StackPanel Margin="4">
-                <Border Padding="6" Margin="0,0,0,4"
-                        BorderBrush="#555" BorderThickness="1" CornerRadius="3"
-                        Background="#2D2D2D">
-                    <workParameters:WorkParametersView DataContext="{Binding WorkParameters}" />
-                </Border>
                 <!-- Coolant / spindle / overrides — one panel view per feature. The override
                      widget has its own ViewModel, so it takes its own DataContext. -->
                 <machineStatus:CoolantPanelView DataContext="{Binding Status}" />

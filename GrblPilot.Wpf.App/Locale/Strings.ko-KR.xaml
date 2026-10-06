@@ -44,7 +44,6 @@
     <sys:String x:Key="Settings_Import">가져오기</sys:String>
     <sys:String x:Key="Menu_Tools">공구</sys:String>
     <sys:String x:Key="Tool_Add">공구 추가</sys:String>
-    <sys:String x:Key="Work_Tool">공구:</sys:String>
     <sys:String x:Key="DRO_ZeroA">A축 영점 설정 (G92 A0)</sys:String>
     <sys:String x:Key="DRO_ZeroB">B축 영점 설정 (G92 B0)</sys:String>
     <sys:String x:Key="DRO_ZeroC">C축 영점 설정 (G92 C0)</sys:String>
@@ -96,7 +95,6 @@
     <sys:String x:Key="Errors_Errors">오류</sys:String>
     <sys:String x:Key="Menu_Offsets">오프셋</sys:String>
     <sys:String x:Key="Offset_Values">오프셋 값</sys:String>
-    <sys:String x:Key="Work_Offsets">오프셋:</sys:String>
     <sys:String x:Key="Settings_RestoreDefaults">원상복구</sys:String>
     <sys:String x:Key="Grbl_Home">원점 (Home)</sys:String>
     <sys:String x:Key="Menu_Wiki">위키(_W)</sys:String>
@@ -107,7 +105,6 @@
     <sys:String x:Key="Grbl_OverrideSpindleLabel">Spindle:</sys:String>
     <sys:String x:Key="Probing_FeedRate">이송 속도:</sys:String>
     <sys:String x:Key="Job_PauseTip">일시 정지</sys:String>
-    <sys:String x:Key="Work_Parameters">작업 매개변수</sys:String>
     <sys:String x:Key="Grbl_Unlock">잠금 해제</sys:String>
     <sys:String x:Key="Common_Save">저장</sys:String>
     <sys:String x:Key="Grbl_CoolantSection">절삭유 (Coolant)</sys:String>
@@ -142,7 +139,6 @@
     <sys:String x:Key="App_Port">포트:</sys:String>
     <sys:String x:Key="Grbl_ProgramTab">프로그램</sys:String>
     <sys:String x:Key="Probing_Start">프로브 시작</sys:String>
-    <sys:String x:Key="Work_Probe">프로브:</sys:String>
     <sys:String x:Key="Menu_Probing">프로빙</sys:String>
     <sys:String x:Key="Probing_RequiresConnection">프로빙 기능은 GrblHAL 연결 후 활성화됩니다.</sys:String>
     <sys:String x:Key="Offset_CurrentPosition">현재 위치</sys:String>
@@ -165,8 +161,6 @@
     <sys:String x:Key="GCode_ColumnSent">Sent</sys:String>
     <sys:String x:Key="GCode_ColumnGCode">GCode</sys:String>
     <sys:String x:Key="Grbl_RpmLabel">RPM</sys:String>
-    <sys:String x:Key="Signals_Tlo">TLO</sys:String>
-    <sys:String x:Key="Signals_TloRef">TLO ref'd</sys:String>
     <sys:String x:Key="Grbl_SpindleOff">Off</sys:String>
     <sys:String x:Key="Grbl_SpindleCW">CW</sys:String>
     <sys:String x:Key="Grbl_SpindleCCW">CCW</sys:String>

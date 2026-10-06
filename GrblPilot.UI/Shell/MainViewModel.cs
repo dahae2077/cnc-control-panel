@@ -51,7 +51,6 @@ using GrblPilot.UI.Features.Offsets;
 using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.Tools;
 using GrblPilot.UI.Features.Viewer;
-using GrblPilot.UI.Features.WorkParameters;
 
 namespace GrblPilot.UI.Shell;
 
@@ -85,7 +84,6 @@ public partial class MainViewModel : ObservableObject
         AppConfig = features.Optional<AppConfigViewModel>();
         GCodeList = features.Optional<GCodeListViewModel>();
         MacroExecute = features.Optional<MacroExecuteViewModel>();
-        WorkParameters = features.Optional<WorkParametersViewModel>();
         THCMonitor = features.Optional<THCMonitorViewModel>();
         Language = features.Optional<LanguageViewModel>();
         GCodeViewer = features.Optional<GCodeViewerViewModel>();
@@ -134,7 +132,6 @@ public partial class MainViewModel : ObservableObject
     // Phase 1-2: New ViewModels for migrated controls
     public GCodeListViewModel? GCodeList { get; }
     public MacroExecuteViewModel? MacroExecute { get; }
-    public WorkParametersViewModel? WorkParameters { get; }
     public THCMonitorViewModel? THCMonitor { get; }
 
     public LanguageViewModel? Language { get; }
@@ -187,4 +184,3 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _windowTitle = "GrblPilot";
 }
-

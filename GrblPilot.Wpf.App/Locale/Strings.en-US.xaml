@@ -44,7 +44,6 @@
     <sys:String x:Key="Settings_Import">Import</sys:String>
     <sys:String x:Key="Menu_Tools">Tools</sys:String>
     <sys:String x:Key="Tool_Add">Add tool</sys:String>
-    <sys:String x:Key="Work_Tool">Tool:</sys:String>
     <sys:String x:Key="DRO_ZeroA">Zero A (G92 A0)</sys:String>
     <sys:String x:Key="DRO_ZeroB">Zero B (G92 B0)</sys:String>
     <sys:String x:Key="DRO_ZeroC">Zero C (G92 C0)</sys:String>
@@ -96,7 +95,6 @@
     <sys:String x:Key="Errors_Errors">Errors</sys:String>
     <sys:String x:Key="Menu_Offsets">Offsets</sys:String>
     <sys:String x:Key="Offset_Values">Offset values</sys:String>
-    <sys:String x:Key="Work_Offsets">Offsets:</sys:String>
     <sys:String x:Key="Settings_RestoreDefaults">Restore defaults</sys:String>
     <sys:String x:Key="Grbl_Home">Home</sys:String>
     <sys:String x:Key="Menu_Wiki">_Wiki</sys:String>
@@ -107,7 +105,6 @@
     <sys:String x:Key="Grbl_OverrideSpindleLabel">Spindle:</sys:String>
     <sys:String x:Key="Probing_FeedRate">Feed rate:</sys:String>
     <sys:String x:Key="Job_PauseTip">Pause the job</sys:String>
-    <sys:String x:Key="Work_Parameters">Work parameters</sys:String>
     <sys:String x:Key="Grbl_Unlock">Unlock</sys:String>
     <sys:String x:Key="Common_Save">Save</sys:String>
     <sys:String x:Key="Grbl_CoolantSection">Coolant</sys:String>
@@ -142,7 +139,6 @@
     <sys:String x:Key="App_Port">Port:</sys:String>
     <sys:String x:Key="Grbl_ProgramTab">Program</sys:String>
     <sys:String x:Key="Probing_Start">Start probe</sys:String>
-    <sys:String x:Key="Work_Probe">Probe:</sys:String>
     <sys:String x:Key="Menu_Probing">Probing</sys:String>
     <sys:String x:Key="Probing_RequiresConnection">Probing is enabled once GrblHAL is connected.</sys:String>
     <sys:String x:Key="Offset_CurrentPosition">Current position</sys:String>
@@ -165,8 +161,6 @@
     <sys:String x:Key="GCode_ColumnSent">Sent</sys:String>
     <sys:String x:Key="GCode_ColumnGCode">GCode</sys:String>
     <sys:String x:Key="Grbl_RpmLabel">RPM</sys:String>
-    <sys:String x:Key="Signals_Tlo">TLO</sys:String>
-    <sys:String x:Key="Signals_TloRef">TLO ref'd</sys:String>
     <sys:String x:Key="Grbl_SpindleOff">Off</sys:String>
     <sys:String x:Key="Grbl_SpindleCW">CW</sys:String>
     <sys:String x:Key="Grbl_SpindleCCW">CCW</sys:String>

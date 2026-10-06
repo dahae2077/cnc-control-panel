@@ -254,7 +254,7 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
             // THC 모니터는 조건부라 뺀다(컨트롤러가 보고할 때만 보인다).
             string[] widgets =
             [
-                "work.view", "coolant.view", "spindle.view", "override.view", "macro.view",
+                "coolant.view", "spindle.view", "override.view", "macro.view",
             ];
 
             foreach (string id in widgets)
@@ -264,6 +264,11 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
             // 기계 좌표 위젯은 DRO 가 축마다 M 값을 보여 주므로 없어졌다.
             session.Ui.Find("machinePos.view").Should().BeNull(
                 "the machine position widget was folded into the DRO");
+
+            // 작업 매개변수 위젯은 오프셋 탭과 중복이고(좌표계 값도 보여주지 않는다) 표시가 실제
+            // 활성 좌표계·공구와 어긋나 제거했다 — 좌표계·공구는 오프셋 탭과 Job 흐름이 담당한다.
+            session.Ui.Find("work.view").Should().BeNull(
+                "the work parameters widget was folded into the offsets tab");
         });
 
     [Fact]

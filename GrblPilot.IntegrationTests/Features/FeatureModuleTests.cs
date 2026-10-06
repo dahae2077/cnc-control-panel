@@ -16,7 +16,6 @@ using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.Tools;
 using GrblPilot.UI.Features.ToolWindows;
 using GrblPilot.UI.Features.Viewer;
-using GrblPilot.UI.Features.WorkParameters;
 
 namespace GrblPilot.IntegrationTests.Features;
 
@@ -54,7 +53,6 @@ public class FeatureModuleTests
         ],
         ["Mdi"] = [typeof(MDIViewModel)],
         ["Macro"] = [typeof(MacroExecuteViewModel), typeof(MacroEditorViewModel)],
-        ["WorkParameters"] = [typeof(WorkParametersViewModel)],
         ["Console"] = [typeof(ConsoleViewModel)],
         ["Offsets"] = [typeof(OffsetViewModel)],
         ["Tools"] = [typeof(ToolViewModel)],
