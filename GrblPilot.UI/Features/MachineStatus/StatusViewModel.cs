@@ -223,20 +223,30 @@ public partial class StatusViewModel : ObservableObject
     /// buttons start the spindle at.
     /// </summary>
     /// <remarks>
-    /// A change goes out as a bare <c>S</c> word, which is modal: it sets the speed without starting
-    /// anything, so dialling while the spindle is stopped is safe and turning it up while it runs
-    /// takes effect at once.
+    /// The readout follows the slider as it is dragged (it is the same bound value), and the write to
+    /// the controller waits for the drop (<see cref="CommitSpindleSpeedCommand"/>). What goes out is a
+    /// bare <c>S</c> word, which is modal: it sets the speed without starting anything, so dialling
+    /// while the spindle is stopped is safe and turning it up while it runs takes effect at once.
     /// </remarks>
     [ObservableProperty]
     private double _spindleRpmTarget;
 
-    partial void OnSpindleRpmTargetChanged(double value) => _ = SendSpindleSpeedAsync(value);
+    /// <summary>
+    /// The operator let go of the speed slider: tell the controller the speed they ended up on.
+    /// </summary>
+    /// <remarks>
+    /// Dialling sends nothing — a 420 px track would put a line on the link for every pixel, and every
+    /// speed between two positions the operator never meant to stop at. One <c>S</c> word on the drop
+    /// says the same thing.
+    /// </remarks>
+    [RelayCommand]
+    private async Task CommitSpindleSpeedAsync() => await SendSpindleSpeedAsync(SpindleRpmTarget);
 
     /// <summary>Tells the controller the new speed. Neither starts nor stops the spindle.</summary>
     private async Task SendSpindleSpeedAsync(double rpm)
     {
-        // Nothing to say to a controller that is not answering; the next move of the slider tries
-        // again, which is better than failing the panel over a speed the operator can re-dial.
+        // Nothing to say to a controller that is not answering; the next commit tries again, which is
+        // better than failing the panel over a speed the operator can re-dial.
         if (rpm <= 0d)
             return;
 

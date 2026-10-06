@@ -8,6 +8,7 @@
  */
 
 using System.Windows.Controls;
+using GrblPilot.Wpf.App.Controls;
 using GrblPilot.Wpf.App.Features.Console;
 using Xunit.Abstractions;
 
@@ -64,6 +65,46 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 "the tool-change prompt is hidden until the controller asks for one");
 
             session.Ui.Capture(artifacts.ScreenPath);
+        });
+
+    /// <summary>
+    /// The spindle speed slider: the number beside it follows the drag, and the controller only hears
+    /// about the speed when the operator lets go. A drag itself needs mouse input, which this harness
+    /// must not inject, so the movement is made by moving the slider's value and the drop goes through
+    /// the control's own <c>Commit()</c> — the same shape as <c>JogButton.Press/Release</c>.
+    /// </summary>
+    [Fact]
+    public void TheSpindleSlider_TalksToTheControllerOnlyWhenItIsLetGo() =>
+        RunScenario("spindle-slider-commit", (session, _) =>
+        {
+            using var simulator = new SimulatorFixture(session.Log);
+            Connect(session, simulator);
+
+            // The range is the controller's own ($30), so the dial is live once it has been read.
+            session.Ui.WaitFor(() => session.Status.HasSpindleRange, TimeSpan.FromSeconds(10))
+                .Should().BeTrue($"the spindle range must arrive on connect\n{session.DumpState()}");
+
+            var slider = session.Ui.Require<CommitSlider>("spindle.slider.rpm");
+            slider.IsEnabled.Should().BeTrue("the range is known, so the dial is live");
+
+            // Dragging: the value passes through speeds the operator never meant to stop at.
+            slider.Value = 3000d;
+            slider.Value = 6000d;
+            session.Ui.Pump();
+
+            session.Ui.Text("spindle.text.rpm").Should().Be("6000",
+                "the number beside the slider follows the drag");
+            session.Log.Lines.Should().NotContain(line => line.Contains("S3000"),
+                "a speed the operator passed through must not reach the controller");
+            session.Log.Lines.Should().NotContain(line => line.Contains("S6000"),
+                "nor the one they have not let go of yet");
+
+            // Letting go.
+            slider.Commit();
+
+            session.Ui.WaitFor(() => session.Log.Lines.Any(line => line.Contains("S6000")),
+                    TimeSpan.FromSeconds(5))
+                .Should().BeTrue($"the drop must tell the controller\n{session.DumpState()}");
         });
 
     /// <summary>

@@ -61,21 +61,28 @@ public sealed class StatusViewModelTests
     }
 
     /// <summary>
-    /// 슬라이더가 움직이면 컨트롤러에 S 워드를 보낸다. S 는 모달이라 스핀들을 돌리지 않고 속도만
-    /// 정한다 — 방향 버튼이 그 속도로 돌리기 시작한다.
+    /// 슬라이더를 미는 동안에는 컨트롤러에 아무것도 보내지 않는다 — 옆의 숫자(값)만 따라온다. 손을 뗄 때
+    /// 한 번 보낸다. 화면의 수백 픽셀마다 한 줄씩 나가면 링크가 지나가는 속도로 가득 찬다. S 는
+    /// 모달이라 스핀들을 돌리지 않고 속도만 정한다 — 방향 버튼이 그 속도로 돌리기 시작한다.
     /// </summary>
     [Fact]
-    public async Task SpindleSpeed_GoesOutAsABareSWord()
+    public async Task SpindleSpeed_GoesOutOnceWhenTheDialIsLetGo()
     {
         IGrblProtocol grbl = Substitute.For<IGrblProtocol>();
         StatusViewModel status = new(grbl, Substitute.For<Core.Machine.IMachineState>(),
             new OverrideViewModel(grbl),
             Substitute.For<ICommunicationService>());
 
+        // 드래그: 지나가는 속도들.
+        status.SpindleRpmTarget = 3000;
         status.SpindleRpmTarget = 6000;
 
-        // 전송은 fire-and-forget 이라 한 박자 기다린다.
         await Task.Delay(50);
+
+        await grbl.DidNotReceive().SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+
+        // 드롭: 그때 한 번.
+        await status.CommitSpindleSpeedCommand.ExecuteAsync(null);
 
         await grbl.Received(1).SendLineAsync("S6000", Arg.Any<CancellationToken>());
     }
@@ -91,7 +98,7 @@ public sealed class StatusViewModelTests
 
         status.SpindleRpmTarget = 0;
 
-        await Task.Delay(50);
+        await status.CommitSpindleSpeedCommand.ExecuteAsync(null);
 
         await grbl.DidNotReceive().SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
