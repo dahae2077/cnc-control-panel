@@ -185,6 +185,8 @@
     <sys:String x:Key="Common_SendButton">Send</sys:String>
     <sys:String x:Key="Connection_ConnectButton">Connect</sys:String>
     <sys:String x:Key="Connection_DisconnectButton">Disconnect</sys:String>
+    <sys:String x:Key="Connection_StreamType">Stream type:</sys:String>
+    <sys:String x:Key="Connection_Host">Host / IP:</sys:String>
     <sys:String x:Key="GCode_ColumnLine">Line</sys:String>
     <sys:String x:Key="GCode_ColumnSent">Sent</sys:String>
     <sys:String x:Key="GCode_ColumnGCode">GCode</sys:String>

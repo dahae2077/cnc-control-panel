@@ -99,14 +99,7 @@ public class CommunicationService : ICommunicationService, IDisposable
 
             case StreamType.Telnet:
             {
-                string host = connectionString;
-                int port = 23;
-                if (connectionString.Contains(':'))
-                {
-                    var parts = connectionString.Split(':');
-                    host = parts[0];
-                    int.TryParse(parts[1], out port);
-                }
+                var (host, port) = SplitHostPort(connectionString, 23);
                 var telnet = (TelnetCommunicationStream)_factory.CreateTelnet(host, port);
                 ActiveStream = telnet;
                 _grbl.SetStream(telnet); // Subscribe before connect to catch welcome message
@@ -117,19 +110,23 @@ public class CommunicationService : ICommunicationService, IDisposable
 
             case StreamType.Tcp:
             {
-                string host = connectionString;
-                int port = 23;
-                if (connectionString.Contains(':'))
-                {
-                    var parts = connectionString.Split(':');
-                    host = parts[0];
-                    int.TryParse(parts[1], out port);
-                }
+                var (host, port) = SplitHostPort(connectionString, 5000);
                 var tcp = (TelnetCommunicationStream)_factory.CreateTcp(host, port);
                 ActiveStream = tcp;
                 _grbl.SetStream(tcp); // Subscribe before connect to catch welcome message
                 await tcp.ConnectAsync(ct);
                 if (tcp.LastError != null) LastError = tcp.LastError;
+                break;
+            }
+
+            case StreamType.WebSocket:
+            {
+                var ws = (WebSocketCommunicationStream)_factory.CreateWebSocket(
+                    ToWebSocketUrl(connectionString));
+                ActiveStream = ws;
+                _grbl.SetStream(ws); // Subscribe before connect to catch welcome message
+                await ws.ConnectAsync(ct);
+                if (ws.LastError != null) LastError = ws.LastError;
                 break;
             }
         }
@@ -176,5 +173,34 @@ public class CommunicationService : ICommunicationService, IDisposable
     {
         lock (_lock) { _activeStream?.Dispose(); _activeStream = null; }
         GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// Splits <c>"host:port"</c> (what the connection screen builds) into its parts, falling back to
+    /// <paramref name="defaultPort"/> when the port is missing or not a number.
+    /// </summary>
+    private static (string Host, int Port) SplitHostPort(string connectionString, int defaultPort)
+    {
+        int colon = connectionString.LastIndexOf(':');
+
+        if (colon < 0)
+            return (connectionString, defaultPort);
+
+        return (connectionString[..colon],
+                int.TryParse(connectionString[(colon + 1)..], out int port) ? port : defaultPort);
+    }
+
+    /// <summary>
+    /// Normalises what the operator typed into a URL for <see cref="WebSocketCommunicationStream"/>:
+    /// a bare <c>"host:port"</c> becomes <c>"ws://host:port"</c>, while a full <c>ws://</c> /
+    /// <c>wss://</c> URL is passed through unchanged.
+    /// </summary>
+    private static string ToWebSocketUrl(string connectionString)
+    {
+        if (connectionString.StartsWith("ws://", StringComparison.OrdinalIgnoreCase)
+            || connectionString.StartsWith("wss://", StringComparison.OrdinalIgnoreCase))
+            return connectionString;
+
+        return $"ws://{connectionString}";
     }
 }

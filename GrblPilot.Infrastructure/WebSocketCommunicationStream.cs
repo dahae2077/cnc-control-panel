@@ -62,7 +62,7 @@ public class WebSocketCommunicationStream : ICommunicationStream
 
     public bool IsOpen => _isOpen;
     public int OutCount => 0;
-    public StreamType Type => StreamType.Tcp;
+    public StreamType Type => StreamType.WebSocket;
     public CommandState State { get => _state; set => _state = value; }
 
     public int ReadByte()

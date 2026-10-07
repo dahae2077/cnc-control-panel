@@ -43,4 +43,14 @@ public class StreamFactoryTests
         stream.Type.Should().Be(StreamType.Tcp);
         stream.IsOpen.Should().BeFalse();
     }
+
+    [Fact]
+    public void CreateWebSocket_ReturnsWebSocketStream()
+    {
+        var stream = _factory.CreateWebSocket("ws://192.168.1.1:81");
+
+        stream.Should().BeOfType<WebSocketCommunicationStream>();
+        stream.Type.Should().Be(StreamType.WebSocket);
+        stream.IsOpen.Should().BeFalse();
+    }
 }

@@ -64,4 +64,29 @@ public class CommunicationServiceTests
         _service.Dispose();
         _service.ActiveStream.Should().BeNull();
     }
+
+    [Fact]
+    public async Task ConnectAsync_WebSocket_FailedConnect_ClearsStream()
+    {
+        // Nothing listens on port 1, so the WebSocket handshake fails and the stream is dropped. Uses
+        // the real factory: the substitute one cannot produce a stream to fail to open.
+        var service = new CommunicationService(new StreamFactory(), Substitute.For<IGrblProtocol>());
+
+        await service.ConnectAsync(StreamType.WebSocket, "ws://127.0.0.1:1/");
+
+        service.ActiveStream.Should().BeNull();
+        service.LastError.Should().NotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public async Task ConnectAsync_WebSocket_BareHostPort_IsTurnedIntoAUrl()
+    {
+        // The dialog can hand over "host:port" without the scheme; the service prefixes ws:// itself.
+        var service = new CommunicationService(new StreamFactory(), Substitute.For<IGrblProtocol>());
+
+        await service.ConnectAsync(StreamType.WebSocket, "127.0.0.1:1");
+
+        service.ActiveStream.Should().BeNull("nothing listens on port 1");
+        service.LastError.Should().NotBeNullOrEmpty();
+    }
 }

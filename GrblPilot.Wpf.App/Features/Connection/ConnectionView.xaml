@@ -1,57 +1,78 @@
 <UserControl x:Class="GrblPilot.Wpf.App.Features.Connection.ConnectionView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:GrblPilot.UI.Features.Connection;assembly=GrblPilot.UI"
              AutomationProperties.AutomationId="connection.view">
 
-    <!-- The Avalonia view used {DynamicResource SystemControlBackgroundChromeMediumBrush}, an
-         Avalonia theme key that does not exist in WPF; the system colour key always resolves. -->
-    <Border Padding="4" Background="{DynamicResource {x:Static SystemColors.ControlBrushKey}}">
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+    <!--
+      Connection settings: choose the link to the controller and open it.
 
-            <!-- Stream type (Serial / Telnet / TCP) -->
-            <ComboBox Grid.Column="0" Width="80"
-                      ItemsSource="{Binding StreamTypes}"
-                      SelectedItem="{Binding StreamType}"
-                      IsEnabled="{Binding IsNotConnected}"
-                      AutomationProperties.AutomationId="connection.combo.streamType" />
+      Four transports share one dialog. Serial shows the port name and the baud rate; telnet, raw TCP
+      and WebSocket share a host/IP + port pair. The two groups are mutually exclusive (IsSerial /
+      IsNetwork), so exactly one is on screen at a time and the type switch rewrites the connection
+      string behind whichever one is showing (ConnectionViewModel).
 
-            <!-- Connection string / Port -->
-            <TextBox Grid.Column="1" Width="120" Margin="4,0"
-                     Text="{Binding ConnectionString, UpdateSourceTrigger=PropertyChanged}"
+      The panel carries no background of its own: it inherits the dialog window's themed surface, the
+      same as the other auxiliary windows (stepper wizard, language). The Avalonia head used
+      {DynamicResource SystemControlBackgroundChromeMediumBrush}, an Avalonia theme key that does not
+      exist in WPF, which is why this panel used to paint itself with the system control colour.
+    -->
+    <StackPanel Margin="16">
+
+        <TextBlock Text="{DynamicResource Connection_StreamType}"
+                   FontWeight="SemiBold" Margin="0,0,0,4" />
+        <ComboBox ItemsSource="{Binding StreamTypes}"
+                  SelectedItem="{Binding StreamType}"
+                  IsEnabled="{Binding IsNotConnected}"
+                  MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                  AutomationProperties.AutomationId="connection.combo.streamType" />
+
+        <!-- Serial: port name and baud rate -->
+        <StackPanel Visibility="{Binding IsSerial, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="{DynamicResource App_Port}"
+                       FontWeight="SemiBold" Margin="0,0,0,4" />
+            <TextBox Text="{Binding PortName, UpdateSourceTrigger=PropertyChanged}"
                      IsEnabled="{Binding IsNotConnected}"
-                     AutomationProperties.AutomationId="connection.box.string" />
+                     MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                     AutomationProperties.AutomationId="connection.box.portName" />
 
-            <!-- Baud rate (serial only) — integer items so the selection round-trips -->
-            <ComboBox Grid.Column="2" Width="80"
-                      ItemsSource="{Binding BaudRates}"
+            <TextBlock Text="{DynamicResource App_Baud}"
+                       FontWeight="SemiBold" Margin="0,0,0,4" />
+            <ComboBox ItemsSource="{Binding BaudRates}"
                       SelectedItem="{Binding BaudRate}"
                       IsEnabled="{Binding IsNotConnected}"
+                      MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
                       AutomationProperties.AutomationId="connection.combo.baud" />
+        </StackPanel>
 
-            <!-- Connect / Disconnect -->
-            <Button Grid.Column="3" Content="{DynamicResource Connection_ConnectButton}" Margin="4,0" Width="70"
+        <!-- Network: host / IP and port (telnet, raw TCP, WebSocket) -->
+        <StackPanel Visibility="{Binding IsNetwork, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="{DynamicResource Connection_Host}"
+                       FontWeight="SemiBold" Margin="0,0,0,4" />
+            <TextBox Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}"
+                     IsEnabled="{Binding IsNotConnected}"
+                     MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                     AutomationProperties.AutomationId="connection.box.host" />
+
+            <TextBlock Text="{DynamicResource App_Port}"
+                       FontWeight="SemiBold" Margin="0,0,0,4" />
+            <TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}"
+                     IsEnabled="{Binding IsNotConnected}"
+                     MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                     AutomationProperties.AutomationId="connection.box.port" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <Button Content="{DynamicResource Connection_ConnectButton}" MinWidth="90" Margin="0,0,8,0"
                     Command="{Binding ConnectCommand}"
                     IsEnabled="{Binding IsNotConnected}"
                     AutomationProperties.AutomationId="connection.button.connect" />
-            <Button Grid.Column="4" Content="{DynamicResource Connection_DisconnectButton}" Width="70"
+            <Button Content="{DynamicResource Connection_DisconnectButton}" MinWidth="90"
                     Command="{Binding DisconnectCommand}"
                     IsEnabled="{Binding IsConnected}"
                     AutomationProperties.AutomationId="connection.button.disconnect" />
+        </StackPanel>
 
-            <!-- Last error -->
-            <TextBlock Grid.Column="5" Margin="8,0" VerticalAlignment="Center"
-                       Text="{Binding LastError}" Foreground="Red"
-                       TextTrimming="CharacterEllipsis"
-                       AutomationProperties.AutomationId="connection.text.error" />
-        </Grid>
-    </Border>
+        <TextBlock Text="{Binding LastError}" Foreground="Red" TextWrapping="Wrap"
+                   AutomationProperties.AutomationId="connection.text.error" />
+    </StackPanel>
 </UserControl>

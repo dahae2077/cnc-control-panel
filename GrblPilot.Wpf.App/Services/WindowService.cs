@@ -123,7 +123,7 @@ public sealed class WindowService : IWindowService
                 break;
             case ConnectionViewModel:
                 window = Host(new ConnectionView(), "dialog.connection",
-                    Text("Window_ConnectionSettings", "Connection settings"), 460, 300);
+                    Text("Window_ConnectionSettings", "Connection settings"), 460, 360);
                 break;
             case LanguageViewModel:
                 window = Host(new LanguageView(), "dialog.language",

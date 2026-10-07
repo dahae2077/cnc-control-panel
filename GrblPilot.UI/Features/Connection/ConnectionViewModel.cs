@@ -46,8 +46,19 @@ namespace GrblPilot.UI.Features.Connection;
 /// <summary>
 /// Manages communication connect / disconnect with Grbl controller.
 /// </summary>
+/// <remarks>
+/// The link is described by a single <see cref="ConnectionString"/> — <c>"COM3"</c> for a serial port,
+/// <c>"host:port"</c> for telnet / raw TCP, <c>"ws://host:port"</c> for WebSocket — because that is
+/// what <see cref="ICommunicationService.ConnectAsync"/> takes and what the debug auto-connect and the
+/// UI scenarios set directly. <see cref="Host"/> and <see cref="Port"/> are structured <em>views</em>
+/// over that one string so the connection dialog can offer an IP and a port as separate fields without
+/// a second source of truth that could drift from it.
+/// </remarks>
 public partial class ConnectionViewModel : ObservableObject
 {
+    /// <summary>Host offered when a network connection is first selected.</summary>
+    private const string DefaultHost = "192.168.1.1";
+
     private readonly ICommunicationService _commService;
 
     /// <summary>
@@ -57,10 +68,13 @@ public partial class ConnectionViewModel : ObservableObject
     public IReadOnlyList<int> BaudRates { get; } = [9600, 38400, 115200, 230400];
 
     /// <summary>
-    /// Stream types offered by the connection settings dialog. Items are the enum values
-    /// themselves so the combo box can bind the selection straight to <see cref="StreamType"/>.
+    /// Stream types offered by the connection settings dialog: a serial port, telnet, raw TCP or a
+    /// WebSocket — the four ways a controller is reached over a cable or the network. Items are the
+    /// enum values themselves so the combo box can bind the selection straight to
+    /// <see cref="StreamType"/>.
     /// </summary>
-    public IReadOnlyList<StreamType> StreamTypes { get; } = [StreamType.Serial, StreamType.Telnet, StreamType.Tcp];
+    public IReadOnlyList<StreamType> StreamTypes { get; } =
+        [StreamType.Serial, StreamType.Telnet, StreamType.Tcp, StreamType.WebSocket];
 
     public ConnectionViewModel(ICommunicationService commService)
     {
@@ -85,6 +99,8 @@ public partial class ConnectionViewModel : ObservableObject
     private int _baudRate = 115200;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSerial))]
+    [NotifyPropertyChangedFor(nameof(IsNetwork))]
     private StreamType _streamType = StreamType.Serial;
 
     [ObservableProperty]
@@ -95,6 +111,35 @@ public partial class ConnectionViewModel : ObservableObject
 
     /// <summary>Inverse of IsConnected for UI bindings that need a "can connect" guard.</summary>
     public bool IsNotConnected => !IsConnected;
+
+    /// <summary>True when the selected stream is a serial port (the dialog shows port name + baud).</summary>
+    public bool IsSerial => StreamType == StreamType.Serial;
+
+    /// <summary>Inverse of <see cref="IsSerial"/>: telnet, raw TCP or WebSocket (host + port are shown).</summary>
+    public bool IsNetwork => !IsSerial;
+
+    /// <summary>
+    /// Host / IP of the network link, read and written through <see cref="ConnectionString"/>.
+    /// </summary>
+    public string Host
+    {
+        get => SplitEndpoint(ConnectionString).Host;
+        set => ConnectionString = ComposeEndpoint(StreamType, value, Port);
+    }
+
+    /// <summary>
+    /// TCP port of the network link, read and written through <see cref="ConnectionString"/>. Falls back
+    /// to the stream type's default port (23 / 5000 / 81) when the string carries none.
+    /// </summary>
+    public int Port
+    {
+        get
+        {
+            int port = SplitEndpoint(ConnectionString).Port;
+            return port > 0 ? port : DefaultPort(StreamType);
+        }
+        set => ConnectionString = ComposeEndpoint(StreamType, Host, value);
+    }
 
     /// <summary>
     /// Open a communication stream to the controller.
@@ -161,9 +206,64 @@ public partial class ConnectionViewModel : ObservableObject
         ConnectionString = value switch
         {
             StreamType.Serial => PortName,
-            StreamType.Telnet => "192.168.1.1:23",
-            StreamType.Tcp => "192.168.1.1:5000",
-            _ => ConnectionString
+            // Telnet / raw TCP / WebSocket: the operator's typed host is not remembered across a type
+            // switch (the string only ever held one endpoint), so start from the standard host.
+            _ => ComposeEndpoint(value, DefaultHost, DefaultPort(value)),
         };
+    }
+
+    /// <summary>
+    /// Host and Port are views over the string, so the dialog's fields have to hear about it when
+    /// anything replaces the string — the stream-type switch above, or a caller (debug auto-connect, a
+    /// UI scenario) assigning the connection string directly.
+    /// </summary>
+    partial void OnConnectionStringChanged(string value)
+    {
+        OnPropertyChanged(nameof(Host));
+        OnPropertyChanged(nameof(Port));
+    }
+
+    /// <summary>The default TCP port for a stream type (serial has none).</summary>
+    private static int DefaultPort(StreamType type) => type switch
+    {
+        StreamType.Telnet => 23,
+        StreamType.Tcp => 5000,
+        StreamType.WebSocket => 81,
+        _ => 0,
+    };
+
+    /// <summary>Builds the connection string for a network endpoint.</summary>
+    private static string ComposeEndpoint(StreamType type, string host, int port) =>
+        type == StreamType.WebSocket ? $"ws://{host}:{port}" : $"{host}:{port}";
+
+    /// <summary>
+    /// Splits a network connection string into host and port, understanding the WebSocket scheme
+    /// (<c>ws://</c> / <c>wss://</c>) and a bracketed IPv6 literal. A string with no usable port
+    /// reports 0 so the caller can substitute the type's default.
+    /// </summary>
+    private static (string Host, int Port) SplitEndpoint(string connectionString)
+    {
+        string value = connectionString;
+
+        if (value.StartsWith("ws://", StringComparison.OrdinalIgnoreCase))
+            value = value[5..];
+        else if (value.StartsWith("wss://", StringComparison.OrdinalIgnoreCase))
+            value = value[6..];
+
+        if (value.StartsWith('['))
+        {
+            int close = value.IndexOf(']');
+            if (close >= 0)
+            {
+                string host = value[1..close];
+                string rest = value[(close + 1)..].TrimStart(':');
+                return (host, int.TryParse(rest, out int v6Port) ? v6Port : 0);
+            }
+        }
+
+        int colon = value.LastIndexOf(':');
+        return colon < 0
+            ? (value, 0)
+            : (value[..colon], int.TryParse(value[(colon + 1)..], out int port) ? port : 0);
     }
 }

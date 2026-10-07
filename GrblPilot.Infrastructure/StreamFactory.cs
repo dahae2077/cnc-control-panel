@@ -46,6 +46,9 @@ public interface IStreamFactory
     ICommunicationStream CreateSerial(string portName, int baudRate = 115200);
     ICommunicationStream CreateTelnet(string host, int port = 23);
     ICommunicationStream CreateTcp(string host, int port = 5000);
+
+    /// <summary>Creates a WebSocket stream from a full <c>ws://</c> / <c>wss://</c> URL.</summary>
+    ICommunicationStream CreateWebSocket(string url);
 }
 
 /// <summary>
@@ -65,4 +68,6 @@ public class StreamFactory : IStreamFactory
         stream.Type = StreamType.Tcp;
         return stream;
     }
+
+    public ICommunicationStream CreateWebSocket(string url) => new WebSocketCommunicationStream(url);
 }

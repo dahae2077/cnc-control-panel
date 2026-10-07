@@ -10,7 +10,8 @@ public enum StreamType
 {
     Serial,
     Telnet,
-    Tcp
+    Tcp,
+    WebSocket
 }
 
 public enum ResetMode

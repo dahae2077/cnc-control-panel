@@ -8,6 +8,7 @@
  */
 
 using System.Windows;
+using GrblPilot.Core.Communication;
 using GrblPilot.UI.Features.Connection;
 using GrblPilot.Wpf.App.Features.AppConfig;
 using GrblPilot.Wpf.App.Features.Connection;
@@ -68,6 +69,38 @@ public sealed class DialogUiTests(ITestOutputHelper output) : UiTestBase(output)
                 "the dialog binds the shell's own connection ViewModel");
         });
 
+    /// <summary>
+    /// The connection dialog swaps its input fields with the transport: serial takes a port name and a
+    /// baud rate, while telnet / raw TCP / WebSocket take a host/IP and a port.
+    /// </summary>
+    [Fact]
+    public void ConnectionSettings_ShowsTheFieldsForTheChosenTransport() =>
+        RunScenario("dialog-connection-network", (session, artifacts) =>
+        {
+            OpenConnectionDialog(session, StreamType.Tcp, ui =>
+            {
+                ui.IsVisibleAndSized("connection.box.host")
+                    .Should().BeTrue("a network link is addressed by IP/host");
+                ui.IsVisibleAndSized("connection.box.port")
+                    .Should().BeTrue("a network link needs a port");
+                ui.IsVisibleAndSized("connection.box.portName")
+                    .Should().BeFalse("the serial port-name field must be hidden for a network link");
+
+                // A picture of the dialog itself: the window's own capture is the shell, and this panel
+                // is what the operator reads when aiming at a controller (debug bundle).
+                ui.CaptureElement("connection.view",
+                    Path.Combine(artifacts.Root, "connection-network.png"));
+            });
+
+            OpenConnectionDialog(session, StreamType.Serial, ui =>
+            {
+                ui.IsVisibleAndSized("connection.box.portName")
+                    .Should().BeTrue("a serial link is addressed by port name");
+                ui.IsVisibleAndSized("connection.box.host")
+                    .Should().BeFalse("the host field must be hidden for a serial link");
+            });
+        });
+
     [Fact]
     public void OpeningLanguageSettings_ShowsTheLanguageView() =>
         RunScenario("dialog-language", (session, _) =>
@@ -119,4 +152,18 @@ public sealed class DialogUiTests(ITestOutputHelper output) : UiTestBase(output)
             dialog.Should().NotBeNull();
             Ui.RequireView<StepperCalibrationView>(dialog!).Should().BeOfType<StepperCalibrationView>();
         });
+
+    /// <summary>
+    /// Selects <paramref name="type"/> on the connection ViewModel, opens the settings dialog and runs
+    /// <paramref name="inspect"/> against its controls while it is up.
+    /// </summary>
+    private static void OpenConnectionDialog(UiSession session, StreamType type, Action<Ui> inspect)
+    {
+        session.Main.Connection.StreamType = type;
+        session.Ui.Pump();
+
+        session.Ui.RunModal(
+            () => session.Main.ToolWindows!.OpenConnectionSettingsCommand.Execute(null),
+            window => inspect(new Ui(window)));
+    }
 }

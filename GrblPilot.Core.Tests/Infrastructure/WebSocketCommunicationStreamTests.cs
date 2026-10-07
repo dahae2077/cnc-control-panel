@@ -16,7 +16,7 @@ public class WebSocketCommunicationStreamTests
     {
         var stream = new WebSocketCommunicationStream("ws://192.168.1.1:81");
         stream.IsOpen.Should().BeFalse();
-        stream.Type.Should().Be(StreamType.Tcp);
+        stream.Type.Should().Be(StreamType.WebSocket);
     }
 
     [Fact]
