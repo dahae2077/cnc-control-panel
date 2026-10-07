@@ -105,6 +105,7 @@ public partial class StatusViewModel : ObservableObject
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanControl))]
+    [NotifyCanExecuteChangedFor(nameof(SoftResetCommand))]
     private bool _isControllerConnected;
 
     /// <summary>Gate for the controller controls in the bar: Home, Unlock, Reset.</summary>
@@ -405,7 +406,12 @@ public partial class StatusViewModel : ObservableObject
     /// <summary>
     /// Send a soft-reset (Ctrl-X) to the controller.
     /// </summary>
-    [RelayCommand]
+    /// <remarks>
+    /// The gate is on the command, not only on the button: Ctrl-X invokes this command directly
+    /// (MainWindow's key binding), and a shortcut that resets a machine with no link is a press the
+    /// operator would never be told about.
+    /// </remarks>
+    [RelayCommand(CanExecute = nameof(CanControl))]
     private async Task SoftResetAsync(CancellationToken ct)
     {
         await _grbl.SoftResetAsync(ct);

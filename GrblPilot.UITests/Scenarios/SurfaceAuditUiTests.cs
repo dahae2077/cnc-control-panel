@@ -9,11 +9,13 @@
  */
 
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
 using GrblPilot.Wpf.App.Controls;
 using Xunit.Abstractions;
@@ -209,6 +211,64 @@ public sealed class SurfaceAuditUiTests(ITestOutputHelper output) : UiTestBase(o
                 "a radio group is display plus a command, never a two-way write-back:\n" +
                 string.Join("\n", offenders));
         });
+
+    /// <summary>
+    /// A keyboard shortcut a control advertises in its tooltip has to be bound — and to that control's own
+    /// command.
+    /// </summary>
+    /// <remarks>
+    /// The tip is the operator's only notice that a key exists (the Reset button reads "Ctrl-X — 소프트
+    /// 리셋"), so a tip with nothing behind it is a promise the app does not keep: pressing the key does
+    /// nothing, or — in a focused text box, where Ctrl-X is cut — something else entirely. Comparing the
+    /// binding with the button's <b>own</b> command also keeps the two from drifting apart, and makes a
+    /// gesture claimed by two controls fail whichever of them the binding does not run.
+    /// </remarks>
+    [Fact]
+    public void EveryAdvertisedShortcut_IsBoundToItsControlCommand() =>
+        RunScenario("surface-shortcuts", (session, _) =>
+        {
+            var offenders = new List<string>();
+            TabControl main = session.Ui.Require<TabControl>("shell.tabs.main");
+
+            for (int index = 0; index < main.Items.Count; index++)
+            {
+                session.Ui.SelectTab((TabItem)main.Items[index]);
+
+                foreach (ButtonBase button in Buttons(session.Ui.Window))
+                {
+                    if (button.ToolTip is not string tip || button.Command is not { } command)
+                        continue;
+
+                    Match shortcut = AdvertisedShortcut(tip);
+
+                    if (!shortcut.Success)
+                        continue;
+
+                    if (!IsBound(session.Ui.Window, shortcut, command))
+                        offenders.Add($"{AutomationProperties.GetAutomationId(button)} " +
+                                      $"('{Label(button)}') advertises '{shortcut.Value}' with nothing " +
+                                      "bound to its command");
+                }
+            }
+
+            offenders.Should().BeEmpty(
+                "a tip that names a key is the operator's only notice that the key exists, so the key has " +
+                "to run that control's command (MainWindow.InputBindings):\n" + string.Join("\n", offenders));
+        });
+
+    /// <summary>The keyboard gesture a tip advertises (<c>Ctrl+X</c>), or a no-match when it names none.</summary>
+    private static Match AdvertisedShortcut(string tip) => Regex.Match(tip, @"Ctrl\s*\+\s*([A-Za-z0-9])");
+
+    /// <summary>Whether the window binds <paramref name="gesture"/> to <paramref name="command"/>.</summary>
+    private static bool IsBound(Window window, Match gesture, ICommand command)
+    {
+        var key = (Key)Enum.Parse(typeof(Key), gesture.Groups[1].Value.ToUpperInvariant());
+
+        return window.InputBindings.OfType<KeyBinding>().Any(binding =>
+            binding.Modifiers == ModifierKeys.Control
+            && binding.Key == key
+            && ReferenceEquals(binding.Command, command));
+    }
 
     /// <summary>
     /// Whether pressing the button does something. Three shapes count, and they are the three ways this

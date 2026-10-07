@@ -44,6 +44,17 @@
       switch. Labels come from the string dictionaries through {DynamicResource}.
     -->
 
+    <Window.InputBindings>
+        <!--
+          The keyboard shortcut the Reset button's own tip advertises (Grbl_SoftResetTip: "Ctrl-X —
+          soft reset"). It is bound to the same command the button is, so the two cannot drift and the
+          tip cannot promise a key that does nothing. A text box keeps Ctrl-X for cutting, so this
+          fires from anywhere else on the panel — and the command refuses to send while there is no
+          link (StatusViewModel.CanControl).
+        -->
+        <KeyBinding Key="X" Modifiers="Control" Command="{Binding Status.SoftResetCommand}" />
+    </Window.InputBindings>
+
     <Grid>
         <DockPanel>
             <!-- ── 1. Menu bar ── -->
