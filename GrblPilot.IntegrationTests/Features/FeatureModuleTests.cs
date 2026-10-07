@@ -68,7 +68,7 @@ public class FeatureModuleTests
         ["ToolWindows"] =
         [
             typeof(AboutViewModel), typeof(ErrorsAndAlarmsViewModel), typeof(PIDLogViewModel),
-            typeof(StepperCalibrationViewModel), typeof(TrinamicViewModel), typeof(PortDialogViewModel),
+            typeof(StepperCalibrationViewModel), typeof(PortDialogViewModel),
         ],
     };
 

@@ -58,7 +58,6 @@ public class GrblFirmwareInfo
     public string Identity { get; private set; } = string.Empty;
     public string Options { get; private set; } = string.Empty;
     public string NewOptions { get; private set; } = string.Empty;
-    public string TrinamicDrivers { get; private set; } = string.Empty;
     public int SerialBufferSize { get; private set; } = 128;
     public int PlanBufferSize { get; private set; } = 16;
     public bool ReportProbeResult { get; set; } = false;
@@ -354,7 +353,7 @@ public class GrblFirmwareInfo
     }
 
     /// <summary>
-    /// Parse the NEWOPT field, e.g. "TMC=2209,ENUMS,EXPR,ATC,FS,SD"
+    /// Parse the NEWOPT field, e.g. "ENUMS,EXPR,ATC"
     /// </summary>
     public void ParseNewOptions(string newopt)
     {
@@ -363,11 +362,7 @@ public class GrblFirmwareInfo
 
         foreach (string value in items)
         {
-            if (value.StartsWith("TMC=", StringComparison.Ordinal))
-            {
-                TrinamicDrivers = value.Substring(4);
-            }
-            else if (value.StartsWith("ATC=", StringComparison.Ordinal))
+            if (value.StartsWith("ATC=", StringComparison.Ordinal))
             {
                 HasATC = true;
             }
