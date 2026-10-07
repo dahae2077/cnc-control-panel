@@ -37,7 +37,8 @@ public class ToolpathRendererTests
 
         camera.FitToBox(geometry.Bounds, Viewport);
 
-        geometry.SegmentCount.Should().BeGreaterThan(ToolpathRenderer.MovingSegmentBudget);
+        geometry.SegmentCount.Should().BeGreaterThan(ToolpathRenderer.MovingPixelBudget,
+            "the budget is counted in pixels, so this program only exceeds it by what it paints");
 
         int complete = CountDrawnPixels(renderer, geometry, camera, moving: false);
         int moving = CountDrawnPixels(renderer, geometry, camera, moving: true);

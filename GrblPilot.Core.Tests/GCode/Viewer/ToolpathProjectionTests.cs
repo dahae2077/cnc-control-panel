@@ -3,8 +3,9 @@ using GrblPilot.Core.GCode.Viewer;
 namespace GrblPilot.Core.Tests.GCode.Viewer;
 
 /// <summary>
-/// Pins what the renderer receives each frame: segments grouped by move type, the executed
-/// overlay, culling of what the view cannot show, and buffer reuse across frames.
+/// Pins what the renderer receives each frame: segments grouped by move type, the executed overlay,
+/// culling of what the view cannot show, buffer reuse across frames, and the stride a frame drawn from
+/// a program too large for it is limited to.
 /// </summary>
 public class ToolpathProjectionTests
 {
@@ -156,27 +157,64 @@ public class ToolpathProjectionTests
         projection.CutLength.Should().Be(4);
     }
 
-    [Theory]
-    [InlineData(100, 8000, 1)]        // inside the budget: draw everything
-    [InlineData(8000, 8000, 1)]
-    [InlineData(16000, 8000, 2)]
-    [InlineData(50001, 8000, 7)]      // rounded up, so at most the budget is drawn
-    public void StrideFor_KeepsAMovingFrameWithinTheBudget(int segmentCount, int budget, int expected)
+    [Fact]
+    public void StrideForLength_LeavesAPathThatFitsTheBudgetAlone()
     {
-        int stride = ToolpathProjector.StrideFor(segmentCount, budget);
+        ToolpathGeometry geometry = LongPasses(30);
+        var camera = Fitted(geometry);
 
-        stride.Should().Be(expected);
+        ToolpathProjector.StrideForLength(geometry, camera, Viewport, pixelBudget: 1_000_000)
+            .Should().Be(1);
+    }
 
-        int drawn = (segmentCount + stride - 1) / stride;
+    [Fact]
+    public void StrideForLength_StepsOverAPathThatDoesNotFit()
+    {
+        // Thirty passes across the pane paint far more than a small budget allows, so a moving frame
+        // takes every nth move — and a smaller budget never means fewer of them.
+        ToolpathGeometry geometry = LongPasses(30);
+        var camera = Fitted(geometry);
 
-        drawn.Should().BeLessThanOrEqualTo(budget);
+        int wide = ToolpathProjector.StrideForLength(geometry, camera, Viewport, pixelBudget: 40_000);
+        int narrow = ToolpathProjector.StrideForLength(geometry, camera, Viewport, pixelBudget: 4_000);
+
+        wide.Should().BeGreaterThan(1, "the budget is far below what the path paints");
+        narrow.Should().BeGreaterThanOrEqualTo(wide, "a smaller budget can never draw more");
     }
 
     [Theory]
-    [InlineData(100, 0)]
-    [InlineData(100, -5)]
-    public void StrideFor_WithABudgetThatMakesNoSense_DrawsEverything(int segmentCount, int budget)
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void StrideForLength_WithoutABudget_DrawsEverything(int pixelBudget)
     {
-        ToolpathProjector.StrideFor(segmentCount, budget).Should().Be(1);
+        ToolpathGeometry geometry = LongPasses(30);
+
+        ToolpathProjector.StrideForLength(geometry, Fitted(geometry), Viewport, pixelBudget)
+            .Should().Be(1);
+    }
+
+    /// <summary>A raster of long passes: few moves, each painting much of the pane.</summary>
+    private static ToolpathGeometry LongPasses(int passes)
+    {
+        var blocks = new List<string> { "G21", "G90", "G0 X0 Y0" };
+
+        for (int pass = 0; pass < passes; pass++)
+        {
+            double y = pass * 2d;
+
+            blocks.Add($"G0 X{(pass % 2 == 0 ? 0 : 100)} Y{y}");
+            blocks.Add($"G1 X{(pass % 2 == 0 ? 100 : 0)} Y{y} F600");
+        }
+
+        return ViewerTestSupport.Build(blocks.ToArray());
+    }
+
+    private static ViewerCamera Fitted(ToolpathGeometry geometry)
+    {
+        var camera = new ViewerCamera();
+        camera.SetViewMode(ViewerCamera.ModeXY);
+        camera.FitToBox(geometry.Bounds, Viewport);
+
+        return camera;
     }
 }

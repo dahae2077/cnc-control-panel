@@ -1,7 +1,7 @@
 /*
  * ToolpathRenderer.cs - part of ioSender App (WPF)
  *
- * v0.02 / 2026-10-07 / Io Engineering (Terje Io)
+ * v0.03 / 2026-10-07 / Io Engineering (Terje Io)
  */
 
 using System.Windows;
@@ -20,9 +20,9 @@ namespace GrblPilot.Wpf.App.Rendering;
 /// GPU buffer — and, because consecutive segments are joined into one figure (see
 /// <see cref="BuildGeometry"/>), also the cheap end of that middle ground: WPF charges by figure.
 /// <para>
-/// Big programs are drawn with a stride while the camera is being moved (see <see cref="Render"/>),
-/// because a full repaint of a few hundred thousand moves cannot keep up with a drag. The frame the
-/// user settles on is always the complete path.
+/// Big programs are drawn with a stride while the camera is moving (see <see cref="Render"/>), because a
+/// full repaint of a few hundred thousand moves cannot keep up with a drag. The frame the user settles
+/// on is always the complete path.
 /// </para>
 /// </remarks>
 public sealed class ToolpathRenderer
@@ -44,17 +44,17 @@ public sealed class ToolpathRenderer
     private const float JoinEpsilon = 0.01f;
 
     /// <summary>
-    /// Segments drawn from a large program while the camera moves: the frame a drag shows is a stride
-    /// of the program, and this is how many of its moves may go into it.
+    /// How much path, in pixels, a frame drawn while the camera moves may put on screen.
     /// </summary>
     /// <remarks>
-    /// What such a frame costs is what WPF charges per figure, and a strided frame's segments do not
-    /// touch, so each one is its own figure. Measured on the viewer harness (2026-10-07, the same
-    /// 50,000-move program turned at the same view): 8,000 segments came to 22.9 FPS — 44 ms of frame,
-    /// which is the stutter a rotation showed — and 3,000 to 51.1 FPS. The budget is set so a turning
-    /// frame fits the 16 ms a 60 Hz display gives it.
+    /// A budget counted in segments does not work: what a frame costs is the length of what it paints,
+    /// and a program of a few thousand segments can still paint 137,000 px of screen (the facing sample:
+    /// 150 ms a frame, 6.6 FPS) while another of 50,000 paints 7,000 px and holds the 60 Hz cap. At the
+    /// measured cost of about 1.1 µs a pixel, this budget is a frame of about 9 ms — and it is what a
+    /// running job draws with too, because a job draws the same way (see
+    /// <see cref="ToolpathProjector.StrideForLength"/>).
     /// </remarks>
-    public const int MovingSegmentBudget = 3000;
+    public const int MovingPixelBudget = 8_000;
 
     private readonly ToolpathProjection _projection = new();
 
@@ -62,16 +62,16 @@ public sealed class ToolpathRenderer
     /// Project the toolpath for the current camera and draw it.
     /// </summary>
     /// <param name="moving">
-    /// True while the user is dragging or zooming: a program larger than
-    /// <see cref="MovingSegmentBudget"/> moves is then drawn as a sample of itself (see
-    /// <see cref="ToolpathProjector.LodFor"/>), so the drag stays responsive.
+    /// True while the camera is moving or a job is running: a program that paints more than
+    /// <see cref="MovingPixelBudget"/> pixels is then drawn with a stride, so the frame stays inside its
+    /// budget.
     /// </param>
     public void Render(DrawingContext context, ToolpathGeometry geometry, ViewerCamera camera,
                        ViewportSize viewport, IGCodeViewerConfig config, int executedSegments,
                        bool moving = false)
     {
         ToolpathProjector.Project(geometry, camera, viewport, executedSegments, _projection,
-            moving ? ToolpathProjector.StrideFor(geometry.SegmentCount, MovingSegmentBudget) : 1);
+            moving ? ToolpathProjector.StrideForLength(geometry, camera, viewport, MovingPixelBudget) : 1);
 
         DrawGroup(context, _projection.Rapid, _projection.RapidLength,
             config.RapidMotionColor, RapidThickness);
