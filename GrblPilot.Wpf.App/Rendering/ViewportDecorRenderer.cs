@@ -1,7 +1,7 @@
 /*
  * ViewportDecorRenderer.cs - part of ioSender App (WPF)
  *
- * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-07 / Io Engineering (Terje Io)
  */
 
 using System.Globalization;
@@ -23,6 +23,11 @@ namespace GrblPilot.Wpf.App.Rendering;
 /// decorations and the geometry stay aligned. The corner widgets (the axis triad and the view cube)
 /// deliberately are not: they show the camera's orientation in fixed screen space, which is what makes
 /// them a reference — see <see cref="ViewCube"/>.
+/// <para>
+/// The colours the theme decides are taken from the viewer's background flag at the top of every frame
+/// (see <see cref="SetThemeColors"/>): the readout has to contrast with the background it is written on,
+/// and the cube's shading has to sit against it, so both have a set per theme rather than one set.
+/// </para>
 /// </remarks>
 public sealed class ViewportDecorRenderer
 {
@@ -50,9 +55,17 @@ public sealed class ViewportDecorRenderer
     private static readonly Brush AxisXBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xD3, 0x2F, 0x2F)));
     private static readonly Brush AxisYBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x38, 0x8E, 0x3C)));
     private static readonly Brush AxisZBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x19, 0x76, 0xD2)));
-    private static readonly Brush OverlayBrush = Frozen(new SolidColorBrush(Color.FromArgb(220, 230, 230, 230)));
-    private static readonly Brush CubeFaceBrush = Frozen(new SolidColorBrush(Color.FromArgb(40, 60, 60, 60)));
-    private static readonly Pen CubeEdgePen = Frozen(new Pen(
+
+    /// <summary>The readout on a dark and on a light viewer: it is written on the viewer's background.</summary>
+    private static readonly Brush OverlayOnDark = Frozen(new SolidColorBrush(Color.FromArgb(220, 230, 230, 230)));
+    private static readonly Brush OverlayOnLight = Frozen(new SolidColorBrush(Color.FromArgb(220, 30, 30, 30)));
+
+    /// <summary>The cube's shading, which has to sit against the viewer's background.</summary>
+    private static readonly Brush CubeFaceOnDark = Frozen(new SolidColorBrush(Color.FromArgb(40, 200, 200, 200)));
+    private static readonly Brush CubeFaceOnLight = Frozen(new SolidColorBrush(Color.FromArgb(40, 60, 60, 60)));
+    private static readonly Pen CubeEdgeOnDark = Frozen(new Pen(
+        Frozen(new SolidColorBrush(Color.FromArgb(180, 150, 150, 150))), 1d));
+    private static readonly Pen CubeEdgeOnLight = Frozen(new Pen(
         Frozen(new SolidColorBrush(Color.FromArgb(180, 90, 90, 90))), 1d));
 
     /// <summary>The cube's six faces, as the direction each looks out of.</summary>
@@ -67,6 +80,11 @@ public sealed class ViewportDecorRenderer
     private readonly Pen _axisXPen = Frozen(new Pen(AxisXBrush, 1.5d));
     private readonly Pen _axisYPen = Frozen(new Pen(AxisYBrush, 1.5d));
     private readonly Pen _axisZPen = Frozen(new Pen(AxisZBrush, 1.5d));
+
+    /// <summary>The colours that go with the background of the frame being drawn; see <see cref="SetThemeColors"/>.</summary>
+    private Brush _overlayBrush = OverlayOnDark;
+    private Brush _cubeFaceBrush = CubeFaceOnDark;
+    private Pen _cubeEdgePen = CubeEdgeOnDark;
 
     /// <summary>Draw the decorations for the current camera.</summary>
     /// <param name="toolPosition">Machine position of the tool, in millimetres.</param>
@@ -84,6 +102,8 @@ public sealed class ViewportDecorRenderer
                        ViewportSize viewport, IGCodeViewerConfig config, Point3D toolPosition,
                        string readout, double pixelsPerDip, GcodeBoundingBox? envelope = null)
     {
+        SetThemeColors(config.BlackBackground);
+
         if (config.ShowGrid)
             DrawGrid(context, bounds, camera, viewport);
 
@@ -107,6 +127,19 @@ public sealed class ViewportDecorRenderer
 
         if (config.ShowTextOverlay && readout.Length > 0)
             DrawReadout(context, readout, viewport, pixelsPerDip);
+    }
+
+    /// <summary>Pick the colours that go with the background this frame is drawn on.</summary>
+    /// <remarks>
+    /// The background flag is the theme's (<c>GCodeViewerPalette</c> sets it): a viewer inside a dark
+    /// application is dark, and the readout written over it has to be light — which is the defect this
+    /// replaces, a near-white readout on a light viewer that could not be read at all.
+    /// </remarks>
+    private void SetThemeColors(bool blackBackground)
+    {
+        _overlayBrush = blackBackground ? OverlayOnDark : OverlayOnLight;
+        _cubeFaceBrush = blackBackground ? CubeFaceOnDark : CubeFaceOnLight;
+        _cubeEdgePen = blackBackground ? CubeEdgeOnDark : CubeEdgeOnLight;
     }
 
     /// <summary>A grid on the XY plane, covering the toolpath and the origin.</summary>
@@ -181,8 +214,8 @@ public sealed class ViewportDecorRenderer
     /// is looking at the viewer. Clicking it asks for the view that face represents — the control that
     /// owns the pointer does that through <see cref="TryGetCubeArea"/> and <see cref="ViewCube.HitTest"/>.
     /// </summary>
-    private static void DrawViewCube(DrawingContext context, ViewerCamera camera,
-                                     ViewportSize viewport, double pixelsPerDip)
+    private void DrawViewCube(DrawingContext context, ViewerCamera camera,
+                              ViewportSize viewport, double pixelsPerDip)
     {
         if (!TryGetCubeArea(viewport, out Vector2 centre, out double radius))
             return;
@@ -225,8 +258,8 @@ public sealed class ViewportDecorRenderer
     /// either side, and both carry that axis' letter: the four view modes do not carry a direction (a
     /// view is YZ, not "from the right"), so "−X" would claim a distinction the widget cannot act on.
     /// </summary>
-    private static void DrawCubeFaces(DrawingContext context, ViewerCamera camera, Point[] corners,
-                                      float scale, Vector2 centre, double pixelsPerDip)
+    private void DrawCubeFaces(DrawingContext context, ViewerCamera camera, Point[] corners,
+                               float scale, Vector2 centre, double pixelsPerDip)
     {
         foreach (Vector3 face in CubeFaces)
         {
@@ -236,7 +269,7 @@ public sealed class ViewportDecorRenderer
             Vector2 faceCentre = ViewCube.Offset(camera, face) * scale;
             var origin = new Point(centre.X + faceCentre.X, centre.Y + faceCentre.Y);
 
-            context.DrawGeometry(CubeFaceBrush, null, ToGeometry(FaceCorners(corners, face)));
+            context.DrawGeometry(_cubeFaceBrush, null, ToGeometry(FaceCorners(corners, face)));
 
             FormattedText text = Text(AxisLabel(face), AxisBrush(face), WidgetFontSize, pixelsPerDip);
 
@@ -253,10 +286,10 @@ public sealed class ViewportDecorRenderer
     }
 
     /// <summary>Draw the cube's twelve edges.</summary>
-    private static void DrawCubeEdges(DrawingContext context, Point[] corners)
+    private void DrawCubeEdges(DrawingContext context, Point[] corners)
     {
         foreach ((int from, int to) in ViewCube.Edges())
-            context.DrawLine(CubeEdgePen, corners[from], corners[to]);
+            context.DrawLine(_cubeEdgePen, corners[from], corners[to]);
     }
 
     /// <summary>A closed geometry through the given corners.</summary>
@@ -350,10 +383,10 @@ public sealed class ViewportDecorRenderer
     }
 
     /// <summary>Position and counters in the lower left corner.</summary>
-    private static void DrawReadout(DrawingContext context, string readout, ViewportSize viewport,
-                                    double pixelsPerDip)
+    private void DrawReadout(DrawingContext context, string readout, ViewportSize viewport,
+                             double pixelsPerDip)
     {
-        FormattedText text = Text(readout, OverlayBrush, OverlayFontSize, pixelsPerDip);
+        FormattedText text = Text(readout, _overlayBrush, OverlayFontSize, pixelsPerDip);
 
         context.DrawText(text, new Point(OverlayMargin, viewport.Height - text.Height - OverlayMargin));
     }

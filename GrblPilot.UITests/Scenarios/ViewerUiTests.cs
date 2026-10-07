@@ -220,6 +220,45 @@ public sealed class ViewerUiTests(ITestOutputHelper output) : UiTestBase(output)
         });
 
     /// <summary>
+    /// The viewer follows the application's theme through the real container: switching it hands the
+    /// renderer the other palette, so the pane the path is drawn on and the colours that have to read on
+    /// it both change.
+    /// </summary>
+    /// <remarks>
+    /// The Application is process-wide, so the light theme would leak into whatever scenario runs next —
+    /// the shipped one goes back at the end (see <c>LocalizationUiTests.theme-switch</c>, which pins the
+    /// theme service's own effect on the shell).
+    /// </remarks>
+    [Fact]
+    public void SwitchingTheme_HandsTheViewerTheOtherPalette() =>
+        RunScenario("viewer-theme", (session, _) =>
+        {
+            var viewModel = session.Main.GCodeViewer!;
+            var theme = session.Services.GetRequiredService<UI.Services.IThemeService>();
+
+            theme.Apply(false);
+            session.Ui.Pump();
+
+            viewModel.Config.BlackBackground.Should().BeFalse(
+                "an application switched to light draws its viewer light, without a restart");
+            viewModel.Config.CutMotionColor.Should().Be(
+                UI.Features.Viewer.GCodeViewerPalette.Light.CutMotion);
+            viewModel.Config.RapidMotionColor.Should().Be(
+                UI.Features.Viewer.GCodeViewerPalette.Light.RapidMotion);
+            viewModel.Config.HighlightColor.Should().Be(
+                UI.Features.Viewer.GCodeViewerPalette.Light.Highlight);
+
+            theme.Apply(true);
+            session.Ui.Pump();
+
+            viewModel.Config.BlackBackground.Should().BeTrue();
+            viewModel.Config.CutMotionColor.Should().Be(
+                UI.Features.Viewer.GCodeViewerPalette.Dark.CutMotion);
+            viewModel.Config.HighlightColor.Should().Be(
+                UI.Features.Viewer.GCodeViewerPalette.Dark.Highlight);
+        });
+
+    /// <summary>
     /// The pane the operator actually has. The viewer lives in a tab of the shell, and panning and
     /// pointer zooming are the two gestures that need the camera to have been told how big the pane
     /// is — so a pane that was never laid out pans nowhere while its rotate works, which is exactly

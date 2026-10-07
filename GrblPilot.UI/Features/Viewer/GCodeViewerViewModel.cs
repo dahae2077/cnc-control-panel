@@ -140,7 +140,8 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
 
     public GCodeViewerViewModel(IViewerProgramLoader loader, IJobRunner jobRunner,
                                 IGrblProtocol grbl, IMachineState machine,
-                                IUiDispatcher dispatcher, IGCodeViewerConfig config)
+                                IUiDispatcher dispatcher, IGCodeViewerConfig config,
+                                IThemeService? theme = null)
     {
         _loader = loader ?? throw new ArgumentNullException(nameof(loader));
         _jobRunner = jobRunner ?? throw new ArgumentNullException(nameof(jobRunner));
@@ -150,6 +151,13 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         _config = config ?? throw new ArgumentNullException(nameof(config));
 
         Camera = new ViewerCamera { MinDistance = config.MinDistance };
+
+        // The viewer paints in the application's colours, and follows the theme being switched while
+        // it is open. It is the viewer that does this rather than the settings panel: the panel is
+        // built when it is opened, and a viewer without it still has colours to draw with.
+        ApplyTheme(theme);
+        if (theme is not null)
+            theme.Changed += (_, _) => ApplyTheme(theme);
 
         // The viewer follows the loaded program: a new file becomes a new toolpath.
         _jobRunner.FileChanged += OnFileChanged;
@@ -163,6 +171,20 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         // Progress and tool position both come from where the machine says it is.
         _grbl.StatusReportReceived += OnStatusReportReceived;
     }
+
+    /// <summary>
+    /// Paint the viewer in the active theme's colours: the background it is drawn on, and the colours
+    /// that have to be read on that background.
+    /// </summary>
+    /// <param name="theme">The application's theme; null while there is none to follow.</param>
+    /// <remarks>
+    /// These are not the user's settings — the viewer has no colour picker — so they are not loaded from
+    /// storage and not saved back: the theme decides them, and they are held on the config only because
+    /// that is what the renderer reads. Dark is the application's own default, so a viewer built before
+    /// the theme has been applied to anything still gets the colours the application opens with.
+    /// </remarks>
+    private void ApplyTheme(IThemeService? theme) =>
+        GCodeViewerPalette.For(theme?.IsDark ?? true).ApplyTo(_config);
 
     /// <summary>
     /// True while the controller is running the program. The view draws the toolpath coarsely while

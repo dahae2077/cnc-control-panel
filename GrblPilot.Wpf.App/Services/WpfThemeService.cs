@@ -3,7 +3,7 @@
  *
  * WPF implementation of IThemeService.
  *
- * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-07 / Io Engineering (Terje Io)
  */
 
 using System.Windows;
@@ -22,10 +22,26 @@ namespace GrblPilot.Wpf.App.Services;
 /// </remarks>
 public sealed class WpfThemeService : IThemeService
 {
+    /// <summary>
+    /// Dark until told otherwise: it is the variant the application opens in
+    /// (<c>AppConfigViewModel.IsDarkTheme</c> defaults to it), so whatever draws in code before the
+    /// first <see cref="Apply"/> still gets the colours the application starts with.
+    /// </summary>
+    public bool IsDark { get; private set; } = true;
+
+    /// <inheritdoc />
+    public event EventHandler? Changed;
+
     /// <inheritdoc />
     public void Apply(bool isDark)
     {
         if (Application.Current is { } app)
             app.ThemeMode = isDark ? ThemeMode.Dark : ThemeMode.Light;
+
+        if (IsDark == isDark)
+            return;
+
+        IsDark = isDark;
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 }

@@ -45,6 +45,11 @@ namespace GrblPilot.UI.Features.Viewer;
 /// ViewModel that wraps <see cref="IGCodeViewerConfig"/> for the
 /// configuration panel in the 3D GCode viewer.
 /// </summary>
+/// <remarks>
+/// The viewer's colours are not among the settings this panel persists: the theme decides them
+/// (<see cref="GCodeViewerPalette"/>, applied by <see cref="GCodeViewerViewModel"/>), so a stored
+/// colour would only fight the theme.
+/// </remarks>
 public partial class GCodeViewerConfigViewModel : ObservableObject
 {
     /// <summary>Section these settings live in.</summary>
@@ -80,17 +85,9 @@ public partial class GCodeViewerConfigViewModel : ObservableObject
         _config.ShowCoordinateSystem = _appConfig.GetBool(Section, nameof(_config.ShowCoordinateSystem), _config.ShowCoordinateSystem);
         _config.ShowTextOverlay = _appConfig.GetBool(Section, nameof(_config.ShowTextOverlay), _config.ShowTextOverlay);
         _config.RenderExecuted = _appConfig.GetBool(Section, nameof(_config.RenderExecuted), _config.RenderExecuted);
-        _config.BlackBackground = _appConfig.GetBool(Section, nameof(_config.BlackBackground), _config.BlackBackground);
         _config.ToolAutoScale = _appConfig.GetBool(Section, nameof(_config.ToolAutoScale), _config.ToolAutoScale);
         _config.ViewMode = _appConfig.GetInt(Section, nameof(_config.ViewMode), _config.ViewMode);
         _config.ToolVisualizer = _appConfig.GetInt(Section, nameof(_config.ToolVisualizer), _config.ToolVisualizer);
-
-        _config.CutMotionColor = _appConfig.GetUInt(Section, nameof(_config.CutMotionColor), _config.CutMotionColor);
-        _config.RapidMotionColor = _appConfig.GetUInt(Section, nameof(_config.RapidMotionColor), _config.RapidMotionColor);
-        _config.RetractMotionColor = _appConfig.GetUInt(Section, nameof(_config.RetractMotionColor), _config.RetractMotionColor);
-        _config.ToolOriginColor = _appConfig.GetUInt(Section, nameof(_config.ToolOriginColor), _config.ToolOriginColor);
-        _config.GridColor = _appConfig.GetUInt(Section, nameof(_config.GridColor), _config.GridColor);
-        _config.HighlightColor = _appConfig.GetUInt(Section, nameof(_config.HighlightColor), _config.HighlightColor);
 
         _config.CameraPosX = _appConfig.GetDouble(Section, nameof(_config.CameraPosX), _config.CameraPosX);
         _config.CameraPosY = _appConfig.GetDouble(Section, nameof(_config.CameraPosY), _config.CameraPosY);
@@ -118,17 +115,9 @@ public partial class GCodeViewerConfigViewModel : ObservableObject
         _appConfig.SetBool(Section, nameof(_config.ShowCoordinateSystem), _config.ShowCoordinateSystem);
         _appConfig.SetBool(Section, nameof(_config.ShowTextOverlay), _config.ShowTextOverlay);
         _appConfig.SetBool(Section, nameof(_config.RenderExecuted), _config.RenderExecuted);
-        _appConfig.SetBool(Section, nameof(_config.BlackBackground), _config.BlackBackground);
         _appConfig.SetBool(Section, nameof(_config.ToolAutoScale), _config.ToolAutoScale);
         _appConfig.SetInt(Section, nameof(_config.ViewMode), _config.ViewMode);
         _appConfig.SetInt(Section, nameof(_config.ToolVisualizer), _config.ToolVisualizer);
-
-        _appConfig.SetUInt(Section, nameof(_config.CutMotionColor), _config.CutMotionColor);
-        _appConfig.SetUInt(Section, nameof(_config.RapidMotionColor), _config.RapidMotionColor);
-        _appConfig.SetUInt(Section, nameof(_config.RetractMotionColor), _config.RetractMotionColor);
-        _appConfig.SetUInt(Section, nameof(_config.ToolOriginColor), _config.ToolOriginColor);
-        _appConfig.SetUInt(Section, nameof(_config.GridColor), _config.GridColor);
-        _appConfig.SetUInt(Section, nameof(_config.HighlightColor), _config.HighlightColor);
 
         _appConfig.SetDouble(Section, nameof(_config.CameraPosX), _config.CameraPosX);
         _appConfig.SetDouble(Section, nameof(_config.CameraPosY), _config.CameraPosY);
