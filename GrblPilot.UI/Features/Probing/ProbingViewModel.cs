@@ -15,6 +15,8 @@ using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Probing;
 using GrblPilot.UI.Services;
 
+using GrblPilot.Core.GCode.Data;
+
 namespace GrblPilot.UI.Features.Probing;
 
 /// <summary>

@@ -48,6 +48,8 @@ using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
 using GrblPilot.UI.Services;
 
+using GrblPilot.Core.GCode.Data;
+
 namespace GrblPilot.UI.Features.Offsets;
 
 /// <summary>

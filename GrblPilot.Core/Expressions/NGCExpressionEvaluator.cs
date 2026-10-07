@@ -43,6 +43,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using GrblPilot.Core.GCode;
+using GrblPilot.Core.GCode.Enums;
 
 namespace GrblPilot.Core.Expressions
 {

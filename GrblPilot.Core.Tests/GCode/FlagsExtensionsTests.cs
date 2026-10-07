@@ -6,6 +6,8 @@
 
 using GrblPilot.Core.GCode;
 
+using GrblPilot.Core.GCode.Enums;
+
 namespace GrblPilot.Core.Tests.GCode;
 
 public class FlagsExtensionsTests

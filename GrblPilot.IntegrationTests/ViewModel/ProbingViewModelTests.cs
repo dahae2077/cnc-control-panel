@@ -3,6 +3,8 @@ using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Probing;
 using GrblPilot.UI.Features.Probing;
 
+using GrblPilot.Core.GCode.Data;
+
 namespace GrblPilot.IntegrationTests.ViewModel;
 
 /// <summary>

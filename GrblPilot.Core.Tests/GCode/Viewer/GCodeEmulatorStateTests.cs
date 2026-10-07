@@ -4,6 +4,9 @@ using GrblPilot.Core.GCode.Parsing;
 using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
 
+using GrblPilot.Core.GCode.Enums;
+using GrblPilot.Core.GCode.Data;
+
 namespace GrblPilot.Core.Tests.GCode.Viewer;
 
 /// <summary>

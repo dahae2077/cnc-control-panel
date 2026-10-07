@@ -4,7 +4,7 @@
  * v0.01 / 2025-06-20 / Io Engineering (Terje Io)
  */
 
-namespace GrblPilot.Core.GCode;
+namespace GrblPilot.Core.GCode.Enums;
 
 /// <summary>
 /// Extension methods on the Plane enum for axis index resolution.

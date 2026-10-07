@@ -5,6 +5,8 @@ using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Wpf.App.Rendering;
 
+using GrblPilot.Core.GCode.Data;
+
 namespace GrblPilot.UITests.Rendering;
 
 /// <summary>

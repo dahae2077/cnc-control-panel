@@ -4,6 +4,8 @@
  * v0.01 / 2025-06-20 / Io Engineering (Terje Io)
  */
 
+using GrblPilot.Core.GCode.Enums;
+
 namespace GrblPilot.Core.GCode;
 
 /// <summary>

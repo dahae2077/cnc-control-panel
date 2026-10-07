@@ -36,6 +36,9 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+using GrblPilot.Core.GCode.Enums;
+using GrblPilot.Core.GCode.Data;
+
 namespace GrblPilot.Core.GCode.Viewer;
 
 using GrblPilot.Core.GCode.Tokens;

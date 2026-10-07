@@ -6,7 +6,9 @@
 
 using System.Runtime.CompilerServices;
 
-namespace GrblPilot.Core.GCode;
+using GrblPilot.Core.GCode.Enums;
+
+namespace GrblPilot.Core.GCode.Data;
 
 /// <summary>
 /// A 9-dimensional point representing up to 9 CNC axes (X,Y,Z,A,B,C,U,V,W).

@@ -6,7 +6,7 @@
  * Based on original GCode.cs from CNC Controls library
  */
 
-namespace GrblPilot.Core.GCode;
+namespace GrblPilot.Core.GCode.Enums;
 
 /// <summary>
 /// G-code motion modes. Values encode both the G-code number and group.

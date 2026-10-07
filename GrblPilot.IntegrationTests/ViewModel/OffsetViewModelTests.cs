@@ -7,6 +7,8 @@ using GrblPilot.Core.Machine;
 using GrblPilot.IntegrationTests.Mocks;
 using GrblPilot.UI.Features.Offsets;
 
+using GrblPilot.Core.GCode.Data;
+
 namespace GrblPilot.IntegrationTests.ViewModel;
 
 /// <summary>

@@ -8,6 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 using GrblPilot.UI.Features.Viewer;
 
+using GrblPilot.Core.GCode.Data;
+
 namespace GrblPilot.IntegrationTests.ViewModel;
 
 /// <summary>

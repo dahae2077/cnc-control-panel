@@ -6,6 +6,8 @@ using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Offsets;
 using GrblPilot.UI.Services;
 
+using GrblPilot.Core.GCode.Data;
+
 namespace GrblPilot.IntegrationTests.ViewModel;
 
 /// <summary>

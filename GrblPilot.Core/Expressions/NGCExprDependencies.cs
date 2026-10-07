@@ -39,6 +39,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 using GrblPilot.Core.GCode;
 
+using GrblPilot.Core.GCode.Enums;
+
 namespace GrblPilot.Core.Expressions
 {
     /// <summary>

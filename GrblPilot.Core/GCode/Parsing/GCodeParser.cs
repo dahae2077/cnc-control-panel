@@ -41,6 +41,8 @@ using GrblPilot.Core.Expressions;
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.GCode.Tokens;
 
+using GrblPilot.Core.GCode.Enums;
+
 namespace GrblPilot.Core.GCode.Parsing;
 
 /// <summary>

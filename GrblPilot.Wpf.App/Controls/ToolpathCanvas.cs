@@ -15,6 +15,8 @@ using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.UI.Features.Viewer;
 using GrblPilot.Wpf.App.Rendering;
 
+using GrblPilot.Core.GCode.Data;
+
 namespace GrblPilot.Wpf.App.Controls;
 
 /// <summary>

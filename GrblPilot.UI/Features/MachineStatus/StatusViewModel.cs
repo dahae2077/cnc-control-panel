@@ -44,6 +44,8 @@ using GrblPilot.Core.Machine;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Services;
 
+using GrblPilot.Core.GCode.Enums;
+
 namespace GrblPilot.UI.Features.MachineStatus;
 
 /// <summary>

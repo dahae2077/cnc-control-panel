@@ -7,6 +7,8 @@
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.Grbl;
 
+using GrblPilot.Core.GCode.Data;
+
 namespace GrblPilot.Core.Probing;
 
 /// <summary>

@@ -4,6 +4,9 @@ using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Machine;
 
+using GrblPilot.Core.GCode.Enums;
+using GrblPilot.Core.GCode.Data;
+
 namespace GrblPilot.Core.Tests.GCode.Viewer;
 
 /// <summary>

@@ -10,6 +10,9 @@ using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Mdi;
 using NSubstitute;
 
+using GrblPilot.Core.GCode.Enums;
+using GrblPilot.Core.GCode.Data;
+
 namespace GrblPilot.IntegrationTests.Scenarios;
 
 /// <summary>

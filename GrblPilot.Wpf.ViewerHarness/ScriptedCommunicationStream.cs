@@ -14,6 +14,8 @@ using System.Globalization;
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.GCode.Tokens;
 
+using GrblPilot.Core.GCode.Data;
+
 namespace GrblPilot.Wpf.ViewerHarness;
 
 /// <summary>

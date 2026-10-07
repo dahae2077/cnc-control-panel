@@ -7,6 +7,8 @@
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.Utilities;
 
+using GrblPilot.Core.GCode.Enums;
+
 namespace GrblPilot.Core.GCode.Tokens;
 
 /// <summary>

@@ -7,6 +7,8 @@
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.Grbl;
 
+using GrblPilot.Core.GCode.Enums;
+
 namespace GrblPilot.Core.Tests.Grbl;
 
 public class GrblFirmwareInfoTests

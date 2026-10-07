@@ -10,6 +10,8 @@ using GrblPilot.Core.GCode;
 using GrblPilot.Core.GCode.Parsing;
 using GrblPilot.Core.GCode.Tokens;
 
+using GrblPilot.Core.GCode.Enums;
+
 namespace GrblPilot.Core.Tests.GCode.Parsing;
 
 public class GCodeParserTests

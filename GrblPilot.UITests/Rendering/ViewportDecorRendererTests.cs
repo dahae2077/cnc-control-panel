@@ -17,6 +17,8 @@ using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Wpf.App.Rendering;
 
+using GrblPilot.Core.GCode.Data;
+
 namespace GrblPilot.UITests.Rendering;
 
 /// <summary>The viewport decorations: tool marker, coordinate triad, view cube, work envelope.</summary>

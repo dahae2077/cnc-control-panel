@@ -48,6 +48,9 @@ using GrblPilot.Core.Job;
 using GrblPilot.Core.Machine;
 using GrblPilot.UI.Services;
 
+using GrblPilot.Core.GCode.Enums;
+using GrblPilot.Core.GCode.Data;
+
 namespace GrblPilot.UI.Features.Viewer;
 
 /// <summary>

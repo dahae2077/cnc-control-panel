@@ -42,6 +42,9 @@ using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
 using ExpressionCoordinateSystem = GrblPilot.Core.Expressions.CoordinateSystem;
 
+using GrblPilot.Core.GCode.Enums;
+using GrblPilot.Core.GCode.Data;
+
 namespace GrblPilot.Core.Machine;
 
 /// <summary>
