@@ -217,4 +217,51 @@ public class ToolpathProjectionTests
 
         return camera;
     }
+
+    [Fact]
+    public void Project_WithARange_DrawsOnlyThatRange()
+    {
+        ToolpathGeometry geometry = ViewerTestSupport.Build(
+            "G0 X10 Z5", "G1 X20 Z-2", "G0 X30 Z5", "G1 X40 Z-2");
+        var projection = new ToolpathProjection();
+
+        ToolpathProjector.Project(geometry, new ViewerCamera(), Viewport, 0, projection, stride: 1,
+            from: 1, to: 3);
+
+        geometry.SegmentCount.Should().Be(4);
+        projection.RapidLength.Should().Be(4, "the 3rd segment is a rapid");
+        projection.CutLength.Should().Be(4, "the 2nd segment is a cut");
+    }
+
+    [Fact]
+    public void Project_InSlices_DrawsWhatTheWholePathDraws()
+    {
+        // The complete path is painted a slice a frame, so the slices together must be the path — each
+        // one cleared, which is why they are added up here rather than compared in place.
+        ToolpathGeometry geometry = LongPasses(30);
+        var camera = Fitted(geometry);
+        var whole = new ToolpathProjection();
+        var slice = new ToolpathProjection();
+
+        ToolpathProjector.Project(geometry, camera, Viewport, 0, whole);
+
+        const int Slices = 7;
+        int cut = 0;
+        int rapid = 0;
+
+        for (int part = 0; part < Slices; part++)
+        {
+            int count = geometry.SegmentCount;
+
+            ToolpathProjector.Project(geometry, camera, Viewport, 0, slice, stride: 1,
+                from: (int)((long)count * part / Slices),
+                to: (int)((long)count * (part + 1) / Slices));
+
+            cut += slice.CutLength;
+            rapid += slice.RapidLength;
+        }
+
+        cut.Should().Be(whole.CutLength, "the slices add up to the path");
+        rapid.Should().Be(whole.RapidLength);
+    }
 }

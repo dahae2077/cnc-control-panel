@@ -137,9 +137,15 @@ public static class ToolpathProjector
     /// <see cref="StrideForLength"/>. 1 draws everything, which is what a frame the camera has settled
     /// on must do.
     /// </param>
+    /// <param name="from">First segment of the program to emit.</param>
+    /// <param name="to">
+    /// One past the last segment to emit, or -1 for the rest of the program. A slice of a large path is
+    /// drawn this way, one slice a frame, so the frame the camera settles on never costs what the whole
+    /// path costs (see <c>ToolpathCanvas.DrawToolpath</c>).
+    /// </param>
     public static void Project(ToolpathGeometry geometry, ViewerCamera camera,
         ViewportSize viewport, int executedSegmentCount, ToolpathProjection projection,
-        int stride = 1)
+        int stride = 1, int from = 0, int to = -1)
     {
         ArgumentNullException.ThrowIfNull(geometry);
         ArgumentNullException.ThrowIfNull(camera);
@@ -156,13 +162,16 @@ public static class ToolpathProjector
         if (stride < 1)
             stride = 1;
 
+        int last = to < 0 ? geometry.SegmentCount : Math.Min(to, geometry.SegmentCount);
+        int first = Math.Clamp(from, 0, last);
+
         // One projection for the whole frame. Projecting through the camera point by point would
         // rebuild the view matrix — and its trigonometry — for each of the two points a segment
         // costs, which on a large program costs more than drawing the path does (see
         // ViewerProjection).
         ViewerProjection view = camera.CreateProjection(viewport);
 
-        for (int index = 0; index < geometry.SegmentCount; index += stride)
+        for (int index = first; index < last; index += stride)
         {
             int offset = index * ToolpathGeometry.FloatsPerSegment;
 

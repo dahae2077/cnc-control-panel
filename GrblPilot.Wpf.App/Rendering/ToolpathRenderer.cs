@@ -66,12 +66,15 @@ public sealed class ToolpathRenderer
     /// <see cref="MovingPixelBudget"/> pixels is then drawn with a stride, so the frame stays inside its
     /// budget.
     /// </param>
+    /// <param name="from">First segment to draw; a slice of the complete path starts here.</param>
+    /// <param name="to">One past the last segment to draw, or -1 for the rest of the program.</param>
     public void Render(DrawingContext context, ToolpathGeometry geometry, ViewerCamera camera,
                        ViewportSize viewport, IGCodeViewerConfig config, int executedSegments,
-                       bool moving = false)
+                       bool moving = false, int from = 0, int to = -1)
     {
         ToolpathProjector.Project(geometry, camera, viewport, executedSegments, _projection,
-            moving ? ToolpathProjector.StrideForLength(geometry, camera, viewport, MovingPixelBudget) : 1);
+            moving ? ToolpathProjector.StrideForLength(geometry, camera, viewport, MovingPixelBudget) : 1,
+            from, to);
 
         DrawGroup(context, _projection.Rapid, _projection.RapidLength,
             config.RapidMotionColor, RapidThickness);

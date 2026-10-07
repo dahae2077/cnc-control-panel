@@ -73,6 +73,10 @@ public sealed class ToolpathCanvas : FrameworkElement
 
         DataContextChanged += OnDataContextChanged;
 
+        // The path is drawn into visuals this element owns, so WPF keeps each one's rendering and a
+        // repaint that is not about the path costs nothing (see DrawToolpath).
+        _pathVisuals = new VisualCollection(this);
+
         // A moving camera draws a large program coarsely; this timer is what redraws the complete path
         // once the camera has come to rest.
         _settle.Interval = TimeSpan.FromMilliseconds(200);
@@ -129,11 +133,131 @@ public sealed class ToolpathCanvas : FrameworkElement
             viewModel.MachineEnvelope);
 
         if (viewModel.HasToolpath)
+            DrawToolpath(viewModel, viewport);
+    }
+
+    /// <summary>The path, one visual per slice of it; see <see cref="DrawToolpath"/>.</summary>
+    private readonly VisualCollection _pathVisuals;
+
+    /// <summary>How many slices the complete path is painted in when one frame cannot hold it.</summary>
+    private const int SliceCount = 16;
+
+    /// <summary>What the painted path was drawn from, so any change to it starts the painting over.</summary>
+    private (int Segments, int Executed, long Camera, int Width, int Height, bool Dark) _paintedPath;
+
+    /// <summary>True once the visuals hold a complete painting of the path.</summary>
+    private bool _pathPainted;
+
+    /// <summary>How many slices of the complete path have been painted; one more each frame.</summary>
+    private int _paintedSlices;
+
+    /// <summary>
+    /// Draw the path into the visuals this element owns: coarsely while the camera moves, and — once it
+    /// has settled — the complete path in slices, one slice a frame.
+    /// </summary>
+    /// <remarks>
+    /// WPF keeps what a visual was last drawn with, so a slice is paid for once and every later repaint
+    /// composites it. The frame the camera settles on is the expensive one: the facing sample's complete
+    /// path paints 137,000 px, about 150 ms (measured), and sixteen slices leave every frame around ten
+    /// milliseconds while the whole path is there a quarter of a second later. That retention is what a
+    /// running job needs too — while the marker moves and the highlight grows, the path visuals are not
+    /// touched at all. A path that fits a moving frame's budget is drawn whole, in one slice, so nothing
+    /// changes for a program that was never slow.
+    /// </remarks>
+    private void DrawToolpath(GCodeViewerViewModel viewModel, ViewportSize viewport)
+    {
+        (int Segments, int Executed, long Camera, int Width, int Height, bool Dark) signature = (
+            viewModel.Geometry.SegmentCount, viewModel.ExecutedSegmentCount, CameraKey(viewModel),
+            (int)viewport.Width, (int)viewport.Height, viewModel.Config.BlackBackground);
+
+        // Slices are worth it only while the complete path does not fit one frame; a path that does is
+        // drawn whole into the one visual.
+        int wanted = IsPathStrided ||
+                     ToolpathProjector.StrideForLength(viewModel.Geometry, viewModel.Camera, viewport,
+                         ToolpathRenderer.MovingPixelBudget) > 1
+            ? SliceCount
+            : 1;
+
+        if (_paintedPath != signature || _pathVisuals.Count != wanted)
         {
-            _toolpath.Render(context, viewModel.Geometry, viewModel.Camera, viewport,
-                viewModel.Config, viewModel.ExecutedSegmentCount, IsPathStrided);
+            _paintedPath = signature;
+            _paintedSlices = 0;
+            _pathPainted = false;
+
+            if (_pathVisuals.Count != wanted)
+            {
+                _pathVisuals.Clear();
+
+                for (int i = 0; i < wanted; i++)
+                    _pathVisuals.Add(new DrawingVisual());
+            }
+        }
+
+        if (IsPathStrided)
+        {
+            // The camera is moving, so whatever is painted is stale at once: the budgeted path goes into
+            // the first visual and the others are emptied.
+            _paintedSlices = 0;
+            _pathPainted = false;
+            Paint(viewModel, viewport, visual: 0, slice: 0, slices: 1, moving: true);
+
+            for (int i = 1; i < _pathVisuals.Count; i++)
+                Clear(i);
+
+            return;
+        }
+
+        if (_pathPainted)
+            return;
+
+        Paint(viewModel, viewport, _paintedSlices, _paintedSlices, _pathVisuals.Count, moving: false);
+
+        if (++_paintedSlices < _pathVisuals.Count)
+        {
+            // One slice a frame; the rest arrives on the next repaint.
+            Dispatcher.BeginInvoke(DispatcherPriority.Render, () => InvalidateVisual());
+        }
+        else
+        {
+            _pathPainted = true;
         }
     }
+
+    /// <summary>Paint one slice of the path into one of the visuals this element owns.</summary>
+    private void Paint(GCodeViewerViewModel viewModel, ViewportSize viewport, int visual, int slice,
+                       int slices, bool moving)
+    {
+        int count = viewModel.Geometry.SegmentCount;
+        int from = moving ? 0 : (int)((long)count * slice / slices);
+        int to = moving ? -1 : (int)((long)count * (slice + 1) / slices);
+
+        using (DrawingContext context = ((DrawingVisual)_pathVisuals[visual]).RenderOpen())
+        {
+            _toolpath.Render(context, viewModel.Geometry, viewModel.Camera, viewport,
+                viewModel.Config, viewModel.ExecutedSegmentCount, moving, from, to);
+        }
+    }
+
+    /// <summary>Empty one of the path visuals.</summary>
+    private void Clear(int visual) => ((DrawingVisual)_pathVisuals[visual]).RenderOpen().Close();
+
+    /// <summary>The camera state a painted path depends on.</summary>
+    private static long CameraKey(GCodeViewerViewModel viewModel)
+    {
+        ViewerCamera camera = viewModel.Camera;
+
+        return BitConverter.DoubleToInt64Bits(camera.Yaw)
+            ^ BitConverter.DoubleToInt64Bits(camera.Pitch)
+            ^ BitConverter.DoubleToInt64Bits(camera.Distance)
+            ^ BitConverter.DoubleToInt64Bits(camera.Target.X + camera.Target.Y * 3d + camera.Target.Z * 7d)
+            ^ camera.ViewMode;
+    }
+
+    /// <inheritdoc />
+    protected override int VisualChildrenCount => _pathVisuals.Count;
+
+    /// <inheritdoc />
+    protected override Visual GetVisualChild(int index) => _pathVisuals[index];
 
     /// <summary>
     /// The tool position and the counters, shown over the lower left corner. While a sent move is being
