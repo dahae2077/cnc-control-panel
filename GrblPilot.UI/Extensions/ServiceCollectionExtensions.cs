@@ -71,6 +71,11 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IWindowService, NullWindowService>();
         services.TryAddSingleton<IUiDispatcher, ImmediateUiDispatcher>();
 
+        // File dialogs: a ViewModel that saves or opens its own file format (the lathe console's
+        // script) asks the head for a path. Without a head the answer is "nothing chosen", so a
+        // command that saves is harmless in a test.
+        services.TryAddSingleton<IFileDialogService, NullFileDialogService>();
+
         // Screen requests: a feature (a wizard that just loaded a program) asks for the main screen,
         // and the shell is the one that selects its tab. Framework-agnostic, like the modal state.
         services.TryAddSingleton<IShellNavigation, ShellNavigation>();

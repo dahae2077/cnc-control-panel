@@ -6,22 +6,18 @@
              AutomationProperties.AutomationId="lathe.view">
 
     <!--
-      The lathe wizard: a small CAM in one page, three columns the operator reads left to right.
+      The lathe console: a small CAM behind buttons, worked the way the machine is worked by hand.
 
-        1. The operation      what is going to be cut (its picture carries the meaning).
-        2. The drawing        the finished part with an editable box on every dimension line — the
-                              operator changes a size where the drawing shows it — the step-by-step
-                              manual of the cut under it, and the cut settings in the corner box.
-        3. The GCode          the program those numbers add up to, and the button that loads it.
+        1. The action      what the next press does — a move, a cut, the spindle, a pause or a note.
+        2. The numbers      the cut's dimensions on the drawing, the settings every cut shares, and the
+                            fields the chosen action reads.
+        3. The sequence     the steps the presses stacked up, the GCode they transpile to, and the
+                            buttons that run, load, clear and reorder them.
+        4. The script       the sequence as the operator's own Korean text — editable, saved, opened.
 
-      The numbers are typed into the drawing rather than into a column of fields: the box sits on the
-      dimension it changes, and where the operation draws no dimension for a size, no box appears. Each
-      box commits on Enter or when it is left, not on every keystroke, so typing "100" is one change.
-
-      The picture and the program are both rebuilt when a number is committed, so what is on screen is
-      what will run. The wizard sends nothing to the controller — loading puts the program in the job,
-      where the listing, the toolpath and the main screen's cycle start pick it up, and the shell is then
-      brought to that main screen.
+      Nothing here types a G-word: a press builds a step, the steps become a program through the
+      transpiler, and the program goes to the job runner. 지금 실행 and 전체 실행 also start it (that is
+      what interactive means); 작업에 적재 only loads, for running from the main screen's cycle start.
     -->
 
     <UserControl.Resources>
@@ -30,33 +26,18 @@
                 <ResourceDictionary Source="pack://application:,,,/GrblPilot.Wpf.App;component/Features/Lathe/LatheIcons.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!--
-              This page's own field label: the shell's FieldLabel, wrapping. The cut settings sit two-up
-              in the drawing's corner box, where a single line ("플런지 이송 (mm/min)",
-              "1회 절입 (반지름, mm)") runs past its column and is cut off. Shadowing the key here keeps
-              the fix on this page: the probing widget on the main screen sizes itself to its labels, so
-              a global change would move that column.
-            -->
+            <!-- This page's own field label: the console's settings sit two-up, where a single line
+                 ("플런지 이송 (mm/min)") runs past its column and is cut off. -->
             <Style x:Key="FieldLabel" TargetType="{x:Type TextBlock}">
                 <Setter Property="FontSize" Value="15" />
                 <Setter Property="Foreground" Value="{StaticResource PanelTextSecondaryBrush}" />
                 <Setter Property="VerticalAlignment" Value="Center" />
                 <Setter Property="Margin" Value="0,0,10,0" />
                 <Setter Property="TextWrapping" Value="Wrap" />
-                <!-- Two lines' worth, whether or not this label needs them: the cut settings sit two-up,
-                     and a label that wrapped and pushed its own field down left the rows out of line. -->
                 <Setter Property="MinHeight" Value="42" />
             </Style>
 
-            <!--
-              A dimension box on the drawing. It takes the theme's own field colours instead of its own:
-              an explicitly coloured box keeps those colours only while nothing is happening to it — the
-              theme's focused state paints over them, so a box changed colour and size the moment it was
-              tapped and the drawing around it seemed to jump. Its template and size are fixed outright
-              for the same reason: FieldBox has no clear button to take room from the number, and the
-              panel places a box from its measured size, so one that grew on focus would be somewhere
-              else.
-            -->
+            <!-- A dimension box on the drawing: the theme's own field colours, a fixed size. -->
             <Style x:Key="LatheDimField" TargetType="{x:Type TextBox}"
                    BasedOn="{StaticResource {x:Type TextBox}}">
                 <Setter Property="Width" Value="56" />
@@ -67,6 +48,14 @@
                 <Setter Property="VerticalContentAlignment" Value="Center" />
                 <Setter Property="Template" Value="{StaticResource FieldBox}" />
                 <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            </Style>
+
+            <!-- A module heading inside the palette: smaller than the page's own section headers. -->
+            <Style x:Key="PaletteGroup" TargetType="{x:Type TextBlock}">
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{StaticResource PanelTextSecondaryBrush}" />
+                <Setter Property="Margin" Value="0,8,0,2" />
             </Style>
         </ResourceDictionary>
     </UserControl.Resources>
@@ -85,124 +74,173 @@
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="224" />
+                <ColumnDefinition Width="352" />
                 <ColumnDefinition Width="*" MinWidth="360" />
-                <ColumnDefinition Width="460" />
+                <ColumnDefinition Width="412" />
+                <ColumnDefinition Width="440" />
             </Grid.ColumnDefinitions>
 
-            <!-- ── 1. The operation ── -->
+            <!-- ── 1. The action ── -->
             <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
                 <StackPanel>
-                    <Border Style="{StaticResource SectionCard}">
+                    <Border Style="{StaticResource SectionCard}"
+                            AutomationProperties.AutomationId="lathe.palette">
                         <StackPanel>
-                            <TextBlock Text="{DynamicResource Lathe_Operation}"
+                            <TextBlock Text="{DynamicResource Lathe_Action}"
                                        Style="{StaticResource SectionHeader}" />
 
-                            <RadioButton GroupName="latheOperation" Style="{StaticResource TouchRadio}"
-                                         Command="{Binding SelectOperationCommand}" CommandParameter="Facing"
+                            <TextBlock Text="{DynamicResource Lathe_ActionCut}"
+                                       Style="{StaticResource PaletteGroup}" />
+
+                            <RadioButton GroupName="latheAction" Style="{StaticResource TouchRadio}"
+                                         Command="{Binding SelectActionCommand}" CommandParameter="Facing"
                                          IsChecked="{Binding IsFacing, Mode=OneWay}"
                                          ToolTip="{DynamicResource Lathe_OpFacingDesc}"
                                          AutomationProperties.AutomationId="lathe.radio.facing">
-                                <StackPanel Orientation="Horizontal" Margin="0,6">
-                                    <Image Source="{StaticResource Lathe_IconFacing}" Width="44" Height="44"
+                                <StackPanel Orientation="Horizontal" Margin="0,4">
+                                    <Image Source="{StaticResource Lathe_IconFacing}" Width="36" Height="36"
                                            Margin="0,0,10,0"
                                            AutomationProperties.AutomationId="lathe.icon.facing" />
                                     <TextBlock Text="{DynamicResource Lathe_OpFacing}" FontSize="15"
-                                               FontWeight="SemiBold" VerticalAlignment="Center"
-                                               TextWrapping="Wrap" MaxWidth="132"
+                                               VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="150"
                                                Foreground="{StaticResource PanelTextPrimaryBrush}" />
                                 </StackPanel>
                             </RadioButton>
 
-                            <RadioButton GroupName="latheOperation" Style="{StaticResource TouchRadio}"
-                                         Command="{Binding SelectOperationCommand}" CommandParameter="Turning"
+                            <RadioButton GroupName="latheAction" Style="{StaticResource TouchRadio}"
+                                         Command="{Binding SelectActionCommand}" CommandParameter="Turning"
                                          IsChecked="{Binding IsTurning, Mode=OneWay}"
                                          ToolTip="{DynamicResource Lathe_OpTurningDesc}"
                                          AutomationProperties.AutomationId="lathe.radio.turning">
-                                <StackPanel Orientation="Horizontal" Margin="0,6">
-                                    <Image Source="{StaticResource Lathe_IconTurning}" Width="44" Height="44"
+                                <StackPanel Orientation="Horizontal" Margin="0,4">
+                                    <Image Source="{StaticResource Lathe_IconTurning}" Width="36" Height="36"
                                            Margin="0,0,10,0"
                                            AutomationProperties.AutomationId="lathe.icon.turning" />
                                     <TextBlock Text="{DynamicResource Lathe_OpTurning}" FontSize="15"
-                                               FontWeight="SemiBold" VerticalAlignment="Center"
-                                               TextWrapping="Wrap" MaxWidth="132"
+                                               VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="150"
                                                Foreground="{StaticResource PanelTextPrimaryBrush}" />
                                 </StackPanel>
                             </RadioButton>
 
-                            <RadioButton GroupName="latheOperation" Style="{StaticResource TouchRadio}"
-                                         Command="{Binding SelectOperationCommand}" CommandParameter="Profiling"
+                            <RadioButton GroupName="latheAction" Style="{StaticResource TouchRadio}"
+                                         Command="{Binding SelectActionCommand}" CommandParameter="Profiling"
                                          IsChecked="{Binding IsProfiling, Mode=OneWay}"
                                          ToolTip="{DynamicResource Lathe_OpProfilingDesc}"
                                          AutomationProperties.AutomationId="lathe.radio.profiling">
-                                <StackPanel Orientation="Horizontal" Margin="0,6">
-                                    <Image Source="{StaticResource Lathe_IconProfiling}" Width="44" Height="44"
+                                <StackPanel Orientation="Horizontal" Margin="0,4">
+                                    <Image Source="{StaticResource Lathe_IconProfiling}" Width="36" Height="36"
                                            Margin="0,0,10,0"
                                            AutomationProperties.AutomationId="lathe.icon.profiling" />
                                     <TextBlock Text="{DynamicResource Lathe_OpProfiling}" FontSize="15"
-                                               FontWeight="SemiBold" VerticalAlignment="Center"
-                                               TextWrapping="Wrap" MaxWidth="132"
+                                               VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="150"
                                                Foreground="{StaticResource PanelTextPrimaryBrush}" />
                                 </StackPanel>
                             </RadioButton>
 
-                            <RadioButton GroupName="latheOperation" Style="{StaticResource TouchRadio}"
-                                         Command="{Binding SelectOperationCommand}" CommandParameter="Grooving"
+                            <RadioButton GroupName="latheAction" Style="{StaticResource TouchRadio}"
+                                         Command="{Binding SelectActionCommand}" CommandParameter="Grooving"
                                          IsChecked="{Binding IsGrooving, Mode=OneWay}"
                                          ToolTip="{DynamicResource Lathe_OpGroovingDesc}"
                                          AutomationProperties.AutomationId="lathe.radio.grooving">
-                                <StackPanel Orientation="Horizontal" Margin="0,6">
-                                    <Image Source="{StaticResource Lathe_IconGrooving}" Width="44" Height="44"
+                                <StackPanel Orientation="Horizontal" Margin="0,4">
+                                    <Image Source="{StaticResource Lathe_IconGrooving}" Width="36" Height="36"
                                            Margin="0,0,10,0"
                                            AutomationProperties.AutomationId="lathe.icon.grooving" />
                                     <TextBlock Text="{DynamicResource Lathe_OpGrooving}" FontSize="15"
-                                               FontWeight="SemiBold" VerticalAlignment="Center"
-                                               TextWrapping="Wrap" MaxWidth="132"
+                                               VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="150"
                                                Foreground="{StaticResource PanelTextPrimaryBrush}" />
                                 </StackPanel>
                             </RadioButton>
 
-                            <RadioButton GroupName="latheOperation" Style="{StaticResource TouchRadio}"
-                                         Command="{Binding SelectOperationCommand}" CommandParameter="Boring"
+                            <RadioButton GroupName="latheAction" Style="{StaticResource TouchRadio}"
+                                         Command="{Binding SelectActionCommand}" CommandParameter="Boring"
                                          IsChecked="{Binding IsBoring, Mode=OneWay}"
                                          ToolTip="{DynamicResource Lathe_OpBoringDesc}"
                                          AutomationProperties.AutomationId="lathe.radio.boring">
-                                <StackPanel Orientation="Horizontal" Margin="0,6">
-                                    <Image Source="{StaticResource Lathe_IconBoring}" Width="44" Height="44"
+                                <StackPanel Orientation="Horizontal" Margin="0,4">
+                                    <Image Source="{StaticResource Lathe_IconBoring}" Width="36" Height="36"
                                            Margin="0,0,10,0"
                                            AutomationProperties.AutomationId="lathe.icon.boring" />
                                     <TextBlock Text="{DynamicResource Lathe_OpBoring}" FontSize="15"
-                                               FontWeight="SemiBold" VerticalAlignment="Center"
-                                               TextWrapping="Wrap" MaxWidth="132"
+                                               VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="150"
                                                Foreground="{StaticResource PanelTextPrimaryBrush}" />
                                 </StackPanel>
                             </RadioButton>
 
-                            <RadioButton GroupName="latheOperation" Style="{StaticResource TouchRadio}"
-                                         Command="{Binding SelectOperationCommand}" CommandParameter="Threading"
+                            <RadioButton GroupName="latheAction" Style="{StaticResource TouchRadio}"
+                                         Command="{Binding SelectActionCommand}" CommandParameter="Threading"
                                          IsChecked="{Binding IsThreading, Mode=OneWay}"
                                          ToolTip="{DynamicResource Lathe_OpThreadingDesc}"
                                          AutomationProperties.AutomationId="lathe.radio.threading">
-                                <StackPanel Orientation="Horizontal" Margin="0,6">
-                                    <Image Source="{StaticResource Lathe_IconThreading}" Width="44" Height="44"
+                                <StackPanel Orientation="Horizontal" Margin="0,4">
+                                    <Image Source="{StaticResource Lathe_IconThreading}" Width="36" Height="36"
                                            Margin="0,0,10,0"
                                            AutomationProperties.AutomationId="lathe.icon.threading" />
                                     <TextBlock Text="{DynamicResource Lathe_OpThreading}" FontSize="15"
-                                               FontWeight="SemiBold" VerticalAlignment="Center"
-                                               TextWrapping="Wrap" MaxWidth="132"
+                                               VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="150"
                                                Foreground="{StaticResource PanelTextPrimaryBrush}" />
                                 </StackPanel>
                             </RadioButton>
 
+                            <TextBlock Text="{DynamicResource Lathe_ActionMotion}"
+                                       Style="{StaticResource PaletteGroup}" />
+
+                            <RadioButton GroupName="latheAction" Style="{StaticResource TouchRadio}"
+                                         Command="{Binding SelectActionCommand}" CommandParameter="Rapid"
+                                         IsChecked="{Binding IsRapid, Mode=OneWay}"
+                                         AutomationProperties.AutomationId="lathe.radio.rapid">
+                                <TextBlock Text="{DynamicResource Lathe_ActRapid}" FontSize="15" Margin="0,4"
+                                           Foreground="{StaticResource PanelTextPrimaryBrush}" />
+                            </RadioButton>
+
+                            <RadioButton GroupName="latheAction" Style="{StaticResource TouchRadio}"
+                                         Command="{Binding SelectActionCommand}" CommandParameter="Feed"
+                                         IsChecked="{Binding IsFeed, Mode=OneWay}"
+                                         AutomationProperties.AutomationId="lathe.radio.feed">
+                                <TextBlock Text="{DynamicResource Lathe_ActFeed}" FontSize="15" Margin="0,4"
+                                           Foreground="{StaticResource PanelTextPrimaryBrush}" />
+                            </RadioButton>
+
+                            <RadioButton GroupName="latheAction" Style="{StaticResource TouchRadio}"
+                                         Command="{Binding SelectActionCommand}" CommandParameter="SpindleOn"
+                                         IsChecked="{Binding IsSpindleOn, Mode=OneWay}"
+                                         AutomationProperties.AutomationId="lathe.radio.spindleOn">
+                                <TextBlock Text="{DynamicResource Lathe_ActSpindleOn}" FontSize="15" Margin="0,4"
+                                           Foreground="{StaticResource PanelTextPrimaryBrush}" />
+                            </RadioButton>
+
+                            <RadioButton GroupName="latheAction" Style="{StaticResource TouchRadio}"
+                                         Command="{Binding SelectActionCommand}" CommandParameter="SpindleOff"
+                                         IsChecked="{Binding IsSpindleOff, Mode=OneWay}"
+                                         AutomationProperties.AutomationId="lathe.radio.spindleOff">
+                                <TextBlock Text="{DynamicResource Lathe_ActSpindleOff}" FontSize="15" Margin="0,4"
+                                           Foreground="{StaticResource PanelTextPrimaryBrush}" />
+                            </RadioButton>
+
+                            <RadioButton GroupName="latheAction" Style="{StaticResource TouchRadio}"
+                                         Command="{Binding SelectActionCommand}" CommandParameter="Dwell"
+                                         IsChecked="{Binding IsDwell, Mode=OneWay}"
+                                         AutomationProperties.AutomationId="lathe.radio.dwell">
+                                <TextBlock Text="{DynamicResource Lathe_ActDwell}" FontSize="15" Margin="0,4"
+                                           Foreground="{StaticResource PanelTextPrimaryBrush}" />
+                            </RadioButton>
+
+                            <RadioButton GroupName="latheAction" Style="{StaticResource TouchRadio}"
+                                         Command="{Binding SelectActionCommand}" CommandParameter="Comment"
+                                         IsChecked="{Binding IsComment, Mode=OneWay}"
+                                         AutomationProperties.AutomationId="lathe.radio.comment">
+                                <TextBlock Text="{DynamicResource Lathe_ActComment}" FontSize="15" Margin="0,4"
+                                           Foreground="{StaticResource PanelTextPrimaryBrush}" />
+                            </RadioButton>
+
                             <TextBlock Text="{DynamicResource Lathe_OriginNote}"
-                                       Style="{StaticResource HintText}" TextWrapping="Wrap"
-                                       Margin="0,10,0,0" />
+                                       Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,8,0,0" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- ── 2. The drawing, the steps, and the cut settings ── -->
+            <!-- ── 2. The numbers ── -->
             <Border Grid.Column="1" Style="{StaticResource SectionCard}" Margin="0,0,12,0">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Lathe_Preview}"
@@ -210,287 +248,420 @@
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" MinWidth="260" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <!-- The cut, drawn with a box on every dimension it is measured by. Hidden for
+                                 an action that cuts nothing: a move, the spindle, a pause or a note. -->
+                            <Border Height="360"
+                                    Background="{StaticResource PanelFieldBrush}"
+                                    BorderBrush="{StaticResource PanelCardBorderBrush}" BorderThickness="1"
+                                    CornerRadius="4" Margin="0,0,0,10"
+                                    Visibility="{Binding IsCut, Converter={StaticResource BoolToVisibility}}">
+                                <lathe:LatheDrawingPanel Preview="{Binding Preview}"
+                                                         StageIndex="{Binding LastStepIndex}"
+                                                         Fields="{Binding DimensionFields}"
+                                                         FieldStyle="{StaticResource LatheDimField}"
+                                                         AutomationProperties.AutomationId="lathe.preview" />
+                            </Border>
 
-                                <!-- The part with its dimensions, and a box on each of them. -->
-                                <Border Grid.Column="0" Height="440"
-                                        Background="{StaticResource PanelFieldBrush}"
-                                        BorderBrush="{StaticResource PanelCardBorderBrush}" BorderThickness="1"
-                                        CornerRadius="4">
-                                    <lathe:LatheDrawingPanel Preview="{Binding Preview}"
-                                                             StageIndex="{Binding LastStepIndex}"
-                                                             Fields="{Binding DimensionFields}"
-                                                             FieldStyle="{StaticResource LatheDimField}"
-                                                             AutomationProperties.AutomationId="lathe.preview" />
-                                </Border>
+                            <!-- What the chosen action reads that no dimension line carries. -->
+                            <Border Background="{StaticResource PanelCardBrush}"
+                                    BorderBrush="{StaticResource PanelCardBorderBrush}" BorderThickness="1"
+                                    CornerRadius="6" Padding="12" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Lathe_ActionFields}"
+                                               Style="{StaticResource SectionHeader}" Margin="0,0,0,8" />
 
-                                <!-- What the cut is made with: the settings no dimension line carries. -->
-                                <Border Grid.Column="1" Width="332" VerticalAlignment="Top" Margin="12,0,0,0"
-                                        Background="{StaticResource PanelCardBrush}"
-                                        BorderBrush="{StaticResource PanelCardBorderBrush}" BorderThickness="1"
-                                        CornerRadius="6" Padding="12">
-                                    <StackPanel>
-                                        <TextBlock Text="{DynamicResource Lathe_Settings}"
-                                                   Style="{StaticResource SectionHeader}" Margin="0,0,0,8" />
+                                    <!-- A move: where it goes, as the operator types it. -->
+                                    <UniformGrid Columns="2"
+                                                 Visibility="{Binding NeedsMove,
+                                                              Converter={StaticResource BoolToVisibility}}">
+                                        <StackPanel Margin="0,0,8,8">
+                                            <TextBlock Text="{DynamicResource Lathe_MoveX}"
+                                                       Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                            <TextBox Text="{Binding MoveX, UpdateSourceTrigger=LostFocus}"
+                                                     Style="{StaticResource TouchFieldCompact}"
+                                                     controls:CommitOnEnter.Enabled="True"
+                                                     AutomationProperties.AutomationId="lathe.field.moveX" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,8,8">
+                                            <TextBlock Text="{DynamicResource Lathe_MoveZ}"
+                                                       Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                            <TextBox Text="{Binding MoveZ, UpdateSourceTrigger=LostFocus}"
+                                                     Style="{StaticResource TouchFieldCompact}"
+                                                     controls:CommitOnEnter.Enabled="True"
+                                                     AutomationProperties.AutomationId="lathe.field.moveZ" />
+                                        </StackPanel>
+                                    </UniformGrid>
 
-                                        <UniformGrid Columns="2">
-                                            <StackPanel Margin="0,0,8,8">
-                                                <TextBlock Text="{DynamicResource Lathe_Feed}"
-                                                           Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
-                                                <TextBox Text="{Binding Feed, UpdateSourceTrigger=LostFocus}"
-                                                         Style="{StaticResource TouchFieldCompact}"
-                                                         controls:CommitOnEnter.Enabled="True"
-                                                         AutomationProperties.AutomationId="lathe.field.feed" />
-                                            </StackPanel>
+                                    <!-- A spindle action: its own speed and direction. -->
+                                    <UniformGrid Columns="2"
+                                                 Visibility="{Binding IsSpindleOn,
+                                                              Converter={StaticResource BoolToVisibility}}">
+                                        <StackPanel Margin="0,0,8,8">
+                                            <TextBlock Text="{DynamicResource Lathe_ActionRpm}"
+                                                       Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                            <TextBox Text="{Binding ActionRpm, UpdateSourceTrigger=LostFocus}"
+                                                     Style="{StaticResource TouchFieldCompact}"
+                                                     controls:CommitOnEnter.Enabled="True"
+                                                     AutomationProperties.AutomationId="lathe.field.actionRpm" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,8,8">
+                                            <TextBlock Text="{DynamicResource Lathe_ActionClockwise}"
+                                                       Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                            <CheckBox IsChecked="{Binding ActionClockwise}"
+                                                      VerticalAlignment="Center"
+                                                      AutomationProperties.AutomationId="lathe.check.clockwise" />
+                                        </StackPanel>
+                                    </UniformGrid>
 
-                                            <StackPanel Margin="0,0,8,8">
-                                                <TextBlock Text="{DynamicResource Lathe_PlungeFeed}"
-                                                           Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
-                                                <TextBox Text="{Binding PlungeFeed, UpdateSourceTrigger=LostFocus}"
-                                                         Style="{StaticResource TouchFieldCompact}"
-                                                         controls:CommitOnEnter.Enabled="True"
-                                                         AutomationProperties.AutomationId="lathe.field.plungeFeed" />
-                                            </StackPanel>
+                                    <!-- A pause and a note. -->
+                                    <StackPanel Margin="0,0,8,8"
+                                                Visibility="{Binding IsDwell,
+                                                             Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="{DynamicResource Lathe_DwellSeconds}"
+                                                   Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                        <TextBox Text="{Binding DwellSeconds, UpdateSourceTrigger=LostFocus}"
+                                                 Style="{StaticResource TouchFieldCompact}"
+                                                 controls:CommitOnEnter.Enabled="True"
+                                                 AutomationProperties.AutomationId="lathe.field.dwell" />
+                                    </StackPanel>
 
-                                            <StackPanel Margin="0,0,8,8"
-                                                        Visibility="{Binding NeedsStepDown,
-                                                                     Converter={StaticResource BoolToVisibility}}">
-                                                <TextBlock Text="{DynamicResource Lathe_StepDown}"
-                                                           Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
-                                                <TextBox Text="{Binding StepDown, UpdateSourceTrigger=LostFocus}"
-                                                         Style="{StaticResource TouchFieldCompact}"
-                                                         controls:CommitOnEnter.Enabled="True"
-                                                         AutomationProperties.AutomationId="lathe.field.stepDown" />
-                                            </StackPanel>
+                                    <TextBlock Text="{DynamicResource Lathe_CommentText}"
+                                               Style="{StaticResource FieldLabel}" Margin="0,0,0,2"
+                                               Visibility="{Binding IsComment,
+                                                            Converter={StaticResource BoolToVisibility}}" />
+                                    <TextBox Text="{Binding CommentText, UpdateSourceTrigger=LostFocus}"
+                                             Style="{StaticResource TouchFieldCompact}"
+                                             controls:CommitOnEnter.Enabled="True"
+                                             Visibility="{Binding IsComment,
+                                                          Converter={StaticResource BoolToVisibility}}"
+                                             AutomationProperties.AutomationId="lathe.field.comment" />
 
-                                            <StackPanel Margin="0,0,8,8"
-                                                        Visibility="{Binding IsGrooving,
-                                                                     Converter={StaticResource BoolToVisibility}}">
-                                                <TextBlock Text="{DynamicResource Lathe_ToolWidth}"
-                                                           Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
-                                                <TextBox Text="{Binding ToolWidth, UpdateSourceTrigger=LostFocus}"
-                                                         Style="{StaticResource TouchFieldCompact}"
-                                                         controls:CommitOnEnter.Enabled="True"
-                                                         AutomationProperties.AutomationId="lathe.field.toolWidth" />
-                                            </StackPanel>
+                                    <!-- A cut's own sizes that the drawing does not measure: the tool, the
+                                         thread and the step. -->
+                                    <UniformGrid Columns="2" Margin="0,4,0,0">
+                                        <StackPanel Margin="0,0,8,8"
+                                                    Visibility="{Binding NeedsThread,
+                                                                 Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Text="{DynamicResource Lathe_Pitch}"
+                                                       Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                            <TextBox Text="{Binding Pitch, UpdateSourceTrigger=LostFocus}"
+                                                     Style="{StaticResource TouchFieldCompact}"
+                                                     controls:CommitOnEnter.Enabled="True"
+                                                     AutomationProperties.AutomationId="lathe.field.pitch" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,8,8"
+                                                    Visibility="{Binding NeedsThread,
+                                                                 Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Text="{DynamicResource Lathe_ThreadPasses}"
+                                                       Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                            <TextBox Text="{Binding ThreadPasses, UpdateSourceTrigger=LostFocus}"
+                                                     Style="{StaticResource TouchFieldCompact}"
+                                                     controls:CommitOnEnter.Enabled="True"
+                                                     AutomationProperties.AutomationId="lathe.field.threadPasses" />
+                                        </StackPanel>
+                                    </UniformGrid>
+                                </StackPanel>
+                            </Border>
 
-                                            <StackPanel Margin="0,0,8,8">
-                                                <TextBlock Text="{DynamicResource Lathe_Clearance}"
-                                                           Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
-                                                <TextBox Text="{Binding Clearance, UpdateSourceTrigger=LostFocus}"
-                                                         Style="{StaticResource TouchFieldCompact}"
-                                                         controls:CommitOnEnter.Enabled="True"
-                                                         AutomationProperties.AutomationId="lathe.field.clearance" />
-                                            </StackPanel>
+                            <!-- The settings every cut in the sequence shares. -->
+                            <Border Background="{StaticResource PanelCardBrush}"
+                                    BorderBrush="{StaticResource PanelCardBorderBrush}" BorderThickness="1"
+                                    CornerRadius="6" Padding="12">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Lathe_Settings}"
+                                               Style="{StaticResource SectionHeader}" Margin="0,0,0,8" />
 
-                                            <StackPanel Margin="0,0,8,8"
-                                                        Visibility="{Binding NeedsThread,
-                                                                     Converter={StaticResource BoolToVisibility}}">
-                                                <TextBlock Text="{DynamicResource Lathe_Pitch}"
-                                                           Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
-                                                <TextBox Text="{Binding Pitch, UpdateSourceTrigger=LostFocus}"
-                                                         Style="{StaticResource TouchFieldCompact}"
-                                                         controls:CommitOnEnter.Enabled="True"
-                                                         AutomationProperties.AutomationId="lathe.field.pitch" />
-                                            </StackPanel>
+                                    <UniformGrid Columns="2">
+                                        <StackPanel Margin="0,0,8,8">
+                                            <TextBlock Text="{DynamicResource Lathe_Feed}"
+                                                       Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                            <TextBox Text="{Binding Feed, UpdateSourceTrigger=LostFocus}"
+                                                     Style="{StaticResource TouchFieldCompact}"
+                                                     controls:CommitOnEnter.Enabled="True"
+                                                     AutomationProperties.AutomationId="lathe.field.feed" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,8,8">
+                                            <TextBlock Text="{DynamicResource Lathe_PlungeFeed}"
+                                                       Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                            <TextBox Text="{Binding PlungeFeed, UpdateSourceTrigger=LostFocus}"
+                                                     Style="{StaticResource TouchFieldCompact}"
+                                                     controls:CommitOnEnter.Enabled="True"
+                                                     AutomationProperties.AutomationId="lathe.field.plungeFeed" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,8,8">
+                                            <TextBlock Text="{DynamicResource Lathe_StepDown}"
+                                                       Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                            <TextBox Text="{Binding StepDown, UpdateSourceTrigger=LostFocus}"
+                                                     Style="{StaticResource TouchFieldCompact}"
+                                                     controls:CommitOnEnter.Enabled="True"
+                                                     AutomationProperties.AutomationId="lathe.field.stepDown" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,8,8">
+                                            <TextBlock Text="{DynamicResource Lathe_Clearance}"
+                                                       Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                            <TextBox Text="{Binding Clearance, UpdateSourceTrigger=LostFocus}"
+                                                     Style="{StaticResource TouchFieldCompact}"
+                                                     controls:CommitOnEnter.Enabled="True"
+                                                     AutomationProperties.AutomationId="lathe.field.clearance" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,8,8">
+                                            <TextBlock Text="{DynamicResource Lathe_ToolWidth}"
+                                                       Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                            <TextBox Text="{Binding ToolWidth, UpdateSourceTrigger=LostFocus}"
+                                                     Style="{StaticResource TouchFieldCompact}"
+                                                     controls:CommitOnEnter.Enabled="True"
+                                                     AutomationProperties.AutomationId="lathe.field.toolWidth" />
+                                        </StackPanel>
+                                    </UniformGrid>
 
-                                            <StackPanel Margin="0,0,8,8"
-                                                        Visibility="{Binding NeedsThread,
-                                                                     Converter={StaticResource BoolToVisibility}}">
-                                                <TextBlock Text="{DynamicResource Lathe_ThreadPasses}"
-                                                           Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
-                                                <TextBox Text="{Binding ThreadPasses, UpdateSourceTrigger=LostFocus}"
-                                                         Style="{StaticResource TouchFieldCompact}"
-                                                         controls:CommitOnEnter.Enabled="True"
-                                                         AutomationProperties.AutomationId="lathe.field.threadPasses" />
-                                            </StackPanel>
-                                        </UniformGrid>
+                                    <TextBlock Text="{DynamicResource Lathe_Spindle}"
+                                               Style="{StaticResource SectionHeader}" Margin="0,6,0,4" />
 
-                                        <TextBlock Text="{DynamicResource Lathe_Spindle}"
+                                    <RadioButton GroupName="latheSpindleMode" Style="{StaticResource TouchRadio}"
+                                                 Command="{Binding SelectSpindleModeCommand}"
+                                                 CommandParameter="FixedSpeed"
+                                                 IsChecked="{Binding IsFixedSpeed, Mode=OneWay}"
+                                                 AutomationProperties.AutomationId="lathe.radio.fixedSpeed">
+                                        <TextBlock Text="{DynamicResource Lathe_SpindleFixed}" FontSize="14"
+                                                   Margin="0,4"
+                                                   Foreground="{StaticResource PanelTextPrimaryBrush}" />
+                                    </RadioButton>
+
+                                    <RadioButton GroupName="latheSpindleMode" Style="{StaticResource TouchRadio}"
+                                                 Command="{Binding SelectSpindleModeCommand}"
+                                                 CommandParameter="ConstantSurface"
+                                                 IsChecked="{Binding IsConstantSurface, Mode=OneWay}"
+                                                 AutomationProperties.AutomationId="lathe.radio.constantSurface">
+                                        <TextBlock Text="{DynamicResource Lathe_SpindleCss}" FontSize="14"
+                                                   Margin="0,4"
+                                                   Foreground="{StaticResource PanelTextPrimaryBrush}" />
+                                    </RadioButton>
+
+                                    <UniformGrid Columns="2" Margin="0,6,0,0">
+                                        <StackPanel Margin="0,0,8,8"
+                                                    Visibility="{Binding IsFixedSpeed,
+                                                                 Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Text="{DynamicResource Lathe_SpindleRpm}"
+                                                       Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                            <TextBox Text="{Binding SpindleRpm, UpdateSourceTrigger=LostFocus}"
+                                                     Style="{StaticResource TouchFieldCompact}"
+                                                     controls:CommitOnEnter.Enabled="True"
+                                                     AutomationProperties.AutomationId="lathe.field.spindleRpm" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,8,8"
+                                                    Visibility="{Binding IsConstantSurface,
+                                                                 Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Text="{DynamicResource Lathe_SurfaceSpeed}"
+                                                       Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                            <TextBox Text="{Binding SurfaceSpeed, UpdateSourceTrigger=LostFocus}"
+                                                     Style="{StaticResource TouchFieldCompact}"
+                                                     controls:CommitOnEnter.Enabled="True"
+                                                     AutomationProperties.AutomationId="lathe.field.surfaceSpeed" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,8,8"
+                                                    Visibility="{Binding IsConstantSurface,
+                                                                 Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Text="{DynamicResource Lathe_MaxRpm}"
+                                                       Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                            <TextBox Text="{Binding MaxRpm, UpdateSourceTrigger=LostFocus}"
+                                                     Style="{StaticResource TouchFieldCompact}"
+                                                     controls:CommitOnEnter.Enabled="True"
+                                                     AutomationProperties.AutomationId="lathe.field.maxRpm" />
+                                        </StackPanel>
+                                    </UniformGrid>
+
+                                    <!-- Only a thread has a way of being written. -->
+                                    <StackPanel Visibility="{Binding IsThreading,
+                                                                 Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="{DynamicResource Lathe_Threading}"
                                                    Style="{StaticResource SectionHeader}" Margin="0,6,0,4" />
 
-                                        <RadioButton GroupName="latheSpindleMode" Style="{StaticResource TouchRadio}"
-                                                     Command="{Binding SelectSpindleModeCommand}"
-                                                     CommandParameter="FixedSpeed"
-                                                     IsChecked="{Binding IsFixedSpeed, Mode=OneWay}"
-                                                     AutomationProperties.AutomationId="lathe.radio.fixedSpeed">
-                                            <TextBlock Text="{DynamicResource Lathe_SpindleFixed}" FontSize="14"
-                                                       Margin="0,4"
+                                        <RadioButton GroupName="latheThreadMethod" Style="{StaticResource TouchRadio}"
+                                                     Command="{Binding SelectThreadMethodCommand}"
+                                                     CommandParameter="CannedCycle"
+                                                     IsChecked="{Binding IsCannedThread, Mode=OneWay}"
+                                                     AutomationProperties.AutomationId="lathe.radio.threadCanned">
+                                            <TextBlock Text="{DynamicResource Lathe_ThreadCanned}" FontSize="13"
+                                                       Margin="0,4" TextWrapping="Wrap"
                                                        Foreground="{StaticResource PanelTextPrimaryBrush}" />
                                         </RadioButton>
 
-                                        <RadioButton GroupName="latheSpindleMode" Style="{StaticResource TouchRadio}"
-                                                     Command="{Binding SelectSpindleModeCommand}"
-                                                     CommandParameter="ConstantSurface"
-                                                     IsChecked="{Binding IsConstantSurface, Mode=OneWay}"
-                                                     AutomationProperties.AutomationId="lathe.radio.constantSurface">
-                                            <TextBlock Text="{DynamicResource Lathe_SpindleCss}" FontSize="14"
-                                                       Margin="0,4"
+                                        <RadioButton GroupName="latheThreadMethod" Style="{StaticResource TouchRadio}"
+                                                     Command="{Binding SelectThreadMethodCommand}"
+                                                     CommandParameter="RepeatedPasses"
+                                                     IsChecked="{Binding IsRepeatedThread, Mode=OneWay}"
+                                                     AutomationProperties.AutomationId="lathe.radio.threadRepeated">
+                                            <TextBlock Text="{DynamicResource Lathe_ThreadRepeated}" FontSize="13"
+                                                       Margin="0,4" TextWrapping="Wrap"
                                                        Foreground="{StaticResource PanelTextPrimaryBrush}" />
                                         </RadioButton>
-
-                                        <UniformGrid Columns="2" Margin="0,6,0,0">
-                                            <StackPanel Margin="0,0,8,8"
-                                                        Visibility="{Binding IsFixedSpeed,
-                                                                     Converter={StaticResource BoolToVisibility}}">
-                                                <TextBlock Text="{DynamicResource Lathe_SpindleRpm}"
-                                                           Style="{StaticResource FieldLabel}" Margin="0,0,0,2"
-                                                           TextWrapping="Wrap" />
-                                                <TextBox Text="{Binding SpindleRpm, UpdateSourceTrigger=LostFocus}"
-                                                         Style="{StaticResource TouchFieldCompact}"
-                                                         controls:CommitOnEnter.Enabled="True"
-                                                         AutomationProperties.AutomationId="lathe.field.spindleRpm" />
-                                            </StackPanel>
-
-                                            <StackPanel Margin="0,0,8,8"
-                                                        Visibility="{Binding IsConstantSurface,
-                                                                     Converter={StaticResource BoolToVisibility}}">
-                                                <TextBlock Text="{DynamicResource Lathe_SurfaceSpeed}"
-                                                           Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
-                                                <TextBox Text="{Binding SurfaceSpeed, UpdateSourceTrigger=LostFocus}"
-                                                         Style="{StaticResource TouchFieldCompact}"
-                                                         controls:CommitOnEnter.Enabled="True"
-                                                         AutomationProperties.AutomationId="lathe.field.surfaceSpeed" />
-                                            </StackPanel>
-
-                                            <StackPanel Margin="0,0,8,8"
-                                                        Visibility="{Binding IsConstantSurface,
-                                                                     Converter={StaticResource BoolToVisibility}}">
-                                                <TextBlock Text="{DynamicResource Lathe_MaxRpm}"
-                                                           Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
-                                                <TextBox Text="{Binding MaxRpm, UpdateSourceTrigger=LostFocus}"
-                                                         Style="{StaticResource TouchFieldCompact}"
-                                                         controls:CommitOnEnter.Enabled="True"
-                                                         AutomationProperties.AutomationId="lathe.field.maxRpm" />
-                                            </StackPanel>
-                                        </UniformGrid>
-
-                                        <!-- Only a thread has a way of being written. -->
-                                        <StackPanel Visibility="{Binding IsThreading,
-                                                                 Converter={StaticResource BoolToVisibility}}">
-                                            <TextBlock Text="{DynamicResource Lathe_Threading}"
-                                                       Style="{StaticResource SectionHeader}" Margin="0,6,0,4" />
-
-                                            <RadioButton GroupName="latheThreadMethod" Style="{StaticResource TouchRadio}"
-                                                         Command="{Binding SelectThreadMethodCommand}"
-                                                         CommandParameter="CannedCycle"
-                                                         IsChecked="{Binding IsCannedThread, Mode=OneWay}"
-                                                         AutomationProperties.AutomationId="lathe.radio.threadCanned">
-                                                <TextBlock Text="{DynamicResource Lathe_ThreadCanned}" FontSize="13"
-                                                           Margin="0,4" TextWrapping="Wrap"
-                                                           Foreground="{StaticResource PanelTextPrimaryBrush}" />
-                                            </RadioButton>
-
-                                            <RadioButton GroupName="latheThreadMethod" Style="{StaticResource TouchRadio}"
-                                                         Command="{Binding SelectThreadMethodCommand}"
-                                                         CommandParameter="RepeatedPasses"
-                                                         IsChecked="{Binding IsRepeatedThread, Mode=OneWay}"
-                                                         AutomationProperties.AutomationId="lathe.radio.threadRepeated">
-                                                <TextBlock Text="{DynamicResource Lathe_ThreadRepeated}" FontSize="13"
-                                                           Margin="0,4" TextWrapping="Wrap"
-                                                           Foreground="{StaticResource PanelTextPrimaryBrush}" />
-                                            </RadioButton>
-                                        </StackPanel>
                                     </StackPanel>
-                                </Border>
-                            </Grid>
+                                </StackPanel>
+                            </Border>
 
-                            <TextBlock Text="{DynamicResource Lathe_PreviewSteps}"
-                                       Style="{StaticResource SectionHeader}" Margin="0,12,0,8" />
+                            <!-- The two presses: take the action now, or stack it up. -->
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <Button Content="{DynamicResource Lathe_RunNow}"
+                                        Command="{Binding RunNowCommand}"
+                                        Style="{StaticResource TouchButton}"
+                                        ToolTip="{DynamicResource Lathe_RunNowTip}"
+                                        AutomationProperties.AutomationId="lathe.button.runNow" />
+                                <Button Content="{DynamicResource Lathe_AddStep}"
+                                        Command="{Binding AddStepCommand}"
+                                        Style="{StaticResource TouchButton}" Margin="8,0,0,0"
+                                        ToolTip="{DynamicResource Lathe_AddStepTip}"
+                                        AutomationProperties.AutomationId="lathe.button.addStep" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding Status}" Style="{StaticResource HintText}"
+                                       TextWrapping="Wrap" Margin="0,8,0,0"
+                                       AutomationProperties.AutomationId="lathe.text.status" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
 
-                            <!-- The cut one step at a time: the manual the operator reads the picture by. -->
-                            <ItemsControl ItemsSource="{Binding Steps}"
-                                          AutomationProperties.AutomationId="lathe.preview.steps">
+            <!-- ── 3. The sequence ── -->
+            <Border Grid.Column="2" Style="{StaticResource SectionCard}" Margin="0,0,12,0">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Lathe_Sequence}"
+                               Style="{StaticResource SectionHeader}" />
+
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="{DynamicResource Lathe_RunAll}"
+                                    Command="{Binding RunAllCommand}"
+                                    Style="{StaticResource TouchButton}"
+                                    ToolTip="{DynamicResource Lathe_RunAllTip}"
+                                    AutomationProperties.AutomationId="lathe.button.runAll" />
+                            <Button Content="{DynamicResource Lathe_Load}"
+                                    Command="{Binding LoadIntoJobCommand}"
+                                    Style="{StaticResource TouchButton}" Margin="8,0,0,0"
+                                    ToolTip="{DynamicResource Lathe_LoadTip}"
+                                    AutomationProperties.AutomationId="lathe.button.load" />
+                            <Button Content="{DynamicResource Lathe_ClearSteps}"
+                                    Command="{Binding Sequence.ClearStepsCommand}"
+                                    Style="{StaticResource TouchButton}" Margin="8,0,0,0"
+                                    AutomationProperties.AutomationId="lathe.button.clearSteps" />
+                        </StackPanel>
+                        <TextBlock Text="{DynamicResource Lathe_StartNote}"
+                                   Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    </StackPanel>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Summary}" Style="{StaticResource FieldLabel}"
+                                       Visibility="{Binding Sequence.IsEmpty, Converter={StaticResource InverseBoolToVisibility}}"
+                                       AutomationProperties.AutomationId="lathe.text.summary" />
+                            <TextBlock Text="{Binding Error}" Foreground="#FF9A9A" FontSize="15"
+                                       TextWrapping="Wrap" Margin="0,4,0,0"
+                                       AutomationProperties.AutomationId="lathe.text.error" />
+
+                            <ItemsControl ItemsSource="{Binding Sequence.Steps}"
+                                          Margin="0,8,0,0"
+                                          AutomationProperties.AutomationId="lathe.sequence.steps">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border Background="{StaticResource PanelFieldBrush}"
                                                 BorderBrush="{StaticResource PanelCardBorderBrush}"
                                                 BorderThickness="1" CornerRadius="4"
-                                                Margin="0,0,0,6" Padding="8,6">
+                                                Margin="0,0,0,6" Padding="8,6"
+                                                AutomationProperties.AutomationId="{Binding AutomationId}">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto" />
                                                     <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
 
                                                 <TextBlock Grid.Column="0" Text="{Binding Number}"
                                                            Width="22" FontSize="14" FontWeight="Bold"
-                                                           VerticalAlignment="Top" Margin="0,1,0,0"
+                                                           VerticalAlignment="Center" Margin="0,0,4,0"
                                                            Foreground="{StaticResource PanelTextMutedBrush}" />
 
-                                                <StackPanel Grid.Column="1">
-                                                    <TextBlock Text="{Binding Caption}" FontSize="13"
-                                                               TextWrapping="Wrap"
-                                                               Foreground="{StaticResource PanelTextPrimaryBrush}" />
-                                                    <!-- Stretched: a step card is a strip, and keeping the
-                                                         part's proportions would leave it a speck. -->
-                                                    <lathe:LatheProfileView Height="52" Margin="0,4,0,0"
-                                                        Stretch="True"
-                                                        Preview="{Binding DataContext.Preview,
-                                                                  RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                        StageIndex="{Binding Index}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Caption}"
+                                                           FontSize="13" TextWrapping="Wrap"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{StaticResource PanelTextPrimaryBrush}" />
+
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                                    <Button Content="▲" Width="30" Height="30" FontSize="12"
+                                                            Command="{Binding DataContext.Sequence.MoveStepUpCommand,
+                                                                      RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            AutomationProperties.AutomationId="{Binding UpId}" />
+                                                    <Button Content="▼" Width="30" Height="30" FontSize="12"
+                                                            Margin="4,0,0,0"
+                                                            Command="{Binding DataContext.Sequence.MoveStepDownCommand,
+                                                                      RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            AutomationProperties.AutomationId="{Binding DownId}" />
+                                                    <Button Content="✕" Width="30" Height="30" FontSize="12"
+                                                            Margin="4,0,0,0"
+                                                            Command="{Binding DataContext.Sequence.RemoveStepCommand,
+                                                                      RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            AutomationProperties.AutomationId="{Binding RemoveId}" />
                                                 </StackPanel>
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+
+                            <TextBlock Text="{DynamicResource Lathe_GCode}"
+                                       Style="{StaticResource SectionHeader}" Margin="0,10,0,6" />
+
+                            <TextBox Text="{Binding Program, Mode=OneWay}" IsReadOnly="True"
+                                     AcceptsReturn="True" TextWrapping="NoWrap"
+                                     FontFamily="Consolas" FontSize="13"
+                                     Background="#1B1B1B" Foreground="#D8D8D8"
+                                     BorderBrush="{StaticResource PanelFieldBorderBrush}" BorderThickness="1"
+                                     Padding="8" MinHeight="220"
+                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                     AutomationProperties.AutomationId="lathe.text.gcode" />
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
             </Border>
 
-            <!-- ── 3. The program, and the one action ── -->
-            <Border Grid.Column="2" Style="{StaticResource SectionCard}">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                    <TextBlock Grid.Row="0" Text="{DynamicResource Lathe_GCode}"
+            <!-- ── 4. The Korean script ── -->
+            <Border Grid.Column="3" Style="{StaticResource SectionCard}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Lathe_Script}"
                                Style="{StaticResource SectionHeader}" />
+                    <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Lathe_ScriptHint}"
+                               Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,4,0,6" />
 
-                    <StackPanel Grid.Row="1" Margin="0,0,0,8">
-                        <TextBlock Text="{Binding Summary}" Style="{StaticResource FieldLabel}"
-                                   AutomationProperties.AutomationId="lathe.text.summary" />
-                        <!-- Empty while there is a program; the refusal's own reason otherwise. -->
-                        <TextBlock Text="{Binding Error}" Foreground="#FF9A9A" FontSize="15"
-                                   TextWrapping="Wrap" Margin="0,4,0,0"
-                                   AutomationProperties.AutomationId="lathe.text.error" />
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="{DynamicResource Lathe_ScriptApply}"
+                                    Command="{Binding ApplyScriptCommand}"
+                                    Style="{StaticResource TouchButton}"
+                                    AutomationProperties.AutomationId="lathe.button.scriptApply" />
+                            <Button Content="{DynamicResource Lathe_ScriptSave}"
+                                    Command="{Binding SaveScriptCommand}"
+                                    Style="{StaticResource TouchButton}" Margin="8,0,0,0"
+                                    AutomationProperties.AutomationId="lathe.button.scriptSave" />
+                            <Button Content="{DynamicResource Lathe_ScriptOpen}"
+                                    Command="{Binding OpenScriptCommand}"
+                                    Style="{StaticResource TouchButton}" Margin="8,0,0,0"
+                                    AutomationProperties.AutomationId="lathe.button.scriptOpen" />
+                            <Button Content="{DynamicResource Lathe_ScriptRefresh}"
+                                    Command="{Binding RefreshScriptCommand}"
+                                    Style="{StaticResource TouchButton}" Margin="8,0,0,0"
+                                    AutomationProperties.AutomationId="lathe.button.scriptRefresh" />
+                        </StackPanel>
                     </StackPanel>
 
-                    <!-- One-way: this box is a read-out of the program, never a way to edit it. -->
-                    <TextBox Grid.Row="2" Text="{Binding Program, Mode=OneWay}" IsReadOnly="True"
+                    <TextBox Text="{Binding ScriptText, UpdateSourceTrigger=PropertyChanged}"
                              AcceptsReturn="True" TextWrapping="NoWrap"
-                             FontFamily="Consolas" FontSize="14"
+                             FontFamily="Consolas" FontSize="13"
                              Background="#1B1B1B" Foreground="#D8D8D8"
                              BorderBrush="{StaticResource PanelFieldBorderBrush}" BorderThickness="1"
-                             Padding="8" MinHeight="240"
+                             Padding="8" MinHeight="360"
                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                             AutomationProperties.AutomationId="lathe.text.gcode" />
-
-                    <StackPanel Grid.Row="3" Margin="0,12,0,0">
-                        <StackPanel Orientation="Horizontal">
-                            <Button Content="{DynamicResource Lathe_Load}"
-                                    Command="{Binding LoadIntoJobCommand}"
-                                    Style="{StaticResource TouchButton}"
-                                    ToolTip="{DynamicResource Lathe_LoadTip}"
-                                    AutomationProperties.AutomationId="lathe.button.load" />
-                            <TextBlock Text="{Binding Status}" Style="{StaticResource HintText}"
-                                       TextWrapping="Wrap" MaxWidth="300" VerticalAlignment="Center"
-                                       AutomationProperties.AutomationId="lathe.text.status" />
-                        </StackPanel>
-                        <TextBlock Text="{DynamicResource Lathe_StartNote}"
-                                   Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,8,0,0" />
-                    </StackPanel>
-                </Grid>
+                             AutomationProperties.AutomationId="lathe.text.script" />
+                </DockPanel>
             </Border>
         </Grid>
     </Grid>

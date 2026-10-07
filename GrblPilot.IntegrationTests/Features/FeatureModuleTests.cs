@@ -60,7 +60,7 @@ public class FeatureModuleTests
         ["Console"] = [typeof(ConsoleViewModel)],
         ["Offsets"] = [typeof(OffsetViewModel)],
         ["Tools"] = [typeof(ToolViewModel)],
-        ["Lathe"] = [typeof(LatheViewModel)],
+        ["Lathe"] = [typeof(LatheViewModel), typeof(LatheSequenceViewModel)],
         ["Milling"] = [typeof(MillingViewModel)],
         ["Settings"] = [typeof(SettingsViewModel)],
         ["AppConfig"] = [typeof(AppConfigViewModel), typeof(LanguageViewModel)],

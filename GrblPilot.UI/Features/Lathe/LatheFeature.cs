@@ -11,13 +11,15 @@ using Microsoft.Extensions.DependencyInjection;
 namespace GrblPilot.UI.Features.Lathe;
 
 /// <summary>
-/// The lathe wizard — a small CAM behind its own rail tab: face an end, turn an outside diameter (or
-/// a taper), leave a shoulder, cut a groove or part off, open a bore, and cut a thread.
+/// The lathe console — a small CAM behind buttons: move the tool, face an end, turn an outside
+/// diameter (or a taper), leave a shoulder, cut a groove or part off, open a bore, cut a thread, and
+/// stack those steps into a sequence that saves as Korean text.
 /// </summary>
 /// <remarks>
-/// The wizard owns no service of its own: the generator it builds programs with is Core's
-/// (<c>ILatheProgramGenerator</c>), and the program it produces is handed to Core's job runner. That
-/// is what keeps the feature compilable and testable on its own — no other feature is in the path.
+/// The feature owns no CAM of its own: the transpiler it turns its steps into a program with is Core's
+/// (<c>ILatheTranspiler</c>), built on the same generator the wizard uses, and the program it produces
+/// is handed to Core's job runner. The sequence and the console are the feature's own ViewModels; the
+/// file dialogs they save and open through are the head's (<c>IFileDialogService</c>).
 /// </remarks>
 public sealed class LatheFeature : IFeatureModule
 {
@@ -25,6 +27,7 @@ public sealed class LatheFeature : IFeatureModule
 
     public void Register(IServiceCollection services)
     {
+        services.AddSingleton<LatheSequenceViewModel>();
         services.AddSingleton<LatheViewModel>();
     }
 }

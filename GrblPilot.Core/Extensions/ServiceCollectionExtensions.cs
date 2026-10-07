@@ -89,6 +89,14 @@ public static class ServiceCollectionExtensions
         // hands its program to the job runner rather than sending anything to a controller.
         services.AddSingleton<ILatheProgramGenerator, LatheProgramGenerator>();
 
+        // The console's transpiler: the steps the operator pressed, turned into one program. Built on
+        // the same CAM as the wizard, so a step cuts exactly what the wizard would have cut.
+        services.AddSingleton<ILatheTranspiler, LatheTranspiler>();
+
+        // The console's own file format: a sequence as Korean text a person reads and edits, and the
+        // same text read back. Pure — the console decides which file the text goes to.
+        services.AddSingleton<ILatheScript, LatheScript>();
+
         // The wizard's own picture: the material, the finished part and the steps between, built from
         // the same parameters and the same pass schedule as the program (LatheGeometry).
         services.AddSingleton<ILathePreviewBuilder, LathePreviewBuilder>();

@@ -8,12 +8,15 @@ using Microsoft.Extensions.DependencyInjection;
 namespace GrblPilot.IntegrationTests.ViewModel;
 
 /// <summary>
-/// The lathe wizard against the real composition: the parameters it is handed, the picture and the
-/// program they show, and what becomes of the job when that program is loaded into it.
+/// The lathe console against the real composition: the steps the buttons build, the program they
+/// transpile to, the Korean script that mirrors them, and what becomes of the job when a program is
+/// loaded or run.
 /// </summary>
 /// <remarks>
-/// The runner is the real one (<c>JobRunner</c>), so "loaded into the job" is checked where it matters —
-/// the lines the sender would stream, and the job bar that has to name them.
+/// The runner is the real one (<c>JobRunner</c>), so "loaded into the job" is checked where it matters.
+/// Starting a program needs a controller, so the run paths are covered in the UI scenarios; what is
+/// checked here is the shape a button press leaves behind, and the refusals that happen before a
+/// program is ever sent.
 /// </remarks>
 public sealed class LatheViewModelTests : IDisposable
 {
@@ -21,252 +24,282 @@ public sealed class LatheViewModelTests : IDisposable
 
     public void Dispose() => _services.Dispose();
 
-    private LatheViewModel Wizard => _services.GetRequiredService<LatheViewModel>();
+    private LatheViewModel Console => _services.GetRequiredService<LatheViewModel>();
 
+    /// <summary>The console opens with nothing to run, and says where the operator starts.</summary>
     [Fact]
-    public void TheWizard_StartsWithAProgramItCanLoad()
+    public void TheConsole_StartsWithAnEmptySequence()
     {
-        LatheViewModel wizard = Wizard;
+        LatheViewModel console = Console;
 
-        wizard.Operation.Should().Be(LatheOperation.Facing, "facing is what a bar starts with");
-        wizard.IsFacing.Should().BeTrue();
-        wizard.NeedsStockDiameter.Should().BeTrue();
-        wizard.NeedsDepth.Should().BeTrue();
-        wizard.NeedsLength.Should().BeFalse("a facing pass is measured along Z, not to a length");
-        wizard.Error.Should().BeEmpty();
-        wizard.CanLoad.Should().BeTrue();
-        wizard.Summary.Should().NotBeNullOrWhiteSpace("the operator sees what the program will do");
-        wizard.Program.Should().Contain("G21").And.Contain("G18").And.Contain("G7").And.Contain("M30");
+        console.Sequence.IsEmpty.Should().BeTrue("nothing has been pressed yet");
+        console.CanRun.Should().BeFalse("an empty sequence has nothing to send");
+        console.Program.Should().NotBeNullOrWhiteSpace("the box says what to do rather than going blank");
+        console.Sequence.Program.Should().Contain("Nothing to run",
+            "the promise is the operator's own language, and English is the fallback");
+        console.Summary.Should().BeEmpty();
     }
 
     /// <summary>
-    /// The preview is the promise: what is on screen is what will run. Changing a number has to rebuild
-    /// it — the picture and the program both — or the operator approves one cut and makes another.
+    /// Pressing a cut button stacks a step, and the program is the transpiled answer to it: the
+    /// operator sees the GCode the press added without typing a G-word.
     /// </summary>
     [Fact]
-    public void ChangingANumber_RebuildsThePreviewAndTheProgram()
+    public void APress_BuildsAStepAndTheProgramItMeans()
     {
-        LatheViewModel wizard = Wizard;
-        string before = wizard.Program;
+        LatheViewModel console = Console;
 
-        wizard.StockDiameter = 30;
+        console.SelectActionCommand.Execute("Facing");
+        console.Depth = 2;
+        console.AddStepCommand.Execute(null);
 
-        wizard.Program.Should().NotBe(before);
-        wizard.Program.Should().Contain("face Ø30", "the stock is in the program's own description");
-        wizard.Preview.StockDiameter.Should().Be(30, "the picture follows the same number");
+        console.Sequence.Count.Should().Be(1);
+        console.CanRun.Should().BeTrue();
+        console.Program.Should().Contain("G21").And.Contain("G7").And.Contain("M30");
+        console.Program.Should().Contain("G0 Z-1").And.Contain("G0 Z-2", "a 2mm face is two passes");
+        console.Program.Should().Contain("G1 X0 F200", "the face is taken to the centre");
+        console.Status.Should().NotBeEmpty("the console says the step was added");
     }
 
     /// <summary>
-    /// The picture is a series of steps: one per pass plus the stock it starts from, named for the
-    /// operator and carrying their own place in the sequence.
+    /// The steps stack in the order they were pressed, and the GCode follows that order — a sequence
+    /// is a program, not a set of cuts.
     /// </summary>
     [Fact]
-    public void ThePreview_IsASeriesOfStepsTheOperatorCanRead()
+    public void TheSteps_StackInTheOrderTheyWerePressed()
     {
-        LatheViewModel wizard = Wizard;
+        LatheViewModel console = Console;
 
-        wizard.SelectOperationCommand.Execute("Turning");
-        wizard.Length = 30;
+        console.SelectActionCommand.Execute("Rapid");
+        console.MoveX = "44";
+        console.MoveZ = "2";
+        console.AddStepCommand.Execute(null);
 
-        wizard.Preview.IsValid.Should().BeTrue();
-        wizard.Preview.Finished.Should().NotBeEmpty("the finished size is what the cut aims at");
-        wizard.Steps.Should().HaveCount(wizard.Preview.Stages.Count);
-        wizard.Steps[0].Number.Should().Be(1, "the steps are counted from one");
-        wizard.Steps[^1].Index.Should().Be(wizard.LastStepIndex, "the last step is the finished part");
-        wizard.Steps.Should().OnlyContain(step => !string.IsNullOrWhiteSpace(step.Caption));
+        console.SelectActionCommand.Execute("Turning");
+        console.StartDiameter = 20;
+        console.EndDiameter = 16;
+        console.Length = 30;
+        console.AddStepCommand.Execute(null);
+
+        console.Sequence.Count.Should().Be(2);
+        console.Sequence.Steps[0].Number.Should().Be(1);
+        console.Sequence.Steps[0].Step.Should().Be(LatheStep.Rapid(44, 2));
+        console.Sequence.Steps[1].Step.Should().Be(LatheStep.Turning(20, 16, 30));
+        console.Program.Should().Contain("G0 X44 Z2", "the move comes first");
+        console.Program.Should().Contain("G1 X16 Z-30 F200", "the turn comes after it");
     }
 
     /// <summary>
-    /// The operation decides which numbers the page asks for — a thread has a pitch and passes and no
-    /// stock diameter, a turned outside diameter has the sizes at both ends.
+    /// One feed setting reaches every cut in the sequence: the operator sets it once and the whole
+    /// program takes it.
     /// </summary>
     [Fact]
-    public void ChoosingAnOperation_ShowsTheNumbersItReads()
+    public void ASetting_ReachesEveryCutInTheSequence()
     {
-        LatheViewModel wizard = Wizard;
+        LatheViewModel console = Console;
 
-        wizard.SelectOperationCommand.Execute("Threading");
+        console.SelectActionCommand.Execute("Turning");
+        console.StartDiameter = 20;
+        console.EndDiameter = 16;
+        console.AddStepCommand.Execute(null);
 
-        wizard.Operation.Should().Be(LatheOperation.Threading);
-        wizard.IsThreading.Should().BeTrue();
-        wizard.NeedsThread.Should().BeTrue();
-        wizard.NeedsStockDiameter.Should().BeFalse("a thread is measured by its nominal diameter");
-        wizard.NeedsStartDiameter.Should().BeFalse();
-        wizard.Program.Should().Contain("thread M30x1.5", "the nominal size and the pitch");
+        console.StartDiameter = 16;
+        console.EndDiameter = 12;
+        console.AddStepCommand.Execute(null);
 
-        wizard.SelectOperationCommand.Execute("Turning");
+        console.Feed = 333;
 
-        wizard.Operation.Should().Be(LatheOperation.Turning);
-        wizard.NeedsStartDiameter.Should().BeTrue();
-        wizard.NeedsEndDiameter.Should().BeTrue();
-        wizard.NeedsThread.Should().BeFalse();
-        wizard.Program.Should().Contain("turn Ø20-Ø20 over 20");
+        console.Program.Should().NotContain("F200", "the new feed replaces the setting every cut shares");
+        console.Program.Should().Contain("F333");
     }
 
     /// <summary>
-    /// The thread's own way of being written and the spindle's speed mode are chosen by their own
-    /// commands, and the program follows the choice.
+    /// A cut that cannot be made is refused with a reason, and there is nothing to run: a program that
+    /// would take the walls of a groove with it must not sit in the sequence looking runnable.
     /// </summary>
     [Fact]
-    public void TheThreadMethodAndTheSpindleMode_AreChosenByTheirCommands()
+    public void ACutThatCannotBeMade_IsRefusedWithAReason()
     {
-        LatheViewModel wizard = Wizard;
+        LatheViewModel console = Console;
 
-        wizard.SelectOperationCommand.Execute("Threading");
+        console.SelectActionCommand.Execute("Grooving");
+        console.ToolWidth = 3;
+        console.GrooveWidth = 2;
+        console.AddStepCommand.Execute(null);
 
-        wizard.IsCannedThread.Should().BeTrue("the canned cycle is the fewest blocks");
-        wizard.Program.Should().Contain("G76 ");
+        console.CanRun.Should().BeFalse();
+        console.Error.Should().NotBeEmpty("the console says why, in the operator's own language");
+        console.LoadIntoJobCommand.CanExecute(null).Should().BeFalse();
 
-        wizard.SelectThreadMethodCommand.Execute("RepeatedPasses");
+        // A step carries the sizes it was added with, so fixing the width and adding it again is what
+        // makes the sequence runnable — not editing the number after the fact.
+        console.GrooveWidth = 6;
+        console.Sequence.Clear();
+        console.AddStepCommand.Execute(null);
 
-        wizard.IsRepeatedThread.Should().BeTrue();
-        wizard.IsCannedThread.Should().BeFalse();
-        wizard.Program.Should().Contain("G33 Z-20 K1.5");
-
-        wizard.SelectSpindleModeCommand.Execute("ConstantSurface");
-
-        wizard.IsConstantSurface.Should().BeTrue();
-        wizard.Program.Should().Contain("G33 Z-20 K1.5",
-            "a thread holds one speed whatever the spindle mode says");
-
-        wizard.SelectOperationCommand.Execute("Turning");
-
-        wizard.Program.Should().Contain("G96 M3 S120 D2000",
-            "a turned diameter follows the surface speed instead");
-
-        // A parameter that is not one of the modes leaves the wizard where it was.
-        wizard.SelectSpindleModeCommand.Execute("Nonsense");
-        wizard.IsConstantSurface.Should().BeTrue();
-    }
-
-    [Fact]
-    public void SelectingSomethingThatIsNotAnOperation_LeavesTheWizardAlone()
-    {
-        LatheViewModel wizard = Wizard;
-        string before = wizard.Program;
-
-        wizard.SelectOperationCommand.Execute("Nonsense");
-        wizard.SelectOperationCommand.Execute("-1");
-        wizard.SelectOperationCommand.Execute(null);
-
-        wizard.Operation.Should().Be(LatheOperation.Facing);
-        wizard.Program.Should().Be(before);
+        console.CanRun.Should().BeTrue();
+        console.Error.Should().BeEmpty();
     }
 
     /// <summary>
-    /// Parameters that cannot be cut are refused with a reason instead of being loaded: a program that
-    /// would take the walls of a groove with it must not sit in the job looking runnable. The picture is
-    /// refused with it, so the page shows the reason rather than a drawing of nothing.
+    /// A move with no axis named would do nothing, so the press is refused with a word instead of
+    /// stacking an empty rapid.
     /// </summary>
     [Fact]
-    public void ImpossibleParameters_AreRefusedRatherThanLoaded()
+    public void AMoveWithNoAxis_IsRefused()
     {
-        LatheViewModel wizard = Wizard;
+        LatheViewModel console = Console;
 
-        wizard.SelectOperationCommand.Execute("Grooving");
-        wizard.ToolWidth = 3;
-        wizard.GrooveWidth = 2;
+        console.SelectActionCommand.Execute("Rapid");
+        console.MoveX = string.Empty;
+        console.MoveZ = string.Empty;
 
-        wizard.CanLoad.Should().BeFalse();
-        wizard.Error.Should().NotBeEmpty("the wizard says why, in the operator's own language");
-        wizard.Preview.IsValid.Should().BeFalse("the picture is refused with the program");
-        wizard.LoadIntoJobCommand.CanExecute(null).Should().BeFalse();
+        console.AddStepCommand.Execute(null);
 
-        wizard.GrooveWidth = 6;
+        console.Sequence.Count.Should().Be(0);
+        console.Status.Should().NotBeEmpty();
+    }
 
-        wizard.CanLoad.Should().BeTrue();
-        wizard.Error.Should().BeEmpty();
-        wizard.Preview.IsValid.Should().BeTrue();
+    /// <summary>A step can be taken back out, moved, or the whole list cleared.</summary>
+    [Fact]
+    public void TheSequence_CanBeReorderedAndCleared()
+    {
+        LatheViewModel console = Console;
+
+        console.AddStepCommand.Execute(null);
+        console.SelectActionCommand.Execute("Dwell");
+        console.DwellSeconds = 2;
+        console.AddStepCommand.Execute(null);
+
+        console.Sequence.Steps[0].Step.Type.Should().Be(LatheStepType.Facing);
+        console.Sequence.Steps[1].Step.Type.Should().Be(LatheStepType.Dwell);
+
+        console.Sequence.MoveStepUpCommand.Execute(console.Sequence.Steps[1]);
+        console.Sequence.Steps[0].Step.Type.Should().Be(LatheStepType.Dwell);
+        console.Sequence.Steps[0].Number.Should().Be(1, "the numbers follow the new order");
+
+        console.Sequence.RemoveStepCommand.Execute(console.Sequence.Steps[0]);
+        console.Sequence.Count.Should().Be(1);
+
+        console.Sequence.ClearStepsCommand.Execute(null);
+        console.Sequence.IsEmpty.Should().BeTrue();
+        console.CanRun.Should().BeFalse();
     }
 
     /// <summary>
-    /// Loading hands the generated program to the job, and that is all it does to the machine: the
-    /// program becomes the loaded one — named, counted, ready to start — and nothing has moved.
+    /// Loading hands the program the buttons built to the job, and that is all it does to the machine:
+    /// it becomes the loaded program — named and ready to start — and the shell is asked for the
+    /// screen that runs it.
     /// </summary>
-    /// <remarks>
-    /// This is the contract that lets the wizard stay out of the sending path: the listing, the toolpath
-    /// and the main screen's cycle start all read the job runner, so a generated program is reviewed and
-    /// started exactly the way a file is.
-    /// </remarks>
     [Fact]
-    public void LoadingIntoTheJob_PutsTheProgramInTheRunner_AndNamesIt()
+    public void LoadIntoJob_PutsTheProgramInTheRunner_AndAsksForTheMainScreen()
     {
-        LatheViewModel wizard = Wizard;
+        LatheViewModel console = Console;
         IJobRunner runner = _services.GetRequiredService<IJobRunner>();
         JobViewModel job = _services.GetRequiredService<JobViewModel>();
-
-        wizard.SelectOperationCommand.Execute("Turning");
-        wizard.Length = 40;
-        string shown = wizard.Program;
-
-        wizard.LoadIntoJobCommand.Execute(null);
-
-        runner.Lines.Should().Equal(shown.Split(Environment.NewLine),
-            "the job holds exactly the program the wizard showed");
-        runner.ProgramName.Should().Contain(wizard.OperationName, "the job bar names what is loaded");
-        runner.State.Should().Be(JobState.Idle, "loading is not starting: the machine has not moved");
-
-        job.TotalLines.Should().Be(runner.TotalLines);
-        job.FileName.Should().Contain(wizard.OperationName);
-        job.CanStart.Should().BeTrue("a generated program is started like a file");
-        wizard.Status.Should().NotBeEmpty("the wizard says where the program went");
-    }
-
-    /// <summary>
-    /// Loading also asks the shell for the main screen, so the operator lands where the program is run
-    /// instead of staying on the wizard wondering where it went.
-    /// </summary>
-    [Fact]
-    public void LoadingIntoTheJob_AsksTheShellForTheMainScreen()
-    {
-        LatheViewModel wizard = Wizard;
         IShellNavigation navigation = _services.GetRequiredService<IShellNavigation>();
         bool asked = false;
 
         navigation.MainScreenRequested += (_, _) => asked = true;
 
-        wizard.LoadIntoJobCommand.Execute(null);
+        console.SelectActionCommand.Execute("Turning");
+        console.AddStepCommand.Execute(null);
+        string shown = console.Program;
 
-        asked.Should().BeTrue("the wizard hands the operator to the screen that runs the program");
+        console.LoadIntoJobCommand.Execute(null);
+
+        runner.Lines.Should().Equal(shown.Split(Environment.NewLine),
+            "the job holds exactly the program the console showed");
+        runner.State.Should().Be(JobState.Idle, "loading is not starting");
+        job.CanStart.Should().BeTrue("a generated program is started like a file");
+        asked.Should().BeTrue("the console hands the operator to the screen the program runs from");
     }
 
     /// <summary>
-    /// The sizes are edited where the drawing shows them: each box is placed on the dimension the
-    /// preview drew for its parameter, and a size the operation draws no dimension for has no box.
+    /// The script mirrors the sequence as the operator builds it, and reading it back replaces the
+    /// sequence and takes its settings: the console's "저장했다가 손으로 고쳐 다시 열기" in one object.
     /// </summary>
     [Fact]
-    public void TheDimensionBoxes_ArePlacedOnTheSizesTheOperationDraws()
+    public void TheScript_MirrorsTheSequence_AndReadsBack()
     {
-        LatheViewModel wizard = Wizard;
+        LatheViewModel console = Console;
 
-        wizard.SelectOperationCommand.Execute("Turning");
+        console.SelectActionCommand.Execute("Facing");
+        console.Depth = 1;
+        console.AddStepCommand.Execute(null);
 
-        wizard.DimensionFields.Single(f => f.Field == LatheField.StockDiameter).IsPlaced.Should().BeTrue();
-        wizard.DimensionFields.Single(f => f.Field == LatheField.Length).IsPlaced.Should().BeTrue();
-        wizard.DimensionFields.Single(f => f.Field == LatheField.EndDiameter).IsPlaced.Should().BeTrue();
-        wizard.DimensionFields.Single(f => f.Field == LatheField.Depth).IsPlaced.Should().BeFalse(
+        console.ScriptText.Should().Contain("단면 깊이").And.Contain("[단계]",
+            "the editor is the operator's own language");
+
+        console.ScriptText = "소재 = 30\n\n[단계]\n단면 깊이 = 3\n주축정지";
+        console.ApplyScriptCommand.Execute(null);
+
+        console.Sequence.Count.Should().Be(2);
+        console.Sequence.Steps[0].Step.Should().Be(LatheStep.Facing(3));
+        console.Sequence.Steps[1].Step.Should().Be(LatheStep.SpindleOff());
+        console.StockDiameter.Should().Be(30, "the script's settings become the console's");
+        console.Program.Should().Contain("G0 X34 Z2",
+            "the settings the script brought reach the program: a Ø30 stock clears at Ø34");
+    }
+
+    /// <summary>A script line that cannot be read is reported by number, and the sequence is left alone.</summary>
+    [Fact]
+    public void AScriptThatCannotBeRead_IsReportedAndChangesNothing()
+    {
+        LatheViewModel console = Console;
+
+        console.AddStepCommand.Execute(null);
+        int before = console.Sequence.Count;
+
+        console.ScriptText = "단면 깊이 = 깊게";
+        console.ApplyScriptCommand.Execute(null);
+
+        console.Sequence.Count.Should().Be(before, "a refused script does not touch the sequence");
+        console.Status.Should().Contain("Line 1", "the operator is told which line to look at");
+    }
+
+    /// <summary>
+    /// Only the numbers the chosen action reads are on the page, so it says what it is about to do
+    /// instead of offering settings that would do nothing.
+    /// </summary>
+    [Fact]
+    public void ChoosingAnAction_ShowsTheNumbersItReads()
+    {
+        LatheViewModel console = Console;
+
+        console.SelectActionCommand.Execute("Threading");
+        console.Action.Should().Be(LatheStepType.Threading);
+        console.IsThreading.Should().BeTrue();
+        console.NeedsThread.Should().BeTrue();
+        console.NeedsMove.Should().BeFalse();
+        console.IsCut.Should().BeTrue();
+
+        console.SelectActionCommand.Execute("SpindleOff");
+        console.IsSpindleOff.Should().BeTrue();
+        console.IsCut.Should().BeFalse("a spindle stop cuts nothing, so there is no drawing");
+        console.NeedsMove.Should().BeFalse();
+
+        // An action that is not one leaves the console where it was.
+        console.SelectActionCommand.Execute("Nonsense");
+        console.Action.Should().Be(LatheStepType.SpindleOff);
+    }
+
+    /// <summary>
+    /// The preview is the promise, exactly as in the wizard: changing a number redraws the cut the
+    /// action would make.
+    /// </summary>
+    [Fact]
+    public void ChangingANumber_RedrawsTheCut()
+    {
+        LatheViewModel console = Console;
+
+        console.SelectActionCommand.Execute("Turning");
+        console.StockDiameter = 30;
+
+        console.Preview.IsValid.Should().BeTrue();
+        console.Preview.StockDiameter.Should().Be(30);
+        console.DimensionFields.Single(f => f.Field == LatheField.Length).IsPlaced.Should().BeTrue();
+        console.DimensionFields.Single(f => f.Field == LatheField.Depth).IsPlaced.Should().BeFalse(
             "a turn has no face depth to measure");
-
-        // A box edits the parameter it sits on, and the wizard rebuilds from it.
-        wizard.DimensionFields.Single(f => f.Field == LatheField.Length).Value = "35";
-
-        wizard.Length.Should().Be(35);
-        wizard.Program.Should().Contain("over 35");
-    }
-
-    /// <summary>
-    /// A box puts back a value it cannot read, so what the operator is looking at is what the wizard
-    /// holds rather than text that means nothing.
-    /// </summary>
-    [Fact]
-    public void ABox_PutsBackAValueItCannotRead()
-    {
-        LatheViewModel wizard = Wizard;
-        LatheFieldViewModel stock = wizard.DimensionFields.Single(f => f.Field == LatheField.StockDiameter);
-
-        stock.Value = "not a number";
-
-        wizard.StockDiameter.Should().Be(40, "the wizard keeps what it had");
-        stock.Value.Should().Be("40", "and the box is put back to it");
     }
 }

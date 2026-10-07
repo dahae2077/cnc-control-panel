@@ -58,6 +58,11 @@ public static class ServiceCollectionExtensions
         // connection settings, language, stepper calibration).
         services.AddSingleton<IWindowService, WindowService>();
 
+        // File dialogs: the platform's own open/save dialogs, for a ViewModel that keeps its own file
+        // format (the lathe console's Korean script). The UI layer's TryAdd default answers "nothing
+        // chosen"; this is the head that really asks the operator.
+        services.AddSingleton<IFileDialogService, FileDialogService>();
+
         // The shell view. WindowService (dialogs) arrives with the dialog views in Phase 2; until then
         // AddGrblPilotUI's NullWindowService fallback keeps dialog commands harmless.
         services.AddSingleton<Shell.MainWindow>();

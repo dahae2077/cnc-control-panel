@@ -1,13 +1,15 @@
 /*
  * LatheViewModel.cs - part of ioSender UI library
  *
- * The lathe wizard: the parameters of one operation, the picture and the program they add up to, and
- * the button that hands that program to the job.
+ * The lathe console: the action the operator is about to take, the numbers it takes, the sequence the
+ * pressed buttons build up, the programme that sequence transpiles to, and the Korean script it saves
+ * as.
  *
  * v0.01 / 2026-10-07 / Io Engineering (Terje Io)
  */
 
 using System.Globalization;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Job;
@@ -17,217 +19,185 @@ using GrblPilot.UI.Services;
 namespace GrblPilot.UI.Features.Lathe;
 
 /// <summary>
-/// One step of the preview's manual: where it sits in the sequence, and what to call it.
-/// </summary>
-/// <remarks>
-/// The index is the step's own place in <see cref="LathePreview.Stages"/>, which is what the drawing
-/// control needs to know which step to draw — the caption is only for the operator.
-/// </remarks>
-public sealed record LatheStep(int Index, string Caption)
-{
-    /// <summary>The step's number as the operator counts them, from one.</summary>
-    public int Number => Index + 1;
-}
-
-/// <summary>
-/// The lathe wizard — a small CAM: an operation, the numbers to cut it with, the picture and the GCode
-/// they add up to, and one action that puts that GCode into the job.
+/// The lathe console — the wizard's CAM behind buttons, driven the way the machine is driven by hand.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Both the picture and the program are rebuilt as the operator changes a number, because the wizard's
-/// promise is that what is on screen <em>is</em> what will run; there is no separate "calculate" step
-/// to forget. The generator and the preview builder are both pure and share one pass schedule
-/// (<see cref="LatheGeometry"/>), so regenerating on every keystroke costs a few hundred computations
-/// and the two cannot disagree.
+/// The operator picks an action (a move, a cut, the spindle, a pause or a note) and presses
+/// <b>지금 실행</b> to take it now or <b>시퀀스에 추가</b> to stack it up for later. Either way the
+/// action becomes a step (<see cref="LatheStep"/>) and the steps become a program through the
+/// transpiler (<see cref="ILatheTranspiler"/>) — the operator never types a G-word.
 /// </para>
 /// <para>
-/// The wizard does not stream anything itself. Loading the program into <see cref="IJobRunner"/> makes
-/// it the app's loaded program: the listing and the toolpath show it, the progress follows it, and the
-/// main screen's cycle start runs it under the sender's flow control. The wizard then asks the shell
-/// for the main screen (<see cref="IShellNavigation"/>), so the operator lands where the program is run
-/// rather than wondering where it went.
+/// The picture and the program are rebuilt as the numbers change, exactly as the wizard did, because
+/// the promise is the wizard's: what is on screen is what will run. A machining action shows the cut
+/// the wizard would draw; a move, the spindle, a pause or a note carries no drawing.
 /// </para>
 /// <para>
-/// Only the numbers the chosen operation reads are on screen; the rest are collapsed rather than greyed
-/// out, so the page says what it is about to cut instead of offering settings that would do nothing.
+/// Nothing is streamed here: the buttons hand the transpiled program to the one place in the app that
+/// streams lines (<see cref="IJobRunner"/>). <b>지금 실행</b> and <b>전체 실행</b> also start it, which
+/// is what "interactive" means — the operator pressed a button and meant it; <b>작업에 적재</b> only
+/// loads, for running from the main screen's own cycle start.
 /// </para>
 /// </remarks>
 public partial class LatheViewModel : ObservableObject
 {
-    private readonly ILatheProgramGenerator _generator;
     private readonly ILathePreviewBuilder _previewBuilder;
+    private readonly ILatheTranspiler _transpiler;
+    private readonly ILatheScript _script;
     private readonly IJobRunner _jobs;
+    private readonly IFileDialogService? _fileDialogs;
     private readonly ILocalizationService? _localization;
     private readonly IShellNavigation? _navigation;
 
-    /// <summary>
-    /// The boxes the drawing carries, one per size it can edit. Built once: each box wraps the
-    /// parameter it edits, so the drawing only has to say where the dimension for it stands.
-    /// </summary>
+    /// <summary>The boxes the drawing carries, one per size it can edit.</summary>
     private readonly List<LatheFieldViewModel> _fields;
 
-    /// <summary>The program the current parameters generate, shared by the read-out and the load.</summary>
-    private LatheProgram _program = LatheProgram.Invalid(LatheError.InvalidDimensions);
-
-    /// <summary>The picture of the cut, built from the same parameters as the program.</summary>
+    /// <summary>The picture of the action's cut, built from the same numbers as the program.</summary>
     private LathePreview _preview = LathePreview.Invalid(0);
 
-    /// <summary>The steps of the cut, named for the operator.</summary>
-    private IReadOnlyList<LatheStep> _steps = [];
-
-    /// <summary>
-    /// Builds the wizard. The generator and the preview builder come from Core (both are pure), the job
-    /// runner is what the generated program is handed to — the one thing in the app that streams lines
-    /// to a controller — and the navigation is how the wizard asks the shell for the main screen.
-    /// </summary>
-    public LatheViewModel(ILatheProgramGenerator generator, ILathePreviewBuilder previewBuilder,
-                          IJobRunner jobs, ILocalizationService? localization = null,
+    /// <summary>Builds the console on the list, the wizard's CAM and the job it hands programs to.</summary>
+    public LatheViewModel(LatheSequenceViewModel sequence, ILathePreviewBuilder previewBuilder,
+                          ILatheTranspiler transpiler, ILatheScript script, IJobRunner jobs,
+                          IFileDialogService? fileDialogs = null, ILocalizationService? localization = null,
                           IShellNavigation? navigation = null)
     {
-        _generator = generator ?? throw new ArgumentNullException(nameof(generator));
+        Sequence = sequence ?? throw new ArgumentNullException(nameof(sequence));
         _previewBuilder = previewBuilder ?? throw new ArgumentNullException(nameof(previewBuilder));
+        _transpiler = transpiler ?? throw new ArgumentNullException(nameof(transpiler));
+        _script = script ?? throw new ArgumentNullException(nameof(script));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
+        _fileDialogs = fileDialogs;
         _localization = localization;
         _navigation = navigation;
         _fields = BuildFields();
 
+        Sequence.Changed += (_, _) => RefreshFromSequence();
         Rebuild();
     }
 
-    // ── The operation ───────────────────────────────────
+    /// <summary>The sequence the buttons build, and the list the console shows.</summary>
+    public LatheSequenceViewModel Sequence { get; }
 
-    /// <summary>The cut to make. Facing by default: it is what a bar starts with.</summary>
+    // ── The action the operator is about to take ────────
+
+    /// <summary>What a press of <b>지금 실행</b> or <b>시퀀스에 추가</b> will do.</summary>
     [ObservableProperty]
-    private LatheOperation _operation = LatheOperation.Facing;
+    private LatheStepType _action = LatheStepType.Facing;
 
-    /// <summary>Whether the chosen operation is a facing pass.</summary>
-    public bool IsFacing => Operation == LatheOperation.Facing;
+    /// <summary>Whether the chosen action is a rapid move.</summary>
+    public bool IsRapid => Action == LatheStepType.Rapid;
 
-    /// <summary>Whether the chosen operation turns an outside diameter.</summary>
-    public bool IsTurning => Operation == LatheOperation.Turning;
+    /// <summary>Whether the chosen action is a move at the feed.</summary>
+    public bool IsFeed => Action == LatheStepType.Feed;
 
-    /// <summary>Whether the chosen operation leaves a shoulder standing.</summary>
-    public bool IsProfiling => Operation == LatheOperation.Profiling;
+    /// <summary>Whether the chosen action faces the end.</summary>
+    public bool IsFacing => Action == LatheStepType.Facing;
 
-    /// <summary>Whether the chosen operation cuts a groove (or parts the work off).</summary>
-    public bool IsGrooving => Operation == LatheOperation.Grooving;
+    /// <summary>Whether the chosen action turns an outside diameter.</summary>
+    public bool IsTurning => Action == LatheStepType.Turning;
 
-    /// <summary>Whether the chosen operation opens a bore.</summary>
-    public bool IsBoring => Operation == LatheOperation.Boring;
+    /// <summary>Whether the chosen action leaves a shoulder standing.</summary>
+    public bool IsProfiling => Action == LatheStepType.Profiling;
 
-    /// <summary>Whether the chosen operation cuts a thread.</summary>
-    public bool IsThreading => Operation == LatheOperation.Threading;
+    /// <summary>Whether the chosen action cuts a groove.</summary>
+    public bool IsGrooving => Action == LatheStepType.Grooving;
 
-    /// <summary>Choose the operation; the view's buttons carry one each.</summary>
-    [RelayCommand]
-    private void SelectOperation(string? operation)
-    {
-        if (Enum.TryParse(operation, out LatheOperation parsed) && Enum.IsDefined(parsed))
-            Operation = parsed;
-    }
+    /// <summary>Whether the chosen action opens a bore.</summary>
+    public bool IsBoring => Action == LatheStepType.Boring;
 
-    /// <summary>
-    /// The operation's own name, for the program's title — what the job bar shows once it is loaded.
-    /// </summary>
-    public string OperationName => Operation switch
-    {
-        LatheOperation.Facing => Text("Lathe_OpFacing", "Facing"),
-        LatheOperation.Turning => Text("Lathe_OpTurning", "Turning"),
-        LatheOperation.Profiling => Text("Lathe_OpProfiling", "Shoulder"),
-        LatheOperation.Grooving => Text("Lathe_OpGrooving", "Grooving"),
-        LatheOperation.Boring => Text("Lathe_OpBoring", "Boring"),
-        _ => Text("Lathe_OpThreading", "Threading"),
-    };
+    /// <summary>Whether the chosen action cuts a thread.</summary>
+    public bool IsThreading => Action == LatheStepType.Threading;
 
-    // ── Which numbers the operation reads ───────────────
+    /// <summary>Whether the chosen action starts the spindle.</summary>
+    public bool IsSpindleOn => Action == LatheStepType.SpindleOn;
 
-    /// <summary>Whether the operation has an outside diameter to clear.</summary>
-    public bool NeedsStockDiameter => !IsBoring && !IsThreading;
+    /// <summary>Whether the chosen action stops the spindle.</summary>
+    public bool IsSpindleOff => Action == LatheStepType.SpindleOff;
 
-    /// <summary>Whether the operation names the size at the near end (turning) or the existing bore (boring).</summary>
+    /// <summary>Whether the chosen action waits.</summary>
+    public bool IsDwell => Action == LatheStepType.Dwell;
+
+    /// <summary>Whether the chosen action writes a note.</summary>
+    public bool IsComment => Action == LatheStepType.Comment;
+
+    /// <summary>Whether the action is a positioning move, so its X and Z are read.</summary>
+    public bool NeedsMove => IsRapid || IsFeed;
+
+    /// <summary>Whether the action draws a cut, so the picture is shown and its sizes are read.</summary>
+    public bool IsCut => IsFacing || IsTurning || IsProfiling || IsGrooving || IsBoring || IsThreading;
+
+    /// <summary>Whether the action's cut has a length along Z (every cut but facing).</summary>
+    public bool NeedsLength => IsTurning || IsProfiling || IsGrooving || IsBoring || IsThreading;
+
+    /// <summary>Whether the action names the size at the near end (turning) or the existing bore (boring).</summary>
     public bool NeedsStartDiameter => IsTurning || IsBoring;
 
-    /// <summary>Whether the operation names the size at the far end — which is what makes it a taper.</summary>
+    /// <summary>Whether the action names the size at the far end — what makes a taper a taper.</summary>
     public bool NeedsEndDiameter => IsTurning;
 
     /// <summary>Whether one target diameter stands for the size the cut aims at.</summary>
     public bool NeedsTargetDiameter => IsProfiling || IsGrooving || IsBoring || IsThreading;
 
-    /// <summary>Whether the operation reaches along Z.</summary>
-    public bool NeedsLength => !IsFacing;
-
-    /// <summary>Whether the operation takes material off the face instead.</summary>
+    /// <summary>Whether the action takes material off the face.</summary>
     public bool NeedsDepth => IsFacing;
 
-    /// <summary>Whether the operation cuts a groove.</summary>
+    /// <summary>Whether the action cuts a groove, so its width is read.</summary>
     public bool NeedsGrooveWidth => IsGrooving;
 
-    /// <summary>Whether the operation steps down a radius at a time.</summary>
-    public bool NeedsStepDown => IsTurning || IsProfiling || IsBoring;
-
-    /// <summary>Whether the operation cuts a thread, so its pitch and passes are asked for.</summary>
+    /// <summary>Whether the action cuts a thread, so its pitch and passes are read.</summary>
     public bool NeedsThread => IsThreading;
 
-    // ── The numbers to cut with (millimetres) ───────────
+    /// <summary>Choose the action; the view's buttons carry one each.</summary>
+    [RelayCommand]
+    private void SelectAction(string? action)
+    {
+        if (Enum.TryParse(action, out LatheStepType parsed) && Enum.IsDefined(parsed))
+            Action = parsed;
+    }
+
+    /// <summary>The action's own name, for the program's title and the button that runs it.</summary>
+    public string ActionName => Action switch
+    {
+        LatheStepType.Rapid => Text("Lathe_ActRapid", "Rapid move"),
+        LatheStepType.Feed => Text("Lathe_ActFeed", "Feed move"),
+        LatheStepType.Facing => Text("Lathe_OpFacing", "Facing"),
+        LatheStepType.Turning => Text("Lathe_OpTurning", "Turning"),
+        LatheStepType.Profiling => Text("Lathe_OpProfiling", "Shoulder"),
+        LatheStepType.Grooving => Text("Lathe_OpGrooving", "Grooving"),
+        LatheStepType.Boring => Text("Lathe_OpBoring", "Boring"),
+        LatheStepType.Threading => Text("Lathe_OpThreading", "Threading"),
+        LatheStepType.SpindleOn => Text("Lathe_ActSpindleOn", "Spindle on"),
+        LatheStepType.SpindleOff => Text("Lathe_ActSpindleOff", "Spindle stop"),
+        LatheStepType.Dwell => Text("Lathe_ActDwell", "Dwell"),
+        _ => Text("Lathe_ActComment", "Note"),
+    };
+
+    // ── The numbers the settings and the action take ────
 
     /// <summary>Outside diameter of the stock as it is set up.</summary>
     [ObservableProperty]
     private double _stockDiameter = 40;
 
-    /// <summary>Diameter at the near end of the cut (turning), or the bore that is already there (boring).</summary>
+    /// <summary>Cutting feed every cut in the sequence shares.</summary>
     [ObservableProperty]
-    private double _startDiameter = 20;
+    private double _feed = 200;
 
-    /// <summary>Diameter at the far end of the cut — different from the start makes a taper.</summary>
+    /// <summary>Feed used while entering the material.</summary>
     [ObservableProperty]
-    private double _endDiameter = 20;
-
-    /// <summary>The groove's core (0 parts off), the finished bore, or a thread's nominal size.</summary>
-    [ObservableProperty]
-    private double _targetDiameter = 30;
-
-    /// <summary>How far the cut reaches along Z.</summary>
-    [ObservableProperty]
-    private double _length = 20;
-
-    /// <summary>How much to take off the end face.</summary>
-    [ObservableProperty]
-    private double _depth = 1;
-
-    /// <summary>Width of the grooving tool.</summary>
-    [ObservableProperty]
-    private double _toolWidth = 3;
-
-    /// <summary>How wide the groove is.</summary>
-    [ObservableProperty]
-    private double _grooveWidth = 3;
-
-    /// <summary>Thread pitch in millimetres.</summary>
-    [ObservableProperty]
-    private double _pitch = 1.5;
-
-    /// <summary>How many passes to cut the thread in.</summary>
-    [ObservableProperty]
-    private int _threadPasses = 4;
+    private double _plungeFeed = 50;
 
     /// <summary>How much radius one pass takes off.</summary>
     [ObservableProperty]
     private double _stepDown = 1;
 
-    /// <summary>Cutting feed, in millimetres per minute.</summary>
-    [ObservableProperty]
-    private double _feed = 200;
-
-    /// <summary>Feed used while entering the material, in millimetres per minute.</summary>
-    [ObservableProperty]
-    private double _plungeFeed = 50;
-
-    /// <summary>How far the tool clears the work, in millimetres.</summary>
+    /// <summary>How far the tool clears the work.</summary>
     [ObservableProperty]
     private double _clearance = 2;
 
-    // ── The spindle ─────────────────────────────────────
+    /// <summary>Width of the grooving tool.</summary>
+    [ObservableProperty]
+    private double _toolWidth = 3;
 
     /// <summary>Whether the spindle holds one speed or follows the surface speed.</summary>
     [ObservableProperty]
@@ -247,19 +217,9 @@ public partial class LatheViewModel : ObservableObject
     [ObservableProperty]
     private double _surfaceSpeed = 120;
 
-    /// <summary>Ceiling for the speed the surface speed asks for, in rpm.</summary>
+    /// <summary>Ceiling for the speed the surface speed asks for.</summary>
     [ObservableProperty]
     private double _maxRpm = 2000;
-
-    /// <summary>Choose the spindle speed mode; the view's radios carry one each.</summary>
-    [RelayCommand]
-    private void SelectSpindleMode(string? mode)
-    {
-        if (Enum.TryParse(mode, out SpindleSpeedMode parsed) && Enum.IsDefined(parsed))
-            SpindleMode = parsed;
-    }
-
-    // ── Threading ───────────────────────────────────────
 
     /// <summary>Which block the threading program is written with.</summary>
     [ObservableProperty]
@@ -271,7 +231,71 @@ public partial class LatheViewModel : ObservableObject
     /// <summary>Whether threading is written as one synchronised pass per block.</summary>
     public bool IsRepeatedThread => ThreadMethod == ThreadMethod.RepeatedPasses;
 
-    /// <summary>Choose how the thread is written; the view's radios carry one each.</summary>
+    /// <summary>Diameter at the near end of the cut (turning), or the bore already there (boring).</summary>
+    [ObservableProperty]
+    private double _startDiameter = 20;
+
+    /// <summary>Diameter at the far end — different from the start makes a taper.</summary>
+    [ObservableProperty]
+    private double _endDiameter = 20;
+
+    /// <summary>The groove's core, the finished bore, or a thread's nominal size.</summary>
+    [ObservableProperty]
+    private double _targetDiameter = 30;
+
+    /// <summary>How far the cut reaches along Z.</summary>
+    [ObservableProperty]
+    private double _length = 20;
+
+    /// <summary>How much to take off the end face.</summary>
+    [ObservableProperty]
+    private double _depth = 1;
+
+    /// <summary>How wide the groove is.</summary>
+    [ObservableProperty]
+    private double _grooveWidth = 3;
+
+    /// <summary>Thread pitch in millimetres.</summary>
+    [ObservableProperty]
+    private double _pitch = 1.5;
+
+    /// <summary>How many passes to cut the thread in.</summary>
+    [ObservableProperty]
+    private int _threadPasses = 4;
+
+    /// <summary>Where a move goes, as the operator typed it — empty leaves that axis where it is.</summary>
+    [ObservableProperty]
+    private string _moveX = string.Empty;
+
+    /// <summary>Where a move goes along Z, as the operator typed it.</summary>
+    [ObservableProperty]
+    private string _moveZ = string.Empty;
+
+    /// <summary>Speed for a spindle action, in rpm. Zero follows the console's own speed.</summary>
+    [ObservableProperty]
+    private double _actionRpm;
+
+    /// <summary>Whether a spindle action turns the work clockwise.</summary>
+    [ObservableProperty]
+    private bool _actionClockwise = true;
+
+    /// <summary>How long a pause waits, in seconds.</summary>
+    [ObservableProperty]
+    private double _dwellSeconds = 1;
+
+    /// <summary>What a note says.</summary>
+    [ObservableProperty]
+    private string _commentText = string.Empty;
+
+    /// <summary>Choose the spindle speed mode; the view's radios carry one each.</summary>
+    [RelayCommand]
+    private void SelectSpindleMode(string? mode)
+    {
+        if (Enum.TryParse(mode, out SpindleSpeedMode parsed) && Enum.IsDefined(parsed))
+            SpindleMode = parsed;
+    }
+
+    /// <summary>Choose how a thread is written; the view's radios carry one each.</summary>
     [RelayCommand]
     private void SelectThreadMethod(string? method)
     {
@@ -279,173 +303,293 @@ public partial class LatheViewModel : ObservableObject
             ThreadMethod = parsed;
     }
 
-    // ── What the parameters add up to ───────────────────
+    // ── What the action adds up to ──────────────────────
 
-    /// <summary>
-    /// The picture of the cut: the material drawn as it comes down, one step at a time. The view draws
-    /// it rather than the ViewModel turning it into pixels, so nothing here knows about a canvas.
-    /// </summary>
+    /// <summary>The picture of the action's cut. Drawn by the view, not turned into pixels here.</summary>
     public LathePreview Preview => _preview;
 
-    /// <summary>
-    /// The steps of the cut as the operator reads them — the manual the preview column lists beside the
-    /// drawing. Each step carries its own place in the sequence, so the drawing control can look the
-    /// step up.
-    /// </summary>
-    public IReadOnlyList<LatheStep> Steps => _steps;
-
-    /// <summary>The step the finished part is drawn in, for the large view.</summary>
-    public int LastStepIndex => _preview.LastStageIndex;
-
-    /// <summary>
-    /// The boxes the drawing carries: one per size the operator can change, placed on the dimension line
-    /// the preview drew for it. A size this operation has no dimension for is simply not shown, so the
-    /// drawing only ever offers what it is about to cut.
-    /// </summary>
+    /// <summary>The boxes the drawing carries, one per size the operator can change.</summary>
     public IReadOnlyList<LatheFieldViewModel> DimensionFields => _fields;
 
-    /// <summary>
-    /// The boxes, each wrapping the parameter it edits. Built once: the wizard keeps them, so a box the
-    /// operator is typing in survives the operation being changed and the drawing being rebuilt.
-    /// </summary>
-    private List<LatheFieldViewModel> BuildFields() =>
-    [
-        new(LatheField.StockDiameter, () => Text("Lathe_FldStock", "Stock"),
-            () => StockDiameter, value => StockDiameter = value),
-        new(LatheField.StartDiameter, () => Text("Lathe_FldStart", "Start"),
-            () => StartDiameter, value => StartDiameter = value),
-        new(LatheField.EndDiameter, () => Text("Lathe_FldEnd", "End"),
-            () => EndDiameter, value => EndDiameter = value),
-        new(LatheField.TargetDiameter, () => Text("Lathe_FldTarget", "Target"),
-            () => TargetDiameter, value => TargetDiameter = value),
-        new(LatheField.Length, () => Text("Lathe_FldLength", "Length"),
-            () => Length, value => Length = value),
-        new(LatheField.Depth, () => Text("Lathe_FldDepth", "Depth"),
-            () => Depth, value => Depth = value),
-        new(LatheField.GrooveWidth, () => Text("Lathe_FldGroove", "Groove"),
-            () => GrooveWidth, value => GrooveWidth = value),
-    ];
+    /// <summary>The step the finished part is drawn in, for the view.</summary>
+    public int LastStepIndex => _preview.LastStageIndex;
 
-    /// <summary>
-    /// Tells each box where its dimension line is in the picture just rebuilt. An operation that draws
-    /// no dimension for a parameter takes its box off the drawing rather than leaving it where the last
-    /// operation put it.
-    /// </summary>
-    private void PlaceFields()
-    {
-        foreach (LatheFieldViewModel field in _fields)
-        {
-            LatheDimension? dimension = _preview.Dimensions.FirstOrDefault(d => d.Field == field.Field);
+    /// <summary>The transpiled program the sequence is, one line per row.</summary>
+    public string Program => Sequence.Program;
 
-            if (dimension is null)
-                field.Unplace();
-            else
-                field.Place(dimension);
-        }
-    }
-
-    /// <summary>The generated program, one line per row — what the operator reviews before loading it.</summary>
-    public string Program => _program.Lines.Count > 0
-        ? string.Join(Environment.NewLine, _program.Lines)
-        : Text("Lathe_PreviewEmpty", "Nothing to generate yet.");
-
-    /// <summary>What the program will do, in one line: how long it is, how many passes, what it aims at.</summary>
-    public string Summary
-    {
-        get
-        {
-            if (!_program.IsValid)
-                return string.Empty;
-
-            return _program.FinalDiameter > 0
-                ? string.Format(CultureInfo.CurrentCulture,
-                    Text("Lathe_SummaryDiameterFormat", "{0} lines · {1} passes · Ø{2} mm"),
-                    _program.Lines.Count, _program.Passes,
-                    _program.FinalDiameter.ToString("0.###", CultureInfo.InvariantCulture))
-                : string.Format(CultureInfo.CurrentCulture,
-                    Text("Lathe_SummaryFormat", "{0} lines · {1} passes"),
-                    _program.Lines.Count, _program.Passes);
-        }
-    }
+    /// <summary>What the sequence is, in one line.</summary>
+    public string Summary => Sequence.Summary;
 
     /// <summary>Why there is no program, or empty while there is one.</summary>
-    public string Error => _program.Error switch
-    {
-        LatheError.InvalidDimensions =>
-            Text("Lathe_InvalidDimensions", "Every size, feed and step has to be greater than zero."),
+    public string Error => Sequence.Error;
 
-        LatheError.NoMaterialToRemove =>
-            Text("Lathe_NoMaterial", "The finished size is not inside the material: nothing would come off."),
+    /// <summary>Whether there is a sequence to run.</summary>
+    public bool CanRun => Sequence.CanRun;
 
-        LatheError.ToolDoesNotFit =>
-            Text("Lathe_ToolDoesNotFit", "The tool is wider than the groove: it would take the walls with it."),
-
-        _ => string.Empty,
-    };
-
-    /// <summary>Whether there is a program to load; an invalid one would clear the job for nothing.</summary>
-    public bool CanLoad => _program.IsValid;
-
-    /// <summary>What the wizard last did — the note that tells the operator where the program went.</summary>
+    /// <summary>What the console last did — the note that tells the operator what happened.</summary>
     [ObservableProperty]
     private string _status = string.Empty;
 
-    // ── Loading it into the job ─────────────────────────
+    // ── Adding and running ──────────────────────────────
 
     /// <summary>
-    /// Put the generated program into the job, where it becomes the loaded program: the listing and the
-    /// toolpath show it and the main screen's cycle start runs it. The shell is then asked for that
-    /// screen, so the operator is shown where the program is run.
+    /// Stack the action up as a step of the sequence. The list rebuilds the program from it, so the
+    /// operator sees the GCode the press added before anything runs.
     /// </summary>
-    /// <remarks>
-    /// Loading rather than running: the machine must not start cutting because a number was changed and
-    /// a button pressed on this screen. The operator still starts the run from the one cycle-start
-    /// control the shell has, after seeing the program in the listing — which is the screen this hands
-    /// them to.
-    /// </remarks>
-    [RelayCommand(CanExecute = nameof(CanLoad))]
-    private void LoadIntoJob()
+    [RelayCommand]
+    private void AddStep()
     {
-        string name = ProgramName;
+        if (!TryBuildStep(out LatheStep step))
+            return;
 
-        _jobs.LoadProgram(_program.Lines, name);
-
+        Sequence.Add(step);
         Status = string.Format(CultureInfo.CurrentCulture,
-            Text("Lathe_LoadedFormat", "'{0}' is loaded into the job. Press Cycle Start on the main screen to run it."),
-            name);
-
-        // The program is where the main screen runs it, so take the operator there rather than leaving
-        // them on the wizard wondering where it went. The shell owns which screen that is.
-        _navigation?.ShowMainScreen();
+            Text("Lathe_AddedFormat", "'{0}' is added to the sequence."), ActionName);
     }
 
     /// <summary>
-    /// What the loaded program is called: which wizard made it, and out of which operation. It travels
-    /// as the job's program name, so the job bar says "선반 마법사 · 나사" rather than nothing.
+    /// Take the action now: the step is transpiled on its own and run through the job, without joining
+    /// the sequence. This is what makes the console interactive — a button press moves the machine.
     /// </summary>
-    private string ProgramName =>
-        $"{Text("Menu_LatheWizards", "Lathe wizard")} · {OperationName}";
-
-    // ── Regenerating ────────────────────────────────────
-
-    partial void OnOperationChanged(LatheOperation value)
+    [RelayCommand]
+    private async Task RunNowAsync()
     {
+        if (_jobs.State == JobState.Running)
+        {
+            Status = Text("Lathe_Busy", "A program is running — stop it before starting another.");
+            return;
+        }
+
+        if (!TryBuildStep(out LatheStep step))
+            return;
+
+        LatheProgram program = _transpiler.Transpile(
+            new LatheSequence { Settings = Parameters, Steps = [step] }, ActionName);
+
+        if (!program.IsValid)
+        {
+            Status = Reason(program.Error);
+            return;
+        }
+
+        await LoadAndStartAsync(program, ProgramName(ActionName));
+    }
+
+    /// <summary>Run the whole sequence: the program the buttons built, loaded and started together.</summary>
+    [RelayCommand]
+    private async Task RunAllAsync()
+    {
+        if (_jobs.State == JobState.Running)
+        {
+            Status = Text("Lathe_Busy", "A program is running — stop it before starting another.");
+            return;
+        }
+
+        if (!CanRun)
+        {
+            Status = Error.Length > 0 ? Error : Text("Lathe_NothingToRun", "The sequence is empty.");
+            return;
+        }
+
+        await LoadAndStartAsync(SnapshotProgram, ProgramName(Text("Lathe_Sequence", "Sequence")));
+    }
+
+    /// <summary>
+    /// Load the sequence into the job without starting it, and show the screen that runs it: how a
+    /// generated program is reviewed and started exactly the way a file is.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanRun))]
+    private void LoadIntoJob()
+    {
+        if (!CanRun)
+            return;
+
+        _jobs.LoadProgram(SequenceSnapshot.Steps.Count == 0 ? [] : SnapshotProgram.Lines,
+            ProgramName(Text("Lathe_Sequence", "Sequence")));
+
+        Status = string.Format(CultureInfo.CurrentCulture,
+            Text("Lathe_LoadedFormat", "'{0}' is loaded into the job. Press Cycle Start on the main screen to run it."),
+            ProgramName(Text("Lathe_Sequence", "Sequence")));
+
+        _navigation?.ShowMainScreen();
+    }
+
+    /// <summary>Loads a program and starts it, staying on the console so the next button is at hand.</summary>
+    private async Task LoadAndStartAsync(LatheProgram program, string name)
+    {
+        _jobs.LoadProgram(program.Lines, name);
+        Status = string.Format(CultureInfo.CurrentCulture,
+            Text("Lathe_RunningFormat", "'{0}' is running."), name);
+
+        try
+        {
+            await _jobs.StartAsync();
+            Status = string.Format(CultureInfo.CurrentCulture,
+                Text("Lathe_DoneFormat", "'{0}' is done."), name);
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// The step the current action and numbers make. A move with no axis named is a press that would
+    /// do nothing, so it is refused with a word rather than added as an empty rapid.
+    /// </summary>
+    private bool TryBuildStep(out LatheStep step)
+    {
+        step = BuildStep();
+
+        if (NeedsMove && step.X is null && step.Z is null)
+        {
+            Status = Text("Lathe_MoveNeedsAxis", "A move needs an X, a Z, or both.");
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>The step the current action makes out of the numbers on screen.</summary>
+    private LatheStep BuildStep() => Action switch
+    {
+        LatheStepType.Rapid => LatheStep.Rapid(Move(MoveX), Move(MoveZ)),
+        LatheStepType.Feed => LatheStep.Feed(Move(MoveX), Move(MoveZ)),
+        LatheStepType.Facing => LatheStep.Facing(Depth),
+        LatheStepType.Turning => LatheStep.Turning(StartDiameter, EndDiameter, Length),
+        LatheStepType.Profiling => LatheStep.Profiling(TargetDiameter, Length),
+        LatheStepType.Grooving => LatheStep.Grooving(TargetDiameter, Length, GrooveWidth),
+        LatheStepType.Boring => LatheStep.Boring(StartDiameter, TargetDiameter, Length),
+        LatheStepType.Threading => LatheStep.Threading(TargetDiameter, Pitch, Length, ThreadPasses),
+        LatheStepType.SpindleOn => LatheStep.SpindleOn(ActionRpm, ActionClockwise),
+        LatheStepType.SpindleOff => LatheStep.SpindleOff(),
+        LatheStepType.Dwell => LatheStep.Dwell(DwellSeconds),
+        _ => LatheStep.Comment(CommentText),
+    };
+
+    /// <summary>An axis as the operator typed it, or <c>null</c> when the box is empty or unreadable.</summary>
+    private static double? Move(string text) =>
+        double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out double value)
+            ? value
+            : null;
+
+    // ── The Korean script ───────────────────────────────
+
+    /// <summary>The sequence as the operator's own Korean text — editable, and what is saved to a file.</summary>
+    [ObservableProperty]
+    private string _scriptText = string.Empty;
+
+    /// <summary>
+    /// Read the script back into the sequence: the settings and the steps both come from the text, and
+    /// the program is rebuilt from them. A line that cannot be read is reported by number.
+    /// </summary>
+    [RelayCommand]
+    private void ApplyScript()
+    {
+        LatheScriptResult result = _script.Read(ScriptText);
+
+        if (!result.Ok)
+        {
+            LatheScriptIssue issue = result.Issues.Count > 0
+                ? result.Issues[0]
+                : new LatheScriptIssue(0, LatheScriptError.UnknownStep);
+
+            Status = string.Format(CultureInfo.CurrentCulture,
+                Text("Lathe_ScriptErrorFormat", "Line {0}: {1}"), issue.Line, ScriptReason(issue.Error));
+            return;
+        }
+
+        ApplySettings(result.Sequence!.Settings);
+        Sequence.Replace(result.Sequence.Steps);
+        Status = string.Format(CultureInfo.CurrentCulture,
+            Text("Lathe_ScriptAppliedFormat", "Read {0} steps from the script."), result.Sequence.Steps.Count);
+    }
+
+    /// <summary>Write the sequence to a file, as the operator's Korean text.</summary>
+    [RelayCommand]
+    private void SaveScript()
+    {
+        string? path = _fileDialogs?.SaveFile(
+            Text("Lathe_ScriptSave", "Save script"),
+            Text("Lathe_ScriptFilter", "Lathe script (*.lathe.txt)|*.lathe.txt|All files (*.*)|*.*"),
+            ProgramName(Text("Lathe_Sequence", "Sequence")).Replace('·', '-').Trim() + ".lathe.txt");
+
+        if (path is null)
+            return;
+
+        try
+        {
+            File.WriteAllText(path, _script.Write(SequenceSnapshot));
+            Status = string.Format(CultureInfo.CurrentCulture,
+                Text("Lathe_SavedFormat", "Saved to {0}."), path);
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
+    }
+
+    /// <summary>Open a script file and read it into the sequence through the same path as the editor.</summary>
+    [RelayCommand]
+    private void OpenScript()
+    {
+        string? path = _fileDialogs?.OpenFile(
+            Text("Lathe_ScriptOpen", "Open script"),
+            Text("Lathe_ScriptFilter", "Lathe script (*.lathe.txt)|*.lathe.txt|All files (*.*)|*.*"));
+
+        if (path is null)
+            return;
+
+        try
+        {
+            ScriptText = File.ReadAllText(path);
+            ApplyScript();
+
+            // The read's own message (a line number, or the count) is what matters; the file's name is
+            // added so the operator knows which one they opened.
+            Status = string.Format(CultureInfo.CurrentCulture,
+                Text("Lathe_OpenedFormat", "Opened {0}. {1}"), path, Status);
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
+    }
+
+    /// <summary>Puts the current sequence back into the editor, replacing whatever was typed.</summary>
+    [RelayCommand]
+    private void RefreshScript()
+    {
+        ScriptText = _script.Write(SequenceSnapshot);
+        Status = Text("Lathe_ScriptRefreshed", "The script is rebuilt from the sequence.");
+    }
+
+    // ── Rebuilding ──────────────────────────────────────
+
+    partial void OnActionChanged(LatheStepType value)
+    {
+        OnPropertyChanged(nameof(IsRapid));
+        OnPropertyChanged(nameof(IsFeed));
         OnPropertyChanged(nameof(IsFacing));
         OnPropertyChanged(nameof(IsTurning));
         OnPropertyChanged(nameof(IsProfiling));
         OnPropertyChanged(nameof(IsGrooving));
         OnPropertyChanged(nameof(IsBoring));
         OnPropertyChanged(nameof(IsThreading));
-        OnPropertyChanged(nameof(NeedsStockDiameter));
+        OnPropertyChanged(nameof(IsSpindleOn));
+        OnPropertyChanged(nameof(IsSpindleOff));
+        OnPropertyChanged(nameof(IsDwell));
+        OnPropertyChanged(nameof(IsComment));
+        OnPropertyChanged(nameof(NeedsMove));
+        OnPropertyChanged(nameof(IsCut));
+        OnPropertyChanged(nameof(NeedsLength));
         OnPropertyChanged(nameof(NeedsStartDiameter));
         OnPropertyChanged(nameof(NeedsEndDiameter));
         OnPropertyChanged(nameof(NeedsTargetDiameter));
-        OnPropertyChanged(nameof(NeedsLength));
         OnPropertyChanged(nameof(NeedsDepth));
         OnPropertyChanged(nameof(NeedsGrooveWidth));
-        OnPropertyChanged(nameof(NeedsStepDown));
         OnPropertyChanged(nameof(NeedsThread));
-        OnPropertyChanged(nameof(OperationName));
+        OnPropertyChanged(nameof(ActionName));
         Rebuild();
     }
 
@@ -464,92 +608,60 @@ public partial class LatheViewModel : ObservableObject
     }
 
     partial void OnStockDiameterChanged(double value) => Rebuild();
+    partial void OnFeedChanged(double value) => Rebuild();
+    partial void OnPlungeFeedChanged(double value) => Rebuild();
+    partial void OnStepDownChanged(double value) => Rebuild();
+    partial void OnClearanceChanged(double value) => Rebuild();
+    partial void OnToolWidthChanged(double value) => Rebuild();
+    partial void OnSpindleRpmChanged(double value) => Rebuild();
+    partial void OnSurfaceSpeedChanged(double value) => Rebuild();
+    partial void OnMaxRpmChanged(double value) => Rebuild();
     partial void OnStartDiameterChanged(double value) => Rebuild();
     partial void OnEndDiameterChanged(double value) => Rebuild();
     partial void OnTargetDiameterChanged(double value) => Rebuild();
     partial void OnLengthChanged(double value) => Rebuild();
     partial void OnDepthChanged(double value) => Rebuild();
-    partial void OnToolWidthChanged(double value) => Rebuild();
     partial void OnGrooveWidthChanged(double value) => Rebuild();
     partial void OnPitchChanged(double value) => Rebuild();
     partial void OnThreadPassesChanged(int value) => Rebuild();
-    partial void OnStepDownChanged(double value) => Rebuild();
-    partial void OnFeedChanged(double value) => Rebuild();
-    partial void OnPlungeFeedChanged(double value) => Rebuild();
-    partial void OnClearanceChanged(double value) => Rebuild();
-    partial void OnSpindleRpmChanged(double value) => Rebuild();
-    partial void OnSurfaceSpeedChanged(double value) => Rebuild();
-    partial void OnMaxRpmChanged(double value) => Rebuild();
 
-    /// <summary>Rebuilds the program and the picture from the parameters, and tells the view.</summary>
+    /// <summary>Rebuilds the picture, the settings and the program from the numbers on screen.</summary>
     private void Rebuild()
     {
-        _program = _generator.Generate(Operation, Parameters);
         _preview = _previewBuilder.Build(Operation, Parameters);
-        _steps = BuildSteps(_preview);
         PlaceFields();
         Status = string.Empty;
 
-        OnPropertyChanged(nameof(Program));
+        Sequence.SetSettings(Parameters);
+
         OnPropertyChanged(nameof(Preview));
-        OnPropertyChanged(nameof(Steps));
         OnPropertyChanged(nameof(LastStepIndex));
+    }
+
+    /// <summary>What the sequence changed about: the program, and the editor that mirrors it.</summary>
+    private void RefreshFromSequence()
+    {
+        OnPropertyChanged(nameof(Program));
         OnPropertyChanged(nameof(Summary));
         OnPropertyChanged(nameof(Error));
-        OnPropertyChanged(nameof(CanLoad));
+        OnPropertyChanged(nameof(CanRun));
         LoadIntoJobCommand.NotifyCanExecuteChanged();
+
+        ScriptText = _script.Write(SequenceSnapshot);
     }
 
-    /// <summary>Names each step of the cut, in the operator's language.</summary>
-    private IReadOnlyList<LatheStep> BuildSteps(LathePreview preview)
+    /// <summary>The cut the chosen action makes, or facing when it makes none (the drawing is hidden).</summary>
+    private LatheOperation Operation => Action switch
     {
-        var steps = new List<LatheStep>(preview.Stages.Count);
+        LatheStepType.Turning => LatheOperation.Turning,
+        LatheStepType.Profiling => LatheOperation.Profiling,
+        LatheStepType.Grooving => LatheOperation.Grooving,
+        LatheStepType.Boring => LatheOperation.Boring,
+        LatheStepType.Threading => LatheOperation.Threading,
+        _ => LatheOperation.Facing,
+    };
 
-        foreach (LathePreviewStage stage in preview.Stages)
-            steps.Add(new LatheStep(steps.Count, Caption(stage)));
-
-        return steps;
-    }
-
-    /// <summary>
-    /// What one step is called: the stock it starts from, or the cut it makes and the size it reaches.
-    /// The wording follows the step's own kind, which the builder sets from the operation.
-    /// </summary>
-    private string Caption(LathePreviewStage stage)
-    {
-        string template = stage.Kind switch
-        {
-            LatheStageKind.Stock => Text("Lathe_StepStock", "Stock Ø{0}"),
-            LatheStageKind.Facing => Text("Lathe_StepFacing", "Face to {0} mm"),
-            LatheStageKind.Roughing => Text("Lathe_StepRoughing", "Rough to Ø{0}"),
-            LatheStageKind.Finishing => Text("Lathe_StepFinishing", "Finish"),
-            LatheStageKind.Grooving => Text("Lathe_StepGrooving", "Groove at {0} mm"),
-            LatheStageKind.Parting => Text("Lathe_StepParting", "Part off"),
-            LatheStageKind.Boring => Text("Lathe_StepBoring", "Bore to Ø{0}"),
-            LatheStageKind.Threading => Text("Lathe_StepThreading", "Thread infeed {0} mm"),
-            _ => string.Empty,
-        };
-
-        // The number the wording names: the size a roughing step came down to, the depth a facing or
-        // grooving step reached, the infeed a threading pass took.
-        double? number = stage.Kind switch
-        {
-            LatheStageKind.Stock => stage.KeyDiameter,
-            LatheStageKind.Facing => stage.KeyZ,
-            LatheStageKind.Roughing => stage.KeyDiameter,
-            LatheStageKind.Grooving => stage.KeyZ,
-            LatheStageKind.Boring => stage.KeyDiameter,
-            LatheStageKind.Threading => stage.KeyZ,
-            _ => null,
-        };
-
-        return number is double value
-            ? string.Format(CultureInfo.CurrentCulture, template,
-                value.ToString("0.###", CultureInfo.InvariantCulture))
-            : template;
-    }
-
-    /// <summary>The parameters the generator and the preview are given.</summary>
+    /// <summary>The parameters the preview, the settings and the transpiler are given.</summary>
     private LatheParameters Parameters => new()
     {
         StockDiameter = StockDiameter,
@@ -573,10 +685,108 @@ public partial class LatheViewModel : ObservableObject
         ThreadMethod = ThreadMethod,
     };
 
+    /// <summary>The settings and the steps as the transpiler and the script see them.</summary>
+    private LatheSequence SequenceSnapshot => new()
+    {
+        Settings = Parameters,
+        Steps = Sequence.Steps.Select(line => line.Step).ToList(),
+    };
+
+    /// <summary>The sequence transpiled on its own, for the whole-sequence run and the load.</summary>
+    private LatheProgram SnapshotProgram => _transpiler.Transpile(SequenceSnapshot);
+
     /// <summary>
-    /// A UI string in the operator's language. The wizard's own messages are built in code (they carry
-    /// numbers), so they are resolved through the same dictionaries the views use — and fall back to
-    /// English where no UI framework registered a service (unit tests, headless composition).
+    /// Writes the settings the script gave back onto the console's own boxes, so the next button press
+    /// uses them.
+    /// </summary>
+    private void ApplySettings(LatheParameters settings)
+    {
+        StockDiameter = settings.StockDiameter;
+        StartDiameter = settings.StartDiameter;
+        EndDiameter = settings.EndDiameter;
+        TargetDiameter = settings.TargetDiameter;
+        Length = settings.Length;
+        Depth = settings.Depth;
+        ToolWidth = settings.ToolWidth;
+        GrooveWidth = settings.GrooveWidth;
+        Pitch = settings.Pitch;
+        ThreadPasses = settings.ThreadPasses;
+        StepDown = settings.StepDown;
+        Feed = settings.FeedRate;
+        PlungeFeed = settings.PlungeFeedRate;
+        Clearance = settings.Clearance;
+        SpindleMode = settings.SpindleMode;
+        SpindleRpm = settings.SpindleRpm;
+        SurfaceSpeed = settings.SurfaceSpeed;
+        MaxRpm = settings.MaxRpm;
+        ThreadMethod = settings.ThreadMethod;
+    }
+
+    /// <summary>What the loaded program is called, so the job bar names what the console made.</summary>
+    private string ProgramName(string what) => $"{Text("Menu_LatheWizards", "Lathe wizard")} · {what}";
+
+    /// <summary>The reason a program was refused, in the operator's own language.</summary>
+    private string Reason(LatheError error) => error switch
+    {
+        LatheError.NoMaterialToRemove =>
+            Text("Lathe_NoMaterial", "The finished size is not inside the material: nothing would come off."),
+        LatheError.ToolDoesNotFit =>
+            Text("Lathe_ToolDoesNotFit", "The tool is wider than the groove: it would take the walls with it."),
+        _ => Text("Lathe_InvalidDimensions", "Every size, feed and step has to be greater than zero."),
+    };
+
+    /// <summary>The reason a script line could not be read, in the operator's own language.</summary>
+    private string ScriptReason(LatheScriptError error) => error switch
+    {
+        LatheScriptError.UnknownStep =>
+            Text("Lathe_ScriptUnknownStep", "that is not a step this console knows."),
+        LatheScriptError.UnknownSetting =>
+            Text("Lathe_ScriptUnknownSetting", "that is not a setting this console knows."),
+        LatheScriptError.MissingValue =>
+            Text("Lathe_ScriptMissingValue", "a value the step reads is missing."),
+        _ => Text("Lathe_ScriptBadNumber", "that is not a number."),
+    };
+
+    /// <summary>
+    /// The boxes, each wrapping the parameter it edits. Built once, so a box the operator is typing in
+    /// survives the action being changed and the drawing being rebuilt.
+    /// </summary>
+    private List<LatheFieldViewModel> BuildFields() =>
+    [
+        new(LatheField.StockDiameter, () => Text("Lathe_FldStock", "Stock"),
+            () => StockDiameter, value => StockDiameter = value),
+        new(LatheField.StartDiameter, () => Text("Lathe_FldStart", "Start"),
+            () => StartDiameter, value => StartDiameter = value),
+        new(LatheField.EndDiameter, () => Text("Lathe_FldEnd", "End"),
+            () => EndDiameter, value => EndDiameter = value),
+        new(LatheField.TargetDiameter, () => Text("Lathe_FldTarget", "Target"),
+            () => TargetDiameter, value => TargetDiameter = value),
+        new(LatheField.Length, () => Text("Lathe_FldLength", "Length"),
+            () => Length, value => Length = value),
+        new(LatheField.Depth, () => Text("Lathe_FldDepth", "Depth"),
+            () => Depth, value => Depth = value),
+        new(LatheField.GrooveWidth, () => Text("Lathe_FldGroove", "Groove"),
+            () => GrooveWidth, value => GrooveWidth = value),
+    ];
+
+    /// <summary>Tells each box where its dimension line is in the picture just rebuilt.</summary>
+    private void PlaceFields()
+    {
+        foreach (LatheFieldViewModel field in _fields)
+        {
+            LatheDimension? dimension = _preview.Dimensions.FirstOrDefault(d => d.Field == field.Field);
+
+            if (dimension is null)
+                field.Unplace();
+            else
+                field.Place(dimension);
+        }
+    }
+
+    /// <summary>
+    /// A UI string in the operator's language. The console's own messages are built in code (they carry
+    /// numbers), so they are resolved through the same dictionaries the views use — falling back to
+    /// English where no UI framework registered a service.
     /// </summary>
     private string Text(string key, string fallback) => _localization?.GetString(key, fallback) ?? fallback;
 }

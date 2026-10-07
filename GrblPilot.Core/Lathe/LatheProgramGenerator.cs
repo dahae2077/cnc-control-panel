@@ -34,6 +34,13 @@ namespace GrblPilot.Core.Lathe;
 /// through the bar standing behind it.
 /// </para>
 /// <para>
+/// The program is written in three parts — a <see cref="Prologue"/> that states the frame, a
+/// <see cref="Body"/> that takes the cut, and an <see cref="Epilogue"/> that parks the tool and ends
+/// the program. <see cref="Generate"/> composes the three for one operation; <see cref="LatheTranspiler"/>
+/// composes them for a whole sequence, which is why they are separate: a sequence states its frame
+/// once and then appends a body per step.
+/// </para>
+/// <para>
 /// The pass schedule itself (how many passes, how deep, where the groove is plunged) lives in
 /// <see cref="LatheGeometry"/>, shared with the wizard's preview so the picture and the program agree.
 /// </para>
@@ -51,18 +58,91 @@ public sealed class LatheProgramGenerator : ILatheProgramGenerator
     {
         ArgumentNullException.ThrowIfNull(parameters);
 
-        return operation switch
-        {
-            LatheOperation.Facing => Facing(parameters),
-            LatheOperation.Turning => Turning(parameters),
-            LatheOperation.Profiling => Profiling(parameters),
-            LatheOperation.Grooving => Grooving(parameters),
-            LatheOperation.Boring => Boring(parameters),
-            LatheOperation.Threading => Threading(parameters),
+        Cut cut = Build(operation, parameters);
 
-            // An operation this build does not know: refuse rather than cut something nobody asked for.
-            _ => LatheProgram.Invalid(LatheError.InvalidDimensions),
-        };
+        if (cut.Error != LatheError.None)
+            return LatheProgram.Invalid(cut.Error);
+
+        var lines = new List<string>();
+
+        lines.AddRange(Prologue($"(Lathe wizard: {Describe(operation, parameters)})", parameters));
+        lines.AddRange(SpindleStart(parameters, cut.FixedSpeed));
+        lines.AddRange(cut.Lines);
+        lines.AddRange(Epilogue(parameters, cut.SafeX, StartsSpindle(parameters, cut.FixedSpeed)));
+
+        return LatheProgram.Valid(lines, cut.Passes, cut.FinalDiameter);
+    }
+
+    /// <inheritdoc />
+    public LatheProgram Body(LatheOperation operation, LatheParameters parameters)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+
+        Cut cut = Build(operation, parameters);
+
+        return cut.Error != LatheError.None
+            ? LatheProgram.Invalid(cut.Error)
+            : LatheProgram.Valid(cut.Lines, cut.Passes, cut.FinalDiameter);
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> Prologue(string comment, LatheParameters parameters)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+
+        return [comment, "G21", "G90", "G18", "G7"];
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> SpindleStart(LatheParameters parameters, bool fixedSpeed = false)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+
+        return StartsSpindle(parameters, fixedSpeed) ? [SpindleBlock(parameters, fixedSpeed)] : [];
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> Epilogue(LatheParameters parameters, double safeX, bool stopSpindle = false)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+
+        var lines = new List<string> { $"G0 X{N(safeX)}", $"G0 Z{N(parameters.Clearance)}" };
+
+        if (stopSpindle)
+            lines.Add("M5");
+
+        lines.Add("M30");
+        return lines;
+    }
+
+    /// <summary>
+    /// The motion of one operation, with the diameter the tool parks at and what the cut adds up to.
+    /// An operation that cannot be cut comes back with an <see cref="Cut.Error"/> and no lines.
+    /// </summary>
+    /// <remarks>
+    /// This is the whole of a cut — the passes, where the tool leaves the work, how many passes there
+    /// were and the size it aimed at — kept apart from the frame and the epilogue so the two callers
+    /// (<see cref="Generate"/> and <see cref="LatheTranspiler"/>) share one copy of it.
+    /// </remarks>
+    private static Cut Build(LatheOperation operation, LatheParameters parameters) => operation switch
+    {
+        LatheOperation.Facing => Facing(parameters),
+        LatheOperation.Turning => Turning(parameters),
+        LatheOperation.Profiling => Profiling(parameters),
+        LatheOperation.Grooving => Grooving(parameters),
+        LatheOperation.Boring => Boring(parameters),
+        LatheOperation.Threading => Threading(parameters),
+
+        // An operation this build does not know: refuse rather than cut something nobody asked for.
+        _ => Cut.Invalid(LatheError.InvalidDimensions),
+    };
+
+    /// <summary>What one operation's motion adds up to, before it is wrapped in a frame.</summary>
+    private readonly record struct Cut(IReadOnlyList<string> Lines, double SafeX, int Passes,
+                                       double FinalDiameter, LatheError Error, bool FixedSpeed)
+    {
+        /// <summary>A cut that cannot be made, and why.</summary>
+        public static Cut Invalid(LatheError error) => new([], 0, 0, 0, error, false);
     }
 
     /// <summary>
@@ -74,17 +154,15 @@ public sealed class LatheProgramGenerator : ILatheProgramGenerator
     /// the pip a tool leaves at the middle. The tool stays clear in X between passes, which is why
     /// each one starts with the Z move at the safe diameter.
     /// </remarks>
-    private static LatheProgram Facing(LatheParameters p)
+    private static Cut Facing(LatheParameters p)
     {
         if (p.StockDiameter <= 0 || p.Depth <= 0 || !LatheGeometry.IsCuttable(p))
-            return LatheProgram.Invalid(LatheError.InvalidDimensions);
+            return Cut.Invalid(LatheError.InvalidDimensions);
 
         double safeX = LatheGeometry.SafeOutside(p, p.StockDiameter);
         IReadOnlyList<double> levels = LatheGeometry.Levels(p.Depth, p.StepDown);
 
-        var lines = new List<string>();
-        WriteHeader(lines, p, $"face Ø{N(p.StockDiameter)} to depth {N(p.Depth)}");
-        lines.Add($"G0 X{N(safeX)} Z{N(p.Clearance)}");
+        var lines = new List<string> { $"G0 X{N(safeX)} Z{N(p.Clearance)}" };
 
         foreach (double level in levels)
         {
@@ -93,8 +171,7 @@ public sealed class LatheProgramGenerator : ILatheProgramGenerator
             lines.Add($"G0 X{N(safeX)}");
         }
 
-        WriteFooter(lines, p, safeX);
-        return LatheProgram.Valid(lines, levels.Count, 0);
+        return new Cut(lines, safeX, levels.Count, 0, LatheError.None, false);
     }
 
     /// <summary>
@@ -106,23 +183,21 @@ public sealed class LatheProgramGenerator : ILatheProgramGenerator
     /// because X is a diameter), which is what makes every pass take the same load whichever way the
     /// finished line runs — a taper is the same motion with the X word moving during the feed.
     /// </remarks>
-    private static LatheProgram Turning(LatheParameters p)
+    private static Cut Turning(LatheParameters p)
     {
         if (p.StartDiameter <= 0 || p.EndDiameter <= 0 || p.Length <= 0 || !LatheGeometry.IsCuttable(p))
-            return LatheProgram.Invalid(LatheError.InvalidDimensions);
+            return Cut.Invalid(LatheError.InvalidDimensions);
 
         double smallest = Math.Min(p.StartDiameter, p.EndDiameter);
         double radial = (p.StockDiameter - smallest) / 2.0;
 
         if (radial <= Tolerance)
-            return LatheProgram.Invalid(LatheError.NoMaterialToRemove);
+            return Cut.Invalid(LatheError.NoMaterialToRemove);
 
         int passes = (int)Math.Ceiling(radial / p.StepDown);
         double safeX = LatheGeometry.SafeOutside(p, p.StockDiameter);
 
-        var lines = new List<string>();
-        WriteHeader(lines, p, $"turn Ø{N(p.StartDiameter)}-Ø{N(p.EndDiameter)} over {N(p.Length)}");
-        lines.Add($"G0 X{N(safeX)} Z{N(p.Clearance)}");
+        var lines = new List<string> { $"G0 X{N(safeX)} Z{N(p.Clearance)}" };
 
         for (int pass = passes - 1; pass >= 0; pass--)
         {
@@ -135,8 +210,7 @@ public sealed class LatheProgramGenerator : ILatheProgramGenerator
             lines.Add($"G1 X{N(safeX)} F{N(p.FeedRate)}");
         }
 
-        WriteFooter(lines, p, safeX);
-        return LatheProgram.Valid(lines, passes, p.EndDiameter);
+        return new Cut(lines, safeX, passes, p.EndDiameter, LatheError.None, false);
     }
 
     /// <summary>
@@ -147,22 +221,20 @@ public sealed class LatheProgramGenerator : ILatheProgramGenerator
     /// Every pass ends by facing outward to the stock diameter, so the shoulder is cut to size as the
     /// roughing comes down to it rather than being left for a separate operation.
     /// </remarks>
-    private static LatheProgram Profiling(LatheParameters p)
+    private static Cut Profiling(LatheParameters p)
     {
         if (p.EndDiameter <= 0 || p.Length <= 0 || !LatheGeometry.IsCuttable(p))
-            return LatheProgram.Invalid(LatheError.InvalidDimensions);
+            return Cut.Invalid(LatheError.InvalidDimensions);
 
         double radial = (p.StockDiameter - p.EndDiameter) / 2.0;
 
         if (radial <= Tolerance)
-            return LatheProgram.Invalid(LatheError.NoMaterialToRemove);
+            return Cut.Invalid(LatheError.NoMaterialToRemove);
 
         int passes = (int)Math.Ceiling(radial / p.StepDown);
         double safeX = LatheGeometry.SafeOutside(p, p.StockDiameter);
 
-        var lines = new List<string>();
-        WriteHeader(lines, p, $"profile Ø{N(p.EndDiameter)} over {N(p.Length)}");
-        lines.Add($"G0 X{N(safeX)} Z{N(p.Clearance)}");
+        var lines = new List<string> { $"G0 X{N(safeX)} Z{N(p.Clearance)}" };
 
         for (int pass = passes - 1; pass >= 0; pass--)
         {
@@ -174,8 +246,7 @@ public sealed class LatheProgramGenerator : ILatheProgramGenerator
             lines.Add($"G0 X{N(safeX)}");
         }
 
-        WriteFooter(lines, p, safeX);
-        return LatheProgram.Valid(lines, passes, p.EndDiameter);
+        return new Cut(lines, safeX, passes, p.EndDiameter, LatheError.None, false);
     }
 
     /// <summary>
@@ -187,24 +258,22 @@ public sealed class LatheProgramGenerator : ILatheProgramGenerator
     /// by as many plunges as it takes; the last one is flush with the far wall, which is what keeps
     /// the groove the width the operator asked for.
     /// </remarks>
-    private static LatheProgram Grooving(LatheParameters p)
+    private static Cut Grooving(LatheParameters p)
     {
         if (p.StockDiameter <= 0 || p.TargetDiameter < 0 || p.Length <= 0
             || p.GrooveWidth <= 0 || p.ToolWidth <= 0 || !LatheGeometry.IsCuttable(p))
-            return LatheProgram.Invalid(LatheError.InvalidDimensions);
+            return Cut.Invalid(LatheError.InvalidDimensions);
 
         if (p.TargetDiameter >= p.StockDiameter - Tolerance)
-            return LatheProgram.Invalid(LatheError.NoMaterialToRemove);
+            return Cut.Invalid(LatheError.NoMaterialToRemove);
 
         if (p.GrooveWidth < p.ToolWidth - Tolerance)
-            return LatheProgram.Invalid(LatheError.ToolDoesNotFit);
+            return Cut.Invalid(LatheError.ToolDoesNotFit);
 
         double safeX = LatheGeometry.SafeOutside(p, p.StockDiameter);
         IReadOnlyList<double> plunges = LatheGeometry.GroovePlunges(p);
 
-        var lines = new List<string>();
-        WriteHeader(lines, p, $"groove Ø{N(p.TargetDiameter)} wide {N(p.GrooveWidth)} at {N(p.Length)}");
-        lines.Add($"G0 X{N(safeX)} Z{N(p.Clearance)}");
+        var lines = new List<string> { $"G0 X{N(safeX)} Z{N(p.Clearance)}" };
 
         foreach (double z in plunges)
         {
@@ -213,8 +282,7 @@ public sealed class LatheProgramGenerator : ILatheProgramGenerator
             lines.Add($"G0 X{N(safeX)}");
         }
 
-        WriteFooter(lines, p, safeX);
-        return LatheProgram.Valid(lines, plunges.Count, p.TargetDiameter);
+        return new Cut(lines, safeX, plunges.Count, p.TargetDiameter, LatheError.None, false);
     }
 
     /// <summary>
@@ -226,23 +294,21 @@ public sealed class LatheProgramGenerator : ILatheProgramGenerator
     /// cut, which is what a boring bar has to do: dragged out at the cutting diameter it springs into
     /// the wall and takes the size with it.
     /// </remarks>
-    private static LatheProgram Boring(LatheParameters p)
+    private static Cut Boring(LatheParameters p)
     {
         if (p.StartDiameter <= 0 || p.TargetDiameter <= 0 || p.Length <= 0 || !LatheGeometry.IsCuttable(p))
-            return LatheProgram.Invalid(LatheError.InvalidDimensions);
+            return Cut.Invalid(LatheError.InvalidDimensions);
 
         double radial = (p.TargetDiameter - p.StartDiameter) / 2.0;
 
         if (radial <= Tolerance)
-            return LatheProgram.Invalid(LatheError.NoMaterialToRemove);
+            return Cut.Invalid(LatheError.NoMaterialToRemove);
 
         int passes = (int)Math.Ceiling(radial / p.StepDown);
         double safeX = LatheGeometry.SafeOutside(p, p.TargetDiameter);
         double retract = Math.Max(0, p.StartDiameter - 2.0 * p.Clearance);
 
-        var lines = new List<string>();
-        WriteHeader(lines, p, $"bore Ø{N(p.StartDiameter)}-Ø{N(p.TargetDiameter)} deep {N(p.Length)}");
-        lines.Add($"G0 X{N(safeX)} Z{N(p.Clearance)}");
+        var lines = new List<string> { $"G0 X{N(safeX)} Z{N(p.Clearance)}" };
 
         for (int pass = 0; pass < passes; pass++)
         {
@@ -257,37 +323,29 @@ public sealed class LatheProgramGenerator : ILatheProgramGenerator
             lines.Add($"G0 Z{N(p.Clearance)}");
         }
 
-        WriteFooter(lines, p, safeX);
-        return LatheProgram.Valid(lines, passes, p.TargetDiameter);
+        return new Cut(lines, safeX, passes, p.TargetDiameter, LatheError.None, false);
     }
 
     /// <summary>
     /// Cut an external thread over a length, with the feed locked to the spindle.
     /// </summary>
     /// <remarks>
-    /// <para>
     /// The spindle is always held at one speed here, whatever the wizard's spindle setting says: a
     /// thread is cut by the spindle's rotation and the feed together, and a speed that changes with
-    /// the diameter would change the pitch as it is being cut.
-    /// </para>
-    /// <para>
-    /// The clearance doubles as the lead-in: the pass starts clear of the work, which is where the
-    /// controller picks up the spindle index before the tool reaches the thread.
-    /// </para>
+    /// the diameter would change the pitch as it is being cut. The clearance doubles as the lead-in:
+    /// the pass starts clear of the work, which is where the controller picks up the spindle index
+    /// before the tool reaches the thread.
     /// </remarks>
-    private static LatheProgram Threading(LatheParameters p)
+    private static Cut Threading(LatheParameters p)
     {
         if (p.TargetDiameter <= 0 || p.Length <= 0 || p.Pitch <= 0 || p.ThreadPasses < 1
             || !LatheGeometry.IsCuttable(p))
-            return LatheProgram.Invalid(LatheError.InvalidDimensions);
+            return Cut.Invalid(LatheError.InvalidDimensions);
 
         double safeX = LatheGeometry.SafeOutside(p, p.TargetDiameter);
         IReadOnlyList<double> depths = LatheGeometry.ThreadDepths(p.Pitch, p.ThreadPasses);
 
-        var lines = new List<string>();
-        WriteHeader(lines, p, $"thread M{N(p.TargetDiameter)}x{N(p.Pitch)} over {N(p.Length)}",
-                    fixedSpeed: true);
-        lines.Add($"G0 X{N(safeX)} Z{N(p.Clearance)}");
+        var lines = new List<string> { $"G0 X{N(safeX)} Z{N(p.Clearance)}" };
 
         if (p.ThreadMethod == ThreadMethod.CannedCycle)
         {
@@ -308,43 +366,23 @@ public sealed class LatheProgramGenerator : ILatheProgramGenerator
             }
         }
 
-        WriteFooter(lines, p, safeX, fixedSpeed: true);
-        return LatheProgram.Valid(lines, p.ThreadPasses, p.TargetDiameter);
+        return new Cut(lines, safeX, p.ThreadPasses, p.TargetDiameter, LatheError.None, true);
     }
 
-    /// <summary>
-    /// The block every program opens with: the units, plane and diameter mode it works in, and the
-    /// spindle if the operator asked for one.
-    /// </summary>
-    private static void WriteHeader(List<string> lines, LatheParameters p, string description,
-                                    bool fixedSpeed = false)
+    /// <summary>The one-line description of what a cut does, for the program's opening comment.</summary>
+    private static string Describe(LatheOperation operation, LatheParameters p) => operation switch
     {
-        lines.Add($"(Lathe wizard: {description})");
-        lines.Add("G21");
-        lines.Add("G90");
-        lines.Add("G18");
-        lines.Add("G7");
-
-        if (StartsSpindle(p, fixedSpeed))
-            lines.Add(SpindleBlock(p, fixedSpeed));
-    }
-
-    /// <summary>The block every program ends with: the tool clear of the work and the program over.</summary>
-    private static void WriteFooter(List<string> lines, LatheParameters p, double safeX,
-                                    bool fixedSpeed = false)
-    {
-        lines.Add($"G0 X{N(safeX)}");
-        lines.Add($"G0 Z{N(p.Clearance)}");
-
-        if (StartsSpindle(p, fixedSpeed))
-            lines.Add("M5");
-
-        lines.Add("M30");
-    }
+        LatheOperation.Facing => $"face Ø{N(p.StockDiameter)} to depth {N(p.Depth)}",
+        LatheOperation.Turning => $"turn Ø{N(p.StartDiameter)}-Ø{N(p.EndDiameter)} over {N(p.Length)}",
+        LatheOperation.Profiling => $"profile Ø{N(p.EndDiameter)} over {N(p.Length)}",
+        LatheOperation.Grooving => $"groove Ø{N(p.TargetDiameter)} wide {N(p.GrooveWidth)} at {N(p.Length)}",
+        LatheOperation.Boring => $"bore Ø{N(p.StartDiameter)}-Ø{N(p.TargetDiameter)} deep {N(p.Length)}",
+        _ => $"thread M{N(p.TargetDiameter)}x{N(p.Pitch)} over {N(p.Length)}",
+    };
 
     /// <summary>Whether the program turns the spindle on, so it is the one that has to stop it.</summary>
     private static bool StartsSpindle(LatheParameters p, bool fixedSpeed) =>
-        p.SpindleMode == SpindleSpeedMode.FixedSpeed || fixedSpeed
+        (p.SpindleMode == SpindleSpeedMode.FixedSpeed || fixedSpeed)
             ? p.SpindleRpm > 0
             : p.SurfaceSpeed > 0;
 

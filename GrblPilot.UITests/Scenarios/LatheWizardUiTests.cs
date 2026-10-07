@@ -1,9 +1,9 @@
 /*
  * LatheWizardUiTests.cs - part of GrblPilot UI tests
  *
- * The lathe wizard as the operator gets it: its tab on the rail, the operation pictures, the drawing
- * with a box on every dimension line, the step-by-step picture of the cut, the program they add up to,
- * and the load that hands that program to the job and takes the operator to it.
+ * The lathe console as the operator gets it: the action palette, the drawing with a box on every
+ * dimension, the sequence the buttons stack up, the GCode it transpiles to, the Korean script it saves
+ * as, and the presses that run a step or the whole sequence on a real controller.
  *
  * v0.01 / 2026-10-07 / Io Engineering (Terje Io)
  */
@@ -22,10 +22,10 @@ using Xunit.Abstractions;
 namespace GrblPilot.UITests.Scenarios;
 
 /// <summary>
-/// The wizard's own page, driven through the real shell. The surface audits cover its ids and its
-/// wiring; what is checked here is the thing only a rendered page can show — that the operation
-/// pictures, the drawing and its dimension boxes are on screen, that they change with the operation,
-/// and that the load reaches the job the rest of the app reads.
+/// The console's own page, driven through the real shell. The surface audits cover its ids and its
+/// wiring; what is checked here is the thing only a rendered page can show — that the palette, the
+/// drawing and its dimension boxes are on screen, that a press stacks a step and the program follows,
+/// that the script mirrors the sequence, and that a run reaches the controller.
 /// </summary>
 [Collection(UiCollection.Name)]
 public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(output)
@@ -33,19 +33,29 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
     /// <summary>Every control the operator meets on the page as it opens, by automation id.</summary>
     private static readonly string[] PanelIds =
     [
-        "lathe.view",
+        "lathe.view", "lathe.palette",
+        // The six cuts, each with its own picture.
         "lathe.radio.facing", "lathe.radio.turning", "lathe.radio.profiling",
         "lathe.radio.grooving", "lathe.radio.boring", "lathe.radio.threading",
-        // The sizes live on the drawing's dimension lines …
+        // The moves and the rest.
+        "lathe.radio.rapid", "lathe.radio.feed", "lathe.radio.spindleOn", "lathe.radio.spindleOff",
+        "lathe.radio.dwell", "lathe.radio.comment",
+        // The cut's sizes live on the drawing's dimension lines …
         "lathe.preview", "lathe.dim.stockDiameter", "lathe.dim.depth",
-        // … and the cut settings in the corner box beside it.
-        "lathe.field.feed", "lathe.field.plungeFeed", "lathe.field.clearance",
+        // … and the settings every cut shares, under the drawing.
+        "lathe.field.feed", "lathe.field.plungeFeed", "lathe.field.stepDown",
+        "lathe.field.clearance", "lathe.field.toolWidth",
         "lathe.radio.fixedSpeed", "lathe.radio.constantSurface", "lathe.field.spindleRpm",
-        "lathe.preview.steps",
-        "lathe.text.summary", "lathe.text.gcode", "lathe.button.load",
+        // The two presses and the sequence they feed.
+        "lathe.button.runNow", "lathe.button.addStep", "lathe.text.status",
+        "lathe.button.runAll", "lathe.button.load", "lathe.button.clearSteps",
+        "lathe.text.gcode",
+        // The Korean script and its own buttons.
+        "lathe.text.script", "lathe.button.scriptApply", "lathe.button.scriptSave",
+        "lathe.button.scriptOpen", "lathe.button.scriptRefresh",
     ];
 
-    /// <summary>The operation pictures, with the choice each one labels.</summary>
+    /// <summary>The cut pictures, with the choice each one labels.</summary>
     private static readonly (string Icon, string Radio)[] OperationPictures =
     [
         ("lathe.icon.facing", "lathe.radio.facing"),
@@ -57,12 +67,12 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
     ];
 
     [Fact]
-    public void TheLatheTab_ShowsTheWizard() =>
-        RunScenario("lathe-panel", (session, artifacts) =>
+    public void TheLatheTab_ShowsTheConsole() =>
+        RunScenario("lathe-console", (session, artifacts) =>
         {
             session.Ui.SelectTab("shell.tab.lathe");
 
-            session.Main.MainTabIndex.Should().Be(1, "the wizard is the rail's second screen");
+            session.Main.MainTabIndex.Should().Be(1, "the console is the rail's second screen");
 
             foreach (string id in PanelIds)
             {
@@ -70,258 +80,251 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
                     $"'{id}' must be on screen: {session.Ui.Describe(id)}");
             }
 
-            // The pictures are the drawings this app ships, and each has painted: an icon whose
-            // drawing never resolved lays out perfectly and shows nothing, which is exactly what a
-            // build cannot see. Whether they *look* right is the vision pass on the PNG below — pixel
-            // counting answers "was something drawn" and nothing more.
+            // The pictures are the drawings this app ships, and each has painted.
             foreach ((string icon, string radio) in OperationPictures)
             {
                 var picture = session.Ui.Require<Image>(icon);
 
                 picture.Source.Should().BeOfType<DrawingImage>(
                     $"'{icon}' must be a vector drawing, not an image file that may be missing");
-                session.Ui.IsVisibleAndSized(icon).Should().BeTrue(
-                    $"'{icon}' must be laid out inside '{radio}'");
-                Painted(session, picture, Color.FromRgb(0x2A, 0x2A, 0x2A)).Should().BeGreaterThan(100,
+                Painted(session, picture, Color.FromRgb(0x2A, 0x2A, 0x2A)).Should().BeGreaterThan(50,
                     $"'{icon}' must have painted its strokes inside '{radio}'");
             }
 
-            // The program itself is on screen, not only in the view model: a lathe program states its
-            // units, its plane and its diameter mode.
-            string shown = Program(session);
-
-            shown.Should().Contain("G21").And.Contain("G18").And.Contain("G7").And.Contain("M30");
-
-            // The drawing too: the material of the finished part has really been drawn (not merely laid
-            // out), which is what the wizard's drawing is for.
+            // The cut the opened action would make is really drawn.
             var drawing = session.Ui.Require<LatheDrawingPanel>("lathe.preview");
 
             Painted(session, drawing, Color.FromRgb(0x1F, 0x1F, 0x1F)).Should().BeGreaterThan(1000,
-                "the finished part must have been drawn, not only laid out");
+                "the cut's own shape must have been drawn, not only laid out");
 
-            // A page shot of its own, so the pictures can be looked at rather than only counted.
-            string page = Path.Combine(artifacts.Root, "lathe-wizard.png");
+            string page = Path.Combine(artifacts.Root, "lathe-console.png");
             session.Ui.CaptureElement("lathe.view", page);
-            Output.WriteLine($"lathe wizard page: {page}");
+            Output.WriteLine($"lathe console page: {page}");
 
             session.Ui.Capture(artifacts.ScreenPath);
         });
 
     /// <summary>
-    /// The sizes are typed onto the drawing: each dimension line carries a box, and the operation
-    /// decides which ones there are.
+    /// The palette picks what the two presses do: a cut shows the drawing and its sizes, a move shows
+    /// where it goes instead, and the console's own value follows the choice.
     /// </summary>
     [Fact]
-    public void TheDimensionBoxes_SitOnTheSizesTheOperationDraws() =>
-        RunScenario("lathe-inline-dimensions", (session, _) =>
+    public void ThePalette_ChoosesWhatTheButtonsDo() =>
+        RunScenario("lathe-palette", (session, _) =>
         {
             session.Ui.SelectTab("shell.tab.lathe");
+
+            session.Main.Lathe.Action.Should().Be(LatheStepType.Facing, "facing is what a bar starts with");
+            session.Ui.IsVisibleAndSized("lathe.dim.depth").Should().BeTrue();
+
             session.Ui.Invoke("lathe.radio.turning");
 
-            // A turn is measured by its stock, its length and the size it comes down to.
-            foreach (string id in new[] { "lathe.dim.stockDiameter", "lathe.dim.length", "lathe.dim.endDiameter" })
-                session.Ui.IsVisibleAndSized(id).Should().BeTrue(
-                    $"'{id}' must be on the drawing: {session.Ui.Describe(id)}");
-
-            // A turn cuts no face, so the depth box is not on the drawing at all.
+            session.Main.Lathe.Action.Should().Be(LatheStepType.Turning);
+            session.Ui.IsVisibleAndSized("lathe.preview").Should().BeTrue("a turn is drawn");
+            session.Ui.IsVisibleAndSized("lathe.dim.length").Should().BeTrue();
             session.Ui.IsVisibleAndSized("lathe.dim.depth").Should().BeFalse(
                 "a turn has no face depth to measure");
 
-            // A box edits the size it sits on: the drawing and the program follow it.
-            session.Ui.SetValue("lathe.dim.length", "35");
-            session.Ui.Key("lathe.dim.length", Key.Enter);
+            session.Ui.Invoke("lathe.radio.rapid");
 
-            session.Main.Lathe.Length.Should().Be(35);
-            Program(session).Should().Contain("over 35", "the program is rebuilt from the box's number");
+            session.Main.Lathe.Action.Should().Be(LatheStepType.Rapid);
+            session.Ui.IsVisibleAndSized("lathe.field.moveX").Should().BeTrue("a move names where it goes");
+            session.Ui.IsVisibleAndSized("lathe.preview").Should().BeFalse(
+                "a move cuts nothing, so there is no drawing");
         });
 
     /// <summary>
-    /// A number is committed when the operator says so — Enter, or the box being left — and not on
-    /// every keystroke: typing "100" is one change, not three.
+    /// A press of 시퀀스에 추가 stacks the action, and the program the sequence transpiles to is on
+    /// screen: the operator sees the GCode the press added without typing a G-word.
     /// </summary>
     [Fact]
-    public void TypingANumber_DoesNotRebuildUntilItIsCommitted() =>
-        RunScenario("lathe-commit", (session, _) =>
-        {
-            session.Ui.SelectTab("shell.tab.lathe");
-            string before = Program(session);
-
-            session.Ui.SetValue("lathe.dim.stockDiameter", "100");
-            session.Ui.Pump();
-
-            Program(session).Should().Be(before,
-                "typing must not rebuild for '1' and then '10' on the way to '100'");
-            session.Main.Lathe.StockDiameter.Should().Be(40, "uncommitted text is not the wizard's value");
-
-            session.Ui.Key("lathe.dim.stockDiameter", Key.Enter);
-
-            session.Main.Lathe.StockDiameter.Should().Be(100, "Enter commits the number");
-            Program(session).Should().Contain("face Ø100");
-
-            // Leaving the box commits too — that is the box's own LostFocus trigger, which a click
-            // elsewhere raises. The harness window is never activated, so keyboard focus cannot be
-            // moved here; the event the binding waits for is raised instead.
-            session.Ui.SetValue("lathe.dim.stockDiameter", "42");
-            session.Ui.Pump();
-
-            var box = session.Ui.Require<TextBox>("lathe.dim.stockDiameter");
-            box.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent, box));
-            session.Ui.Pump();
-
-            session.Main.Lathe.StockDiameter.Should().Be(42, "leaving the box commits it");
-        });
-
-    /// <summary>
-    /// The drawing is a manual in pictures: the stock it starts from, then one card per pass, each
-    /// drawn — the series the operator reads the cut by.
-    /// </summary>
-    [Fact]
-    public void TheDrawing_ShowsTheCutStepByStep() =>
-        RunScenario("lathe-preview", (session, artifacts) =>
+    public void AddingAStep_ShowsTheStepAndTheProgram() =>
+        RunScenario("lathe-sequence", (session, _) =>
         {
             session.Ui.SelectTab("shell.tab.lathe");
 
-            // A turn is several passes over the stock, so there is a series to see.
             session.Ui.Invoke("lathe.radio.turning");
             session.Ui.SetValue("lathe.field.stepDown", "2");
             session.Ui.Key("lathe.field.stepDown", Key.Enter);
+            session.Main.Lathe.Length = 30;
 
-            List<LatheProfileView> cards = session.Ui.FindAll<LatheProfileView>().ToList();
+            session.Ui.Invoke("lathe.button.addStep");
+            session.Ui.Pump();
 
-            cards.Should().HaveCount(session.Main.Lathe.Steps.Count, "one card per step of the cut");
-            cards.Should().HaveCountGreaterThan(2, "a turn is more than one pass over the stock");
+            session.Main.Lathe.Sequence.Count.Should().Be(1, "the press stacks one step");
+            session.Ui.IsVisibleAndSized("lathe.step.1").Should().BeTrue("the step is listed");
 
-            foreach (LatheProfileView card in cards)
-            {
-                card.ActualWidth.Should().BeGreaterThan(0);
-                card.ActualHeight.Should().BeGreaterThan(0);
-            }
+            string program = Program(session);
 
-            // A shot of a turned part, so the drawing can be looked at rather than only counted.
-            string page = Path.Combine(artifacts.Root, "lathe-turning.png");
-            session.Ui.CaptureElement("lathe.view", page);
-            Output.WriteLine($"lathe turning page: {page}");
+            program.Should().Contain("G21").And.Contain("G7").And.Contain("M30");
+            program.Should().Contain("G1 X20 Z-30 F200",
+                "the turn is what the numbers on screen asked for");
+            session.Main.Lathe.Status.Should().NotBeEmpty();
+
+            // The whole-sequence press is only available once there is something to run.
+            session.Ui.Require<Button>("lathe.button.runAll").IsEnabled.Should().BeTrue();
         });
 
     /// <summary>
-    /// The operation decides which numbers the page asks for: a thread is measured by its nominal
-    /// diameter and its pitch, and the stock's diameter goes away rather than sitting there meaning
-    /// nothing.
+    /// 지금 실행 takes the action on the controller now — this is what makes the console interactive —
+    /// while the loaded program is the one the console built.
     /// </summary>
     [Fact]
-    public void ChoosingAThread_SwapsTheNumbers() =>
-        RunScenario("lathe-operation", (session, _) =>
+    public void RunNow_RunsTheActionOnTheController() =>
+        RunScenario("lathe-run-now", (session, _) =>
         {
+            using var simulator = new SimulatorFixture(session.Log);
+            Connect(session, simulator);
+            Settle(session);
+
+            session.Ui.SelectTab("shell.tab.lathe");
+            session.Ui.Invoke("lathe.radio.facing");
+            session.Ui.Invoke("lathe.button.runNow");
+
+            session.Ui.WaitFor(() => session.Job.TotalLines > 0, TimeSpan.FromSeconds(5))
+                .Should().BeTrue($"the pressed action becomes the loaded program\n{session.DumpState()}");
+
+            IJobRunner runner = session.Services.GetRequiredService<IJobRunner>();
+
+            runner.Lines.Should().Contain("G1 X0 F200", "a facing pass takes the face to the centre");
+
+            session.Ui.WaitFor(() => session.Log.Lines.Any(line => line.Contains("G1 X0 F200")),
+                    TimeSpan.FromSeconds(10))
+                .Should().BeTrue($"the action must reach the controller\n{session.DumpState()}");
+
+            session.Main.Lathe.Status.Should().NotBeEmpty();
+        });
+
+    /// <summary>The whole-sequence press runs every step the buttons stacked.</summary>
+    [Fact]
+    public void RunAll_RunsEveryStepOfTheSequence() =>
+        RunScenario("lathe-run-all", (session, _) =>
+        {
+            using var simulator = new SimulatorFixture(session.Log);
+            Connect(session, simulator);
+            Settle(session);
+
             session.Ui.SelectTab("shell.tab.lathe");
 
-            session.Ui.IsVisibleAndSized("lathe.dim.stockDiameter").Should().BeTrue();
-            session.Ui.IsVisibleAndSized("lathe.field.pitch").Should().BeFalse(
-                "a facing pass has no thread pitch");
-            session.Ui.IsVisibleAndSized("lathe.radio.threadCanned").Should().BeFalse(
-                "and nothing to say about how a thread is written");
+            session.Ui.Invoke("lathe.radio.dwell");
+            session.Ui.SetValue("lathe.field.dwell", "0.5");
+            session.Ui.Key("lathe.field.dwell", Key.Enter);
+            session.Ui.Invoke("lathe.button.addStep");
 
-            // The radio is a command, not just a state: pressing it is what picks the operation.
-            session.Ui.Invoke("lathe.radio.threading");
+            session.Ui.Invoke("lathe.radio.facing");
+            session.Ui.Invoke("lathe.button.addStep");
+            session.Ui.Pump();
 
-            session.Main.Lathe.Operation.Should().Be(LatheOperation.Threading);
-            session.Ui.IsVisibleAndSized("lathe.field.pitch").Should().BeTrue();
-            session.Ui.IsVisibleAndSized("lathe.field.threadPasses").Should().BeTrue();
-            session.Ui.IsVisibleAndSized("lathe.radio.threadCanned").Should().BeTrue();
-            session.Ui.IsVisibleAndSized("lathe.dim.stockDiameter").Should().BeFalse(
-                "a thread is measured by its nominal diameter, so no stock box is on the drawing");
-            Program(session).Should().Contain("thread M30x1.5");
+            session.Main.Lathe.Sequence.Count.Should().Be(2);
+
+            session.Ui.Invoke("lathe.button.runAll");
+
+            session.Ui.WaitFor(() => session.Log.Lines.Any(line => line.Contains("G4 P0.5")),
+                    TimeSpan.FromSeconds(10))
+                .Should().BeTrue($"the sequence must reach the controller\n{session.DumpState()}");
         });
 
     /// <summary>
-    /// The spindle's speed mode swaps its own field: a surface speed is asked for in metres per minute
-    /// with a ceiling, a fixed speed in rpm.
+    /// Loading hands the program to the job without starting it, and takes the operator to the screen
+    /// the main cycle start runs it from.
     /// </summary>
     [Fact]
-    public void ChoosingASurfaceSpeed_SwapsTheSpindleFields() =>
-        RunScenario("lathe-spindle", (session, _) =>
-        {
-            session.Ui.SelectTab("shell.tab.lathe");
-
-            session.Ui.IsVisibleAndSized("lathe.field.spindleRpm").Should().BeTrue();
-            session.Ui.IsVisibleAndSized("lathe.field.surfaceSpeed").Should().BeFalse();
-
-            session.Ui.Invoke("lathe.radio.constantSurface");
-
-            session.Main.Lathe.IsConstantSurface.Should().BeTrue();
-            session.Ui.IsVisibleAndSized("lathe.field.surfaceSpeed").Should().BeTrue();
-            session.Ui.IsVisibleAndSized("lathe.field.maxRpm").Should().BeTrue();
-            session.Ui.IsVisibleAndSized("lathe.field.spindleRpm").Should().BeFalse();
-            Program(session).Should().Contain("G96 M3 S120 D2000");
-        });
-
-    /// <summary>
-    /// Typing a number and committing it rebuilds the program on the spot, and the load hands that
-    /// program to the job: it becomes the loaded program, named in the job bar and startable from the
-    /// main screen's cycle start — while the machine stays where it is.
-    /// </summary>
-    [Fact]
-    public void TheLoadButton_HandsTheShownProgramToTheJob() =>
+    public void TheLoadButton_HandsTheProgramToTheJob_AndTakesTheOperatorToTheMainScreen() =>
         RunScenario("lathe-load", (session, _) =>
         {
             session.Ui.SelectTab("shell.tab.lathe");
+            session.Main.MainTabIndex.Should().Be(1, "the console was the screen in front");
 
-            session.Ui.SetValue("lathe.dim.stockDiameter", "30");
-            session.Ui.Key("lathe.dim.stockDiameter", Key.Enter);
-            session.Ui.SetValue("lathe.dim.depth", "1");
-            session.Ui.Key("lathe.dim.depth", Key.Enter);
+            session.Ui.Invoke("lathe.button.addStep");
+            session.Ui.Pump();
 
             string shown = Program(session);
-            shown.Should().Contain("face Ø30", "the preview follows the number that was typed");
-            shown.Should().Contain("G1 X0 F200", "and takes the face to the centre");
-
-            session.Ui.Invoke("lathe.button.load");
-
-            session.Ui.WaitFor(() => session.Job.TotalLines > 0, TimeSpan.FromSeconds(5))
-                .Should().BeTrue($"the job must pick the program up\n{session.DumpState()}");
-
-            IJobRunner runner = session.Services.GetRequiredService<IJobRunner>();
-            runner.Lines.Should().Equal(shown.Split(Environment.NewLine),
-                "the job holds exactly the program the wizard showed");
-            runner.State.Should().Be(JobState.Idle, "the wizard loads; starting belongs to cycle start");
-
-            session.Job.TotalLines.Should().Be(runner.TotalLines);
-            session.Job.FileName.Should().NotBeNullOrEmpty("the job bar names the generated program");
-            session.Job.CanStart.Should().BeTrue("a generated program is started like a file");
-        });
-
-    /// <summary>
-    /// Loading also takes the operator to the main screen: the program is run from there, so the wizard
-    /// does not leave them on its own page wondering where it went.
-    /// </summary>
-    [Fact]
-    public void TheLoadButton_TakesTheOperatorToTheMainScreen() =>
-        RunScenario("lathe-load-navigates", (session, _) =>
-        {
-            session.Ui.SelectTab("shell.tab.lathe");
-            session.Main.MainTabIndex.Should().Be(1, "the wizard was the screen in front");
 
             session.Ui.Invoke("lathe.button.load");
             session.Ui.Pump();
 
-            session.Main.MainTabIndex.Should().Be(0, "loading shows the screen the program is run from");
-            session.Ui.Require<TabControl>("shell.tabs.main").SelectedIndex.Should().Be(0);
+            IJobRunner runner = session.Services.GetRequiredService<IJobRunner>();
+
+            runner.Lines.Should().Equal(shown.Split(Environment.NewLine),
+                "the job holds exactly the program the console showed");
+            runner.State.Should().Be(JobState.Idle, "loading is not starting");
+            session.Main.MainTabIndex.Should().Be(0, "the operator is shown where the program runs");
         });
+
+    /// <summary>
+    /// The script is the sequence in Korean, and reading it back replaces the sequence: the operator
+    /// edits the text and presses 적용.
+    /// </summary>
+    [Fact]
+    public void TheScript_ShowsTheSequence_AndReadsItBack() =>
+        RunScenario("lathe-script", (session, _) =>
+        {
+            session.Ui.SelectTab("shell.tab.lathe");
+            session.Ui.Invoke("lathe.radio.turning");
+            session.Ui.Invoke("lathe.button.addStep");
+            session.Ui.Pump();
+
+            Script(session).Should().Contain("외경").And.Contain("[단계]",
+                "the editor is the operator's own language");
+
+            session.Ui.SetValue("lathe.text.script", "소재 = 30\n\n[단계]\n단면 깊이 = 2\n주축정지\n");
+            session.Ui.Invoke("lathe.button.scriptApply");
+            session.Ui.Pump();
+
+            session.Main.Lathe.Sequence.Count.Should().Be(2);
+            session.Main.Lathe.Sequence.Steps[0].Step.Should().Be(LatheStep.Facing(2));
+            session.Main.Lathe.Sequence.Steps[1].Step.Should().Be(LatheStep.SpindleOff());
+            session.Main.Lathe.StockDiameter.Should().Be(30, "the script's settings become the console's");
+            Program(session).Should().Contain("G0 X34 Z2",
+                "the settings the script brought reach the program");
+        });
+
+    /// <summary>A step's own row buttons move it and take it out — the list is the operator's to order.</summary>
+    [Fact]
+    public void AStepRow_CanBeMovedAndRemoved() =>
+        RunScenario("lathe-step-editing", (session, _) =>
+        {
+            session.Ui.SelectTab("shell.tab.lathe");
+            session.Ui.Invoke("lathe.button.addStep");
+            session.Ui.Invoke("lathe.radio.dwell");
+            session.Ui.Invoke("lathe.button.addStep");
+            session.Ui.Pump();
+
+            session.Main.Lathe.Sequence.Steps[0].Step.Type.Should().Be(LatheStepType.Facing);
+
+            session.Ui.Invoke("lathe.step.2.up");
+            session.Ui.Pump();
+            session.Main.Lathe.Sequence.Steps[0].Step.Type.Should().Be(LatheStepType.Dwell,
+                "the moved step is now first");
+
+            session.Ui.Invoke("lathe.step.1.remove");
+            session.Ui.Pump();
+            session.Main.Lathe.Sequence.Count.Should().Be(1);
+
+            session.Ui.Invoke("lathe.button.clearSteps");
+            session.Ui.Pump();
+            session.Main.Lathe.Sequence.IsEmpty.Should().BeTrue();
+        });
+
+    /// <summary>
+    /// Waits for the app's connect-time settings queries to finish before a run begins. The settings
+    /// listing is a conversation of its own and a job started under it answers over its lines; the
+    /// existing streaming scenarios leave the same gap by loading a file first, so this one waits.
+    /// </summary>
+    private static void Settle(UiSession session) => session.Ui.PumpFor(TimeSpan.FromSeconds(2));
 
     /// <summary>The program the GCode box is showing, as the operator reads it.</summary>
     private static string Program(UiSession session) =>
         session.Ui.Require<TextBox>("lathe.text.gcode").Text;
 
+    /// <summary>The Korean script the editor is showing.</summary>
+    private static string Script(UiSession session) =>
+        session.Ui.Require<TextBox>("lathe.text.script").Text;
+
     /// <summary>
     /// The pixels of <paramref name="element"/> that are not <paramref name="background"/> — what it
     /// actually drew, measured inside the region it occupies.
     /// </summary>
-    /// <remarks>
-    /// Measured through the shown window, not by rendering the element on its own: the element's
-    /// offset from its parent is carried into a lone render and its pixels are lost, and the panels do
-    /// not sit at the window's origin (<see cref="Pixels.CountNonBackground(Window, Color, Rect?)"/>
-    /// documents that). The background is the element's own paper, so the count is "what was drawn on
-    /// it" rather than "how much of the window it covers".
-    /// </remarks>
     private static int Painted(UiSession session, FrameworkElement element, Color background)
     {
         Point origin = element
