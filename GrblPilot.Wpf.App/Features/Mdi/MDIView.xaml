@@ -15,7 +15,9 @@
             <!-- MDI input. Tab takes the completion hint and ↑/↓ walk the command history, both handled
                  by the MdiInput behaviour — the box itself owns no shortcuts.
                  Avalonia's Watermark has no WPF counterpart (rule R21): the hint is a TextBlock on top
-                 of the box that shows while its text is empty. -->
+                 of the box that shows while its text is empty. It wraps (measured: the sentence is
+                 295.6 wide, so unwrapped it set the whole panel's minimum width and pushed the column
+                 wider than the jog needs). -->
             <Grid Grid.Row="0" Margin="0,0,0,6">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -32,12 +34,13 @@
                     <TextBlock Text="{DynamicResource MDI_InputWatermark}"
                                Margin="5,3,0,0"
                                VerticalAlignment="Top"
+                               TextWrapping="Wrap"
                                Foreground="Gray"
                                IsHitTestVisible="False"
                                Visibility="{Binding Text, ElementName=MdiBox,
                                    Converter={StaticResource EmptyStringToVisibility}}" />
                 </Grid>
-                <Button Grid.Column="1" Content="{DynamicResource Common_SendButton}" Width="50" Margin="4,0,0,0"
+                <Button Grid.Column="1" Content="{DynamicResource Common_SendButton}" Margin="4,0,0,0"
                         Command="{Binding SendMDICommand}"
                         IsEnabled="{Binding IsSending, Converter={StaticResource InvertBoolConverter}}"
                         AutomationProperties.AutomationId="mdi.button.send" />
