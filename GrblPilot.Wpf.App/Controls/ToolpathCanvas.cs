@@ -296,7 +296,7 @@ public sealed class ToolpathCanvas : FrameworkElement
     {
         base.OnMouseMove(e);
 
-        if (ViewModel is not { } viewModel || _drag == ViewerDrag.None)
+        if (ViewModel is null || _drag == ViewerDrag.None)
             return;
 
         // A drag whose button is no longer down must not keep steering the view. A release the canvas
@@ -320,7 +320,26 @@ public sealed class ToolpathCanvas : FrameworkElement
             _maybeFrame = false;
         }
 
-        viewModel.Navigate(_drag, dx, dy);
+        MoveCamera(_drag, dx, dy);
+    }
+
+    /// <summary>
+    /// Move the camera the way a drag of <paramref name="dxPixels"/>, <paramref name="dyPixels"/>
+    /// pixels would, and redraw.
+    /// </summary>
+    /// <remarks>
+    /// The one way the camera is moved by hand: the control's own pointer handling goes through it, and
+    /// so does anything that has to exercise a <em>moving</em> frame — the viewer harness turns the
+    /// camera with it to measure the rate. That a frame is moving is what decides whether a large
+    /// program is drawn with a stride, so a caller moving the camera around this door would draw the
+    /// complete path on every frame and measure a cost no drag ever pays.
+    /// </remarks>
+    public void MoveCamera(ViewerDrag drag, double dxPixels, double dyPixels)
+    {
+        if (ViewModel is not { } viewModel || drag == ViewerDrag.None)
+            return;
+
+        viewModel.Navigate(drag, dxPixels, dyPixels);
 
         BeginMove();
         InvalidateVisual();

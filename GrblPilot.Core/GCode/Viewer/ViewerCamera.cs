@@ -75,9 +75,6 @@ public sealed class ViewerCamera
     /// <summary>Half angle of the view cone, radians.</summary>
     private const double Quadrant = Math.PI / 2d;
 
-    /// <summary>Distance in front of the camera below which geometry is discarded.</summary>
-    private const double NearPlane = 1e-4d;
-
     private const double DefaultDistance = 100d;
     private const double ZoomFactor = 1.1d;
 
@@ -347,35 +344,29 @@ public sealed class ViewerCamera
     /// <param name="screen">Pixel position; X right, Y down, origin at the top-left corner.</param>
     /// <param name="depth">Distance from the camera in machine units.</param>
     /// <returns><c>false</c> when the point is behind the near plane and must not be drawn.</returns>
-    public bool Project(Vector3 world, ViewportSize viewport, out Vector2 screen, out double depth)
+    /// <remarks>
+    /// For a point or two at a time, as the decorations draw. A whole toolpath goes through
+    /// <see cref="CreateProjection"/> instead: this call has to rebuild the view matrix every time,
+    /// which a loop over a program must not pay for.
+    /// </remarks>
+    public bool Project(Vector3 world, ViewportSize viewport, out Vector2 screen, out double depth) =>
+        CreateProjection(viewport).Project(world, out screen, out depth);
+
+    /// <summary>
+    /// This camera's projection into <paramref name="viewport"/>, ready to project many points with
+    /// (see <see cref="ViewerProjection"/>).
+    /// </summary>
+    /// <remarks>
+    /// The view matrix and the two scale factors are derived here, once, so that projecting a program
+    /// costs one transform per point instead of one matrix build. The result does not follow the
+    /// camera afterwards, which is what makes it usable as the frame a repaint works in.
+    /// </remarks>
+    public ViewerProjection CreateProjection(ViewportSize viewport)
     {
-        screen = default;
-        depth = 0d;
+        double tanHalfFieldOfView = Math.Tan(HalfFieldOfView);
 
-        if (viewport.IsEmpty)
-            return false;
-
-        Vector3 viewSpace = Vector3.Transform(world, GetViewMatrix());
-        double distanceToCamera = -viewSpace.Z;
-
-        if (distanceToCamera <= NearPlane)
-            return false;
-
-        // Orthographic scale is fixed at the target plane; perspective scales with depth.
-        // Both use the same half-height, so toggling the projection keeps the part the same
-        // apparent size.
-        double halfHeight = (Orthographic ? Distance : distanceToCamera) * Math.Tan(HalfFieldOfView);
-
-        double ndcX = viewSpace.X / (halfHeight * viewport.Aspect);
-        double ndcY = viewSpace.Y / halfHeight;
-
-        screen = new Vector2(
-            (float)((ndcX * 0.5d + 0.5d) * viewport.Width),
-            (float)((0.5d - ndcY * 0.5d) * viewport.Height));
-
-        depth = distanceToCamera;
-
-        return true;
+        return new ViewerProjection(
+            GetViewMatrix(), Orthographic, Distance * tanHalfFieldOfView, tanHalfFieldOfView, viewport);
     }
 
     /// <summary>View matrix for the current camera orientation (right-handed, looking down -Z).</summary>

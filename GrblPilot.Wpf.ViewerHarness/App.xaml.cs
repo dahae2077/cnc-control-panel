@@ -45,8 +45,9 @@ public partial class App : Application
         var window = new MainWindow { DataContext = viewModel };
 
         Measurement? measurement = Measurement.Parse(e.Args);
+        SpinMeasurement? spin = SpinMeasurement.Parse(e.Args);
 
-        if (measurement is not null)
+        if (measurement is not null || spin is not null)
         {
             // A measuring run must not take the operator's focus: the window is shown for real (the
             // renderer runs) but never activated.
@@ -59,6 +60,8 @@ public partial class App : Application
 
         if (measurement is not null)
             StartMeasurement(viewModel, measurement);
+
+        spin?.Start(window, viewModel);
     }
 
     /// <inheritdoc />

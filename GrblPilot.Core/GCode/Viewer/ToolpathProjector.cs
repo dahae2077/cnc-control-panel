@@ -1,7 +1,7 @@
 /*
  * ToolpathProjector.cs - part of ioSender Core library
  *
- * v0.01 / 2026-10-04 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-07 / Io Engineering (Terje Io)
  */
 
 /*
@@ -108,6 +108,12 @@ public static class ToolpathProjector
         if (stride < 1)
             stride = 1;
 
+        // One projection for the whole frame. Projecting through the camera point by point would
+        // rebuild the view matrix — and its trigonometry — for each of the two points a segment
+        // costs, which on a large program costs more than drawing the path does (see
+        // ViewerProjection).
+        ViewerProjection view = camera.CreateProjection(viewport);
+
         for (int index = 0; index < geometry.SegmentCount; index += stride)
         {
             int offset = index * ToolpathGeometry.FloatsPerSegment;
@@ -115,10 +121,10 @@ public static class ToolpathProjector
             var start = new Vector3(segments[offset], segments[offset + 1], segments[offset + 2]);
             var end = new Vector3(segments[offset + 3], segments[offset + 4], segments[offset + 5]);
 
-            if (!camera.Project(start, viewport, out Vector2 a, out _))
+            if (!view.Project(start, out Vector2 a, out _))
                 continue;
 
-            if (!camera.Project(end, viewport, out Vector2 b, out _))
+            if (!view.Project(end, out Vector2 b, out _))
                 continue;
 
             if (IsOffScreen(a, b, viewport) || IsSubPixel(a, b))

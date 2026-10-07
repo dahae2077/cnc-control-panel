@@ -490,6 +490,27 @@ E2E 로그를 훑다가 **매 세션 4건씩 찍히던 바인딩 오류**를 찾
 | 진행 하이라이트가 남긴 구멍 | 위 스트라이드 수정은 **마커 애니메이션**만 덮었다. 잡 중에는 줄이 완료될 때마다 진행 하이라이트(`ExecutedSegmentCount`)가 바뀌고 그때마다 전체 재드로우가 일어난다. **수정**: `GCodeViewerViewModel.IsJobRunning`(러너 `StateChanged` 구독, 디스패처로 마샬링)을 공개하고 `ToolpathCanvas.IsPathStrided`에 포함 — **잡이 도는 동안은 경로를 스트라이드로 그린다**. 잡이 끝나면 완전한 경로로 돌아온다 |
 | 회귀 고정 | `ToolpathCanvasTests`(아래 팔로우 테스트와 함께) · `GCodeViewerRenderTests` 4건 |
 
+**뷰어 프레임 비용 — 회전·확대 끊김 (2026-10-07)**
+
+사용자 보고 두 건("면치기 패스를 확대하면 엄청 끊김", "회전을 돌리면 여전히 끊김")을 하네스의 **실기 회전
+측정**(`--spin`)으로 재현하고, 원인별로 조치했다. 세 가지를 고치고 두 가지를 실측으로 기각했다.
+
+| 문제 | 조치 | 실측 |
+|------|------|------|
+| **정지 프레임이 프로그램 전체를 매 프레임 다시 투영** — `ViewerCamera.Project` 가 점마다 뷰 행렬을 다시 만든다(세그먼트당 2회, 오빗 카메라의 삼각함수 포함) | `ViewerProjection`(프레임당 한 번 계산) 도입, `ToolpathProjector` 가 그것으로 투영 | 20만 세그먼트 투영 **18.6 → 2.3 ms (8.0x)**, 출력 완전 동일 |
+| **지오메트리가 세그먼트마다 figure** — WPF 는 figure 단위로 값을 치른다 | 끝점이 만나는 연속 구간을 한 figure 로 합친다(끊긴 구간은 새 figure) | 5만 조립 11.5 → 2.4 ms, 래스터 65 → 19 ms (3.7x) / 20만 416 → 99 ms (4.2x) |
+| **이동 중 프레임 예산 8,000** — figure 당 약 6 µs 를 받으므로 44 ms 짜리 프레임이 된다 | 예산 **3,000** (첫 프레임 비용이 아니라 **회전 FPS** 로 정했다) | 같은 프로그램·같은 시점 회전 **22.9 → 51.1 FPS** (12초에 289 → 644 프레임) |
+| ~~연속 구간을 chord 로 이어 붙이는 LOD~~ | **기각** — 실기에서 더 느렸다(9.4 FPS). 샘플이 끊기지 않는 대신 화면 잉크 길이가 프로그램 전체만큼 커지고, 그 비용이 figure 수보다 크게 작용한다. 되돌렸다 | |
+| ~~세그먼트를 뷰포트로 클리핑~~ | **기각** — 차이 없음(1950 → 1953 ms). 화면 밖 구간은 이미 `IsOffScreen` 이 버리고 있었다. 되돌렸다 | |
+
+**측정 도구**: `dotnet run --project GrblPilot.Wpf.ViewerHarness -- --spin=50000:12` — 프로그램을 주입하고
+매 프레임 카메라를 돌려(캔버스 `MoveCamera` = 드래그와 같은 경로) FPS 를 보고한다. 창은 `ShowActivated=false`
+라 포커스를 훔치지 않는다.
+
+**회귀 고정**: `ToolpathRendererTests.MovingFrame_DrawsFewerPixelsThanTheCompletePath`(예산 규칙) ·
+`BuildGeometry_*`(연속 구간 = 한 figure · 끊긴 구간 = 새 figure · 같은 잉크) · `ViewerProjectionTests`(투영이
+카메라 수식과 점마다 일치) · `ToolpathProjectionTests.Project_WithAStride_*`.
+
 **신규 — 프로그램 목록이 실행 라인을 따라간다(2026-10-05)**
 
 | 항목 | 내용 |
