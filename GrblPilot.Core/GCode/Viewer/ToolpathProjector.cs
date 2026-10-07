@@ -1,7 +1,7 @@
 /*
  * ToolpathProjector.cs - part of ioSender Core library
  *
- * v0.03 / 2026-10-07 / Io Engineering (Terje Io)
+ * v0.04 / 2026-10-07 / Io Engineering (Terje Io)
  */
 
 /*
@@ -41,17 +41,16 @@ using System.Numerics;
 namespace GrblPilot.Core.GCode.Viewer;
 
 /// <summary>
-/// Projects toolpath geometry into screen space, dropping what the view cannot show.
+/// Projects toolpath geometry into screen space, trims it to what the view can show, and drops the rest.
 /// <para>
-/// The work per frame is one transform and a few comparisons per segment, with no
-/// allocation: the caller owns a <see cref="ToolpathProjection"/> that is reused.
+/// The work per frame is one transform, one clip and a few comparisons per segment, with no allocation:
+/// the caller owns a <see cref="ToolpathProjection"/> that is reused.
 /// </para>
 /// </summary>
 /// <remarks>
-/// A segment with an endpoint behind the near plane is dropped rather than clipped. That is
-/// the only case where a partially visible move is lost, and it only happens once the camera
-/// is inside the toolpath; a full near-plane clip can be added here later without touching
-/// callers.
+/// A segment with an endpoint behind the near plane is dropped rather than clipped. That is the only
+/// case where a partially visible move is lost, and it only happens once the camera is inside the
+/// toolpath; a near-plane clip can be added here later without touching callers.
 /// </remarks>
 public static class ToolpathProjector
 {
@@ -74,13 +73,13 @@ public static class ToolpathProjector
     /// <param name="viewport">Render surface size in pixels.</param>
     /// <param name="pixelBudget">Roughly how much screen length the frame may draw; 0 draws everything.</param>
     /// <remarks>
-    /// The budget is counted in pixels because the <em>length</em> of the drawn path is what a frame
-    /// costs — not the number of segments, and not the number of figures. Measured (2026-10-07, turning
-    /// the 100x100 facing sample in the production canvas): 2,961 moves covering 137,000 px of screen
-    /// came to 150 ms a frame, 6.6 FPS, while a 50,000-move serpentine thinned to 7,000 px held the 60 Hz
-    /// cap. Both are a few thousand segments, so a budget counted in segments never bit and the facing
-    /// sample was drawn in full on every frame — which is also what a running job pays, since a job
-    /// draws the same way.
+    /// The budget is counted in pixels because the length of the path handed to the drawing engine is
+    /// what a frame costs — not the number of segments, and not the number of figures. Measured
+    /// (2026-10-07, turning the 100x100 facing sample in the production canvas): 2,961 moves covering
+    /// 137,000 px of screen came to 150 ms a frame, 6.6 FPS, while a 50,000-move serpentine thinned to
+    /// 7,000 px held the 60 Hz cap. Both are a few thousand segments, so a budget counted in segments
+    /// never bit and the facing sample was drawn in full on every frame — which is also what a running
+    /// job pays, since a job draws the same way.
     /// </remarks>
     public static int StrideForLength(ToolpathGeometry geometry, ViewerCamera camera,
         ViewportSize viewport, int pixelBudget)
@@ -108,7 +107,7 @@ public static class ToolpathProjector
             if (!view.Project(end, out Vector2 b, out _))
                 continue;
 
-            if (IsOffScreen(a, b, viewport) || IsSubPixel(a, b))
+            if (!Clip(ref a, ref b, viewport) || IsSubPixel(a, b))
                 continue;
 
             double dx = a.X - b.X;
@@ -176,7 +175,7 @@ public static class ToolpathProjector
             if (!view.Project(end, out Vector2 b, out _))
                 continue;
 
-            if (IsOffScreen(a, b, viewport) || IsSubPixel(a, b))
+            if (!Clip(ref a, ref b, viewport) || IsSubPixel(a, b))
                 continue;
 
             switch ((ToolpathMoveType)geometry.Kinds[index])
@@ -202,19 +201,76 @@ public static class ToolpathProjector
         }
     }
 
-    /// <summary>True when the segment lies entirely outside one edge of the viewport.</summary>
-    private static bool IsOffScreen(Vector2 a, Vector2 b, ViewportSize viewport)
+    /// <summary>
+    /// Trim the segment to the viewport, or false when none of it is inside.
+    /// </summary>
+    /// <remarks>
+    /// This is what keeps a frame affordable, and it is not obvious why: the engine is charged for the
+    /// segment it is handed, whatever it then paints. At a zoom a single 106 mm pass projects to about
+    /// 16,000 px, and three dozen of them cost a frame of their own — measured at 5.9 FPS with the whole
+    /// segments submitted, whatever the drawing budget said, because the budget was counting those
+    /// lengths as well.
+    /// </remarks>
+    private static bool Clip(ref Vector2 a, ref Vector2 b, ViewportSize viewport)
     {
-        if (a.X < 0f && b.X < 0f)
-            return true;
+        float dx = b.X - a.X;
+        float dy = b.Y - a.Y;
+        float from = 0f;
+        float to = 1f;
 
-        if (a.X > viewport.Width && b.X > viewport.Width)
-            return true;
+        if (!ClipEdge(-dx, a.X, ref from, ref to))
+            return false;
 
-        if (a.Y < 0f && b.Y < 0f)
-            return true;
+        if (!ClipEdge(dx, (float)viewport.Width - a.X, ref from, ref to))
+            return false;
 
-        return a.Y > viewport.Height && b.Y > viewport.Height;
+        if (!ClipEdge(-dy, a.Y, ref from, ref to))
+            return false;
+
+        if (!ClipEdge(dy, (float)viewport.Height - a.Y, ref from, ref to))
+            return false;
+
+        Vector2 start = a;
+        Vector2 end = b;
+
+        if (to < 1f)
+            end = new Vector2(a.X + dx * to, a.Y + dy * to);
+
+        if (from > 0f)
+            start = new Vector2(a.X + dx * from, a.Y + dy * from);
+
+        a = start;
+        b = end;
+
+        return true;
+    }
+
+    /// <summary>One edge of the clip: Liang–Barsky's parametric trim.</summary>
+    private static bool ClipEdge(float p, float q, ref float from, ref float to)
+    {
+        if (p == 0f)
+            return q >= 0f;
+
+        float t = q / p;
+
+        if (p < 0f)
+        {
+            if (t > to)
+                return false;
+
+            if (t > from)
+                from = t;
+
+            return true;
+        }
+
+        if (t < from)
+            return false;
+
+        if (t < to)
+            to = t;
+
+        return true;
     }
 
     private static bool IsSubPixel(Vector2 a, Vector2 b) =>
