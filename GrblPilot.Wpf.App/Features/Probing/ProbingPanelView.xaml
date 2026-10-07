@@ -24,13 +24,13 @@
     -->
     <UserControl.Resources>
         <!-- The pad's buttons — a fixed target, not one as wide as its two-character label: X and Y are
-             squares (76x76, a fingertip lands on them without aiming) and Z is the same fixed width
+             squares (68x68, well past the ~44px a fingertip needs) and Z is the same fixed width
              stretched down the pad's height. BasedOn is required — a custom Style replaces the Fluent
              implicit style and the button would fall back to the Aero2 look. -->
         <Style x:Key="ProbeDirectionButton" TargetType="Button"
                BasedOn="{StaticResource TouchButtonCompact}">
-            <Setter Property="Width" Value="76" />
-            <Setter Property="Height" Value="76" />
+            <Setter Property="Width" Value="68" />
+            <Setter Property="Height" Value="68" />
             <Setter Property="MinWidth" Value="0" />
             <Setter Property="Margin" Value="2" />
             <Setter Property="Padding" Value="0" />
@@ -39,7 +39,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Border Padding="6" Margin="0,0,0,4"
+    <Border Padding="5" Margin="0,0,0,4"
             BorderBrush="#555" BorderThickness="1" CornerRadius="3"
             Background="#2D2D2D">
         <StackPanel>
@@ -50,16 +50,16 @@
                  with the buttons as fixed squares (Z the same width, stretched down the pad's height). -->
             <Grid HorizontalAlignment="Left">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="80" />
-                    <ColumnDefinition Width="80" />
-                    <ColumnDefinition Width="80" />
+                    <ColumnDefinition Width="72" />
+                    <ColumnDefinition Width="72" />
+                    <ColumnDefinition Width="72" />
                     <ColumnDefinition Width="8" />
-                    <ColumnDefinition Width="80" />
+                    <ColumnDefinition Width="72" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="80" />
-                    <RowDefinition Height="80" />
-                    <RowDefinition Height="80" />
+                    <RowDefinition Height="72" />
+                    <RowDefinition Height="72" />
+                    <RowDefinition Height="72" />
                 </Grid.RowDefinitions>
 
                 <Button Grid.Row="0" Grid.Column="1" Style="{StaticResource ProbeDirectionButton}"

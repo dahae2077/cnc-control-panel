@@ -11,8 +11,7 @@
             BorderThickness="1"
             CornerRadius="3"
             Background="#FFE5E5EA">
-        <Grid Width="320"
-              RowDefinitions="Auto,Auto,Auto,Auto,Auto"
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto"
               ColumnDefinitions="*,Auto,Auto,Auto">
 
             <!-- Row 0: arc voltage readout + close button -->
