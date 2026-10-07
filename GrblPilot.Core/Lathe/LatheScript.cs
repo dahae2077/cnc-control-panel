@@ -99,7 +99,6 @@ public sealed class LatheScript : ILatheScript
         lines.Add(string.Empty);
         lines.Add("[설정]");
         lines.Add($"소재 = {N(s.StockDiameter)}");
-        lines.Add($"소재길이 = {N(s.StockLength)}");
         lines.Add($"절삭이송 = {N(s.FeedRate)}");
         lines.Add($"플런지이송 = {N(s.PlungeFeedRate)}");
         lines.Add($"절입 = {N(s.StepDown)}");
@@ -386,7 +385,6 @@ public sealed class LatheScript : ILatheScript
         return key switch
         {
             "소재" => (s with { StockDiameter = number }, LatheScriptError.None),
-            "소재길이" => (s with { StockLength = number }, LatheScriptError.None),
             "절삭이송" => (s with { FeedRate = number }, LatheScriptError.None),
             "플런지이송" => (s with { PlungeFeedRate = number }, LatheScriptError.None),
             "절입" => (s with { StepDown = number }, LatheScriptError.None),

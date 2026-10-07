@@ -101,12 +101,6 @@ public static class ServiceCollectionExtensions
         // the same parameters and the same pass schedule as the program (LatheGeometry).
         services.AddSingleton<ILathePreviewBuilder, LathePreviewBuilder>();
 
-        // The console's machine view: what is left of the bar after the steps that have been taken,
-        // and the machine it is being cut in. The material builder is the one place a cut is taken
-        // off the work, so the picture and the program cannot drift apart.
-        services.AddSingleton<ILatheMaterialBuilder, LatheMaterialBuilder>();
-        services.AddSingleton<ILatheSceneBuilder, LatheSceneBuilder>();
-
         // A controller that stops answering must end the run instead of hanging it: the watchdog is
         // what notices the silence and what the UI shows the operator (see ILinkWatchdog).
         services.AddSingleton<ILinkWatchdog, LinkWatchdog>();

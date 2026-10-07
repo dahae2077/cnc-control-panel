@@ -43,19 +43,6 @@ public sealed record LatheParameters
     /// <summary>Outside diameter of the stock as it is set up, in millimetres.</summary>
     public double StockDiameter { get; init; } = 40;
 
-    /// <summary>
-    /// How far the stock sticks out of the jaws, in millimetres — the length of the bar the console
-    /// draws in the chuck.
-    /// </summary>
-    /// <remarks>
-    /// The generator never reads this: a program is written from <c>Z0</c> against whatever bar the
-    /// operator chucked, so nothing it turns depends on the bar's length. It is here because the
-    /// console's picture is of the <em>machine</em>, and a bar has to have a back end to be held in
-    /// the chuck — and because the script has to carry it, or a job saved and opened again would
-    /// draw a different bar.
-    /// </remarks>
-    public double StockLength { get; init; } = 60;
-
     // ── the finished sizes ──────────────────────────────
 
     /// <summary>

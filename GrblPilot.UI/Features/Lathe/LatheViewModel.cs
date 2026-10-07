@@ -42,6 +42,7 @@ namespace GrblPilot.UI.Features.Lathe;
 /// </remarks>
 public partial class LatheViewModel : ObservableObject
 {
+    private readonly ILathePreviewBuilder _previewBuilder;
     private readonly ILatheTranspiler _transpiler;
     private readonly ILatheScript _script;
     private readonly IJobRunner _jobs;
@@ -53,31 +54,23 @@ public partial class LatheViewModel : ObservableObject
     /// <summary>The boxes the drawing carries, one per size it can edit.</summary>
     private readonly List<LatheFieldViewModel> _fields;
 
+    /// <summary>The picture of the action's cut, built from the same numbers as the program.</summary>
+    private LathePreview _preview = LathePreview.Invalid(0);
+
     /// <summary>The script and the program side by side, with the map that ties a line of one to the other.</summary>
     private LatheProgramMap _map = LatheProgramMap.Empty;
 
     /// <summary>True while the console is the one moving the panes' lines, so the two do not chase each other.</summary>
     private bool _syncingLines;
 
-    /// <summary>
-    /// The last step of the sequence that has been taken off the bar, counted from zero (-1 for none).
-    /// </summary>
-    /// <remarks>
-    /// A running sequence is reported by the program line the machine has reached, which says which
-    /// step is under the tool; everything up to and including it is what the picture shows as cut. It
-    /// is reset when a run starts, so running the same program twice takes the cuts twice — which is
-    /// what the machine does.
-    /// </remarks>
-    private int _takenThrough = -1;
-
-    /// <summary>Builds the console on the list, the machine view and the job it hands programs to.</summary>
-    public LatheViewModel(LatheSequenceViewModel sequence, LatheMachineViewModel machine,
+    /// <summary>Builds the console on the list, the wizard's CAM and the job it hands programs to.</summary>
+    public LatheViewModel(LatheSequenceViewModel sequence, ILathePreviewBuilder previewBuilder,
                           ILatheTranspiler transpiler, ILatheScript script, IJobRunner jobs,
                           IFileDialogService? fileDialogs = null, ILocalizationService? localization = null,
                           IShellNavigation? navigation = null, IUiDispatcher? dispatcher = null)
     {
         Sequence = sequence ?? throw new ArgumentNullException(nameof(sequence));
-        Machine = machine ?? throw new ArgumentNullException(nameof(machine));
+        _previewBuilder = previewBuilder ?? throw new ArgumentNullException(nameof(previewBuilder));
         _transpiler = transpiler ?? throw new ArgumentNullException(nameof(transpiler));
         _script = script ?? throw new ArgumentNullException(nameof(script));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
@@ -198,10 +191,6 @@ public partial class LatheViewModel : ObservableObject
     /// <summary>Outside diameter of the stock as it is set up.</summary>
     [ObservableProperty]
     private double _stockDiameter = 40;
-
-    /// <summary>How far the stock sticks out of the jaws, in millimetres.</summary>
-    [ObservableProperty]
-    private double _stockLength = 60;
 
     /// <summary>Cutting feed every cut in the sequence shares.</summary>
     [ObservableProperty]
@@ -329,14 +318,14 @@ public partial class LatheViewModel : ObservableObject
 
     // ── What the action adds up to ──────────────────────
 
-    /// <summary>
-    /// The machine view: the bar in the chuck, what the cuts taken so far have left of it, and where
-    /// the tool stands. The page binds to it directly — it owns the stock and the picture.
-    /// </summary>
-    public LatheMachineViewModel Machine { get; }
+    /// <summary>The picture of the action's cut. Drawn by the view, not turned into pixels here.</summary>
+    public LathePreview Preview => _preview;
 
     /// <summary>The boxes the drawing carries, one per size the operator can change.</summary>
     public IReadOnlyList<LatheFieldViewModel> DimensionFields => _fields;
+
+    /// <summary>The step the finished part is drawn in, for the view.</summary>
+    public int LastStepIndex => _preview.LastStageIndex;
 
     /// <summary>The transpiled program the sequence is, one line per row.</summary>
     public string Program => Sequence.Program;
@@ -521,10 +510,7 @@ public partial class LatheViewModel : ObservableObject
             return;
         }
 
-        // The machine cut it, so the picture takes it off the bar — and only when the controller
-        // actually ran it: a refused or failed run leaves the bar as it was.
-        if (await LoadAndStartAsync(program, ProgramName(ActionName)))
-            Machine.Take(step);
+        await LoadAndStartAsync(program, ProgramName(ActionName));
     }
 
     /// <summary>
@@ -603,11 +589,8 @@ public partial class LatheViewModel : ObservableObject
         _navigation?.ShowMainScreen();
     }
 
-    /// <summary>
-    /// Loads a program and starts it, staying on the console so the next button is at hand. Returns
-    /// whether it ran: a program the controller refused cut nothing.
-    /// </summary>
-    private async Task<bool> LoadAndStartAsync(LatheProgram program, string name)
+    /// <summary>Loads a program and starts it, staying on the console so the next button is at hand.</summary>
+    private async Task LoadAndStartAsync(LatheProgram program, string name)
     {
         _jobs.LoadProgram(program.Lines, name);
         Status = string.Format(CultureInfo.CurrentCulture,
@@ -618,12 +601,10 @@ public partial class LatheViewModel : ObservableObject
             await _jobs.StartAsync();
             Status = string.Format(CultureInfo.CurrentCulture,
                 Text("Lathe_DoneFormat", "'{0}' is done."), name);
-            return true;
         }
         catch (Exception ex)
         {
             Status = ex.Message;
-            return false;
         }
     }
 
@@ -802,7 +783,6 @@ public partial class LatheViewModel : ObservableObject
     }
 
     partial void OnStockDiameterChanged(double value) => Rebuild();
-    partial void OnStockLengthChanged(double value) => Rebuild();
     partial void OnFeedChanged(double value) => Rebuild();
     partial void OnPlungeFeedChanged(double value) => Rebuild();
     partial void OnStepDownChanged(double value) => Rebuild();
@@ -823,45 +803,14 @@ public partial class LatheViewModel : ObservableObject
     /// <summary>Rebuilds the picture, the settings and the program from the numbers on screen.</summary>
     private void Rebuild()
     {
+        _preview = _previewBuilder.Build(Operation, Parameters);
+        PlaceFields();
         Status = string.Empty;
 
-        Machine.Update(Cut, Parameters);
-        PlaceFields();
-
         Sequence.SetSettings(Parameters);
-    }
 
-    /// <summary>
-    /// Chucks a bar of the sizes on screen, which is what the machine view draws in the jaws from then
-    /// on. Until one is added the picture is an empty machine: a lathe job is one piece of material, so
-    /// there is nothing to cut until the operator says what they have put in the chuck.
-    /// </summary>
-    [RelayCommand]
-    private void AddStock()
-    {
-        if (!Machine.AddStock())
-        {
-            Status = Text("Lathe_StockNeedsSize", "A bar needs a diameter and a length, both over zero.");
-            return;
-        }
-
-        Status = string.Format(CultureInfo.CurrentCulture,
-            Text("Lathe_StockAddedFormat", "A Ø{0} × {1} mm bar is chucked."),
-            StockDiameter.ToString("0.###", CultureInfo.CurrentCulture),
-            StockLength.ToString("0.###", CultureInfo.CurrentCulture));
-
-        // There is a bar to measure now, so the sizes the cut is judged by go onto the drawing.
-        PlaceFields();
-    }
-
-    /// <summary>Takes the bar back out: the picture is an empty machine and nothing is being measured.</summary>
-    [RelayCommand]
-    private void RemoveStock()
-    {
-        Machine.RemoveStock();
-        PlaceFields();
-
-        Status = Text("Lathe_StockRemoved", "The bar is out of the chuck.");
+        OnPropertyChanged(nameof(Preview));
+        OnPropertyChanged(nameof(LastStepIndex));
     }
 
     /// <summary>
@@ -935,21 +884,6 @@ public partial class LatheViewModel : ObservableObject
         {
             _syncingLines = false;
         }
-
-        // The machine is on that step, so the cuts the picture shows are the sequence up to it.
-        TakeThrough(ScriptLine > 0 ? ScriptLine - 1 : -1);
-    }
-
-    /// <summary>
-    /// Records that the sequence's steps up to <paramref name="step"/> have been taken off the bar, for
-    /// the machine view to draw. A step that cuts nothing takes nothing off, which the view settles.
-    /// </summary>
-    private void TakeThrough(int step)
-    {
-        for (int index = _takenThrough + 1; index <= step && index < Sequence.Count; index++)
-            Machine.Take(Sequence.Steps[index].Step);
-
-        _takenThrough = Math.Max(_takenThrough, step);
     }
 
     /// <summary>The line the operator picked, in either pane, moves the other.</summary>
@@ -1000,37 +934,24 @@ public partial class LatheViewModel : ObservableObject
 
     /// <summary>The runner reports from its streaming task; the UI thread owns what the panes show.</summary>
     private void OnJobStateChanged(object? sender, JobState state) =>
-        _dispatcher.Post(() =>
-        {
-            // A run takes the bar from where it is: the cuts of the run before it were taken off the
-            // bar as it was then and are already in the picture. Starting over means this run's steps
-            // are taken as the machine reaches them.
-            if (state == JobState.Running && !IsJobRunning)
-                _takenThrough = -1;
+        _dispatcher.Post(() => IsJobRunning =
+            state is JobState.Running or JobState.Paused or JobState.AwaitingToolChange);
 
-            IsJobRunning = state is JobState.Running or JobState.Paused or JobState.AwaitingToolChange;
-        });
-
-    /// <summary>
-    /// The cut the chosen action makes, or <c>null</c> when it makes none — a move, the spindle, a
-    /// pause or a note leaves the material alone, so there is no line for the picture to aim at.
-    /// </summary>
-    private LatheOperation? Cut => Action switch
+    /// <summary>The cut the chosen action makes, or facing when it makes none (the drawing is hidden).</summary>
+    private LatheOperation Operation => Action switch
     {
-        LatheStepType.Facing => LatheOperation.Facing,
         LatheStepType.Turning => LatheOperation.Turning,
         LatheStepType.Profiling => LatheOperation.Profiling,
         LatheStepType.Grooving => LatheOperation.Grooving,
         LatheStepType.Boring => LatheOperation.Boring,
         LatheStepType.Threading => LatheOperation.Threading,
-        _ => null,
+        _ => LatheOperation.Facing,
     };
 
-    /// <summary>The parameters the picture, the settings and the transpiler are given.</summary>
+    /// <summary>The parameters the preview, the settings and the transpiler are given.</summary>
     private LatheParameters Parameters => new()
     {
         StockDiameter = StockDiameter,
-        StockLength = StockLength,
         StartDiameter = StartDiameter,
         EndDiameter = EndDiameter,
         TargetDiameter = TargetDiameter,
@@ -1068,7 +989,6 @@ public partial class LatheViewModel : ObservableObject
     private void ApplySettings(LatheParameters settings)
     {
         StockDiameter = settings.StockDiameter;
-        StockLength = settings.StockLength;
         StartDiameter = settings.StartDiameter;
         EndDiameter = settings.EndDiameter;
         TargetDiameter = settings.TargetDiameter;
@@ -1141,8 +1061,7 @@ public partial class LatheViewModel : ObservableObject
     {
         foreach (LatheFieldViewModel field in _fields)
         {
-            LatheDimension? dimension =
-                Machine.Scene.Dimensions.FirstOrDefault(d => d.Field == field.Field);
+            LatheDimension? dimension = _preview.Dimensions.FirstOrDefault(d => d.Field == field.Field);
 
             if (dimension is null)
                 field.Unplace();

@@ -1,10 +1,10 @@
 /*
  * LatheDrawingPanel.cs - part of ioSender App (WPF)
  *
- * The console's machine view: the lathe, the bar in its chuck, what the cuts have left of it, where
- * the tool stands, and an editable box on every dimension the part is judged by.
+ * The wizard's large view: the finished part drawn to read, with an editable box on every dimension
+ * line — the operator changes a size where the drawing shows it.
  *
- * v0.02 / 2026-10-08 / Io Engineering (Terje Io)
+ * v0.01 / 2026-10-07 / Io Engineering (Terje Io)
  */
 
 using System.ComponentModel;
@@ -20,7 +20,7 @@ using GrblPilot.Wpf.App.Controls;
 namespace GrblPilot.Wpf.App.Features.Lathe;
 
 /// <summary>
-/// Draws the machine doing the job, and puts an editable box on each dimension of the part.
+/// Draws the finished part with its dimensions, and puts an editable box on each of them.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -28,13 +28,7 @@ namespace GrblPilot.Wpf.App.Features.Lathe;
 /// one place that knows both the pixels and the millimetres, so it is what can put a box at the spot its
 /// dimension line reached. Each box is an ordinary two-way binding on the value, so the editing rules
 /// (commit on Enter or on the box being left — <see cref="CommitOnEnter"/>) are the box's business and
-/// not the console's.
-/// </para>
-/// <para>
-/// What is drawn is the scene the ViewModel builds (<see cref="LatheScene"/>): machine first, so the
-/// bar covers the jaws where it is gripped, then the material, then the line the chosen cut aims at,
-/// then the dimensions. An empty machine draws only itself — the bar is drawn when the operator chucks
-/// one.
+/// not the wizard's.
 /// </para>
 /// <para>
 /// A box's look and size come from <see cref="FieldStyle"/>, and that is deliberate: a box built from
@@ -42,6 +36,10 @@ namespace GrblPilot.Wpf.App.Features.Lathe;
 /// tapping one handed it to the theme's focused state — new colours, a new size — and the box moved
 /// under the operator's finger. A style that holds in every state is what keeps a box where the drawing
 /// put it.
+/// </para>
+/// <para>
+/// A size the current operation draws no dimension for is collapsed rather than left where the last
+/// operation put it, so the drawing only ever offers what it is about to cut.
 /// </para>
 /// </remarks>
 public sealed class LatheDrawingPanel : Panel
@@ -60,10 +58,16 @@ public sealed class LatheDrawingPanel : Panel
     /// <summary>The boxes the drawing carries are observed so the panel re-lays out when one moves.</summary>
     private readonly List<LatheFieldViewModel> _observed = [];
 
-    /// <summary>The whole picture: the machine, the bar in it, and the tool.</summary>
-    public static readonly DependencyProperty SceneProperty = DependencyProperty.Register(
-        nameof(Scene), typeof(LatheScene), typeof(LatheDrawingPanel),
+    /// <summary>The whole picture; the panel draws its finished step.</summary>
+    public static readonly DependencyProperty PreviewProperty = DependencyProperty.Register(
+        nameof(Preview), typeof(LathePreview), typeof(LatheDrawingPanel),
         new FrameworkPropertyMetadata(null,
+            FrameworkPropertyMetadataOptions.AffectsRender | FrameworkPropertyMetadataOptions.AffectsArrange));
+
+    /// <summary>Which step of <see cref="Preview"/> the large view draws — the finished one.</summary>
+    public static readonly DependencyProperty StageIndexProperty = DependencyProperty.Register(
+        nameof(StageIndex), typeof(int), typeof(LatheDrawingPanel),
+        new FrameworkPropertyMetadata(0,
             FrameworkPropertyMetadataOptions.AffectsRender | FrameworkPropertyMetadataOptions.AffectsArrange));
 
     /// <summary>Whether to fill the box instead of keeping the part's own proportions.</summary>
@@ -82,10 +86,16 @@ public sealed class LatheDrawingPanel : Panel
         nameof(FieldStyle), typeof(Style), typeof(LatheDrawingPanel),
         new FrameworkPropertyMetadata(null, OnFieldsChanged));
 
-    public LatheScene? Scene
+    public LathePreview? Preview
     {
-        get => (LatheScene?)GetValue(SceneProperty);
-        set => SetValue(SceneProperty, value);
+        get => (LathePreview?)GetValue(PreviewProperty);
+        set => SetValue(PreviewProperty, value);
+    }
+
+    public int StageIndex
+    {
+        get => (int)GetValue(StageIndexProperty);
+        set => SetValue(StageIndexProperty, value);
     }
 
     public bool Stretch
@@ -122,14 +132,16 @@ public sealed class LatheDrawingPanel : Panel
 
         LatheRenderer.DrawPaper(context, area);
 
-        if (Scene is not { } scene
-            || !LatheRenderer.Frame.TryFrame(scene, area, dimensions: true, Stretch, out LatheRenderer.Frame frame))
+        if (Preview is not { IsValid: true } preview || preview.Stages.Count == 0)
             return;
 
-        LatheRenderer.DrawMachine(context, area, scene, frame);
-        LatheRenderer.DrawMaterial(context, area, scene, frame);
-        LatheRenderer.DrawTarget(context, scene, frame);
-        LatheRenderer.DrawDimensionLines(context, frame, scene.Dimensions);
+        LathePreviewStage stage = preview.Stages[Math.Clamp(StageIndex, 0, preview.Stages.Count - 1)];
+
+        if (!LatheRenderer.Frame.TryFrame(preview, area, dimensions: true, Stretch, out LatheRenderer.Frame frame))
+            return;
+
+        LatheRenderer.DrawScene(context, area, preview, stage, frame);
+        LatheRenderer.DrawDimensionLines(context, frame, preview.Dimensions);
     }
 
     // ── The boxes on the dimension lines ────────────────
@@ -150,8 +162,8 @@ public sealed class LatheDrawingPanel : Panel
         var framed = false;
         LatheRenderer.Frame frame = default;
 
-        if (Scene is { } scene
-            && LatheRenderer.Frame.TryFrame(scene, area, dimensions: true, Stretch, out frame))
+        if (Preview is { IsValid: true } preview && preview.Stages.Count > 0
+            && LatheRenderer.Frame.TryFrame(preview, area, dimensions: true, Stretch, out frame))
         {
             framed = true;
         }

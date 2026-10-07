@@ -98,35 +98,6 @@ public sealed record LatheStep
         _ => null,
     };
 
-    /// <summary>
-    /// The settings every step shares with this step's own sizes laid over them — what the cut is made
-    /// with, and what it is made <em>to</em>. The one place the two records are tied together, so the
-    /// transpiler and the material builder cannot disagree about which sizes a step reads.
-    /// </summary>
-    public LatheParameters Over(LatheParameters settings) => Type switch
-    {
-        LatheStepType.Facing => settings with { Depth = Depth },
-        LatheStepType.Turning => settings with
-        {
-            StartDiameter = StartDiameter, EndDiameter = EndDiameter, Length = Length,
-        },
-        LatheStepType.Profiling => settings with { EndDiameter = TargetDiameter, Length = Length },
-        LatheStepType.Grooving => settings with
-        {
-            TargetDiameter = TargetDiameter, Length = Length, GrooveWidth = GrooveWidth,
-        },
-        LatheStepType.Boring => settings with
-        {
-            StartDiameter = StartDiameter, TargetDiameter = TargetDiameter, Length = Length,
-        },
-        LatheStepType.Threading => settings with
-        {
-            TargetDiameter = TargetDiameter, Pitch = Pitch, Length = Length,
-            ThreadPasses = ThreadPasses,
-        },
-        _ => settings,
-    };
-
     /// <summary>A rapid move to the given target.</summary>
     public static LatheStep Rapid(double? x, double? z) =>
         new() { Type = LatheStepType.Rapid, X = x, Z = z };

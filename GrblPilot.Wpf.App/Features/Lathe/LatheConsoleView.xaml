@@ -249,16 +249,15 @@
             <!-- ── 2. The cut: the figure and the settings it is made with ── -->
             <Border Grid.Column="1" Style="{StaticResource SectionCard}" Margin="0,0,10,0">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Lathe_Machine}"
+                    <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Lathe_Preview}"
                                Style="{StaticResource SectionHeader}" />
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <!-- The machine and the shared settings framed together: the bar is what is
-                                 being turned and the settings are what it is turned with, so they belong
-                                 with the picture. The console opens on an empty machine, so the bar's own
-                                 two sizes are asked for here — before there is a bar there is nothing for
-                                 a dimension on the drawing to sit on. -->
+                            <!-- The figure and the shared settings framed together: the settings are what
+                                 the cut is made with, not a size of the shape, so they sit in the same
+                                 panel — at its bottom-left, under the figure. An action that cuts nothing
+                                 hides the figure and leaves the settings on their own. -->
                             <Border Background="{StaticResource PanelFieldBrush}"
                                     BorderBrush="{StaticResource PanelCardBorderBrush}" BorderThickness="1"
                                     CornerRadius="4" Margin="0,0,0,8" Padding="8">
@@ -268,58 +267,14 @@
                                         <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
 
-                                    <StackPanel Grid.Row="0">
-                                        <!-- Wrapped, not one line: the two sizes and the two presses do not
-                                             fit across the column, and a button pushed off the edge is a
-                                             button the operator cannot find. -->
-                                        <WrapPanel Margin="0,0,0,4">
-                                            <TextBlock Text="{DynamicResource Lathe_StockDiameterShort}"
-                                                       Style="{StaticResource FieldLabel}" />
-                                            <TextBox Text="{Binding StockDiameter, UpdateSourceTrigger=LostFocus}"
-                                                     Style="{StaticResource TouchFieldCompact}" Width="76"
-                                                     controls:CommitOnEnter.Enabled="True"
-                                                     AutomationProperties.AutomationId="lathe.field.stockDiameter" />
-                                            <TextBlock Text="{DynamicResource Lathe_StockLengthShort}"
-                                                       Style="{StaticResource FieldLabel}" Margin="10,0,8,0" />
-                                            <TextBox Text="{Binding StockLength, UpdateSourceTrigger=LostFocus}"
-                                                     Style="{StaticResource TouchFieldCompact}" Width="76"
-                                                     controls:CommitOnEnter.Enabled="True"
-                                                     AutomationProperties.AutomationId="lathe.field.stockLength" />
-                                            <Button Content="{DynamicResource Lathe_AddStock}"
-                                                    Command="{Binding AddStockCommand}"
-                                                    Style="{StaticResource TouchButton}" Margin="10,0,6,6"
-                                                    ToolTip="{DynamicResource Lathe_AddStockTip}"
-                                                    AutomationProperties.AutomationId="lathe.button.addStock" />
-                                            <Button Content="{DynamicResource Lathe_RemoveStock}"
-                                                    Command="{Binding RemoveStockCommand}"
-                                                    Style="{StaticResource TouchButton}" Margin="0,0,6,6"
-                                                    ToolTip="{DynamicResource Lathe_RemoveStockTip}"
-                                                    Visibility="{Binding Machine.HasStock,
-                                                                 Converter={StaticResource BoolToVisibility}}"
-                                                    AutomationProperties.AutomationId="lathe.button.removeStock" />
-                                        </WrapPanel>
-
-                                        <!-- The operator's own machine, as far as its stroke says: the bed's
-                                             length and the carriage's travel are the controller's own
-                                             $130/$132, so the outline is the lathe that is really there. -->
-                                        <TextBlock Text="{Binding Machine.StrokeText}"
-                                                   Style="{StaticResource HintText}"
-                                                   Visibility="{Binding Machine.HasStroke,
-                                                                Converter={StaticResource BoolToVisibility}}"
-                                                   AutomationProperties.AutomationId="lathe.text.stroke" />
-
-                                        <lathe:LatheDrawingPanel Height="360" Margin="0,6,0,0"
-                                                                 Scene="{Binding Machine.Scene}"
-                                                                 Fields="{Binding DimensionFields}"
-                                                                 FieldStyle="{StaticResource LatheDimField}"
-                                                                 AutomationProperties.AutomationId="lathe.machine" />
-
-                                        <TextBlock Text="{DynamicResource Lathe_MachineEmpty}"
-                                                   Style="{StaticResource HintText}" TextWrapping="Wrap"
-                                                   Visibility="{Binding Machine.HasStock,
-                                                                Converter={StaticResource InverseBoolToVisibility}}"
-                                                   AutomationProperties.AutomationId="lathe.text.machineEmpty" />
-                                    </StackPanel>
+                                    <lathe:LatheDrawingPanel Grid.Row="0" Height="250"
+                                                             Preview="{Binding Preview}"
+                                                             StageIndex="{Binding LastStepIndex}"
+                                                             Fields="{Binding DimensionFields}"
+                                                             FieldStyle="{StaticResource LatheDimField}"
+                                                             Visibility="{Binding IsCut,
+                                                                          Converter={StaticResource BoolToVisibility}}"
+                                                             AutomationProperties.AutomationId="lathe.preview" />
 
                                     <Border Grid.Row="1" HorizontalAlignment="Left" Margin="0,8,0,0"
                                             Background="{StaticResource PanelCardBrush}"

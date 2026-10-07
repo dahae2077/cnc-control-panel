@@ -18,9 +18,8 @@ namespace GrblPilot.UI.Features.Lathe;
 /// <remarks>
 /// The feature owns no CAM of its own: the transpiler it turns its steps into a program with is Core's
 /// (<c>ILatheTranspiler</c>), built on the same generator the wizard uses, and the program it produces
-/// is handed to Core's job runner. The sequence, the machine view and the console are the feature's own
-/// ViewModels; the file dialogs they save and open through are the head's
-/// (<c>IFileDialogService</c>).
+/// is handed to Core's job runner. The sequence and the console are the feature's own ViewModels; the
+/// file dialogs they save and open through are the head's (<c>IFileDialogService</c>).
 /// </remarks>
 public sealed class LatheFeature : IFeatureModule
 {
@@ -29,7 +28,6 @@ public sealed class LatheFeature : IFeatureModule
     public void Register(IServiceCollection services)
     {
         services.AddSingleton<LatheSequenceViewModel>();
-        services.AddSingleton<LatheMachineViewModel>();
         services.AddSingleton<LatheViewModel>();
     }
 }
