@@ -96,7 +96,7 @@ public class LatheScriptTests
             # 머리말
             [단계]
 
-            주축정지
+            스핀들정지
 
             # 끝
             """);
@@ -171,10 +171,49 @@ public class LatheScriptTests
     [Fact]
     public void TheSpindleAndANote_ReadAsWritten()
     {
-        LatheScriptResult result = _script.Read("주축 회전수 = 950 방향 = 역\n메모 황삭 후 정삭");
+        LatheScriptResult result = _script.Read("스핀들 회전수 = 950 방향 = 역\n메모 황삭 후 정삭");
 
         result.Ok.Should().BeTrue();
         result.Sequence!.Steps[0].Should().Be(LatheStep.SpindleOn(950, clockwise: false));
         result.Sequence.Steps[1].Should().Be(LatheStep.Comment("황삭 후 정삭"));
+    }
+
+    /// <summary>
+    /// The spindle is written <b>스핀들</b>, the word the screens use — it was 주축 until 2026-10-07, and
+    /// what is written back must be the current spelling.
+    /// </summary>
+    [Fact]
+    public void TheSpindle_IsWrittenInTheWordsTheScreensUse()
+    {
+        LatheSequence sequence = new()
+        {
+            Settings = new LatheParameters { SpindleRpm = 800, SpindleMode = SpindleSpeedMode.ConstantSurface },
+            Steps = [LatheStep.SpindleOn(950, clockwise: true), LatheStep.SpindleOff()],
+        };
+
+        string text = _script.Write(sequence);
+
+        text.Should().Contain("스핀들모드 = 표면");
+        text.Should().Contain("스핀들회전 = 800");
+        text.Should().Contain("스핀들 회전수 = 950 방향 = 정");
+        text.Should().Contain("스핀들정지");
+        text.Should().NotContain("주축");
+    }
+
+    /// <summary>
+    /// A script written in the earlier wording — 주축, 주축정지, 주축모드, 주축회전 — still loads, so
+    /// saving it again is what moves the file, not the operator retyping it.
+    /// </summary>
+    [Fact]
+    public void AScriptInTheEarlierWording_StillLoads()
+    {
+        LatheScriptResult result = _script.Read(
+            "주축모드 = 표면\n주축회전 = 800\n주축 회전수 = 950 방향 = 역\n주축정지");
+
+        result.Ok.Should().BeTrue();
+        result.Sequence!.Settings.SpindleMode.Should().Be(SpindleSpeedMode.ConstantSurface);
+        result.Sequence.Settings.SpindleRpm.Should().Be(800);
+        result.Sequence.Steps[0].Should().Be(LatheStep.SpindleOn(950, clockwise: false));
+        result.Sequence.Steps[1].Should().Be(LatheStep.SpindleOff());
     }
 }

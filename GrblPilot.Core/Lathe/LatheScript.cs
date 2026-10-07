@@ -37,6 +37,12 @@ namespace GrblPilot.Core.Lathe;
 /// Only the fields a step's own kind reads are written and read, so the file says what each line
 /// does and nothing else. Writing then reading returns the same sequence.
 /// </para>
+/// <para>
+/// The spindle is <b>스핀들</b> — <c>스핀들</c>, <c>스핀들정지</c>, <c>스핀들모드</c>,
+/// <c>스핀들회전</c> — the same word the screens use. It was <c>주축</c> until 2026-10-07, and those
+/// words are still <b>read</b> (see <see cref="LegacyStepWords"/>): a script the operator saved
+/// keeps working, and saving it again is what moves it to the current spelling.
+/// </para>
 /// </remarks>
 public sealed class LatheScript : ILatheScript
 {
@@ -54,14 +60,25 @@ public sealed class LatheScript : ILatheScript
         (LatheStepType.Grooving, "홈"),
         (LatheStepType.Boring, "내경"),
         (LatheStepType.Threading, "나사"),
-        (LatheStepType.SpindleOn, "주축"),
-        (LatheStepType.SpindleOff, "주축정지"),
+        (LatheStepType.SpindleOn, "스핀들"),
+        (LatheStepType.SpindleOff, "스핀들정지"),
         (LatheStepType.Dwell, "대기"),
         (LatheStepType.Comment, "메모"),
     ];
 
     private static readonly Dictionary<string, LatheStepType> ByWord =
         StepWords.ToDictionary(pair => pair.Word, pair => pair.Type);
+
+    /// <summary>
+    /// Step words a script written earlier may carry, and what they mean now. They are read, never
+    /// written: the spindle was 주축 before 2026-10-07, and a file saved then must keep loading.
+    /// </summary>
+    private static readonly Dictionary<string, LatheStepType> LegacyStepWords =
+        new(StringComparer.Ordinal)
+        {
+            ["주축"] = LatheStepType.SpindleOn,
+            ["주축정지"] = LatheStepType.SpindleOff,
+        };
 
     // ── Writing ─────────────────────────────────────────
 
@@ -87,8 +104,8 @@ public sealed class LatheScript : ILatheScript
         lines.Add($"절입 = {N(s.StepDown)}");
         lines.Add($"안전거리 = {N(s.Clearance)}");
         lines.Add($"공구폭 = {N(s.ToolWidth)}");
-        lines.Add($"주축모드 = {ModeWord(s.SpindleMode)}");
-        lines.Add($"주축회전 = {N(s.SpindleRpm)}");
+        lines.Add($"스핀들모드 = {ModeWord(s.SpindleMode)}");
+        lines.Add($"스핀들회전 = {N(s.SpindleRpm)}");
         lines.Add($"표면속도 = {N(s.SurfaceSpeed)}");
         lines.Add($"상한회전 = {N(s.MaxRpm)}");
         lines.Add($"나사방식 = {ThreadWord(s.ThreadMethod)}");
@@ -110,7 +127,7 @@ public sealed class LatheScript : ILatheScript
     private static string StepLine(LatheStep step) => step.Type switch
     {
         LatheStepType.Comment => $"메모 {step.Text}",
-        LatheStepType.SpindleOff => "주축정지",
+        LatheStepType.SpindleOff => "스핀들정지",
         LatheStepType.SpindleOn => SpindleLine(step),
         LatheStepType.Dwell => $"대기 초 = {N(step.DwellSeconds)}",
         LatheStepType.Rapid => MoveLine("급속", step),
@@ -144,7 +161,7 @@ public sealed class LatheScript : ILatheScript
     /// <summary>A spindle line — its own speed when it has one, and the direction.</summary>
     private static string SpindleLine(LatheStep step)
     {
-        var parts = new List<string> { "주축" };
+        var parts = new List<string> { "스핀들" };
 
         if (step.SpindleRpm > 0)
             parts.Add($"회전수 = {N(step.SpindleRpm)}");
@@ -154,6 +171,19 @@ public sealed class LatheScript : ILatheScript
     }
 
     // ── Reading ─────────────────────────────────────────
+
+    /// <summary>
+    /// What a line's first word means: a step word, or one a script written earlier used. The older
+    /// words are read and never written, so a file that names the spindle the old way still loads and
+    /// comes back in the current spelling.
+    /// </summary>
+    private static LatheStepType? StepType(string word)
+    {
+        if (ByWord.TryGetValue(word, out LatheStepType type))
+            return type;
+
+        return LegacyStepWords.TryGetValue(word, out type) ? type : null;
+    }
 
     /// <inheritdoc />
     public LatheScriptResult Read(string text)
@@ -174,7 +204,7 @@ public sealed class LatheScript : ILatheScript
 
             string head = FirstToken(line);
 
-            if (ByWord.TryGetValue(head, out LatheStepType type))
+            if (StepType(head) is LatheStepType type)
             {
                 (LatheStep? step, LatheScriptError error) = ParseStep(type, line, settings);
 
@@ -326,9 +356,11 @@ public sealed class LatheScript : ILatheScript
         string key = line[..split].Trim();
         string value = line[(split + 1)..].Trim();
 
-        // The two settings that are words rather than numbers are read as words.
+        // The two settings that are words rather than numbers are read as words. Each has a second
+        // spelling: what a script written before 2026-10-07 says for the same setting.
         switch (key)
         {
+            case "스핀들모드":
             case "주축모드":
                 return (s with
                 {
@@ -358,7 +390,7 @@ public sealed class LatheScript : ILatheScript
             "절입" => (s with { StepDown = number }, LatheScriptError.None),
             "안전거리" => (s with { Clearance = number }, LatheScriptError.None),
             "공구폭" => (s with { ToolWidth = number }, LatheScriptError.None),
-            "주축회전" => (s with { SpindleRpm = number }, LatheScriptError.None),
+            "스핀들회전" or "주축회전" => (s with { SpindleRpm = number }, LatheScriptError.None),
             "표면속도" => (s with { SurfaceSpeed = number }, LatheScriptError.None),
             "상한회전" => (s with { MaxRpm = number }, LatheScriptError.None),
             _ => (s, LatheScriptError.UnknownSetting),
