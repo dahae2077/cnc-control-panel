@@ -106,11 +106,13 @@ UI 는 멈추지 않아야 한다.**
 > (WPF 헤드, 4회 반복) — 뷰어 단독으로는 멈추지 않는다. `--measure=50000:10`로 같은 측정을 다시 한다
 > (창은 `ShowActivated=false`로 뜨므로 포커스를 가져가지 않는다).
 >
-> **회전 FPS 는 `--spin=50000:12` 가 잰다** — 프로그램을 주입하고 매 프레임 카메라를 돌려(드래그와 같은
-> `ToolpathCanvas.MoveCamera` 경로) FPS 를 보고한다. 실측 기준: 5만 줄 회전 **평균 51 FPS**(예산 3,000.
-> 8,000 이면 22.9 FPS — 같은 프로그램·같은 시점). 이동 중 프레임의 비용은 **그려진 figure 수 × 약 6 µs** 이므로
+> **회전 FPS 는 `--spin=줄수:초[:배율]` 가 잰다** — 프로그램을 주입하고, 시점을 돌린 뒤(배율을 주면 그만큼
+> 확대해) 매 프레임 카메라를 돌려(드래그와 같은 `ToolpathCanvas.MoveCamera` 경로) FPS 를 보고한다.
+> 실측(3,000줄 면치기 샘플): fit **57.9** · ×20 **58.6** · ×100 **57.3 FPS** — "적당히 패스가 있는 코드를
+> 회전"과 "확대하고 회전"이 둘 다 매끄럽다. 5만 줄은 회전 **51 FPS**(예산 3,000. 8,000 이면 22.9 FPS —
+> 같은 프로그램·같은 시점). 이동 중 프레임의 비용은 **그려진 figure 수 × 약 6 µs** 이므로
 > `ToolpathRenderer.MovingSegmentBudget` 이 곧 그 프레임의 예산이다. 정지 프레임은 프로그램 전체를 그리므로
-> 그 비용은 **연속 구간 수(=`ToolpathRenderer.BuildGeometry` 의 figure 수)** 로 정해진다.
+> 그 비용은 **연속 구간 수(=`ToolpathRenderer.BuildGeometry` 의 figure 수)** 가 정한다.
 
 ### UI 검증은 사용자 데스크톱을 침범하지 않는다 — in-process 하네스 우선 (필수)
 
@@ -142,7 +144,7 @@ topmost), 키·마우스를 주입하거나(`SendKeys`, `mouse_event`, `SetCurso
 |------|------|
 | **절차는 스크립트 하나로 한다** | `pwsh tools/build-and-run.ps1` — ① `GrblPilot.Wpf.App`·`GrblPilot.Wpf.ViewerHarness` 중 떠 있는 것을 강제 종료(파일 핸들이 풀릴 때까지 기다린다) → ② `dotnet build GrblPilot.slnx` (**실패하면 아무것도 시작하지 않는다**) → ③ 새로 빌드한 앱 실행(시작 직후 죽으면 그대로 실패로 보고한다) |
 | **시뮬레이터도 exe 를 잠근다 — 빌드 전에는 떠 있으면 안 된다** | `GrblSimulator` 는 `GrblPilot.slnx` 밖이지만 **`GrblPilot.UITests` 가 `GrblSimulator.csproj` 를 참조**하므로 이 빌드가 `GrblSimulator.exe` 를 쓴다 — 떠 있으면 같은 `MSB3027` 로 **솔루션 전체 빌드가 실패한다**(실측 2026-10-05: `파일이 "GrblSimulator (25780)"에 의해 잠겨 있습니다` → `dotnet build GrblPilot.slnx` exit 1). 그래서 순서는 **빌드 → 시뮬레이터 → 앱**이다(`run-app-with-simulator.ps1` 도 먼저 떠 있는 것을 정리하고 빌드한 뒤 띄운다). 종료 목록(`build-and-run.ps1`)에는 넣지 않는다 — 넣으면 아래 "샘플 G코드" 자동 로드가 함께 사라지고, 빌드는 시뮬레이터가 **떠 있을 때만** 막힌다 |
-| **샘플 G코드(`test_gcode.nc`)는 시뮬레이터가 있어야 붙는다** | DEBUG 앱은 시작 **2초 뒤** `appsettings.json` 의 `Simulator` 절로 자동 접속하고, 성공하면 `Simulator:AutoLoadFile`(기본 `test_gcode.nc`, 출력 폴더에 복사돼 있다)을 로드한다. 시뮬레이터가 없으면 **접속도 로드도 없이 조용히 지나간다**(로그: `GrblSimulator is not listening; skipping auto-connect.`) — 뷰어·프로그램 목록이 빈 채로 뜨는 "샘플이 사라졌다" 상태의 정체다. 되돌리려면 시뮬레이터를 먼저 띄운 뒤 앱을 띄운다(자동 접속은 **한 번만** 시도하므로 순서가 중요하다) |
+| **샘플 G코드(`sample_face_100x100.nc`)는 시뮬레이터가 있어야 붙는다** | DEBUG 앱은 시작 **2초 뒤** `appsettings.json` 의 `Simulator` 절로 자동 접속하고, 성공하면 `Simulator:AutoLoadFile`(기본 `sample_face_100x100.nc` — 100×100 지그재그 면치기, 깊이 20 mm, 2,968줄. 밀링 마법사의 생성기로 만든 파일이고 출력 폴더에 복사돼 있다)을 로드한다. 작은 픽스처 `test_gcode.nc` 는 **테스트용**으로 남아 있다(`AppSettingsTests` 가 배포를 고정). 시뮬레이터가 없으면 **접속도 로드도 없이 조용히 지나간다**(로그: `GrblSimulator is not listening; skipping auto-connect.`) — 뷰어·프로그램 목록이 빈 채로 뜨는 "샘플이 사라졌다" 상태의 정체다. 되돌리려면 시뮬레이터를 먼저 띄운 뒤 앱을 띄운다(자동 접속은 **한 번만** 시도하므로 순서가 중요하다) |
 | **앱은 자기 폴더에서 띄운다** | 호스트는 `ContentRoot`(=**작업 디렉터리**)에서 `appsettings.json` 을 읽는다 — 다른 디렉터리에서 띄우면 `Simulator` 설정 자체가 없어져 **아무 오류 없이** 자동 접속·샘플 로드가 꺼진다(실측: 작업 디렉터리를 주지 않고 띄운 앱의 로그에 `Content root path: c:\Windows\System32\spool\drivers\x64\3` 가 찍혔고, 그 인스턴스는 접속도 로드도 하지 않았다). `build-and-run.ps1` 이 작업 디렉터리를 앱의 출력 폴더로 맞춘다 |
 | **테스트까지 돌릴 때는 `-NoStart`** | 앱을 띄워 둔 채 `dotnet test` 를 돌리면 그 빌드가 다시 exe 에 막힌다. 빌드만 필요하면 `pwsh tools/build-and-run.ps1 -NoStart` |
 | **정리만 할 때는 `-Stop`** | 종료만 하고 끝낸다(`run-app-with-simulator.ps1 -Stop` 과 같은 목적) |

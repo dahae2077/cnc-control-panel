@@ -6,7 +6,7 @@
  * something invalidates it; this moves the camera the way the control's pointer handling does, so the
  * window repaints every frame and the reported rate is the cost of that repaint.
  *
- * v0.01 / 2026-10-07 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-07 / Io Engineering (Terje Io)
  */
 
 using System.IO;
@@ -20,8 +20,8 @@ using GrblPilot.Wpf.App.Controls;
 namespace GrblPilot.Wpf.ViewerHarness;
 
 /// <summary>
-/// The <c>--spin</c> measurement: inject a program, turn the camera every frame, and report what frame
-/// rate that came to.
+/// The <c>--spin</c> measurement: inject a program, put the camera where the question is about, turn it
+/// every frame, and report what frame rate that came to.
 /// </summary>
 /// <remarks>
 /// The production canvas and view model run unchanged and the camera is moved through
@@ -44,8 +44,12 @@ internal sealed class SpinMeasurement
     /// </summary>
     private const double TiltPixels = -175d;
 
+    /// <summary>Zoom one wheel notch asks the camera for (the camera's own factor).</summary>
+    private const double ZoomPerNotch = 1.1d;
+
     private readonly int _lines;
     private readonly int _seconds;
+    private readonly double _zoom;
 
     private ViewerHarnessViewModel? _viewModel;
     private Window? _window;
@@ -53,16 +57,22 @@ internal sealed class SpinMeasurement
     private DispatcherTimer? _stop;
     private bool _started;
 
-    private SpinMeasurement(int lines, int seconds)
+    private SpinMeasurement(int lines, int seconds, double zoom)
     {
         _lines = lines;
         _seconds = seconds;
+        _zoom = zoom;
     }
 
     /// <summary>
-    /// Reads <c>--spin[=lines][:seconds]</c>, or <c>null</c> when the harness was started for
+    /// Reads <c>--spin[=lines][:seconds][:zoom]</c>, or <c>null</c> when the harness was started for
     /// interactive use.
     /// </summary>
+    /// <remarks>
+    /// The zoom is there because zooming in and turning is the case an operator reports as the worst
+    /// one, and it is not the same measurement as turning at the fitted view: what the camera has to
+    /// draw, and how far off the pane it reaches, both change with it.
+    /// </remarks>
     public static SpinMeasurement? Parse(string[] args)
     {
         string? option = args.FirstOrDefault(a => a.StartsWith("--spin", StringComparison.Ordinal));
@@ -74,7 +84,8 @@ internal sealed class SpinMeasurement
 
         return new SpinMeasurement(
             ParseNumber(parts.ElementAtOrDefault(0), DefaultLines),
-            ParseNumber(parts.ElementAtOrDefault(1), DefaultSeconds));
+            ParseNumber(parts.ElementAtOrDefault(1), DefaultSeconds),
+            ParseNumber(parts.ElementAtOrDefault(2), 1));
     }
 
     /// <summary>Inject the program and start turning the camera on every painted frame.</summary>
@@ -114,6 +125,9 @@ internal sealed class SpinMeasurement
 
             _canvas.MoveCamera(ViewerDrag.Rotate, 0d, TiltPixels);
 
+            if (_zoom != 1d)
+                viewModel.Viewer.Camera.Zoom(Math.Log(_zoom) / Math.Log(ZoomPerNotch));
+
             viewModel.ResetFrameStatistics();
             _started = true;
 
@@ -133,7 +147,7 @@ internal sealed class SpinMeasurement
         ViewerCamera camera = viewModel.Viewer.Camera;
 
         Finish(
-            $"viewer harness: spin {_lines:N0} lines, {_seconds} s — " +
+            $"viewer harness: spin {_lines:N0} lines, {_seconds} s, zoom {_zoom:N0}x — " +
             $"segments {viewModel.Viewer.SegmentCount:N0}, " +
             $"FPS average {viewModel.AverageFramesPerSecond:F1}, " +
             $"minimum {viewModel.MinimumFramesPerSecond:F1}, " +
