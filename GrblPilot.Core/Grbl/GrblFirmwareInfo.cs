@@ -71,9 +71,7 @@ public class GrblFirmwareInfo
     public bool HasSimpleProbeProtect { get; set; }
     public bool ManualToolChange { get; private set; }
     public bool UseLinenumbers { get; set; }
-    public string UploadProtocol { get; private set; } = string.Empty;
     public string IpAddress { get; private set; } = string.Empty;
-    public bool HasPIDLog { get; private set; }
     public bool HasProbe => Probes.Count != 0;
     public bool HasRTC { get; private set; } = false;
     public bool HasVariableSpindle { get; private set; } = false;
@@ -396,16 +394,6 @@ public class GrblFirmwareInfo
                     break;
                 case "SED":
                     HasSettingDescriptions = true;
-                    break;
-                case "YM":
-                    if (string.IsNullOrEmpty(UploadProtocol))
-                        UploadProtocol = "YModem";
-                    break;
-                case "FTP":
-                    UploadProtocol = "FTP";
-                    break;
-                case "PID":
-                    HasPIDLog = true;
                     break;
                 case "NOPROBE":
                     Probes.Clear();

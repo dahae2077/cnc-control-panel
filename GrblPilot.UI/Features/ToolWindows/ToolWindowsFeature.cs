@@ -27,7 +27,6 @@ public sealed class ToolWindowsFeature : IFeatureModule
     {
         services.AddSingleton<AboutViewModel>();
         services.AddSingleton<ErrorsAndAlarmsViewModel>();
-        services.AddSingleton<PIDLogViewModel>();
         services.AddSingleton<StepperCalibrationViewModel>();
         services.AddTransient<PortDialogViewModel>();
     }

@@ -534,10 +534,6 @@ public class GrblSession : IDisposable
                     SendLine(line);
                 break;
 
-            case "$PWD": // Filesystem password
-                SendLine("ok");
-                break;
-
             case "$G":
                 SendLine(_responses.ParserState);
                 SendLine("ok");

@@ -70,7 +70,6 @@ public static class GrblConstants
     public const string CMD_GETERRORCODES = "$EE";
     public const string CMD_GETSPINDLES = "$SPINDLESH";
     public const string CMD_PROGRAM_DEMARCATION = "%";
-    public const string CMD_FS_PWD = "$PWD";
 
     #endregion
 

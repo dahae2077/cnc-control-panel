@@ -67,7 +67,7 @@ public class FeatureModuleTests
         ["Viewer"] = [typeof(GCodeViewerViewModel), typeof(GCodeViewerConfigViewModel)],
         ["ToolWindows"] =
         [
-            typeof(AboutViewModel), typeof(ErrorsAndAlarmsViewModel), typeof(PIDLogViewModel),
+            typeof(AboutViewModel), typeof(ErrorsAndAlarmsViewModel),
             typeof(StepperCalibrationViewModel), typeof(PortDialogViewModel),
         ],
     };
