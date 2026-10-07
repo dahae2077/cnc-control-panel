@@ -131,6 +131,7 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 "jog.button.c.minus", "jog.button.c.plus",
                 "dro.button.zero.x", "dro.button.zero.y", "dro.button.zero.z",
                 "dro.button.zero.a", "dro.button.zero.b", "dro.button.zero.c",
+                "coolant.toggle.flood", "coolant.toggle.mist",
             ];
 
             // The rotary rows only exist on a machine that reports those axes — an axis the

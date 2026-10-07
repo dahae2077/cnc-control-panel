@@ -9,6 +9,7 @@
 
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using GrblPilot.UI.Features.Macros;
 using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Offsets;
@@ -236,6 +237,72 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
         RunScenario("panel-coolant", (session, _) =>
             AssertViewLaysOut<CoolantPanelView, StatusViewModel>(session, "coolant.view",
                 "coolant.toggle.flood", "coolant.toggle.mist"));
+
+    /// <summary>
+    /// 절삭유 토글은 **이름과 상태를 자기 안에** 담는다 — 이름 행 위, 상태 행 아래. 이름이 버튼 밖에
+    /// 별도 라벨로 있으면 반 열 폭에서 둘이 서로를 밀어낸다(합치기 전 194.5 대 반 열 157).
+    /// </summary>
+    /// <remarks>
+    /// 상태 행은 버튼의 IsChecked 를 따라간다 — ViewModel 이 아니라 **버튼**에 붙여 두었으므로 화면의
+    /// 버튼과 글자가 갈라질 수 없다. 그래서 여기서는 누르는 경로(UIA)와 ViewModel 로 켜는 경로를 모두 본다.
+    /// </remarks>
+    [Fact]
+    public void TheCoolantToggles_CarryTheirNameOverTheirState() =>
+        RunScenario("panel-coolant-rows", (session, artifacts) =>
+        {
+            StatusViewModel vm = session.Services.GetRequiredService<StatusViewModel>();
+            vm.IsFlood = false;
+            vm.IsMist = false;
+
+            // 절삭유가 실제로 받는 폭은 320 짜리 오른쪽 열의 반(157)이다 — 그 폭에서 렌더한다.
+            // 창 폭(480)으로 넓게 띄우면 실제 폭에서만 드러나는 넘침을 숨기고, 찍히는 아티팩트도
+            // 실제 모습이 아니게 된다. 높이는 자연 높이로 둔다(앱에서도 StackPanel 안의 자연 높이다).
+            // Left 로 붙이는 이유는 RenderTargetBitmap 이 요소를 제 부모 기준 오프셋에 그리기 때문이다 —
+            // 가운데 정렬이면 캡처가 빈 채로 나온다(실측).
+            var panel = new CoolantPanelView
+            {
+                Width = 157d,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+            };
+
+            UiViewHost.OnInactiveWindow(session, panel, vm, ui =>
+            {
+                static List<TextBlock> Rows(Ui ui, string id) =>
+                    Ui.DescendantsOf<TextBlock>(ui.Require<ToggleButton>(id)).ToList();
+
+                (string Id, string NameKey)[] toggles =
+                [
+                    ("coolant.toggle.flood", "Grbl_CoolantFlood"),
+                    ("coolant.toggle.mist", "Grbl_CoolantMist"),
+                ];
+
+                foreach ((string id, string nameKey) in toggles)
+                {
+                    List<TextBlock> rows = Rows(ui, id);
+
+                    // 이름 행 + 상태 행 둘뿐이다. 라벨이 버튼 밖으로 나가면 여기서 2 가 아니게 된다.
+                    rows.Should().HaveCount(2, $"'{id}' carries its name over its state");
+
+                    Application.Current.TryFindResource(nameKey).Should().BeOfType<string>(
+                        $"'{nameKey}' must be in the locale dictionary");
+                    rows[0].Text.Should().Be((string)Application.Current.TryFindResource(nameKey)!,
+                        "the top row names the coolant");
+                    rows[1].Text.Should().Be("OFF", "and the row under it is the state");
+                }
+
+                // 누른 경로: UIA 토글 → IsChecked → 상태 행.
+                ui.SetChecked("coolant.toggle.flood", true);
+                Rows(ui, "coolant.toggle.flood")[1].Text.Should().Be("ON");
+
+                // ViewModel 경로: 상태보고가 절삭유를 켰을 때도 같은 행이 따라온다.
+                vm.IsMist = true;
+                ui.Pump();
+                Rows(ui, "coolant.toggle.mist")[1].Text.Should().Be("ON");
+
+                ui.CaptureElement("coolant.view", artifacts.ScreenPath);
+            });
+        });
 
     [Fact]
     public void TheThcMonitor_LaysOutWhenVisible() =>

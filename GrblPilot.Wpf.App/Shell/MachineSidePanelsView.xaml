@@ -24,9 +24,10 @@
       before Z) + its own padding, so the 68px keys (76 before) put both columns at 310 — 320 leaves
       each pad room and keeps every finger target well past the ~44px one needs. The widgets that
       asked for more were trimmed to fit rather than the column being left to them: the coolant's
-      labels moved above their toggles, the MDI hint wraps, and the THC readout stopped fixing its own
-      width. (Measured at 420, before the trim: coolant 194.5 where its half column is 157 now, MDI
-      365.6, THC 338.)
+      labels moved above their toggles and then (2026-10-07) inside them — one two-row button per
+      coolant, filled to its half of the row — the MDI hint wraps, and the THC readout stopped fixing
+      its own width. (Measured at 420, before the trim: coolant 194.5 where its half column is 157
+      now, MDI 365.6, THC 338.)
     -->
     <DockPanel>
         <DockPanel DockPanel.Dock="Right" Width="320" Margin="6,0,0,0">
