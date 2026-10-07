@@ -102,8 +102,6 @@ public class GrblStateReport
     public string Scaling { get; set; } = string.Empty;
 
     public bool Fan0 { get; set; }
-    public string SDCardStatus { get; set; } = string.Empty;
-    public SDState SDCardMountStatus { get; set; } = SDState.Unmounted;
 
     public string Tool { get; set; } = string.Empty;
     public bool IsTloReferenceSet { get; set; }

@@ -54,12 +54,11 @@ public class GrblFirmwareInfoTests
     public void ParseNewOptions_Enums_ParsesCorrectly()
     {
         var info = new GrblFirmwareInfo();
-        info.ParseNewOptions("ENUMS,EXPR,ATC,SD");
+        info.ParseNewOptions("ENUMS,EXPR,ATC");
 
         info.HasEnums.Should().BeTrue();
         info.ExpressionsSupported.Should().BeTrue();
         info.HasATC.Should().BeTrue();
-        info.HasSDCard.Should().BeTrue();
     }
 
     [Fact]

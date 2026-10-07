@@ -36,14 +36,6 @@ public enum HomedState
     Homed
 }
 
-public enum SDState
-{
-    Unmounted = 0,
-    Mounted = 1,
-    Undetected = 2,
-    Detected = 3
-}
-
 [Flags]
 public enum Signals : int
 {

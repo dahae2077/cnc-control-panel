@@ -578,17 +578,13 @@ public class GrblSession : IDisposable
                     return;
                 }
 
-                // SD card commands
-                if (cmd.StartsWith("$FM")) { SendLine("ok"); return; }   // Mount
-                if (cmd.StartsWith("$FR")) { SendLine("ok"); return; }   // Rewind
-                if (cmd.StartsWith("$F=")) { SendLine("ok"); return; }  // Run
-                if (cmd.StartsWith("$FD=")) { SendLine("ok"); return; }  // Delete
-                if (cmd.StartsWith("$F<=")) { SendLine("ok"); return; }  // Dump
-                if (cmd == "$F" || cmd == "$F+") // Dir listing
+                // SD card commands are not supported: this simulator has no filesystem. They are named
+                // explicitly because "$F=" and "$FD=" carry an "=" and would otherwise be read as a
+                // settings write and acknowledged with "ok" — a command that did nothing must not be
+                // answered as if it had.
+                if (cmd.StartsWith("$F"))
                 {
-                    SendLine("[SD:/]"); // Root directory
-                    SendLine("[FILE:test.nc|SIZE:1024]");
-                    SendLine("ok");
+                    SendLine("error:20"); // Unsupported or invalid command
                     return;
                 }
 

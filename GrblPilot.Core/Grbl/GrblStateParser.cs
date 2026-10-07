@@ -244,22 +244,6 @@ public static class GrblStateParser
                     report.Fan0 = (fanVal & 0x1) == 1;
                 break;
 
-            case "SD":
-                if (value != "Pending")
-                {
-                    var opts = value.Split(',');
-                    if (opts.Length == 1)
-                    {
-                        if (Enum.TryParse(opts[0], true, out SDState mntState))
-                            report.SDCardMountStatus = mntState;
-                    }
-                    else
-                    {
-                        report.SDCardStatus = value;
-                    }
-                }
-                break;
-
             case "T":
                 report.Tool = value == "0" ? GrblConstants.NO_TOOL : value;
                 report.ToolIndex = value == "0" ? 0 : (int.TryParse(value, out int t) ? t : 0);

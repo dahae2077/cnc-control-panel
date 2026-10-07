@@ -71,8 +71,6 @@ public class GrblFirmwareInfo
     public bool HasSimpleProbeProtect { get; set; }
     public bool ManualToolChange { get; private set; }
     public bool UseLinenumbers { get; set; }
-    public bool HasFS { get; private set; }
-    public bool HasSDCard { get; private set; }
     public string UploadProtocol { get; private set; } = string.Empty;
     public string IpAddress { get; private set; } = string.Empty;
     public bool HasPIDLog { get; private set; }
@@ -395,12 +393,6 @@ public class GrblFirmwareInfo
                     break;
                 case "HOME":
                     HomingEnabled = true;
-                    break;
-                case "FS":
-                    HasFS = true;
-                    break;
-                case "SD":
-                    HasSDCard = HasFS = true;
                     break;
                 case "SED":
                     HasSettingDescriptions = true;

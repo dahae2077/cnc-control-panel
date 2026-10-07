@@ -75,7 +75,7 @@ public class ResponseBuilder
         $"[VER:{_config.FirmwareVersion}.{_config.FirmwareBuild}:{_config.Identity}]",
         $"[AXS:{_config.Axes}:XYZ]",
         $"[OPT:VZ,{_config.PlanBufferSize},{_config.RxBufferSize},{_config.Axes}]",
-        $"[NEWOPT:ENUMS,EXPR,TC,ES,FS,SD,RT-,HOME]",
+        $"[NEWOPT:ENUMS,EXPR,TC,ES,RT-,HOME]",
         $"[FIRMWARE:{_config.Identity}]",
         "ok"
     };

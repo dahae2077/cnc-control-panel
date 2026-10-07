@@ -70,13 +70,6 @@ public static class GrblConstants
     public const string CMD_GETERRORCODES = "$EE";
     public const string CMD_GETSPINDLES = "$SPINDLESH";
     public const string CMD_PROGRAM_DEMARCATION = "%";
-    public const string CMD_SDCARD_MOUNT = "$FM";
-    public const string CMD_SDCARD_DIR = "$F";
-    public const string CMD_SDCARD_DIR_ALL = "$F+";
-    public const string CMD_SDCARD_REWIND = "$FR";
-    public const string CMD_SDCARD_RUN = "$F=";
-    public const string CMD_SDCARD_UNLINK = "$FD=";
-    public const string CMD_SDCARD_DUMP = "$F<=";
     public const string CMD_FS_PWD = "$PWD";
 
     #endregion
