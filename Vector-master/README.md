@@ -1299,8 +1299,7 @@ public static readonly Vector zAxis = new Vector(0,0,1);
 ## Additional operations
 
 Beyond the original article, the type has grown a handful of operations that round it out for
-modern, everyday use. Each one is also available to play with in the interactive
-[visualizer](RP.Math.Vector3.Visualizer) — drag the vectors and watch the result update live.
+modern, everyday use.
 
 ### Reflect about a normal
 
