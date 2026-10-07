@@ -22,16 +22,21 @@ namespace GrblPilot.Core.Lathe;
 /// a cut needs one, by the cut itself — a threading step holds the spindle at one speed, which is why
 /// the two cannot share a single opening spindle block.
 /// </para>
+/// <para>
+/// The program opens with the same comment block the script does, line for line
+/// (<see cref="LathePreface"/>), and every step's lines are reported in
+/// <see cref="LatheProgram.StepSpans"/> — so the console can put the two views side by side and
+/// follow one from the other.
+/// </para>
 /// </remarks>
 public interface ILatheTranspiler
 {
     /// <summary>Builds the program a sequence stands for.</summary>
     /// <param name="sequence">The steps to take, and the settings they share.</param>
-    /// <param name="name">A name for the program's opening comment, or <c>null</c> for a generic one.</param>
     /// <returns>
     /// The program, or one with no lines when the sequence is empty. A sequence with a step that
     /// cannot be cut comes back <b>invalid</b> with the reason, the same reason the wizard gives, so a
     /// mistyped size is refused rather than half-written into a program.
     /// </returns>
-    LatheProgram Transpile(LatheSequence sequence, string? name = null);
+    LatheProgram Transpile(LatheSequence sequence);
 }

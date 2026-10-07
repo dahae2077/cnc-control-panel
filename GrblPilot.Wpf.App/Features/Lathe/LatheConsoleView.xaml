@@ -77,15 +77,15 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="3*" />
-            <RowDefinition Height="2*" />
+            <RowDefinition Height="3*" MinHeight="220" />
+            <RowDefinition Height="2*" MinHeight="150" />
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="264" />
-                <ColumnDefinition Width="*" MinWidth="272" />
-                <ColumnDefinition Width="296" />
+                <ColumnDefinition Width="264" MinWidth="200" />
+                <ColumnDefinition Width="*" MinWidth="240" />
+                <ColumnDefinition Width="296" MinWidth="220" />
             </Grid.ColumnDefinitions>
 
             <!-- ── 1. The action ── -->
@@ -655,7 +655,22 @@
                     </ScrollViewer>
                 </DockPanel>
             </Border>
+
+            <!-- The boundaries between the three groups: drag one to give a group more room. The handles
+                 sit in the groups' own right margin and are drawn as a rule, so it is plain where they
+                 are — an invisible splitter is a resize nobody finds. -->
+            <GridSplitter Grid.Column="0" Width="6" HorizontalAlignment="Right"
+                          Background="#484848" ResizeDirection="Columns"
+                          ResizeBehavior="PreviousAndNext" />
+            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Right"
+                          Background="#484848" ResizeDirection="Columns"
+                          ResizeBehavior="PreviousAndNext" />
         </Grid>
+
+        <!-- The boundary between the working row and the program strip below it. -->
+        <GridSplitter Grid.Row="0" Height="6" VerticalAlignment="Bottom"
+                      HorizontalAlignment="Stretch" Background="#484848"
+                      ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" />
 
         <!-- ── 4. The program: the Korean script on the left, the GCode on the right ── -->
         <Border Grid.Row="1" Style="{StaticResource SectionCard}" Margin="0,8,0,0">
@@ -681,9 +696,12 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- The two views of one program, side by side: the text the operator reads and edits
-                     on the left, the GCode it transpiles to on the right. The splitter lets either
-                     take the room it needs. -->
+                <!-- The two views of one program, side by side: the text the operator reads and edits on
+                     the left, the GCode it transpiles to on the right. Each follows the run — the line
+                     the machine is on is highlighted in both — and each shows what the other's picked
+                     line stands for: the block of program lines a script step expands into, or the
+                     script line a program line belongs to. The splitter lets either take the room it
+                     needs. -->
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="11*" MinWidth="220" />
@@ -694,14 +712,12 @@
                     <DockPanel Grid.Column="0">
                         <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Lathe_Script}"
                                    Style="{StaticResource SectionHeader}" />
-                        <TextBox Text="{Binding ScriptText, UpdateSourceTrigger=PropertyChanged}"
-                                 AcceptsReturn="True" TextWrapping="NoWrap"
-                                 FontFamily="Consolas" FontSize="13"
-                                 Background="#1B1B1B" Foreground="#D8D8D8"
-                                 BorderBrush="{StaticResource PanelFieldBorderBrush}" BorderThickness="1"
-                                 Padding="8" MinHeight="140"
-                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                                 AutomationProperties.AutomationId="lathe.text.script" />
+                        <controls:ProgramTextView Text="{Binding ScriptText}"
+                                                  Line="{Binding ScriptLine}"
+                                                  HighlightLines="1"
+                                                  IsRunning="{Binding IsJobRunning}"
+                                                  MinHeight="140"
+                                                  AutomationProperties.AutomationId="lathe.text.script" />
                     </DockPanel>
 
                     <GridSplitter Grid.Column="1" ResizeDirection="Columns"
@@ -711,14 +727,13 @@
                     <DockPanel Grid.Column="2">
                         <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Lathe_GCode}"
                                    Style="{StaticResource SectionHeader}" />
-                        <TextBox Text="{Binding Program, Mode=OneWay}" IsReadOnly="True"
-                                 AcceptsReturn="True" TextWrapping="NoWrap"
-                                 FontFamily="Consolas" FontSize="13"
-                                 Background="#1B1B1B" Foreground="#D8D8D8"
-                                 BorderBrush="{StaticResource PanelFieldBorderBrush}" BorderThickness="1"
-                                 Padding="8" MinHeight="140"
-                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                                 AutomationProperties.AutomationId="lathe.text.gcode" />
+                        <controls:ProgramTextView Text="{Binding Program, Mode=OneWay}"
+                                                  IsReadOnly="True"
+                                                  Line="{Binding ProgramLine}"
+                                                  HighlightLines="{Binding ProgramSpan}"
+                                                  IsRunning="{Binding IsJobRunning}"
+                                                  MinHeight="140"
+                                                  AutomationProperties.AutomationId="lathe.text.gcode" />
                     </DockPanel>
                 </Grid>
             </DockPanel>

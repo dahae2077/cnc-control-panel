@@ -50,18 +50,28 @@ public class LatheTranspilerTests
             ],
         };
 
-        LatheProgram program = _transpiler.Transpile(sequence, "끝면 정리");
+        LatheProgram program = _transpiler.Transpile(sequence);
 
         program.IsValid.Should().BeTrue();
 
-        program.Lines[0].Should().Be("(Lathe sequence: 끝면 정리: 2 steps)");
-        program.Lines[1].Should().Be("G21", "millimetres: the console's numbers are mm");
-        program.Lines[2].Should().Be("G90");
-        program.Lines[3].Should().Be("G18");
-        program.Lines[4].Should().Be("G7");
+        // The program opens with the same comment block the script does, line for line, so the two
+        // views start on the same line.
+        program.Lines[0].Should().Be("(Lathe sequence - GrblPilot, 2 steps)");
+        program.Lines[1].Should().Be("(X is a diameter G7; Z0 is the right-hand end of the stock; mm)");
+        program.Lines[2].Should().Be("('#' starts a comment in the script)");
+        program.Lines[3].Should().Be("G21", "millimetres: the console's numbers are mm");
+        program.Lines[4].Should().Be("G90");
+        program.Lines[5].Should().Be("G18");
+        program.Lines[6].Should().Be("G7");
         program.Lines.Should().ContainInOrder("G0 X44 Z2", "M3 S800", "G1 X0 F200");
         program.Lines[^1].Should().Be("M30");
         program.Lines[^2].Should().Be("M5", "the program stops the spindle it started");
+
+        // Every step reports the program lines it wrote, so the console can put its script beside the
+        // program and line the two up.
+        program.StepSpans.Should().HaveCount(2, "one span per step");
+        program.StepSpans[0].Count.Should().Be(1, "a rapid is one line");
+        program.StepSpans[1].Count.Should().BeGreaterThan(1, "a facing pass is several");
     }
 
     /// <summary>

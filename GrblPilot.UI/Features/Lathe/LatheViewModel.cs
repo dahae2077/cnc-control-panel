@@ -46,6 +46,7 @@ public partial class LatheViewModel : ObservableObject
     private readonly ILatheTranspiler _transpiler;
     private readonly ILatheScript _script;
     private readonly IJobRunner _jobs;
+    private readonly IUiDispatcher _dispatcher;
     private readonly IFileDialogService? _fileDialogs;
     private readonly ILocalizationService? _localization;
     private readonly IShellNavigation? _navigation;
@@ -56,23 +57,35 @@ public partial class LatheViewModel : ObservableObject
     /// <summary>The picture of the action's cut, built from the same numbers as the program.</summary>
     private LathePreview _preview = LathePreview.Invalid(0);
 
+    /// <summary>The script and the program side by side, with the map that ties a line of one to the other.</summary>
+    private LatheProgramMap _map = LatheProgramMap.Empty;
+
+    /// <summary>True while the console is the one moving the panes' lines, so the two do not chase each other.</summary>
+    private bool _syncingLines;
+
     /// <summary>Builds the console on the list, the wizard's CAM and the job it hands programs to.</summary>
     public LatheViewModel(LatheSequenceViewModel sequence, ILathePreviewBuilder previewBuilder,
                           ILatheTranspiler transpiler, ILatheScript script, IJobRunner jobs,
                           IFileDialogService? fileDialogs = null, ILocalizationService? localization = null,
-                          IShellNavigation? navigation = null)
+                          IShellNavigation? navigation = null, IUiDispatcher? dispatcher = null)
     {
         Sequence = sequence ?? throw new ArgumentNullException(nameof(sequence));
         _previewBuilder = previewBuilder ?? throw new ArgumentNullException(nameof(previewBuilder));
         _transpiler = transpiler ?? throw new ArgumentNullException(nameof(transpiler));
         _script = script ?? throw new ArgumentNullException(nameof(script));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
+        _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
         _fileDialogs = fileDialogs;
         _localization = localization;
         _navigation = navigation;
         _fields = BuildFields();
 
         Sequence.Changed += (_, _) => RefreshFromSequence();
+
+        // The script and program panes follow the run the way the main screen's listing does, so they
+        // need the same signal. The runner reports from its streaming task, so it is marshalled.
+        _jobs.StateChanged += OnJobStateChanged;
+
         Rebuild();
     }
 
@@ -489,7 +502,7 @@ public partial class LatheViewModel : ObservableObject
             return;
 
         LatheProgram program = _transpiler.Transpile(
-            new LatheSequence { Settings = Parameters, Steps = [step] }, ActionName);
+            new LatheSequence { Settings = Parameters, Steps = [step] });
 
         if (!program.IsValid)
         {
@@ -518,7 +531,7 @@ public partial class LatheViewModel : ObservableObject
             return;
 
         LatheProgram program = _transpiler.Transpile(
-            new LatheSequence { Settings = Parameters, Steps = [step] }, ActionName);
+            new LatheSequence { Settings = Parameters, Steps = [step] });
 
         if (!program.IsValid)
         {
@@ -800,17 +813,129 @@ public partial class LatheViewModel : ObservableObject
         OnPropertyChanged(nameof(LastStepIndex));
     }
 
-    /// <summary>What the sequence changed about: the program, and the editor that mirrors it.</summary>
+    /// <summary>
+    /// What the sequence changed about: the program, the editor that mirrors it, and the map that ties
+    /// the two views together — a step is one line of the script and a block of lines of the program.
+    /// </summary>
     private void RefreshFromSequence()
     {
+        LatheScriptOutline outline = _script.Outline(SequenceSnapshot);
+        LatheProgram program = Sequence.Transpiled;
+
+        // An invalid program has no blocks to tie to, so there is nothing to line up.
+        _map = program.IsValid ? LatheProgramMap.Build(outline, program) : LatheProgramMap.Empty;
+
         OnPropertyChanged(nameof(Program));
         OnPropertyChanged(nameof(Summary));
         OnPropertyChanged(nameof(Error));
         OnPropertyChanged(nameof(CanRun));
         LoadIntoJobCommand.NotifyCanExecuteChanged();
 
-        ScriptText = _script.Write(SequenceSnapshot);
+        ScriptText = outline.Text;
+        SyncLines();
     }
+
+    // ── The two views of the program, and the run ───────
+
+    /// <summary>
+    /// The line of the Korean script that is current, counted from one (0 for none): where the machine
+    /// has got to, or the line the operator picked.
+    /// </summary>
+    [ObservableProperty]
+    private int _scriptLine;
+
+    /// <summary>The line of the program that is current, counted from one (0 for none).</summary>
+    [ObservableProperty]
+    private int _programLine;
+
+    /// <summary>
+    /// How many program lines the current one stands for — the block a script step expands into. What
+    /// the program pane highlights, so one click on the script selects the whole cut.
+    /// </summary>
+    [ObservableProperty]
+    private int _programSpan = 1;
+
+    /// <summary>Whether the job is running — what arms the panes' follow, as on the main screen.</summary>
+    [ObservableProperty]
+    private bool _isJobRunning;
+
+    /// <summary>
+    /// Shows where the machine has got to, in both views: the program line the controller reports, and
+    /// the script line that asked for it. The shell relays the same line the main screen's listing
+    /// follows — worked out from the coordinates the controller reports, not from the lines this app
+    /// has had acknowledged (those lead the axes by a planner buffer).
+    /// </summary>
+    public void ShowMachineLine(int line)
+    {
+        if (line <= 0)
+            return;
+
+        int? scriptLine = _map.ScriptLineFor(line - 1);
+
+        _syncingLines = true;
+
+        try
+        {
+            ProgramLine = line;
+            ScriptLine = scriptLine is int at ? at + 1 : 0;
+            ProgramSpan = scriptLine is int step ? _map.GCodeLinesFor(step)?.Count ?? 1 : 1;
+        }
+        finally
+        {
+            _syncingLines = false;
+        }
+    }
+
+    /// <summary>The line the operator picked, in either pane, moves the other.</summary>
+    partial void OnScriptLineChanged(int value) => SyncLines(fromScript: true);
+
+    partial void OnProgramLineChanged(int value) => SyncLines(fromScript: false);
+
+    /// <summary>
+    /// Lines the two views up: picking a line in one shows what it stands for in the other — the block
+    /// of program lines a script step expands into (a chamfer is several passes), or the script line a
+    /// program line belongs to.
+    /// </summary>
+    /// <remarks>
+    /// Which side moved matters: a script pick lands on the block's first line, and a program pick
+    /// inside a block must <b>not</b> be dragged back to that first line — the operator is reading the
+    /// step, and the step is what the pick names. Nothing happens while the console is the one setting
+    /// them (the machine's line arrives for both), and a line with no counterpart — a script line that
+    /// is a setting, a program line in the preface — leaves the other pane where it is.
+    /// </remarks>
+    private void SyncLines(bool fromScript = true)
+    {
+        if (_syncingLines || _map.Steps == 0)
+            return;
+
+        _syncingLines = true;
+
+        try
+        {
+            if (fromScript)
+            {
+                if (ScriptLine > 0 && _map.GCodeLinesFor(ScriptLine - 1) is LatheStepSpan span)
+                {
+                    ProgramLine = span.Start + 1;
+                    ProgramSpan = span.Count;
+                }
+            }
+            else if (ProgramLine > 0 && _map.ScriptLineFor(ProgramLine - 1) is int scriptLine)
+            {
+                ScriptLine = scriptLine + 1;
+                ProgramSpan = _map.GCodeLinesFor(scriptLine)?.Count ?? 1;
+            }
+        }
+        finally
+        {
+            _syncingLines = false;
+        }
+    }
+
+    /// <summary>The runner reports from its streaming task; the UI thread owns what the panes show.</summary>
+    private void OnJobStateChanged(object? sender, JobState state) =>
+        _dispatcher.Post(() => IsJobRunning =
+            state is JobState.Running or JobState.Paused or JobState.AwaitingToolChange);
 
     /// <summary>The cut the chosen action makes, or facing when it makes none (the drawing is hidden).</summary>
     private LatheOperation Operation => Action switch

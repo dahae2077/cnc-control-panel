@@ -43,13 +43,16 @@ public interface ILatheProgramGenerator
     LatheProgram Body(LatheOperation operation, LatheParameters parameters);
 
     /// <summary>
-    /// The block a program opens with: the opening comment and the units, absolute moves, plane and
+    /// The block a program opens with: its opening comments and the units, absolute moves, plane and
     /// diameter mode every number in it is read in. The spindle is <b>not</b> started here — that is
     /// <see cref="SpindleStart"/>, so a sequence that holds its own spindle is not started twice.
     /// </summary>
-    /// <param name="comment">The program's opening comment, brackets and all.</param>
+    /// <param name="comments">
+    /// The program's opening comments, brackets and all. A sequence hands in the whole preface
+    /// (<see cref="LathePreface"/>) so the program and the operator's script line up.
+    /// </param>
     /// <param name="parameters">The parameters whose clearance and spindle the frame follows.</param>
-    IReadOnlyList<string> Prologue(string comment, LatheParameters parameters);
+    IReadOnlyList<string> Prologue(IReadOnlyList<string> comments, LatheParameters parameters);
 
     /// <summary>
     /// The block that starts the spindle, or empty when no speed was asked for. A threading cut holds

@@ -26,6 +26,12 @@ namespace GrblPilot.Core.Lathe;
 /// is one <c>M3</c>, not one each.
 /// </para>
 /// <para>
+/// The program opens with the same comment block the script does (<see cref="LathePreface"/>), and
+/// every step reports the lines it wrote (<see cref="LatheStepSpan"/>) — so a step that expands into
+/// several passes is still one line in the script and one block here, and the two views can be lined
+/// up (<see cref="LatheProgramMap"/>).
+/// </para>
+/// <para>
 /// A step whose sizes cannot be cut (a groove narrower than the tool, a finished size outside the
 /// stock) makes the whole program invalid with that step's reason, rather than writing a half
 /// program that would run: the console shows the reason and refuses to load it.
@@ -43,7 +49,7 @@ public sealed class LatheTranspiler : ILatheTranspiler
         _generator = generator ?? throw new ArgumentNullException(nameof(generator));
 
     /// <inheritdoc />
-    public LatheProgram Transpile(LatheSequence sequence, string? name = null)
+    public LatheProgram Transpile(LatheSequence sequence)
     {
         ArgumentNullException.ThrowIfNull(sequence);
 
@@ -51,26 +57,31 @@ public sealed class LatheTranspiler : ILatheTranspiler
             return LatheProgram.Valid([], 0, 0);
 
         LatheParameters settings = sequence.Settings;
-        var lines = new List<string>(
-            _generator.Prologue($"(Lathe sequence{Title(name)}: {sequence.Steps.Count} steps)", settings));
+        var lines = new List<string>();
+
+        lines.AddRange(_generator.Prologue(LathePreface.GCode(sequence.Steps.Count), settings));
 
         // The spindle block in force, so a run of cuts at one speed writes one M3.
         string? spindle = null;
-        int cuts = 0;
+        var spans = new List<LatheStepSpan>(sequence.Steps.Count);
+        int passes = 0;
         double finalDiameter = 0;
 
         foreach (LatheStep step in sequence.Steps)
         {
-            LatheError error = Append(lines, step, settings, ref spindle, ref cuts, ref finalDiameter);
+            int start = lines.Count;
+            LatheError error = Append(lines, step, settings, ref spindle, ref passes, ref finalDiameter);
 
             if (error != LatheError.None)
                 return LatheProgram.Invalid(error);
+
+            spans.Add(new LatheStepSpan(start, lines.Count - start));
         }
 
         double safeX = LatheGeometry.SafeOutside(settings, settings.StockDiameter);
         lines.AddRange(_generator.Epilogue(settings, safeX, stopSpindle: spindle is not null));
 
-        return LatheProgram.Valid(lines, cuts, finalDiameter);
+        return LatheProgram.Valid(lines, passes, finalDiameter, spans);
     }
 
     /// <summary>
@@ -205,10 +216,6 @@ public sealed class LatheTranspiler : ILatheTranspiler
 
         return cleaned.Length == 0 ? "(note)" : $"({cleaned})";
     }
-
-    /// <summary>The program's name inside the opening comment, or empty when none was given.</summary>
-    private static string Title(string? name) =>
-        string.IsNullOrWhiteSpace(name) ? string.Empty : $": {name!.Trim()}";
 
     /// <summary>
     /// A value as it is written into the program: invariant, so the program never picks up the

@@ -13,6 +13,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using GrblPilot.UI.Controls;
 using GrblPilot.UI.Features.Job;
 
 namespace GrblPilot.Wpf.App.Features.Job;
@@ -23,13 +24,15 @@ namespace GrblPilot.Wpf.App.Features.Job;
 /// <para>
 /// Pressing cycle start starts the follow; it stops as soon as the operator takes hold of the grid
 /// (clicking a row or scrolling) so reading ahead is not interrupted mid-job, and the next cycle start
-/// arms it again.
+/// arms it again. The rule itself lives in <see cref="LineFollowController"/>, shared with the lathe
+/// console's script and program panes so a running program is followed the same way wherever it is
+/// shown.
 /// </para>
 /// </summary>
 public partial class GCodeListView : UserControl
 {
-    /// <summary>True while the listing follows the line the controller is on.</summary>
-    private bool _follow;
+    /// <summary>Whether the listing follows the line the machine is on.</summary>
+    private readonly LineFollowController _follow = new();
 
     private GCodeListViewModel? _viewModel;
 
@@ -76,7 +79,7 @@ public partial class GCodeListView : UserControl
         if (_viewModel is not null)
             _viewModel.PropertyChanged += OnViewModelChanged;
 
-        _follow = false;
+        _follow.ProgramChanged();
     }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
@@ -85,26 +88,33 @@ public partial class GCodeListView : UserControl
         {
             case nameof(GCodeListViewModel.IsJobRunning):
                 // Cycle start is what asks for the follow; stopping the job lets it be.
-                _follow = _viewModel?.IsJobRunning ?? false;
+                _follow.RunningChanged(_viewModel?.IsJobRunning ?? false);
                 break;
 
             case nameof(GCodeListViewModel.Blocks):
-                _follow = false;   // a newly loaded program starts at its first line
+                _follow.ProgramChanged();   // a newly loaded program starts at its first line
                 break;
 
             case nameof(GCodeListViewModel.ExecutingBlock):
-                if (_follow && _viewModel?.ExecutingBlock is { } block)
-                    ScrollTo(block);
+                Follow();
                 break;
         }
     }
 
-    private void OnUserInteraction(object sender, RoutedEventArgs e) => _follow = false;
+    private void OnUserInteraction(object sender, RoutedEventArgs e) => _follow.OperatorTookHold();
 
-    /// <summary>Bring the block into view once the grid has laid it out.</summary>
-    private void ScrollTo(GCodeBlock block) =>
+    /// <summary>Brings the block the machine has reached into view once the grid has laid it out.</summary>
+    private void Follow()
+    {
+        if (_viewModel?.ExecutingBlock is not { } block)
+            return;
+
+        if (_follow.LineToFollow((int)block.LineNum) is null)
+            return;
+
         _ = Dispatcher.BeginInvoke(DispatcherPriority.Background,
             new Action(() => BlocksGrid.ScrollIntoView(block, null)));
+    }
 
     // ── Selection (view → ViewModel) ────────────────────
 

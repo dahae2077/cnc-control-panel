@@ -368,6 +368,39 @@ public sealed class LatheViewModelTests : IDisposable
     }
 
     /// <summary>
+    /// The script and the program are two views of one thing, and picking a line in one moves the other:
+    /// a step is one line of the script and a block of program lines — a chamfer's several passes are
+    /// still one line of the script — so the pick lands on the block, not on a single line.
+    /// </summary>
+    [Fact]
+    public void PickingAScriptLine_SelectsTheProgramLinesItStandsFor()
+    {
+        LatheViewModel console = Console;
+
+        console.SelectActionCommand.Execute("Turning");
+        console.AddStepCommand.Execute(null);
+
+        string[] script = console.ScriptText.Split(Environment.NewLine);
+        int stepLine = Array.FindIndex(script, line => line.StartsWith("외경")) + 1;
+
+        stepLine.Should().BeGreaterThan(0, "the turn is a line of the script");
+
+        console.ScriptLine = stepLine;
+
+        console.ProgramLine.Should().BeGreaterThan(0, "the step's block in the program");
+        console.ProgramSpan.Should().BeGreaterThan(1, "a turn is several passes, so several lines");
+
+        string[] program = console.Program.Split(Environment.NewLine);
+        program[console.ProgramLine - 1].Should().Be("M3 S800",
+            "the step's own lines start at the spindle it needed");
+
+        // And back: the machine reaching a line inside that block lights up the step that asked for it.
+        console.ProgramLine += console.ProgramSpan - 1;
+
+        console.ScriptLine.Should().Be(stepLine, "any line of the block belongs to the step");
+    }
+
+    /// <summary>
     /// The preview is the promise, exactly as in the wizard: changing a number redraws the cut the
     /// action would make.
     /// </summary>

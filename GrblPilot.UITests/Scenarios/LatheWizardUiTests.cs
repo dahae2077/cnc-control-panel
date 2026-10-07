@@ -15,6 +15,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Lathe;
+using GrblPilot.UI.Features.Lathe;
 using GrblPilot.Wpf.App.Features.Lathe;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit.Abstractions;
@@ -367,6 +368,37 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             session.Ui.Invoke("lathe.button.clearSteps");
             session.Ui.Pump();
             session.Main.Lathe.Sequence.IsEmpty.Should().BeTrue();
+        });
+
+    /// <summary>
+    /// The two panes are kept in step on screen: picking a script line highlights the whole block of
+    /// program lines it stands for, because a step is one line of the script and several of the program.
+    /// </summary>
+    [Fact]
+    public void TheScriptPane_HighlightsTheProgramBlockItsLineStandsFor() =>
+        RunScenario("lathe-panes-in-step", (session, _) =>
+        {
+            session.Ui.SelectTab("shell.tab.lathe");
+
+            session.Ui.Invoke("lathe.radio.turning");
+            session.Ui.Invoke("lathe.button.addStep");
+            session.Ui.Pump();
+
+            LatheViewModel console = session.Main.Lathe;
+            string[] script = console.ScriptText.Split(Environment.NewLine);
+            int stepLine = Array.FindIndex(script, line => line.StartsWith("외경")) + 1;
+
+            console.ScriptLine = stepLine;
+            session.Ui.Pump();
+
+            session.Ui.Require<TextBox>("lathe.text.script").SelectedText
+                .Should().StartWith("외경", "the script line the operator picked is the one highlighted");
+
+            string selected = session.Ui.Require<TextBox>("lathe.text.gcode").SelectedText;
+
+            selected.Should().NotBeNullOrWhiteSpace("the program lines it stands for are highlighted");
+            selected.Split('\n').Length.Should().Be(console.ProgramSpan,
+                "the whole block, not only its first line");
         });
 
     /// <summary>

@@ -113,7 +113,9 @@ public partial class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Show the machine's line in the program listing.
+    /// Show the machine's line in every view of the program that follows it — the main screen's listing
+    /// and the lathe console's script and program panes. They all read the one line the viewer works
+    /// out, so they cannot disagree about where the machine is.
     /// </summary>
     /// <remarks>
     /// The viewer is what knows it: it holds the toolpath and turns the controller's reported
@@ -124,16 +126,23 @@ public partial class MainViewModel : ObservableObject
     /// </remarks>
     private void FollowTheMachineLine()
     {
-        if (GCodeViewer is not { } viewer || GCodeList is not { } listing)
+        if (GCodeViewer is not { } viewer)
             return;
 
-        listing.ShowMachineLine(viewer.MachineLine);
+        ShowMachineLine(viewer.MachineLine);
 
         viewer.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(GCodeViewerViewModel.MachineLine))
-                listing.ShowMachineLine(viewer.MachineLine);
+                ShowMachineLine(viewer.MachineLine);
         };
+    }
+
+    /// <summary>Hands the machine's line to every view of the program the shell holds.</summary>
+    private void ShowMachineLine(int line)
+    {
+        GCodeList?.ShowMachineLine(line);
+        Lathe.ShowMachineLine(line);
     }
 
     // ── Feature ViewModels (exposed for XAML binding) ───────

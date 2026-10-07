@@ -7,7 +7,6 @@
  */
 
 using System.Globalization;
-using System.Text;
 
 namespace GrblPilot.Core.Lathe;
 
@@ -67,36 +66,44 @@ public sealed class LatheScript : ILatheScript
     // ── Writing ─────────────────────────────────────────
 
     /// <inheritdoc />
-    public string Write(LatheSequence sequence)
+    public string Write(LatheSequence sequence) => Outline(sequence).Text;
+
+    /// <inheritdoc />
+    public LatheScriptOutline Outline(LatheSequence sequence)
     {
         ArgumentNullException.ThrowIfNull(sequence);
 
         LatheParameters s = sequence.Settings;
-        var text = new StringBuilder();
+        var lines = new List<string>();
 
-        text.AppendLine("# 선반 시퀀스 — GrblPilot");
-        text.AppendLine("# X는 지름(G7), Z0은 소재의 오른쪽 끝, 단위는 mm.");
-        text.AppendLine("# '#' 뒤는 주석입니다.");
-        text.AppendLine();
-        text.AppendLine("[설정]");
-        text.AppendLine($"소재 = {N(s.StockDiameter)}");
-        text.AppendLine($"절삭이송 = {N(s.FeedRate)}");
-        text.AppendLine($"플런지이송 = {N(s.PlungeFeedRate)}");
-        text.AppendLine($"절입 = {N(s.StepDown)}");
-        text.AppendLine($"안전거리 = {N(s.Clearance)}");
-        text.AppendLine($"공구폭 = {N(s.ToolWidth)}");
-        text.AppendLine($"주축모드 = {ModeWord(s.SpindleMode)}");
-        text.AppendLine($"주축회전 = {N(s.SpindleRpm)}");
-        text.AppendLine($"표면속도 = {N(s.SurfaceSpeed)}");
-        text.AppendLine($"상한회전 = {N(s.MaxRpm)}");
-        text.AppendLine($"나사방식 = {ThreadWord(s.ThreadMethod)}");
-        text.AppendLine();
-        text.AppendLine("[단계]");
+        // The preface is written line for line with the program's own (LathePreface), so the script and
+        // the GCode start on the same line — that is what a view lines the two up from.
+        lines.AddRange(LathePreface.Script(sequence.Steps.Count));
+        lines.Add(string.Empty);
+        lines.Add("[설정]");
+        lines.Add($"소재 = {N(s.StockDiameter)}");
+        lines.Add($"절삭이송 = {N(s.FeedRate)}");
+        lines.Add($"플런지이송 = {N(s.PlungeFeedRate)}");
+        lines.Add($"절입 = {N(s.StepDown)}");
+        lines.Add($"안전거리 = {N(s.Clearance)}");
+        lines.Add($"공구폭 = {N(s.ToolWidth)}");
+        lines.Add($"주축모드 = {ModeWord(s.SpindleMode)}");
+        lines.Add($"주축회전 = {N(s.SpindleRpm)}");
+        lines.Add($"표면속도 = {N(s.SurfaceSpeed)}");
+        lines.Add($"상한회전 = {N(s.MaxRpm)}");
+        lines.Add($"나사방식 = {ThreadWord(s.ThreadMethod)}");
+        lines.Add(string.Empty);
+        lines.Add("[단계]");
+
+        var stepLines = new List<int>(sequence.Steps.Count);
 
         foreach (LatheStep step in sequence.Steps)
-            text.AppendLine(StepLine(step));
+        {
+            stepLines.Add(lines.Count);
+            lines.Add(StepLine(step));
+        }
 
-        return text.ToString();
+        return new LatheScriptOutline { Lines = lines, StepLines = stepLines };
     }
 
     /// <summary>One step, in the words its own kind reads.</summary>

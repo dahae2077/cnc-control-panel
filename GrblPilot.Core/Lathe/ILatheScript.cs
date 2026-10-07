@@ -17,13 +17,19 @@ namespace GrblPilot.Core.Lathe;
 /// </para>
 /// <para>
 /// Pure, like the generator and the transpiler: no file is opened here. The console decides where the
-/// text goes (<see cref="IFileDialogService"/>), which is what keeps this testable without a disk.
+/// text goes (<c>IFileDialogService</c>), which is what keeps this testable without a disk.
 /// </para>
 /// </remarks>
 public interface ILatheScript
 {
     /// <summary>Formats a sequence as Korean text.</summary>
     string Write(LatheSequence sequence);
+
+    /// <summary>
+    /// The same text, split into lines, with the line each step stands on — what a view needs to put
+    /// the script beside the program it describes (<see cref="LatheProgramMap"/>).
+    /// </summary>
+    LatheScriptOutline Outline(LatheSequence sequence);
 
     /// <summary>
     /// Reads Korean text back into a sequence, or reports the lines that stopped it.

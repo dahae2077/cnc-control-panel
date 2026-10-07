@@ -32,6 +32,13 @@ public sealed record LatheProgram
     /// </summary>
     public double FinalDiameter { get; init; }
 
+    /// <summary>
+    /// For each step of the sequence the program was built from, the lines that step wrote — what ties
+    /// the program to the operator's script (<see cref="LatheProgramMap"/>). Empty for a program built
+    /// from one operation.
+    /// </summary>
+    public IReadOnlyList<LatheStepSpan> StepSpans { get; init; } = [];
+
     /// <summary>Why there is no program, or <see cref="LatheError.None"/> when there is one.</summary>
     public LatheError Error { get; init; }
 
@@ -42,6 +49,13 @@ public sealed record LatheProgram
     public static LatheProgram Invalid(LatheError error) => new() { Lines = [], Error = error };
 
     /// <summary>A generated program.</summary>
-    public static LatheProgram Valid(IReadOnlyList<string> lines, int passes, double finalDiameter) =>
-        new() { Lines = lines, Passes = passes, FinalDiameter = finalDiameter };
+    public static LatheProgram Valid(IReadOnlyList<string> lines, int passes, double finalDiameter,
+                                     IReadOnlyList<LatheStepSpan>? stepSpans = null) =>
+        new()
+        {
+            Lines = lines,
+            Passes = passes,
+            FinalDiameter = finalDiameter,
+            StepSpans = stepSpans ?? [],
+        };
 }

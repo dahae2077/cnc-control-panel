@@ -61,6 +61,12 @@ public partial class LatheSequenceViewModel : ObservableObject
     /// <summary>Whether there is nothing to run yet.</summary>
     public bool IsEmpty => Steps.Count == 0;
 
+    /// <summary>
+    /// The transpiled program itself — its lines <b>and</b> where each step's block is — which is what
+    /// the console lines its script up against (<see cref="LatheProgramMap"/>).
+    /// </summary>
+    public LatheProgram Transpiled => _program;
+
     /// <summary>The program the steps add up to, one line per row — what the operator reviews.</summary>
     public string Program => _program.Lines.Count > 0
         ? string.Join(Environment.NewLine, _program.Lines)

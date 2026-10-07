@@ -65,7 +65,7 @@ public sealed class LatheProgramGenerator : ILatheProgramGenerator
 
         var lines = new List<string>();
 
-        lines.AddRange(Prologue($"(Lathe wizard: {Describe(operation, parameters)})", parameters));
+        lines.AddRange(Prologue([$"(Lathe wizard: {Describe(operation, parameters)})"], parameters));
         lines.AddRange(SpindleStart(parameters, cut.FixedSpeed));
         lines.AddRange(cut.Lines);
         lines.AddRange(Epilogue(parameters, cut.SafeX, StartsSpindle(parameters, cut.FixedSpeed)));
@@ -86,11 +86,12 @@ public sealed class LatheProgramGenerator : ILatheProgramGenerator
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<string> Prologue(string comment, LatheParameters parameters)
+    public IReadOnlyList<string> Prologue(IReadOnlyList<string> comments, LatheParameters parameters)
     {
+        ArgumentNullException.ThrowIfNull(comments);
         ArgumentNullException.ThrowIfNull(parameters);
 
-        return [comment, "G21", "G90", "G18", "G7"];
+        return [.. comments, "G21", "G90", "G18", "G7"];
     }
 
     /// <inheritdoc />
