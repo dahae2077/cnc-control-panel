@@ -34,10 +34,20 @@ public sealed class SimulatorFixture : IDisposable
     public string ConnectionString => $"127.0.0.1:{Port}";
 
     /// <param name="log">Where the simulator's own log goes, so it lands in the scenario bundle.</param>
-    public SimulatorFixture(UiLogCapture log)
+    /// <param name="configure">
+    /// Adjusts the machine before it starts listening — the travel limits, and where a probe trips on each
+    /// axis (<see cref="SimulatorConfig.ProbeSurfaceZ"/>). Left out, a probe trips at the end of its
+    /// travel, which is the bench fixture a test wants before it cares about surfaces.
+    /// </param>
+    public SimulatorFixture(UiLogCapture log, Action<SimulatorConfig>? configure = null)
     {
         Port = FindFreePort();
-        _server = new TcpGrblServer(new SimulatorConfig { Port = Port }, new SimulatorLogSink(log));
+
+        var config = new SimulatorConfig { Port = Port };
+        configure?.Invoke(config);
+        Port = config.Port;
+
+        _server = new TcpGrblServer(config, new SimulatorLogSink(log));
         _acceptLoop = Task.Run(() => _server.StartAsync(_cts.Token));
         WaitUntilListening();
     }

@@ -45,6 +45,7 @@ using GrblPilot.Core.Job;
 using GrblPilot.Core.Lathe;
 using GrblPilot.Core.Machine;
 using GrblPilot.Core.Milling;
+using GrblPilot.Core.Probing;
 
 namespace GrblPilot.Core.Extensions;
 
@@ -104,6 +105,10 @@ public static class ServiceCollectionExtensions
         // A controller that stops answering must end the run instead of hanging it: the watchdog is
         // what notices the silence and what the UI shows the operator (see ILinkWatchdog).
         services.AddSingleton<ILinkWatchdog, LinkWatchdog>();
+
+        // The probing panel's one command: a probe is a single line, not a program, so it does not go
+        // through the job runner — it goes down the link on its own and is answered by [PRB:…].
+        services.AddSingleton<IProbeRunner, ProbeRunner>();
 
         // Grbl
         services.AddSingleton<ICommunicationStream, NullCommunicationStream>();

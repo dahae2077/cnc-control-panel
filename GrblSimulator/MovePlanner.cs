@@ -239,7 +239,9 @@ public sealed class MovePlanner : IDisposable
             // and the previous move ending must not wipe that. The `ok` for a move goes out when
             // the planner accepts it, so the M6 that parked the machine was usually interpreted
             // while that move was still running — every sender then saw Idle instead of Tool.
-            if (!IsBusy && !_machine.ToolChangePending)
+            // An alarm is the same kind of state: the failed probe that raised it ends its move and
+            // immediately sets Alarm, and the move ending must not unlock the machine — only `$X` does.
+            if (!IsBusy && !_machine.ToolChangePending && _machine.State != GrblState.Alarm)
                 _machine.SetState(GrblState.Idle);
         }
     }

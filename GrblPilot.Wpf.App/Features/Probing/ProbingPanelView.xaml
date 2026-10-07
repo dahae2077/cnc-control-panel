@@ -6,7 +6,8 @@
              AutomationProperties.AutomationId="probing.view">
 
     <!--
-      Probing widget — which way the probe moves, and the feed / distance the move uses.
+      Probing widget — which way the probe moves, what it is looking for, the feed / distance the move
+      uses, and the work zero its result sets.
 
       It used to be a rail tab; it is a widget on the main screen now (GrblTabView's widget column,
       between the overrides and the macros), because probing is a machine action an operator reaches
@@ -18,9 +19,11 @@
       ViewModel (ProbingViewModel.Direction) and the line under the pad reads it back — the same shape
       the offsets screen uses for the coordinate system its buttons choose.
 
-      Placeholder otherwise: the wizard has nothing to start it yet, so the numbers are inert and
-      Start / Cancel stay disabled (a disabled button is a stated state, not a dead one — the
-      surface-wired audit skips it on purpose).
+      The probe itself is one line down the link (G91 G38.2 …), run by the ViewModel: start it, stop it
+      where it stands, and read what it found. The result is a machine position, because that is what the
+      controller reports; "set work zero" does not depend on it — G10 L20 takes the machine's current
+      position, so the number beside it is what the probed point should READ (a touch plate's thickness,
+      an edge finder's radius).
     -->
     <UserControl.Resources>
         <!-- The pad's buttons — a fixed target, not one as wide as its two-character label: X and Y are
@@ -36,6 +39,21 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="FontSize" Value="17" />
             <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+
+        <!-- The result: a failure is what the operator has to read, so it is red; a touch is the answer
+             they wanted, so it is green. The wording is the ViewModel's (it knows which of the four
+             endings it got). -->
+        <Style x:Key="ProbeResultText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FF9A9A" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Margin" Value="2,4,0,0" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSuccess}" Value="True">
+                    <Setter Property="Foreground" Value="#9CE49C" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
     </UserControl.Resources>
 
@@ -103,12 +121,33 @@
                            AutomationProperties.AutomationId="probing.text.direction" />
             </StackPanel>
 
+            <!-- What the probe is looking for: contact, or the loss of it. Two radios, one command, and
+                 IsChecked is read-only — WPF's own radio bookkeeping would otherwise write back through
+                 the binding and undo the choice (the surface-radios audit pins this). -->
+            <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Probing_Kind}" />
+            <Grid Margin="0,0,0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="80" />
+                </Grid.ColumnDefinitions>
+                <RadioButton Grid.Column="0" GroupName="probeKind" Style="{StaticResource TouchRadio}"
+                             Content="{DynamicResource Probing_KindToward}"
+                             Command="{Binding SelectKindCommand}" CommandParameter="Toward"
+                             IsChecked="{Binding IsTouch, Mode=OneWay}"
+                             AutomationProperties.AutomationId="probing.radio.toward" />
+                <RadioButton Grid.Column="1" GroupName="probeKind" Style="{StaticResource TouchRadio}"
+                             Content="{DynamicResource Probing_KindAway}"
+                             Command="{Binding SelectKindCommand}" CommandParameter="Away"
+                             IsChecked="{Binding IsRelease, Mode=OneWay}"
+                             AutomationProperties.AutomationId="probing.radio.away" />
+            </Grid>
+
             <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,6">
                 <TextBlock Grid.Column="0" Style="{StaticResource FieldLabel}"
                            Text="{DynamicResource Probing_FeedRate}" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                    <controls:NumericField Height="44" MinWidth="120" Margin="0,0,8,0"
-                                           Value="50" Minimum="1" Maximum="5000"
+                    <controls:NumericField Height="44" MinWidth="110" Margin="0,0,8,0"
+                                           Value="{Binding FeedRate}" Minimum="1" Maximum="5000"
                                            AutomationProperties.AutomationId="probing.field.feedRate" />
                     <TextBlock Style="{StaticResource HintText}" Text="mm/min" />
                 </StackPanel>
@@ -118,22 +157,52 @@
                 <TextBlock Grid.Column="0" Style="{StaticResource FieldLabel}"
                            Text="{DynamicResource Probing_MaxDistance}" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                    <controls:NumericField Height="44" MinWidth="120" Margin="0,0,8,0"
-                                           Value="10" Minimum="0.1" Maximum="500" Increment="0.1"
-                                           DecimalPlaces="1"
+                    <controls:NumericField Height="44" MinWidth="110" Margin="0,0,8,0"
+                                           Value="{Binding MaxDistance}" Minimum="0.1" Maximum="500"
+                                           Increment="0.1" DecimalPlaces="1"
                                            AutomationProperties.AutomationId="probing.field.maxDistance" />
+                    <TextBlock Style="{StaticResource HintText}" Text="mm" />
+                </StackPanel>
+            </Grid>
+
+            <!-- What the probed point should read once it is the work zero: a touch plate's thickness, an
+                 edge finder's radius, zero for a surface that is the zero. -->
+            <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,6">
+                <TextBlock Grid.Column="0" Style="{StaticResource FieldLabel}"
+                           Text="{DynamicResource Probing_Offset}" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <controls:NumericField Height="44" MinWidth="110" Margin="0,0,8,0"
+                                           Value="{Binding ProbeOffset}" Minimum="-1000" Maximum="1000"
+                                           Increment="0.1" DecimalPlaces="3"
+                                           AutomationProperties.AutomationId="probing.field.offset" />
                     <TextBlock Style="{StaticResource HintText}" Text="mm" />
                 </StackPanel>
             </Grid>
 
             <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
                 <Button Style="{StaticResource TouchButton}"
-                        Content="{DynamicResource Probing_Start}" IsEnabled="False"
+                        Content="{DynamicResource Probing_Start}"
+                        Command="{Binding StartProbeCommand}"
                         AutomationProperties.AutomationId="probing.button.start" />
                 <Button Style="{StaticResource TouchButton}" MinWidth="88"
-                        Content="{DynamicResource Common_Cancel}" IsEnabled="False"
+                        Content="{DynamicResource Common_Cancel}"
+                        Command="{Binding CancelProbeCommand}"
                         AutomationProperties.AutomationId="probing.button.cancel" />
             </StackPanel>
+
+            <!-- Where it touched, or why it did not. Nothing shows until a probe has run. -->
+            <TextBlock Style="{StaticResource ProbeResultText}"
+                       Text="{Binding ResultText}"
+                       Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}"
+                       AutomationProperties.AutomationId="probing.text.result" />
+
+            <!-- The point the probe found becomes the work zero, with the offset above. Disabled until a
+                 probe has actually touched something. -->
+            <Button Style="{StaticResource TouchButton}" Margin="0,6,0,0"
+                    HorizontalAlignment="Left"
+                    Content="{DynamicResource Probing_SetZero}"
+                    Command="{Binding SetZeroCommand}"
+                    AutomationProperties.AutomationId="probing.button.setZero" />
         </StackPanel>
     </Border>
 </UserControl>

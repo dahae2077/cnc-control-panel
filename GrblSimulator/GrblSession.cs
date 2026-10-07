@@ -416,6 +416,20 @@ public class GrblSession : IDisposable
             return;
         }
 
+        // A probe move is run to its end before it is acknowledged, and it answers with the position it
+        // stopped at — the acknowledgement waits for the probe (docs/grbl-protocol.md §9.1).
+        if (GCodeInterpreter.TryParseProbe(line, out ProbeMove probe))
+        {
+            IReadOnlyList<string> replies = await _interpreter.ExecuteProbeAsync(probe, ct);
+
+            foreach (string reply in replies)
+                SendLine(reply);
+
+            _logger.Log($"  → probe {(probe.Away ? "release" : "touch")} {probe.Axis}: " +
+                        $"{string.Join(" / ", replies)}");
+            return;
+        }
+
         // GCode line
         try
         {

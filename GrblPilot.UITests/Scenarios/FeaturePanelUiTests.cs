@@ -50,10 +50,17 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
                                           "probing.button.y.minus", "probing.button.y.plus",
                                           "probing.text.direction",
                                           "probing.field.feedRate", "probing.field.maxDistance",
-                                          "probing.button.start", "probing.button.cancel" })
+                                          "probing.field.offset",
+                                          "probing.radio.toward", "probing.radio.away",
+                                          "probing.button.start", "probing.button.cancel",
+                                          "probing.button.setZero" })
             {
                 session.Ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
             }
+
+            // The result line belongs to a probe: there is nothing to say until one has run.
+            session.Ui.Require<TextBlock>("probing.text.result").IsVisible.Should().BeFalse(
+                "the panel must not claim a result it does not have");
 
             // The pad's shape is the contract: X and Y are fixed squares (a fingertip lands on them
             // without aiming) and Z keeps that width stretched down the pad's height, because Z is the

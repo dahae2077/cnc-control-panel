@@ -230,6 +230,18 @@ public class VirtualMachine
             return (baseX + x * scale, baseY + y * scale, baseZ + z * scale);
     }
 
+    /// <summary>
+    /// The machine coordinate where the probe trips on <paramref name="axis"/>, or <c>null</c> when
+    /// none is configured — see <see cref="SimulatorConfig.ProbeSurfaceZ"/>.
+    /// </summary>
+    public double? ProbeSurface(char axis) => char.ToUpperInvariant(axis) switch
+    {
+        'X' => _config.ProbeSurfaceX,
+        'Y' => _config.ProbeSurfaceY,
+        'Z' => _config.ProbeSurfaceZ,
+        _ => null,
+    };
+
     /// <summary>Move to position (machine coordinates). Clamps to travel limits.</summary>
     public void MoveTo(double mx, double my, double mz)
     {

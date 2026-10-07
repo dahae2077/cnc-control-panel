@@ -20,6 +20,10 @@ public class GCodeInterpreter
     private static readonly Regex WordRegex = new(
         @"([A-Za-z])([+-]?\d*\.?\d+)", RegexOptions.Compiled);
 
+    /// <summary>The <c>G38.x</c> family: a probe move, which stops on the probe signal.</summary>
+    private static readonly Regex ProbeRegex = new(
+        @"G\s*38\s*\.\s*([0-9]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
     public GCodeInterpreter(VirtualMachine machine, MovePlanner planner)
     {
         _machine = machine;
@@ -277,6 +281,221 @@ public class GCodeInterpreter
 
         return ("ok", 0);
     }
+
+    /// <summary>
+    /// Whether the line is a probe move, and what it asks for. A probe is <b>not</b> an ordinary motion
+    /// block: the controller stops it the moment the probe signals, so the commanded end point is a
+    /// <b>limit</b> rather than a destination (<c>docs/grbl-protocol.md</c> §9.1).
+    /// </summary>
+    /// <remarks>
+    /// The suffix says which way the probe travels and what a failure means: <c>.2</c>/<c>.4</c> travel
+    /// until contact is made/lost and <b>alarm</b> if it never happens, <c>.3</c>/<c>.5</c> do the same
+    /// but report the failure instead of locking the machine out.
+    /// </remarks>
+    public static bool TryParseProbe(string line, out ProbeMove probe)
+    {
+        probe = null!;
+
+        if (string.IsNullOrWhiteSpace(line))
+            return false;
+
+        Match match = ProbeRegex.Match(line);
+
+        if (!match.Success)
+            return false;
+
+        int suffix = int.TryParse(match.Groups[1].Value, NumberStyles.Integer,
+            CultureInfo.InvariantCulture, out int parsed) ? parsed : 0;
+
+        char axis = '\0';
+        double? target = null;
+        double feed = 0d;
+        bool? absoluteDistance = null;
+        bool? metric = null;
+
+        foreach (var (letter, word) in ParseWords(line))
+        {
+            switch (char.ToUpperInvariant(letter))
+            {
+                case 'X' or 'Y' or 'Z':
+                    axis = char.ToUpperInvariant(letter);
+                    target = word;
+                    break;
+                case 'F':
+                    feed = Math.Abs(word);
+                    break;
+
+                // A probe line carries its modal words like any other block (`G91 G38.2 Z-10` is the
+                // usual way a sender asks for a relative probe), so the same block has to set them.
+                case 'G' when (int)word is 90:
+                    absoluteDistance = true;
+                    break;
+                case 'G' when (int)word is 91:
+                    absoluteDistance = false;
+                    break;
+                case 'G' when (int)word is 20:
+                    metric = false;
+                    break;
+                case 'G' when (int)word is 21:
+                    metric = true;
+                    break;
+            }
+        }
+
+        probe = new ProbeMove(
+            Away: suffix is 4 or 5,
+            Axis: axis,
+            Target: target ?? 0d,
+            Feed: feed,
+            AlarmOnFailure: suffix is 2 or 4,
+            AbsoluteDistance: absoluteDistance,
+            Metric: metric);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Run a probe move to its end and report what happened, the way grbl does: probing is a
+    /// <b>synchronous</b> block, so the acknowledgement waits for the move and the position in the probe
+    /// report is the one the probe stopped at.
+    /// </summary>
+    /// <returns>The response lines, in the order the controller sends them.</returns>
+    public async Task<IReadOnlyList<string>> ExecuteProbeAsync(ProbeMove probe, CancellationToken ct = default)
+    {
+        if (!probe.IsValid)
+            return [ResponseBuilder.Error(9)];   // G38 with no axis to travel along
+
+        if (!_machine.CanExecuteMotion)
+            return [ResponseBuilder.Error(9)];   // locked out: alarm, door, tool change, homing
+
+        // The line's own modal words, before its end point is read: `G91 G38.2 Z-10` is a relative probe
+        // of 10 mm, and the machine stays in G91 afterwards — which is why a sender puts G90 back.
+        if (probe.Metric is { } metric)
+            _machine.IsMetric = metric;
+        if (probe.AbsoluteDistance is { } absolute)
+            _machine.IsAbsoluteMode = absolute;
+
+        (double X, double Y, double Z) planned = _planner.PlannedPosition;
+        double start = AxisOf(planned, probe.Axis);
+        double target = probe.Target;
+
+        if (!_machine.IsMetric)
+            target *= 25.4d;
+
+        // A probe's end point is a programme coordinate like any other motion's: absolute is the work
+        // system's, so the work offset (and a G92) has to come off it before it is a machine position.
+        target = _machine.IsAbsoluteMode ? target + WorkOffsetOf(probe.Axis) : start + target;
+
+        if (!_machine.IsProbeConnected)
+            return await FailAsync(probe, initial: true, at: start, ct);
+
+        if (Math.Abs(target - start) < 0.000001d)
+            return await FailAsync(probe, initial: false, at: start, ct);
+
+        double? surface = _machine.ProbeSurface(probe.Axis);
+
+        // No surface configured: a bench fixture that trips at the end of the move, whichever way it was
+        // sent — a probe always succeeds, so the app can be driven without setting a surface up first.
+        if (surface is null)
+            return await ReportAsync(probe, stoppedAt: target, success: true, ct);
+
+        // The probe reads as touching once the tool has advanced past the surface *toward the work*:
+        // that is the travel direction for a touch-off, and its opposite for a release.
+        int approach = probe.Away ? -Math.Sign(target - start) : Math.Sign(target - start);
+
+        bool Touching(double position) =>
+            approach > 0 ? position >= surface.Value : position <= surface.Value;
+
+        if (probe.Away ? !Touching(start) : Touching(start))
+            return await FailAsync(probe, initial: true, at: start, ct);
+
+        if (probe.Away ? !Touching(target) : Touching(target))
+            return await ReportAsync(probe, stoppedAt: surface.Value, success: true, ct);
+
+        return await FailAsync(probe, initial: false, at: target, ct);
+    }
+
+    /// <summary>The probe signalled: report where it stopped, then acknowledge the line.</summary>
+    private async Task<IReadOnlyList<string>> ReportAsync(
+        ProbeMove probe, double stoppedAt, bool success, CancellationToken ct)
+    {
+        await MoveAsync(probe, stoppedAt, ct);
+
+        return [$"[PRB:{Format(WithAxis(probe.Axis, stoppedAt))}:{(success ? 1 : 0)}]",
+                ResponseBuilder.Ok];
+    }
+
+    /// <summary>
+    /// The probe never signalled, or was already tripped before it started. A <c>.2</c>/<c>.4</c> probe
+    /// alarms — <c>ALARM:4</c> (fail initial) or <c>ALARM:5</c> (fail contact) — and the machine locks
+    /// out; a <c>.3</c>/<c>.5</c> reports the failure and carries on. Either way the move travelled to
+    /// its end.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> FailAsync(
+        ProbeMove probe, bool initial, double at, CancellationToken ct)
+    {
+        if (!initial)
+            await MoveAsync(probe, at, ct);
+
+        if (!probe.AlarmOnFailure)
+            return [$"[PRB:{Format(WithAxis(probe.Axis, at))}:0]", ResponseBuilder.Ok];
+
+        int alarm = initial ? 4 : 5;
+        _machine.SetState(GrblState.Alarm, alarm);
+
+        return [ResponseBuilder.Alarm(alarm)];
+    }
+
+    /// <summary>Travel along the probe's axis to <paramref name="coordinate"/>, and wait for it to end.</summary>
+    private async Task MoveAsync(ProbeMove probe, double coordinate, CancellationToken ct)
+    {
+        (double X, double Y, double Z) from = _planner.PlannedPosition;
+
+        (double X, double Y, double Z) to = probe.Axis switch
+        {
+            'X' => (coordinate, from.Y, from.Z),
+            'Y' => (from.X, coordinate, from.Z),
+            _ => (from.X, from.Y, coordinate),
+        };
+
+        double feed = probe.Feed > 0d ? probe.Feed : _machine.FeedRate;
+        double milliseconds = await _planner.AcceptAsync(to.X, to.Y, to.Z, feed, isRapid: false);
+
+        // The probe is synchronous: the line is not answered until the move is over, so wait for it —
+        // with room for a slow feed and for a planner buffer that was still full.
+        await _planner.WaitUntilIdleAsync(
+            TimeSpan.FromMilliseconds(Math.Max(1000d, milliseconds * 2d + 1000d)));
+    }
+
+    private static double AxisOf((double X, double Y, double Z) point, char axis) => axis switch
+    {
+        'X' => point.X,
+        'Y' => point.Y,
+        _ => point.Z,
+    };
+
+    /// <summary>The offset a programme coordinate on <paramref name="axis"/> sits above the machine's own.</summary>
+    private double WorkOffsetOf(char axis) => axis switch
+    {
+        'X' => _machine.WorkOffsetX + _machine.G92OffsetX,
+        'Y' => _machine.WorkOffsetY + _machine.G92OffsetY,
+        _ => _machine.WorkOffsetZ + _machine.G92OffsetZ,
+    };
+
+    private (double X, double Y, double Z) WithAxis(char axis, double coordinate)
+    {
+        (double X, double Y, double Z) point = _planner.PlannedPosition;
+
+        return axis switch
+        {
+            'X' => (coordinate, point.Y, point.Z),
+            'Y' => (point.X, coordinate, point.Z),
+            _ => (point.X, point.Y, coordinate),
+        };
+    }
+
+    private static string Format((double X, double Y, double Z) point) =>
+        FormattableString.Invariant($"{point.X:0.000},{point.Y:0.000},{point.Z:0.000}");
 
     private static List<(char letter, double value)> ParseWords(string line)
     {

@@ -23,6 +23,26 @@ public class SimulatorConfig
     public int AutoReportIntervalMs { get; set; } = 200;
     public bool EnableAutoReporting { get; set; } = false;
 
+    /// <summary>
+    /// Machine coordinate where the probe trips on each axis — the top of the work, a tool setter, an
+    /// edge finder's target.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Unset (the default) is a bench fixture that <b>always</b> trips: a probe reports contact at the
+    /// end of whatever travel it was given, so the app can be exercised without setting a surface up
+    /// first. Set one to exercise the real thing — contact part-way along the travel, and the
+    /// <c>ALARM:4</c>/<c>ALARM:5</c> failures (probe already tripped / never tripped).
+    /// </para>
+    /// <para>
+    /// One value per axis, not one plane: a <c>Z</c> surface says nothing about an <c>X</c> probe, and
+    /// an unset axis keeps the always-trips behaviour while its neighbours go real.
+    /// </para>
+    /// </remarks>
+    public double? ProbeSurfaceX { get; set; }
+    public double? ProbeSurfaceY { get; set; }
+    public double? ProbeSurfaceZ { get; set; }
+
     public static SimulatorConfig Load()
     {
         var config = new ConfigurationBuilder()
