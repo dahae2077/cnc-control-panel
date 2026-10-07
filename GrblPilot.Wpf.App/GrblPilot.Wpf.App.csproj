@@ -40,8 +40,11 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(Configuration)' == 'Debug'">
-    <!-- GCode fixture loaded by DebugAutoConnect (Simulator:AutoLoadFile). -->
+    <!-- GCode fixtures loaded by DebugAutoConnect (Simulator:AutoLoadFile). test_gcode.nc is the
+         small one the tests use; the facing sample is what a DEBUG run opens with, so the viewer has
+         something of a real size to draw. -->
     <None Include="..\test_gcode.nc" Link="test_gcode.nc" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\sample_face_100x100.nc" Link="sample_face_100x100.nc" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

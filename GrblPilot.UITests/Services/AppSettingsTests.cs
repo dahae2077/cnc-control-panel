@@ -23,16 +23,22 @@ public class AppSettingsTests
         config.GetValue<int>("Simulator:Port").Should().Be(2324,
             "DebugAutoConnect uses Simulator:Host/Port instead of a hard coded value");
         config.GetValue<bool>("Simulator:Enabled").Should().BeTrue();
-        config.GetValue<string>("Simulator:AutoLoadFile").Should().Be("test_gcode.nc");
+        config.GetValue<string>("Simulator:AutoLoadFile").Should().Be("sample_face_100x100.nc",
+            "a DEBUG run opens the facing sample: the small test_gcode.nc leaves the viewer with nothing much to draw");
     }
 
     [Fact]
     public void Simulator_Fixture_Is_Deployed_Next_To_The_App()
     {
-        // The fixture path used to be a five-level relative path into the repository.
-        string fixture = Path.Combine(AppContext.BaseDirectory, "test_gcode.nc");
+        // The file DebugAutoConnect opens, taken from the setting itself: a file that is deployed but
+        // never configured — or configured and not deployed — is the failure this catches.
+        using var host = Host.CreateDefaultBuilder([]).Build();
+        string configured = host.Services.GetRequiredService<IConfiguration>()
+            .GetValue<string>("Simulator:AutoLoadFile")!;
+
+        string fixture = Path.Combine(AppContext.BaseDirectory, configured);
 
         File.Exists(fixture).Should().BeTrue(
-            "test_gcode.nc must be copied to the output directory (DebugAutoConnect reads it by name)");
+            $"'{configured}' must be copied to the output directory (DebugAutoConnect reads it by name)");
     }
 }
