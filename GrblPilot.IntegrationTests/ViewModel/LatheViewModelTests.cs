@@ -401,8 +401,8 @@ public sealed class LatheViewModelTests : IDisposable
     }
 
     /// <summary>
-    /// The preview is the promise, exactly as in the wizard: changing a number redraws the cut the
-    /// action would make.
+    /// The picture is the promise, exactly as in the wizard: the bar goes into the chuck, changing a
+    /// number moves the line the chosen cut aims at, and every size the cut is judged by gets a box.
     /// </summary>
     [Fact]
     public void ChangingANumber_RedrawsTheCut()
@@ -411,9 +411,11 @@ public sealed class LatheViewModelTests : IDisposable
 
         console.SelectActionCommand.Execute("Turning");
         console.StockDiameter = 30;
+        console.AddStockCommand.Execute(null);
 
-        console.Preview.IsValid.Should().BeTrue();
-        console.Preview.StockDiameter.Should().Be(30);
+        console.Machine.HasStock.Should().BeTrue("a bar of the size on screen went into the chuck");
+        console.Machine.Scene.Material.DiameterAt(-30).Should().Be(30);
+        console.Machine.Scene.HasTarget.Should().BeTrue("a turn draws the line it aims at");
         console.DimensionFields.Single(f => f.Field == LatheField.Length).IsPlaced.Should().BeTrue();
         console.DimensionFields.Single(f => f.Field == LatheField.Depth).IsPlaced.Should().BeFalse(
             "a turn has no face depth to measure");

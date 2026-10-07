@@ -42,8 +42,9 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
         // The moves and the rest.
         "lathe.radio.rapid", "lathe.radio.feed", "lathe.radio.spindleOn", "lathe.radio.spindleOff",
         "lathe.radio.dwell", "lathe.radio.comment",
-        // The cut's sizes live on the drawing's dimension lines …
-        "lathe.preview", "lathe.dim.stockDiameter", "lathe.dim.depth",
+        // The machine, and the bar that goes into it …
+        "lathe.machine", "lathe.field.stockDiameter", "lathe.field.stockLength",
+        "lathe.button.addStock", "lathe.text.machineEmpty",
         // … and the settings every cut shares, under the drawing.
         "lathe.field.feed", "lathe.field.plungeFeed", "lathe.field.stepDown",
         "lathe.field.clearance", "lathe.field.toolWidth",
@@ -93,11 +94,11 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
                     $"'{icon}' must have painted its strokes inside '{radio}'");
             }
 
-            // The cut the opened action would make is really drawn.
-            var drawing = session.Ui.Require<LatheDrawingPanel>("lathe.preview");
+            // The machine is really drawn: an empty lathe is still a machine, not blank paper.
+            var machine = session.Ui.Require<LatheDrawingPanel>("lathe.machine");
 
-            Painted(session, drawing, Color.FromRgb(0x1F, 0x1F, 0x1F)).Should().BeGreaterThan(1000,
-                "the cut's own shape must have been drawn, not only laid out");
+            Painted(session, machine, Color.FromRgb(0x1F, 0x1F, 0x1F)).Should().BeGreaterThan(1000,
+                "the machine's own shape must have been drawn, not only laid out");
 
             // The script and the GCode are two views of one program, so their boxes are the same
             // height: one taller than the other would read as one of them being the important one.
@@ -113,8 +114,8 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
         });
 
     /// <summary>
-    /// The palette picks what the presses do: a cut shows the drawing and its sizes, a move shows where
-    /// it goes instead, and the console's own value follows the choice.
+    /// The palette picks what the presses do: the machine is always drawn, a bar on screen can be
+    /// chucked and its sizes go on the drawing, and a move shows where it goes instead.
     /// </summary>
     [Fact]
     public void ThePalette_ChoosesWhatTheButtonsDo() =>
@@ -123,13 +124,19 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             session.Ui.SelectTab("shell.tab.lathe");
 
             session.Main.Lathe.Action.Should().Be(LatheStepType.Facing, "facing is what a bar starts with");
-            session.Ui.IsVisibleAndSized("lathe.dim.depth").Should().BeTrue();
+            session.Ui.IsVisibleAndSized("lathe.machine").Should().BeTrue("the machine is always there");
+            session.Ui.IsVisibleAndSized("lathe.text.machineEmpty").Should().BeTrue(
+                "and it says there is nothing in the chuck yet");
 
             session.Ui.Invoke("lathe.radio.turning");
+            session.Ui.Invoke("lathe.button.addStock");
+            session.Ui.Pump();
 
             session.Main.Lathe.Action.Should().Be(LatheStepType.Turning);
-            session.Ui.IsVisibleAndSized("lathe.preview").Should().BeTrue("a turn is drawn");
-            session.Ui.IsVisibleAndSized("lathe.dim.length").Should().BeTrue();
+            session.Main.Lathe.Machine.HasStock.Should().BeTrue("the bar went into the chuck");
+            session.Ui.IsVisibleAndSized("lathe.text.machineEmpty").Should().BeFalse();
+            session.Ui.IsVisibleAndSized("lathe.dim.length").Should().BeTrue(
+                "the sizes the turn is judged by are on the drawing");
             session.Ui.IsVisibleAndSized("lathe.dim.depth").Should().BeFalse(
                 "a turn has no face depth to measure");
 
@@ -137,8 +144,8 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
 
             session.Main.Lathe.Action.Should().Be(LatheStepType.Rapid);
             session.Ui.IsVisibleAndSized("lathe.field.moveX").Should().BeTrue("a move names where it goes");
-            session.Ui.IsVisibleAndSized("lathe.preview").Should().BeFalse(
-                "a move cuts nothing, so there is no drawing");
+            session.Ui.IsVisibleAndSized("lathe.dim.length").Should().BeFalse(
+                "a move cuts nothing, so there is nothing to measure");
         });
 
     /// <summary>
@@ -425,6 +432,55 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
                 handle.ResizeBehavior.Should().Be(GridResizeBehavior.CurrentAndNext,
                     $"the handle in column {Grid.GetColumn(handle)} must resize that column and the next");
             }
+        });
+
+    /// <summary>
+    /// The machine view is the console's interactive half: the bar goes into the chuck from the sizes on
+    /// screen, the controller's own stroke reaches the drawing, and the tool is drawn where the DRO says
+    /// it is — which is what makes the picture follow the machine rather than describe a plan.
+    /// </summary>
+    [Fact]
+    public void TheMachineView_ShowsTheBarAndFollowsTheMachine() =>
+        RunScenario("lathe-machine", (session, artifacts) =>
+        {
+            using var simulator = new SimulatorFixture(session.Log);
+            Connect(session, simulator);
+            Settle(session);
+
+            session.Ui.SelectTab("shell.tab.lathe");
+
+            session.Main.Lathe.Machine.HasStock.Should().BeFalse("nothing is in the chuck yet");
+            session.Ui.Invoke("lathe.button.addStock");
+            session.Ui.Pump();
+
+            session.Main.Lathe.Machine.HasStock.Should().BeTrue();
+            session.Main.Lathe.Machine.Scene.HasMaterial.Should().BeTrue("the bar is drawn in the jaws");
+            session.Ui.IsVisibleAndSized("lathe.button.removeStock").Should().BeTrue(
+                "a bar in the chuck can be taken back out");
+
+            // The controller has said where the tool is and how far its slides go, so the picture has
+            // both — a jog is the same thing arriving as a report.
+            session.Ui.WaitFor(() => session.Main.Lathe.Machine.Scene.HasTool, TimeSpan.FromSeconds(10))
+                .Should().BeTrue($"the tool must be drawn where the DRO says\n{session.DumpState()}");
+
+            session.Ui.WaitFor(() => session.Main.Lathe.Machine.HasStroke, TimeSpan.FromSeconds(10))
+                .Should().BeTrue($"the machine's own stroke must reach the picture\n{session.DumpState()}");
+
+            session.Ui.IsVisibleAndSized("lathe.text.stroke").Should().BeTrue();
+
+            Painted(session, session.Ui.Require<LatheDrawingPanel>("lathe.machine"),
+                    Color.FromRgb(0x1F, 0x1F, 0x1F)).Should().BeGreaterThan(1000,
+                "the machine and the bar in its chuck are drawn, not only laid out");
+
+            session.Ui.Capture(artifacts.ScreenPath);
+
+            // Taking the bar back out empties the picture again.
+            session.Ui.Invoke("lathe.button.removeStock");
+            session.Ui.Pump();
+
+            session.Main.Lathe.Machine.HasStock.Should().BeFalse();
+            session.Ui.IsVisibleAndSized("lathe.text.machineEmpty").Should().BeTrue(
+                "the console says why the machine is empty");
         });
 
     /// <summary>

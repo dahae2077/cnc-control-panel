@@ -128,7 +128,7 @@ public sealed class LatheTranspiler : ILatheTranspiler
                                  ref string? spindle, ref int cuts, ref double finalDiameter)
     {
         LatheOperation operation = step.Operation!.Value;
-        LatheParameters parameters = Merge(settings, step);
+        LatheParameters parameters = step.Over(settings);
 
         // A thread holds one speed whatever the sequence's spindle mode says: the feed is locked to
         // the spindle, so a speed that followed the diameter would change the pitch mid-cut.
@@ -150,32 +150,6 @@ public sealed class LatheTranspiler : ILatheTranspiler
         finalDiameter = body.FinalDiameter;
         return LatheError.None;
     }
-
-    /// <summary>Overlays a step's own sizes onto the settings every step shares.</summary>
-    private static LatheParameters Merge(LatheParameters s, LatheStep step) => step.Type switch
-    {
-        LatheStepType.Facing => s with { Depth = step.Depth },
-        LatheStepType.Turning => s with
-        {
-            StartDiameter = step.StartDiameter, EndDiameter = step.EndDiameter, Length = step.Length,
-        },
-        LatheStepType.Profiling => s with { EndDiameter = step.TargetDiameter, Length = step.Length },
-        LatheStepType.Grooving => s with
-        {
-            TargetDiameter = step.TargetDiameter, Length = step.Length, GrooveWidth = step.GrooveWidth,
-        },
-        LatheStepType.Boring => s with
-        {
-            StartDiameter = step.StartDiameter, TargetDiameter = step.TargetDiameter,
-            Length = step.Length,
-        },
-        LatheStepType.Threading => s with
-        {
-            TargetDiameter = step.TargetDiameter, Pitch = step.Pitch, Length = step.Length,
-            ThreadPasses = step.ThreadPasses,
-        },
-        _ => s,
-    };
 
     /// <summary>Writes a spindle block unless the same one is already in force.</summary>
     private static void StartSpindle(List<string> lines, string block, ref string? spindle)
