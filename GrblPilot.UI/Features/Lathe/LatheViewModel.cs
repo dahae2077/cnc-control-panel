@@ -330,7 +330,25 @@ public partial class LatheViewModel : ObservableObject
     [ObservableProperty]
     private string _status = string.Empty;
 
-    // ── Adding and running ──────────────────────────────
+    // ── Editing a step ──────────────────────────────────
+
+    /// <summary>
+    /// The step the console is changing, or <c>null</c> when a press adds a new one.
+    /// </summary>
+    /// <remarks>
+    /// Editing loads the step's own action and numbers back into the palette — the operator fixes the
+    /// number they are looking at rather than retyping the whole action — and the add press becomes an
+    /// apply press until the edit is applied or cancelled. Nothing about the sequence changes until
+    /// then, so looking at a step is not editing it.
+    /// </remarks>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEditing))]
+    private LatheStepViewModel? _editingStep;
+
+    /// <summary>Whether a step is being changed rather than a new one being added.</summary>
+    public bool IsEditing => EditingStep is not null;
+
+    // ── Adding, editing and running ─────────────────────
 
     /// <summary>
     /// Stack the action up as a step of the sequence. The list rebuilds the program from it, so the
@@ -348,9 +366,116 @@ public partial class LatheViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Take the action now: the step is transpiled on its own and run through the job, without joining
-    /// the sequence. This is what makes the console interactive — a button press moves the machine.
+    /// Load a step of the sequence back into the palette to change it: its action is picked, its own
+    /// numbers go into the fields, and the add press becomes an apply press. The row is marked as the
+    /// one being edited, so the operator can see which step the palette belongs to.
     /// </summary>
+    [RelayCommand]
+    private void EditStep(LatheStepViewModel? step)
+    {
+        if (step is null)
+            return;
+
+        LoadStep(step.Step);
+        EditingStep = step;
+
+        Status = string.Format(CultureInfo.CurrentCulture,
+            Text("Lathe_EditingFormat", "Editing step {0} — change the numbers and press apply."),
+            step.Number);
+    }
+
+    /// <summary>Put the changed numbers back where the step stands, in its own place in the order.</summary>
+    [RelayCommand(CanExecute = nameof(IsEditing))]
+    private void ApplyEdit()
+    {
+        if (EditingStep is not { } target || !TryBuildStep(out LatheStep step))
+            return;
+
+        int number = target.Number;
+
+        Sequence.Replace(target, step);
+        EditingStep = null;
+
+        Status = string.Format(CultureInfo.CurrentCulture,
+            Text("Lathe_EditedFormat", "Step {0} is updated."), number);
+    }
+
+    /// <summary>Leave the step as it was and go back to adding: what was typed into the palette is dropped.</summary>
+    [RelayCommand(CanExecute = nameof(IsEditing))]
+    private void CancelEdit()
+    {
+        EditingStep = null;
+        Status = string.Empty;
+    }
+
+    /// <summary>The edit commands only exist while a step is being edited.</summary>
+    partial void OnEditingStepChanged(LatheStepViewModel? value)
+    {
+        ApplyEditCommand.NotifyCanExecuteChanged();
+        CancelEditCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>
+    /// Writes a step's own action and numbers back onto the console's fields — what editing a step
+    /// loads. Only the fields that action reads are touched, so editing a pause does not blank out the
+    /// diameters a turn was set up with.
+    /// </summary>
+    private void LoadStep(LatheStep step)
+    {
+        Action = step.Type;
+
+        if (NeedsMove)
+        {
+            MoveX = Axis(step.X);
+            MoveZ = Axis(step.Z);
+        }
+
+        if (NeedsStartDiameter)
+            StartDiameter = step.StartDiameter;
+        if (NeedsEndDiameter)
+            EndDiameter = step.EndDiameter;
+        if (NeedsTargetDiameter)
+            TargetDiameter = step.TargetDiameter;
+        if (NeedsLength)
+            Length = step.Length;
+        if (NeedsDepth)
+            Depth = step.Depth;
+        if (NeedsGrooveWidth)
+            GrooveWidth = step.GrooveWidth;
+
+        if (NeedsThread)
+        {
+            Pitch = step.Pitch;
+            ThreadPasses = step.ThreadPasses;
+        }
+
+        if (IsSpindleOn)
+        {
+            ActionRpm = step.SpindleRpm;
+            ActionClockwise = step.Clockwise;
+        }
+
+        if (IsDwell)
+            DwellSeconds = step.DwellSeconds;
+
+        if (IsComment)
+            CommentText = step.Text ?? string.Empty;
+    }
+
+    /// <summary>An axis as the palette's box shows it, or empty when the move does not set it.</summary>
+    private static string Axis(double? value) =>
+        value is double given ? given.ToString("0.###", CultureInfo.CurrentCulture) : string.Empty;
+
+    /// <summary>
+    /// Take the action now: the step is transpiled on its own and run through the job, without joining
+    /// the sequence. This is what makes the console a semi-automatic mode — the operator pressed the
+    /// button and meant it.
+    /// </summary>
+    /// <remarks>
+    /// It goes through the job runner like every other run, so it keeps the sender's flow control, the
+    /// progress and the stop; what it does not do is wait for the main screen's cycle start. The step
+    /// does not join the sequence: an action tried on the spot is not part of the program.
+    /// </remarks>
     [RelayCommand]
     private async Task RunNowAsync()
     {
@@ -373,6 +498,43 @@ public partial class LatheViewModel : ObservableObject
         }
 
         await LoadAndStartAsync(program, ProgramName(ActionName));
+    }
+
+    /// <summary>
+    /// Send the action to the main screen: its own program — one step — is loaded into the job, and the
+    /// shell is asked for the main screen, where the operator reviews it and starts it with cycle start.
+    /// </summary>
+    /// <remarks>
+    /// Loading rather than running is deliberate, and it is the wizard's own contract: the console is
+    /// where a program is <em>made</em>, the main screen is where it is <em>run</em>. A press next to a
+    /// number must not start the machine — the operator starts it from the one cycle-start control the
+    /// shell has, after seeing the program in the listing. The export does not join the sequence: it
+    /// sends the one action that is on screen, so it can be tried without disturbing what was built up.
+    /// </remarks>
+    [RelayCommand]
+    private void ExportToMain()
+    {
+        if (!TryBuildStep(out LatheStep step))
+            return;
+
+        LatheProgram program = _transpiler.Transpile(
+            new LatheSequence { Settings = Parameters, Steps = [step] }, ActionName);
+
+        if (!program.IsValid)
+        {
+            Status = Reason(program.Error);
+            return;
+        }
+
+        string name = ProgramName(ActionName);
+
+        _jobs.LoadProgram(program.Lines, name);
+        Status = string.Format(CultureInfo.CurrentCulture,
+            Text("Lathe_ExportedFormat",
+                "'{0}' is loaded into the job — press Cycle Start on the main screen to run it."),
+            name);
+
+        _navigation?.ShowMainScreen();
     }
 
     /// <summary>Run the whole sequence: the program the buttons built, loaded and started together.</summary>

@@ -167,7 +167,7 @@
                      sending, so the listing, the toolpath and the main screen's cycle start run it. -->
                 <TabItem Header="{DynamicResource Menu_LatheWizards}"
                          AutomationProperties.AutomationId="shell.tab.lathe">
-                    <lathe:LatheWizardView DataContext="{Binding Lathe}" />
+                    <lathe:LatheWizardView />
                 </TabItem>
 
                 <!-- The milling wizard is a screen of its own, next to the lathe wizards: it is a small

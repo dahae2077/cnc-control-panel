@@ -9,8 +9,8 @@ using System.Windows.Controls;
 namespace GrblPilot.Wpf.App.Features.Lathe;
 
 /// <summary>
-/// The lathe wizard's page — a small CAM. Everything it does lives in <c>LatheViewModel</c>: the
-/// operation, the numbers, the generated program and the button that loads it into the job.
+/// The lathe screen — the console in the middle, with the machine's own columns and the run bar beside
+/// it, exactly as the main screen has them. Everything on it lives in <c>LatheViewModel</c>.
 /// </summary>
 public partial class LatheWizardView : UserControl
 {

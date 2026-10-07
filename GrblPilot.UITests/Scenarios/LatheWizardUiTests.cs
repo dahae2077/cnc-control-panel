@@ -2,8 +2,8 @@
  * LatheWizardUiTests.cs - part of GrblPilot UI tests
  *
  * The lathe console as the operator gets it: the action palette, the drawing with a box on every
- * dimension, the sequence the buttons stack up, the GCode it transpiles to, the Korean script it saves
- * as, and the presses that run a step or the whole sequence on a real controller.
+ * dimension, the sequence the buttons stack up and edit, the GCode it transpiles to, the Korean script
+ * it saves as, and the presses that export a step to the main screen or run the whole sequence.
  *
  * v0.01 / 2026-10-07 / Io Engineering (Terje Io)
  */
@@ -24,8 +24,9 @@ namespace GrblPilot.UITests.Scenarios;
 /// <summary>
 /// The console's own page, driven through the real shell. The surface audits cover its ids and its
 /// wiring; what is checked here is the thing only a rendered page can show — that the palette, the
-/// drawing and its dimension boxes are on screen, that a press stacks a step and the program follows,
-/// that the script mirrors the sequence, and that a run reaches the controller.
+/// drawing and its dimension boxes are on screen, that a press stacks or edits a step and the program
+/// follows, that the script mirrors the sequence, and that an export reaches the job without starting
+/// the machine.
 /// </summary>
 [Collection(UiCollection.Name)]
 public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(output)
@@ -46,8 +47,8 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
         "lathe.field.feed", "lathe.field.plungeFeed", "lathe.field.stepDown",
         "lathe.field.clearance", "lathe.field.toolWidth",
         "lathe.radio.fixedSpeed", "lathe.radio.constantSurface", "lathe.field.spindleRpm",
-        // The two presses and the sequence they feed.
-        "lathe.button.runNow", "lathe.button.addStep", "lathe.text.status",
+        // The presses and the sequence they feed.
+        "lathe.button.exportMain", "lathe.button.addStep", "lathe.text.status",
         "lathe.button.runAll", "lathe.button.load", "lathe.button.clearSteps",
         "lathe.text.gcode",
         // The Korean script and its own buttons.
@@ -105,8 +106,8 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
         });
 
     /// <summary>
-    /// The palette picks what the two presses do: a cut shows the drawing and its sizes, a move shows
-    /// where it goes instead, and the console's own value follows the choice.
+    /// The palette picks what the presses do: a cut shows the drawing and its sizes, a move shows where
+    /// it goes instead, and the console's own value follows the choice.
     /// </summary>
     [Fact]
     public void ThePalette_ChoosesWhatTheButtonsDo() =>
@@ -161,16 +162,41 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
                 "the turn is what the numbers on screen asked for");
             session.Main.Lathe.Status.Should().NotBeEmpty();
 
-            // The whole-sequence press is only available once there is something to run.
             session.Ui.Require<Button>("lathe.button.runAll").IsEnabled.Should().BeTrue();
         });
 
     /// <summary>
-    /// 지금 실행 takes the action on the controller now — this is what makes the console interactive —
-    /// while the loaded program is the one the console built.
+    /// The export press loads the action's own program into the job and takes the operator to the main
+    /// screen — and the machine does not start: running is that screen's cycle start.
     /// </summary>
     [Fact]
-    public void RunNow_RunsTheActionOnTheController() =>
+    public void ExportToMain_LoadsTheProgramAndGoesToTheMainScreen() =>
+        RunScenario("lathe-export", (session, _) =>
+        {
+            session.Ui.SelectTab("shell.tab.lathe");
+            session.Main.MainTabIndex.Should().Be(1, "the console was the screen in front");
+
+            session.Ui.Invoke("lathe.radio.facing");
+            session.Ui.Invoke("lathe.button.exportMain");
+            session.Ui.Pump();
+
+            IJobRunner runner = session.Services.GetRequiredService<IJobRunner>();
+
+            runner.Lines.Should().Contain("G1 X0 F200", "the action's own program is what is loaded");
+            runner.State.Should().Be(JobState.Idle,
+                "exporting loads a program; a press next to a number must not start the machine");
+            session.Main.Lathe.Sequence.IsEmpty.Should().BeTrue(
+                "exporting the action does not disturb the sequence");
+            session.Main.MainTabIndex.Should().Be(0, "the operator lands on the screen the program runs from");
+            session.Main.Lathe.Status.Should().NotBeEmpty();
+        });
+
+    /// <summary>
+    /// 지금 실행 takes the action on the controller now — the console is a semi-automatic mode, so the
+    /// press is meant — and the step stays out of the sequence.
+    /// </summary>
+    [Fact]
+    public void RunNow_TakesTheActionOnTheController() =>
         RunScenario("lathe-run-now", (session, _) =>
         {
             using var simulator = new SimulatorFixture(session.Log);
@@ -187,12 +213,12 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             IJobRunner runner = session.Services.GetRequiredService<IJobRunner>();
 
             runner.Lines.Should().Contain("G1 X0 F200", "a facing pass takes the face to the centre");
+            session.Main.Lathe.Sequence.IsEmpty.Should().BeTrue(
+                "an action taken on the spot is not part of the sequence");
 
             session.Ui.WaitFor(() => session.Log.Lines.Any(line => line.Contains("G1 X0 F200")),
                     TimeSpan.FromSeconds(10))
                 .Should().BeTrue($"the action must reach the controller\n{session.DumpState()}");
-
-            session.Main.Lathe.Status.Should().NotBeEmpty();
         });
 
     /// <summary>The whole-sequence press runs every step the buttons stacked.</summary>
@@ -225,8 +251,8 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
         });
 
     /// <summary>
-    /// Loading hands the program to the job without starting it, and takes the operator to the screen
-    /// the main cycle start runs it from.
+    /// Loading hands the sequence program to the job without starting it, and takes the operator to the
+    /// screen the main cycle start runs it from.
     /// </summary>
     [Fact]
     public void TheLoadButton_HandsTheProgramToTheJob_AndTakesTheOperatorToTheMainScreen() =>
@@ -279,22 +305,53 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
                 "the settings the script brought reach the program");
         });
 
-    /// <summary>A step's own row buttons move it and take it out — the list is the operator's to order.</summary>
+    /// <summary>
+    /// A step's own row buttons move it, take it out and — the 편집 button — load it back into the
+    /// palette so its numbers can be changed where they stand.
+    /// </summary>
     [Fact]
-    public void AStepRow_CanBeMovedAndRemoved() =>
-        RunScenario("lathe-step-editing", (session, _) =>
+    public void AStepRow_CanBeMoved_EditedAndRemoved() =>
+        RunScenario("lathe-step-editing", (session, artifacts) =>
         {
             session.Ui.SelectTab("shell.tab.lathe");
-            session.Ui.Invoke("lathe.button.addStep");
+
+            // Build: a pause, then a face.
             session.Ui.Invoke("lathe.radio.dwell");
+            session.Ui.SetValue("lathe.field.dwell", "1");
+            session.Ui.Key("lathe.field.dwell", Key.Enter);
+            session.Ui.Invoke("lathe.button.addStep");
+
+            session.Ui.Invoke("lathe.radio.facing");
             session.Ui.Invoke("lathe.button.addStep");
             session.Ui.Pump();
 
-            session.Main.Lathe.Sequence.Steps[0].Step.Type.Should().Be(LatheStepType.Facing);
+            session.Main.Lathe.Sequence.Steps[0].Step.Type.Should().Be(LatheStepType.Dwell);
 
+            // A shot with rows in it, so the keys can be looked at rather than only counted.
+            session.Ui.Capture(artifacts.ScreenPath);
+
+            // 편집 loads the step into the palette, and applying changes it in its own place.
+            session.Ui.Invoke("lathe.step.1.edit");
+            session.Ui.Pump();
+
+            session.Main.Lathe.IsEditing.Should().BeTrue("the palette is changing a step, not adding one");
+            session.Main.Lathe.Action.Should().Be(LatheStepType.Dwell, "the step's own action is loaded");
+            session.Ui.IsVisibleAndSized("lathe.field.dwell").Should().BeTrue();
+            session.Ui.IsVisibleAndSized("lathe.button.applyEdit").Should().BeTrue();
+
+            session.Ui.SetValue("lathe.field.dwell", "3");
+            session.Ui.Key("lathe.field.dwell", Key.Enter);
+            session.Ui.Invoke("lathe.button.applyEdit");
+            session.Ui.Pump();
+
+            session.Main.Lathe.Sequence.Steps[0].Step.Should().Be(LatheStep.Dwell(3));
+            session.Main.Lathe.Sequence.Steps[0].Number.Should().Be(1, "the edit kept the row's place");
+            session.Main.Lathe.IsEditing.Should().BeFalse();
+
+            // Reorder and remove, unchanged.
             session.Ui.Invoke("lathe.step.2.up");
             session.Ui.Pump();
-            session.Main.Lathe.Sequence.Steps[0].Step.Type.Should().Be(LatheStepType.Dwell,
+            session.Main.Lathe.Sequence.Steps[0].Step.Type.Should().Be(LatheStepType.Facing,
                 "the moved step is now first");
 
             session.Ui.Invoke("lathe.step.1.remove");

@@ -125,6 +125,26 @@ public partial class LatheSequenceViewModel : ObservableObject
         Rebuild();
     }
 
+    /// <summary>
+    /// Changes one step for another, in the place the first one stands: what editing a step does. The
+    /// row keeps its number and its place — the operator fixed a step, they did not move it.
+    /// </summary>
+    public void Replace(LatheStepViewModel? target, LatheStep step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+
+        if (target is null)
+            return;
+
+        int at = Steps.IndexOf(target);
+
+        if (at < 0)
+            return;
+
+        Steps[at] = new LatheStepViewModel(step);
+        Rebuild();
+    }
+
     /// <summary>Takes every step out — the sequence is empty again.</summary>
     public void Clear()
     {

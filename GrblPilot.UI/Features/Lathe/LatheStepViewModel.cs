@@ -35,6 +35,7 @@ public sealed partial class LatheStepViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(AutomationId))]
     [NotifyPropertyChangedFor(nameof(UpId))]
     [NotifyPropertyChangedFor(nameof(DownId))]
+    [NotifyPropertyChangedFor(nameof(EditId))]
     [NotifyPropertyChangedFor(nameof(RemoveId))]
     private int _number;
 
@@ -50,6 +51,9 @@ public sealed partial class LatheStepViewModel : ObservableObject
 
     /// <summary>The id of the button that moves this line one place later.</summary>
     public string DownId => $"lathe.step.{Number}.down";
+
+    /// <summary>The id of the button that loads this line back into the console to change it.</summary>
+    public string EditId => $"lathe.step.{Number}.edit";
 
     /// <summary>The id of the button that takes this line out.</summary>
     public string RemoveId => $"lathe.step.{Number}.remove";

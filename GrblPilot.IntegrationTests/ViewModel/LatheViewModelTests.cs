@@ -216,6 +216,89 @@ public sealed class LatheViewModelTests : IDisposable
     }
 
     /// <summary>
+    /// The export press loads the action's own program into the job and asks for the main screen, and
+    /// that is all it does to the machine: the console makes a program, the main screen runs it, and a
+    /// press next to a number never starts the spindle.
+    /// </summary>
+    [Fact]
+    public void ExportToMain_LoadsTheProgramAndAsksForTheMainScreen()
+    {
+        LatheViewModel console = Console;
+        IJobRunner runner = _services.GetRequiredService<IJobRunner>();
+        IShellNavigation navigation = _services.GetRequiredService<IShellNavigation>();
+        bool asked = false;
+
+        navigation.MainScreenRequested += (_, _) => asked = true;
+
+        console.SelectActionCommand.Execute("Facing");
+        console.Depth = 2;
+        console.ExportToMainCommand.Execute(null);
+
+        runner.Lines.Should().Contain("G1 X0 F200", "the face is taken to the centre");
+        runner.Lines.Should().Contain("G0 Z-2", "and the depth on screen reaches the program");
+        runner.State.Should().Be(JobState.Idle,
+            "exporting loads a program; it does not start the machine");
+        asked.Should().BeTrue("the operator is shown the screen the program is run from");
+        console.Sequence.IsEmpty.Should().BeTrue("exporting the action does not touch the sequence");
+        console.Status.Should().NotBeEmpty();
+    }
+
+    /// <summary>
+    /// A step is edited where it stands: the palette takes the step's own action and numbers, the add
+    /// press becomes an apply press, and applying changes that row without moving it.
+    /// </summary>
+    [Fact]
+    public void EditingAStep_LoadsItIntoThePaletteAndChangesItInPlace()
+    {
+        LatheViewModel console = Console;
+
+        console.SelectActionCommand.Execute("Dwell");
+        console.DwellSeconds = 1;
+        console.AddStepCommand.Execute(null);
+
+        console.SelectActionCommand.Execute("Turning");
+        console.AddStepCommand.Execute(null);
+
+        console.Sequence.Count.Should().Be(2);
+
+        console.EditStepCommand.Execute(console.Sequence.Steps[0]);
+
+        console.IsEditing.Should().BeTrue("the palette is changing a step, not adding one");
+        console.Action.Should().Be(LatheStepType.Dwell, "the step's own action is loaded");
+        console.DwellSeconds.Should().Be(1);
+
+        // Only a step's own numbers are loaded: editing the pause must not blank the turn's diameters.
+        console.StartDiameter.Should().Be(20, "a pause does not name a diameter, so the turn's is kept");
+
+        console.DwellSeconds = 4;
+        console.ApplyEditCommand.Execute(null);
+
+        console.IsEditing.Should().BeFalse();
+        console.Sequence.Count.Should().Be(2, "an edit changes a step, it does not add one");
+        console.Sequence.Steps[0].Step.Should().Be(LatheStep.Dwell(4));
+        console.Sequence.Steps[0].Number.Should().Be(1, "the step keeps its place in the order");
+        console.Sequence.Steps[1].Step.Type.Should().Be(LatheStepType.Turning);
+    }
+
+    /// <summary>Leaving an edit alone changes nothing: the step is as it was.</summary>
+    [Fact]
+    public void CancellingAnEdit_LeavesTheStepAsItWas()
+    {
+        LatheViewModel console = Console;
+
+        console.SelectActionCommand.Execute("Dwell");
+        console.DwellSeconds = 2;
+        console.AddStepCommand.Execute(null);
+
+        console.EditStepCommand.Execute(console.Sequence.Steps[0]);
+        console.DwellSeconds = 9;
+        console.CancelEditCommand.Execute(null);
+
+        console.IsEditing.Should().BeFalse();
+        console.Sequence.Steps[0].Step.Should().Be(LatheStep.Dwell(2), "the step was left alone");
+    }
+
+    /// <summary>
     /// The script mirrors the sequence as the operator builds it, and reading it back replaces the
     /// sequence and takes its settings: the console's "저장했다가 손으로 고쳐 다시 열기" in one object.
     /// </summary>

@@ -1,195 +1,19 @@
 <UserControl x:Class="GrblPilot.Wpf.App.Shell.GrblTabView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:GrblPilot.UI.Shell;assembly=GrblPilot.UI"
+             xmlns:shell="clr-namespace:GrblPilot.Wpf.App.Shell"
              xmlns:console="clr-namespace:GrblPilot.Wpf.App.Features.Console"
              xmlns:job="clr-namespace:GrblPilot.Wpf.App.Features.Job"
-             xmlns:jog="clr-namespace:GrblPilot.Wpf.App.Features.Jog"
-             xmlns:machineStatus="clr-namespace:GrblPilot.Wpf.App.Features.MachineStatus"
-             xmlns:macros="clr-namespace:GrblPilot.Wpf.App.Features.Macros"
-             xmlns:mdi="clr-namespace:GrblPilot.Wpf.App.Features.Mdi"
              xmlns:viewer="clr-namespace:GrblPilot.Wpf.App.Features.Viewer"
-             xmlns:probing="clr-namespace:GrblPilot.Wpf.App.Features.Probing"
              AutomationProperties.AutomationId="grbl.tab">
 <DockPanel Margin="4">
-    <!-- ── Right of the centre: the operator's column ── -->
-    <!-- The readouts and controls the operator uses *while the machine moves* — the DRO they watch,
-         the coolant/spindle/override widgets they adjust mid-cut, the jog they hold, the MDI they
-         type into — stacked top to bottom in the order they are reached for. The widget column one
-         to the left holds what is set up between moves (probing, THC, macros).
-         Declaring order is placement in a DockPanel: the first Right child takes the rightmost
-         strip and the second sits to the left of it. -->
-    <DockPanel DockPanel.Dock="Right" Width="420" Margin="6,0,0,0">
-        <!-- MDI input — bottom of the rightmost column. -->
-        <mdi:MDIView DockPanel.Dock="Bottom" DataContext="{Binding MDI}" />
-        <!-- Jog — the most used manual control, so it is never hidden behind a quick tab.
-             Wrapped in a ScrollViewer so a short window scrolls instead of squashing the buttons. -->
-        <ScrollViewer DockPanel.Dock="Bottom" Margin="0,2,0,0">
-            <jog:JogView DataContext="{Binding Jog}" />
-        </ScrollViewer>
+    <!-- ── Right of the centre: the operator's columns ── -->
+    <!-- The readouts and controls used while the machine moves, and the widgets set up between moves.
+         It is one view because the lathe console puts the same columns beside its own centre. -->
+    <shell:MachineSidePanelsView DockPanel.Dock="Right" />
 
-        <!-- What is left above the jog: the DRO, then the machine widgets (coolant, spindle,
-             overrides). Auto, not Visible: the stack fits, and a permanent bar beside three widgets
-             is noise. Coolant and spindle share a row — stacked, the three of them were taller than
-             the room the DRO and the jog leave. -->
-        <ScrollViewer AutomationProperties.AutomationId="grbl.column.right"
-                      VerticalScrollBarVisibility="Auto">
-            <StackPanel>
-                <machineStatus:DROControl DataContext="{Binding Status}" />
-                <Grid Margin="0,4,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="6" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <machineStatus:CoolantPanelView Grid.Column="0" DataContext="{Binding Status}" />
-                    <machineStatus:SpindlePanelView Grid.Column="2" DataContext="{Binding Status}" />
-                </Grid>
-                <machineStatus:OverrideView DataContext="{Binding Status.Overrides}"
-                                            Margin="0,4,0,0" />
-            </StackPanel>
-        </ScrollViewer>
-    </DockPanel>
-
-    <!-- ── Widget column: what is set up between moves ── -->
-    <!-- These used to be switchable panels behind a quick-tab rail — one at a time, and only the
-         space left under the jog. They are all worth a glance, and the column now has the window's
-         height, so the rail is gone and they are simply stacked. The rule on the left separates this
-         column from the machine controls. -->
-    <Border DockPanel.Dock="Right" Width="420" Margin="6,0,0,0"
-            BorderBrush="#444" BorderThickness="1,0,0,0">
-        <ScrollViewer AutomationProperties.AutomationId="grbl.column.widgets">
-            <StackPanel Margin="4">
-                <!-- One panel view per feature, each taking its own ViewModel as DataContext.
-                     Probing leads: it was a rail tab, and a job is probed before it is cut. The THC
-                     monitor is conditional (plasma only) and the macro list closes the column. -->
-                <probing:ProbingPanelView DataContext="{Binding Probing}" />
-                <machineStatus:THCMonitorView DataContext="{Binding THCMonitor}" Margin="0,4,0,0" />
-                <macros:MacroExecuteView DataContext="{Binding MacroExecute}" Margin="0,4,0,0" />
-            </StackPanel>
-        </ScrollViewer>
-    </Border>
-
-    <!-- ── Bottom control bar ── -->
-    <DockPanel DockPanel.Dock="Bottom">
-        <Border Padding="6,5" BorderBrush="#555"
-                BorderThickness="0,1,0,0" Background="#252525">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Orientation="Horizontal">
-                    <Button Content="{DynamicResource Grbl_Home}" Width="90" Height="34"
-                            FontWeight="Bold" FontSize="15"
-                            Background="#444" Foreground="#E8E8E8"
-                            BorderBrush="#999" Margin="0,0,4,0"
-                            Command="{Binding Status.HomeCommand}"
-                            IsEnabled="{Binding Status.CanControl}"
-                            ToolTip="{DynamicResource Grbl_HomeTip}"
-                            AutomationProperties.AutomationId="grbl.button.home" />
-                    <Button Content="{DynamicResource Grbl_Unlock}" Width="80" Height="34"
-                            FontWeight="Bold" FontSize="15"
-                            Background="#444" Foreground="#E8E8E8"
-                            BorderBrush="#999" Margin="0,0,4,0"
-                            Command="{Binding Status.UnlockCommand}"
-                            IsEnabled="{Binding Status.CanControl}"
-                            ToolTip="{DynamicResource Grbl_UnlockTip}"
-                            AutomationProperties.AutomationId="grbl.button.unlock" />
-                    <Button Content="{DynamicResource Grbl_Reset}" Width="72" Height="34"
-                            FontWeight="Bold" FontSize="15"
-                            Background="#FF0000" Foreground="White"
-                            BorderBrush="#D00000"
-                            Command="{Binding Status.SoftResetCommand}"
-                            IsEnabled="{Binding Status.CanControl}"
-                            ToolTip="{DynamicResource Grbl_SoftResetTip}"
-                            AutomationProperties.AutomationId="grbl.button.reset" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal"
-                            HorizontalAlignment="Center"
-                            DataContext="{Binding Job}">
-                    <Button Content="{DynamicResource Job_CycleStart}" Width="120" Height="34"
-                            FontWeight="Bold" FontSize="15"
-                            Background="#4CAF50" Foreground="White"
-                            BorderBrush="#388E3C" Margin="0,0,4,0"
-                            Command="{Binding StartJobCommand}"
-                            
-                            ToolTip="{DynamicResource Job_StartTip}"
-                            AutomationProperties.AutomationId="job.button.cycleStart" />
-                    <!-- Feed hold is the controller's hold, not only the job's: with nothing loaded it
-                         still holds the machine (a jog, or a run another sender started). PauseJobCommand
-                         decides which of the two is being held. It follows the link, because a press
-                         with no link is silently dropped — and the MDI panel's duplicate
-                         cycle-start/feed-hold buttons are gone. -->
-                    <Button Content="{DynamicResource Job_FeedHold}" Width="110" Height="34"
-                            FontWeight="Bold" FontSize="15"
-                            Background="#FF9800" Foreground="White"
-                            BorderBrush="#F57C00" Margin="0,0,4,0"
-                            Command="{Binding PauseJobCommand}"
-                            IsEnabled="{Binding CanFeedHold}"
-                            ToolTip="{DynamicResource Job_PauseTip}"
-                            AutomationProperties.AutomationId="job.button.feedHold" />
-                    <Button Content="{DynamicResource Job_Stop}" Width="90" Height="34"
-                            FontWeight="Bold" FontSize="15"
-                            Background="#F44336" Foreground="White"
-                            BorderBrush="#D32F2F" Margin="0,0,4,0"
-                            Command="{Binding StopJobCommand}"
-                            IsEnabled="{Binding CanStop}"
-                            ToolTip="{DynamicResource Job_StopTip}"
-                            AutomationProperties.AutomationId="job.button.stop" />
-                    <Button Content="{DynamicResource Job_Rewind}" Width="100" Height="34"
-                            FontWeight="Bold" FontSize="15"
-                            Background="#607D8B" Foreground="White"
-                            BorderBrush="#455A64"
-                            Command="{Binding ResetCommand}"
-                            ToolTip="{DynamicResource Job_RewindTip}"
-                            AutomationProperties.AutomationId="job.button.rewind" />
-                </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal"
-                            VerticalAlignment="Center"
-                            DataContext="{Binding Job}">
-                    <ProgressBar Width="100" Height="14"
-                                 Value="{Binding ProgressPercent, Mode=OneWay}"
-                                 Minimum="0" Maximum="100"
-                                 VerticalAlignment="Center"
-                                 AutomationProperties.AutomationId="job.progress" />
-                    <TextBlock Text="{Binding ProgressPercent, StringFormat={}{0:F0}%}"
-                               Margin="6,0,0,0" MinWidth="36"
-                               VerticalAlignment="Center" FontSize="14"
-                               Foreground="#BBBBBB" />
-                    <!-- Avalonia's StringFormat escaped the braces ("\{0\}"); WPF only needs the {}
-                         prefix when the format starts with a brace. -->
-                    <TextBlock Text="{Binding CurrentLine, StringFormat='  {0}'}"
-                               VerticalAlignment="Center" FontSize="14"
-                               Foreground="#888"
-                               AutomationProperties.AutomationId="job.text.currentLine" />
-                    <TextBlock Text="{Binding TotalLines, StringFormat='/{0}'}"
-                               Margin="0,0,8,0"
-                               VerticalAlignment="Center" FontSize="14"
-                               Foreground="#888" />
-                    <TextBlock Text="{Binding FileName}"
-                               VerticalAlignment="Center" FontSize="14"
-                               MaxWidth="180" TextTrimming="CharacterEllipsis"
-                               ToolTip="{DynamicResource Job_CurrentFile}"
-                               Foreground="#BBB"
-                               AutomationProperties.AutomationId="job.text.file" />
-                    <TextBlock Text="{Binding ToolIndex, StringFormat='  T{0}'}"
-                               VerticalAlignment="Center" FontSize="14"
-                               Foreground="#888" />
-                    <!-- Manual tool change: the controller is holding the program until the operator
-                         confirms the change with cycle start. -->
-                    <TextBlock Text="{DynamicResource Job_ToolChangePrompt}"
-                               Visibility="{Binding IsAwaitingToolChange,
-                                   Converter={StaticResource BoolToVisibility}}"
-                               Margin="10,0,0,0"
-                               VerticalAlignment="Center" FontSize="14" FontWeight="Bold"
-                               Foreground="#FFB300"
-                               AutomationProperties.AutomationId="job.text.toolChangePrompt" />
-                </StackPanel>
-            </Grid>
-        </Border>
-    </DockPanel>
+    <!-- ── Bottom control bar ── (the same bar the lathe console drives the job with) -->
+    <shell:JobControlBarView DockPanel.Dock="Bottom" />
 
     <!-- ── Centre: GCode sub-tabs ── -->
     <!-- NOTE: no DataContext override here — the sub-tabs resolve GCodeList / Console against
@@ -203,8 +27,7 @@
             <TabItem Header="{DynamicResource Grbl_ProgramTab}"
                      AutomationProperties.AutomationId="grbl.subtab.program">
                 <!-- The listing and the 3D view sit side by side with a splitter between them, so the
-                     program can be read while the shape is checked. The viewer pane arrives in
-                     Phase 5. -->
+                     program can be read while the shape is checked. -->
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="11*" />
@@ -219,7 +42,7 @@
                                   Background="#484848"
                                   HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
 
-                    <viewer:ToolpathView x:Name="Viewer3DPane" Grid.Column="2" Margin="4"
+                    <viewer:ToolpathView Grid.Column="2" x:Name="Viewer3DPane" Margin="4"
                                          DataContext="{Binding GCodeViewer}" />
                 </Grid>
             </TabItem>

@@ -75,7 +75,8 @@ public sealed class LatheScript : ILatheScript
         var text = new StringBuilder();
 
         text.AppendLine("# 선반 시퀀스 — GrblPilot");
-        text.AppendLine("# X는 지름(G7), Z0은 소재의 오른쪽 끝, 단위는 mm. '#' 뒤는 주석입니다.");
+        text.AppendLine("# X는 지름(G7), Z0은 소재의 오른쪽 끝, 단위는 mm.");
+        text.AppendLine("# '#' 뒤는 주석입니다.");
         text.AppendLine();
         text.AppendLine("[설정]");
         text.AppendLine($"소재 = {N(s.StockDiameter)}");
