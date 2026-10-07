@@ -155,7 +155,6 @@
     <sys:String x:Key="Grbl_ProgramTab">Program</sys:String>
     <sys:String x:Key="Probing_Start">Start probe</sys:String>
     <sys:String x:Key="Menu_Probing">Probing</sys:String>
-    <sys:String x:Key="Probing_RequiresConnection">Probing is enabled once GrblHAL is connected.</sys:String>
     <sys:String x:Key="Offset_CurrentPosition">Current position</sys:String>
     <sys:String x:Key="Offset_SetToCurrent">Set to current position</sys:String>
     <sys:String x:Key="Job_CurrentFile">Current file</sys:String>

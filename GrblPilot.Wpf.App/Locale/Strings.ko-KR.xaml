@@ -5,6 +5,12 @@
     Korean (default) UI strings.
     Keys are referenced from XAML as {DynamicResource Key}; switching culture swaps
     this dictionary at runtime, so no restart is needed.
+
+    A label is Korean and nothing else: no English gloss in parentheses ("절삭유 (Coolant)" was one,
+    and so were 조그·오버라이드·원점·언어). Units and G-code words are not glosses — "(mm)", "(rpm)",
+    "(G92 X0)", "(M3)" stay, because they are what the operator reads off the controller. The spindle
+    is 스핀들 throughout (2026-10-07); the lathe script's words moved with it and the old ones are
+    still read (Core/Lathe/LatheScript.cs).
     -->
     <sys:String x:Key="Job_Rewind">⏮ 되감기</sys:String>
 
@@ -95,7 +101,7 @@
     <sys:String x:Key="Job_StopTip">실행 정지</sys:String>
     <sys:String x:Key="Errors_Alarms">알람</sys:String>
     <sys:String x:Key="App_ApplicationSettings">애플리케이션 설정</sys:String>
-    <sys:String x:Key="App_Language">언어 (Language)</sys:String>
+    <sys:String x:Key="App_Language">언어</sys:String>
     <sys:String x:Key="Language_SwitchNote">언어 변경은 즉시 적용됩니다.</sys:String>
     <sys:String x:Key="Language_Select">언어 선택</sys:String>
     <sys:String x:Key="Menu_LanguageSettings">언어 설정...(_S)</sys:String>
@@ -110,10 +116,10 @@
     <sys:String x:Key="Menu_Offsets">오프셋</sys:String>
     <sys:String x:Key="Offset_Values">오프셋 값</sys:String>
     <sys:String x:Key="Settings_RestoreDefaults">원상복구</sys:String>
-    <sys:String x:Key="Grbl_Home">원점 (Home)</sys:String>
+    <sys:String x:Key="Grbl_Home">원점</sys:String>
     <sys:String x:Key="Menu_Wiki">위키(_W)</sys:String>
     <sys:String x:Key="Stepper_TravelDistance">이동 거리 (mm)</sys:String>
-    <sys:String x:Key="Grbl_OverrideSection">오버라이드 (Overrides)</sys:String>
+    <sys:String x:Key="Grbl_OverrideSection">오버라이드</sys:String>
     <sys:String x:Key="Grbl_OverrideFeedLabel">Feed:</sys:String>
     <sys:String x:Key="Grbl_OverrideRapidLabel">Rapid:</sys:String>
     <sys:String x:Key="Grbl_OverrideSpindleLabel">Spindle:</sys:String>
@@ -121,7 +127,7 @@
     <sys:String x:Key="Job_PauseTip">즉시 멈춤 — 실행 중인 프로그램을 홀드하고, 프로그램이 없어도 컨트롤러를 잡습니다</sys:String>
     <sys:String x:Key="Grbl_Unlock">잠금 해제</sys:String>
     <sys:String x:Key="Common_Save">저장</sys:String>
-    <sys:String x:Key="Grbl_CoolantSection">절삭유 (Coolant)</sys:String>
+    <sys:String x:Key="Grbl_CoolantSection">절삭유</sys:String>
     <sys:String x:Key="About_Title">정보</sys:String>
     <sys:String x:Key="Menu_About">정보(_A)</sys:String>
     <sys:String x:Key="Macro_EmptyList">정의된 매크로가 없습니다. 편집 버튼으로 추가하세요.</sys:String>
@@ -130,11 +136,11 @@
     <sys:String x:Key="Signals_CycleStartTip">사이클 시작 — 프로그램이 돌고 있습니다</sys:String>
     <sys:String x:Key="Signals_ProbeTip">프로브 — 프로브가 접촉을 감지했습니다</sys:String>
     <sys:String x:Key="Signals_EStopTip">비상정지 — E-Stop 입력이 들어와 있습니다</sys:String>
-    <sys:String x:Key="Grbl_QuickJog">조그 (Jog)</sys:String>
+    <sys:String x:Key="Grbl_QuickJog">조그</sys:String>
     <sys:String x:Key="App_JogMode">조그 모드:</sys:String>
     <sys:String x:Key="App_JogSettings">조그 설정</sys:String>
     <sys:String x:Key="Menu_Exit">종료(_E)</sys:String>
-    <sys:String x:Key="Grbl_SpindleSection">주축 (Spindle)</sys:String>
+    <sys:String x:Key="Grbl_SpindleSection">스핀들</sys:String>
     <sys:String x:Key="GCode_ToggleBreak">중단점 토글</sys:String>
     <sys:String x:Key="Console_Clear">지우기</sys:String>
     <sys:String x:Key="Probing_MaxDistance">최대 거리:</sys:String>
@@ -154,7 +160,6 @@
     <sys:String x:Key="Grbl_ProgramTab">프로그램</sys:String>
     <sys:String x:Key="Probing_Start">프로브 시작</sys:String>
     <sys:String x:Key="Menu_Probing">프로빙</sys:String>
-    <sys:String x:Key="Probing_RequiresConnection">프로빙 기능은 GrblHAL 연결 후 활성화됩니다.</sys:String>
     <sys:String x:Key="Offset_CurrentPosition">현재 위치</sys:String>
     <sys:String x:Key="Offset_SetToCurrent">현재 위치로 설정</sys:String>
     <sys:String x:Key="Job_CurrentFile">현재 파일</sys:String>
@@ -219,14 +224,14 @@
     <sys:String x:Key="Lathe_OpProfilingDesc">작은 지름을 깎고 어깨를 세웁니다</sys:String>
     <sys:String x:Key="Lathe_OpGroovingDesc">홈을 파거나 재료를 잘라냅니다</sys:String>
     <sys:String x:Key="Lathe_OpBoringDesc">구멍을 치수까지 키웁니다</sys:String>
-    <sys:String x:Key="Lathe_OpThreadingDesc">주축과 동기시켜 나사를 냅니다</sys:String>
+    <sys:String x:Key="Lathe_OpThreadingDesc">스핀들과 동기시켜 나사를 냅니다</sys:String>
     <sys:String x:Key="Lathe_OpFacing">단면 절삭</sys:String>
     <sys:String x:Key="Lathe_OpTurning">외경 절삭</sys:String>
     <sys:String x:Key="Lathe_OpProfiling">단차 (어깨)</sys:String>
     <sys:String x:Key="Lathe_OpGrooving">홈 · 절단</sys:String>
     <sys:String x:Key="Lathe_OpBoring">내경 절삭</sys:String>
     <sys:String x:Key="Lathe_OpThreading">나사 절삭</sys:String>
-    <sys:String x:Key="Lathe_OriginNote">X0은 주축 중심, Z0은 소재의 오른쪽 끝입니다. X는 지름으로 입력하십시오. 모든 값은 mm입니다.</sys:String>
+    <sys:String x:Key="Lathe_OriginNote">X0은 스핀들 중심, Z0은 소재의 오른쪽 끝입니다. X는 지름으로 입력하십시오. 모든 값은 mm입니다.</sys:String>
     <sys:String x:Key="Lathe_Dimensions">치수</sys:String>
     <!-- 도면의 치수선 위에 놓이는 입력상자. 짧은 이름이라 상자가 작게 유지된다. -->
     <sys:String x:Key="Lathe_FldStock">소재</sys:String>
@@ -236,7 +241,7 @@
     <sys:String x:Key="Lathe_FldLength">길이</sys:String>
     <sys:String x:Key="Lathe_FldDepth">깊이</sys:String>
     <sys:String x:Key="Lathe_FldGroove">홈 폭</sys:String>
-    <!-- 도면 구석의 설정 상자: 치수선이 나르지 않는 것들(이송·공구·주축·나사 방식). -->
+    <!-- 도면 구석의 설정 상자: 치수선이 나르지 않는 것들(이송·공구·스핀들·나사 방식). -->
     <sys:String x:Key="Lathe_Settings">가공 설정</sys:String>
     <sys:String x:Key="Lathe_StockDiameter">소재 지름 (mm)</sys:String>
     <sys:String x:Key="Lathe_StartDiameter">시작 지름 (mm)</sys:String>
@@ -253,7 +258,7 @@
     <sys:String x:Key="Lathe_Feed">이송 (mm/min)</sys:String>
     <sys:String x:Key="Lathe_PlungeFeed">플런지 이송 (mm/min)</sys:String>
     <sys:String x:Key="Lathe_Clearance">안전 거리 (mm)</sys:String>
-    <sys:String x:Key="Lathe_Spindle">주축</sys:String>
+    <sys:String x:Key="Lathe_Spindle">스핀들</sys:String>
     <sys:String x:Key="Lathe_SpindleFixed">고정 회전수</sys:String>
     <sys:String x:Key="Lathe_SpindleCss">일정 표면속도</sys:String>
     <sys:String x:Key="Lathe_SpindleRpm">회전수 (rpm, 0 = 건드리지 않음)</sys:String>
@@ -263,7 +268,7 @@
     <sys:String x:Key="Lathe_Threading">나사 방식</sys:String>
     <sys:String x:Key="Lathe_ThreadCanned">G76 캔드 사이클 (패스를 컨트롤러가 계산)</sys:String>
     <sys:String x:Key="Lathe_ThreadRepeated">G33 반복 패스 (패스를 여기서 계산)</sys:String>
-    <sys:String x:Key="Lathe_ThreadingNote">나사 가공은 이송을 주축에 묶어야 합니다 — grblHAL 중에서도 일부 빌드만 G33·G76을 받습니다.</sys:String>
+    <sys:String x:Key="Lathe_ThreadingNote">나사 가공은 이송을 스핀들에 묶어야 합니다 — grblHAL 중에서도 일부 빌드만 G33·G76을 받습니다.</sys:String>
     <sys:String x:Key="Lathe_Preview">미리보기</sys:String>
     <sys:String x:Key="Lathe_PreviewSteps">단계별 설명</sys:String>
     <sys:String x:Key="Lathe_PreviewEmpty">(치수를 고치면 프로그램이 만들어집니다)</sys:String>
@@ -292,8 +297,8 @@
     <sys:String x:Key="Lathe_ActionMotion">이송 · 기타</sys:String>
     <sys:String x:Key="Lathe_ActRapid">급속 이송 (G0)</sys:String>
     <sys:String x:Key="Lathe_ActFeed">절삭 이송 (G1)</sys:String>
-    <sys:String x:Key="Lathe_ActSpindleOn">주축 회전</sys:String>
-    <sys:String x:Key="Lathe_ActSpindleOff">주축 정지</sys:String>
+    <sys:String x:Key="Lathe_ActSpindleOn">스핀들 회전</sys:String>
+    <sys:String x:Key="Lathe_ActSpindleOff">스핀들 정지</sys:String>
     <sys:String x:Key="Lathe_ActDwell">대기</sys:String>
     <sys:String x:Key="Lathe_ActComment">메모</sys:String>
     <sys:String x:Key="Lathe_ActionFields">동작 설정</sys:String>
@@ -354,8 +359,8 @@
     <sys:String x:Key="Lathe_StepGrooveShort">홈 Ø{0} 폭 {1} 위치 {2}</sys:String>
     <sys:String x:Key="Lathe_StepBoreShort">내경 Ø{0}→Ø{1} 깊이 {2}</sys:String>
     <sys:String x:Key="Lathe_StepThreadShort">나사 M{0}×{1} 길이 {2}</sys:String>
-    <sys:String x:Key="Lathe_StepSpindleOn">주축 {0} {1}</sys:String>
-    <sys:String x:Key="Lathe_StepSpindleOff">주축 정지</sys:String>
+    <sys:String x:Key="Lathe_StepSpindleOn">스핀들 {0} {1}</sys:String>
+    <sys:String x:Key="Lathe_StepSpindleOff">스핀들 정지</sys:String>
     <sys:String x:Key="Lathe_StepDwell">대기 {0}초</sys:String>
     <sys:String x:Key="Lathe_StepComment">메모: {0}</sys:String>
     <!-- 밀링 마법사 — 간이 CAM. 면치기·사각 포켓·원형 포켓(구멍)을 G코드로 만들고 작업에 불러온다. -->
@@ -398,7 +403,7 @@
     <sys:String x:Key="Milling_Tool">공구 지름 (mm)</sys:String>
     <sys:String x:Key="Milling_Feed">이송 (mm/min)</sys:String>
     <sys:String x:Key="Milling_PlungeFeed">플런지 이송 (mm/min)</sys:String>
-    <sys:String x:Key="Milling_Spindle">주축 회전수 (rpm, 0 = 건드리지 않음)</sys:String>
+    <sys:String x:Key="Milling_Spindle">스핀들 회전수 (rpm, 0 = 건드리지 않음)</sys:String>
     <sys:String x:Key="Milling_SafeZ">안전 높이 (mm)</sys:String>
     <sys:String x:Key="Milling_StepDown">1회 절입 (mm)</sys:String>
     <sys:String x:Key="Milling_StepOver">옆 이동 (공구 지름 %)</sys:String>

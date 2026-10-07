@@ -134,9 +134,6 @@
                         Content="{DynamicResource Common_Cancel}" IsEnabled="False"
                         AutomationProperties.AutomationId="probing.button.cancel" />
             </StackPanel>
-
-            <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,6,0,0"
-                       Text="{DynamicResource Probing_RequiresConnection}" />
         </StackPanel>
     </Border>
 </UserControl>
