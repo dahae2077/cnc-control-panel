@@ -98,6 +98,12 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             Painted(session, drawing, Color.FromRgb(0x1F, 0x1F, 0x1F)).Should().BeGreaterThan(1000,
                 "the cut's own shape must have been drawn, not only laid out");
 
+            // The script and the GCode are two views of one program, so their boxes are the same
+            // height: one taller than the other would read as one of them being the important one.
+            session.Ui.Require<TextBox>("lathe.text.script").ActualHeight.Should()
+                .Be(session.Ui.Require<TextBox>("lathe.text.gcode").ActualHeight,
+                    "the script and the GCode boxes are the same height");
+
             string page = Path.Combine(artifacts.Root, "lathe-console.png");
             session.Ui.CaptureElement("lathe.view", page);
             Output.WriteLine($"lathe console page: {page}");

@@ -694,8 +694,6 @@
                     <DockPanel Grid.Column="0">
                         <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Lathe_Script}"
                                    Style="{StaticResource SectionHeader}" />
-                        <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Lathe_ScriptHint}"
-                                   Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,4,0,4" />
                         <TextBox Text="{Binding ScriptText, UpdateSourceTrigger=PropertyChanged}"
                                  AcceptsReturn="True" TextWrapping="NoWrap"
                                  FontFamily="Consolas" FontSize="13"
