@@ -402,6 +402,32 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
         });
 
     /// <summary>
+    /// The handles between the console's groups resize the groups they sit between. A handle is drawn
+    /// at the right edge of a column but still <b>belongs</b> to it, so it must resize that column and
+    /// the next one — with the default behaviour it took the column before and the one after the next,
+    /// and dragging the 미리보기|시퀀스 handle moved the 동작 column instead.
+    /// </summary>
+    [Fact]
+    public void TheGroupHandles_ResizeTheGroupsTheySitBetween() =>
+        RunScenario("lathe-group-handles", (session, _) =>
+        {
+            session.Ui.SelectTab("shell.tab.lathe");
+
+            List<GridSplitter> handles = session.Ui.FindAll<GridSplitter>()
+                .Where(handle => handle.ResizeDirection == GridResizeDirection.Columns
+                                 && handle.HorizontalAlignment == HorizontalAlignment.Right)
+                .ToList();
+
+            handles.Should().HaveCount(2, "one between each pair of groups");
+
+            foreach (GridSplitter handle in handles)
+            {
+                handle.ResizeBehavior.Should().Be(GridResizeBehavior.CurrentAndNext,
+                    $"the handle in column {Grid.GetColumn(handle)} must resize that column and the next");
+            }
+        });
+
+    /// <summary>
     /// Waits for the app's connect-time settings queries to finish before a run begins. The settings
     /// listing is a conversation of its own and a job started under it answers over its lines; the
     /// existing streaming scenarios leave the same gap by loading a file first, so this one waits.

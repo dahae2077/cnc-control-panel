@@ -658,19 +658,24 @@
 
             <!-- The boundaries between the three groups: drag one to give a group more room. The handles
                  sit in the groups' own right margin and are drawn as a rule, so it is plain where they
-                 are — an invisible splitter is a resize nobody finds. -->
+                 are — an invisible splitter is a resize nobody finds.
+
+                 CurrentAndNext, not the default PreviousAndNext: the splitter is drawn at the right
+                 edge of a column while *being* in it, so Previous-and-Next would take the column before
+                 it and the one after the next — dragging the 미리보기|시퀀스 handle moved the 동작
+                 column instead of the preview. Current is the column the handle belongs to. -->
             <GridSplitter Grid.Column="0" Width="6" HorizontalAlignment="Right"
                           Background="#484848" ResizeDirection="Columns"
-                          ResizeBehavior="PreviousAndNext" />
+                          ResizeBehavior="CurrentAndNext" />
             <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Right"
                           Background="#484848" ResizeDirection="Columns"
-                          ResizeBehavior="PreviousAndNext" />
+                          ResizeBehavior="CurrentAndNext" />
         </Grid>
 
-        <!-- The boundary between the working row and the program strip below it. -->
+        <!-- The boundary between the working row and the program strip below it (same rule sideways). -->
         <GridSplitter Grid.Row="0" Height="6" VerticalAlignment="Bottom"
                       HorizontalAlignment="Stretch" Background="#484848"
-                      ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" />
+                      ResizeDirection="Rows" ResizeBehavior="CurrentAndNext" />
 
         <!-- ── 4. The program: the Korean script on the left, the GCode on the right ── -->
         <Border Grid.Row="1" Style="{StaticResource SectionCard}" Margin="0,8,0,0">
