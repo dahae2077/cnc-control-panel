@@ -17,9 +17,17 @@
       It is one view because two screens share it: the main screen, whose centre is the loaded program,
       and the lathe console, whose centre is the console. Declaring order is placement in a DockPanel:
       the first Right child takes the rightmost strip and the second sits to the left of it.
+
+      The machine column is 360 wide, not 420 (2026-10-07): the DRO and the machine widgets need far
+      less than that, and the width was going to the program/viewer in the middle. What sets the floor
+      is the jog pad — measured, jog.view asks for 346 (four 76px keys, the gap before Z, its own
+      padding), so 360 keeps every finger target at full size. The two widgets that asked for more
+      were trimmed to fit instead of the column being left to them: the coolant's labels moved above
+      their toggles, and the MDI hint wraps (measured demands at 420: coolant 194.5 in a half column
+      that is 177 at 360, MDI 365.6).
     -->
     <DockPanel>
-        <DockPanel DockPanel.Dock="Right" Width="420" Margin="6,0,0,0">
+        <DockPanel DockPanel.Dock="Right" Width="360" Margin="6,0,0,0">
             <!-- MDI input — bottom of the rightmost column. -->
             <mdi:MDIView DockPanel.Dock="Bottom" DataContext="{Binding MDI}" />
             <!-- Jog — the most used manual control, so it is never hidden behind a quick tab.

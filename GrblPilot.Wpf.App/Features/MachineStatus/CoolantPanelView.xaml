@@ -6,9 +6,12 @@
 
     <!-- Coolant panel — flood / mist toggles. The host passes the StatusViewModel as DataContext.
 
-         It shares a row with the spindle (GrblTabView), so it is laid out for half the column: the
-         title on its own line and the two toggles side by side under it. The toggles stay a fingertip
-         tall (44px) — compact is about the chrome, not the targets.
+         It shares a row with the spindle (MachineSidePanelsView), so it is laid out for half the
+         column: the title on its own line, then the two toggles side by side with their name above
+         each. The name sits *over* its toggle, not beside it: measured, a label in front of a toggle
+         made the pair 194.5 wide, which is more than the 177 its half of the column now has, and the
+         mist toggle was being clipped. The toggles stay a fingertip tall (44px) and are 60 wide — the
+         room the label gave back goes to the target, not to the chrome.
 
          The Avalonia view styled the toggles with `Style Selector="ToggleButton:checked"`; the WPF
          equivalent is a Style with a Trigger. BasedOn is REQUIRED here: a custom Style replaces the
@@ -23,16 +26,17 @@
 
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,10,0">
-                    <TextBlock Text="{DynamicResource Grbl_CoolantFlood}" VerticalAlignment="Center"
-                               FontSize="14" Margin="0,0,5,0" />
+                <StackPanel Grid.Column="0" HorizontalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Grbl_CoolantFlood}"
+                               FontSize="13" HorizontalAlignment="Center"
+                               TextAlignment="Center" Margin="0,0,0,1" />
                     <ToggleButton IsChecked="{Binding IsFlood}"
                                   Command="{Binding CoolantFloodToggleCommand}"
-                                  Width="48" Height="44" FontSize="12" FontWeight="SemiBold"
+                                  Width="60" Height="44" FontSize="12" FontWeight="SemiBold"
                                   AutomationProperties.AutomationId="coolant.toggle.flood">
                         <ToggleButton.Style>
                             <Style TargetType="ToggleButton"
@@ -52,12 +56,13 @@
                     </ToggleButton>
                 </StackPanel>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal">
-                    <TextBlock Text="{DynamicResource Grbl_CoolantMist}" VerticalAlignment="Center"
-                               FontSize="14" Margin="0,0,5,0" />
+                <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+                    <TextBlock Text="{DynamicResource Grbl_CoolantMist}"
+                               FontSize="13" HorizontalAlignment="Center"
+                               TextAlignment="Center" Margin="0,0,0,1" />
                     <ToggleButton IsChecked="{Binding IsMist}"
                                   Command="{Binding CoolantMistToggleCommand}"
-                                  Width="48" Height="44" FontSize="12" FontWeight="SemiBold"
+                                  Width="60" Height="44" FontSize="12" FontWeight="SemiBold"
                                   AutomationProperties.AutomationId="coolant.toggle.mist">
                         <ToggleButton.Style>
                             <Style TargetType="ToggleButton"
