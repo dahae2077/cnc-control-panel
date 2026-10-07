@@ -1,94 +1,60 @@
 # GrblPilot
 
-Grbl/GrblHAL GCode 송신기. 이 저장소는 원본 **ioSender**(WPF, v2.x)를 **Avalonia 기반으로 재작성한 v3 앱 GrblPilot**의 소스입니다.
+Grbl/GrblHAL 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱 애플리케이션. UI는 **WPF 단일 헤드**입니다.
 
-- 솔루션: `GrblPilot.slnx` (7개 프로젝트) — `dotnet build GrblPilot.slnx`
-- 앱 실행: `dotnet run --project GrblPilot.Avalonia.App`
-- 테스트: `dotnet test GrblPilot.Core.Tests` · `GrblPilot.IntegrationTests` · `GrblPilot.E2ETests`
+원본 **ioSender**(WPF, v2.x — Io Engineering, Terje Io)를 기반으로 재작성한 v3 앱입니다.
+레거시 v2 트리(`CNC *`·`ioSender`·`ioSender XL`·`Grbl Config App`)는 저장소에서 제거했고 이력은 git에 남아 있습니다.
 
-**라이선스 / 귀속**: BSD 3-clause — 원저작 **ioSender / Io Engineering (Terje Io)** 의 라이선스와 저작권 고지를 그대로 따릅니다
-(`LICENSE` 및 각 소스 파일의 `part of ioSender ...` 헤더 참조). 원본 WPF 앱(v2.x)과 XL 에디션은
-`ioSender/`, `ioSender XL/`에 레거시로 남아 있으며, 아래 문서는 원본 ioSender 프로젝트의 설명을 유지합니다.
+## 프로젝트 구성
 
----
+| 프로젝트 | 역할 |
+|----------|------|
+| `GrblPilot.Core` | 순수 비즈니스 로직 — GCode 파싱, Grbl 프로토콜·상태, 기계 상태, 잡 러너 |
+| `GrblPilot.Infrastructure` | 통신 구현 — Serial · Telnet · WebSocket |
+| `GrblPilot.UI` | ViewModel + 서비스 계약 (UI 프레임워크 무의존) |
+| `GrblPilot.Wpf.App` | WPF 뷰 + Generic Host (**단일 UI 헤드**) |
+| `GrblPilot.Wpf.ViewerHarness` | 뷰어 단독 하네스 — G코드 주입·FPS 계기판 |
+| `GrblPilot.Core.Tests` · `GrblPilot.IntegrationTests` · `GrblPilot.UITests` | 단위 · 순수 통합 · UI 시나리오 테스트 |
+| `GrblSimulator` | TCP 기반 가상 GrblHAL 컨트롤러 (UITests가 in-process로 띄운다) |
 
-## ioSender - a gcode sender for grblHAL and Grbl controllers
+`Vector-master/`는 `GrblPilot.Core`가 ProjectReference로 쓰는 벤더 라이브러리(`RP.Math`, `RP.Math.Vector3` — Richard Potter)입니다.
 
----
+## 빌드 · 실행
 
-Please check out the [Wiki](https://github.com/terjeio/Grbl-GCode-Sender/wiki) for further details.
+```bash
+dotnet build GrblPilot.slnx
 
-8-bit Arduino controllers needs _Toggle DTR_ selected in order to reset the controller on connect. Behaviour may be erratic if not set.
+# 빌드 → 실행 (실행 중 인스턴스를 먼저 종료한다 — 떠 있는 앱은 .exe 를 잠근다)
+pwsh tools/build-and-run.ps1
+pwsh tools/build-and-run.ps1 -NoStart   # 빌드만
+pwsh tools/build-and-run.ps1 -Stop      # 종료만
 
-![Toggle DTR](Media/Sender8.png)
+# 시뮬레이터 + 앱을 함께 띄워 수동 디버깅 (-Stop 으로 정리)
+pwsh tools/run-app-with-simulator.ps1
 
-#### Edge pre-releases
+# 뷰어 단독 하네스 (FPS 계기판)
+dotnet run --project GrblPilot.Wpf.ViewerHarness -- --measure=50000:10
+```
 
-Edge pre-releases can be [downloaded from here](https://www.io-engineering.com/downloads), they contains changes yet to be incorporated in a main release and might be buggy and even break existing functionality.  
-Use with care and please [post feedback](https://github.com/terjeio/ioSender/discussions/436) on any issues encountered!
+## 테스트
 
-No prereleases yet for v2.0.48.
+```bash
+dotnet test GrblPilot.Core.Tests
+dotnet test GrblPilot.IntegrationTests
+dotnet test GrblPilot.UITests
+dotnet test GrblSimulator/GrblSimulator.Tests/GrblSimulator.Tests.csproj
+```
 
-#### General
+`GrblPilot.UITests`는 실제 창(활성화하지 않음)을 렌더하고 실제 TCP로 시뮬레이터에 연결하는 실기 경로 시나리오입니다.
+UI를 관찰·검증할 때는 이 in-process 경로를 먼저 씁니다.
 
-If you want to test ioSender with grblHAL but do not have a board yet you can use the [grblHAL simulator](https://github.com/grblHAL/Simulator).
-Build it with the [Web Builder](https://svn.io-engineering.com:8443/?driver=Simulator&board=Windows), unpack the .exe-files in the downloaded .zip somewhere and
-open a command window (cmd or PowerShell) in the folder by \<Shift\>+Right clicking in it, select _Open PowerShell window here_ or
-_Open command window here_ from the popup menu to open it.
-Then find your computers IP address by typing `ipconfig` - the IP address can be found in the report generated.  
-Run the simulator by typing `./grblHAL_sim -p 23` - 23 is the default Telnet port number and you may have to change it if a Telnet server is already running on the machine.
-Leave the window open.  
-Now start ioSender and select the _Network_ tab in the sender connection dialog, change the port number if you run the simulator with a different port,
-type in your computers IP address and click _Ok_ to connect.  
-You can run gcode programs, jog, access settings etc. but _not_ use gcodes that needs input - e.g. probing.  
-The simulator can be stopped by typing \<Ctrl\>+C in the command window or by closing it.
+## 문서
 
----
+- `AGENTS.md` — 아키텍처·코딩 원칙·검증 절차 (작업 시작 전 필독)
+- `docs/` — 재설계·이행 설계 문서, `docs/project-status.md` (현재 상태)
+- `changelog.md` — 버전 이력
 
-Latest release is [2.0.47](https://github.com/terjeio/ioSender/releases/tag/2.0.47), see the [changelog](changelog.md) for details. 
+## 라이선스 / 귀속
 
----
-
-Some UI examples:
-
-![Sender](Media/Sender.png)
-
-Main screen.
-<br><br>
-
-![3D view](Media/Sender2.png)
-
-3D view of program, with live update of tool marker.
-<br><br>
-
-![3D view](Media/Sender2_XL.png)
-
-XL version, German translation.
-<br><br>
-
-![Jog flyout](Media/Sender7.png)
-
-Jogging flyout, supports up to 9 axes. The sender also supports keyboard jogging with \<Shift\> \(speed\) and \<Ctrl\> \(distance\) modifiers.
-<br><br>
-
-![Easy configuration](Media/Sender3.png)
-
-Advanced grbl configuration with on-screen documentation. UI is dynamically generated from data in a file and/or from the controller.
-<br><br>
-
-![Probing options](Media/Sender4.png)
-
-Probing options.
-<br><br>
-
-![Easy configuration](Media/Sender5.png)
-
-Lathe mode.
-<br><br>
-
-![Easy configuration](Media/Sender6.png)
-
-Conversational programming for Lathe Mode. Threading requires [grblHAL](https://github.com/grblHAL) controller with driver that has spindle sync support.
-
----
-2026-04-29
+BSD 3-clause. 원저작 **ioSender / Io Engineering (Terje Io)** 의 라이선스와 저작권 고지를 따릅니다 —
+`LICENSE` 및 각 소스 파일의 `part of ioSender ...` 헤더를 참조하십시오.
