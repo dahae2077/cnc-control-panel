@@ -1,7 +1,7 @@
 /*
  * ToolpathProjection.cs - part of ioSender Core library
  *
- * v0.01 / 2026-10-04 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -40,7 +40,7 @@ namespace GrblPilot.Core.GCode.Viewer;
 
 /// <summary>
 /// Screen-space line buffers produced by <see cref="ToolpathProjector"/>, one per move
-/// type plus the executed prefix.
+/// type plus the executed prefix and the moves that leave the machine's travel.
 /// <para>
 /// Each buffer holds pixel pairs — x1, y1, x2, y2 — which is exactly the layout a
 /// line-list draw call wants, so the renderer can hand the array over without copying.
@@ -55,11 +55,13 @@ public sealed class ToolpathProjection
     private float[] _rapid = new float[InitialCapacity];
     private float[] _retract = new float[InitialCapacity];
     private float[] _executed = new float[InitialCapacity];
+    private float[] _outside = new float[InitialCapacity];
 
     private int _cutLength;
     private int _rapidLength;
     private int _retractLength;
     private int _executedLength;
+    private int _outsideLength;
 
     /// <summary>Cutting moves (G1/G2/G3/G5/G33/G76) as pixel pairs.</summary>
     public float[] Cut => _cut;
@@ -88,9 +90,19 @@ public sealed class ToolpathProjection
     /// <summary>Used length of <see cref="Executed"/>.</summary>
     public int ExecutedLength => _executedLength;
 
+    /// <summary>
+    /// Moves that leave the machine's travel, drawn over the path in the alarm colour. Empty
+    /// unless the projection was given the machine's travel (see <see cref="TravelLimits"/>).
+    /// </summary>
+    public float[] Outside => _outside;
+
+    /// <summary>Used length of <see cref="Outside"/>.</summary>
+    public int OutsideLength => _outsideLength;
+
     /// <summary>True when anything is visible in the current view.</summary>
     public bool HasContent =>
-        _cutLength > 0 || _rapidLength > 0 || _retractLength > 0 || _executedLength > 0;
+        _cutLength > 0 || _rapidLength > 0 || _retractLength > 0
+        || _executedLength > 0 || _outsideLength > 0;
 
     /// <summary>Drop the contents but keep the buffers, so the next frame reuses them.</summary>
     public void Clear()
@@ -99,6 +111,7 @@ public sealed class ToolpathProjection
         _rapidLength = 0;
         _retractLength = 0;
         _executedLength = 0;
+        _outsideLength = 0;
     }
 
     public void AddCut(float x1, float y1, float x2, float y2) =>
@@ -112,6 +125,9 @@ public sealed class ToolpathProjection
 
     public void AddExecuted(float x1, float y1, float x2, float y2) =>
         Add(ref _executed, ref _executedLength, x1, y1, x2, y2);
+
+    public void AddOutside(float x1, float y1, float x2, float y2) =>
+        Add(ref _outside, ref _outsideLength, x1, y1, x2, y2);
 
     private static void Add(ref float[] buffer, ref int length, float x1, float y1, float x2, float y2)
     {

@@ -125,6 +125,7 @@ public class GCodeViewerConfigViewModelTests
         config.ToolOriginColor.Should().Be(GCodeViewerPalette.Dark.ToolOrigin);
         config.GridColor.Should().Be(GCodeViewerPalette.Dark.Grid);
         config.HighlightColor.Should().Be(GCodeViewerPalette.Dark.Highlight);
+        config.OverrunMotionColor.Should().Be(GCodeViewerPalette.Dark.OverrunMotion);
 
         GCodeViewerPalette.For(isDark: false).ApplyTo(config);
 
@@ -135,6 +136,7 @@ public class GCodeViewerConfigViewModelTests
         config.ToolOriginColor.Should().Be(GCodeViewerPalette.Light.ToolOrigin);
         config.GridColor.Should().Be(GCodeViewerPalette.Light.Grid);
         config.HighlightColor.Should().Be(GCodeViewerPalette.Light.Highlight);
+        config.OverrunMotionColor.Should().Be(GCodeViewerPalette.Light.OverrunMotion);
     }
 
     [Fact]
@@ -148,7 +150,8 @@ public class GCodeViewerConfigViewModelTests
                      ("rapid", GCodeViewerPalette.Light.RapidMotion),
                      ("retract", GCodeViewerPalette.Light.RetractMotion),
                      ("tool", GCodeViewerPalette.Light.ToolOrigin),
-                     ("highlight", GCodeViewerPalette.Light.Highlight)
+                     ("highlight", GCodeViewerPalette.Light.Highlight),
+                     ("overrun", GCodeViewerPalette.Light.OverrunMotion)
                  })
         {
             Luminance(colour).Should().BeLessThan(0.5, $"the {name} colour must read on a light viewer");

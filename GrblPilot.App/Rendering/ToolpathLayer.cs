@@ -166,7 +166,8 @@ internal sealed class ToolpathLayer
         using DrawingContext context = ((DrawingVisual)_visuals[visual]).RenderOpen();
 
         _toolpath.Render(context, viewModel.Geometry, viewModel.Camera, viewport,
-            viewModel.Config, viewModel.ExecutedSegmentCount, moving, from, to);
+            viewModel.Config, viewModel.ExecutedSegmentCount, moving, from, to,
+            viewModel.MachineEnvelope);
     }
 
     /// <summary>Empty one of the path visuals.</summary>
@@ -182,17 +183,31 @@ internal sealed class ToolpathLayer
             ^ BitConverter.DoubleToInt64Bits(camera.Distance)
             ^ BitConverter.DoubleToInt64Bits(camera.Target.X + camera.Target.Y * 3d + camera.Target.Z * 7d)
             ^ camera.ViewMode
-            ^ SliceKey(viewModel.Config);
+            ^ ViewKey(viewModel);
     }
 
     /// <summary>
-    /// The viewer's slice as part of that key. It is in the key because moving the plane changes what is
-    /// drawn without changing the geometry, the camera or anything else the key already holds — and a
+    /// What the slice and the machine's travel put into that key. They are in the key because either
+    /// changes what is drawn — the plane hides moves, the travel decides which of them are drawn as
+    /// overruns — without changing the geometry, the camera or anything else the key already holds. A
     /// change the key misses is a change the paint never hears about.
     /// </summary>
-    private static long SliceKey(IGCodeViewerConfig config) => config.SliceEnabled
-        ? BitConverter.DoubleToInt64Bits(config.SlicePosition)
-          ^ config.SliceAxis * 3L
-          ^ (config.SliceKeepAbove ? 1L : 0L)
-        : 0L;
+    private static long ViewKey(GCodeViewerViewModel viewModel)
+    {
+        IGCodeViewerConfig config = viewModel.Config;
+
+        long key = config.SliceEnabled
+            ? BitConverter.DoubleToInt64Bits(config.SlicePosition)
+              ^ config.SliceAxis * 3L
+              ^ (config.SliceKeepAbove ? 1L : 0L)
+            : 0L;
+
+        if (viewModel.MachineEnvelope is not { } envelope)
+            return key;
+
+        return key
+            ^ BitConverter.DoubleToInt64Bits(envelope.Min[0] + envelope.Max[0])
+            ^ BitConverter.DoubleToInt64Bits(envelope.Min[1] + envelope.Max[1])
+            ^ BitConverter.DoubleToInt64Bits(envelope.Min[2] + envelope.Max[2]);
+    }
 }

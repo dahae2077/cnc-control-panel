@@ -38,6 +38,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 using System.Numerics;
 
+using GrblPilot.Core.GCode.Tokens;
+
 namespace GrblPilot.Core.GCode.Viewer;
 
 /// <summary>
@@ -143,9 +145,17 @@ public static class ToolpathProjector
     /// drawn this way, one slice a frame, so the frame the camera settles on never costs what the whole
     /// path costs (see <c>ToolpathCanvas.DrawToolpath</c>).
     /// </param>
+    /// <param name="slice">
+    /// What of the path is drawn: everything on one side of a plane (see <see cref="ToolpathSlice"/>).
+    /// </param>
+    /// <param name="envelope">
+    /// The machine's travel, or null while it is unknown. Moves that leave it are emitted again into
+    /// <see cref="ToolpathProjection.Outside"/>, which is what the view draws in the alarm colour.
+    /// </param>
     public static void Project(ToolpathGeometry geometry, ViewerCamera camera,
         ViewportSize viewport, int executedSegmentCount, ToolpathProjection projection,
-        int stride = 1, int from = 0, int to = -1, ToolpathSlice slice = default)
+        int stride = 1, int from = 0, int to = -1, ToolpathSlice slice = default,
+        GcodeBoundingBox? envelope = null)
     {
         ArgumentNullException.ThrowIfNull(geometry);
         ArgumentNullException.ThrowIfNull(camera);
@@ -191,6 +201,15 @@ public static class ToolpathProjector
 
             if (!Clip(ref a, ref b, viewport) || IsSubPixel(a, b))
                 continue;
+
+            // The machine's travel is read from the move's own endpoints, not from the part of it the slice
+            // leaves: a move the machine cannot reach does so whatever the operator's plane cuts off it.
+            if (envelope is { } travel
+                && (TravelLimits.IsOutside(travel, start.X, start.Y, start.Z)
+                    || TravelLimits.IsOutside(travel, end.X, end.Y, end.Z)))
+            {
+                projection.AddOutside(a.X, a.Y, b.X, b.Y);
+            }
 
             switch ((ToolpathMoveType)geometry.Kinds[index])
             {

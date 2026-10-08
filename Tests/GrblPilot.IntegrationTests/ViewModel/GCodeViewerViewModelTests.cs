@@ -348,4 +348,51 @@ public class GCodeViewerViewModelTests
 
         ((double)viewModel.MachineEnvelope!.Max[0]).Should().Be(400d);
     }
+
+    [Fact]
+    public void TravelOverruns_AreEmptyUntilTheControllerReportsTravel()
+    {
+        var viewModel = CreateViewModel();
+        Load(viewModel, "G0 X0 Y0 Z0", "G1 X10 Y0 Z0", "G1 X500 Y0 Z0");
+
+        viewModel.TravelOverruns.Should().BeEmpty(
+            "a machine nobody has asked how far it goes has no travel to leave");
+
+        IMachineState machine = _provider.GetRequiredService<IMachineState>();
+        machine.SetMaxTravel(new Point6D { X = 300d, Y = 200d, Z = 80d });
+
+        viewModel.TravelOverruns.Should().ContainSingle(
+            "the travel was reported after the program was loaded, and the walk keeps up with it");
+    }
+
+    [Fact]
+    public void TravelOverruns_NameTheMoveThatLeavesTheTravel()
+    {
+        IMachineState machine = _provider.GetRequiredService<IMachineState>();
+        machine.SetMaxTravel(new Point6D { X = 100d, Y = 100d, Z = 100d });
+
+        var viewModel = CreateViewModel();
+        Load(viewModel, "G0 X0 Y0 Z0", "G1 X10 Y0 Z0", "G1 X200 Y0 Z0");
+
+        IReadOnlyList<TravelOverrun> overruns = viewModel.TravelOverruns;
+
+        overruns.Should().ContainSingle("the last cut runs past the 100 mm the machine reaches on X");
+        overruns[0].LineNumber.Should().Be(3u, "the program line the offending move is on");
+        overruns[0].Position.X.Should().Be(10d, "the move is named where it starts");
+    }
+
+    [Fact]
+    public void TravelOverruns_AreDroppedWithTheProgramTheyWereFoundIn()
+    {
+        IMachineState machine = _provider.GetRequiredService<IMachineState>();
+        machine.SetMaxTravel(new Point6D { X = 100d, Y = 100d, Z = 100d });
+
+        var viewModel = CreateViewModel();
+        Load(viewModel, "G0 X0 Y0 Z0", "G1 X200 Y0 Z0");
+        viewModel.TravelOverruns.Should().ContainSingle();
+
+        Load(viewModel, "G0 X0 Y0 Z0", "G1 X10 Y0 Z0");
+
+        viewModel.TravelOverruns.Should().BeEmpty("what was outside the travel was the last program's");
+    }
 }

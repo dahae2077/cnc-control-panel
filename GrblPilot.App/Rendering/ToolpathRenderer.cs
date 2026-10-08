@@ -6,6 +6,7 @@
 
 using System.Windows;
 using System.Windows.Media;
+using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
 
 namespace GrblPilot.App.Rendering;
@@ -68,16 +69,23 @@ public sealed class ToolpathRenderer
     /// </param>
     /// <param name="from">First segment to draw; a slice of the complete path starts here.</param>
     /// <param name="to">One past the last segment to draw, or -1 for the rest of the program.</param>
+    /// <param name="envelope">
+    /// The machine's travel, or null while it is unknown. Moves that leave it are drawn over the path in
+    /// the alarm colour, because they are what the machine cannot make.
+    /// </param>
     public void Render(DrawingContext context, ToolpathGeometry geometry, ViewerCamera camera,
                        ViewportSize viewport, IGCodeViewerConfig config, int executedSegments,
-                       bool moving = false, int from = 0, int to = -1)
+                       bool moving = false, int from = 0, int to = -1, GcodeBoundingBox? envelope = null)
     {
         ToolpathProjector.Project(geometry, camera, viewport, executedSegments, _projection,
             moving ? ToolpathProjector.StrideForLength(geometry, camera, viewport, MovingPixelBudget) : 1,
             from, to,
             // What is drawn is what the slice keeps, which is where the plane stands rather than where the
             // moves were written — the projector cuts a crossing move at it (see ToolpathSlice).
-            new ToolpathSlice(config.SliceEnabled, config.SliceAxis, config.SlicePosition, config.SliceKeepAbove));
+            new ToolpathSlice(config.SliceEnabled, config.SliceAxis, config.SlicePosition, config.SliceKeepAbove),
+            // A box nobody has concluded says nothing about where the machine goes, so it is not handed on
+            // as one (see TravelLimits.IsKnown).
+            TravelLimits.IsKnown(envelope) ? envelope : null);
 
         DrawGroup(context, _projection.Rapid, _projection.RapidLength,
             config.RapidMotionColor, RapidThickness);
@@ -86,12 +94,19 @@ public sealed class ToolpathRenderer
         DrawGroup(context, _projection.Cut, _projection.CutLength,
             config.CutMotionColor, CutThickness);
 
-        // The executed prefix goes last so it stays visible over the path it traces.
+        // The executed prefix goes over the path so it stays visible on it.
         if (config.RenderExecuted)
         {
             DrawGroup(context, _projection.Executed, _projection.ExecutedLength,
                 config.HighlightColor, ExecutedThickness);
         }
+
+        const double overrunThickness = 2.5d;
+
+        // The moves that leave the machine's travel go last and thicker than anything else: they are what
+        // the operator has to see before the machine is asked to make them.
+        DrawGroup(context, _projection.Outside, _projection.OutsideLength,
+            config.OverrunMotionColor, overrunThickness);
     }
 
     /// <summary>Build one geometry from a pixel-pair buffer and stroke it.</summary>

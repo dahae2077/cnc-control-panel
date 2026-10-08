@@ -550,6 +550,61 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         return end == 0 ? low : high;
     }
 
+    // ── Where the program leaves the machine's travel ───
+
+    /// <summary>What the last look at the toolpath against the machine's travel found.</summary>
+    private (ToolpathGeometry Geometry, GcodeBoundingBox? Envelope, IReadOnlyList<TravelOverrun> Found) _travel =
+        (ToolpathGeometry.Empty, null, []);
+
+    /// <summary>
+    /// The moves of the loaded program that leave the machine's travel, in program order. Empty while the
+    /// controller has not said how far the machine goes.
+    /// </summary>
+    /// <remarks>
+    /// Held rather than walked on every read: the viewport readout asks for this on each frame, and a fresh
+    /// walk of a 50,000-move program per frame is work the answer does not need. What the walk is made
+    /// against is read here all the same, because the machine's travel arrives when the controller says so
+    /// — neither before nor after the program in any order this object is told about (the box itself is
+    /// rebuilt only when the limits change, so the walk is made once for each pair).
+    /// </remarks>
+    public IReadOnlyList<TravelOverrun> TravelOverruns
+    {
+        get
+        {
+            ScanTravelOverruns();
+            return _travel.Found;
+        }
+    }
+
+    /// <summary>
+    /// Walk the toolpath against the machine's travel, when either of them is not what the last walk was
+    /// made against. Nothing is walked when neither has moved, so this is cheap between frames.
+    /// </summary>
+    private void ScanTravelOverruns()
+    {
+        ToolpathGeometry geometry = _program.Geometry;
+        GcodeBoundingBox? envelope = _envelope.Box;
+
+        if (ReferenceEquals(_travel.Geometry, geometry) && ReferenceEquals(_travel.Envelope, envelope))
+            return;
+
+        _travel = (geometry, envelope, TravelLimits.Overruns(geometry, envelope));
+    }
+
+    /// <summary>
+    /// Walk it and say so, for the change the view has to be told about: the viewport draws these moves, so
+    /// a program that has just been loaded brings a repaint with it.
+    /// </summary>
+    private void RefreshTravelOverruns()
+    {
+        IReadOnlyList<TravelOverrun> before = _travel.Found;
+
+        ScanTravelOverruns();
+
+        if (!ReferenceEquals(before, _travel.Found))
+            OnPropertyChanged(nameof(TravelOverruns));
+    }
+
     /// <summary>Re-announce a collaborator's change from here, which is the object the view binds to.</summary>
     private void OnCollaboratorChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -562,6 +617,10 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(SliceMinimum));
             OnPropertyChanged(nameof(SliceMaximum));
         }
+
+        // A new program, and the machine's travel, are both things the last walk was made against — the
+        // walk itself does nothing when neither has moved.
+        RefreshTravelOverruns();
     }
 
     public void Dispose()

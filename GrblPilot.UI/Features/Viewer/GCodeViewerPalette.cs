@@ -31,7 +31,8 @@ public sealed record GCodeViewerPalette(
     uint RetractMotion,
     uint ToolOrigin,
     uint Grid,
-    uint Highlight)
+    uint Highlight,
+    uint OverrunMotion)
 {
     /// <summary>The set for a dark viewer: the colours the viewer has always used.</summary>
     public static GCodeViewerPalette Dark { get; } = new(
@@ -41,7 +42,8 @@ public sealed record GCodeViewerPalette(
         RetractMotion: 0xFF008000,  // green
         ToolOrigin: 0xFF008000,     // green
         Grid: 0xFF808080,           // gray
-        Highlight: 0xFFDC143C);     // crimson
+        Highlight: 0xFFDC143C,      // crimson
+        OverrunMotion: 0xFFFF3B30); // alarm red
 
     /// <summary>The set for a light viewer: the same roles, darkened until they read on it.</summary>
     public static GCodeViewerPalette Light { get; } = new(
@@ -51,7 +53,8 @@ public sealed record GCodeViewerPalette(
         RetractMotion: 0xFF2E7D32,  // green
         ToolOrigin: 0xFF2E7D32,     // green
         Grid: 0xFFB0B0B0,           // gray
-        Highlight: 0xFFB00020);     // crimson
+        Highlight: 0xFFB00020,      // crimson
+        OverrunMotion: 0xFFB71C1C); // dark red
 
     /// <summary>The set that goes with the given theme variant.</summary>
     public static GCodeViewerPalette For(bool isDark) => isDark ? Dark : Light;
@@ -69,5 +72,6 @@ public sealed record GCodeViewerPalette(
         config.ToolOriginColor = ToolOrigin;
         config.GridColor = Grid;
         config.HighlightColor = Highlight;
+        config.OverrunMotionColor = OverrunMotion;
     }
 }

@@ -129,6 +129,7 @@ public partial class GCodeViewerConfig : ObservableObject, IGCodeViewerConfig
     private uint _toolOriginColor = 0xFF008000;    // Green
     private uint _gridColor = 0xFF808080;          // Gray
     private uint _highlightColor = 0xFFDC143C;     // Crimson
+    private uint _overrunColor = 0xFFFF3B30;       // Alarm red
 
     public uint CutMotionColor
     {
@@ -164,6 +165,12 @@ public partial class GCodeViewerConfig : ObservableObject, IGCodeViewerConfig
     {
         get => _highlightColor;
         set => SetProperty(ref _highlightColor, value);
+    }
+
+    public uint OverrunMotionColor
+    {
+        get => _overrunColor;
+        set => SetProperty(ref _overrunColor, value);
     }
 
     // ── Render mode ──

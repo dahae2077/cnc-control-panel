@@ -153,9 +153,13 @@ public sealed class ToolpathCanvas : FrameworkElement
 
         var viewport = new ViewportSize(ActualWidth, ActualHeight);
 
+        // The warning about the machine's travel rides the corner readout: the corner is where the viewport
+        // writes its words, and the two are read together.
+        string readout = ViewportReadouts.Corner(viewModel) + ViewportReadouts.Warning(viewModel);
+
         // WPF's FormattedText needs the DPI scale, so the renderer is told it rather than guessing.
         _decor.Render(context, viewModel.Bounds, viewModel.Camera, viewport, viewModel.Config,
-            viewModel.ToolMarker, ViewportReadouts.Corner(viewModel),
+            viewModel.ToolMarker, readout,
             VisualTreeHelper.GetDpi(this).PixelsPerDip, viewModel.MachineEnvelope);
 
         if (!viewModel.HasToolpath)

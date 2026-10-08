@@ -110,6 +110,9 @@ public interface IGCodeViewerConfig : INotifyPropertyChanged
     uint GridColor { get; set; }
     uint HighlightColor { get; set; }
 
+    /// <summary>Colour of the moves that leave the machine's travel (see <see cref="TravelLimits"/>).</summary>
+    uint OverrunMotionColor { get; set; }
+
     // ── Render mode ──
     /// <summary>0 = 3D, 1 = XY plane, 2 = XZ plane, 3 = YZ plane.</summary>
     int ViewMode { get; set; }

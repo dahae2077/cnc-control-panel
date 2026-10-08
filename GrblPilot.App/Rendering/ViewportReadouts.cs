@@ -97,6 +97,27 @@ internal static class ViewportReadouts
         return index < lengths.Count ? lengths[index] : 0d;
     }
 
+    /// <summary>
+    /// A warning about the loaded program, or an empty string when there is nothing to say.
+    /// </summary>
+    /// <remarks>
+    /// Written as its own line — it starts with a newline — so a caller can put it after the corner
+    /// readout and the two read as separate sentences. The moves it names are drawn in the alarm colour as
+    /// well; this says how many there are and where the first one is, which is what tells the operator
+    /// where to look.
+    /// </remarks>
+    public static string Warning(GCodeViewerViewModel viewModel)
+    {
+        IReadOnlyList<TravelOverrun> overruns = viewModel.TravelOverruns;
+
+        if (overruns.Count == 0)
+            return string.Empty;
+
+        return string.Format(CultureInfo.InvariantCulture,
+            "\nbeyond the machine's travel: {0} move(s), first on line {1}",
+            overruns.Count, overruns[0].LineNumber);
+    }
+
     /// <summary>The words the corner readout uses for a move, so both readouts name the same thing.</summary>
     private static string MoveName(ToolpathMoveType move) => move switch
     {
