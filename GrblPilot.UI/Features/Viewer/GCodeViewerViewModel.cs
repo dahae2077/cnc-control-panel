@@ -601,11 +601,15 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         return end == 0 ? low : high;
     }
 
-    // ── Where the program leaves the machine's travel ───
+    // ── What one walk over the loaded path finds ────────
 
-    /// <summary>What the last look at the toolpath against the machine's travel found.</summary>
-    private (ToolpathGeometry Geometry, GcodeBoundingBox? Envelope, IReadOnlyList<TravelOverrun> Found) _travel =
-        (ToolpathGeometry.Empty, null, []);
+    /// <summary>
+    /// What the last walk over the loaded toolpath found: where it leaves the machine's travel, and how far
+    /// it goes.
+    /// </summary>
+    private (ToolpathGeometry Geometry, GcodeBoundingBox? Envelope, IReadOnlyList<TravelOverrun> Overruns,
+             double CutLength, double RapidLength) _walk =
+        (ToolpathGeometry.Empty, null, [], 0d, 0d);
 
     /// <summary>
     /// The moves of the loaded program that leave the machine's travel, in program order. Empty while the
@@ -622,38 +626,63 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     {
         get
         {
-            ScanTravelOverruns();
-            return _travel.Found;
+            WalkPath();
+            return _walk.Overruns;
+        }
+    }
+
+    /// <summary>How far the loaded program's cutting moves travel, in millimetres.</summary>
+    public double CutLength
+    {
+        get
+        {
+            WalkPath();
+            return _walk.CutLength;
+        }
+    }
+
+    /// <summary>How far the loaded program's rapid moves travel, in millimetres.</summary>
+    public double RapidLength
+    {
+        get
+        {
+            WalkPath();
+            return _walk.RapidLength;
         }
     }
 
     /// <summary>
-    /// Walk the toolpath against the machine's travel, when either of them is not what the last walk was
-    /// made against. Nothing is walked when neither has moved, so this is cheap between frames.
+    /// Walk the loaded toolpath, when it or the machine's travel is not what the last walk was made against.
+    /// Nothing is walked when neither has moved, so this is cheap between frames.
     /// </summary>
-    private void ScanTravelOverruns()
+    /// <returns>True when it walked, false when what it would walk is what it already holds.</returns>
+    private bool WalkPath()
     {
         ToolpathGeometry geometry = _program.Geometry;
         GcodeBoundingBox? envelope = _envelope.Box;
 
-        if (ReferenceEquals(_travel.Geometry, geometry) && ReferenceEquals(_travel.Envelope, envelope))
-            return;
+        if (ReferenceEquals(_walk.Geometry, geometry) && ReferenceEquals(_walk.Envelope, envelope))
+            return false;
 
-        _travel = (geometry, envelope, TravelLimits.Overruns(geometry, envelope));
+        _walk = (geometry, envelope, TravelLimits.Overruns(geometry, envelope),
+            ToolpathMotion.LengthOf(geometry, ToolpathMoveType.Cut),
+            ToolpathMotion.LengthOf(geometry, ToolpathMoveType.Rapid));
+
+        return true;
     }
 
     /// <summary>
-    /// Walk it and say so, for the change the view has to be told about: the viewport draws these moves, so
-    /// a program that has just been loaded brings a repaint with it.
+    /// Walk it and say so, for the change the view has to be told about: the viewport draws these moves and
+    /// reports these distances, so a program that has just been loaded brings a repaint with it.
     /// </summary>
-    private void RefreshTravelOverruns()
+    private void RefreshPathWalk()
     {
-        IReadOnlyList<TravelOverrun> before = _travel.Found;
+        if (!WalkPath())
+            return;
 
-        ScanTravelOverruns();
-
-        if (!ReferenceEquals(before, _travel.Found))
-            OnPropertyChanged(nameof(TravelOverruns));
+        OnPropertyChanged(nameof(TravelOverruns));
+        OnPropertyChanged(nameof(CutLength));
+        OnPropertyChanged(nameof(RapidLength));
     }
 
     /// <summary>Re-announce a collaborator's change from here, which is the object the view binds to.</summary>
@@ -671,7 +700,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
 
         // A new program, and the machine's travel, are both things the last walk was made against — the
         // walk itself does nothing when neither has moved.
-        RefreshTravelOverruns();
+        RefreshPathWalk();
     }
 
     public void Dispose()

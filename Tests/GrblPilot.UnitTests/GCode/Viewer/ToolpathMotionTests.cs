@@ -73,4 +73,30 @@ public class ToolpathMotionTests
         ToolpathMotion.Distance(new Point3D(1d, 2d, 3d), new Point3D(1d, 2d, 8d))
             .Should().BeApproximately(5d, 1e-9);
     }
+
+    [Fact]
+    public void LengthOf_AddsUpOnlyTheMovesOfThatKind()
+    {
+        // A rapid out and a cut back, both 10 mm along X: the two kinds are added up apart.
+        ToolpathGeometry geometry = ViewerTestSupport.Build("G0 X10", "G1 X0");
+
+        ToolpathMotion.LengthOf(geometry, ToolpathMoveType.Rapid).Should().BeApproximately(10d, 1e-6);
+        ToolpathMotion.LengthOf(geometry, ToolpathMoveType.Cut).Should().BeApproximately(10d, 1e-6);
+        ToolpathMotion.LengthOf(geometry, ToolpathMoveType.Retract).Should().Be(0d);
+    }
+
+    [Fact]
+    public void LengthOf_MeasuresTheWholeMoveAndNotItsLongestAxis()
+    {
+        // A 3-4-5 move: the distance travelled is the straight line between the two points.
+        ToolpathGeometry geometry = ViewerTestSupport.Build("G0 X0 Y0 Z0", "G1 X3 Y4 Z0");
+
+        ToolpathMotion.LengthOf(geometry, ToolpathMoveType.Cut).Should().BeApproximately(5d, 1e-6);
+    }
+
+    [Fact]
+    public void LengthOf_WithoutMoves_IsZero()
+    {
+        ToolpathMotion.LengthOf(ToolpathGeometry.Empty, ToolpathMoveType.Cut).Should().Be(0d);
+    }
 }

@@ -44,10 +44,15 @@ internal static class ViewportReadouts
         if (!viewModel.HasToolpath)
             return position;
 
+        // The counters, what the program actually travels, and the size of the part: the distances are read
+        // off the moves themselves, and the size is what the loaded toolpath occupies.
         return string.Format(CultureInfo.InvariantCulture,
-            "{0}\n{1} moves  (cut {2} / rapid {3} / retract {4})",
+            "{0}\n{1} moves  (cut {2} / rapid {3} / retract {4})" +
+            "\npath  cut {5:F1} mm   rapid {6:F1} mm" +
+            "\npart  {7:F1} x {8:F1} x {9:F1} mm",
             position, viewModel.SegmentCount, viewModel.CutCount, viewModel.RapidCount,
-            viewModel.RetractCount);
+            viewModel.RetractCount, viewModel.CutLength, viewModel.RapidLength,
+            viewModel.Bounds.Size[0], viewModel.Bounds.Size[1], viewModel.Bounds.Size[2]);
     }
 
     /// <summary>

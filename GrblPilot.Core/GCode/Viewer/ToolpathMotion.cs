@@ -99,4 +99,32 @@ public static class ToolpathMotion
 
         return Math.Sqrt(dx * dx + dy * dy + dz * dz);
     }
+
+    /// <summary>
+    /// How far the moves of one kind travel in total, in millimetres.
+    /// </summary>
+    /// <param name="geometry">Toolpath to measure.</param>
+    /// <param name="moveType">Kind of move to add up.</param>
+    /// <remarks>
+    /// What the viewer's readout reports as the path's own statistics — how much of the program cuts and
+    /// how much of it travels. Read off the stored segments rather than kept as the geometry is built: the
+    /// geometry is already there, and a number nobody has asked for yet costs nothing to leave out.
+    /// </remarks>
+    public static double LengthOf(ToolpathGeometry geometry, ToolpathMoveType moveType)
+    {
+        ArgumentNullException.ThrowIfNull(geometry);
+
+        double total = 0d;
+        int segments = geometry.SegmentCount;
+
+        for (int index = 0; index < segments; index++)
+        {
+            if ((ToolpathMoveType)geometry.Kinds[index] != moveType)
+                continue;
+
+            total += Distance(geometry.StartOf(index), geometry.EndOf(index));
+        }
+
+        return total;
+    }
 }
