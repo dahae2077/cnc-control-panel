@@ -1,4 +1,5 @@
 using GrblPilot.Core.Extensions;
+using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Features;
 using GrblPilot.UI.Extensions;
@@ -73,6 +74,18 @@ public class FeatureModuleTests
         ],
     };
 
+    /// <summary>
+    /// The contracts a feature provides besides its own ViewModels — data the rest of the app reads
+    /// through the shared layer. Declared for the same reason as the map above: a module that starts
+    /// providing something else has to fail this test rather than pass quietly.
+    /// </summary>
+    private static readonly Dictionary<string, Type[]> ProvidedContracts = new()
+    {
+        // A program's G43 H… reads the tool table. The controller reports its work offsets, not the
+        // lengths of the tools, so the panel that owns the table is what the viewer asks.
+        ["Tools"] = [typeof(IToolLengthSource)],
+    };
+
     [Fact]
     public void TheModuleList_HoldsExactlyTheKnownFeatures()
     {
@@ -82,7 +95,7 @@ public class FeatureModuleTests
     }
 
     [Fact]
-    public void EveryModule_RegistersExactlyItsOwnViewModels()
+    public void EveryModule_RegistersExactlyWhatItOwns()
     {
         foreach (IFeatureModule module in FeatureModules.All)
         {
@@ -90,9 +103,13 @@ public class FeatureModuleTests
 
             module.Register(services);
 
+            Type[] expected = [.. OwnedViewModels[module.Name],
+                                  .. ProvidedContracts.GetValueOrDefault(module.Name, [])];
+
             services.Select(descriptor => descriptor.ServiceType)
-                .Should().BeEquivalentTo(OwnedViewModels[module.Name],
-                    $"the '{module.Name}' module registers exactly the ViewModels it owns and nothing else");
+                .Should().BeEquivalentTo(expected,
+                    $"the '{module.Name}' module registers exactly the ViewModels and contracts it " +
+                    "owns and nothing else");
         }
     }
 
@@ -124,6 +141,12 @@ public class FeatureModuleTests
                     $"'{module.Name}' must compose without any other feature registered " +
                     $"(missing: {viewModel.Name})");
             }
+
+            foreach (Type contract in ProvidedContracts.GetValueOrDefault(module.Name, []))
+            {
+                provider.GetService(contract).Should().NotBeNull(
+                    $"'{module.Name}' must provide '{contract.Name}' on its own as well");
+            }
         }
     }
 
@@ -140,5 +163,21 @@ public class FeatureModuleTests
             provider.GetService(viewModel).Should().NotBeNull(
                 $"{viewModel.Name} must resolve from AddGrblPilotUI()");
         }
+    }
+
+    /// <summary>
+    /// The tool table the viewer reads is the tools panel's own: asking for
+    /// <see cref="IToolLengthSource"/> from the whole application has to give the panel, not Core's
+    /// empty default.
+    /// </summary>
+    [Fact]
+    public void TheToolLengthSource_IsTheToolsPanelsTable()
+    {
+        var services = SharedComposition.Create();
+
+        using ServiceProvider provider = services.BuildServiceProvider();
+
+        provider.GetRequiredService<IToolLengthSource>()
+            .Should().BeSameAs(provider.GetRequiredService<ToolViewModel>());
     }
 }

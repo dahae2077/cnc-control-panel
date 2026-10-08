@@ -41,6 +41,7 @@ using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Diagnostics;
+using GrblPilot.Core.GCode.Viewer;
 
 namespace GrblPilot.UI.Features.Tools;
 
@@ -49,7 +50,7 @@ namespace GrblPilot.UI.Features.Tools;
 /// Backed by <see cref="IDiagnosticsService"/> for logging and
 /// <see cref="IMessageBoxService"/> for user interaction.
 /// </summary>
-public partial class ToolViewModel : ObservableObject
+public partial class ToolViewModel : ObservableObject, IToolLengthSource
 {
     private readonly IDiagnosticsService _diagnostics;
     private readonly IMessageBoxService _messageBox;
@@ -66,6 +67,22 @@ public partial class ToolViewModel : ObservableObject
     /// The tool table entries. Bind to a DataGrid or ListView.
     /// </summary>
     public ObservableCollection<ToolEntry> Tools { get; } = new();
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// This is the table a program's <c>G43 H…</c> reads: the controller reports its work offsets,
+    /// not the lengths of the tools, so the viewer asks the panel that owns them. Two entries with
+    /// the same tool number keep the last one's length — the grid shows one row per entry.
+    /// </remarks>
+    public IReadOnlyDictionary<int, double> GetToolLengths()
+    {
+        var lengths = new Dictionary<int, double>();
+
+        foreach (ToolEntry tool in Tools)
+            lengths[tool.ToolNumber] = tool.LengthOffset;
+
+        return lengths;
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanRemove))]

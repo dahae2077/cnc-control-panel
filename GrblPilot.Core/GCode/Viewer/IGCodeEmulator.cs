@@ -125,6 +125,19 @@ public interface IGCodeEmulator
     void SetWorkOffset(int coordinateSystem, Point3D offset);
 
     /// <summary>
+    /// Store a tool's length offset, so a program's <c>G43 H…</c> applies the same length the
+    /// operator's tool table holds.
+    /// </summary>
+    /// <param name="toolNumber">Tool number the program names with its H word.</param>
+    /// <param name="length">Length offset in millimetres.</param>
+    /// <remarks>
+    /// The controller reports the offsets it holds but not the lengths of the tools in its table,
+    /// so this is the only place a program's G43 can be resolved from. It outlives the state reset
+    /// that <see cref="Execute"/> performs: it is table data, not run state.
+    /// </remarks>
+    void SetToolLength(int toolNumber, double length);
+
+    /// <summary>
     /// Store the G92 offset the controller is already applying, so a program run after an
     /// operator zeroed the axes is placed where it will actually be cut.
     /// </summary>

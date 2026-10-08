@@ -274,10 +274,12 @@ public class GCodeParser : IGCodeParser
             {
                 Commands toolOffset = WordOf(result, ModalGroups.G8, Commands.G43);
 
-                // G43.1 carries the offset in axis words (the dynamic form).
-                _tokens.Add(toolOffset == Commands.G43_1
-                    ? new GCToolOffsets(toolOffset, lineNum, v.XYZ, result.AxisWords, bd)
-                    : new GCodeToken(toolOffset, lineNum, bd));
+                // G43 takes its offset from the table by the tool its H word names, while
+                // G43.1/G43.2 carry the offset itself in axis words. A plain token dropped both,
+                // so the emulator had nothing to apply either form with; G49 only cancels.
+                _tokens.Add(toolOffset == Commands.G49
+                    ? new GCodeToken(toolOffset, lineNum, bd)
+                    : new GCToolOffsets(toolOffset, lineNum, v.XYZ, result.AxisWords, bd) { H = (int)v.H });
             }
 
             // ── Coordinate system (G54-G59) ─────────────────

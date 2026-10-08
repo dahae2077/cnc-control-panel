@@ -256,4 +256,16 @@ public class GCodeParserContractTests
         toolOffset.Command.Should().Be(Commands.G43_1);
         toolOffset.Z.Should().Be(-1.5d);
     }
+
+    [Fact]
+    public void G43_ProducesAToolOffsetTokenCarryingItsHWord()
+    {
+        // The H word names the tool whose length offset applies; a plain token dropped it, so the
+        // emulator had nothing to look the offset up by.
+        var result = CreateParser().ParseBlock("G43 H3 Z5");
+
+        GCToolOffsets toolOffset = result.Tokens.OfType<GCToolOffsets>().Single();
+        toolOffset.Command.Should().Be(Commands.G43);
+        toolOffset.H.Should().Be(3);
+    }
 }

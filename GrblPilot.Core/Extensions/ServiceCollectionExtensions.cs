@@ -136,11 +136,18 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<WorkOffsetSource>();
         services.AddSingleton<IWorkOffsetSource>(provider =>
             provider.GetRequiredService<WorkOffsetSource>());
+
+        // A program's G43 H… reads the tool table, which the controller does not report. The
+        // default knows no tools; the tools panel replaces it (its feature module registers the
+        // table it owns).
+        services.AddSingleton<IToolLengthSource, NullToolLengthSource>();
+
         services.AddSingleton<IGCodeGeometryBuilder>(provider =>
             new GCodeGeometryBuilder(
                 () => provider.GetRequiredService<IGCodeEmulator>(),
                 provider.GetRequiredService<IWorkOffsetSource>(),
-                provider.GetRequiredService<IMachineState>()));
+                provider.GetRequiredService<IMachineState>(),
+                provider.GetRequiredService<IToolLengthSource>()));
         services.AddSingleton<IGCodeViewerConfig, GCodeViewerConfig>();
         services.AddSingleton<IViewerProgramLoader>(provider =>
             new ViewerProgramLoader(

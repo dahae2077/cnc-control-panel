@@ -404,6 +404,25 @@ public class GCodeGeometryBuilderTests
     }
 
     [Fact]
+    public void ToolLengthsFromTheTable_PlaceThePathWhereTheMachineWillCut()
+    {
+        // The controller reports its work offsets but not its tool table, so a program's G43 H…
+        // is only resolvable from the operator's table — and it has to reach the emulator the
+        // same way the work offsets do.
+        var tools = Substitute.For<IToolLengthSource>();
+        tools.GetToolLengths().Returns(new Dictionary<int, double> { [1] = -10d });
+
+        IGCodeGeometryBuilder builder = ViewerTestSupport.CreateBuilder(toolLengths: tools);
+
+        ToolpathGeometry geometry = builder.Build(
+            ViewerTestSupport.Parse("G43 H1", "G1 Z-5 F100"),
+            new GCodeViewerConfig());
+
+        geometry.EndOf(geometry.SegmentCount - 1).Z.Should().BeApproximately(-15d, 1e-4,
+            "program Z-5 with a -10 tool length");
+    }
+
+    [Fact]
     public void AnActiveG92Offset_PlacesTheProgramWhereTheMachineWillCutIt()
     {
         // The operator zeroed the axes with G92, so the program's origin moved with it: a

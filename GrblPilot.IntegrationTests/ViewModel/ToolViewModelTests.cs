@@ -93,4 +93,19 @@ public class ToolViewModelTests
         entry.ToolType.Should().BeEmpty();
         entry.Comment.Should().BeEmpty();
     }
+
+    [Fact]
+    public void TheToolTable_IsWhatAProgramsG43Reads()
+    {
+        // The viewer places a program's G43 H… from this table: the controller reports its work
+        // offsets, not the lengths of the tools, so the tools panel is the only source for them.
+        _vm.Tools.Add(new ToolEntry { ToolNumber = 1, LengthOffset = -42.5 });
+        _vm.Tools.Add(new ToolEntry { ToolNumber = 7, LengthOffset = 3.25 });
+
+        IReadOnlyDictionary<int, double> lengths = _vm.GetToolLengths();
+
+        lengths.Should().HaveCount(2);
+        lengths[1].Should().Be(-42.5);
+        lengths[7].Should().Be(3.25);
+    }
 }

@@ -292,16 +292,20 @@ public partial class GCodeEmulator : IGCodeEmulator
                     break;
 
                 // ── tool length offset ──
+                // G43 names the tool with its H word and the table holds the length; G43.1/G43.2
+                // carry the offset in the block's own axis words. Either way the tool does not
+                // move: what changes is where the program reads it from (the ToolLength part).
                 case Commands.G43:
-                    // G43 H-word selects tool offset from table;
-                    // offset values are managed externally
+                    if (token is GCToolOffsets g43)
+                        ApplyToolLength(g43.H);
                     break;
                 case Commands.G43_1:
-                    if (token is GCToolOffsets g43_1)
-                    {
-                        int linAxis = _plane.AxisLinear();
-                        _toolOffsets[linAxis] += g43_1.Values[linAxis];
-                    }
+                case Commands.G43_2:
+                    if (token is GCToolOffsets dynamicOffset)
+                        ApplyDynamicToolLength(dynamicOffset);
+                    break;
+                case Commands.G49:
+                    ClearToolLength();
                     break;
 
                 // ── straight motion (handled in the Motion partial) ──

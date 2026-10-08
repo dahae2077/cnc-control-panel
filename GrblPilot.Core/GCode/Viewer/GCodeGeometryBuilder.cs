@@ -61,15 +61,17 @@ public sealed class GCodeGeometryBuilder : IGCodeGeometryBuilder
     private readonly Func<IGCodeEmulator> _emulatorFactory;
     private readonly IWorkOffsetSource _workOffsets;
     private readonly IMachineState _machine;
+    private readonly IToolLengthSource _toolLengths;
 
     public GCodeGeometryBuilder(Func<IGCodeEmulator> emulatorFactory, IWorkOffsetSource workOffsets,
-                                IMachineState machine)
+                                IMachineState machine, IToolLengthSource toolLengths)
     {
         _emulatorFactory = emulatorFactory
             ?? throw new ArgumentNullException(nameof(emulatorFactory));
 
         _workOffsets = workOffsets ?? throw new ArgumentNullException(nameof(workOffsets));
         _machine = machine ?? throw new ArgumentNullException(nameof(machine));
+        _toolLengths = toolLengths ?? throw new ArgumentNullException(nameof(toolLengths));
     }
 
     /// <inheritdoc/>
@@ -90,9 +92,14 @@ public sealed class GCodeGeometryBuilder : IGCodeGeometryBuilder
         emulator.SetStartPosition(new Point3D(0d, 0d, 0d));
 
         // Hand the emulator the offsets the controller reported, so a program that selects
-        // G54…G59 is drawn in the machine frame rather than at the origin.
+        // G54…G59.3 is drawn in the machine frame rather than at the origin.
         for (int coordinateSystem = 1; coordinateSystem <= CoordinateSystemCount; coordinateSystem++)
             emulator.SetWorkOffset(coordinateSystem, _workOffsets.GetOffset(coordinateSystem));
+
+        // …and the operator's tool table, which is where a program's G43 H… finds its length: the
+        // controller reports its work offsets, not the lengths of the tools.
+        foreach ((int tool, double length) in _toolLengths.GetToolLengths())
+            emulator.SetToolLength(tool, length);
 
         // …and the G92 the machine is already applying. An operator who zeroed the axes with G92
         // moved the program's origin, so without this the viewer would draw the whole program

@@ -35,8 +35,10 @@ internal static class ViewerTestSupport
     /// <summary>A builder wired to a fresh emulator per build, like the DI registration.</summary>
     /// <param name="workOffsets">Work coordinate system offsets; zeroes by default.</param>
     /// <param name="machine">Machine state the G92 offset comes from; a fresh one by default.</param>
+    /// <param name="toolLengths">The operator's tool table; empty by default.</param>
     public static IGCodeGeometryBuilder CreateBuilder(IWorkOffsetSource? workOffsets = null,
-                                                     IMachineState? machine = null) =>
+                                                     IMachineState? machine = null,
+                                                     IToolLengthSource? toolLengths = null) =>
         new GCodeGeometryBuilder(() => new GCodeEmulator(), workOffsets ?? new WorkOffsetSource(),
-                                 machine ?? new MachineState());
+                                 machine ?? new MachineState(), toolLengths ?? new NullToolLengthSource());
 }

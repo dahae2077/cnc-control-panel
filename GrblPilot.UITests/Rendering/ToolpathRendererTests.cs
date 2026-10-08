@@ -221,7 +221,8 @@ public class ToolpathRendererTests
 
         IViewerProgramLoader loader = new ViewerProgramLoader(
             () => new GCodeParser(new NGCExpr(new MachineStateView(new MachineState(), new WorkOffsetSource()))),
-            new GCodeGeometryBuilder(() => new GCodeEmulator(), new WorkOffsetSource(), new MachineState()));
+            new GCodeGeometryBuilder(() => new GCodeEmulator(), new WorkOffsetSource(), new MachineState(),
+                new NullToolLengthSource()));
 
         return loader.Load(lines, new GCodeViewerConfig());
     }
