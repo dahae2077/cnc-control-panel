@@ -232,7 +232,7 @@ GCode/Viewer/
 워크 오프셋·G68 회전·G51 스케일은 에뮬레이터만 아는 모달 상태이므로, 밖에서 전개한 곡선은 앞뒤의
 선형 이동과 다른 자리에 놓인다 — 초기 구현이 그랬고, 워크 오프셋이 걸린 원호 끝점에서 점프로 드러났다.
 
-- 수학은 `System.Numerics`(`Vector3`/`Matrix4x4`, 순수 .NET·SIMD)로 통일한다. Core가 이미 참조하는 `Vector-master/RP.Math.Vector3`에는 행렬 타입이 없어 투영에 부족하다.
+- 수학은 `System.Numerics`(`Vector3`/`Matrix4x4`, 순수 .NET·SIMD)로 통일한다. 당시 Core가 참조하던 `Vector-master/RP.Math.Vector3`에는 행렬 타입이 없어 투영에 부족했다(그 벤더 참조는 쓰는 곳이 없어 2026-10 에 제거됐다).
 - `ViewerCamera`를 Core에 두는 이유: 카메라 수학은 UI가 아니라 **검증 대상**이다(투영 결과 골든값 테스트 가능).
 
 **`GrblPilot.UI` (UI 프레임워크 무의존)**

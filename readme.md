@@ -17,7 +17,7 @@ Grbl/GrblHAL 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱 애
 | `Tests/GrblPilot.Core.Tests` · `Tests/GrblPilot.IntegrationTests` · `Tests/GrblPilot.UITests` | 단위 · 순수 통합 · UI 시나리오 테스트 |
 | `GrblSimulator` (그 테스트는 `Tests/GrblSimulator.Tests`) | TCP 기반 가상 GrblHAL 컨트롤러 (UITests가 in-process로 띄운다) |
 
-`Vector-master/`는 `GrblPilot.Core`가 ProjectReference로 쓰는 벤더 라이브러리(`RP.Math`, `RP.Math.Vector3` — Richard Potter)입니다.
+벡터 수학은 외부 라이브러리 없이 BCL `System.Numerics`(`Vector3`·`Vector2`, float)로 씁니다. 예전에 벤더로 들여온 `Vector-master/`(RP.Math — Richard Potter, CPOL 1.02)는 쓰는 곳이 없어 제거했습니다.
 
 저장소 수준 폴더: `Tests/`(모든 테스트), `assets/`(GCode 샘플·픽스처 — `test_gcode.nc`·`sample_face_100x100.nc`),
 `docs/`(문서), `tools/`(빌드·실행·디버깅 스크립트), `.scratch/`(에이전트 임시 — 커밋 금지).

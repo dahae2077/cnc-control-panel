@@ -42,6 +42,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 | **정적 싱글톤 절대 금지** (`Comms.com`, `GrblSettings.xxx` 등) | DI 컨테이너가 수명주기 관리 |
 | **`Microsoft.Extensions.DependencyInjection` 사용** | 업계 표준 DI |
 | **`EventUtils.DoEvents()` 완전 금지** | 재진입 버그 원인, async/await으로 대체 |
+| **쓰지 않는 참조·벤더 코드를 두지 않는다** | 참조를 추가했다면 그 타입을 실제로 쓰는 곳이 있어야 한다 — 벤더 코드는 라이선스·빌드·갱신 비용을 지므로 미사용으로 판명되면 제거한다 |
 
 ### 플랫폼 의존성 격리
 
@@ -337,8 +338,8 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 **커밋 금지 대상** (미추적 상태로 남긴다)
 
 - **자체 `.git` 을 가진 벤더 클론** — 그대로 `add` 하면 **깨진 gitlink** 가 된다. 빌드에 필요해
-  저장소에 넣어야 하면 먼저 `.git` 을 지운다(`Vector-master/` 가 그렇게 들어왔다 —
-  `GrblPilot.Core` 가 `RP.Math`·`RP.Math.Vector3` 을 ProjectReference 로 쓴다)
+  저장소에 넣어야 하면 먼저 `.git` 을 지운다(쓰지 않는 벤더 코드는 넣지 않는다 —
+  `Vector-master/`(RP.Math)가 그렇게 들어왔다가 2026-10 에 미사용으로 판명돼 제거됐다)
 - **스크래치/도구 잔해** — `.scratch/`, `.reasonix/` (`.gitignore` 에 있다)
 - **빌드 산출물** — `bin/`, `obj/` (`.gitignore`에 포함됨)
 
