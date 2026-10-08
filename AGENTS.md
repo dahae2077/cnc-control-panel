@@ -88,7 +88,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 | **모든 public 메서드에 단위 테스트 작성** | xUnit + NSubstitute + FluentAssertions |
 | **비즈니스 로직 수정 시 테스트 먼저 작성** (Red → Green) | 회귀 방지 |
 | **View 배선도 테스트로 고정** (in-process 하네스 시나리오) | "무반응 버튼" 같은 무음 실패 방지 — `surface-wired` 감사가 활성 버튼 전수 검사 |
-| `dotnet test` 통과 후에만 작업 완료 | CI 파이프라인 |
+| `dotnet test` 통과 후에만 작업 완료 | CI 파이프라인. 대상은 **변경에 관련된 테스트뿐**이다 — 프로젝트를 **전부 도는 규칙은 없다**(사용자 확인 2026-10-09). `dotnet test GrblPilot.slnx` 는 편의 명령일 뿐이고, 작은 수정마다 전체 스위트(UI·Simulator 포함)를 돌리지 않는다. 넓히는 것은 여러 계층에 걸친 변경이나 마무리 때만 |
 | **테스트는 `Tests/` 하위에만 만든다** | 새 테스트 프로젝트·테스트 파일은 저장소 루트의 `Tests/<프로젝트>/` 에 둔다 — 제품 코드와 테스트를 최상위에서 가른다. `GrblPilot.slnx` 에도 `Tests/…` 경로로 등록한다. slnx 밖 구성요소(`GrblPilot.Simulator`)의 테스트도 `Tests/GrblPilot.Simulator.Tests/` 로 같이 모은다 |
 
 ### UI 시나리오 테스트 · 디버그 시스템
