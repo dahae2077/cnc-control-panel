@@ -84,4 +84,32 @@ public static class GrblCommandBuilder
             _ => string.Empty
         };
     }
+
+    /// <summary>
+    /// A tool's length offset written into the controller's own tool table:
+    /// <c>G10 L1 P7 Z-12.500</c>. The table lives in the controller's non-volatile storage, so this
+    /// — and not a line in a program — is what makes a measured length survive a reset.
+    /// </summary>
+    /// <remarks>
+    /// Only the Z word, which is the tool length, is written. The panel that owns the table edits
+    /// the length and the diameter, not a tool's X/Y offsets, so writing those would replace what
+    /// the controller holds with numbers the operator never entered. A tool number of 0 names no
+    /// tool and writes nothing.
+    /// </remarks>
+    public static string ToolLengthOffset(int toolNumber, double length) =>
+        toolNumber <= 0
+            ? string.Empty
+            : FormattableString.Invariant($"G10 L1 P{toolNumber} Z{length:F3}");
+
+    /// <summary>
+    /// Apply the length the table holds for a tool: <c>G43 H7</c>. The tool does not move — the
+    /// work position is re-read in the shifted frame.
+    /// </summary>
+    public static string ToolLengthApply(int toolNumber) =>
+        toolNumber <= 0
+            ? string.Empty
+            : FormattableString.Invariant($"G43 H{toolNumber}");
+
+    /// <summary>Cancel the tool length offset: <c>G49</c>.</summary>
+    public const string ToolLengthCancel = "G49";
 }

@@ -40,10 +40,12 @@ public class ResponseBuilder
         // WCO is the difference between machine position and work position — a work origin 10mm up the
         // machine reports +10, and a receiver recovers WorkX = X - WCO. Negating it here (which is
         // what this did) turned every work position into machine + offset: zeroing the DRO showed
-        // twice the machine coordinate. A G92 offset is part of the sum, exactly as it is in WorkX.
+        // twice the machine coordinate. A G92 offset is part of the sum, exactly as it is in WorkX,
+        // and so is the tool length offset a G43 applied — §5.5:
+        // WCO = CoordinateSystemOrigin + G92Offset + ToolOffset.
         double wcoX = _machine.WorkOffsetX + _machine.G92OffsetX;
         double wcoY = _machine.WorkOffsetY + _machine.G92OffsetY;
-        double wcoZ = _machine.WorkOffsetZ + _machine.G92OffsetZ;
+        double wcoZ = _machine.WorkOffsetZ + _machine.G92OffsetZ + _machine.ToolLengthOffset;
 
         string acc = BuildAccessoryString();
 

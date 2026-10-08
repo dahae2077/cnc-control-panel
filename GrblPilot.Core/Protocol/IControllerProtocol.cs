@@ -101,6 +101,23 @@ public interface IControllerProtocol : IControllerSettings
     /// <summary>Write one work-offset system.</summary>
     Task SaveWorkOffsetAsync(string system, Point6D offset, CancellationToken ct = default);
 
+    // --- Tool table ---
+
+    /// <summary>
+    /// Write one tool's length offset into the controller's tool table, where a program's
+    /// <c>G43 H…</c> finds it. The table is the controller's to keep: written once, it outlives the
+    /// reset a run begins with.
+    /// </summary>
+    /// <param name="toolNumber">Tool the program names with its H word; 0 writes nothing.</param>
+    /// <param name="length">Length offset in millimetres, the unit the rest of the app works in.</param>
+    Task SetToolLengthAsync(int toolNumber, double length, CancellationToken ct = default);
+
+    /// <summary>
+    /// Apply the length the tool table holds for a tool, or cancel the offset that is in force when
+    /// <paramref name="toolNumber"/> is 0. Either way the tool does not move.
+    /// </summary>
+    Task ApplyToolLengthAsync(int toolNumber, CancellationToken ct = default);
+
     // --- GCode transmission ---
 
     /// <summary>Send one GCode line (fire and forget).</summary>

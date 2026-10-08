@@ -33,6 +33,27 @@ public class VirtualMachine
     public bool MistCoolant { get; set; }
     public int ToolIndex { get; set; }
 
+    // --- Tool table ---
+
+    /// <summary>
+    /// The lengths a <c>G10 L1 P… Z…</c> put in the tool table, by tool number, in millimetres
+    /// (<c>agent/specs/grblhal-protocol.md</c> §7.6). A real controller keeps this in its own
+    /// non-volatile storage, so it survives the reset a run begins with — only what a G43 applied
+    /// is run state.
+    /// </summary>
+    public Dictionary<int, double> ToolLengths { get; } = new();
+
+    /// <summary>
+    /// The tool length offset a <c>G43</c> applied and a <c>G49</c> takes off, in millimetres.
+    /// </summary>
+    /// <remarks>
+    /// It is part of the work coordinate offset the controller reports — §5.5:
+    /// <c>WCO = CoordinateSystemOrigin + G92Offset + ToolOffset</c> — so applying it leaves the tool
+    /// where it is and re-reads the work position in the shifted frame, just as selecting another
+    /// coordinate system does.
+    /// </remarks>
+    public double ToolLengthOffset { get; set; }
+
     // --- Homing ---
     public bool IsHomed { get; set; }
     public bool IsHoming { get; set; }
@@ -195,10 +216,10 @@ public class VirtualMachine
 
     // --- Work position calculation ---
 
-    /// <summary>Work position = MachinePosition - WorkOffset - G92Offset.</summary>
+    /// <summary>Work position = MachinePosition - WorkOffset - G92Offset - the applied tool length.</summary>
     public double WorkX => X - WorkOffsetX - G92OffsetX;
     public double WorkY => Y - WorkOffsetY - G92OffsetY;
-    public double WorkZ => Z - WorkOffsetZ - G92OffsetZ;
+    public double WorkZ => Z - WorkOffsetZ - G92OffsetZ - ToolLengthOffset;
 
     internal double WorkOffsetX => ActiveCoordSystem == 0 ? 0 : WorkOffsets[(ActiveCoordSystem - 1) * 3];
     internal double WorkOffsetY => ActiveCoordSystem == 0 ? 0 : WorkOffsets[(ActiveCoordSystem - 1) * 3 + 1];
@@ -262,6 +283,9 @@ public class VirtualMachine
     {
         X = Y = Z = 0;
         G92OffsetX = G92OffsetY = G92OffsetZ = 0;
+        // What a G43 applied is run state; the table itself is the controller's own storage and
+        // outlives a reset, exactly as it does on a real controller.
+        ToolLengthOffset = 0;
         Array.Clear(WorkOffsets);
         ActiveCoordSystem = 1;
         IsAbsoluteMode = true;

@@ -70,8 +70,14 @@ public class GCodeInterpreter
         bool isRapid = false;
         bool isG92 = false;
         bool isG10 = false;
+        bool isG43 = false;
+        bool isG49 = false;
         double? g10L = null;
         int? g10P = null;
+
+        // G43: the tool whose table entry applies. Its absence is what makes the block's own Z word
+        // the offset (the G43.1 form).
+        int? toolLengthTool = null;
 
         foreach (var (letter, value) in words)
         {
@@ -106,6 +112,12 @@ public class GCodeInterpreter
                             targetX = targetY = targetZ = 0;
                             hasMotion = true;
                             isRapid = true;
+                            break;
+                        case 43: // G43 — a tool length offset, applied after the words are read
+                            isG43 = true;
+                            break;
+                        case 49: // G49 — take the tool length offset off again
+                            isG49 = true;
                             break;
                         case 90: _machine.IsAbsoluteMode = true; break;
                         case 91: _machine.IsAbsoluteMode = false; break;
@@ -144,21 +156,21 @@ public class GCodeInterpreter
                     }
                     break;
 
-                // G92 and G10 both name axes in order to set up a coordinate system: those words are a
-                // value to hold the position at, not a destination, so they must not arm a move.
-                // Arming one — which is what happened before — drove the machine to the value:
-                // zeroing the DRO yanked the axis to X0 instead of leaving an origin behind.
+                // G92, G10 and G43 all name axes in order to hold a value rather than to go somewhere:
+                // those words are an offset, not a destination, so they must not arm a move. Arming one
+                // — which is what happened before — drove the machine to the value: zeroing the DRO
+                // yanked the axis to X0 instead of leaving an origin behind.
                 case 'X':
                     targetX = value;
-                    if (!hasMotion && !isG92 && !isG10) hasMotion = _machine.IsAbsoluteMode;
+                    if (!hasMotion && !isG92 && !isG10 && !isG43) hasMotion = _machine.IsAbsoluteMode;
                     break;
                 case 'Y':
                     targetY = value;
-                    if (!hasMotion && !isG92 && !isG10) hasMotion = _machine.IsAbsoluteMode;
+                    if (!hasMotion && !isG92 && !isG10 && !isG43) hasMotion = _machine.IsAbsoluteMode;
                     break;
                 case 'Z':
                     targetZ = value;
-                    if (!hasMotion && !isG92 && !isG10) hasMotion = _machine.IsAbsoluteMode;
+                    if (!hasMotion && !isG92 && !isG10 && !isG43) hasMotion = _machine.IsAbsoluteMode;
                     break;
                 case 'F':
                     feedRate = value;
@@ -182,6 +194,11 @@ public class GCodeInterpreter
                     toolIndex = (int)value;
                     _machine.ToolIndex = (int)value;
                     break;
+                // G43: the tool whose table entry holds the length to apply. Without one the block's
+                // own Z word is the offset, so a G43.1 line needs no tool number at all.
+                case 'H':
+                    toolLengthTool = (int)value;
+                    break;
             }
         }
 
@@ -196,6 +213,22 @@ public class GCodeInterpreter
         // The L20 sum is the one WorkX uses: WorkX = X - WorkOffsetX - G92OffsetX.
         if (isG10)
         {
+            // G10 L1: a tool table entry, and the machine does not move. Z is the tool length — the
+            // number a program's G43 applies and that a reset leaves behind. The other words a real
+            // controller accepts here (X/Y offsets, R radius) are not modelled: nothing in this app
+            // writes them, and what a G43 applies is the length.
+            if (g10L == 1d)
+            {
+                int entry = g10P ?? 0;
+
+                if (entry > 0)
+                    _machine.ToolLengths[entry] = targetZ.HasValue
+                        ? ToMillimetres(targetZ.Value)
+                        : (_machine.ToolLengths.TryGetValue(entry, out double held) ? held : 0d);
+
+                return ("ok", 0);
+            }
+
             if (g10L is 2d or 20d)
             {
                 int system = g10P ?? 0;
@@ -215,7 +248,7 @@ public class GCodeInterpreter
                             : targetY.Value;
                     if (targetZ.HasValue)
                         _machine.WorkOffsets[slot + 2] = g10L == 20d
-                            ? _machine.Z - _machine.G92OffsetZ - targetZ.Value
+                            ? _machine.Z - _machine.G92OffsetZ - _machine.ToolLengthOffset - targetZ.Value
                             : targetZ.Value;
                 }
             }
@@ -238,6 +271,32 @@ public class GCodeInterpreter
 
             if (!targetX.HasValue && !targetY.HasValue && !targetZ.HasValue)
                 _machine.G92OffsetX = _machine.G92OffsetY = _machine.G92OffsetZ = 0d;
+
+            return ("ok", 0);
+        }
+
+        // G49 — the tool length offset comes off, and the machine does not move: the tool stays where it
+        // is and the work position is re-read in the frame that is left behind.
+        if (isG49)
+        {
+            _machine.ToolLengthOffset = 0d;
+            return ("ok", 0);
+        }
+
+        // G43 — a tool length offset, and the machine does not move. With an H word the offset is the
+        // table's entry for that tool; without one the block's own Z word carries it, which is how
+        // G43.1 is written (the word reader reads "G43.1" as G43, so both forms arrive here).
+        if (isG43)
+        {
+            if (targetZ.HasValue)
+                _machine.ToolLengthOffset = ToMillimetres(targetZ.Value);
+            else
+            {
+                int tool = toolLengthTool ?? _machine.ToolIndex;
+
+                _machine.ToolLengthOffset =
+                    _machine.ToolLengths.TryGetValue(tool, out double length) ? length : 0d;
+            }
 
             return ("ok", 0);
         }
@@ -474,12 +533,18 @@ public class GCodeInterpreter
         _ => point.Z,
     };
 
+    /// <summary>
+    /// A programme value as millimetres — the unit the tool table is kept and reported in, whatever
+    /// units the programme itself is written in (G20/G21).
+    /// </summary>
+    private double ToMillimetres(double value) => _machine.IsMetric ? value : value * 25.4d;
+
     /// <summary>The offset a programme coordinate on <paramref name="axis"/> sits above the machine's own.</summary>
     private double WorkOffsetOf(char axis) => axis switch
     {
         'X' => _machine.WorkOffsetX + _machine.G92OffsetX,
         'Y' => _machine.WorkOffsetY + _machine.G92OffsetY,
-        _ => _machine.WorkOffsetZ + _machine.G92OffsetZ,
+        _ => _machine.WorkOffsetZ + _machine.G92OffsetZ + _machine.ToolLengthOffset,
     };
 
     private (double X, double Y, double Z) WithAxis(char axis, double coordinate)

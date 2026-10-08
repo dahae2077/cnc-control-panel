@@ -37,6 +37,23 @@
                     Content="{DynamicResource Tool_Load}"
                     Command="{Binding LoadToolsCommand}"
                     AutomationProperties.AutomationId="tool.button.load" />
+
+            <!-- Whether the controller's own table can be written to. The panel's rows are the
+                 app's table; these three are what reach the machine, and each is disabled until
+                 there is a link and a row to act on — a press that nothing answers is the defect
+                 they exist to avoid. -->
+            <Button Style="{StaticResource TouchButton}" MinWidth="88"
+                    Content="{DynamicResource Tool_WriteLength}"
+                    Command="{Binding WriteLengthCommand}"
+                    AutomationProperties.AutomationId="tool.button.write" />
+            <Button Style="{StaticResource TouchButton}" MinWidth="88"
+                    Content="{DynamicResource Tool_ApplyLength}"
+                    Command="{Binding ApplyLengthCommand}"
+                    AutomationProperties.AutomationId="tool.button.apply" />
+            <Button Style="{StaticResource TouchButton}" MinWidth="88"
+                    Content="{DynamicResource Tool_CancelLength}"
+                    Command="{Binding CancelLengthCommand}"
+                    AutomationProperties.AutomationId="tool.button.cancel" />
         </StackPanel>
 
         <!-- What the last press did. The line keeps its room whether or not there is anything to say,

@@ -1,9 +1,10 @@
 /*
  * ToolViewModel.cs - part of ioSender UI library
  *
- * Tool table management ViewModel: add, remove, save and load tool entries.
+ * Tool table management ViewModel: add, remove, save and load tool entries, and write one tool's
+ * length into the controller's own tool table.
  *
- * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -43,20 +44,33 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.Core.GCode.Viewer;
+using GrblPilot.Core.Protocol;
+using GrblPilot.Infrastructure;
+using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.Tools;
 
 /// <summary>
-/// Manages the CNC tool table: add, remove, and persist tool entries.
+/// Manages the CNC tool table: add, remove, and persist tool entries, and write a tool's length
+/// into the controller's table.
 /// Backed by <see cref="IDiagnosticsService"/> for logging and
 /// <see cref="IMessageBoxService"/> for user interaction.
 /// </summary>
 /// <remarks>
+/// <para>
 /// Saving and loading are the two halves of one round trip: what <b>Save</b> writes,
 /// <see cref="LoadTools"/> and the constructor read back. A missing file is the normal state of a
 /// fresh installation — not a failure — and a file that cannot be read is kept beside itself as
 /// <c>tools.json.invalid</c> rather than discarded, which is the treatment the app's own
 /// configuration file gets.
+/// </para>
+/// <para>
+/// The panel's rows and the controller's table are two different tables, and the app's file being
+/// saved says nothing about the machine: only the write button reaches the controller, which keeps
+/// its table in its own non-volatile storage. That is why the three commands that talk to the
+/// controller are gated on a link — a press the panel called "written" while nothing went out is
+/// the silent failure the gating exists to prevent.
+/// </para>
 /// </remarks>
 public partial class ToolViewModel : ObservableObject, IToolLengthSource
 {
@@ -69,18 +83,40 @@ public partial class ToolViewModel : ObservableObject, IToolLengthSource
 
     private readonly IDiagnosticsService _diagnostics;
     private readonly IMessageBoxService _messageBox;
+    private readonly IControllerProtocol _controller;
+
+    /// <summary>
+    /// Applies the link's Connected/Disconnected events to the UI: they arrive on whatever thread
+    /// the connect ran on.
+    /// </summary>
+    private readonly IUiDispatcher _dispatcher;
 
     /// <param name="diagnostics">Where a load or save problem is recorded.</param>
     /// <param name="messageBox">How a failed load the operator asked for is told to them.</param>
+    /// <param name="controller">What the write/apply/cancel buttons send on.</param>
+    /// <param name="commService">Whether there is a link at all; optional so the panel can be built headless.</param>
+    /// <param name="dispatcher">How an off-thread link event reaches the UI thread.</param>
     /// <param name="filePath">Optional path override (used by tests); the table's own file otherwise.</param>
     public ToolViewModel(IDiagnosticsService diagnostics, IMessageBoxService messageBox,
-                         string? filePath = null)
+                         IControllerProtocol controller, ICommunicationService? commService = null,
+                         IUiDispatcher? dispatcher = null, string? filePath = null)
     {
         _diagnostics = diagnostics;
         _messageBox = messageBox;
+        _controller = controller;
+
+        // Applied straight away when no UI framework registered one (unit tests, headless services).
+        _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
 
         if (!string.IsNullOrWhiteSpace(filePath))
             FilePath = filePath;
+
+        if (commService is not null)
+        {
+            IsControllerConnected = commService.ActiveStream?.IsOpen == true;
+            commService.Connected += (_, _) => _dispatcher.Post(() => IsControllerConnected = true);
+            commService.Disconnected += (_, _) => _dispatcher.Post(() => IsControllerConnected = false);
+        }
 
         // The table the operator saved last session comes back with the app: a load that waited for a
         // press would leave the panel empty at every start. Nothing is said about it — the panel is not
@@ -113,6 +149,8 @@ public partial class ToolViewModel : ObservableObject, IToolLengthSource
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanRemove))]
+    [NotifyCanExecuteChangedFor(nameof(WriteLengthCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyLengthCommand))]
     private ToolEntry? _selectedTool;
 
     /// <summary>True when a tool row is selected and the remove command is usable.</summary>
@@ -123,6 +161,102 @@ public partial class ToolViewModel : ObservableObject, IToolLengthSource
 
     [ObservableProperty]
     private string _filePath = "tools.json";
+
+    // ── What the controller can be told ─────────────────
+
+    /// <summary>
+    /// True while a link to the controller is open. The panel can hold a table without one, but
+    /// nothing it does can reach a machine that is not there.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(WriteLengthCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyLengthCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CancelLengthCommand))]
+    private bool _isControllerConnected;
+
+    /// <summary>Whether the length-offset commands have anywhere to go.</summary>
+    public bool CanControl => IsControllerConnected;
+
+    /// <summary>Whether a tool is selected to write or apply a length for, on an open link.</summary>
+    public bool CanWrite => IsControllerConnected && SelectedTool is { ToolNumber: > 0 };
+
+    /// <summary>
+    /// Write the selected tool's length into the controller's own tool table, so a program's
+    /// <c>G43 H…</c> finds it there and it outlives a reset.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanWrite))]
+    private async Task WriteLengthAsync(CancellationToken ct)
+    {
+        ToolEntry tool = SelectedTool!;
+
+        try
+        {
+            await _controller.SetToolLengthAsync(tool.ToolNumber, tool.LengthOffset, ct);
+
+            _diagnostics.LogTrace(
+                $"Tool {tool.ToolNumber} length {tool.LengthOffset:F3} written to the controller.");
+            StatusMessage = $"Tool {tool.ToolNumber} length written to the controller.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Write cancelled.";
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.LogWarning(
+                $"Failed to write tool {tool.ToolNumber} to the controller: {ex.Message}");
+            StatusMessage = $"Write failed: {ex.Message}";
+        }
+    }
+
+    /// <summary>Apply the length the controller's table holds for the selected tool (<c>G43 H…</c>).</summary>
+    [RelayCommand(CanExecute = nameof(CanWrite))]
+    private async Task ApplyLengthAsync(CancellationToken ct)
+    {
+        ToolEntry tool = SelectedTool!;
+
+        try
+        {
+            await _controller.ApplyToolLengthAsync(tool.ToolNumber, ct);
+
+            _diagnostics.LogTrace($"Tool {tool.ToolNumber} length applied.");
+            StatusMessage = $"Tool {tool.ToolNumber} length applied.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Apply cancelled.";
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.LogWarning($"Failed to apply tool {tool.ToolNumber}: {ex.Message}");
+            StatusMessage = $"Apply failed: {ex.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Take the tool length offset off again (<c>G49</c>). Any tool will do — what is being
+    /// cancelled is the offset in force, whatever put it there.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanControl))]
+    private async Task CancelLengthAsync(CancellationToken ct)
+    {
+        try
+        {
+            await _controller.ApplyToolLengthAsync(0, ct);
+
+            _diagnostics.LogTrace("Tool length offset cancelled.");
+            StatusMessage = "Tool length offset cancelled.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Cancel cancelled.";
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.LogWarning($"Failed to cancel the tool length offset: {ex.Message}");
+            StatusMessage = $"Cancel failed: {ex.Message}";
+        }
+    }
 
     // ── Add ─────────────────────────────────────────────
 

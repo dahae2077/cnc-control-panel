@@ -1,4 +1,7 @@
+using GrblPilot.Core.Communication;
 using GrblPilot.Core.Diagnostics;
+using GrblPilot.Core.Protocol;
+using GrblPilot.Infrastructure;
 using GrblPilot.UI.Features.Tools;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
@@ -11,6 +14,8 @@ public class ToolViewModelTests : IDisposable
 {
     private readonly IDiagnosticsService _diagnostics = Substitute.For<IDiagnosticsService>();
     private readonly IMessageBoxService _messageBox = Substitute.For<IMessageBoxService>();
+    private readonly IControllerProtocol _controller = Substitute.For<IControllerProtocol>();
+    private readonly ICommunicationService _commService = Substitute.For<ICommunicationService>();
     private readonly List<string> _files = new();
     private readonly ToolViewModel _vm;
 
@@ -18,7 +23,7 @@ public class ToolViewModelTests : IDisposable
     {
         // 표를 담을 파일은 테스트마다 새로 만든다. 기본 경로("tools.json")는 테스트 출력 폴더에 있고,
         // 거기 남은 파일이 있으면 '비어 있다'가 거짓이 되거나 남의 표를 읽게 된다.
-        _vm = new ToolViewModel(_diagnostics, _messageBox, ToolsFile());
+        _vm = NewViewModel(ToolsFile());
     }
 
     public void Dispose()
@@ -123,6 +128,81 @@ public class ToolViewModelTests : IDisposable
         lengths.Should().HaveCount(2);
         lengths[1].Should().Be(-42.5);
         lengths[7].Should().Be(3.25);
+    }
+
+    // ── 컨트롤러의 표: 쓰기·적용·해제가 무엇을 보내는가 ──
+
+    [Fact]
+    public async Task WriteLength_SendsTheSelectedToolToTheController()
+    {
+        // 앱의 표(tools.json)를 저장하는 것과 컨트롤러에 남기는 것은 다른 일이다: 컨트롤러의 표는 그쪽
+        // 저장소에 있고, 그 길이를 거기 남기는 경로가 이 버튼 하나였다.
+        ToolViewModel vm = WithOneTool(7, -12.5);
+
+        await vm.WriteLengthCommand.ExecuteAsync(null);
+
+        await _controller.Received(1).SetToolLengthAsync(7, -12.5, Arg.Any<CancellationToken>());
+        vm.StatusMessage.Should().Contain("written");
+    }
+
+    [Fact]
+    public async Task ApplyLength_AppliesTheSelectedToolsOffset()
+    {
+        ToolViewModel vm = WithOneTool(7, -12.5);
+
+        await vm.ApplyLengthCommand.ExecuteAsync(null);
+
+        await _controller.Received(1).ApplyToolLengthAsync(7, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CancelLength_TakesTheOffsetOffWithoutNamingATool()
+    {
+        // 취소되는 것은 "적용되어 있는 오프셋"이지 특정 공구가 아니다 — 표에서 무엇을 골랐든 같다.
+        ToolViewModel vm = WithOneTool(7, -12.5);
+
+        await vm.CancelLengthCommand.ExecuteAsync(null);
+
+        await _controller.Received(1).ApplyToolLengthAsync(0, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void WithoutALink_TheControllerCommandsAreNotUsable()
+    {
+        // 링크가 없으면 아무것도 나가지 않는다 — 보냈다고 말하는 상태 줄이 남지 않도록 버튼이 죽는다.
+        var vm = NewViewModel(ToolsFile());
+        vm.Tools.Add(new ToolEntry { ToolNumber = 1, LengthOffset = -1.0 });
+        vm.SelectedTool = vm.Tools[0];
+
+        vm.WriteLengthCommand.CanExecute(null).Should().BeFalse();
+        vm.ApplyLengthCommand.CanExecute(null).Should().BeFalse();
+        vm.CancelLengthCommand.CanExecute(null).Should().BeFalse();
+        vm.CanWrite.Should().BeFalse();
+    }
+
+    [Fact]
+    public void WithALinkButNoTool_TheWriteAndApplyCommandsAreNotUsable()
+    {
+        // 무엇의 길이인지 정해지지 않았으면 쓸 것이 없다. 해제는 다르다 — 적용된 오프셋은 공구와 무관하다.
+        Linked();
+        var vm = NewViewModel(ToolsFile());
+
+        vm.WriteLengthCommand.CanExecute(null).Should().BeFalse();
+        vm.ApplyLengthCommand.CanExecute(null).Should().BeFalse();
+        vm.CancelLengthCommand.CanExecute(null).Should().BeTrue();
+        vm.CanControl.Should().BeTrue();
+    }
+
+    [Fact]
+    public void LosingTheLink_TakesTheControllerCommandsOutOfUse()
+    {
+        ToolViewModel vm = WithOneTool(7, -12.5);
+        vm.WriteLengthCommand.CanExecute(null).Should().BeTrue();
+
+        _commService.Disconnected += Raise.Event<EventHandler>(_commService, EventArgs.Empty);
+
+        vm.WriteLengthCommand.CanExecute(null).Should().BeFalse();
+        vm.CancelLengthCommand.CanExecute(null).Should().BeFalse();
     }
 
     // ── The round trip: save writes the table, load reads it back ──
@@ -287,7 +367,31 @@ public class ToolViewModelTests : IDisposable
     }
 
     /// <summary>A view model over <paramref name="path"/> — what the app does at startup.</summary>
-    private ToolViewModel NewViewModel(string path) => new(_diagnostics, _messageBox, path);
+    private ToolViewModel NewViewModel(string path) =>
+        new(_diagnostics, _messageBox, _controller, _commService, filePath: path);
+
+    /// <summary>
+    /// Puts an open link in place so the controller commands are usable. Set up before the view model
+    /// is built, because that is when it reads the link's state.
+    /// </summary>
+    private void Linked()
+    {
+        var stream = Substitute.For<ICommunicationStream>();
+        stream.IsOpen.Returns(true);
+        _commService.ActiveStream.Returns(stream);
+    }
+
+    /// <summary>A view model over a table of its own, holding one tool with a measured length.</summary>
+    private ToolViewModel WithOneTool(int toolNumber, double length)
+    {
+        Linked();
+
+        var vm = NewViewModel(ToolsFile());
+        vm.Tools.Add(new ToolEntry { ToolNumber = toolNumber, LengthOffset = length });
+        vm.SelectedTool = vm.Tools[0];
+
+        return vm;
+    }
 
     private static void Delete(string path)
     {

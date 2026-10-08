@@ -55,6 +55,11 @@
     <sys:String x:Key="Tool_ColumnType">Type</sys:String>
     <sys:String x:Key="Tool_ColumnComment">Comment</sys:String>
     <sys:String x:Key="Tool_Table_Empty">The tool table is empty. Press "Add tool", or read the table from the controller.</sys:String>
+    <!-- The three buttons that reach the controller: keep the length in its own table, then apply
+         or cancel the offset. -->
+    <sys:String x:Key="Tool_WriteLength">Write to controller</sys:String>
+    <sys:String x:Key="Tool_ApplyLength">Apply length (G43)</sys:String>
+    <sys:String x:Key="Tool_CancelLength">Cancel length (G49)</sys:String>
     <sys:String x:Key="DRO_ZeroA">Zero A (G92 A0)</sys:String>
     <sys:String x:Key="DRO_ZeroB">Zero B (G92 B0)</sys:String>
     <sys:String x:Key="DRO_ZeroC">Zero C (G92 C0)</sys:String>

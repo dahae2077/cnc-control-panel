@@ -187,6 +187,54 @@ public class GrblCommandTests
         protocol.Dispose();
     }
 
+    // ── Tool table: the length the panel holds, written where a program's G43 finds it ──
+
+    [Fact]
+    public async Task SetToolLength_WritesTheToolTableEntry()
+    {
+        // 컨트롤러의 툴 테이블은 NVS에 남는다 — 앱이 측정한 길이를 컨트롤러에 남기는 유일한 경로다.
+        var (protocol, stream) = Create();
+
+        await protocol.SetToolLengthAsync(7, -12.5);
+
+        stream.Received(1).WriteCommand("G10 L1 P7 Z-12.500");
+        protocol.Dispose();
+    }
+
+    [Fact]
+    public async Task SetToolLength_ForNoTool_WritesNothing()
+    {
+        var (protocol, stream) = Create();
+
+        await protocol.SetToolLengthAsync(0, -12.5);
+
+        stream.DidNotReceive().WriteCommand(Arg.Any<string>());
+        protocol.Dispose();
+    }
+
+    [Fact]
+    public async Task ApplyToolLength_NamesTheToolTheTableHolds()
+    {
+        var (protocol, stream) = Create();
+
+        await protocol.ApplyToolLengthAsync(7);
+
+        stream.Received(1).WriteCommand("G43 H7");
+        protocol.Dispose();
+    }
+
+    [Fact]
+    public async Task ApplyToolLength_ForNoTool_CancelsTheOffsetInForce()
+    {
+        // 공구 번호 0은 "적용된 오프셋을 취소하라"는 뜻이다 — 아무것도 보내지 않는 것과 다르다.
+        var (protocol, stream) = Create();
+
+        await protocol.ApplyToolLengthAsync(0);
+
+        stream.Received(1).WriteCommand("G49");
+        protocol.Dispose();
+    }
+
     // ── Flow-control questions ──────────────────────────
 
     [Theory]

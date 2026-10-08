@@ -292,6 +292,27 @@ public class GrblProtocol : IControllerProtocol, IDisposable
 
     #endregion
 
+    #region Tool table
+
+    public Task SetToolLengthAsync(int toolNumber, double length, CancellationToken ct = default)
+    {
+        string line = GrblCommandBuilder.ToolLengthOffset(toolNumber, length);
+        return line.Length == 0 ? Task.CompletedTask : SendLineAsync(line, ct);
+    }
+
+    public Task ApplyToolLengthAsync(int toolNumber, CancellationToken ct = default)
+    {
+        // A tool number of 0 names none: that is the caller asking for the offset in force to be
+        // cancelled, which is a line of its own rather than something that can be left out.
+        string line = toolNumber > 0
+            ? GrblCommandBuilder.ToolLengthApply(toolNumber)
+            : GrblCommandBuilder.ToolLengthCancel;
+
+        return SendLineAsync(line, ct);
+    }
+
+    #endregion
+
     #region Extended Grbl real-time toggles (not part of the neutral contract)
 
     public Task SafetyDoorToggleAsync(CancellationToken ct = default) =>
