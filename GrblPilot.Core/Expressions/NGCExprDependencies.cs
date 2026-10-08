@@ -73,21 +73,6 @@ namespace GrblPilot.Core.Expressions
     }
 
     /// <summary>
-    /// Stub for Grbl work-parameter persistence.
-    /// The full GrblWorkParameters static class will be ported separately.
-    /// </summary>
-    public static class GrblWorkParameters
-    {
-        public static CoordinateSystem ProbePosition { get; set; } = new CoordinateSystem();
-        public static bool ProbeSuccesful { get; set; }
-
-        public static void Get()
-        {
-            // Stub – the real implementation queries the controller.
-        }
-    }
-
-    /// <summary>
     /// Interface for the machine-state provider consumed by the NGC expression
     /// evaluator.  The concrete Machine class (formerly in CNC.Core) will
     /// implement this interface once ported.
@@ -136,6 +121,17 @@ namespace GrblPilot.Core.Expressions
         /// <c>#&lt;_homed_axes&gt;</c>.
         /// </summary>
         int HomedAxes { get; }
+
+        /// <summary>
+        /// Machine position the last probe stopped at, one axis, as the controller reported it in
+        /// <c>[PRB:…]</c>. Read by <c>#5061</c>–<c>#5069</c>.
+        /// </summary>
+        double GetProbePosition(int axis);
+
+        /// <summary>
+        /// Whether the last probe that reported tripped. Read by <c>#5070</c>.
+        /// </summary>
+        bool ProbeSucceeded { get; }
 
         int Tool { get; }
         bool RetractOldZ { get; }

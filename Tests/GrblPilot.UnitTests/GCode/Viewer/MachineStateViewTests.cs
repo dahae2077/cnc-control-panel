@@ -185,4 +185,31 @@ public class MachineStateViewTests
             .Should().Be(GrblPilot.Core.Expressions.OpStatus.OK);
         value.Should().Be(1d);
     }
+
+    [Fact]
+    public void ProbeResult_ReadsTheMachineModel()
+    {
+        _state.SetProbeResult(new Point6D { X = 1d, Y = 2d, Z = 3d }, true);
+
+        MachineStateView view = CreateView();
+
+        view.GetProbePosition(0).Should().Be(1d);
+        view.GetProbePosition(2).Should().Be(3d);
+        view.GetProbePosition(42).Should().Be(0d, "an axis that does not exist");
+        view.ProbeSucceeded.Should().BeTrue();
+    }
+
+    [Fact]
+    public void NumberedProbeParameters_ThroughTheView_Evaluate()
+    {
+        // #5061..#5069 is the probe position and #5070 its result; a program reading them has to
+        // see the probe the controller reported, not the zeroed stub they used to come from.
+        _state.SetProbeResult(new Point6D { X = 1d, Y = 2d, Z = 3d }, true);
+
+        var evaluator = new GrblPilot.Core.Expressions.NGCExpr(CreateView());
+
+        evaluator.GetNumberedParameter(5061).Should().Be(1d);
+        evaluator.GetNumberedParameter(5063).Should().Be(3d);
+        evaluator.GetNumberedParameter(5070).Should().Be(1d);
+    }
 }

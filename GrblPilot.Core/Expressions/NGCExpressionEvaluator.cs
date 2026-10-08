@@ -139,17 +139,15 @@ namespace GrblPilot.Core.Expressions
 
         private double probe_coord(int id)
         {
-            id = id % 10 - 1;
-
-            GrblWorkParameters.Get();
-
-            return id < GrblInfo.NumAxes ? GrblWorkParameters.ProbePosition.Values[id] : 0d;
+            // #5061..#5069: where the last probe stopped, one axis, as the controller reported it.
+            // Zero until a probe has reported.
+            return machine.GetProbePosition(id % 10 - 1);
         }
         private double probe_result(int id)
         {
-            GrblWorkParameters.Get();
-
-            return GrblWorkParameters.ProbeSuccesful ? 1d : 0d;
+            // #5070: 1 when the last probe that reported tripped. The id is only the tail of the
+            // range — there is one result to give.
+            return machine.ProbeSucceeded ? 1d : 0d;
         }
         private double g28_home(int id)
         {

@@ -285,4 +285,28 @@ public class NGCExprTests
             e.GetNamedParameter(param).Should().NotBe(double.NaN, $"#<_{param}> must resolve to a number");
         }
     }
+
+    [Fact]
+    public void NumberedParameter_ProbePosition_ReadsEachAxisOffTheMachine()
+    {
+        // #5061..#5069 used to come from a static stub that nobody filled in, so a program probing
+        // its work offset read zero for every axis.
+        var machine = Substitute.For<IMachine>();
+        machine.GetProbePosition(0).Returns(1d);
+        machine.GetProbePosition(2).Returns(3d);
+        machine.ProbeSucceeded.Returns(true);
+        var e = new NGCExpr(machine);
+
+        e.GetNumberedParameter(5061).Should().Be(1d);
+        e.GetNumberedParameter(5063).Should().Be(3d);
+        e.GetNumberedParameter(5070).Should().Be(1d);
+    }
+
+    [Fact]
+    public void NumberedParameter_ProbeResult_IsZeroBeforeAnyProbe()
+    {
+        var e = new NGCExpr(Substitute.For<IMachine>());
+
+        e.GetNumberedParameter(5070).Should().Be(0d);
+    }
 }
