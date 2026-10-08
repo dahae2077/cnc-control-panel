@@ -24,8 +24,9 @@ public class JobEtaViewModelTests
 {
     /// <summary>A read-out wired like the app's: the Core estimator, a fresh parser and emulator per estimate.</summary>
     private static JobEtaViewModel Readout() =>
-        new(new ProgramTimeEstimator(() => new GCodeParser(new NGCExpr(Substitute.For<IMachine>())),
-                                     () => new GCodeEmulator()));
+        new(new ProgramTimeEstimator(
+                new GCodeProgramCompiler(() => new GCodeParser(new NGCExpr(Substitute.For<IMachine>()))),
+                () => new GCodeEmulator()));
 
     /// <summary>A job whose program is two sixty-second moves: the numbers can be read off the program.</summary>
     private static (JobViewModel Job, IJobRunner Runner) JobWithTwoMinuteProgram()

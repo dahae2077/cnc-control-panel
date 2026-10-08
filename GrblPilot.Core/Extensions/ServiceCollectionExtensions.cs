@@ -39,6 +39,7 @@ using GrblPilot.Core.Communication;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.Core.Expressions;
 using GrblPilot.Core.GCode.Parsing;
+using GrblPilot.Core.GCode.Program;
 using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
@@ -149,17 +150,24 @@ public static class ServiceCollectionExtensions
                 provider.GetRequiredService<IMachineState>(),
                 provider.GetRequiredService<IToolLengthSource>()));
         services.AddSingleton<IGCodeViewerConfig, GCodeViewerConfig>();
+
+        // The program as the controller will run it: subroutines expanded where they are called, loops
+        // unrolled, conditionals resolved. Both the preview and the time estimate are built on it, and
+        // each takes its own compiler run (the walk holds the parser that reads the blocks).
+        services.AddSingleton<IGCodeProgramCompiler>(provider =>
+            new GCodeProgramCompiler(() => provider.GetRequiredService<IGCodeParser>()));
+
         services.AddSingleton<IViewerProgramLoader>(provider =>
             new ViewerProgramLoader(
-                () => provider.GetRequiredService<IGCodeParser>(),
+                provider.GetRequiredService<IGCodeProgramCompiler>(),
                 provider.GetRequiredService<IGCodeGeometryBuilder>()));
 
-        // The loaded program's expected run time: the same parser and emulator, walked for time instead
-        // of geometry (see ProgramTimeEstimator). A fresh pair per estimate, for the same reason as
-        // above — a parser and an emulator both carry the modal state of the program they last read.
+        // The loaded program's expected run time: the same compiled program, walked for time instead of
+        // geometry (see ProgramTimeEstimator). A fresh emulator per estimate, for the same reason as
+        // above — an emulator carries the modal state of the program it last read.
         services.AddSingleton<IProgramTimeEstimator>(provider =>
             new ProgramTimeEstimator(
-                () => provider.GetRequiredService<IGCodeParser>(),
+                provider.GetRequiredService<IGCodeProgramCompiler>(),
                 () => provider.GetRequiredService<IGCodeEmulator>()));
 
         return services;

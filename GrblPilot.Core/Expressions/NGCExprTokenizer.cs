@@ -343,26 +343,42 @@ namespace GrblPilot.Core.Expressions
                 while (end < line.Length && line[end] != '>')
                     end++;
 
-                if (line[end] == '>' && line[++end] == '=')
+                if (end < line.Length)
                 {
-                    string param = line.Substring(pos, end - pos - 1);
-                    pos = ++end;
-                    ReadParameter(line, ref pos, out value);
-                    SetNamedParameter(param, value);
+                    string param = line.Substring(pos, end - pos);
+                    pos = end + 1;
+                    NGCExprOperators.SkipWhiteSpace(line, ref pos);
+
+                    if (pos < line.Length && line[pos] == '=')
+                    {
+                        pos++;
+                        NGCExprOperators.SkipWhiteSpace(line, ref pos);
+                        ReadParameter(line, ref pos, out value);
+                        SetNamedParameter(param, value);
+                        status = OpStatus.OK;
+                    }
                 }
             }
             else
             {
                 double param;
-                if ((status = ReadParameter(line, ref pos, out param)) == OpStatus.OK)
-                {
-                    if (line[pos] == '=')
-                    {
-                        pos++;
-                        ReadParameter(line, ref pos, out value);
-                        SetNumberedParameter((int)param, value);
-                    }
-                }
+                if ((status = ReadParameter(line, ref pos, out param)) != OpStatus.OK)
+                    return status;
+
+                // A block writes the assignment with spaces around the '=' ("#1 = 5"). Reading the
+                // word and stopping at the space left the assignment unread: the parameter kept its
+                // old value, or took the NaN a failed read hands back.
+                NGCExprOperators.SkipWhiteSpace(line, ref pos);
+
+                if (pos >= line.Length || line[pos] != '=')
+                    return OpStatus.BadNumberFormat;   // a parameter read, not an assignment
+
+                pos++;
+                NGCExprOperators.SkipWhiteSpace(line, ref pos);
+                ReadParameter(line, ref pos, out value);
+                SetNumberedParameter((int)param, value);
+
+                return status = OpStatus.OK;
             }
 
             return status;

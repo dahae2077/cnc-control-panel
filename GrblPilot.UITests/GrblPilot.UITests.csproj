@@ -42,6 +42,8 @@
     <Using Include="GrblPilot.UITests.Support" />
     <!-- Scenarios resolve services from the session's container. -->
     <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <!-- A program as the run will execute it: compiled rather than read line by line. -->
+    <Using Include="GrblPilot.Core.GCode.Program" />
   </ItemGroup>
 
 </Project>

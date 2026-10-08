@@ -15,7 +15,7 @@ public class ProgramTimeEstimatorTests
 {
     /// <summary>An estimator wired like the DI registration: a fresh parser and emulator per estimate.</summary>
     private static ProgramTimeEstimator Estimator(double rapidRate = ProgramTimeEstimator.DefaultRapidRate) =>
-        new(() => new GCodeParser(new NGCExpr(Substitute.For<IMachine>())),
+        new(new GCodeProgramCompiler(() => new GCodeParser(new NGCExpr(Substitute.For<IMachine>()))),
             () => new GCodeEmulator(),
             rapidRate);
 

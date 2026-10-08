@@ -6,6 +6,7 @@
 
 using GrblPilot.Core.GCode.Enums;
 using GrblPilot.Core.GCode.Parsing;
+using GrblPilot.Core.GCode.Program;
 using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
 
@@ -46,14 +47,14 @@ public sealed class ProgramTimeEstimator : IProgramTimeEstimator
     /// </remarks>
     public const double DefaultRapidRate = 3000d;
 
-    private readonly Func<IGCodeParser> _parserFactory;
+    private readonly IGCodeProgramCompiler _compiler;
     private readonly Func<IGCodeEmulator> _emulatorFactory;
     private readonly double _rapidRate;
 
-    public ProgramTimeEstimator(Func<IGCodeParser> parserFactory, Func<IGCodeEmulator> emulatorFactory,
+    public ProgramTimeEstimator(IGCodeProgramCompiler compiler, Func<IGCodeEmulator> emulatorFactory,
                                 double rapidRate = DefaultRapidRate)
     {
-        _parserFactory = parserFactory ?? throw new ArgumentNullException(nameof(parserFactory));
+        _compiler = compiler ?? throw new ArgumentNullException(nameof(compiler));
         _emulatorFactory = emulatorFactory ?? throw new ArgumentNullException(nameof(emulatorFactory));
         _rapidRate = rapidRate > 0d ? rapidRate : DefaultRapidRate;
     }
@@ -66,34 +67,20 @@ public sealed class ProgramTimeEstimator : IProgramTimeEstimator
         if (lines.Count == 0)
             return JobTimeEstimate.Empty;
 
-        IGCodeParser parser = _parserFactory();
-        var tokens = new List<GCodeToken>();
-        var lineOfBlock = new Dictionary<uint, int>();
-
-        for (int line = 0; line < lines.Count; line++)
-        {
-            foreach (GCodeToken token in parser.ParseBlock(lines[line]).Tokens)
-            {
-                tokens.Add(token);
-
-                // The parser numbers the blocks it builds tokens for, and a block's tokens all carry
-                // that number — so this maps a move back onto the line it was written on. Comment-only
-                // blocks are numbered zero and never move the tool.
-                if (token.LineNumber != 0)
-                    lineOfBlock[token.LineNumber] = line;
-            }
-        }
+        // Compiled, not read line by line: a subroutine's moves happen where it is called and a loop's
+        // as often as it runs, which is what the machine will spend its time on.
+        GCodeProgram program = _compiler.Compile(lines);
 
         var seconds = new double[lines.Count];
         IGCodeEmulator emulator = _emulatorFactory();
         int lineOfLastMove = 0;
 
-        foreach (RunAction action in emulator.Execute(tokens))
+        foreach (RunAction action in emulator.Execute(program.Tokens))
         {
             // A move the emulator produced itself (a canned cycle's rapid and feed moves) carries the
             // line number of the block that asked for it, so the lookup still lands on the right line.
             // Should it ever not, the previous line is the closest thing to the truth.
-            if (lineOfBlock.TryGetValue(action.LineNumber, out int line))
+            if (program.TryGetSourceLine(action.LineNumber, out int line))
                 lineOfLastMove = line;
 
             seconds[lineOfLastMove] += MoveSeconds(action);

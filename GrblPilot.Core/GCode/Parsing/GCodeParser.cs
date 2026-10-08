@@ -57,6 +57,7 @@ public class GCodeParser : IGCodeParser
     private readonly GCodeTokenizer _tokenizer;
     private readonly GCodeValidator _validator;
     private readonly GCodeModalState _modalState;
+    private readonly INGCExpressionEvaluator _exprEval;
     private readonly List<GCodeToken> _tokens = new();
 
     /// <summary>Tokens produced by the most recent ParseBlock call.</summary>
@@ -78,9 +79,25 @@ public class GCodeParser : IGCodeParser
 
     public GCodeParser(INGCExpressionEvaluator exprEval)
     {
+        _exprEval = exprEval;
         _tokenizer = new GCodeTokenizer(exprEval);
         _validator = new GCodeValidator();
         _modalState = new GCodeModalState();
+    }
+
+    /// <inheritdoc/>
+    public bool TryEvaluateExpression(string expression, out double value)
+    {
+        value = 0d;
+
+        if (string.IsNullOrWhiteSpace(expression))
+            return false;
+
+        int pos = 0;
+
+        // The evaluator reads a value from a position in a line, and an O-word condition is written
+        // the way a block writes one ([#1 LT 3]), so it is read the same way.
+        return _exprEval.ReadParameter(expression, ref pos, out value) == OpStatus.OK;
     }
 
     /// <inheritdoc />

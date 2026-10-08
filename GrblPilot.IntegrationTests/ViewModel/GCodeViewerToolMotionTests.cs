@@ -28,7 +28,8 @@ public class GCodeViewerToolMotionTests
         controller = Substitute.For<IControllerProtocol>();
 
         var loader = new ViewerProgramLoader(
-            () => new GCodeParser(new NGCExpr(new MachineStateView(new MachineState(), new WorkOffsetSource()))),
+            new GCodeProgramCompiler(
+                () => new GCodeParser(new NGCExpr(new MachineStateView(new MachineState(), new WorkOffsetSource())))),
             new GCodeGeometryBuilder(() => new GCodeEmulator(), new WorkOffsetSource(),
                 new MachineState(), new NullToolLengthSource()));
 

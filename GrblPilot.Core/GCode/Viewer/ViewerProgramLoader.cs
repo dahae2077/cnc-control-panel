@@ -37,27 +37,28 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 using GrblPilot.Core.GCode.Parsing;
+using GrblPilot.Core.GCode.Program;
 using GrblPilot.Core.GCode.Tokens;
 
 namespace GrblPilot.Core.GCode.Viewer;
 
 /// <summary>
-/// Default <see cref="IViewerProgramLoader"/>: parse the lines into tokens, then hand them to the
-/// geometry builder.
+/// Default <see cref="IViewerProgramLoader"/>: compile the program the way the controller will run it,
+/// then hand the blocks to the geometry builder.
 /// </summary>
 /// <remarks>
-/// The parser is taken from <paramref name="parserFactory"/> for every load. A parser carries the
-/// modal state of the block it last read, so a shared instance would mix two programs — and a
-/// load runs on a background thread.
+/// The compiler expands the program's flow — subroutines where they are called, loops as often as they
+/// run — and gives every block its own parser, so a program that sets its modal state inside a
+/// subroutine is drawn as it will be cut.
 /// </remarks>
 public sealed class ViewerProgramLoader : IViewerProgramLoader
 {
-    private readonly Func<IGCodeParser> _parserFactory;
+    private readonly IGCodeProgramCompiler _compiler;
     private readonly IGCodeGeometryBuilder _geometryBuilder;
 
-    public ViewerProgramLoader(Func<IGCodeParser> parserFactory, IGCodeGeometryBuilder geometryBuilder)
+    public ViewerProgramLoader(IGCodeProgramCompiler compiler, IGCodeGeometryBuilder geometryBuilder)
     {
-        _parserFactory = parserFactory ?? throw new ArgumentNullException(nameof(parserFactory));
+        _compiler = compiler ?? throw new ArgumentNullException(nameof(compiler));
         _geometryBuilder = geometryBuilder ?? throw new ArgumentNullException(nameof(geometryBuilder));
     }
 
@@ -70,17 +71,8 @@ public sealed class ViewerProgramLoader : IViewerProgramLoader
         if (lines.Count == 0)
             return ToolpathGeometry.Empty;
 
-        IGCodeParser parser = _parserFactory();
-        var tokens = new List<GCodeToken>(lines.Count);
-
-        foreach (string line in lines)
-        {
-            // A line that cannot be parsed contributes nothing; the rest of the program still
-            // draws, which is what a viewer is for.
-            foreach (GCodeToken token in parser.ParseBlock(line).Tokens)
-                tokens.Add(token);
-        }
-
-        return _geometryBuilder.Build(tokens, config);
+        // A line that cannot be parsed contributes nothing; the rest of the program still draws,
+        // which is what a viewer is for. That is the compiler's behaviour as well.
+        return _geometryBuilder.Build(_compiler.Compile(lines).Tokens, config);
     }
 }

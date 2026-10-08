@@ -1,5 +1,6 @@
 using GrblPilot.Core.Expressions;
 using GrblPilot.Core.GCode.Parsing;
+using GrblPilot.Core.GCode.Program;
 using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Machine;
@@ -23,6 +24,18 @@ internal static class ViewerTestSupport
 
         return tokens;
     }
+
+    /// <summary>A compiler wired like the DI registration: a fresh parser for every compile.</summary>
+    /// <param name="limits">Where the expansion stops; the generous defaults by default.</param>
+    public static IGCodeProgramCompiler CreateCompiler(GCodeFlowLimits? limits = null) =>
+        new GCodeProgramCompiler(() => new GCodeParser(new NGCExpr(Substitute.For<IMachine>())), limits);
+
+    /// <summary>Compile a program the way the app does: flow expanded, in execution order.</summary>
+    public static GCodeProgram Compile(params string[] lines) => CreateCompiler().Compile(lines);
+
+    /// <summary>The moves a compiled program will make, in the order the machine will make them.</summary>
+    public static List<RunAction> Moves(params string[] lines) =>
+        new GCodeEmulator().Execute(Compile(lines).Tokens).ToList();
 
     /// <summary>Build geometry from blocks using default viewer options.</summary>
     public static ToolpathGeometry Build(params string[] blocks) =>

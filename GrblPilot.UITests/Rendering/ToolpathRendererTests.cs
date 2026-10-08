@@ -220,7 +220,8 @@ public class ToolpathRendererTests
             lines.Add($"G1 X{i % 400 * 0.25} Y{i / 400 * 0.25} Z{(i % 2 == 0 ? -1d : -0.5d)} F400");
 
         IViewerProgramLoader loader = new ViewerProgramLoader(
-            () => new GCodeParser(new NGCExpr(new MachineStateView(new MachineState(), new WorkOffsetSource()))),
+            new GCodeProgramCompiler(
+                () => new GCodeParser(new NGCExpr(new MachineStateView(new MachineState(), new WorkOffsetSource())))),
             new GCodeGeometryBuilder(() => new GCodeEmulator(), new WorkOffsetSource(), new MachineState(),
                 new NullToolLengthSource()));
 

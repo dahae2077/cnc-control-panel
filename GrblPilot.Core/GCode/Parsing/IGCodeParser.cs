@@ -30,6 +30,28 @@ public interface IGCodeParser
     ParseResult ParseBlock(string line);
 
     /// <summary>
+    /// Evaluate an expression the program uses outside a block: the condition of an O-word
+    /// <c>while</c>/<c>if</c>/<c>elseif</c>, or the count of a <c>repeat</c>.
+    /// </summary>
+    /// <param name="expression">The text as the program wrote it, brackets and all.</param>
+    /// <param name="value">The value it evaluates to.</param>
+    /// <returns>True when it evaluated; false when the text is not a value.</returns>
+    /// <remarks>
+    /// It is the same evaluator the blocks are read by, so the program's own parameters (#1,
+    /// #&lt;name&gt;) are the ones it reads — which is what a loop counting a parameter needs.
+    /// </remarks>
+    bool TryEvaluateExpression(string expression, out double value);
+
+    /// <summary>
+    /// True once the program-end command (M2/M30) has been parsed.
+    /// </summary>
+    /// <remarks>
+    /// It stays true until <see cref="Reset"/>, so a consumer that stops at the program end reads it
+    /// as it parses the block that ends the program.
+    /// </remarks>
+    bool ProgramEnd { get; }
+
+    /// <summary>
     /// Reset internal state (modal groups, coordinate system, etc.).
     /// </summary>
     void Reset();

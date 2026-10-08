@@ -25,6 +25,8 @@
     <Using Include="Xunit" />
     <Using Include="FluentAssertions" />
     <Using Include="NSubstitute" />
+    <!-- A program as the run will execute it: compiled rather than read line by line. -->
+    <Using Include="GrblPilot.Core.GCode.Program" />
   </ItemGroup>
 
 </Project>
