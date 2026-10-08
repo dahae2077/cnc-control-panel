@@ -34,7 +34,7 @@ public class GCodeViewerToolMotionTests
                 new MachineState(), new NullToolLengthSource()));
 
         return new GCodeViewerViewModel(loader, jobs, controller, Substitute.For<IMachineState>(),
-            new ImmediateUiDispatcher(), new GCodeViewerConfig());
+            new ImmediateUiDispatcher(), new GCodeViewerConfig(), new NullClipboardService());
     }
 
     private static void Report(IControllerProtocol controller, double x, double y, double z)

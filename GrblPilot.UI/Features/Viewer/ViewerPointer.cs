@@ -1,10 +1,10 @@
 /*
  * ViewerPointer.cs - part of ioSender UI library
  *
- * What the pointer is over in the toolpath view: the point of the path it names, and the two-point
- * measurement the operator takes from it.
+ * What the pointer is over in the toolpath view: the point of the path it names, and the measurements
+ * the operator takes from it.
  *
- * v0.01 / 2026-10-09 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -37,6 +37,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+using System.Collections.ObjectModel;
 using System.Numerics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GrblPilot.Core.GCode.Viewer;
@@ -44,14 +45,21 @@ using GrblPilot.Core.GCode.Viewer;
 namespace GrblPilot.UI.Features.Viewer;
 
 /// <summary>
-/// Where the pointer is on the toolpath: the point of the path it names, and the measurement taken
-/// between two of them.
+/// Where the pointer is on the toolpath: the point of the path it names, and the measurements taken
+/// from it.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Read on demand rather than held: what is drawn is the path and the camera of the moment, so
 /// <see cref="Track"/> and <see cref="Mark"/> are handed the three things a pick needs — the snapshot,
 /// the camera and the size of the pane. Nothing here builds a program or moves a camera.
+/// </para>
+/// <para>
+/// A measurement closes itself the moment it has as many points as its mode needs
+/// (<see cref="IGCodeViewerConfig.MeasureMode"/>), and goes to <see cref="Measurements"/> to stay drawn
+/// and listed; the next mark starts a new one. What is left in <see cref="Pending"/> is therefore only
+/// ever the points picked so far — the shape the operator is half way through, which the readout reads
+/// against the point under the pointer.
 /// </para>
 /// <para>
 /// The readout and the measurement are one mode, and turning it off is turning off what it holds — see
@@ -83,18 +91,40 @@ internal sealed partial class ViewerPointer : ObservableObject, IDisposable
     }
 
     /// <summary>
+    /// The measurements the operator has taken, in the order they were closed. They stay until they are
+    /// deleted, so several can be read side by side.
+    /// </summary>
+    public ObservableCollection<ViewerMeasurement> Measurements { get; } = [];
+
+    /// <summary>
+    /// The measurement being taken — the points picked so far, fewer than its mode needs — or null while
+    /// none is.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Measurement))]
+    [NotifyPropertyChangedFor(nameof(HasMeasurement))]
+    private ViewerMeasurement? _pending;
+
+    /// <summary>
+    /// The measurement the readout reads against: the one being taken, or — once one has been closed —
+    /// the last one taken.
+    /// </summary>
+    /// <remarks>
+    /// Null only while the operator has not picked anything: an unfinished measurement is a reading of
+    /// its own, which is what makes "how far from this corner" answerable between two clicks.
+    /// </remarks>
+    public ViewerMeasurement? Measurement =>
+        Pending ?? (Measurements.Count > 0 ? Measurements[^1] : null);
+
+    /// <summary>True while there is a measurement to draw — one being taken, or one already taken.</summary>
+    public bool HasMeasurement => Measurement is not null;
+
+    /// <summary>
     /// The point of the toolpath under the pointer, or null when the pointer is not over it. What the
     /// viewport's pointer readout names.
     /// </summary>
     [ObservableProperty]
     private ToolpathHit? _hover;
-
-    /// <summary>
-    /// The measurement the operator has taken between two points of the path, or null while none is
-    /// being taken.
-    /// </summary>
-    [ObservableProperty]
-    private ViewerMeasurement? _measurement;
 
     /// <summary>
     /// Point the readout at what is under <paramref name="screen"/>: the nearest point of the path, or
@@ -117,8 +147,9 @@ internal sealed partial class ViewerPointer : ObservableObject, IDisposable
     public void Leave() => Hover = null;
 
     /// <summary>
-    /// Take the point of the path under <paramref name="screen"/> as a measurement point: the first press
-    /// sets the anchor, the second one closes the measurement, and a third starts a new one.
+    /// Take the point of the path under <paramref name="screen"/> as the next point of the measurement
+    /// being taken: the first mark starts one, and the mark that gives it as many points as its mode
+    /// needs closes it and puts it in <see cref="Measurements"/>.
     /// </summary>
     /// <param name="geometry">Toolpath the pointer is over.</param>
     /// <param name="camera">Camera it is drawn with.</param>
@@ -137,21 +168,70 @@ internal sealed partial class ViewerPointer : ObservableObject, IDisposable
         if (ToolpathPicker.Pick(geometry, camera, viewport, screen, PickRadiusPixels) is not { } hit)
             return;
 
-        Measurement = Measurement is { IsComplete: false } open
-            ? open.MeasuredTo(hit.Position)
-            : new ViewerMeasurement(hit.Position, End: null);
+        ViewerMeasurement next = Pending is { } open
+            ? open.Extended(hit.Position)
+            : ViewerMeasurement.StartingAt(_config.MeasureMode, hit.Position);
+
+        if (!next.IsComplete)
+        {
+            Pending = next;
+            return;
+        }
+
+        Measurements.Add(next);
+        Pending = null;
+        NotifyMeasurementsChanged();
     }
 
-    /// <summary>Forget both the point under the pointer and the measurement taken from it.</summary>
+    /// <summary>Forget one of the measurements taken, leaving the rest as they were.</summary>
+    /// <param name="measurement">The measurement to drop.</param>
+    /// <returns>True when it was one of the measurements held.</returns>
+    public bool Remove(ViewerMeasurement measurement)
+    {
+        if (!Measurements.Remove(measurement))
+            return false;
+
+        NotifyMeasurementsChanged();
+        return true;
+    }
+
+    /// <summary>
+    /// Forget the point under the pointer, the measurement being taken, and every measurement taken.
+    /// </summary>
     public void Clear()
     {
         Hover = null;
-        Measurement = null;
+        Pending = null;
+
+        if (Measurements.Count == 0)
+            return;
+
+        Measurements.Clear();
+        NotifyMeasurementsChanged();
     }
 
-    /// <summary>One of the viewer's own options changed; the readout follows the one that is its own.</summary>
+    /// <summary>
+    /// Re-announce what a change to the measurement list means: the collection notifies for itself, but
+    /// the readings derived from it (<see cref="Measurement"/>, <see cref="HasMeasurement"/>) do not.
+    /// </summary>
+    private void NotifyMeasurementsChanged()
+    {
+        OnPropertyChanged(nameof(Measurement));
+        OnPropertyChanged(nameof(HasMeasurement));
+    }
+
+    /// <summary>One of the viewer's own options changed; the readout follows the ones that are its own.</summary>
     private void OnConfigChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(IGCodeViewerConfig.MeasureMode))
+        {
+            // The points picked so far were picked for the other shape: half of a distance is not half of
+            // an angle, so the measurement being taken starts over. What is already taken is left alone —
+            // those measurements are complete and keep their own mode.
+            Pending = null;
+            return;
+        }
+
         if (e.PropertyName != nameof(IGCodeViewerConfig.ShowMeasurement) || _config.ShowMeasurement)
             return;
 

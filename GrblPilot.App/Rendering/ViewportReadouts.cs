@@ -52,14 +52,14 @@ internal static class ViewportReadouts
 
     /// <summary>
     /// What the pointer is over: the coordinates of the point of the path it named, the program line
-    /// and move that point belongs to, and — while a measurement is open, or once one has been taken —
-    /// how far that point is from the measurement's anchor.
+    /// and move that point belongs to, and — while a measurement is being taken — what that measurement
+    /// would read with the point under the pointer as its next one.
     /// </summary>
     /// <remarks>
     /// Empty when nothing is under the pointer, so a caller can pass whatever this returns on without
-    /// asking first. The distance is taken against the anchor rather than against the measurement's own
-    /// end, so the operator can sweep the pointer across the part and read how far each feature is from
-    /// where they started — which is what the second click is for.
+    /// asking first. An unfinished measurement is read against the point under the pointer rather than
+    /// against its own last point, so the operator can sweep the pointer across the part and read what
+    /// each feature would come to before committing to it — which is what the next click is for.
     /// </remarks>
     public static string Pointer(GCodeViewerViewModel viewModel)
     {
@@ -73,11 +73,28 @@ internal static class ViewportReadouts
         if (viewModel.Measurement is not { } measurement)
             return text;
 
-        ViewerMeasurement live = measurement.MeasuredTo(hit.Position);
+        ViewerMeasurement live = measurement.Preview(hit.Position);
+
+        // An angle reads as the angle at the point picked in the middle, between the arm already taken and
+        // the arm the pointer is on; anything else reads as the run to the pointer and how far it is.
+        if (live is { Mode: ViewerMeasureMode.Angle, AngleDegrees: { } angle })
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "{0}\nA  ∠ {1:F2}°   {2:F3} / {3:F3}",
+                text, angle, Arm(live, 0), Arm(live, 1));
+        }
 
         return string.Format(CultureInfo.InvariantCulture,
             "{0}\nA  dX {1:F3}  dY {2:F3}  dZ {3:F3}   d {4:F3}",
             text, live.DistanceX, live.DistanceY, live.DistanceZ, live.Distance);
+    }
+
+    /// <summary>One arm's length, or zero while the measurement has no such arm yet.</summary>
+    private static double Arm(ViewerMeasurement measurement, int index)
+    {
+        IReadOnlyList<double> lengths = measurement.Lengths;
+
+        return index < lengths.Count ? lengths[index] : 0d;
     }
 
     /// <summary>The words the corner readout uses for a move, so both readouts name the same thing.</summary>

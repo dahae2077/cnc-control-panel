@@ -71,6 +71,10 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IWindowService, NullWindowService>();
         services.TryAddSingleton<IUiDispatcher, ImmediateUiDispatcher>();
 
+        // The clipboard belongs to the head. Without one, a copy goes nowhere rather than failing, so a
+        // headless test can exercise a copy command and read what it produced.
+        services.TryAddSingleton<IClipboardService, NullClipboardService>();
+
         // File dialogs: a ViewModel that saves or opens its own file format (the lathe console's
         // script) asks the head for a path. Without a head the answer is "nothing chosen", so a
         // command that saves is harmless in a test.

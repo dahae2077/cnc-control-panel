@@ -95,6 +95,9 @@ public partial class GCodeViewerConfig : ObservableObject, IGCodeViewerConfig
     private bool _showMeasurement;
 
     [ObservableProperty]
+    private ViewerMeasureMode _measureMode = ViewerMeasureMode.Distance;
+
+    [ObservableProperty]
     private bool _renderExecuted;
 
     [ObservableProperty]

@@ -1,7 +1,7 @@
 /*
  * GCodeViewerConfigViewModel.cs - part of ioSender UI library
  *
- * v0.01 / 2025-06-21 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -25,7 +25,7 @@ specific prior written permission.
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
 ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
 WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
 ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
 (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
 LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
@@ -85,6 +85,8 @@ public partial class GCodeViewerConfigViewModel : ObservableObject
         _config.ShowCoordinateSystem = _appConfig.GetBool(Section, nameof(_config.ShowCoordinateSystem), _config.ShowCoordinateSystem);
         _config.ShowTextOverlay = _appConfig.GetBool(Section, nameof(_config.ShowTextOverlay), _config.ShowTextOverlay);
         _config.ShowMeasurement = _appConfig.GetBool(Section, nameof(_config.ShowMeasurement), _config.ShowMeasurement);
+        _config.MeasureMode = (ViewerMeasureMode)_appConfig.GetInt(
+            Section, nameof(_config.MeasureMode), (int)_config.MeasureMode);
         _config.RenderExecuted = _appConfig.GetBool(Section, nameof(_config.RenderExecuted), _config.RenderExecuted);
         _config.ToolAutoScale = _appConfig.GetBool(Section, nameof(_config.ToolAutoScale), _config.ToolAutoScale);
         _config.ViewMode = _appConfig.GetInt(Section, nameof(_config.ViewMode), _config.ViewMode);
@@ -116,6 +118,7 @@ public partial class GCodeViewerConfigViewModel : ObservableObject
         _appConfig.SetBool(Section, nameof(_config.ShowCoordinateSystem), _config.ShowCoordinateSystem);
         _appConfig.SetBool(Section, nameof(_config.ShowTextOverlay), _config.ShowTextOverlay);
         _appConfig.SetBool(Section, nameof(_config.ShowMeasurement), _config.ShowMeasurement);
+        _appConfig.SetInt(Section, nameof(_config.MeasureMode), (int)_config.MeasureMode);
         _appConfig.SetBool(Section, nameof(_config.RenderExecuted), _config.RenderExecuted);
         _appConfig.SetBool(Section, nameof(_config.ToolAutoScale), _config.ToolAutoScale);
         _appConfig.SetInt(Section, nameof(_config.ViewMode), _config.ViewMode);
@@ -204,6 +207,12 @@ public partial class GCodeViewerConfigViewModel : ObservableObject
     {
         get => _config.ShowTextOverlay;
         set => _config.ShowTextOverlay = value;
+    }
+
+    public ViewerMeasureMode MeasureMode
+    {
+        get => _config.MeasureMode;
+        set => _config.MeasureMode = value;
     }
 
     public bool BlackBackground

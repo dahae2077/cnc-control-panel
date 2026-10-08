@@ -173,46 +173,72 @@ public sealed class ViewportDecorRenderer
     /// that it does not depend on <see cref="Render"/> having run first for this frame.
     /// </remarks>
     public void RenderOverlay(DrawingContext context, IGCodeViewerConfig config, ViewerCamera camera,
-                              ViewportSize viewport, ViewerMeasurement? measurement,
-                              ViewerPointerReadout? hover, double pixelsPerDip)
+                              ViewportSize viewport, IReadOnlyList<ViewerMeasurement> measurements,
+                              ViewerMeasurement? pending, ViewerPointerReadout? hover, double pixelsPerDip)
     {
         SetThemeColors(config.BlackBackground);
 
-        if (measurement is { } measured)
+        foreach (ViewerMeasurement measured in measurements)
             DrawMeasurement(context, measured, camera, viewport, pixelsPerDip);
+
+        // The one being taken goes last, so the operator's next point is drawn over the ones already up.
+        if (pending is { } open)
+            DrawMeasurement(context, open, camera, viewport, pixelsPerDip);
 
         if (hover is { } readout && readout.Text.Length > 0)
             DrawPointerReadout(context, readout, viewport, pixelsPerDip);
     }
 
     /// <summary>
-    /// The two points of a measurement, the line between them, and the distance that line stands for.
+    /// A measurement: a marker on every point picked, the arms between them, the length of each arm, and
+    /// — where the mode reads one — the angle at the point in the middle.
     /// </summary>
+    /// <remarks>
+    /// A measurement with a point behind the near plane is not drawn at all rather than drawn short: the
+    /// arms are what the operator reads, and one missing point would put a line where no move goes.
+    /// </remarks>
     private void DrawMeasurement(DrawingContext context, ViewerMeasurement measurement, ViewerCamera camera,
                                  ViewportSize viewport, double pixelsPerDip)
     {
-        if (!TryProject(measurement.Start, camera, viewport, out Vector2 start))
+        IReadOnlyList<Point3D> points = measurement.Points;
+        var screen = new Vector2[points.Count];
+
+        for (int i = 0; i < points.Count; i++)
+        {
+            if (!TryProject(points[i], camera, viewport, out screen[i]))
+                return;
+
+            DrawMarker(context, screen[i]);
+        }
+
+        IReadOnlyList<double> lengths = measurement.Lengths;
+
+        for (int i = 0; i + 1 < screen.Length; i++)
+        {
+            var from = new Point(screen[i].X, screen[i].Y);
+            var to = new Point(screen[i + 1].X, screen[i + 1].Y);
+
+            context.DrawLine(_measurePen, from, to);
+
+            // The length is written halfway along the arm, where it belongs to the arm and to neither of
+            // its ends. A measurement of one arm is the distance it stands for, and is named as one.
+            string label = screen.Length == 2
+                ? string.Format(CultureInfo.InvariantCulture, "d {0:F3}", i < lengths.Count ? lengths[i] : 0d)
+                : string.Format(CultureInfo.InvariantCulture, "{0:F3}", i < lengths.Count ? lengths[i] : 0d);
+
+            Panel(context, Text(label, _measureInk, OverlayFontSize, pixelsPerDip),
+                new Point((from.X + to.X) * 0.5d, (from.Y + to.Y) * 0.5d), viewport);
+        }
+
+        if (measurement.AngleDegrees is not { } angle)
             return;
 
-        DrawMarker(context, start);
-
-        // An open measurement is one point and no distance: the anchor is drawn so the operator can see
-        // what everything they pass over is being measured against.
-        if (measurement.End is not { } end || !TryProject(end, camera, viewport, out Vector2 finish))
-            return;
-
-        var from = new Point(start.X, start.Y);
-        var to = new Point(finish.X, finish.Y);
-
-        context.DrawLine(_measurePen, from, to);
-        DrawMarker(context, finish);
-
-        // The distance is written halfway along the line, where it belongs to the line and to neither
-        // of its ends.
-        FormattedText text = Text(string.Format(CultureInfo.InvariantCulture, "d {0:F3}", measurement.Distance),
+        // At the vertex, above it, so the angle does not sit on the point it is read at.
+        FormattedText text = Text(string.Format(CultureInfo.InvariantCulture, "∠ {0:F2}°", angle),
             _measureInk, OverlayFontSize, pixelsPerDip);
 
-        Panel(context, text, new Point((from.X + to.X) * 0.5d, (from.Y + to.Y) * 0.5d), viewport);
+        Panel(context, text,
+            new Point(screen[1].X - text.Width / 2d, screen[1].Y - text.Height - OverlayMargin), viewport);
     }
 
     /// <summary>

@@ -74,9 +74,73 @@
                           AutomationProperties.AutomationId="viewer.check.overlay" />
                 <CheckBox Content="{DynamicResource Viewer_Measure}"
                           IsChecked="{Binding Config.ShowMeasurement}"
-                          VerticalAlignment="Center" Margin="8,0,0,0"
+                          VerticalAlignment="Center" Margin="8,0,8,0"
                           ToolTip="{DynamicResource Viewer_MeasureTip}"
                           AutomationProperties.AutomationId="viewer.check.measure" />
+
+                <!-- What the measurement tool takes. Display plus a command (defect D1): WPF's
+                     radio-group housekeeping travels back through a two-way IsChecked and would move the
+                     mode on its own, so what is checked follows the view model one way and the click is
+                     what changes it. -->
+                <RadioButton Content="{DynamicResource Viewer_MeasureDistance}"
+                             GroupName="ViewerMeasureMode"
+                             IsChecked="{Binding IsMeasureDistance, Mode=OneWay}"
+                             Command="{Binding SetMeasureDistanceCommand}"
+                             VerticalAlignment="Center" Margin="0,0,8,0"
+                             AutomationProperties.AutomationId="viewer.measure.distance" />
+                <RadioButton Content="{DynamicResource Viewer_MeasureAngle}"
+                             GroupName="ViewerMeasureMode"
+                             IsChecked="{Binding IsMeasureAngle, Mode=OneWay}"
+                             Command="{Binding SetMeasureAngleCommand}"
+                             VerticalAlignment="Center"
+                             AutomationProperties.AutomationId="viewer.measure.angle" />
+            </StackPanel>
+        </Border>
+
+        <!-- ── Measurements taken ── -->
+        <!-- One line per measurement, drawn over nothing: it is here only while there is something to
+             read, so the viewport keeps the whole pane until the operator measures something. -->
+        <Border DockPanel.Dock="Bottom" Padding="4,3" Background="#252525"
+                BorderBrush="#484848" BorderThickness="0,1,0,0"
+                Visibility="{Binding HasMeasurement, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel Orientation="Horizontal">
+                <ItemsControl ItemsSource="{Binding MeasurementRows}"
+                              VerticalAlignment="Center"
+                              AutomationProperties.AutomationId="viewer.measure.list">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#2A2A2A" BorderBrush="#3C3C3C" BorderThickness="1"
+                                    CornerRadius="3" Padding="6,1" Margin="0,0,6,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Number, StringFormat='#{0}'}"
+                                               Foreground="#969696" VerticalAlignment="Center"
+                                               Margin="0,0,6,0" />
+                                    <TextBlock Text="{Binding Text}" FontFamily="Consolas"
+                                               Foreground="#E8E8E8" VerticalAlignment="Center"
+                                               Margin="0,0,6,0" />
+                                    <Button Content="{DynamicResource Viewer_Copy}" Height="24"
+                                            Padding="6,0" Margin="0,0,4,0"
+                                            Command="{Binding CopyCommand}"
+                                            AutomationProperties.AutomationId="{Binding CopyAutomationId}" />
+                                    <Button Content="{DynamicResource Viewer_Delete}" Height="24"
+                                            Padding="6,0"
+                                            Command="{Binding DeleteCommand}"
+                                            AutomationProperties.AutomationId="{Binding DeleteAutomationId}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Button Content="{DynamicResource Viewer_ClearAll}" Height="28" Padding="8,0" Margin="6,0,0,0"
+                        VerticalAlignment="Center"
+                        Command="{Binding ClearMeasurementCommand}"
+                        AutomationProperties.AutomationId="viewer.measure.clear" />
             </StackPanel>
         </Border>
 

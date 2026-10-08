@@ -203,4 +203,103 @@ public class ViewerPointerTests
 
         pointer.Measurement.Should().NotBeNull("the pointer has stopped following the viewer's options");
     }
+
+    [Fact]
+    public void AMeasurementThatIsClosed_StaysAndTheNextMarkStartsANewOne()
+    {
+        ViewerPointer pointer = Create(out _);
+        ToolpathGeometry geometry = Path();
+        ViewerCamera camera = TopView(geometry);
+
+        pointer.Mark(geometry, camera, Viewport, Screen(camera, new Vector3(-5f, 0f, 0f)));
+        pointer.Mark(geometry, camera, Viewport, Screen(camera, new Vector3(5f, 0f, 0f)));
+
+        pointer.Measurements.Should().ContainSingle("the distance it was taken for is what stays");
+        pointer.Pending.Should().BeNull("the measurement is closed, so nothing is being taken");
+        pointer.Measurement!.Value.DistanceX.Should().BeApproximately(10d, 0.1d);
+
+        pointer.Mark(geometry, camera, Viewport, Screen(camera, new Vector3(10f, 0f, 0f)));
+
+        pointer.Measurements.Should().ContainSingle("the new one is not taken until its mode has the points");
+        pointer.Pending.Should().NotBeNull();
+        pointer.Pending!.Value.Start.X.Should().BeApproximately(10d, 0.05d);
+    }
+
+    [Fact]
+    public void EveryMeasurementTaken_IsKeptBesideTheOnesBeforeIt()
+    {
+        ViewerPointer pointer = Create(out _);
+        ToolpathGeometry geometry = Path();
+        ViewerCamera camera = TopView(geometry);
+
+        pointer.Mark(geometry, camera, Viewport, Screen(camera, new Vector3(-5f, 0f, 0f)));
+        pointer.Mark(geometry, camera, Viewport, Screen(camera, new Vector3(5f, 0f, 0f)));
+        pointer.Mark(geometry, camera, Viewport, Screen(camera, new Vector3(5f, 0f, 0f)));
+        pointer.Mark(geometry, camera, Viewport, Screen(camera, new Vector3(15f, 0f, 0f)));
+
+        pointer.Measurements.Should().HaveCount(2);
+        pointer.Measurement!.Value.Distance.Should().BeApproximately(
+            pointer.Measurements[^1].Distance, 1e-9d, "the readout reads against the last one taken");
+    }
+
+    [Fact]
+    public void RemovingOneMeasurement_LeavesTheOthers()
+    {
+        ViewerPointer pointer = Create(out _);
+        ToolpathGeometry geometry = Path();
+        ViewerCamera camera = TopView(geometry);
+
+        pointer.Mark(geometry, camera, Viewport, Screen(camera, new Vector3(-5f, 0f, 0f)));
+        pointer.Mark(geometry, camera, Viewport, Screen(camera, new Vector3(5f, 0f, 0f)));
+        pointer.Mark(geometry, camera, Viewport, Screen(camera, new Vector3(5f, 0f, 0f)));
+        pointer.Mark(geometry, camera, Viewport, Screen(camera, new Vector3(15f, 0f, 0f)));
+
+        ViewerMeasurement kept = pointer.Measurements[1];
+
+        pointer.Remove(pointer.Measurements[0]).Should().BeTrue();
+        pointer.Measurements.Should().ContainSingle().Which.Distance.Should().BeApproximately(kept.Distance, 1e-9d);
+        pointer.Remove(kept).Should().BeTrue();
+        pointer.Remove(kept).Should().BeFalse("a measurement that is not held cannot be removed twice");
+    }
+
+    [Fact]
+    public void InAngleMode_TheThirdMarkClosesTheMeasurementOnTheAngle()
+    {
+        ViewerPointer pointer = Create(out GCodeViewerConfig config);
+        config.MeasureMode = ViewerMeasureMode.Angle;
+
+        ToolpathGeometry geometry = Path();
+        ViewerCamera camera = TopView(geometry);
+
+        pointer.Mark(geometry, camera, Viewport, Screen(camera, new Vector3(-5f, 0f, 0f)));
+        pointer.Mark(geometry, camera, Viewport, Screen(camera, new Vector3(5f, 0f, 0f)));
+
+        pointer.Measurements.Should().BeEmpty("an angle is not taken until its third point is");
+
+        pointer.Mark(geometry, camera, Viewport, Screen(camera, new Vector3(15f, 0f, 0f)));
+
+        pointer.Measurements.Should().ContainSingle();
+        pointer.Measurements[0].AngleDegrees.Should().BeApproximately(180d, 0.5d,
+            "the path runs straight through the point picked in the middle");
+    }
+
+    [Fact]
+    public void SwitchingTheMode_DropsTheMeasurementBeingTakenButKeepsTheTakenOnes()
+    {
+        ViewerPointer pointer = Create(out GCodeViewerConfig config);
+        ToolpathGeometry geometry = Path();
+        ViewerCamera camera = TopView(geometry);
+
+        pointer.Mark(geometry, camera, Viewport, Screen(camera, new Vector3(-5f, 0f, 0f)));
+        pointer.Mark(geometry, camera, Viewport, Screen(camera, new Vector3(5f, 0f, 0f)));
+        pointer.Mark(geometry, camera, Viewport, Screen(camera, new Vector3(5f, 0f, 0f)));
+
+        pointer.Pending.Should().NotBeNull();
+
+        config.MeasureMode = ViewerMeasureMode.Angle;
+
+        pointer.Pending.Should().BeNull("the points picked for a distance are not half an angle");
+        pointer.Measurements.Should().ContainSingle("a measurement already taken keeps its own shape");
+        pointer.Measurement!.Value.Mode.Should().Be(ViewerMeasureMode.Distance);
+    }
 }

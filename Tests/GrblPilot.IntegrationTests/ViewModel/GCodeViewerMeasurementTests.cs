@@ -198,6 +198,123 @@ public class GCodeViewerMeasurementTests
         viewModel.Measurement.Should().BeNull();
     }
 
+    [Fact]
+    public void EachMeasurementTaken_IsKept()
+    {
+        GCodeViewerViewModel viewModel = WithAPath();
+
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(15d)));
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(25d)));
+
+        viewModel.Measurements.Should().HaveCount(2, "a closed measurement stays until it is deleted");
+        viewModel.Measurements[0].Distance.Should().BeApproximately(10d, 0.1d);
+        viewModel.Measurements[1].Distance.Should().BeApproximately(10d, 0.1d);
+    }
+
+    [Fact]
+    public void TheAngleMode_IsSavedWithTheViewerOptions()
+    {
+        GCodeViewerViewModel viewModel = WithAPath();
+
+        viewModel.SetMeasureAngleCommand.Execute(null);
+
+        viewModel.MeasureMode.Should().Be(ViewerMeasureMode.Angle);
+        viewModel.IsMeasureDistance.Should().BeFalse();
+        _provider.GetRequiredService<IGCodeViewerConfig>().MeasureMode.Should().Be(ViewerMeasureMode.Angle,
+            "the tool comes back the way the operator left it");
+
+        viewModel.MeasureMode = ViewerMeasureMode.Distance;
+        viewModel.IsMeasureAngle.Should().BeFalse("the radio buttons follow the mode whichever way it moved");
+    }
+
+    [Fact]
+    public void EveryMeasurementTaken_ReadsAsItsOwnLine()
+    {
+        GCodeViewerViewModel viewModel = WithAPath();
+
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(15d)));
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(25d)));
+
+        viewModel.CopyMeasurementsCommand.Execute(null);
+
+        string copied = Clipboard().Text!;
+        copied.Split(Environment.NewLine).Should().HaveCount(2);
+        copied.Should().Contain("1. d 10.000").And.Contain("2. d 10.000");
+    }
+
+    /// <summary>The listing the pane shows: a numbered line per measurement, each with its own actions.</summary>
+    [Fact]
+    public void TheListing_NumbersEveryMeasurementTaken()
+    {
+        GCodeViewerViewModel viewModel = WithAPath();
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(15d)));
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(25d)));
+
+        viewModel.MeasurementRows.Should().HaveCount(2);
+        viewModel.MeasurementRows[0].Number.Should().Be(1);
+        viewModel.MeasurementRows[1].Number.Should().Be(2);
+        viewModel.MeasurementRows[0].Text.Should().Be("d 10.000");
+        viewModel.MeasurementRows[1].CopyAutomationId.Should().Be("viewer.measure.copy.2",
+            "the ids carry the line's number, because the buttons repeat down the list");
+        viewModel.MeasurementRows[1].DeleteAutomationId.Should().Be("viewer.measure.delete.2");
+    }
+
+    [Fact]
+    public void CopyingOneMeasurement_NamesOnlyThatOne()
+    {
+        GCodeViewerViewModel viewModel = WithAPath();
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
+
+        viewModel.MeasurementRows[0].CopyCommand.Execute(null);
+
+        Clipboard().Text.Should().Be("d 10.000");
+    }
+
+    [Fact]
+    public void RemovingOneMeasurement_LeavesTheRestAndRenumbersThem()
+    {
+        GCodeViewerViewModel viewModel = WithAPath();
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(15d)));
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(25d)));
+
+        viewModel.MeasurementRows[0].DeleteCommand.Execute(null);
+
+        viewModel.Measurements.Should().ContainSingle();
+        viewModel.Measurements[0].Start.X.Should().BeApproximately(15d, 0.05d);
+        viewModel.MeasurementRows.Should().ContainSingle().Which.Number.Should().Be(1,
+            "the line that is left is the first one now that the one before it is gone");
+        viewModel.MeasurementRows[0].DeleteAutomationId.Should().Be("viewer.measure.delete.1");
+    }
+
+    [Fact]
+    public void ClearMeasurement_DropsEveryMeasurementAndTheOneBeingTaken()
+    {
+        GCodeViewerViewModel viewModel = WithAPath();
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
+        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(15d)));
+
+        viewModel.ClearMeasurementCommand.Execute(null);
+
+        viewModel.Measurements.Should().BeEmpty();
+        viewModel.Measurement.Should().BeNull();
+        viewModel.HasMeasurement.Should().BeFalse();
+    }
+
+    /// <summary>The clipboard the composition handed the viewer, so what a copy produced can be read.</summary>
+    private GrblPilot.UI.Services.NullClipboardService Clipboard() =>
+        (GrblPilot.UI.Services.NullClipboardService)
+        _provider.GetRequiredService<GrblPilot.UI.Services.IClipboardService>();
+
     /// <summary>The screen position of a machine-coordinate point in the viewer's own view.</summary>
     private static Vector2 Screen(GCodeViewerViewModel viewModel, Vector3 world)
     {

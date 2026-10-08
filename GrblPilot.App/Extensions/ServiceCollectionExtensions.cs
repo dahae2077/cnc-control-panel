@@ -63,6 +63,10 @@ public static class ServiceCollectionExtensions
         // chosen"; this is the head that really asks the operator.
         services.AddSingleton<IFileDialogService, FileDialogService>();
 
+        // The clipboard: the viewer's measurements can be copied out of the pane, and the desktop's
+        // clipboard belongs to this head.
+        services.AddSingleton<IClipboardService, ClipboardService>();
+
         // The shell view. WindowService (dialogs) arrives with the dialog views; until then
         // AddGrblPilotUI's NullWindowService fallback keeps dialog commands harmless.
         services.AddSingleton<Shell.MainWindow>();

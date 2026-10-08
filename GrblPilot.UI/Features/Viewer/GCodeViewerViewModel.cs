@@ -4,7 +4,7 @@
  * The 3D toolpath pane: what the view binds to. The state it stands for is held by a collaborator to a
  * concern, and each of them is re-published here under the name the view knows.
  *
- * v0.05 / 2026-10-09 / Io Engineering (Terje Io)
+ * v0.07 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -37,6 +37,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+using System.Collections.ObjectModel;
 using System.Numerics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -59,10 +60,10 @@ namespace GrblPilot.UI.Features.Viewer;
 /// <para>
 /// This is the pane's surface, not its machinery. Each concern is a collaborator of its own — the
 /// program (<see cref="ViewerProgram"/>), the camera (<see cref="ViewerCameraController"/>), the
-/// machine's place on the path (<see cref="ViewerFollow"/>), the pointer (<see cref="ViewerPointer"/>),
-/// the machine's reach (<see cref="ViewerEnvelope"/>) — and this class holds them together, publishes
-/// what they hold under the names the view binds to, and decides what follows from a change: a new path
-/// starts the follow over and drops what the pointer had picked.
+/// machine's place on the path (<see cref="ViewerFollow"/>), the pointer and the measurements taken from
+/// it (<see cref="ViewerPointer"/>), the machine's reach (<see cref="ViewerEnvelope"/>) — and this class
+/// holds them together, publishes what they hold under the names the view binds to, and decides what
+/// follows from a change: a new path starts the follow over and drops what the pointer had picked.
 /// </para>
 /// <para>
 /// The surface is flat on purpose. The view binds straight to this object (the pane's own XAML, the
@@ -82,13 +83,18 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     private readonly ViewerFollow _follow;
     private readonly ViewerPointer _pointer;
     private readonly ViewerEnvelope _envelope;
+    private readonly IClipboardService _clipboard;
+
+    /// <summary>The measurement listing, rebuilt whenever a measurement is taken or dropped.</summary>
+    private readonly ObservableCollection<ViewerMeasurementRow> _measurementRows = [];
 
     public GCodeViewerViewModel(IViewerProgramLoader loader, IJobRunner jobRunner,
                                 IControllerProtocol controller, IMachineState machine,
                                 IUiDispatcher dispatcher, IGCodeViewerConfig config,
-                                IThemeService? theme = null)
+                                IClipboardService clipboard, IThemeService? theme = null)
     {
         _config = config ?? throw new ArgumentNullException(nameof(config));
+        _clipboard = clipboard ?? throw new ArgumentNullException(nameof(clipboard));
 
         _program = new ViewerProgram(loader, jobRunner, dispatcher, config);
         _camera = new ViewerCameraController(config);
@@ -111,6 +117,10 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         _pointer.PropertyChanged += OnCollaboratorChanged;
 
         _program.GeometryReplaced += OnGeometryReplaced;
+
+        // The listing is a line per measurement, and a line carries the two actions that take it, so it is
+        // rebuilt out of the measurements whenever one is taken or dropped.
+        _pointer.Measurements.CollectionChanged += (_, _) => RebuildMeasurementRows();
     }
 
     /// <summary>Viewer options (colours, toggles, tool shape) the view and the renderer read.</summary>
@@ -280,10 +290,67 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     public ToolpathHit? Hover => _pointer.Hover;
 
     /// <summary>
-    /// The measurement the operator has taken between two points of the path, or null while none is being
-    /// taken.
+    /// The measurements the operator has taken, in the order they were closed. They stay until they are
+    /// deleted, so a set of features can be read side by side; the renderer draws every one of them.
+    /// </summary>
+    public ObservableCollection<ViewerMeasurement> Measurements => _pointer.Measurements;
+
+    /// <summary>
+    /// The measurements as the listing shows them: one line each, numbered, carrying that line's copy and
+    /// delete. Rebuilt whenever a measurement is taken or dropped, so the numbers always count the lines
+    /// that are up.
+    /// </summary>
+    public ObservableCollection<ViewerMeasurementRow> MeasurementRows => _measurementRows;
+
+    /// <summary>
+    /// The measurement being taken — the points picked so far, fewer than its mode needs — or null while
+    /// none is.
+    /// </summary>
+    public ViewerMeasurement? Pending => _pointer.Pending;
+
+    /// <summary>
+    /// The measurement the readout reads against: the one being taken, or the last one taken.
     /// </summary>
     public ViewerMeasurement? Measurement => _pointer.Measurement;
+
+    /// <summary>True while there is a measurement to draw.</summary>
+    public bool HasMeasurement => _pointer.HasMeasurement;
+
+    /// <summary>
+    /// Shape the measurement tool takes (see <see cref="ViewerMeasureMode"/>). Saved with the rest of the
+    /// viewer's options, so the tool comes back the way the operator left it.
+    /// </summary>
+    public ViewerMeasureMode MeasureMode
+    {
+        get => _config.MeasureMode;
+        set
+        {
+            if (_config.MeasureMode == value)
+                return;
+
+            _config.MeasureMode = value;
+            NotifyMeasureModeChanged();
+        }
+    }
+
+    /// <summary>True while the measurement tool takes a distance over two points (radio button display).</summary>
+    public bool IsMeasureDistance => MeasureMode == ViewerMeasureMode.Distance;
+
+    /// <summary>True while the measurement tool takes an angle over three points (radio button display).</summary>
+    public bool IsMeasureAngle => MeasureMode == ViewerMeasureMode.Angle;
+
+    /// <summary>Take a distance over two points. The radio's own command, so a click really moves the mode.</summary>
+    /// <remarks>
+    /// The radios are display plus a command rather than a two-way <c>IsChecked</c>: WPF's radio-group
+    /// housekeeping travels back through a two-way binding and would move the setting on its own (defect
+    /// D1 — see the shell's audit of every radio group).
+    /// </remarks>
+    [RelayCommand]
+    private void SetMeasureDistance() => MeasureMode = ViewerMeasureMode.Distance;
+
+    /// <summary>Take an angle over three points.</summary>
+    [RelayCommand]
+    private void SetMeasureAngle() => MeasureMode = ViewerMeasureMode.Angle;
 
     /// <summary>
     /// Point the readout at what is under <paramref name="screen"/>: the nearest point of the loaded
@@ -297,16 +364,48 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     public void EndHover() => _pointer.Leave();
 
     /// <summary>
-    /// Take the point of the path under <paramref name="screen"/> as a measurement point: the first press
-    /// sets the anchor, the second one closes the measurement, and a third starts a new one.
+    /// Take the point of the path under <paramref name="screen"/> as the next point of the measurement
+    /// being taken. The mark that gives it as many points as its mode needs closes it, and it stays drawn
+    /// and listed until it is deleted.
     /// </summary>
     /// <param name="screen">Pointer position in pixels, from the top left corner of the viewport.</param>
     public void MarkMeasurementPoint(Vector2 screen) =>
         _pointer.Mark(_program.Geometry, Camera, _camera.Viewport, screen);
 
-    /// <summary>Forget the measurement.</summary>
+    /// <summary>Forget the measurements taken, and the one being taken.</summary>
     [RelayCommand]
     private void ClearMeasurement() => _pointer.Clear();
+
+    /// <summary>Put every measurement's numbers on the clipboard, one to a line.</summary>
+    [RelayCommand]
+    private void CopyMeasurements() => _clipboard.SetText(MeasurementReport());
+
+    /// <summary>Every measurement, numbered, as one block of text.</summary>
+    private string MeasurementReport() =>
+        string.Join(Environment.NewLine,
+            _pointer.Measurements.Select((measurement, index) => $"{index + 1}. {measurement.Summary}"));
+
+    /// <summary>Rebuild the listing: one numbered line per measurement, with that line's own actions.</summary>
+    private void RebuildMeasurementRows()
+    {
+        _measurementRows.Clear();
+
+        for (int index = 0; index < _pointer.Measurements.Count; index++)
+        {
+            _measurementRows.Add(new ViewerMeasurementRow(
+                index + 1, _pointer.Measurements[index],
+                measurement => _clipboard.SetText(measurement.Summary),
+                measurement => _pointer.Remove(measurement)));
+        }
+    }
+
+    /// <summary>The members the mode is read through, so a switch moves the radio buttons with it.</summary>
+    private void NotifyMeasureModeChanged()
+    {
+        OnPropertyChanged(nameof(MeasureMode));
+        OnPropertyChanged(nameof(IsMeasureDistance));
+        OnPropertyChanged(nameof(IsMeasureAngle));
+    }
 
     // ── Options of the viewer's own ─────────────────────
 
@@ -343,7 +442,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// A new path has been published: the machine's place on it starts over, and so does what the pointer
-    /// had picked and the measurement taken from it — those were the last program's coordinates. The part
+    /// had picked and the measurements taken from it — those were the last program's coordinates. The part
     /// is framed while there is one to frame.
     /// </summary>
     private void OnGeometryReplaced(object? sender, ToolpathGeometry geometry)

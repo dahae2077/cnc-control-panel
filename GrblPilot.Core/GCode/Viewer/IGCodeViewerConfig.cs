@@ -75,6 +75,12 @@ public interface IGCodeViewerConfig : INotifyPropertyChanged
     /// </summary>
     bool ShowMeasurement { get; set; }
 
+    /// <summary>
+    /// Shape the measurement tool takes: the distance between two points, or the angle at the middle of
+    /// three (see <see cref="ViewerMeasureMode"/>).
+    /// </summary>
+    ViewerMeasureMode MeasureMode { get; set; }
+
     bool RenderExecuted { get; set; }
     bool BlackBackground { get; set; }
     bool ToolAutoScale { get; set; }

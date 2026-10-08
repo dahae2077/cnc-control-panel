@@ -163,9 +163,15 @@ public sealed class ToolpathCanvas : FrameworkElement
 
         _layer.Draw(viewModel, viewport, IsPathStrided, InvalidateVisual);
 
-        // Last, and into a visual of its own, so it is drawn over the path rather than under it.
-        _layer.DrawOverlay(_decor, viewModel.Config, viewModel.Camera, viewport,
-            viewModel.Config.ShowMeasurement ? viewModel.Measurement : null,
+        // Last, and into a visual of its own, so it is drawn over the path rather than under it. The
+        // measurements are read only while the tool is on: the mode that put them there is what shows them.
+        bool measuring = viewModel.Config.ShowMeasurement;
+
+        IReadOnlyList<ViewerMeasurement> measurements =
+            measuring ? viewModel.Measurements : Array.Empty<ViewerMeasurement>();
+
+        _layer.DrawOverlay(_decor, viewModel.Config, viewModel.Camera, viewport, measurements,
+            measuring ? viewModel.Pending : null,
             PointerReadout(viewModel), VisualTreeHelper.GetDpi(this).PixelsPerDip);
     }
 

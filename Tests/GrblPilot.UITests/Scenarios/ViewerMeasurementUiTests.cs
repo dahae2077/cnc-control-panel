@@ -129,6 +129,90 @@ public sealed class ViewerMeasurementUiTests(ITestOutputHelper output) : UiTestB
             }
         });
 
+    /// <summary>
+    /// What the operator measures is listed under the pane, and each line carries the two actions that
+    /// take that measurement — copy its numbers, or drop it. The mode the tool is in is a pair of radios
+    /// that run a command.
+    /// </summary>
+    [Fact]
+    public void WhatIsMeasured_IsListedWithItsOwnActions() =>
+        RunScenario("viewer-measurement-list", (session, artifacts) =>
+        {
+            var viewModel = session.Main.GCodeViewer!;
+            viewModel.Config.ShowMeasurement = true;
+
+            try
+            {
+                UiViewHost.OnInactiveWindow(session, new ToolpathView(), viewModel, ui =>
+                {
+                    var canvas = ui.Require<ToolpathCanvas>("viewer.canvas");
+
+                    string path = Path.Combine(artifacts.Root, "viewer-measure-list.nc");
+                    File.WriteAllLines(path, Program);
+                    _ = session.Job.LoadFileCommand.ExecuteAsync(path);
+
+                    ui.WaitFor(() => viewModel.HasToolpath, TimeSpan.FromSeconds(5))
+                        .Should().BeTrue($"the viewer must build geometry from the loaded program\n{session.DumpState()}");
+
+                    ui.PumpFor(TimeSpan.FromSeconds(1));
+
+                    // The mode is the radios': clicking one runs the command that owns it (the shape the
+                    // shell's radio audit asks for, since a two-way IsChecked would move the mode by itself).
+                    ui.Invoke("viewer.measure.angle");
+                    viewModel.MeasureMode.Should().Be(ViewerMeasureMode.Angle,
+                        "the radio must run the command that owns the mode");
+
+                    ui.Invoke("viewer.measure.distance");
+                    viewModel.MeasureMode.Should().Be(ViewerMeasureMode.Distance);
+
+                    ui.IsVisibleAndSized("viewer.measure.list").Should().BeFalse(
+                        "the listing is only there while there is something to read");
+
+                    Vector2 theCorner = Screen(viewModel, canvas, new Vector3(0f, 0f, 0f));
+                    Vector2 onThePath = Screen(viewModel, canvas, new Vector3(10f, 0f, 0f));
+
+                    canvas.Refresh();
+                    ui.Pump();
+
+                    viewModel.TrackPointer(onThePath);
+
+                    viewModel.MarkMeasurementPoint(theCorner);
+                    viewModel.MarkMeasurementPoint(onThePath);
+                    ui.PumpFor(TimeSpan.FromMilliseconds(250));
+
+                    viewModel.Measurements.Should().ContainSingle(
+                        $"both points of the cut must be taken " +
+                        $"(option={viewModel.Config.ShowMeasurement}, mode={viewModel.MeasureMode}, " +
+                        $"hover={(viewModel.Hover is null ? "none" : "set")}, " +
+                        $"pending={viewModel.Pending?.Points.Count.ToString() ?? "null"}, " +
+                        $"segments={viewModel.SegmentCount}, toolpath={viewModel.HasToolpath}, " +
+                        $"camera={viewModel.Camera.Distance:F1}/{viewModel.Camera.ViewMode}, " +
+                        $"{Where(theCorner, onThePath, canvas)})");
+
+                    ui.IsVisibleAndSized("viewer.measure.list").Should().BeTrue(
+                        $"a measurement taken must be listed under the pane ({ui.Describe("viewer.measure.list")})");
+
+                    ui.IsVisibleAndSized("viewer.measure.copy.1").Should().BeTrue(
+                        "the line carries the two actions that take its measurement");
+                    ui.IsVisibleAndSized("viewer.measure.delete.1").Should().BeTrue();
+                    ui.IsVisibleAndSized("viewer.measure.clear").Should().BeTrue();
+
+                    // The line's own delete really drops it, and the listing goes with it.
+                    ui.Invoke("viewer.measure.delete.1");
+                    ui.Pump();
+
+                    viewModel.Measurements.Should().BeEmpty("the line deleted its own measurement");
+                    ui.IsVisibleAndSized("viewer.measure.list").Should().BeFalse();
+
+                    ui.Capture(artifacts.ScreenPath);
+                });
+            }
+            finally
+            {
+                viewModel.Config.ShowMeasurement = false;
+            }
+        });
+
     /// <summary>What a failing assertion prints about where the pointer was put.</summary>
     private static string Where(Vector2 theCorner, Vector2 onThePath, ToolpathCanvas canvas) =>
         $"on the path at {theCorner.X:F1},{theCorner.Y:F1} and {onThePath.X:F1},{onThePath.Y:F1} " +

@@ -144,15 +144,15 @@ internal sealed class ToolpathLayer
     /// readout — and the readout is wanted exactly where the path is.
     /// </remarks>
     public void DrawOverlay(ViewportDecorRenderer decor, IGCodeViewerConfig config, ViewerCamera camera,
-                            ViewportSize viewport, ViewerMeasurement? measurement,
-                            ViewerPointerReadout? readout, double pixelsPerDip)
+                            ViewportSize viewport, IReadOnlyList<ViewerMeasurement> measurements,
+                            ViewerMeasurement? pending, ViewerPointerReadout? readout, double pixelsPerDip)
     {
         if (_visuals.Count == 0)
             return;
 
         using DrawingContext context = ((DrawingVisual)_visuals[_visuals.Count - 1]).RenderOpen();
 
-        decor.RenderOverlay(context, config, camera, viewport, measurement, readout, pixelsPerDip);
+        decor.RenderOverlay(context, config, camera, viewport, measurements, pending, readout, pixelsPerDip);
     }
 
     /// <summary>Paint one slice of the path into one of the visuals this layer owns.</summary>

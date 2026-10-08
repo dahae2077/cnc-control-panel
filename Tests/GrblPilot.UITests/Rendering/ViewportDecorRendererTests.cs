@@ -135,8 +135,8 @@ public class ViewportDecorRendererTests
     }
 
     /// <summary>
-    /// The measurement is drawn over the path, which is the whole point of it: the readout is only ever
-    /// wanted where the path is, so it cannot be the path's underlay.
+    /// The measurements are drawn over the path, which is the whole point of them: the readout is only
+    /// ever wanted where the path is, so it cannot be the path's underlay.
     /// </summary>
     [Fact]
     public void Measurement_IsDrawnOnlyWhenThereIsOne()
@@ -145,31 +145,69 @@ public class ViewportDecorRendererTests
         var camera = new ViewerCamera();
         var config = new GCodeViewerConfig { BlackBackground = true };
 
-        byte[] without = RenderOverlay(renderer, camera, config, measurement: null, hover: null);
+        byte[] without = RenderOverlay(renderer, camera, config, []);
         byte[] with = RenderOverlay(renderer, camera, config,
-            new ViewerMeasurement(new Point3D(-20d, 0d, 0d), new Point3D(20d, 0d, 0d)), hover: null);
+            [Distance(new Point3D(-20d, 0d, 0d), new Point3D(20d, 0d, 0d))]);
 
         CountDifferences(without, with).Should().BeGreaterThan(0,
             "a taken measurement must be drawn");
     }
 
     [Fact]
-    public void AnOpenMeasurement_DrawsItsAnchorBeforeItsSecondPoint()
+    public void EveryMeasurementTaken_IsDrawn()
+    {
+        var renderer = new ViewportDecorRenderer();
+        var camera = new ViewerCamera();
+        var config = new GCodeViewerConfig { BlackBackground = true };
+
+        byte[] one = RenderOverlay(renderer, camera, config,
+            [Distance(new Point3D(-20d, 0d, 0d), new Point3D(-10d, 0d, 0d))]);
+
+        byte[] two = RenderOverlay(renderer, camera, config,
+            [Distance(new Point3D(-20d, 0d, 0d), new Point3D(-10d, 0d, 0d)),
+             Distance(new Point3D(10d, 0d, 0d), new Point3D(20d, 0d, 0d))]);
+
+        CountDifferences(one, two).Should().BeGreaterThan(0,
+            "the measurements taken stay drawn beside each other");
+    }
+
+    [Fact]
+    public void AnUnfinishedMeasurement_DrawsItsAnchorBeforeItsNextPoint()
     {
         var renderer = new ViewportDecorRenderer();
         var camera = new ViewerCamera();
         var config = new GCodeViewerConfig { BlackBackground = true };
         var anchor = new Point3D(-20d, 0d, 0d);
 
-        byte[] open = RenderOverlay(renderer, camera, config,
-            new ViewerMeasurement(anchor, End: null), hover: null);
-        byte[] closed = RenderOverlay(renderer, camera, config,
-            new ViewerMeasurement(anchor, new Point3D(20d, 0d, 0d)), hover: null);
+        byte[] open = RenderOverlay(renderer, camera, config, [],
+            pending: new ViewerMeasurement(ViewerMeasureMode.Distance, [anchor]));
+
+        byte[] taken = RenderOverlay(renderer, camera, config,
+            [Distance(anchor, new Point3D(20d, 0d, 0d))]);
 
         CountDrawn(open).Should().BeGreaterThan(0,
             "the anchor is drawn so the operator can see what everything is measured against");
-        CountDifferences(open, closed).Should().BeGreaterThan(0,
-            "the second point and the line to it are what closing the measurement adds");
+        CountDifferences(open, taken).Should().BeGreaterThan(0,
+            "the next point and the line to it are what taking it adds");
+    }
+
+    [Fact]
+    public void AnAngleMeasurement_DrawsTheAngleAndBothArms()
+    {
+        var renderer = new ViewportDecorRenderer();
+        var camera = new ViewerCamera();
+        var config = new GCodeViewerConfig { BlackBackground = true };
+        var corner = new Point3D(0d, 0d, 0d);
+
+        // The same corner as a distance over one arm and as an angle over two: the angle adds the second
+        // arm and the angle written at the point in the middle.
+        byte[] distance = RenderOverlay(renderer, camera, config,
+            [Distance(new Point3D(-20d, 0d, 0d), corner)]);
+        byte[] angle = RenderOverlay(renderer, camera, config,
+            [Angle(new Point3D(-20d, 0d, 0d), corner, new Point3D(0d, 20d, 0d))]);
+
+        CountDifferences(distance, angle).Should().BeGreaterThan(0,
+            "an angle stands for the second arm and the angle read at the vertex");
     }
 
     [Fact]
@@ -178,11 +216,11 @@ public class ViewportDecorRendererTests
         var renderer = new ViewportDecorRenderer();
         var camera = new ViewerCamera();
         var config = new GCodeViewerConfig { BlackBackground = true };
-        var measurement = new ViewerMeasurement(new Point3D(5d, 5d, 0d), new Point3D(-5d, 5d, 0d));
+        ViewerMeasurement[] measurement = [Distance(new Point3D(5d, 5d, 0d), new Point3D(-5d, 5d, 0d))];
 
         CountDifferences(
-                RenderOverlay(renderer, camera, config, measurement, hover: null),
-                RenderOverlay(renderer, camera, config, measurement, hover: null))
+                RenderOverlay(renderer, camera, config, measurement),
+                RenderOverlay(renderer, camera, config, measurement))
             .Should().Be(0, "the same state has to render the same way");
     }
 
@@ -197,17 +235,25 @@ public class ViewportDecorRendererTests
             "X 1.000  Y 2.000  Z 0.000\nline 7  cut\nA  dX 3.000  dY 0.000  dZ 0.000   d 3.000",
             new Vector2(220f, 160f), new Vector2(200f, 150f));
 
-        byte[] without = RenderOverlay(renderer, camera, config, measurement: null, hover: null);
-        byte[] with = RenderOverlay(renderer, camera, config, measurement: null, hover: readout);
+        byte[] without = RenderOverlay(renderer, camera, config, []);
+        byte[] with = RenderOverlay(renderer, camera, config, [], hover: readout);
 
         CountDifferences(without, with).Should().BeGreaterThan(0,
             "the readout, its marker and the line to the pointer must be drawn");
     }
 
-    /// <summary>Render only the overlay pass — the measurement and the pointer readout — over a white pane.</summary>
+    /// <summary>A distance measurement over two points of the path.</summary>
+    private static ViewerMeasurement Distance(Point3D from, Point3D to) =>
+        new(ViewerMeasureMode.Distance, [from, to]);
+
+    /// <summary>An angle measurement over three points of the path, the middle one being the vertex.</summary>
+    private static ViewerMeasurement Angle(Point3D from, Point3D vertex, Point3D to) =>
+        new(ViewerMeasureMode.Angle, [from, vertex, to]);
+
+    /// <summary>Render only the overlay pass — the measurements and the pointer readout — over a white pane.</summary>
     private static byte[] RenderOverlay(ViewportDecorRenderer renderer, ViewerCamera camera,
-                                        IGCodeViewerConfig config, ViewerMeasurement? measurement,
-                                        ViewerPointerReadout? hover)
+                                        IGCodeViewerConfig config, ViewerMeasurement[] measurements,
+                                        ViewerMeasurement? pending = null, ViewerPointerReadout? hover = null)
     {
         int width = (int)Viewport.Width;
         int height = (int)Viewport.Height;
@@ -217,7 +263,7 @@ public class ViewportDecorRendererTests
         using (DrawingContext context = visual.RenderOpen())
         {
             context.DrawRectangle(Brushes.White, null, new Rect(0, 0, width, height));
-            renderer.RenderOverlay(context, config, camera, Viewport, measurement, hover, PixelsPerDip);
+            renderer.RenderOverlay(context, config, camera, Viewport, measurements, pending, hover, PixelsPerDip);
         }
 
         var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
