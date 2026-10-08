@@ -29,13 +29,13 @@
   <ItemGroup>
     <!-- The debug fixture the viewer tests load: production deploys it next to the app, and the tests
          read it from where the app would. -->
-    <None Include="..\test_gcode.nc" Link="test_gcode.nc" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\test_gcode.nc" Link="test_gcode.nc" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\GrblPilot.Core\GrblPilot.Core.csproj" />
-    <ProjectReference Include="..\GrblPilot.Infrastructure\GrblPilot.Infrastructure.csproj" />
-    <ProjectReference Include="..\GrblPilot.UI\GrblPilot.UI.csproj" />
+    <ProjectReference Include="..\..\GrblPilot.Core\GrblPilot.Core.csproj" />
+    <ProjectReference Include="..\..\GrblPilot.Infrastructure\GrblPilot.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\GrblPilot.UI\GrblPilot.UI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

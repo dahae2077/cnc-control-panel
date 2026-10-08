@@ -35,7 +35,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 | `GrblPilot.UI` | `net10.0` | **UI 프레임워크 무의존** — CommunityToolkit.Mvvm만 (ViewModel 공유 계층) |
 | `GrblPilot.Wpf.App` | `net10.0-windows` | WPF(.NET 10) + Generic Host (**단일 UI 헤드**) |
 | `GrblPilot.Wpf.ViewerHarness` | `net10.0-windows` | WPF 뷰어 단독 하네스(`--measure`로 FPS 실측) |
-| `GrblPilot.UITests` | `net10.0-windows` | WPF in-process 시나리오 하네스(실기 경로) |
+| `GrblPilot.UITests` (경로 `Tests/GrblPilot.UITests`) | `net10.0-windows` | WPF in-process 시나리오 하네스(실기 경로) |
 
 ### UI (WPF) / MVVM
 
@@ -62,6 +62,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 | **비즈니스 로직 수정 시 테스트 먼저 작성** (Red → Green) | 회귀 방지 |
 | **View 배선도 테스트로 고정** (in-process 하네스 시나리오) | "무반응 버튼" 같은 무음 실패 방지 — `surface-wired` 감사가 활성 버튼 전수 검사 |
 | `dotnet test` 통과 후에만 작업 완료 | CI 파이프라인 |
+| **테스트는 `Tests/` 하위에만 만든다** | 새 테스트 프로젝트·테스트 파일은 저장소 루트의 `Tests/<프로젝트>/` 에 둔다 — 제품 코드와 테스트를 최상위에서 가른다. `GrblPilot.slnx` 에도 `Tests/…` 경로로 등록한다. slnx 밖 구성요소(`GrblSimulator`)의 테스트도 `Tests/GrblSimulator.Tests/` 로 같이 모은다 |
 
 ### UI 시나리오 테스트 · 디버그 시스템
 
@@ -80,7 +81,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 | 수동 디버깅 | `pwsh tools/run-app-with-simulator.ps1` (시뮬레이터+앱 동시 실행, 로그 파일, `-Stop`으로 정리). 시뮬레이터는 기본이 **라인 단위 동기**(`-PlanBufferSize 1`) — `ok` 가 앞선 이동이 끝난 뒤에 나가므로 진행 표시가 축 이송과 맞물린다. 기본 15(실제 컨트롤러 깊이)에서는 짧은 프로그램이 통째로 ack 되어 뷰어 진행이 축보다 먼저 끝난다 |
 | **화면 확인** | 기본은 in-process 하네스 — `screen.png`(실패 번들)를 `view_image`로 읽는다. 실기 창을 찍는 `pwsh tools/screenshot-app.ps1 -Crop x,y,w,h -Tag 이름` 은 **포커스를 훔치므로 사용자 허락을 받은 뒤에만** 쓴다(아래 "UI 검증은 사용자 데스크톱을 침범하지 않는다" 참조) |
 | **UI 전수 조작 (필수)** | UI 먹통·무반응 사고는 "화면을 조작해 보는 테스트가 없어서" 놓친다. 메인 탭·서브 탭을 **전부 실제 클릭**(`Ui.SelectTab`)하고, 클릭할 때마다 ① 해당 컨트롤이 선택됐는지(`MainTabIndex`·`GcodeAreaTabIndex`) ② 그 탭의 내용이 **붙어 있고 보이며 크기가 0이 아닌지** ③ 사용자에게 보이는 버튼이 **죽어 있지 않은지**(Command 배선 또는 클릭 후 VM/수신 라인 변화) 를 단언한다 |
-| 회귀 고정 | 위 전수 조작은 `GrblPilot.UITests/Scenarios/SurfaceAuditUiTests.cs`(탭 전수·ID 감사·배선 감사)가 담당한다. UI 표면을 추가/변경하면 여기에도 시나리오를 추가한다 |
+| 회귀 고정 | 위 전수 조작은 `Tests/GrblPilot.UITests/Scenarios/SurfaceAuditUiTests.cs`(탭 전수·ID 감사·배선 감사)가 담당한다. UI 표면을 추가/변경하면 여기에도 시나리오를 추가한다 |
 | **통신 단절 재현** | `session.Simulator.DropConnection()` — 연결된 클라이언트를 모두 끊는다(케이블 분리). 링크 감시 계약은 `Scenarios/LinkLossUiTests.cs` 가 고정한다 |
 | **시뮬레이터 로그** | 실시간 명령뿐 아니라 **문자 명령(`!`/`~`, 지금까지 무로그였다)** 과 **플래너 버퍼 대기**(`waited: …ms for a free planner block`)까지 기록한다. "누가 홀드를 걸었나"·"통신이 느린가" 를 로그만으로 판별한다 |
 | **앱이 스스로 띄운 모달** (M6 공구교체 등) | `Ui.RunRaisedModal(창 => …)` 로 **베어 `DispatcherFrame`** 에서 기다리고 그 안에서 조작한다. `Ui.WaitFor` 로 기다리면 **교착한다** — 앱은 큐에 넣은 작업에서 대화상자 프레임을 밀어 올리므로 그 프레임이 펌프 프레임 **안**에 중첩되어 끝나지 않는다(실측: 시나리오 스레드가 `Dispatcher.Invoke` 에 머묾). `answer` 안에서는 펌프가 안전하다(프레임이 모달 **안쪽**에 중첩된다). 모달 창 자체는 `RenderTargetBitmap` 에 그려지지 않으니 **패널을 `CaptureElement` 로 찍어** 비전 모델로 읽는다 |
@@ -248,7 +249,7 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 
 ```
 1. IXxx.cs 인터페이스 읽어 계약 파악    (작은 파일, 즉시 이해 가능)
-2. 실패하는 테스트 작성 (Red)            (기대 동작 명시)
+2. 실패하는 테스트 작성 (Red)            (기대 동작 명시 — 파일은 Tests/ 하위에 만든다)
 3. Xxx.cs 구현체 작성/수정 (Green)       (파일이 500줄 넘으면 분할 신호)
 4. pwsh tools/build-and-run.ps1 -NoStart → 빌드 오류 0   (실행 중 인스턴스는 스크립트가 먼저 종료한다)
 5. dotnet test  → 전량 통과 확인
@@ -355,7 +356,7 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 ## 프로젝트
 
 - **스택**: C# / .NET 10, **WPF 단일 UI 헤드** — Avalonia 헤드와 그 테스트(`GrblPilot.Avalonia.App`·`GrblPilot.E2ETests`·`GrblPilot.ViewerHarness`)는 2026-10-05에 삭제(이력은 git에 있다). FlaUI 기반 자동화는 채택하지 않았다
-- **솔루션**: `GrblPilot.slnx` (8개 프로젝트: Core · Infrastructure · UI · Wpf.App · Wpf.ViewerHarness · Core.Tests · IntegrationTests · UITests)
+- **솔루션**: `GrblPilot.slnx` (8개 프로젝트 — 제품 5개: Core · Infrastructure · UI · Wpf.App · Wpf.ViewerHarness / **`Tests/` 아래 3개**: Core.Tests · IntegrationTests · UITests). `GrblSimulator` 와 그 테스트는 slnx 밖에 있고 테스트만 `Tests/GrblSimulator.Tests/` 에 있다
 - **레거시 v2 트리**: `CNC *`·`ioSender`·`ioSender XL`·`Grbl Config App`(구 솔루션 `ioSender/ioSender.slnx` 포함)는 제거됨 — 이력은 git에 있다
 - **소스**: https://github.com/terjeio/ioSender
 
@@ -375,10 +376,11 @@ pwsh tools/build-and-run.ps1 -Stop       # 실행 중 인스턴스 종료만
 dotnet run --project GrblPilot.Wpf.App
 
 # 테스트 — 단위(Core) + 순수 통합(모의 통신) + UI 시나리오(실기 시뮬레이터, 실제 창)
-dotnet test GrblPilot.Core.Tests
-dotnet test GrblPilot.IntegrationTests
-dotnet test GrblPilot.UITests
-dotnet test GrblSimulator/GrblSimulator.Tests/GrblSimulator.Tests.csproj
+# 테스트 프로젝트는 전부 Tests/ 하위에 있다 (새 테스트도 여기에 만든다)
+dotnet test Tests/GrblPilot.Core.Tests
+dotnet test Tests/GrblPilot.IntegrationTests
+dotnet test Tests/GrblPilot.UITests
+dotnet test Tests/GrblSimulator.Tests/GrblSimulator.Tests.csproj
 
 # 수동 디버깅 — 시뮬레이터 + 앱을 함께 띄우고 로그를 남긴다 (-Stop으로 정리)
 # 시뮬레이터는 기본이 라인 단위 동기(planner 버퍼 1): ack 가 앞선 이동이 끝난 뒤에 나가므로
@@ -435,10 +437,12 @@ GrblPilot.slnx                      # 새 솔루션
 │   ├── App.xaml(.cs)              # Generic Host 구성
 │   └── appsettings.json           # 배포됨 — Simulator/Logging 설정
 ├── GrblPilot.Wpf.ViewerHarness/    # 뷰어 단독 하네스 (net10.0-windows) — FPS 계기판, --measure=줄수:초
-├── GrblPilot.Core.Tests/           # 단위 테스트
-├── GrblPilot.IntegrationTests/     # 순수 통합 테스트 (UI 프레임워크 무의존) — ViewModel·서비스·조합
-└── GrblPilot.UITests/              # UI 시나리오 — in-process GrblSimulator + 실제 TCP + 실제 창
-    └── Support/                    # UiPlatform(STA 소유)·UiSession·Ui(peer 패턴)·UiArtifacts(번들)
+└── Tests/                          # 테스트 — 제품 코드와 최상위에서 분리. 새 테스트도 여기에 만든다
+    ├── GrblPilot.Core.Tests/       # 단위 테스트
+    ├── GrblPilot.IntegrationTests/ # 순수 통합 테스트 (UI 프레임워크 무의존) — ViewModel·서비스·조합
+    ├── GrblPilot.UITests/          # UI 시나리오 — in-process GrblSimulator + 실제 TCP + 실제 창
+    │   └── Support/                # UiPlatform(STA 소유)·UiSession·Ui(peer 패턴)·UiArtifacts(번들)
+    └── GrblSimulator.Tests/        # 시뮬레이터 단위 테스트 — GrblSimulator 는 slnx 밖 독립 구성요소
 ```
 
 ### 의존성 그래프

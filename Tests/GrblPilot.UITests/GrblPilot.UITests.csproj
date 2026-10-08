@@ -24,13 +24,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\GrblPilot.Wpf.App\GrblPilot.Wpf.App.csproj" />
+    <ProjectReference Include="..\..\GrblPilot.Wpf.App\GrblPilot.Wpf.App.csproj" />
     <!-- Its scripted job runner is what drives the viewer during a frame-rate measurement. -->
-    <ProjectReference Include="..\GrblPilot.Wpf.ViewerHarness\GrblPilot.Wpf.ViewerHarness.csproj" />
-    <ProjectReference Include="..\GrblPilot.Core\GrblPilot.Core.csproj" />
-    <ProjectReference Include="..\GrblPilot.UI\GrblPilot.UI.csproj" />
+    <ProjectReference Include="..\..\GrblPilot.Wpf.ViewerHarness\GrblPilot.Wpf.ViewerHarness.csproj" />
+    <ProjectReference Include="..\..\GrblPilot.Core\GrblPilot.Core.csproj" />
+    <ProjectReference Include="..\..\GrblPilot.UI\GrblPilot.UI.csproj" />
     <!-- The real controller the scenarios talk to over a real socket. -->
-    <ProjectReference Include="..\GrblSimulator\GrblSimulator.csproj" />
+    <ProjectReference Include="..\..\GrblSimulator\GrblSimulator.csproj" />
   </ItemGroup>
 
   <ItemGroup>

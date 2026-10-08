@@ -22,7 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\GrblSimulator.csproj" />
+    <ProjectReference Include="..\..\GrblSimulator\GrblSimulator.csproj" />
   </ItemGroup>
 
 </Project>
