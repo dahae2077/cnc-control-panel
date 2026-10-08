@@ -19,7 +19,11 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 
 ### 파일 배치 — 루트는 최소로
 
-저장소 **루트에는 제품 코드·솔루션·표준 문서만** 둔다. 에이전트가 쓰거나 참고하는 것은 **`agent/` 한 곳**에 모은다.
+저장소는 **작업 대상물 / 에이전트 부속물 / 사용자 보고서** 세 갈래로만 나눈다.
+
+- **작업 대상물은 루트에 그대로 둔다** — 제품 프로젝트(`GrblPilot.*`) · 테스트(`Tests/`) · 시뮬레이터(`GrblSimulator/`) · 솔루션 · 표준 문서. **이것들은 우리가 만들고 고치는 코드이지 에이전트 부속물이 아니다 — `agent/` 로 옮기지 않는다.**
+- **에이전트가 쓰거나 참고하는 부속물은 `agent/` 한 곳**에 모은다(아래 표).
+- **사용자 보고서는 `docs/`** — 에이전트는 읽지 않는다.
 
 | 종류 | 위치 | 규칙 |
 |------|------|------|
@@ -28,7 +32,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 | ㄴ 보조 스크립트 | `agent/tools/` | 반복해 쓰고 이력을 남길 것만. 일회성 프로브는 `agent/scratch/` 에 두고 승격하지 않는다 |
 | ㄴ GCode 샘플·픽스처 | `agent/assets/` | 배포 경로는 csproj `Link` 로 정한다(`Simulator:AutoLoadFile` 의 **파일명은 그대로** 둔다) |
 | ㄴ 에이전트가 따르는 명세 | `agent/specs/` | 프로토콜 등. **이력·회고 문서는 두지 않는다** — 무엇을 왜 바꿨는지는 git 이력(커밋 메시지)에 있다 |
-| **테스트** | `Tests/` | 새 테스트도 여기에 (아래 "테스트 — 필수" 참조) |
+| **테스트 (작업 대상물)** | `Tests/` | 루트에 둔다 — `agent/` 로 옮기지 않는다. 새 테스트도 여기에 (아래 "테스트 — 필수" 참조) |
 | **사용자 보고서** | **`docs/`** | **에이전트의 관심사가 아니다.** 사용자가 요청한 보고서만 여기에 쓴다(에이전트는 읽지 않는다) |
 | **표준 문서** | 루트 | `readme.md`·`changelog.md`·`AGENTS.md`·`LICENSE` |
 | **빌드 로그·산출물** | 커밋 금지 | `*.log`·`bin/`·`obj/` 는 `.gitignore` 에 있다 |
@@ -460,7 +464,8 @@ GrblPilot.slnx                      # 새 솔루션
 │   ├── App.xaml(.cs)              # Generic Host 구성
 │   └── appsettings.json           # 배포됨 — Simulator/Logging 설정
 ├── GrblPilot.Wpf.ViewerHarness/    # 뷰어 단독 하네스 (net10.0-windows) — FPS 계기판, --measure=줄수:초
-├── Tests/                          # 테스트 — 제품 코드와 최상위에서 분리. 새 테스트도 여기에 만든다
+├── GrblSimulator/                  # 가상 GrblHAL 컨트롤러 (작업 대상물, slnx 밖) — 그 테스트는 Tests/GrblSimulator.Tests/
+├── Tests/                          # 테스트 (작업 대상물) — 제품 코드와 최상위에서 분리. 새 테스트도 여기에 만든다
 │   ├── GrblPilot.Core.Tests/       # 단위 테스트
 │   ├── GrblPilot.IntegrationTests/ # 순수 통합 테스트 (UI 프레임워크 무의존) — ViewModel·서비스·조합
 │   ├── GrblPilot.UITests/          # UI 시나리오 — in-process GrblSimulator + 실제 TCP + 실제 창
