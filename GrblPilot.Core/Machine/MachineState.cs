@@ -61,6 +61,8 @@ public class MachineState : IMachineState
     private bool _feedHold;
     private Protocol.HomedState _homedState = Protocol.HomedState.Unknown;
     private int _homedAxes;
+    private Point6D _probePosition;
+    private bool _probeSucceeded;
     private Point6D _g92Offset;
     private Point6D _toolOffset;
     private Point6D _scaleFactors = new() { X = 1, Y = 1, Z = 1, A = 1, B = 1, C = 1, U = 1, V = 1, W = 1 };
@@ -107,6 +109,12 @@ public class MachineState : IMachineState
 
     /// <inheritdoc/>
     public int HomedAxes => _homedAxes;
+
+    /// <inheritdoc/>
+    public Point6D ProbePosition => _probePosition;
+
+    /// <inheritdoc/>
+    public bool ProbeSucceeded => _probeSucceeded;
 
     public Point6D WorkPosition
     {
@@ -204,6 +212,13 @@ public class MachineState : IMachineState
     }
 
     /// <inheritdoc/>
+    public void SetProbeResult(Point6D position, bool success)
+    {
+        _probePosition = position;
+        _probeSucceeded = success;
+    }
+
+    /// <inheritdoc/>
     public void SetActiveCoordinateSystem(CoordinateSystem system)
     {
         ActiveCoordinateSystem = system;
@@ -250,6 +265,8 @@ public class MachineState : IMachineState
         _feedHold = false;
         _homedState = Protocol.HomedState.Unknown;
         _homedAxes = 0;
+        _probePosition = default;
+        _probeSucceeded = false;
         MotionMode = MotionMode.G0;
         DistanceMode = DistanceMode.Absolute;
         FeedRateMode = FeedRateMode.UnitsPerMin;

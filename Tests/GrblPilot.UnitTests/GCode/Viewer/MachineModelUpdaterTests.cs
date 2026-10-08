@@ -30,6 +30,9 @@ public class MachineModelUpdaterTests
         _controller.StateChanged += Raise.Event<EventHandler<ControllerState>>(_controller, report);
     }
 
+    private void SendProbe(string report) =>
+        _controller.ProbeCompleted += Raise.Event<EventHandler<string>>(_controller, report);
+
     [Fact]
     public void StatusReport_MirrorsPositionIntoTheModel()
     {
@@ -327,6 +330,49 @@ public class MachineModelUpdaterTests
 
         _state.HomedState.Should().Be(HomedState.Unknown);
         _state.HomedAxes.Should().Be(0);
+    }
+
+    [Fact]
+    public void ProbeReport_RecordsWhereTheProbeStopped()
+    {
+        // A program's G38.2 probe is answered by [PRB:…], which no part of the model used to look
+        // at: #5061..#5069 and #5070 stayed at zero however many probes ran.
+        using var updater = CreateUpdater();
+
+        SendProbe("[PRB:12.5,-3.0,-1.25:1]");
+
+        _state.ProbePosition.X.Should().Be(12.5);
+        _state.ProbePosition.Y.Should().Be(-3.0);
+        _state.ProbePosition.Z.Should().Be(-1.25);
+        _state.ProbeSucceeded.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ProbeReport_ThatFoundNothing_KeepsThePositionAndClearsSuccess()
+    {
+        // The controller sends the report either way (":0" when the probe never tripped), so the
+        // position is still where the move stopped — what changes is the result.
+        using var updater = CreateUpdater();
+
+        SendProbe("[PRB:10.0,20.0,30.0:1]");
+        SendProbe("[PRB:5.0,6.0,7.0:0]");
+
+        _state.ProbePosition.X.Should().Be(5.0);
+        _state.ProbeSucceeded.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ProbeReport_WithoutAResultField_LeavesTheLastResultStanding()
+    {
+        // A line the probe reader cannot make sense of says nothing about where the probe stopped,
+        // so it must not clear a result the previous probe did establish.
+        using var updater = CreateUpdater();
+
+        SendProbe("[PRB:1.0,2.0,3.0:1]");
+        SendProbe("[PRB:9.0,9.0,9.0]");
+
+        _state.ProbePosition.X.Should().Be(1.0);
+        _state.ProbeSucceeded.Should().BeTrue();
     }
 
     private static ControllerSetting Setting(int id, string value) => new(id, value);

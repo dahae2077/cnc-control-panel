@@ -82,6 +82,17 @@ public interface IMachineState
     /// </summary>
     int HomedAxes { get; }
 
+    /// <summary>
+    /// Where the last probe stopped, as the controller reported it in <c>[PRB:…]</c>. All zero
+    /// until a probe has reported; read by <c>#5061</c>–<c>#5069</c>.
+    /// </summary>
+    Point6D ProbePosition { get; }
+
+    /// <summary>
+    /// Whether the last probe that reported tripped (<c>[PRB:…:1]</c>). Read by <c>#5070</c>.
+    /// </summary>
+    bool ProbeSucceeded { get; }
+
     // Modal state
     MotionMode MotionMode { get; }
     DistanceMode DistanceMode { get; }
@@ -134,6 +145,11 @@ public interface IMachineState
     /// <param name="state">Whether the machine is homed.</param>
     /// <param name="axes">Bitmask of the homed axes (X = 1, Y = 2, Z = 4, …).</param>
     void SetHomed(Protocol.HomedState state, int axes);
+
+    /// <summary>Record where a probe the controller reported stopped, and whether it tripped.</summary>
+    /// <param name="position">Where the probe stopped, as the controller reported it.</param>
+    /// <param name="success">Whether the probe tripped.</param>
+    void SetProbeResult(Point6D position, bool success);
 
     /// <summary>Record the coordinate system the controller reports it is working in.</summary>
     void SetActiveCoordinateSystem(CoordinateSystem system);

@@ -103,6 +103,24 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
 
         _controller.StateChanged += OnStatusReportReceived;
+
+        // A program's own G38.2 probe reports [PRB:…] the same way the probing panel's does, and
+        // [PRB:…] arrives on its own line rather than in a status report. Listening here is what
+        // lets #5061..#5070 answer with the probe that actually ran.
+        _controller.ProbeCompleted += OnProbeCompleted;
+    }
+
+    /// <summary>Record the position and outcome of a probe the controller reported.</summary>
+    private void OnProbeCompleted(object? sender, string report)
+    {
+        // The controller's own line, read by the same reader the probing panel uses, so there is one
+        // interpretation of the format.
+        Probing.ProbeResult probe = Probing.ProbeResult.FromReport(report);
+
+        // A report that cannot be read says nothing about where the probe stopped; it must not clear
+        // a result an earlier probe did establish.
+        if (probe.Outcome != Probing.ProbeOutcome.Aborted)
+            _state.SetProbeResult(probe.Position, probe.Success);
     }
 
     /// <inheritdoc/>
@@ -247,5 +265,9 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
         _state.SetActiveCoordinateSystem(new CoordinateSystem { Id = id, Code = code });
     }
 
-    public void Dispose() => _controller.StateChanged -= OnStatusReportReceived;
+    public void Dispose()
+    {
+        _controller.StateChanged -= OnStatusReportReceived;
+        _controller.ProbeCompleted -= OnProbeCompleted;
+    }
 }
