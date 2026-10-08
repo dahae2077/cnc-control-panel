@@ -22,6 +22,8 @@
     <sys:String x:Key="Viewer_Tool">Tool</sys:String>
     <sys:String x:Key="Viewer_Executed">Executed</sys:String>
     <sys:String x:Key="Viewer_Overlay">Position</sys:String>
+    <sys:String x:Key="Viewer_Measure">Measure</sys:String>
+    <sys:String x:Key="Viewer_MeasureTip">Show the coordinates of the path point under the cursor and the line it came from. A left click on the path takes a measurement point, and two of them are drawn with the distance between them (Esc clears it)</sys:String>
     <sys:String x:Key="Viewer_View3DTip">Free view — left-drag to pan, right-drag (or middle) to rotate, wheel zooms at the pointer, middle double-click fits</sys:String>
     <sys:String x:Key="Viewer_ViewXYTip">Top view (XY plane)</sys:String>
     <sys:String x:Key="Viewer_ViewXZTip">Front view (XZ plane)</sys:String>

@@ -1,7 +1,7 @@
 /*
  * ViewportDecorRenderer.cs - part of ioSender App (WPF)
  *
- * v0.02 / 2026-10-07 / Io Engineering (Terje Io)
+ * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 using System.Globalization;
@@ -18,7 +18,8 @@ namespace GrblPilot.App.Rendering;
 /// <summary>
 /// Draws what sits around the toolpath: the grid, the work axes, the toolpath bounds, the machine's
 /// travel envelope and the tool position, with the readout over it and the two orientation widgets in
-/// the corners.
+/// the corners — and, over the path itself, the measurement and the readout that follows the pointer
+/// (see <see cref="RenderOverlay"/>).
 /// </summary>
 /// <remarks>
 /// Everything that belongs to the scene is projected with the same camera as the path, so the
@@ -28,7 +29,7 @@ namespace GrblPilot.App.Rendering;
 /// <para>
 /// The colours the theme decides are taken from the viewer's background flag at the top of every frame
 /// (see <see cref="SetThemeColors"/>): the readout has to contrast with the background it is written on,
-/// and the cube's shading has to sit against it, so both have a set per theme rather than one set.
+/// and so does the measurement, so both have a set per theme rather than one set.
 /// </para>
 /// </remarks>
 public sealed class ViewportDecorRenderer
@@ -38,11 +39,16 @@ public sealed class ViewportDecorRenderer
     private const double ToolMarkerMillimetres = 4d;
     private const double OverlayFontSize = 12d;
     private const double OverlayMargin = 6d;
+    private const double BoxPadding = 3d;
 
     /// <summary>Half extent of the view cube, and of the axis triad's arms, in pixels.</summary>
     private const double WidgetSize = 26d;
     private const double WidgetMargin = 14d;
     private const double WidgetFontSize = 11d;
+
+    /// <summary>A measured point: the ring around it, and the dot in the middle of that.</summary>
+    private const double MarkerRadius = 5d;
+    private const double MarkerDot = 2d;
 
     /// <summary>
     /// The typeface for the overlay and the widget labels. WPF has no <c>Typeface.Default</c>
@@ -61,6 +67,25 @@ public sealed class ViewportDecorRenderer
     /// <summary>The readout on a dark and on a light viewer: it is written on the viewer's background.</summary>
     private static readonly Brush OverlayOnDark = Frozen(new SolidColorBrush(Color.FromArgb(220, 230, 230, 230)));
     private static readonly Brush OverlayOnLight = Frozen(new SolidColorBrush(Color.FromArgb(220, 30, 30, 30)));
+
+    /// <summary>
+    /// The measurement's colour: amber, which reads on both backgrounds and is nobody else's colour in
+    /// the viewer — the path, the highlight and the tool all have theirs already.
+    /// </summary>
+    private static readonly Brush MeasureInkOnDark = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0xC1, 0x07)));
+    private static readonly Brush MeasureInkOnLight = Frozen(new SolidColorBrush(Color.FromRgb(0xB2, 0x6A, 0x00)));
+
+    /// <summary>
+    /// What a readout is written on. Written straight over the path, the text and the lines behind it
+    /// would be read as one another — and the readout is wanted exactly where the path is.
+    /// </summary>
+    private static readonly Brush ReadoutBackOnDark = Frozen(new SolidColorBrush(Color.FromArgb(235, 0x18, 0x18, 0x18)));
+    private static readonly Brush ReadoutBackOnLight = Frozen(new SolidColorBrush(Color.FromArgb(238, 0xF6, 0xF6, 0xF6)));
+
+    private static readonly Pen MeasurePenOnDark = Dashed(MeasureInkOnDark, 1.2d);
+    private static readonly Pen MeasurePenOnLight = Dashed(MeasureInkOnLight, 1.2d);
+    private static readonly Pen LeaderPenOnDark = Frozen(new Pen(MeasureInkOnDark, 1d));
+    private static readonly Pen LeaderPenOnLight = Frozen(new Pen(MeasureInkOnLight, 1d));
 
     /// <summary>The cube's shading, which has to sit against the viewer's background.</summary>
     private static readonly Brush CubeFaceOnDark = Frozen(new SolidColorBrush(Color.FromArgb(40, 200, 200, 200)));
@@ -87,6 +112,10 @@ public sealed class ViewportDecorRenderer
     private Brush _overlayBrush = OverlayOnDark;
     private Brush _cubeFaceBrush = CubeFaceOnDark;
     private Pen _cubeEdgePen = CubeEdgeOnDark;
+    private Brush _measureInk = MeasureInkOnDark;
+    private Brush _readoutBack = ReadoutBackOnDark;
+    private Pen _measurePen = MeasurePenOnDark;
+    private Pen _leaderPen = LeaderPenOnDark;
 
     /// <summary>Draw the decorations for the current camera.</summary>
     /// <param name="toolPosition">Machine position of the tool, in millimetres.</param>
@@ -131,6 +160,117 @@ public sealed class ViewportDecorRenderer
             DrawReadout(context, readout, viewport, pixelsPerDip);
     }
 
+    /// <summary>
+    /// Draw what belongs <b>over</b> the path rather than in the scene: the measurement the operator has
+    /// taken, and the readout that follows the pointer.
+    /// </summary>
+    /// <param name="measurement">The measurement to draw, or null when none is being taken.</param>
+    /// <param name="hover">The pointer readout, or null when nothing is under the pointer.</param>
+    /// <remarks>
+    /// A call of its own because the control draws it into a visual of its own, above the one the path
+    /// is painted into. Drawn into the scene instead, the path would be painted across the readout —
+    /// and the readout is wanted exactly where the path is. It sets the theme colours for itself so
+    /// that it does not depend on <see cref="Render"/> having run first for this frame.
+    /// </remarks>
+    public void RenderOverlay(DrawingContext context, IGCodeViewerConfig config, ViewerCamera camera,
+                              ViewportSize viewport, ViewerMeasurement? measurement,
+                              ViewerPointerReadout? hover, double pixelsPerDip)
+    {
+        SetThemeColors(config.BlackBackground);
+
+        if (measurement is { } measured)
+            DrawMeasurement(context, measured, camera, viewport, pixelsPerDip);
+
+        if (hover is { } readout && readout.Text.Length > 0)
+            DrawPointerReadout(context, readout, viewport, pixelsPerDip);
+    }
+
+    /// <summary>
+    /// The two points of a measurement, the line between them, and the distance that line stands for.
+    /// </summary>
+    private void DrawMeasurement(DrawingContext context, ViewerMeasurement measurement, ViewerCamera camera,
+                                 ViewportSize viewport, double pixelsPerDip)
+    {
+        if (!TryProject(measurement.Start, camera, viewport, out Vector2 start))
+            return;
+
+        DrawMarker(context, start);
+
+        // An open measurement is one point and no distance: the anchor is drawn so the operator can see
+        // what everything they pass over is being measured against.
+        if (measurement.End is not { } end || !TryProject(end, camera, viewport, out Vector2 finish))
+            return;
+
+        var from = new Point(start.X, start.Y);
+        var to = new Point(finish.X, finish.Y);
+
+        context.DrawLine(_measurePen, from, to);
+        DrawMarker(context, finish);
+
+        // The distance is written halfway along the line, where it belongs to the line and to neither
+        // of its ends.
+        FormattedText text = Text(string.Format(CultureInfo.InvariantCulture, "d {0:F3}", measurement.Distance),
+            _measureInk, OverlayFontSize, pixelsPerDip);
+
+        Panel(context, text, new Point((from.X + to.X) * 0.5d, (from.Y + to.Y) * 0.5d), viewport);
+    }
+
+    /// <summary>
+    /// The point of the path under the pointer, what it is, and a line back to the pointer that names it.
+    /// </summary>
+    private void DrawPointerReadout(DrawingContext context, ViewerPointerReadout readout,
+                                    ViewportSize viewport, double pixelsPerDip)
+    {
+        var anchor = new Point(readout.Anchor.X, readout.Anchor.Y);
+        var pointer = new Point(readout.Pointer.X, readout.Pointer.Y);
+
+        DrawMarker(context, readout.Anchor);
+
+        // The readout is snapped to the path, so the marker is usually a little away from the pointer:
+        // this line is what says which point of the path the numbers describe.
+        context.DrawLine(_leaderPen, anchor, pointer);
+
+        FormattedText text = Text(readout.Text, _overlayBrush, OverlayFontSize, pixelsPerDip);
+
+        Panel(context, text, new Point(pointer.X + OverlayMargin, pointer.Y + OverlayMargin), viewport);
+    }
+
+    /// <summary>
+    /// A point of the path, marked: a filled dot inside a ring. The ring is filled with the readout's
+    /// background so the marker reads where the path runs across it.
+    /// </summary>
+    private void DrawMarker(DrawingContext context, Vector2 screen)
+    {
+        var centre = new Point(screen.X, screen.Y);
+
+        context.DrawEllipse(_readoutBack, _measurePen, centre, MarkerRadius, MarkerRadius);
+        context.DrawEllipse(_measureInk, null, centre, MarkerDot, MarkerDot);
+    }
+
+    /// <summary>
+    /// Write <paramref name="text"/> on a panel of its own, kept inside the viewport, so that it can be
+    /// read over the path it is written on.
+    /// </summary>
+    private void Panel(DrawingContext context, FormattedText text, Point at, ViewportSize viewport)
+    {
+        // Math.Clamp throws when its floor is above its ceiling, which is what a readout wider than the
+        // pane would ask for: the box is then pinned to the left edge and simply overflows.
+        double x = Math.Clamp(at.X, OverlayMargin,
+            Math.Max(OverlayMargin, viewport.Width - text.Width - OverlayMargin));
+        double y = Math.Clamp(at.Y, OverlayMargin,
+            Math.Max(OverlayMargin, viewport.Height - text.Height - OverlayMargin));
+
+        context.DrawRectangle(_readoutBack, null,
+            new Rect(x - BoxPadding, y - BoxPadding,
+                     text.Width + BoxPadding * 2d, text.Height + BoxPadding * 2d));
+
+        context.DrawText(text, new Point(x, y));
+    }
+
+    /// <summary>Project a machine-coordinate point; false when it is behind the near plane.</summary>
+    private static bool TryProject(Point3D point, ViewerCamera camera, ViewportSize viewport, out Vector2 screen) =>
+        camera.Project(new Vector3((float)point.X, (float)point.Y, (float)point.Z), viewport, out screen, out _);
+
     /// <summary>Pick the colours that go with the background this frame is drawn on.</summary>
     /// <remarks>
     /// The background flag is the theme's (<c>GCodeViewerPalette</c> sets it): a viewer inside a dark
@@ -142,6 +282,10 @@ public sealed class ViewportDecorRenderer
         _overlayBrush = blackBackground ? OverlayOnDark : OverlayOnLight;
         _cubeFaceBrush = blackBackground ? CubeFaceOnDark : CubeFaceOnLight;
         _cubeEdgePen = blackBackground ? CubeEdgeOnDark : CubeEdgeOnLight;
+        _measureInk = blackBackground ? MeasureInkOnDark : MeasureInkOnLight;
+        _readoutBack = blackBackground ? ReadoutBackOnDark : ReadoutBackOnLight;
+        _measurePen = blackBackground ? MeasurePenOnDark : MeasurePenOnLight;
+        _leaderPen = blackBackground ? LeaderPenOnDark : LeaderPenOnLight;
     }
 
     /// <summary>A grid on the XY plane, covering the toolpath and the origin.</summary>
@@ -413,6 +557,15 @@ public sealed class ViewportDecorRenderer
     private static FormattedText Text(string label, Brush brush, double size, double pixelsPerDip) =>
         new(label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
             LabelTypeface, size, brush, pixelsPerDip);
+
+    /// <summary>A dashed pen, for a line that is a distance rather than a move of the machine.</summary>
+    private static Pen Dashed(Brush brush, double thickness)
+    {
+        var pen = new Pen(brush, thickness) { DashStyle = DashStyles.Dash };
+        pen.Freeze();
+
+        return pen;
+    }
 
     private static T Frozen<T>(T freezable) where T : Freezable
     {

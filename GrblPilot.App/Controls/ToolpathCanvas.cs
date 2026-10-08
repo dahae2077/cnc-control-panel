@@ -1,10 +1,9 @@
 /*
  * ToolpathCanvas.cs - part of ioSender App (WPF)
  *
- * v0.03 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.04 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
-using System.Globalization;
 using System.Numerics;
 using System.Windows;
 using System.Windows.Input;
@@ -25,17 +24,33 @@ namespace GrblPilot.App.Controls;
 /// (see <see cref="ViewerNavigation"/>).
 /// </summary>
 /// <remarks>
-/// This is the view's rendering and input concern, not business logic: the geometry, the camera and the
-/// projection all live in Core (<see cref="ViewerCamera"/>, <see cref="ToolpathProjector"/>), and which
-/// drag means what lives in <see cref="ViewerNavigation"/>. The control only turns them into pixels and
-/// hands its pointer events over.
+/// <para>
+/// This is the view's input concern and the surface WPF is handed: the geometry, the camera and the
+/// projection live in Core (<see cref="ViewerCamera"/>, <see cref="ToolpathProjector"/>), which drag
+/// means what in <see cref="ViewerNavigation"/>, what is painted into which visual in
+/// <see cref="ToolpathLayer"/>, and what the decorations look like in
+/// <see cref="ViewportDecorRenderer"/>. The control turns them into pixels and hands its pointer events
+/// over.
+/// </para>
+/// <para>
+/// With the measurement on, the pointer is also a reading of the part: the point of the path under it is
+/// named beside the cursor, and a left click that never turns into a drag takes that point as a
+/// measurement point (see <see cref="GCodeViewerViewModel.TrackPointer"/>).
+/// </para>
 /// </remarks>
 public sealed class ToolpathCanvas : FrameworkElement
 {
     /// <summary>How far a press may wander and still count as a click rather than as a drag.</summary>
     private const double ClickSlop = 3d;
 
-    private readonly ToolpathRenderer _toolpath = new();
+    /// <summary>
+    /// How often the pointer readout is taken while the path is being drawn with a stride. The frame
+    /// then costs what a strided path costs, which the marker already pays several times a second; a
+    /// hand on the mouse must not pay it a hundred times a second as well.
+    /// </summary>
+    private const int HoverIntervalMilliseconds = 50;
+
+    private readonly ToolpathLayer _layer;
     private readonly ViewportDecorRenderer _decor = new();
     private readonly DispatcherTimer _settle = new();
 
@@ -48,8 +63,17 @@ public sealed class ToolpathCanvas : FrameworkElement
     /// <summary>True while the gesture under way may still turn out to be a double click.</summary>
     private bool _maybeFrame;
 
+    /// <summary>True while the gesture under way may still turn out to be a measurement click.</summary>
+    private bool _maybeMeasure;
+
     /// <summary>Where the press landed; a double click must not have moved from it.</summary>
     private Point _pressPoint;
+
+    /// <summary>Where the pointer last was, so the readout can be written beside it.</summary>
+    private Point _pointer;
+
+    /// <summary>When the pointer readout was last taken (see <see cref="HoverIntervalMilliseconds"/>).</summary>
+    private long _hoverAt;
 
     /// <summary>True while the camera is moving: a large program is then drawn coarsely.</summary>
     private bool _moving;
@@ -70,14 +94,14 @@ public sealed class ToolpathCanvas : FrameworkElement
         // toolbar above the viewport and the program listing beside it.
         ClipToBounds = true;
 
+        // The path is drawn into visuals this element owns, so WPF keeps each one's rendering and a
+        // repaint that is not about the path costs nothing.
+        _layer = new ToolpathLayer(this);
+
         DragOver += OnDragOver;
         Drop += OnDrop;
 
         DataContextChanged += OnDataContextChanged;
-
-        // The path is drawn into visuals this element owns, so WPF keeps each one's rendering and a
-        // repaint that is not about the path costs nothing (see DrawToolpath).
-        _pathVisuals = new VisualCollection(this);
 
         // A moving camera draws a large program coarsely; this timer is what redraws the complete path
         // once the camera has come to rest.
@@ -131,160 +155,35 @@ public sealed class ToolpathCanvas : FrameworkElement
 
         // WPF's FormattedText needs the DPI scale, so the renderer is told it rather than guessing.
         _decor.Render(context, viewModel.Bounds, viewModel.Camera, viewport, viewModel.Config,
-            viewModel.ToolMarker, Readout(viewModel), VisualTreeHelper.GetDpi(this).PixelsPerDip,
-            viewModel.MachineEnvelope);
-
-        if (viewModel.HasToolpath)
-            DrawToolpath(viewModel, viewport);
-    }
-
-    /// <summary>The path, one visual per slice of it; see <see cref="DrawToolpath"/>.</summary>
-    private readonly VisualCollection _pathVisuals;
-
-    /// <summary>How many slices the complete path is painted in when one frame cannot hold it.</summary>
-    private const int SliceCount = 16;
-
-    /// <summary>What the painted path was drawn from, so any change to it starts the painting over.</summary>
-    private (int Segments, int Executed, long Camera, int Width, int Height, bool Dark) _paintedPath;
-
-    /// <summary>True once the visuals hold a complete painting of the path.</summary>
-    private bool _pathPainted;
-
-    /// <summary>How many slices of the complete path have been painted; one more each frame.</summary>
-    private int _paintedSlices;
-
-    /// <summary>
-    /// Draw the path into the visuals this element owns: coarsely while the camera moves, and — once it
-    /// has settled — the complete path in slices, one slice a frame.
-    /// </summary>
-    /// <remarks>
-    /// WPF keeps what a visual was last drawn with, so a slice is paid for once and every later repaint
-    /// composites it. The frame the camera settles on is the expensive one: the facing sample's complete
-    /// path paints 137,000 px, about 150 ms (measured), and sixteen slices leave every frame around ten
-    /// milliseconds while the whole path is there a quarter of a second later. That retention is what a
-    /// running job needs too — while the marker moves and the highlight grows, the path visuals are not
-    /// touched at all. A path that fits a moving frame's budget is drawn whole, in one slice, so nothing
-    /// changes for a program that was never slow.
-    /// </remarks>
-    private void DrawToolpath(GCodeViewerViewModel viewModel, ViewportSize viewport)
-    {
-        (int Segments, int Executed, long Camera, int Width, int Height, bool Dark) signature = (
-            viewModel.Geometry.SegmentCount, viewModel.ExecutedSegmentCount, CameraKey(viewModel),
-            (int)viewport.Width, (int)viewport.Height, viewModel.Config.BlackBackground);
-
-        // Slices are worth it only while the complete path does not fit one frame; a path that does is
-        // drawn whole into the one visual.
-        int wanted = IsPathStrided ||
-                     ToolpathProjector.StrideForLength(viewModel.Geometry, viewModel.Camera, viewport,
-                         ToolpathRenderer.MovingPixelBudget) > 1
-            ? SliceCount
-            : 1;
-
-        if (_paintedPath != signature || _pathVisuals.Count != wanted)
-        {
-            _paintedPath = signature;
-            _paintedSlices = 0;
-            _pathPainted = false;
-
-            if (_pathVisuals.Count != wanted)
-            {
-                _pathVisuals.Clear();
-
-                for (int i = 0; i < wanted; i++)
-                    _pathVisuals.Add(new DrawingVisual());
-            }
-        }
-
-        if (IsPathStrided)
-        {
-            // The camera is moving, so whatever is painted is stale at once: the budgeted path goes into
-            // the first visual and the others are emptied.
-            _paintedSlices = 0;
-            _pathPainted = false;
-            Paint(viewModel, viewport, visual: 0, slice: 0, slices: 1, moving: true);
-
-            for (int i = 1; i < _pathVisuals.Count; i++)
-                Clear(i);
-
-            return;
-        }
-
-        if (_pathPainted)
-            return;
-
-        Paint(viewModel, viewport, _paintedSlices, _paintedSlices, _pathVisuals.Count, moving: false);
-
-        if (++_paintedSlices < _pathVisuals.Count)
-        {
-            // One slice a frame; the rest arrives on the next repaint.
-            Dispatcher.BeginInvoke(DispatcherPriority.Render, () => InvalidateVisual());
-        }
-        else
-        {
-            _pathPainted = true;
-        }
-    }
-
-    /// <summary>Paint one slice of the path into one of the visuals this element owns.</summary>
-    private void Paint(GCodeViewerViewModel viewModel, ViewportSize viewport, int visual, int slice,
-                       int slices, bool moving)
-    {
-        int count = viewModel.Geometry.SegmentCount;
-        int from = moving ? 0 : (int)((long)count * slice / slices);
-        int to = moving ? -1 : (int)((long)count * (slice + 1) / slices);
-
-        using (DrawingContext context = ((DrawingVisual)_pathVisuals[visual]).RenderOpen())
-        {
-            _toolpath.Render(context, viewModel.Geometry, viewModel.Camera, viewport,
-                viewModel.Config, viewModel.ExecutedSegmentCount, moving, from, to);
-        }
-    }
-
-    /// <summary>Empty one of the path visuals.</summary>
-    private void Clear(int visual) => ((DrawingVisual)_pathVisuals[visual]).RenderOpen().Close();
-
-    /// <summary>The camera state a painted path depends on.</summary>
-    private static long CameraKey(GCodeViewerViewModel viewModel)
-    {
-        ViewerCamera camera = viewModel.Camera;
-
-        return BitConverter.DoubleToInt64Bits(camera.Yaw)
-            ^ BitConverter.DoubleToInt64Bits(camera.Pitch)
-            ^ BitConverter.DoubleToInt64Bits(camera.Distance)
-            ^ BitConverter.DoubleToInt64Bits(camera.Target.X + camera.Target.Y * 3d + camera.Target.Z * 7d)
-            ^ camera.ViewMode;
-    }
-
-    /// <inheritdoc />
-    protected override int VisualChildrenCount => _pathVisuals.Count;
-
-    /// <inheritdoc />
-    protected override Visual GetVisualChild(int index) => _pathVisuals[index];
-
-    /// <summary>
-    /// The tool position and the counters, shown over the lower left corner. While a sent move is being
-    /// animated the position is the estimate the viewport draws, marked with "~" so it is not mistaken
-    /// for what the controller reported.
-    /// </summary>
-    private static string Readout(GCodeViewerViewModel viewModel)
-    {
-        Point3D reported = viewModel.ToolPosition;
-        Point3D tool = viewModel.ToolMarker;
-
-        bool estimated = tool.X != reported.X || tool.Y != reported.Y || tool.Z != reported.Z;
-
-        string position = string.Format(CultureInfo.InvariantCulture,
-            "{0}X {1:F3}  Y {2:F3}  Z {3:F3}", estimated ? "~" : string.Empty,
-            tool.X, tool.Y, tool.Z);
+            viewModel.ToolMarker, ViewportReadouts.Corner(viewModel),
+            VisualTreeHelper.GetDpi(this).PixelsPerDip, viewModel.MachineEnvelope);
 
         if (!viewModel.HasToolpath)
-            return position;
+            return;
 
-        return string.Format(CultureInfo.InvariantCulture,
-            "{0}\n{1} moves  (cut {2} / rapid {3} / retract {4})",
-            position, viewModel.SegmentCount, viewModel.CutCount, viewModel.RapidCount,
-            viewModel.RetractCount);
+        _layer.Draw(viewModel, viewport, IsPathStrided, InvalidateVisual);
+
+        // Last, and into a visual of its own, so it is drawn over the path rather than under it.
+        _layer.DrawOverlay(_decor, viewModel.Config, viewModel.Camera, viewport,
+            viewModel.Config.ShowMeasurement ? viewModel.Measurement : null,
+            PointerReadout(viewModel), VisualTreeHelper.GetDpi(this).PixelsPerDip);
     }
+
+    /// <summary>What the pointer readout should say, or null when there is nothing to say.</summary>
+    private ViewerPointerReadout? PointerReadout(GCodeViewerViewModel viewModel)
+    {
+        if (!viewModel.Config.ShowMeasurement || viewModel.Hover is not { } hit)
+            return null;
+
+        return new ViewerPointerReadout(ViewportReadouts.Pointer(viewModel),
+            new Vector2((float)_pointer.X, (float)_pointer.Y), hit.Screen);
+    }
+
+    /// <inheritdoc />
+    protected override int VisualChildrenCount => _layer.Count;
+
+    /// <inheritdoc />
+    protected override Visual GetVisualChild(int index) => _layer.At(index);
 
     // ── Repaint triggers ────────────────────────────────
 
@@ -365,6 +264,10 @@ public sealed class ToolpathCanvas : FrameworkElement
         // read as dead.
         _maybeFrame = e.ChangedButton == MouseButton.Middle && e.ClickCount == 2;
 
+        // A left press is a measurement point if it never turns into a drag, decided by the same slop
+        // the double-click uses.
+        _maybeMeasure = e.ChangedButton == MouseButton.Left && viewModel.Config.ShowMeasurement;
+
         CaptureMouse();
         Focus();
     }
@@ -422,8 +325,15 @@ public sealed class ToolpathCanvas : FrameworkElement
     {
         base.OnMouseMove(e);
 
-        if (ViewModel is null || _drag == ViewerDrag.None)
+        if (ViewModel is not { } viewModel)
             return;
+
+        // Nothing is held: the pointer is only being pointed with, and the readout follows it.
+        if (_drag == ViewerDrag.None)
+        {
+            FollowPointer(viewModel, e.GetPosition(this));
+            return;
+        }
 
         // A drag whose button is no longer down must not keep steering the view. A release the canvas
         // never saw — the capture taken away, the button let go over another window — otherwise left
@@ -439,14 +349,64 @@ public sealed class ToolpathCanvas : FrameworkElement
         double dy = position.Y - _lastPointer.Y;
         _lastPointer = position;
 
-        // Moving makes it a drag for good: whatever the click count said, this press is not a click.
-        if (_maybeFrame && (Math.Abs(position.X - _pressPoint.X) > ClickSlop ||
-                            Math.Abs(position.Y - _pressPoint.Y) > ClickSlop))
+        // Moving makes it a drag for good: whatever the click count said, this press is not a click —
+        // and a measurement point taken by a click that wandered is a point the operator never aimed at.
+        if ((_maybeFrame || _maybeMeasure) &&
+            (Math.Abs(position.X - _pressPoint.X) > ClickSlop ||
+             Math.Abs(position.Y - _pressPoint.Y) > ClickSlop))
         {
             _maybeFrame = false;
+            _maybeMeasure = false;
         }
 
         MoveCamera(_drag, dx, dy);
+    }
+
+    /// <summary>
+    /// Ask the view model what is under the pointer and repaint the readout over it, at most as often as
+    /// a strided frame is worth paying for.
+    /// </summary>
+    private void FollowPointer(GCodeViewerViewModel viewModel, Point position)
+    {
+        _pointer = position;
+
+        if (!viewModel.Config.ShowMeasurement)
+        {
+            viewModel.EndHover();
+            return;
+        }
+
+        long now = Environment.TickCount64;
+
+        if (IsPathStrided && now - _hoverAt < HoverIntervalMilliseconds)
+            return;
+
+        _hoverAt = now;
+
+        viewModel.TrackPointer(new Vector2((float)position.X, (float)position.Y));
+        InvalidateVisual();
+    }
+
+    /// <inheritdoc />
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+
+        // The readout names a point of the path the pointer is over; with the pointer gone there is none.
+        ViewModel?.EndHover();
+    }
+
+    /// <inheritdoc />
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+
+        if (e.Key != Key.Escape || ViewModel is not { } viewModel || !viewModel.Config.ShowMeasurement)
+            return;
+
+        // Escape is the way back to no measurement; clicking again is the way to a different one.
+        viewModel.ClearMeasurementCommand.Execute(null);
+        e.Handled = true;
     }
 
     /// <summary>
@@ -477,7 +437,17 @@ public sealed class ToolpathCanvas : FrameworkElement
         base.OnMouseUp(e);
 
         bool frame = _maybeFrame;
+        bool measured = _maybeMeasure;
+        Point position = e.GetPosition(this);
+
         EndDrag();
+
+        if (measured)
+        {
+            // The path point under where the press landed is the point taken.
+            ViewModel?.MarkMeasurementPoint(new Vector2((float)position.X, (float)position.Y));
+            InvalidateVisual();
+        }
 
         if (!frame)
             return;
@@ -522,6 +492,7 @@ public sealed class ToolpathCanvas : FrameworkElement
     private void EndDrag()
     {
         _maybeFrame = false;
+        _maybeMeasure = false;
 
         if (_drag == ViewerDrag.None)
             return;

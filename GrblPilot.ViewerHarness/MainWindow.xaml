@@ -131,6 +131,8 @@
                     <CheckBox Content="툴 콘" IsChecked="{Binding Viewer.ShowToolCone}" />
                     <CheckBox Content="실행 경로 강조" IsChecked="{Binding Viewer.Config.RenderExecuted}" />
                     <CheckBox Content="텍스트 오버레이" IsChecked="{Binding Viewer.Config.ShowTextOverlay}" />
+                    <CheckBox Content="측정·호버" IsChecked="{Binding Viewer.Config.ShowMeasurement}"
+                              AutomationProperties.AutomationId="harness.check.measure" />
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

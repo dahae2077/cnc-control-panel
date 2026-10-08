@@ -84,6 +84,7 @@ public partial class GCodeViewerConfigViewModel : ObservableObject
         _config.ShowViewCube = _appConfig.GetBool(Section, nameof(_config.ShowViewCube), _config.ShowViewCube);
         _config.ShowCoordinateSystem = _appConfig.GetBool(Section, nameof(_config.ShowCoordinateSystem), _config.ShowCoordinateSystem);
         _config.ShowTextOverlay = _appConfig.GetBool(Section, nameof(_config.ShowTextOverlay), _config.ShowTextOverlay);
+        _config.ShowMeasurement = _appConfig.GetBool(Section, nameof(_config.ShowMeasurement), _config.ShowMeasurement);
         _config.RenderExecuted = _appConfig.GetBool(Section, nameof(_config.RenderExecuted), _config.RenderExecuted);
         _config.ToolAutoScale = _appConfig.GetBool(Section, nameof(_config.ToolAutoScale), _config.ToolAutoScale);
         _config.ViewMode = _appConfig.GetInt(Section, nameof(_config.ViewMode), _config.ViewMode);
@@ -114,6 +115,7 @@ public partial class GCodeViewerConfigViewModel : ObservableObject
         _appConfig.SetBool(Section, nameof(_config.ShowViewCube), _config.ShowViewCube);
         _appConfig.SetBool(Section, nameof(_config.ShowCoordinateSystem), _config.ShowCoordinateSystem);
         _appConfig.SetBool(Section, nameof(_config.ShowTextOverlay), _config.ShowTextOverlay);
+        _appConfig.SetBool(Section, nameof(_config.ShowMeasurement), _config.ShowMeasurement);
         _appConfig.SetBool(Section, nameof(_config.RenderExecuted), _config.RenderExecuted);
         _appConfig.SetBool(Section, nameof(_config.ToolAutoScale), _config.ToolAutoScale);
         _appConfig.SetInt(Section, nameof(_config.ViewMode), _config.ViewMode);

@@ -70,8 +70,13 @@
                           AutomationProperties.AutomationId="viewer.check.executed" />
                 <CheckBox Content="{DynamicResource Viewer_Overlay}"
                           IsChecked="{Binding Config.ShowTextOverlay}"
-                          VerticalAlignment="Center"
+                          VerticalAlignment="Center" Margin="0,0,8,0"
                           AutomationProperties.AutomationId="viewer.check.overlay" />
+                <CheckBox Content="{DynamicResource Viewer_Measure}"
+                          IsChecked="{Binding Config.ShowMeasurement}"
+                          VerticalAlignment="Center" Margin="8,0,0,0"
+                          ToolTip="{DynamicResource Viewer_MeasureTip}"
+                          AutomationProperties.AutomationId="viewer.check.measure" />
             </StackPanel>
         </Border>
 

@@ -205,6 +205,7 @@ public sealed class ViewerUiTests(ITestOutputHelper output) : UiTestBase(output)
                         "viewer.button.view.3d", "viewer.button.view.xy", "viewer.button.view.xz",
                         "viewer.button.view.yz", "viewer.check.grid", "viewer.check.axes",
                         "viewer.check.tool", "viewer.check.executed", "viewer.check.overlay",
+                        "viewer.check.measure",
                     })
                     {
                         ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");

@@ -1,10 +1,10 @@
 /*
  * GCodeViewerViewModel.cs - part of ioSender UI library
  *
- * Backs the 3D toolpath view: the loaded program's geometry, the camera, the progress highlight
- * and the tool marker the viewport draws.
+ * Backs the 3D toolpath view: the loaded program's geometry, the camera, the progress highlight,
+ * the tool marker the viewport draws, and what the pointer is over.
  *
- * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
+ * v0.04 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -73,6 +73,12 @@ namespace GrblPilot.UI.Features.Viewer;
 /// next report so motion stays smooth — it never runs ahead of the machine, because the machine's
 /// own coordinates are all it is given.
 /// </para>
+/// <para>
+/// What the pointer is over is a question about the path and not about the machine, so it is answered
+/// from the same snapshot the viewport draws (<see cref="ToolpathPicker"/>): the readout and the
+/// measurement name coordinates the operator can find in the program, and both are dropped when the
+/// program changes under them.
+/// </para>
 /// </remarks>
 public partial class GCodeViewerViewModel : ObservableObject, IDisposable
 {
@@ -90,6 +96,17 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     /// the machine has already reported.
     /// </remarks>
     private const int FollowMilliseconds = 250;
+
+    /// <summary>
+    /// How far from the pointer, in pixels, the path may be for the pointer to count as being on it.
+    /// </summary>
+    /// <remarks>
+    /// Generous on purpose: the operator aims at a corner they can see, and a line is a hard thing to
+    /// hit. Too generous would snap to the pass beside the one aimed at, which on a fine raster is a
+    /// fraction of a millimetre away — ten pixels is about the width of a fingertip at the scales a
+    /// part is normally viewed at.
+    /// </remarks>
+    private const double PickRadiusPixels = 10d;
 
     private readonly IViewerProgramLoader _loader;
     private readonly IJobRunner _jobRunner;
@@ -161,6 +178,10 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         if (theme is not null)
             theme.Changed += (_, _) => ApplyTheme(theme);
 
+        // The pointer readout and the measurement are one mode, and turning it off is turning off what
+        // it holds — see OnConfigChanged.
+        _config.PropertyChanged += OnConfigChanged;
+
         // The viewer follows the loaded program: a new file becomes a new toolpath.
         _jobRunner.FileChanged += OnFileChanged;
 
@@ -187,6 +208,19 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     /// </remarks>
     private void ApplyTheme(IThemeService? theme) =>
         GCodeViewerPalette.For(theme?.IsDark ?? true).ApplyTo(_config);
+
+    /// <summary>One of the viewer's own options changed; the measurement follows the one that is its own.</summary>
+    private void OnConfigChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(IGCodeViewerConfig.ShowMeasurement) || _config.ShowMeasurement)
+            return;
+
+        // The readout and the measurement are a mode: switching it off drops the points it was holding,
+        // or they would be back the next time it was switched on — measuring a part the operator has
+        // long since stopped looking at.
+        Hover = null;
+        Measurement = null;
+    }
 
     /// <summary>
     /// True while the controller is running the program. The view draws the toolpath coarsely while
@@ -269,6 +303,20 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     /// </summary>
     [ObservableProperty]
     private Point3D _toolMarker;
+
+    /// <summary>
+    /// The point of the toolpath under the pointer, or null when the pointer is not over it. What the
+    /// viewport's pointer readout names.
+    /// </summary>
+    [ObservableProperty]
+    private ToolpathHit? _hover;
+
+    /// <summary>
+    /// The measurement the operator has taken between two points of the path, or null while none is
+    /// being taken.
+    /// </summary>
+    [ObservableProperty]
+    private ViewerMeasurement? _measurement;
 
     /// <summary>Bounds of the loaded toolpath, in millimetres. Zeroed when no program is loaded.</summary>
     public GcodeBoundingBox Bounds => Geometry.Bounds;
@@ -479,6 +527,52 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     /// </summary>
     public void SetViewport(ViewportSize viewport) => _viewport = viewport;
 
+    // ── Pointer readout and measurement ─────────────────
+
+    /// <summary>
+    /// Point the readout at what is under <paramref name="screen"/>: the nearest point of the loaded
+    /// toolpath, or nothing when the pointer is not near it.
+    /// </summary>
+    /// <param name="screen">Pointer position in pixels, from the top left corner of the viewport.</param>
+    /// <remarks>
+    /// Named for the tracking rather than for what it sets, because the view model also <em>has</em> the
+    /// readout (<see cref="Hover"/>) and a method of the same name cannot exist beside it.
+    /// </remarks>
+    public void TrackPointer(Vector2 screen) =>
+        Hover = _viewport.IsEmpty
+            ? null
+            : ToolpathPicker.Pick(Geometry, Camera, _viewport, screen, PickRadiusPixels);
+
+    /// <summary>Forget the point under the pointer: the pointer has left the viewport.</summary>
+    public void EndHover() => Hover = null;
+
+    /// <summary>
+    /// Take the point of the path under <paramref name="screen"/> as a measurement point: the first
+    /// press sets the anchor, the second one closes the measurement, and a third starts a new one.
+    /// </summary>
+    /// <param name="screen">Pointer position in pixels, from the top left corner of the viewport.</param>
+    /// <remarks>
+    /// A press that is not near the path is ignored rather than taken as a point of its own: these are
+    /// the program's coordinates, and one invented from a screen position — which stands for a whole
+    /// ray through the scene — would be a number the part cannot confirm.
+    /// </remarks>
+    public void MarkMeasurementPoint(Vector2 screen)
+    {
+        if (_viewport.IsEmpty)
+            return;
+
+        if (ToolpathPicker.Pick(Geometry, Camera, _viewport, screen, PickRadiusPixels) is not { } hit)
+            return;
+
+        Measurement = Measurement is { IsComplete: false } open
+            ? open.MeasuredTo(hit.Position)
+            : new ViewerMeasurement(hit.Position, End: null);
+    }
+
+    /// <summary>Forget the measurement.</summary>
+    [RelayCommand]
+    private void ClearMeasurement() => Measurement = null;
+
     /// <summary>
     /// A new program was loaded: build its toolpath off the UI thread, then show it.
     /// </summary>
@@ -686,6 +780,10 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         _progress = new ToolpathProgress(geometry);
         ExecutedSegmentCount = 0;
         MachineLine = 0;
+
+        // A new program names new coordinates: a point picked on the old one is not a point of this.
+        Hover = null;
+        Measurement = null;
     }
 
     public void Dispose()
@@ -693,6 +791,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         _jobRunner.FileChanged -= OnFileChanged;
         _jobRunner.StateChanged -= OnJobStateChanged;
         _controller.StateChanged -= OnStatusReportReceived;
+        _config.PropertyChanged -= OnConfigChanged;
 
         // Ends any follow still running.
         _motionGeneration++;

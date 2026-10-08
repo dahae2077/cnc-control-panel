@@ -1,0 +1,91 @@
+/*
+ * ViewportReadouts.cs - part of ioSender App (WPF)
+ *
+ * v0.01 / 2026-10-09 / Io Engineering (Terje Io)
+ */
+
+using System.Globalization;
+using GrblPilot.Core.GCode.Data;
+using GrblPilot.Core.GCode.Viewer;
+using GrblPilot.UI.Features.Viewer;
+
+namespace GrblPilot.App.Rendering;
+
+/// <summary>
+/// The text the viewport writes over the scene: the corner readout (where the tool is, and what the
+/// program holds) and the pointer readout (the point of the path under the cursor, and how far it is
+/// from the measurement's anchor).
+/// </summary>
+/// <remarks>
+/// Apart from the control that draws them because this is the part of the drawing that is worth
+/// reading twice: every number here is a coordinate the operator will compare with the program, so the
+/// formatting is kept in one place instead of being spread through the pointer handling. The words are
+/// the viewer's own, as they are for the corner readout — they name something the drawing shows and
+/// are not part of the application's translated surface.
+/// </remarks>
+internal static class ViewportReadouts
+{
+    /// <summary>
+    /// The tool position and the counters, shown over the lower left corner. While a sent move is being
+    /// animated the position is the estimate the viewport draws, marked with "~" so it is not mistaken
+    /// for what the controller reported.
+    /// </summary>
+    public static string Corner(GCodeViewerViewModel viewModel)
+    {
+        Point3D reported = viewModel.ToolPosition;
+        Point3D tool = viewModel.ToolMarker;
+
+        bool estimated = tool.X != reported.X || tool.Y != reported.Y || tool.Z != reported.Z;
+
+        string position = string.Format(CultureInfo.InvariantCulture,
+            "{0}X {1:F3}  Y {2:F3}  Z {3:F3}", estimated ? "~" : string.Empty,
+            tool.X, tool.Y, tool.Z);
+
+        if (!viewModel.HasToolpath)
+            return position;
+
+        return string.Format(CultureInfo.InvariantCulture,
+            "{0}\n{1} moves  (cut {2} / rapid {3} / retract {4})",
+            position, viewModel.SegmentCount, viewModel.CutCount, viewModel.RapidCount,
+            viewModel.RetractCount);
+    }
+
+    /// <summary>
+    /// What the pointer is over: the coordinates of the point of the path it named, the program line
+    /// and move that point belongs to, and — while a measurement is open, or once one has been taken —
+    /// how far that point is from the measurement's anchor.
+    /// </summary>
+    /// <remarks>
+    /// Empty when nothing is under the pointer, so a caller can pass whatever this returns on without
+    /// asking first. The distance is taken against the anchor rather than against the measurement's own
+    /// end, so the operator can sweep the pointer across the part and read how far each feature is from
+    /// where they started — which is what the second click is for.
+    /// </remarks>
+    public static string Pointer(GCodeViewerViewModel viewModel)
+    {
+        if (viewModel.Hover is not { } hit)
+            return string.Empty;
+
+        string text = string.Format(CultureInfo.InvariantCulture,
+            "X {0:F3}  Y {1:F3}  Z {2:F3}\nline {3}  {4}",
+            hit.Position.X, hit.Position.Y, hit.Position.Z, hit.LineNumber, MoveName(hit.MoveType));
+
+        if (viewModel.Measurement is not { } measurement)
+            return text;
+
+        ViewerMeasurement live = measurement.MeasuredTo(hit.Position);
+
+        return string.Format(CultureInfo.InvariantCulture,
+            "{0}\nA  dX {1:F3}  dY {2:F3}  dZ {3:F3}   d {4:F3}",
+            text, live.DistanceX, live.DistanceY, live.DistanceZ, live.Distance);
+    }
+
+    /// <summary>The words the corner readout uses for a move, so both readouts name the same thing.</summary>
+    private static string MoveName(ToolpathMoveType move) => move switch
+    {
+        ToolpathMoveType.Cut => "cut",
+        ToolpathMoveType.Rapid => "rapid",
+        ToolpathMoveType.Retract => "retract",
+        _ => "move"
+    };
+}

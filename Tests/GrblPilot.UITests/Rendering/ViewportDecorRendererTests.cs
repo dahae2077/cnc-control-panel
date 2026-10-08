@@ -9,6 +9,7 @@
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
  */
 
+using System.Numerics;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -131,6 +132,102 @@ public class ViewportDecorRendererTests
 
         CountDifferences(fromAbove, orbited).Should().BeGreaterThan(0,
             "a widget that did not turn with the camera would be no use as a reference");
+    }
+
+    /// <summary>
+    /// The measurement is drawn over the path, which is the whole point of it: the readout is only ever
+    /// wanted where the path is, so it cannot be the path's underlay.
+    /// </summary>
+    [Fact]
+    public void Measurement_IsDrawnOnlyWhenThereIsOne()
+    {
+        var renderer = new ViewportDecorRenderer();
+        var camera = new ViewerCamera();
+        var config = new GCodeViewerConfig { BlackBackground = true };
+
+        byte[] without = RenderOverlay(renderer, camera, config, measurement: null, hover: null);
+        byte[] with = RenderOverlay(renderer, camera, config,
+            new ViewerMeasurement(new Point3D(-20d, 0d, 0d), new Point3D(20d, 0d, 0d)), hover: null);
+
+        CountDifferences(without, with).Should().BeGreaterThan(0,
+            "a taken measurement must be drawn");
+    }
+
+    [Fact]
+    public void AnOpenMeasurement_DrawsItsAnchorBeforeItsSecondPoint()
+    {
+        var renderer = new ViewportDecorRenderer();
+        var camera = new ViewerCamera();
+        var config = new GCodeViewerConfig { BlackBackground = true };
+        var anchor = new Point3D(-20d, 0d, 0d);
+
+        byte[] open = RenderOverlay(renderer, camera, config,
+            new ViewerMeasurement(anchor, End: null), hover: null);
+        byte[] closed = RenderOverlay(renderer, camera, config,
+            new ViewerMeasurement(anchor, new Point3D(20d, 0d, 0d)), hover: null);
+
+        CountDrawn(open).Should().BeGreaterThan(0,
+            "the anchor is drawn so the operator can see what everything is measured against");
+        CountDifferences(open, closed).Should().BeGreaterThan(0,
+            "the second point and the line to it are what closing the measurement adds");
+    }
+
+    [Fact]
+    public void Measurement_OfTheSamePoints_IsTheSamePicture()
+    {
+        var renderer = new ViewportDecorRenderer();
+        var camera = new ViewerCamera();
+        var config = new GCodeViewerConfig { BlackBackground = true };
+        var measurement = new ViewerMeasurement(new Point3D(5d, 5d, 0d), new Point3D(-5d, 5d, 0d));
+
+        CountDifferences(
+                RenderOverlay(renderer, camera, config, measurement, hover: null),
+                RenderOverlay(renderer, camera, config, measurement, hover: null))
+            .Should().Be(0, "the same state has to render the same way");
+    }
+
+    [Fact]
+    public void PointerReadout_IsDrawnOnlyWhenThereIsOne()
+    {
+        var renderer = new ViewportDecorRenderer();
+        var camera = new ViewerCamera();
+        var config = new GCodeViewerConfig { BlackBackground = true };
+
+        var readout = new ViewerPointerReadout(
+            "X 1.000  Y 2.000  Z 0.000\nline 7  cut\nA  dX 3.000  dY 0.000  dZ 0.000   d 3.000",
+            new Vector2(220f, 160f), new Vector2(200f, 150f));
+
+        byte[] without = RenderOverlay(renderer, camera, config, measurement: null, hover: null);
+        byte[] with = RenderOverlay(renderer, camera, config, measurement: null, hover: readout);
+
+        CountDifferences(without, with).Should().BeGreaterThan(0,
+            "the readout, its marker and the line to the pointer must be drawn");
+    }
+
+    /// <summary>Render only the overlay pass — the measurement and the pointer readout — over a white pane.</summary>
+    private static byte[] RenderOverlay(ViewportDecorRenderer renderer, ViewerCamera camera,
+                                        IGCodeViewerConfig config, ViewerMeasurement? measurement,
+                                        ViewerPointerReadout? hover)
+    {
+        int width = (int)Viewport.Width;
+        int height = (int)Viewport.Height;
+
+        var visual = new DrawingVisual();
+
+        using (DrawingContext context = visual.RenderOpen())
+        {
+            context.DrawRectangle(Brushes.White, null, new Rect(0, 0, width, height));
+            renderer.RenderOverlay(context, config, camera, Viewport, measurement, hover, PixelsPerDip);
+        }
+
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+
+        int stride = width * 4;
+        var pixels = new byte[stride * height];
+        bitmap.CopyPixels(pixels, stride, 0);
+
+        return pixels;
     }
 
     private static byte[] Render(ViewportDecorRenderer renderer, ViewerCamera camera,

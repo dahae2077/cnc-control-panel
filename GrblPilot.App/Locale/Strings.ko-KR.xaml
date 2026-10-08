@@ -28,6 +28,8 @@
     <sys:String x:Key="Viewer_Tool">공구</sys:String>
     <sys:String x:Key="Viewer_Executed">실행 구간</sys:String>
     <sys:String x:Key="Viewer_Overlay">좌표 표시</sys:String>
+    <sys:String x:Key="Viewer_Measure">측정</sys:String>
+    <sys:String x:Key="Viewer_MeasureTip">커서가 가리키는 경로의 좌표와 그 점이 속한 라인을 보여줍니다. 경로 위에서 좌클릭하면 측정점이 찍히고, 두 점을 찍으면 그 거리를 마커와 함께 그립니다 (Esc 로 지움)</sys:String>
     <sys:String x:Key="Viewer_View3DTip">자유 시점 — 좌드래그 이동, 우드래그(또는 가운데) 회전, 휠 확대(커서 기준), 가운데 더블클릭 맞춤</sys:String>
     <sys:String x:Key="Viewer_ViewXYTip">상면도(XY 평면)</sys:String>
     <sys:String x:Key="Viewer_ViewXZTip">정면도(XZ 평면)</sys:String>

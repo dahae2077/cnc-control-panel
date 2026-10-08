@@ -92,6 +92,9 @@ public partial class GCodeViewerConfig : ObservableObject, IGCodeViewerConfig
     private bool _showTextOverlay;
 
     [ObservableProperty]
+    private bool _showMeasurement;
+
+    [ObservableProperty]
     private bool _renderExecuted;
 
     [ObservableProperty]

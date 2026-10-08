@@ -68,6 +68,13 @@ public interface IGCodeViewerConfig : INotifyPropertyChanged
     bool ShowViewCube { get; set; }
     bool ShowCoordinateSystem { get; set; }
     bool ShowTextOverlay { get; set; }
+
+    /// <summary>
+    /// True while the pointer readout and the two-point measurement are on: the point of the path
+    /// under the cursor is shown beside it, and a click takes it as a measurement point.
+    /// </summary>
+    bool ShowMeasurement { get; set; }
+
     bool RenderExecuted { get; set; }
     bool BlackBackground { get; set; }
     bool ToolAutoScale { get; set; }
