@@ -50,10 +50,11 @@ public class MachineStateViewTests
     [Fact]
     public void GetCoordSystem_ReadsTheOffsetsTheControllerReported()
     {
+        // The parameter numbers #5221..#5390 index the systems: 0 is G54, 5 is G59, 8 is G59.3.
         _offsets.SetOffset(5, new Point3D(1d, 2d, 3d));   // G58
 
         MachineStateView view = CreateView();
-        var system = view.GetCoordSystem(58);
+        var system = view.GetCoordSystem(4);
 
         system.Code.Should().Be("G58");
         system.Values[0].Should().Be(1d);
@@ -68,9 +69,21 @@ public class MachineStateViewTests
 
         MachineStateView view = CreateView();
 
-        view.GetCoordSystem(55).Values[0].Should().Be(0d);
-        view.GetCoordSystem(1).Values[0].Should().Be(0d, "1 is not one of the G54-G59 ids");
-        view.GetCoordSystem(54).Values[0].Should().Be(10d);
+        view.GetCoordSystem(1).Values[0].Should().Be(0d);
+        view.GetCoordSystem(9).Values[0].Should().Be(0d, "9 is past G59.3");
+        view.GetCoordSystem(0).Values[0].Should().Be(10d);
+    }
+
+    [Fact]
+    public void GetCoordSystem_ReadsTheSystemsBeyondG59()
+    {
+        _offsets.SetOffset(7, new Point3D(1d, 2d, 3d));   // G59.1
+
+        var system = CreateView().GetCoordSystem(6);
+
+        system.Code.Should().Be("G59.1");
+        system.Id.Should().Be(7, "the system number: G54 is 1, so G59.1 is 7");
+        system.Values[0].Should().Be(1d);
     }
 
     [Fact]

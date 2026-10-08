@@ -118,9 +118,9 @@ public interface IGCodeEmulator
 
     /// <summary>
     /// Store a work coordinate system offset read from the machine, so a program that selects it
-    /// (G54 = 1 … G59 = 6) is placed where it will actually be cut.
+    /// (1 for G54 through 9 for G59.3) is placed where it will actually be cut.
     /// </summary>
-    /// <param name="coordinateSystem">1 for G54 through 6 for G59.</param>
+    /// <param name="coordinateSystem">1 for G54 through 9 for G59.3.</param>
     /// <param name="offset">Machine coordinates of that system's origin.</param>
     void SetWorkOffset(int coordinateSystem, Point3D offset);
 

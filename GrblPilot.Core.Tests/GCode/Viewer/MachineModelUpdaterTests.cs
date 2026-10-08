@@ -85,6 +85,17 @@ public class MachineModelUpdaterTests
     }
 
     [Fact]
+    public void StatusReport_RecordsTheCoordinateSystemsBeyondG59()
+    {
+        using var updater = CreateUpdater();
+
+        SendReport(r => r.WorkCoordinateSystem = "G59.1");
+
+        _state.ActiveCoordinateSystem.Code.Should().Be("G59.1");
+        _state.ActiveCoordinateSystem.Id.Should().Be(60, "the system number plus 53: G59.1 is the seventh");
+    }
+
+    [Fact]
     public async Task RefreshTravel_ReadsTheTravelLimits()
     {
         _controller.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<ControllerSetting>

@@ -220,11 +220,14 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
     /// <summary>Record which work coordinate system the controller is in (a "G54" style code).</summary>
     private void ApplyActiveCoordinateSystem(string code)
     {
-        if (string.IsNullOrEmpty(code) || code.Length < 2 || (code[0] != 'G' && code[0] != 'g'))
+        int system = WorkCoordinateSystems.IndexOf(code);
+
+        // G28/G30 are positions and G92 is an offset: a controller reporting one of those is not
+        // naming the system a program is in.
+        if (system == 0)
             return;
 
-        if (!int.TryParse(code[1..], out int id) || id < 54 || id > 59)
-            return;
+        int id = WorkCoordinateSystems.MachineId(system);
 
         if (_state.ActiveCoordinateSystem.Id == id)
             return;

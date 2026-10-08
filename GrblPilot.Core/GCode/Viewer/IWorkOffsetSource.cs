@@ -52,7 +52,7 @@ public interface IWorkOffsetSource
     /// <summary>
     /// Offset of a work coordinate system in machine coordinates.
     /// </summary>
-    /// <param name="coordinateSystem">1 for G54 through 6 for G59.</param>
+    /// <param name="coordinateSystem">1 for G54 through 9 for G59.3.</param>
     /// <returns>Zero when that system has not been read (yet).</returns>
     Point3D GetOffset(int coordinateSystem);
 

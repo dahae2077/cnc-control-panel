@@ -322,4 +322,32 @@ public class GCodeEmulatorCoordinatesTests
 
         Run(emulator, "G0 X1").Single().End.X.Should().Be(31d);
     }
+
+    [Fact]
+    public void G59Point1Point2Point3_SelectTheirOwnWorkCoordinateSystems()
+    {
+        var emulator = Emulator();
+        emulator.SetWorkOffset(7, new Point3D(100d, 0d, 0d));   // G59.1
+        emulator.SetWorkOffset(8, new Point3D(200d, 0d, 0d));   // G59.2
+        emulator.SetWorkOffset(9, new Point3D(300d, 0d, 0d));   // G59.3
+
+        List<RunAction> moves = Run(emulator, "G59.1", "G0 X10", "G59.2", "G0 X10", "G59.3", "G0 X10");
+
+        moves.Should().HaveCount(3, "selecting a coordinate system re-expresses the position, it is not a move");
+        moves[0].End.X.Should().Be(110d, "G59.1 is the seventh system");
+        moves[1].End.X.Should().Be(210d, "G59.2 is the eighth");
+        moves[2].End.X.Should().Be(310d, "G59.3 is the ninth");
+    }
+
+    [Fact]
+    public void SelectingG59Point1_LeavesTheOffsetOfTheSystemThatWasActive()
+    {
+        // A G59.1 block was ignored, so a program that selected it kept being drawn under G59.
+        var emulator = Emulator();
+        emulator.SetWorkOffset(6, new Point3D(100d, 0d, 0d));   // G59
+
+        List<RunAction> moves = Run(emulator, "G59", "G59.1", "G0 X10");
+
+        moves.Single().End.X.Should().Be(10d, "G59.1 has no reported offset, so the program sits at zero");
+    }
 }

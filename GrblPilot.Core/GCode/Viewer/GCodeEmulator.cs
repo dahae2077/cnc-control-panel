@@ -78,7 +78,7 @@ public partial class GCodeEmulator : IGCodeEmulator
     private double[] _scaleFactors = { 1, 1, 1, 1, 1, 1, 1, 1, 1 };
     private double _rotation;                        // degrees, XY plane
 
-    /// <summary>Work offsets read from the machine, indexed 1..6 for G54..G59.</summary>
+    /// <summary>Work offsets read from the machine, indexed 1..9 for G54..G59.3.</summary>
     private readonly Point3D[] _workOffsets = new Point3D[CoordinateSystemCount + 1];
 
     private int _activeCoordinateSystem = 1;         // G54
@@ -142,7 +142,7 @@ public partial class GCodeEmulator : IGCodeEmulator
     /// <inheritdoc/>
     public void SetWorkOffset(int coordinateSystem, Point3D offset)
     {
-        // 1..6 is G54..G59; anything else is not a work coordinate system.
+        // 1..9 is G54..G59.3; anything else is not a work coordinate system.
         if (coordinateSystem < 1 || coordinateSystem > CoordinateSystemCount)
             return;
 
@@ -257,6 +257,12 @@ public partial class GCodeEmulator : IGCodeEmulator
                 case Commands.G57: SelectCoordinateSystem(4); break;
                 case Commands.G58: SelectCoordinateSystem(5); break;
                 case Commands.G59: SelectCoordinateSystem(6); break;
+
+                // The systems past G59 are written with a decimal point. A block that selected one
+                // was dropped, so the program kept being drawn in whichever system was active.
+                case Commands.G59_1: SelectCoordinateSystem(7); break;
+                case Commands.G59_2: SelectCoordinateSystem(8); break;
+                case Commands.G59_3: SelectCoordinateSystem(9); break;
 
                 // ── distance mode ──
                 case Commands.G90_1:

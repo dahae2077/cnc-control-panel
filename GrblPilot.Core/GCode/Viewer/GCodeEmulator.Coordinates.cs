@@ -67,8 +67,8 @@ namespace GrblPilot.Core.GCode.Viewer;
 /// </remarks>
 public partial class GCodeEmulator
 {
-    /// <summary>Coordinate systems this emulator knows: G54 to G59.</summary>
-    private const int CoordinateSystemCount = 6;
+    /// <summary>Coordinate systems this emulator knows: G54 to G59.3.</summary>
+    private const int CoordinateSystemCount = WorkCoordinateSystems.Count;
 
     /// <summary>
     /// Lathe mode the program last selected: G7 names X as a diameter, G8 as the radius. The

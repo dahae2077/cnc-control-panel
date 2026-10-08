@@ -43,8 +43,8 @@ using GrblPilot.Core.GCode.Data;
 namespace GrblPilot.Core.GCode.Viewer;
 
 /// <summary>
-/// Holds the offsets the controller reported (the <c>$#</c> response): the G54-G59 work
-/// coordinate systems and the G28/G30 predefined positions.
+/// Holds the offsets the controller reported (the <c>$#</c> response): the work coordinate system
+/// offsets (G54 to G59.3) and the G28/G30 predefined positions.
 /// </summary>
 /// <remarks>
 /// The table is written by whatever parses the controller's response — in this app the offset
@@ -53,8 +53,8 @@ namespace GrblPilot.Core.GCode.Viewer;
 /// </remarks>
 public sealed class WorkOffsetSource : IWorkOffsetSource
 {
-    /// <summary>G54 to G59, plus a slot for index 0 that is never used.</summary>
-    private const int CoordinateSystemCount = 7;
+    /// <summary>G54 to G59.3, plus a slot for index 0 that is never used.</summary>
+    private const int CoordinateSystemCount = WorkCoordinateSystems.Count + 1;
 
     /// <summary>G28 and G30, plus a slot for index 0 that is never used.</summary>
     private const int PredefinedPositionCount = 3;
@@ -64,7 +64,7 @@ public sealed class WorkOffsetSource : IWorkOffsetSource
     private readonly Point3D[] _predefinedPositions = new Point3D[PredefinedPositionCount];
 
     /// <summary>Publish the offset of a coordinate system.</summary>
-    /// <param name="coordinateSystem">1 for G54 through 6 for G59.</param>
+    /// <param name="coordinateSystem">1 for G54 through 9 for G59.3.</param>
     /// <param name="offset">Machine coordinates of that system's origin.</param>
     public void SetOffset(int coordinateSystem, Point3D offset)
     {

@@ -60,9 +60,8 @@ namespace GrblPilot.Core.Machine;
 /// </remarks>
 public sealed class MachineStateView : IMachine
 {
-    /// <summary>Coordinate systems a program can select: G54 to G59.</summary>
-    private const int FirstSystemId = 54;
-    private const int CoordinateSystemCount = 6;
+    /// <summary>Coordinate systems a program can select: G54 to G59.3.</summary>
+    private const int CoordinateSystemCount = WorkCoordinateSystems.Count;
 
     private readonly IMachineState _state;
     private readonly IWorkOffsetSource _workOffsets;
@@ -76,8 +75,8 @@ public sealed class MachineStateView : IMachine
     /// <inheritdoc/>
     public int Line => 0;
 
-    /// <summary>Active work coordinate system as NGC numbers it (1 = G54 … 6 = G59).</summary>
-    public int CoordSystem => Math.Clamp(_state.ActiveCoordinateSystem.Id - 53, 1, 6);
+    /// <summary>Active work coordinate system as NGC numbers it (1 = G54 … 9 = G59.3).</summary>
+    public int CoordSystem => WorkCoordinateSystems.IndexOfMachineId(_state.ActiveCoordinateSystem.Id);
 
     /// <inheritdoc/>
     public MotionMode MotionMode => _state.MotionMode;
@@ -155,26 +154,33 @@ public sealed class MachineStateView : IMachine
     public double GetG92Offset(int axis) => AxisOf(_state.GetG92Offset(), axis);
 
     /// <inheritdoc/>
-    public ExpressionCoordinateSystem GetCoordSystem(int id)
+    public ExpressionCoordinateSystem GetCoordSystem(int index)
     {
-        var system = new ExpressionCoordinateSystem { Id = id, Code = $"G{id}" };
+        // An index, not a G-code number: the parameter numbers #5221..#5390 divide down to it
+        // (0 is G54's X … 8 is G59.3's X). G54…G59.3 come from the offsets the controller reported
+        // in its $# response; the other entries GrblHAL reports there are not coordinate systems
+        // (G28/G30 are positions and G92 is an offset, so a program reading those goes through
+        // GetG28Position / GetG30Position / GetG92Offset instead).
+        int system = index + 1;
 
-        // G54…G59 come from the offsets the controller reported (its $# response). The other
-        // entries GrblHAL reports there are not coordinate systems: G28/G30 are positions and
-        // G92 is an offset, so a program reading those goes through GetG28Position /
-        // GetG30Position / GetG92Offset instead.
-        if (id < FirstSystemId || id >= FirstSystemId + CoordinateSystemCount)
-            return system;
+        var result = new ExpressionCoordinateSystem
+        {
+            Id = system,
+            Code = WorkCoordinateSystems.CodeOf(system)
+        };
 
-        Point3D offset = _workOffsets.GetOffset(id - FirstSystemId + 1);
+        if (index < 0 || index >= CoordinateSystemCount)
+            return result;
+
+        Point3D offset = _workOffsets.GetOffset(system);
 
         // Only X/Y/Z are published: the offset panel reads the three values a controller reports
         // in its $# response, so the rotary axes stay zero.
-        system.Values[0] = offset.X;
-        system.Values[1] = offset.Y;
-        system.Values[2] = offset.Z;
+        result.Values[0] = offset.X;
+        result.Values[1] = offset.Y;
+        result.Values[2] = offset.Z;
 
-        return system;
+        return result;
     }
 
     /// <inheritdoc/>

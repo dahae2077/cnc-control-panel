@@ -55,8 +55,8 @@ namespace GrblPilot.Core.GCode.Viewer;
 /// </remarks>
 public sealed class GCodeGeometryBuilder : IGCodeGeometryBuilder
 {
-    /// <summary>Coordinate systems a program can select: G54 to G59.</summary>
-    private const int CoordinateSystemCount = 6;
+    /// <summary>Coordinate systems a program can select: G54 to G59.3.</summary>
+    private const int CoordinateSystemCount = WorkCoordinateSystems.Count;
 
     private readonly Func<IGCodeEmulator> _emulatorFactory;
     private readonly IWorkOffsetSource _workOffsets;
