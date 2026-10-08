@@ -57,6 +57,12 @@ public class ControllerState
     public bool Flood { get; set; }
     public bool IsToolChanging { get; set; }
 
+    /// <summary>
+    /// Tool the controller reports as loaded — its <c>T:</c> field, where <c>0</c> means none
+    /// (<c>T0</c> unloads). Read by <c>#5400</c> and <c>#&lt;_current_tool&gt;</c>.
+    /// </summary>
+    public int ToolNumber { get; set; }
+
     /// <summary>'S' = CW, 'C' = CCW, ' ' = off.</summary>
     public char SpindleState { get; set; } = ' ';
 

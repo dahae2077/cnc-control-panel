@@ -53,11 +53,12 @@ namespace GrblPilot.Core.Machine;
 /// <c>#5420</c> (its offset) come from here.
 /// </summary>
 /// <remarks>
-/// Positions, the travel, the live feed rate and spindle speed, the overrides, the homing state and
-/// the last probe result come from <see cref="IMachineState"/>, which <see cref="MachineModelUpdater"/>
-/// fills from the controller's reports; the coordinate systems come from the offsets the controller
-/// reported. Tool number, lathe mode and tool length offset mode return neutral values: the parser
-/// tracks those for itself while reading a program.
+/// Positions, the travel, the live feed rate and spindle speed, the overrides, the homing state, the
+/// last probe result and the tool the controller has loaded come from
+/// <see cref="IMachineState"/>, which <see cref="MachineModelUpdater"/> fills from the controller's
+/// reports; the coordinate systems come from the offsets the controller reported. Lathe mode and
+/// tool length offset mode return neutral values: the parser tracks those for itself while reading
+/// a program.
 /// </remarks>
 public sealed class MachineStateView : IMachine
 {
@@ -134,7 +135,7 @@ public sealed class MachineStateView : IMachine
     public bool ProbeSucceeded => _state.ProbeSucceeded;
 
     /// <inheritdoc/>
-    public int Tool => 0;
+    public int Tool => _state.CurrentTool;
 
     /// <inheritdoc/>
     public bool RetractOldZ => false;

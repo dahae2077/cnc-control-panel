@@ -23,7 +23,6 @@ namespace GrblPilot.Core.Grbl;
 /// </remarks>
 public class GrblStateReport : ControllerState
 {
-    public int ToolIndex { get; set; } = 0;
     public int ProbeIndex { get; set; } = 0;
     public int PWM { get; set; } = 0;
 

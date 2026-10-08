@@ -63,6 +63,7 @@ public class MachineState : IMachineState
     private int _homedAxes;
     private Point6D _probePosition;
     private bool _probeSucceeded;
+    private int _currentTool;
     private Point6D _g92Offset;
     private Point6D _toolOffset;
     private Point6D _scaleFactors = new() { X = 1, Y = 1, Z = 1, A = 1, B = 1, C = 1, U = 1, V = 1, W = 1 };
@@ -115,6 +116,9 @@ public class MachineState : IMachineState
 
     /// <inheritdoc/>
     public bool ProbeSucceeded => _probeSucceeded;
+
+    /// <inheritdoc/>
+    public int CurrentTool => _currentTool;
 
     public Point6D WorkPosition
     {
@@ -219,6 +223,12 @@ public class MachineState : IMachineState
     }
 
     /// <inheritdoc/>
+    public void SetCurrentTool(int tool)
+    {
+        _currentTool = tool;
+    }
+
+    /// <inheritdoc/>
     public void SetActiveCoordinateSystem(CoordinateSystem system)
     {
         ActiveCoordinateSystem = system;
@@ -267,6 +277,7 @@ public class MachineState : IMachineState
         _homedAxes = 0;
         _probePosition = default;
         _probeSucceeded = false;
+        _currentTool = 0;
         MotionMode = MotionMode.G0;
         DistanceMode = DistanceMode.Absolute;
         FeedRateMode = FeedRateMode.UnitsPerMin;

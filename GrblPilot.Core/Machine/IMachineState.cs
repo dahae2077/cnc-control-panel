@@ -93,6 +93,12 @@ public interface IMachineState
     /// </summary>
     bool ProbeSucceeded { get; }
 
+    /// <summary>
+    /// Tool the controller reports as loaded — its <c>T:</c> field, where <c>0</c> means none
+    /// (<c>T0</c> unloads). Read by <c>#5400</c> and <c>#&lt;_current_tool&gt;</c>.
+    /// </summary>
+    int CurrentTool { get; }
+
     // Modal state
     MotionMode MotionMode { get; }
     DistanceMode DistanceMode { get; }
@@ -150,6 +156,10 @@ public interface IMachineState
     /// <param name="position">Where the probe stopped, as the controller reported it.</param>
     /// <param name="success">Whether the probe tripped.</param>
     void SetProbeResult(Point6D position, bool success);
+
+    /// <summary>Record the tool a status report shows as loaded.</summary>
+    /// <param name="tool">The tool number; <c>0</c> when no tool is loaded.</param>
+    void SetCurrentTool(int tool);
 
     /// <summary>Record the coordinate system the controller reports it is working in.</summary>
     void SetActiveCoordinateSystem(CoordinateSystem system);

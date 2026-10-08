@@ -249,8 +249,10 @@ public static class GrblStateParser
                 break;
 
             case "T":
+                // T0 unloads the tool. The code is grblHAL's — a tool can be named, not only
+                // numbered — while the number is the portable fact the machine model carries.
                 report.Tool = value == "0" ? GrblConstants.NO_TOOL : value;
-                report.ToolIndex = value == "0" ? 0 : (int.TryParse(value, out int t) ? t : 0);
+                report.ToolNumber = value == "0" ? 0 : (int.TryParse(value, out int t) ? t : 0);
                 break;
 
             case "TLR":

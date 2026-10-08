@@ -155,6 +155,24 @@ public class GrblStateParserTests
     }
 
     [Fact]
+    public void ParseStatus_ToolNumber_IsReadFromTheReport()
+    {
+        // T: carries the tool the controller has loaded, and nothing used to read it into the
+        // machine model — every program asking for the tool number heard 0.
+        var result = GrblStateParser.ParseStatus("<Idle|MPos:0,0,0|T:3>");
+
+        result.ToolNumber.Should().Be(3);
+    }
+
+    [Fact]
+    public void ParseStatus_ToolZero_IsNoTool()
+    {
+        var result = GrblStateParser.ParseStatus("<Idle|MPos:0,0,0|T:0>");
+
+        result.ToolNumber.Should().Be(0, "T0 unloads the tool");
+    }
+
+    [Fact]
     public void ParseAlarmCode_Alarm1_Returns1()
     {
         var result = GrblStateParser.ParseAlarmCode("ALARM:1");

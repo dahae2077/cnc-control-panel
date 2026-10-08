@@ -212,4 +212,25 @@ public class MachineStateViewTests
         evaluator.GetNumberedParameter(5063).Should().Be(3d);
         evaluator.GetNumberedParameter(5070).Should().Be(1d);
     }
+
+    [Fact]
+    public void Tool_ReadsTheMachineModel()
+    {
+        _state.SetCurrentTool(5);
+
+        CreateView().Tool.Should().Be(5);
+    }
+
+    [Fact]
+    public void ToolNumber_ThroughTheView_Evaluates()
+    {
+        // The view answered 0 to #5400 and #<_current_tool> however many tools the controller
+        // reported. Both read the machine model now.
+        _state.SetCurrentTool(5);
+
+        var evaluator = new GrblPilot.Core.Expressions.NGCExpr(CreateView());
+
+        evaluator.GetNumberedParameter(5400).Should().Be(5d);
+        evaluator.GetNamedParameter(GrblPilot.Core.Expressions.NamedParam.current_tool).Should().Be(5d);
+    }
 }

@@ -220,6 +220,10 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
         // so what the controller reported has to reach the model the evaluator reads.
         _state.SetHomed(report.HomedState, report.HomedAxes);
 
+        // Which tool is loaded. #5400 and #<_current_tool> read it, and the controller reports it
+        // in every status report.
+        _state.SetCurrentTool(report.ToolNumber);
+
         _state.SetSpindleState(report.SpindleState switch
         {
             'S' => SpindleState.CW,

@@ -375,5 +375,27 @@ public class MachineModelUpdaterTests
         _state.ProbeSucceeded.Should().BeTrue();
     }
 
+    [Fact]
+    public void StatusReport_MirrorsTheCurrentTool()
+    {
+        // The controller reports which tool is loaded in every status report; a program reading
+        // #5400 or #<_current_tool> has to see it.
+        using var updater = CreateUpdater();
+
+        SendReport(r => r.ToolNumber = 5);
+
+        _state.CurrentTool.Should().Be(5);
+    }
+
+    [Fact]
+    public void StatusReport_WithoutATool_LeavesTheModelUnloaded()
+    {
+        using var updater = CreateUpdater();
+
+        SendReport(r => r.MachinePosition = new Point6D { X = 1d });
+
+        _state.CurrentTool.Should().Be(0);
+    }
+
     private static ControllerSetting Setting(int id, string value) => new(id, value);
 }
