@@ -108,7 +108,9 @@ namespace GrblPilot.Core.Expressions
                     break;
 
                 case UnaryOp.Round:
-                    operand = (double)((int)(operand + ((operand < 0d) ? -0.5f : 0.5f)));
+                    // Math.Round, not an int cast: the cast overflowed past the int range and
+                    // handed back a wrong number for a large argument.
+                    operand = Math.Round(operand, MidpointRounding.AwayFromZero);
                     break;
 
                 case UnaryOp.SIN:

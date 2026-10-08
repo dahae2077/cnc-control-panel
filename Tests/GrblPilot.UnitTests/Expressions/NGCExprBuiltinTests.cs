@@ -79,6 +79,16 @@ public class NGCExprBuiltinTests
     }
 
     [Fact]
+    public void Round_HandlesValuesBeyondTheIntegerRange()
+    {
+        // Rounding used to go through an int cast, which overflows for a large argument and hands
+        // back a wrong number (3000000000 came back as -2147483648).
+        Eval("[ROUND[3000000000]]").Should().Be(3000000000d);
+        Eval("[ROUND[2147483648.6]]").Should().Be(2147483649d);
+        Eval("[ROUND[-3000000000.4]]").Should().Be(-3000000000d);
+    }
+
+    [Fact]
     public void AbsAndSqrt()
     {
         Eval("[ABS[-3]]").Should().Be(3.0);
