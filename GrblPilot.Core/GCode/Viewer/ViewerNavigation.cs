@@ -59,6 +59,19 @@ public enum ViewerDrag
     Rotate
 }
 
+/// <summary>What a click on the path asks the view for.</summary>
+public enum ViewerClick
+{
+    /// <summary>The click asks for nothing: the pointing tool is off and no line was asked for.</summary>
+    None,
+
+    /// <summary>Take the point of the path under the click as a measurement point.</summary>
+    Measure,
+
+    /// <summary>Move the program listing to the line of the path under the click.</summary>
+    PickLine
+}
+
 /// <summary>
 /// The mouse map of the toolpath viewport: which drag does what.
 /// </summary>
@@ -85,6 +98,21 @@ public static class ViewerNavigation
         ViewerButton.Right => ViewerDrag.Rotate,
         _ => ViewerDrag.None
     };
+
+    /// <summary>What a left click on the path asks the view for.</summary>
+    /// <param name="control">True while Ctrl is held.</param>
+    /// <param name="clickCount">Clicks the press stands for, as the input event reports them.</param>
+    /// <param name="measuring">True while the measurement tool is on.</param>
+    /// <remarks>
+    /// Asking for a line wins over the measurement: an operator who holds Ctrl — or who double-clicks — is
+    /// naming where to read the program, not a point of the part, and taking both would leave a measurement
+    /// behind on every trip to the listing. A plain click asks for nothing while the tool is off, so a viewer
+    /// the operator is only looking at stays read-only.
+    /// </remarks>
+    public static ViewerClick ClickFor(bool control, int clickCount, bool measuring) =>
+        control || clickCount >= 2 ? ViewerClick.PickLine
+        : measuring ? ViewerClick.Measure
+        : ViewerClick.None;
 
     /// <summary>One notch of the wheel, in the units a wheel event reports.</summary>
     public const int WheelUnitsPerNotch = 120;

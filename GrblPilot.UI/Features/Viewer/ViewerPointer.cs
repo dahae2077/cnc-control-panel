@@ -138,10 +138,24 @@ internal sealed partial class ViewerPointer : ObservableObject, IDisposable
     /// Named for the tracking rather than for what it sets, because this also <em>has</em> the readout
     /// (<see cref="Hover"/>) and a member of the same name cannot exist beside it.
     /// </remarks>
+    /// <summary>
+    /// The point of the path under <paramref name="screen"/>, or null when none is near enough.
+    /// </summary>
+    /// <param name="geometry">Toolpath the pointer is over.</param>
+    /// <param name="camera">Camera it is drawn with.</param>
+    /// <param name="viewport">Render surface size.</param>
+    /// <param name="screen">Pointer position in pixels, from the top left corner of the viewport.</param>
+    /// <remarks>
+    /// Read on demand and not held: a caller that wants the point itself — the pane asking which program
+    /// line is under a click — has no use for the readout, and holding it would leave the readout naming a
+    /// point the pointer has since left.
+    /// </remarks>
+    public ToolpathHit? Pick(ToolpathGeometry geometry, ViewerCamera camera, ViewportSize viewport,
+                             Vector2 screen) =>
+        viewport.IsEmpty ? null : ToolpathPicker.Pick(geometry, camera, viewport, screen, PickRadiusPixels);
+
     public void Track(ToolpathGeometry geometry, ViewerCamera camera, ViewportSize viewport, Vector2 screen) =>
-        Hover = viewport.IsEmpty
-            ? null
-            : ToolpathPicker.Pick(geometry, camera, viewport, screen, PickRadiusPixels);
+        Hover = Pick(geometry, camera, viewport, screen);
 
     /// <summary>Forget the point under the pointer: the pointer has left the viewport.</summary>
     public void Leave() => Hover = null;

@@ -274,9 +274,11 @@ public sealed class ToolpathCanvas : FrameworkElement
         // read as dead.
         _maybeFrame = e.ChangedButton == MouseButton.Middle && e.ClickCount == 2;
 
-        // A left press is a measurement point if it never turns into a drag, decided by the same slop
-        // the double-click uses.
-        _maybeMeasure = e.ChangedButton == MouseButton.Left && viewModel.Config.ShowMeasurement;
+        // A left press that never turns into a drag is a click on the path: a measurement point while the
+        // tool is on, and a move to the line under the pointer when the click carries Ctrl or is the second
+        // of a double click. Which of them it was is decided where the press ends (see OnMouseUp), because
+        // only there is the gesture known not to have wandered.
+        _maybeMeasure = e.ChangedButton == MouseButton.Left;
 
         CaptureMouse();
         Focus();
@@ -447,16 +449,33 @@ public sealed class ToolpathCanvas : FrameworkElement
         base.OnMouseUp(e);
 
         bool frame = _maybeFrame;
-        bool measured = _maybeMeasure;
+        bool clicked = _maybeMeasure;
         Point position = e.GetPosition(this);
 
         EndDrag();
 
-        if (measured)
+        if (clicked)
         {
-            // The path point under where the press landed is the point taken.
-            ViewModel?.MarkMeasurementPoint(new Vector2((float)position.X, (float)position.Y));
-            InvalidateVisual();
+            var at = new Vector2((float)position.X, (float)position.Y);
+            GCodeViewerViewModel? viewModel = ViewModel;
+
+            // What the click asks for is the mouse map's to say, and the map is pinned in Core
+            // (ViewerNavigationTests): Ctrl — or the second click of a double click — asks for the line under
+            // the pointer, and anything else is a measurement point while the tool is on.
+            ViewerClick click = ViewerNavigation.ClickFor(
+                Keyboard.Modifiers.HasFlag(ModifierKeys.Control), e.ClickCount,
+                viewModel is { Config.ShowMeasurement: true });
+
+            if (click == ViewerClick.PickLine)
+            {
+                viewModel?.PickLine(at);
+            }
+            else if (click == ViewerClick.Measure && viewModel is not null)
+            {
+                // The path point under where the press landed is the point taken.
+                viewModel.MarkMeasurementPoint(at);
+                InvalidateVisual();
+            }
         }
 
         if (!frame)

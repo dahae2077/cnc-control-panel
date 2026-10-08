@@ -317,6 +317,31 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     public bool HasMeasurement => _pointer.HasMeasurement;
 
     /// <summary>
+    /// Raised with the program line of the path under the pointer, when the operator asks the pane for it
+    /// (a Ctrl+click, or a double click on the path).
+    /// </summary>
+    /// <remarks>
+    /// An event and not a property: the same line can be asked for twice, and a repeated value announces
+    /// nothing. What listens is the shell, which is where the pane and the program listing meet — neither
+    /// of them knows about the other.
+    /// </remarks>
+    public event EventHandler<uint>? LinePicked;
+
+    /// <summary>
+    /// Ask which program line of the path is under <paramref name="screen"/>, and say so
+    /// (<see cref="LinePicked"/>) when there is one. A press off the path says nothing: the pane is not the
+    /// program, and a line invented from a screen position would be one the machine does not run.
+    /// </summary>
+    /// <param name="screen">Pointer position in pixels, from the top left corner of the viewport.</param>
+    public void PickLine(Vector2 screen)
+    {
+        if (_pointer.Pick(_program.Geometry, Camera, _camera.Viewport, screen) is not { } hit)
+            return;
+
+        LinePicked?.Invoke(this, hit.LineNumber);
+    }
+
+    /// <summary>
     /// Shape the measurement tool takes (see <see cref="ViewerMeasureMode"/>). Saved with the rest of the
     /// viewer's options, so the tool comes back the way the operator left it.
     /// </summary>

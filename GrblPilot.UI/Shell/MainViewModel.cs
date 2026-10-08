@@ -136,6 +136,12 @@ public partial class MainViewModel : ObservableObject
             if (e.PropertyName == nameof(GCodeViewerViewModel.MachineLine))
                 ShowMachineLine(viewer.MachineLine);
         };
+
+        // And the other way: a line the operator asks for in the viewer moves the listing to it. The shell
+        // owns neither end of that — the viewer says which line is under the pointer, the listing knows how
+        // to select one — so the subscription lives here, beside the one that carries the machine's line
+        // the other way.
+        viewer.LinePicked += (_, line) => GCodeList?.SelectLine(line);
     }
 
     /// <summary>Hands the machine's line to every view of the program the shell holds.</summary>

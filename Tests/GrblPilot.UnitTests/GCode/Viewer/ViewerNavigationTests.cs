@@ -103,4 +103,20 @@ public class ViewerNavigationTests
     public void Apply_RejectsANullCamera() =>
         FluentActions.Invoking(() => ViewerNavigation.Apply(null!, ViewerDrag.Rotate, 1d, 1d, Viewport))
             .Should().Throw<ArgumentNullException>();
+
+    /// <summary>
+    /// What a left click on the path asks for. Asking for a line wins over the measurement — an operator who
+    /// holds Ctrl is naming where to read the program, not a point of the part — and a plain click asks for
+    /// nothing while the measurement tool is off, so a viewer with the tool off stays read-only.
+    /// </summary>
+    [Theory]
+    [InlineData(false, 1, true, ViewerClick.Measure)]
+    [InlineData(false, 1, false, ViewerClick.None)]
+    [InlineData(true, 1, true, ViewerClick.PickLine)]
+    [InlineData(true, 1, false, ViewerClick.PickLine)]
+    [InlineData(false, 2, true, ViewerClick.PickLine)]
+    [InlineData(false, 2, false, ViewerClick.PickLine)]
+    [InlineData(true, 2, true, ViewerClick.PickLine)]
+    public void ClickFor_IsThePlainMap(bool control, int clicks, bool measuring, ViewerClick expected) =>
+        ViewerNavigation.ClickFor(control, clicks, measuring).Should().Be(expected);
 }

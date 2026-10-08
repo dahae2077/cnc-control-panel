@@ -72,15 +72,33 @@ public partial class GCodeListView : UserControl
             return;
 
         if (_viewModel is not null)
+        {
             _viewModel.PropertyChanged -= OnViewModelChanged;
+            _viewModel.ScrollIntoViewRequested -= OnScrollIntoViewRequested;
+        }
 
         _viewModel = viewModel;
 
         if (_viewModel is not null)
+        {
             _viewModel.PropertyChanged += OnViewModelChanged;
+            _viewModel.ScrollIntoViewRequested += OnScrollIntoViewRequested;
+        }
 
         _follow.ProgramChanged();
     }
+
+    /// <summary>
+    /// Brings a line the operator asked for into view.
+    /// </summary>
+    /// <remarks>
+    /// Not through the follow controller: that one is the machine's line, and it stops the moment the
+    /// operator takes hold of the grid. This is the operator moving the grid themselves, so it goes
+    /// straight to the grid — the controller is told about the interaction by its own handler.
+    /// </remarks>
+    private void OnScrollIntoViewRequested(object? sender, GCodeBlock block) =>
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Background,
+            new Action(() => BlocksGrid.ScrollIntoView(block, null)));
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {

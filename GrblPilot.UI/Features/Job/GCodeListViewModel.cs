@@ -139,6 +139,37 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
         ExecutedLine = line;
     }
 
+    /// <summary>Raised when the listing is to be scrolled to a line the operator asked for.</summary>
+    /// <remarks>
+    /// A request rather than something done here: only the view can reach the grid, and the listing already
+    /// has one rule about when it may be moved — the auto-scroll that follows the machine stops the moment
+    /// the operator takes hold (see <c>GCodeListView</c>). The line the operator asked for is their own
+    /// move and goes through that rule's own door.
+    /// </remarks>
+    public event EventHandler<GCodeBlock>? ScrollIntoViewRequested;
+
+    /// <summary>
+    /// Move the listing to a program line: it is selected, and the listing is scrolled to it.
+    /// </summary>
+    /// <param name="line">1-based line number, as the program's lines are numbered.</param>
+    /// <remarks>
+    /// What the shell calls when the operator asks for a line from somewhere else — the line under the
+    /// pointer in the 3D view. Out-of-range lines are ignored rather than clamped: a line this program does
+    /// not have is not a line of it.
+    /// </remarks>
+    public void SelectLine(uint line)
+    {
+        int index = (int)line - 1;
+
+        if (index < 0 || index >= Blocks.Count)
+            return;
+
+        GCodeBlock block = Blocks[index];
+
+        SelectedBlock = block;
+        ScrollIntoViewRequested?.Invoke(this, block);
+    }
+
     /// <summary>Parses the runner's lines into <see cref="GCodeBlock"/> entries.</summary>
     private void RebuildFromRunner()
     {
