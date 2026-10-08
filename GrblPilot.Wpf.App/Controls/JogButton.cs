@@ -67,7 +67,7 @@ public class JogButton : Button
     /// <summary>
     /// Starts the jog exactly as a mouse press does. Public because a hold cannot be synthesised:
     /// WPF controls read the <i>device's</i> button state, so a raised mouse event neither presses nor
-    /// clicks and even activates the window (measured — docs/wpf-migration-design.md §6.3-3). The UI
+    /// clicks and even activates the window (measured). The UI
     /// tests drive a hold through this method and check what the controller received.
     /// </summary>
     public void Press()

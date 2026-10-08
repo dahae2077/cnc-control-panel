@@ -310,8 +310,7 @@ public class JobViewModelTests : IDisposable
     /// <summary>
     /// A manual tool change must not be a dead end: cycle start is what acknowledges it to the
     /// controller, and the operator has to be able to abort it. Both buttons used to be disabled in
-    /// that state, so the job could not be continued or stopped from the panel
-    /// (docs/avalonia-app-review.md, finding D-6).
+    /// that state, so the job could not be continued or stopped from the panel.
     /// </summary>
     [Fact]
     public async Task JobViewModel_AwaitingToolChange_KeepsCycleStartAndStopUsable()

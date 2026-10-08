@@ -24,7 +24,7 @@ public class GCodeInterpreterTests
 
     /// <summary>
     /// 한 줄을 실행하고, 그 줄이 만든 이동이 planner 에서 **끝날 때까지** 기다린다. 모션은
-    /// 이제 백그라운드에서 진행되므로(문서 `docs/grbl-protocol.md` §6.2, §6.3) 위치를 단정하려면
+    /// 이제 백그라운드에서 진행되므로(문서 `agent/specs/grbl-protocol.md` §6.2, §6.3) 위치를 단정하려면
     /// 여기서 기다려야 한다.
     /// </summary>
     private async Task<(string response, double delay)> ExecuteAsync(string line)

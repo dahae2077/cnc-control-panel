@@ -49,7 +49,7 @@ namespace GrblPilot.UI.Features.Job;
 /// <remarks>
 /// <para>
 /// A manual tool change parks the program in the controller's <c>Tool</c> state and holds the `M6`
-/// line's acknowledgement (docs/grblhal-protocol.md §8). The status line alone left the machine
+/// line's acknowledgement (agent/specs/grblhal-protocol.md §8). The status line alone left the machine
 /// standing still with nothing that had to be answered, which is easy to miss; the dialog is modal,
 /// so the run cannot be continued by accident and the operator is looking at it.
 /// </para>

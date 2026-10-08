@@ -76,7 +76,7 @@ public sealed class ProbeRunner : IProbeRunner
     /// How long to wait for the probe to finish. The travel and the feed set the budget — with room to
     /// spare, because the planner may still have had blocks in front of it — and it is bounded at both
     /// ends: a panel that waits for ever on a controller that stopped answering is the defect the link
-    /// watchdog exists to prevent (docs/project-status.md §3.9), and a probe is not exempt from it.
+    /// watchdog exists to prevent, and a probe is not exempt from it.
     /// </summary>
     private static TimeSpan TimeoutFor(ProbeRequest request)
     {

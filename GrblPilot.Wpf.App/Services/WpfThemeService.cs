@@ -17,7 +17,7 @@ namespace GrblPilot.Wpf.App.Services;
 /// </summary>
 /// <remarks>
 /// This is the <b>only</b> place that touches the experimental <c>ThemeMode</c> API
-/// (<c>WPF0001</c>, suppressed in the project file — docs/wpf-migration-design.md ADR-W5). If the API
+/// (<c>WPF0001</c>, suppressed in the project file). If the API
 /// is removed, only this file has to change (fallback: swap the Fluent resource dictionaries).
 /// </remarks>
 public sealed class WpfThemeService : IThemeService

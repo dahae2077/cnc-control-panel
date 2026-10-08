@@ -161,8 +161,7 @@ public class JobRunnerTests
     /// A manual tool change parks the job: the controller reports the Tool state and withholds the
     /// acknowledgement of the M6 line until the operator confirms the change, and only then does
     /// the program continue. Without this the job sat on the M6 line until the acknowledgement
-    /// timeout fired and then failed — with nothing telling the operator why
-    /// (see docs/avalonia-app-review.md, finding D-6).
+    /// timeout fired and then failed — with nothing telling the operator why.
     /// </summary>
     [Fact]
     public async Task ManualToolChange_ParksTheJob_AndResumesAfterTheOperatorAcknowledges()
@@ -195,7 +194,7 @@ public class JobRunnerTests
 
         // The acknowledgement alone does not release the parked line: grblHAL switches to a
         // secondary input buffer and only a cycle start brings the program back
-        // (docs/grbl-protocol.md §8).
+        // (agent/specs/grbl-protocol.md §8).
         await _controller.Received(1).CycleStartAsync(Arg.Any<CancellationToken>());
         runner.State.Should().Be(JobState.Running);
 

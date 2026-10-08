@@ -16,7 +16,7 @@ namespace GrblPilot.UITests.Scenarios;
 
 /// <summary>
 /// The first scenarios of the WPF head: they hold the surface that replaced the Avalonia head's
-/// "every main tab shows its content" contract (docs/wpf-migration-file-map.md §6, Phase 0).
+/// "every main tab shows its content" contract.
 /// </summary>
 /// <remarks>
 /// Plain <c>[Fact]</c> is enough: the harness owns the UI thread (<see cref="UiPlatform"/>), so the

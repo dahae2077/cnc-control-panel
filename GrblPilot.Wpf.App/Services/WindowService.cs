@@ -100,8 +100,7 @@ public sealed class WindowService : IWindowService
     /// <remarks>
     /// A dialog that yanks the foreground window jumps in front of whatever the user is doing — even
     /// when the application is in the background. Only activating while the owner is active keeps the
-    /// behaviour right for the user and for the UI tests, where the owner is deliberately inactive
-    /// (docs/wpf-migration-design.md §6.4).
+    /// behaviour right for the user and for the UI tests, where the owner is deliberately inactive.
     /// </remarks>
     private static bool MayActivate(Window? owner) => owner?.IsActive == true;
 
@@ -167,7 +166,7 @@ public sealed class WindowService : IWindowService
 
     /// <summary>
     /// Wraps a panel in a dialog window. <c>ShowInTaskbar=false</c> keeps an auxiliary window out of
-    /// the taskbar, and the automation id is what the UI tests look the dialog up by (design §6.8).
+    /// the taskbar, and the automation id is what the UI tests look the dialog up by.
     /// </summary>
     private static Window Host(UIElement content, string automationId, string title, double width,
                               double height)

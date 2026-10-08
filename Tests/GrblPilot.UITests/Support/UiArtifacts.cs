@@ -5,7 +5,7 @@ namespace GrblPilot.UITests.Support;
 
 /// <summary>
 /// The debug bundle a failing scenario leaves behind: <c>failure.txt</c>, <c>log.txt</c>,
-/// <c>state.txt</c> and <c>screen.png</c> (docs/wpf-migration-design.md §7).
+/// <c>state.txt</c> and <c>screen.png</c>.
 /// </summary>
 public sealed class UiArtifacts
 {

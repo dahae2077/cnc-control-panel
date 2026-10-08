@@ -31,7 +31,7 @@ public abstract class UiTestBase
     /// <summary>
     /// Runs one scenario against a freshly booted session. The focus contract is asserted after the
     /// scenario body, so a scenario that starts stealing focus fails here instead of silently
-    /// disturbing whoever is using the machine (docs/wpf-migration-design.md §6.4).
+    /// disturbing whoever is using the machine.
     /// </summary>
     protected void RunScenario(string name, Action<UiSession, UiArtifacts> scenario)
     {
@@ -136,8 +136,7 @@ public abstract class UiTestBase
     /// </summary>
     /// <remarks>
     /// The barrier is the rendered state, not the flag: the controller only answers when it is asked, so
-    /// a state other than <c>Unknown</c> is what proves the poll loop is running
-    /// (docs/wpf-migration-design.md §6.6).
+    /// a state other than <c>Unknown</c> is what proves the poll loop is running.
     /// </remarks>
     protected static void Connect(UiSession session, SimulatorFixture simulator)
     {

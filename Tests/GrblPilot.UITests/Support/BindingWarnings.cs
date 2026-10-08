@@ -4,7 +4,7 @@
  * Catches WPF data-binding failures while a scenario runs. Compiled bindings in the views catch typos
  * in a view's own paths, but a binding inside a DataTemplate, or one whose data arrives later, only
  * resolves at runtime — and until it does, it silently shows nothing
- * (docs/avalonia-app-review.md, finding C-1; carried over from the Avalonia head's own sink).
+ * (carried over from the Avalonia head's own sink).
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
  */

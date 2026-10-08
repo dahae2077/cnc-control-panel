@@ -19,20 +19,25 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 
 ### 파일 배치 — 루트는 최소로
 
-저장소 **루트에는 제품 코드·솔루션·표준 문서만** 둔다. 작업하며 생기는 것은 자기 자리로 보낸다.
+저장소 **루트에는 제품 코드·솔루션·표준 문서만** 둔다. 에이전트가 쓰거나 참고하는 것은 **`agent/` 한 곳**에 모은다.
 
 | 종류 | 위치 | 규칙 |
 |------|------|------|
-| **임시·스크래치 파일** (프로브 스크립트, 추출물, HTML 뷰, 생성 PNG·로그) | **`.scratch/`** | 루트나 프로젝트 폴더에 만들지 않는다. `.gitignore` 대상 — **커밋 금지**. 스크래치라도 끝나면 지운다 |
-| **보조 스크립트** | `tools/` | 반복해 쓰고 이력을 남길 것만. 일회성 프로브는 `.scratch/` 에 두고 승격하지 않는다 |
-| **GCode 샘플·픽스처** | `assets/` | 배포 경로는 csproj `Link` 로 정한다(`Simulator:AutoLoadFile` 의 **파일명은 그대로** 둔다) |
+| **에이전트가 쓰거나 참고하는 것** | **`agent/`** | 전부 이 한 폴더에 모은다 — 루트나 프로젝트 폴더에 에이전트용 파일을 만들지 않는다 |
+| ㄴ 임시·스크래치 (프로브 스크립트, 추출물, HTML 뷰, 생성 PNG·로그) | `agent/scratch/` | `.gitignore` 대상 — **커밋 금지**. 스크래치라도 끝나면 지운다 |
+| ㄴ 보조 스크립트 | `agent/tools/` | 반복해 쓰고 이력을 남길 것만. 일회성 프로브는 `agent/scratch/` 에 두고 승격하지 않는다 |
+| ㄴ GCode 샘플·픽스처 | `agent/assets/` | 배포 경로는 csproj `Link` 로 정한다(`Simulator:AutoLoadFile` 의 **파일명은 그대로** 둔다) |
+| ㄴ 에이전트가 따르는 명세 | `agent/specs/` | 프로토콜 등. **이력·회고 문서는 두지 않는다** — 무엇을 왜 바꿨는지는 git 이력(커밋 메시지)에 있다 |
 | **테스트** | `Tests/` | 새 테스트도 여기에 (아래 "테스트 — 필수" 참조) |
-| **문서** | 설계·상태는 `docs/`, 표준 문서는 루트(`readme.md`·`changelog.md`·`AGENTS.md`·`LICENSE`) | |
+| **사용자 보고서** | **`docs/`** | **에이전트의 관심사가 아니다.** 사용자가 요청한 보고서만 여기에 쓴다(에이전트는 읽지 않는다) |
+| **표준 문서** | 루트 | `readme.md`·`changelog.md`·`AGENTS.md`·`LICENSE` |
 | **빌드 로그·산출물** | 커밋 금지 | `*.log`·`bin/`·`obj/` 는 `.gitignore` 에 있다 |
 
 - **루트에 새 파일·폴더를 만들지 않는다** — 무엇을 만들든 위 표의 자리로 간다(새 자리가 필요하면 표와 `.gitignore` 를 먼저 고친다).
-- **에이전트가 만든 것도 예외가 아니다**: E2E 아티팩트는 `.scratch/`(예: `$env:GRBLPILOT_E2E_ARTIFACTS = '<워크스페이스>\.scratch\e2e'`), 프로브 스크립트·생성물도 `.scratch/`.
+- **에이전트가 만든 것도 예외가 아니다**: E2E 아티팩트는 `agent/scratch/`(예: `$env:GRBLPILOT_E2E_ARTIFACTS = '<워크스페이스>\agent\scratch\e2e'`), 프로브 스크립트·생성물도 `agent/scratch/`.
 - **저장소가 더러워졌다면 이 표를 먼저 본다** — 잔해가 보이면 지우거나 해당 폴더로 옮긴다.
+- **`docs/` 는 사용자 몫이다** — 에이전트는 검증·구현을 위해 `docs/` 를 읽지 않는다. 사용자가 보고서를 요청하면 `docs/<주제>.md` 로 쓰고, 그 외에는 만들지 않는다.
+- **에이전트가 참고할 지식은 `agent/specs/`** — 코드 주석은 `agent/specs/…` 를 가리킨다. 없는 문서를 가리키는 각주를 남기지 않는다(이력이 필요하면 커밋 메시지를 본다).
 
 ### 의존성 — 컴파일러보다 엄격하게
 
@@ -96,8 +101,8 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 | 병렬 실행 | 시나리오 클래스는 `[Collection(UiCollection.Name)]`으로 직렬화한다 (프로세스 전역 `Application`·창·테마 공유 — 직렬화하지 않으면 서로를 덮는다) |
 | 로그 | `UiLogCapture`가 앱 진단(Trace) + 시뮬레이터 로그를 한곳에 모은다. **모든 시나리오가 바인딩 경고 0을 단언**한다(`PresentationTraceSources` 수집기) |
 | **실패 시 디버그 번들** | 자동 생성: `failure.txt` + `log.txt` + `state.txt`(VM 스냅샷) + `screen.png`(실제 렌더). 위치 `%TEMP%\grblpilot-e2e\…` 또는 `GRBLPILOT_E2E_ARTIFACTS`, 경로가 테스트 출력에 찍힌다 |
-| 수동 디버깅 | `pwsh tools/run-app-with-simulator.ps1` (시뮬레이터+앱 동시 실행, 로그 파일, `-Stop`으로 정리). 시뮬레이터는 기본이 **라인 단위 동기**(`-PlanBufferSize 1`) — `ok` 가 앞선 이동이 끝난 뒤에 나가므로 진행 표시가 축 이송과 맞물린다. 기본 15(실제 컨트롤러 깊이)에서는 짧은 프로그램이 통째로 ack 되어 뷰어 진행이 축보다 먼저 끝난다 |
-| **화면 확인** | 기본은 in-process 하네스 — `screen.png`(실패 번들)를 `view_image`로 읽는다. 실기 창을 찍는 `pwsh tools/screenshot-app.ps1 -Crop x,y,w,h -Tag 이름` 은 **포커스를 훔치므로 사용자 허락을 받은 뒤에만** 쓴다(아래 "UI 검증은 사용자 데스크톱을 침범하지 않는다" 참조) |
+| 수동 디버깅 | `pwsh agent/tools/run-app-with-simulator.ps1` (시뮬레이터+앱 동시 실행, 로그 파일, `-Stop`으로 정리). 시뮬레이터는 기본이 **라인 단위 동기**(`-PlanBufferSize 1`) — `ok` 가 앞선 이동이 끝난 뒤에 나가므로 진행 표시가 축 이송과 맞물린다. 기본 15(실제 컨트롤러 깊이)에서는 짧은 프로그램이 통째로 ack 되어 뷰어 진행이 축보다 먼저 끝난다 |
+| **화면 확인** | 기본은 in-process 하네스 — `screen.png`(실패 번들)를 `view_image`로 읽는다. 실기 창을 찍는 `pwsh agent/tools/screenshot-app.ps1 -Crop x,y,w,h -Tag 이름` 은 **포커스를 훔치므로 사용자 허락을 받은 뒤에만** 쓴다(아래 "UI 검증은 사용자 데스크톱을 침범하지 않는다" 참조) |
 | **UI 전수 조작 (필수)** | UI 먹통·무반응 사고는 "화면을 조작해 보는 테스트가 없어서" 놓친다. 메인 탭·서브 탭을 **전부 실제 클릭**(`Ui.SelectTab`)하고, 클릭할 때마다 ① 해당 컨트롤이 선택됐는지(`MainTabIndex`·`GcodeAreaTabIndex`) ② 그 탭의 내용이 **붙어 있고 보이며 크기가 0이 아닌지** ③ 사용자에게 보이는 버튼이 **죽어 있지 않은지**(Command 배선 또는 클릭 후 VM/수신 라인 변화) 를 단언한다 |
 | 회귀 고정 | 위 전수 조작은 `Tests/GrblPilot.UITests/Scenarios/SurfaceAuditUiTests.cs`(탭 전수·ID 감사·배선 감사)가 담당한다. UI 표면을 추가/변경하면 여기에도 시나리오를 추가한다 |
 | **통신 단절 재현** | `session.Simulator.DropConnection()` — 연결된 클라이언트를 모두 끊는다(케이블 분리). 링크 감시 계약은 `Scenarios/LinkLossUiTests.cs` 가 고정한다 |
@@ -142,7 +147,7 @@ UI 는 멈추지 않아야 한다.**
 > 엔진 교체(Skia 배치 `DrawPoints`)·AA 끄기·장식 끄기는 **측정으로 이득이 없었다** — 같은 픽셀을 칠하는 한
 > 어떤 래스터라이저도 같았다(GPU tier 2 로 가속은 켜져 있다).
 > 실측(`--spin`, 같은 프로그램·시점): 면치기 샘플 fit **54.9** · ×20 **58.4** · ×100 **58.9**,
-> 50,000줄 ×20 **57.1 FPS**. 상세·기각한 대안: docs/project-status.md §3.7.
+> 50,000줄 ×20 **57.1 FPS**.
 
 ### UI 검증은 사용자 데스크톱을 침범하지 않는다 — in-process 하네스 우선 (필수)
 
@@ -153,11 +158,11 @@ topmost), 키·마우스를 주입하거나(`SendKeys`, `mouse_event`, `SetCurso
 | 규칙 | 내용 |
 |------|------|
 | **기본 수단은 in-process 하네스** | `GrblPilot.UITests`는 in-process GrblSimulator + 실제 창(`ShowActivated=false`)으로 렌더하고 `AutomationId`/컨트롤 API로 조작한다. **포커스를 건드리지 않는다.** UI를 관찰·검증할 때는 이 경로를 먼저 쓴다 |
-| **조작 방식** | 조작은 `AutomationId` + `AutomationPeer` 패턴, 그리고 컨트롤이 공개한 API(`JogButton.Press/Release`, `NumericField` 커맨드)로 한다. 좌표 클릭·마우스/키 주입은 **금지**(합성 라우티드 이벤트도 창을 활성화시킨다). 근거·측정: `docs/wpf-migration-design.md` §6 |
+| **조작 방식** | 조작은 `AutomationId` + `AutomationPeer` 패턴, 그리고 컨트롤이 공개한 API(`JogButton.Press/Release`, `NumericField` 커맨드)로 한다. 좌표 클릭·마우스/키 주입은 **금지**(합성 라우티드 이벤트도 창을 활성화시킨다) |
 | **픽셀이 필요하면 하네스가 찍는다** | 하네스는 실제 WPF 프레임을 렌더하므로 `screen.png`(실패 번들, `Ui.Capture`)로 픽셀을 볼 수 있다. `view_image`로 그 PNG를 읽어라 |
 | **실기 창 검증은 금지가 아니라 `ask` 대상** | "실제 모니터에 뜬 창"을 봐야만 하는 상황이면 **먼저 사용자에게 물어라**. 허락받았더라도 포커스를 훔치지 않는 방식만 쓴다 |
-| **앱을 띄워 두지 않는다** | 검증이 끝나면 `pwsh tools/run-app-with-simulator.ps1 -Stop` 로 정리한다. 방치된 창은 사용자의 작업을 가린다 |
-| **`tools/screenshot-app.ps1` 는 최후 수단** | 이 스크립트는 창을 최상위로 올린다(= 포커스 탈취). 사용자 허락 없이 실행하지 않는다. 굳이 쓸 때는 `-NoTopmost` 로 이미 앞에 있는 창만 찍고, 입력 주입은 하지 않는다 |
+| **앱을 띄워 두지 않는다** | 검증이 끝나면 `pwsh agent/tools/run-app-with-simulator.ps1 -Stop` 로 정리한다. 방치된 창은 사용자의 작업을 가린다 |
+| **`agent/tools/screenshot-app.ps1` 는 최후 수단** | 이 스크립트는 창을 최상위로 올린다(= 포커스 탈취). 사용자 허락 없이 실행하지 않는다. 굳이 쓸 때는 `-NoTopmost` 로 이미 앞에 있는 창만 찍고, 입력 주입은 하지 않는다 |
 
 > 위 "UI 디버깅 — 스크린샷 + 비전 해석"의 `screenshot-app.ps1` 절차는 **사용자 허락을 받은 경우에만**
 > 적용한다. 기본 경로는 in-process 하네스 + `view_image(screen.png)` 다.
@@ -172,11 +177,11 @@ topmost), 키·마우스를 주입하거나(`SendKeys`, `mouse_event`, `SetCurso
 
 | 규칙 | 내용 |
 |------|------|
-| **절차는 스크립트 하나로 한다** | `pwsh tools/build-and-run.ps1` — ① `GrblPilot.Wpf.App`·`GrblPilot.Wpf.ViewerHarness` 중 떠 있는 것을 강제 종료(파일 핸들이 풀릴 때까지 기다린다) → ② `dotnet build GrblPilot.slnx` (**실패하면 아무것도 시작하지 않는다**) → ③ 새로 빌드한 앱 실행(시작 직후 죽으면 그대로 실패로 보고한다) |
+| **절차는 스크립트 하나로 한다** | `pwsh agent/tools/build-and-run.ps1` — ① `GrblPilot.Wpf.App`·`GrblPilot.Wpf.ViewerHarness` 중 떠 있는 것을 강제 종료(파일 핸들이 풀릴 때까지 기다린다) → ② `dotnet build GrblPilot.slnx` (**실패하면 아무것도 시작하지 않는다**) → ③ 새로 빌드한 앱 실행(시작 직후 죽으면 그대로 실패로 보고한다) |
 | **시뮬레이터도 exe 를 잠근다 — 빌드 전에는 떠 있으면 안 된다** | `GrblSimulator` 는 `GrblPilot.slnx` 밖이지만 **`GrblPilot.UITests` 가 `GrblSimulator.csproj` 를 참조**하므로 이 빌드가 `GrblSimulator.exe` 를 쓴다 — 떠 있으면 같은 `MSB3027` 로 **솔루션 전체 빌드가 실패한다**(실측 2026-10-05: `파일이 "GrblSimulator (25780)"에 의해 잠겨 있습니다` → `dotnet build GrblPilot.slnx` exit 1). 그래서 순서는 **빌드 → 시뮬레이터 → 앱**이다(`run-app-with-simulator.ps1` 도 먼저 떠 있는 것을 정리하고 빌드한 뒤 띄운다). 종료 목록(`build-and-run.ps1`)에는 넣지 않는다 — 넣으면 아래 "샘플 G코드" 자동 로드가 함께 사라지고, 빌드는 시뮬레이터가 **떠 있을 때만** 막힌다 |
 | **샘플 G코드(`sample_face_100x100.nc`)는 시뮬레이터가 있어야 붙는다** | DEBUG 앱은 시작 **2초 뒤** `appsettings.json` 의 `Simulator` 절로 자동 접속하고, 성공하면 `Simulator:AutoLoadFile`(기본 `sample_face_100x100.nc` — 100×100 지그재그 면치기, 깊이 20 mm, 2,968줄. 밀링 마법사의 생성기로 만든 파일이고 출력 폴더에 복사돼 있다)을 로드한다. 작은 픽스처 `test_gcode.nc` 는 **테스트용**으로 남아 있다(`AppSettingsTests` 가 배포를 고정). 시뮬레이터가 없으면 **접속도 로드도 없이 조용히 지나간다**(로그: `GrblSimulator is not listening; skipping auto-connect.`) — 뷰어·프로그램 목록이 빈 채로 뜨는 "샘플이 사라졌다" 상태의 정체다. 되돌리려면 시뮬레이터를 먼저 띄운 뒤 앱을 띄운다(자동 접속은 **한 번만** 시도하므로 순서가 중요하다) |
 | **앱은 자기 폴더에서 띄운다** | 호스트는 `ContentRoot`(=**작업 디렉터리**)에서 `appsettings.json` 을 읽는다 — 다른 디렉터리에서 띄우면 `Simulator` 설정 자체가 없어져 **아무 오류 없이** 자동 접속·샘플 로드가 꺼진다(실측: 작업 디렉터리를 주지 않고 띄운 앱의 로그에 `Content root path: c:\Windows\System32\spool\drivers\x64\3` 가 찍혔고, 그 인스턴스는 접속도 로드도 하지 않았다). `build-and-run.ps1` 이 작업 디렉터리를 앱의 출력 폴더로 맞춘다 |
-| **테스트까지 돌릴 때는 `-NoStart`** | 앱을 띄워 둔 채 `dotnet test` 를 돌리면 그 빌드가 다시 exe 에 막힌다. 빌드만 필요하면 `pwsh tools/build-and-run.ps1 -NoStart` |
+| **테스트까지 돌릴 때는 `-NoStart`** | 앱을 띄워 둔 채 `dotnet test` 를 돌리면 그 빌드가 다시 exe 에 막힌다. 빌드만 필요하면 `pwsh agent/tools/build-and-run.ps1 -NoStart` |
 | **정리만 할 때는 `-Stop`** | 종료만 하고 끝낸다(`run-app-with-simulator.ps1 -Stop` 과 같은 목적) |
 | **수동 디버깅 창과 겹치지 않는다** | `run-app-with-simulator.ps1` 도 앱을 띄운다 — 이미 떠 있으면 먼저 `build-and-run.ps1 -Stop` 으로 정리한다(창 두 개가 서로 다른 빌드를 보여주면 어느 쪽을 보고 있는지 알 수 없다) |
 | **옛 인스턴스를 남기지 않는다** | 수정을 넘길 때는 새 앱을 띄운다 — 화면에 있는 것이 옛 빌드면 고친 것이 아무것도 보이지 않는다 |
@@ -190,7 +195,7 @@ topmost), 키·마우스를 주입하거나(`SendKeys`, `mouse_event`, `SetCurso
 > ⚠️ **사용자 허락 필요.** 아래 절차는 창을 최상위로 올린다. 기본은 in-process 하네스(위 절)를 쓴다.
 
 UI 문제(패널이 비어 보임, 숫자가 안 바뀜, 버튼이 무반응처럼 보임)는 **로그에 안 남는다.**
-`tools/screenshot-app.ps1` 로 창을 찍고 그 PNG 를 **비전 모델(`view_image`)로 직접 읽어라** —
+`agent/tools/screenshot-app.ps1` 로 창을 찍고 그 PNG 를 **비전 모델(`view_image`)로 직접 읽어라** —
 "사용자가 본 화면"과 "내가 측정한 값"이 다를 때 원인이 드러난다.
 
 **규칙(필수) — UI 외형 판정은 비전 모델이 한다.**
@@ -213,16 +218,16 @@ WPF 이행 후에는 실패 번들의 `screen.png` 가 **실제 창 렌더**(`Re
 
 | 단계 | 하는 일 |
 |------|---------|
-| ① | 아티팩트를 **워크스페이스 안**에 떨어뜨린다 — 테스트를 돌릴 때 `$env:GRBLPILOT_E2E_ARTIFACTS = '<워크스페이스>\.scratch\e2e'` 로 두면 `UiArtifacts.Root = <그 경로>\<시나리오>` 가 된다(`browser_open` 은 워크스페이스 밖 `file://` 을 거부한다). `.scratch/` 는 스크래치(커밋 금지)이고 끝나면 지운다 |
-| ② | `.scratch/view.html` 한 장에 크롭·확대를 담는다: `<div style="position:relative;overflow:hidden;width:600px;height:400px"><img src="<시나리오>/<파일>.png" style="position:absolute;max-width:none;width:<1827x배율>px;left:<-(x*배율)>px;top:<-(y*배율)>px"></div>` — 배율을 1.3배(전체 배치)와 2.6배(세부) 두 개 두면 **한 스크린샷으로 둘 다** 본다. 페이지 좌표는 스크린샷 좌표÷배율로 되돌려 계산한다 |
-| ③ | `browser_open("file:///<워크스페이스>/.scratch/view.html")` → **다음 호출에서** `browser_read(what="screenshot")` → 이미지가 컨텍스트로 들어온다(사용자에게도 함께 표시된다). Chrome 이미지 뷰어는 창에 맞춰 축소만 하고 영역 확대를 못 하므로 HTML 을 거친다 |
+| ① | 아티팩트를 **워크스페이스 안**에 떨어뜨린다 — 테스트를 돌릴 때 `$env:GRBLPILOT_E2E_ARTIFACTS = '<워크스페이스>\agent\scratch\e2e'` 로 두면 `UiArtifacts.Root = <그 경로>\<시나리오>` 가 된다(`browser_open` 은 워크스페이스 밖 `file://` 을 거부한다). `agent/scratch/` 는 스크래치(커밋 금지)이고 끝나면 지운다 |
+| ② | `agent/scratch/view.html` 한 장에 크롭·확대를 담는다: `<div style="position:relative;overflow:hidden;width:600px;height:400px"><img src="<시나리오>/<파일>.png" style="position:absolute;max-width:none;width:<1827x배율>px;left:<-(x*배율)>px;top:<-(y*배율)>px"></div>` — 배율을 1.3배(전체 배치)와 2.6배(세부) 두 개 두면 **한 스크린샷으로 둘 다** 본다. 페이지 좌표는 스크린샷 좌표÷배율로 되돌려 계산한다 |
+| ③ | `browser_open("file:///<워크스페이스>/agent/scratch/view.html")` → **다음 호출에서** `browser_read(what="screenshot")` → 이미지가 컨텍스트로 들어온다(사용자에게도 함께 표시된다). Chrome 이미지 뷰어는 창에 맞춰 축소만 하고 영역 확대를 못 하므로 HTML 을 거친다 |
 | ④ | 실기 앱 창을 직접 찍는 `computer_read`·`screenshot-app.ps1` 은 포커스를 건드릴 수 있으므로 기본은 **하네스 PNG** 를 이 경로로 읽는다 |
 
 **수동 캡처 절차 — 실기 창을 찍어야 할 때 (사용자 허락 후에만).**
 
 | 단계 | 도구 | 요점 |
 |------|------|------|
-| ① 찍기 | `pwsh tools/screenshot-app.ps1 -Crop x,y,w,h -Tag 이름` | 창을 최상위로 올린 뒤 **실제 화면 픽셀**을 찍는다 |
+| ① 찍기 | `pwsh agent/tools/screenshot-app.ps1 -Crop x,y,w,h -Tag 이름` | 창을 최상위로 올린 뒤 **실제 화면 픽셀**을 찍는다 |
 | ② 읽기 | `view_image` (찍힌 경로 그대로) | 컨트롤·문구·상태·빈 영역을 판독 |
 | ③ 대조 | 앱 로그 `%TEMP%\grblpilot-e2e\manual\app.log`, VM 값, UIA 트리 | **OCR 만 믿지 않는다** — 숫자·존재 여부는 실측으로 교차 검증 |
 | ④ 비교 | 같은 `-Crop`·`-Tag` 로 수정 전/후 두 장 | 주장 대신 픽셀 차이로 확인 |
@@ -236,7 +241,7 @@ WPF 이행 후에는 실패 번들의 `screen.png` 가 **실제 창 렌더**(`Re
 - **stale 이미지로 "UI 스레드가 막혔다"고 단정 금지.** 디스패처 생존은 `Dispatcher.UIThread.InvokeAsync` 프로브로, 창 응답은 밖에서 `SendMessageTimeout(WM_NULL)` 로 잰다(0 이면 hang).
 - **포인터가 창 위에 있어야만 재현되는 버그가 있다.** 자동 재현만 돌리면 마우스 경로(팬/줌/캡처/호버)가 아예 실행되지 않는다. 시각 결함을 재현할 때는 창을 최상위로 올려 두고, 필요하면 합성 클릭(`SetCursorPos` + `mouse_event`)까지 쓴다.
 - **결함 캡처는 하네스 디버그 번들의 `screen.png` 와 같은 시점을 본다.** 실패 번들(`%TEMP%\grblpilot-e2e\…`)의 `screen.png`·`state.txt` 와 손으로 찍은 샷을 나란히 비교한다.
-- **PS 5.1 보조 스크립트에 한글을 쓰면 BOM 을 붙인다.** `Out-File -Encoding utf8` 은 BOM 없는 UTF-8 이라 `powershell.exe`(5.1)가 ANSI 로 읽어 한글 문자열이 깨진다 → `[System.IO.File]::WriteAllText($p, $s, [System.Text.UTF8Encoding]::new($true))`. (`tools/screenshot-app.ps1` 은 파일 자체에 BOM 이 있어 안전하다.)
+- **PS 5.1 보조 스크립트에 한글을 쓰면 BOM 을 붙인다.** `Out-File -Encoding utf8` 은 BOM 없는 UTF-8 이라 `powershell.exe`(5.1)가 ANSI 로 읽어 한글 문자열이 깨진다 → `[System.IO.File]::WriteAllText($p, $s, [System.Text.UTF8Encoding]::new($true))`. (`agent/tools/screenshot-app.ps1` 은 파일 자체에 BOM 이 있어 안전하다.)
 
 **실패 → 스크린샷 관측 → 디버깅 루프 (테스트가 실패하면 이 순서로 돈다)**
 
@@ -245,10 +250,10 @@ WPF 이행 후에는 실패 번들의 `screen.png` 가 **실제 창 렌더**(`Re
 | 1 | 실패한 시나리오 이름과 단언문을 읽는다 | `dotnet test` 출력 |
 | 2 | 자동 번들(`failure.txt`·`log.txt`·`state.txt`·`screen.png`) 경로를 연다 | 테스트 출력의 artifacts 경로 |
 | 3 | **`screen.png` 를 비전 모델로 읽어 "무엇이 보이는지"를 먼저 말로 적는다** — 기대와 실제의 화면 차이가 원인 범주를 정한다 | `view_image` |
-| 4 | 필요하면 실행 중 앱에서 같은 화면을 손으로 다시 찍어 대조한다(창을 최상위로) | `tools/screenshot-app.ps1` |
+| 4 | 필요하면 실행 중 앱에서 같은 화면을 손으로 다시 찍어 대조한다(창을 최상위로) | `agent/tools/screenshot-app.ps1` |
 | 5 | 화면 주장을 실측으로 교차 검증한다 — VM 값·프로토콜 로그·UIA 트리(컨트롤 존재/선택 여부)·디스패처 생존 | 앱 로그, `AutomationElement`, `Dispatcher.UIThread` 프로브 |
 | 6 | 원인을 코드에서 확인하고 **Red 테스트로 고정한 뒤** 고친다(§에이전트 작업 흐름 2~3) | `dotnet test` |
-| 7 | 수정 전/후를 **같은 `-Crop`·`-Tag` 로 두 장** 찍어 픽셀 차이로 확인하고, 커밋 메시지·문서에 그 경로를 남긴다 | `tools/screenshot-app.ps1` |
+| 7 | 수정 전/후를 **같은 `-Crop`·`-Tag` 로 두 장** 찍어 픽셀 차이로 확인하고, 커밋 메시지·문서에 그 경로를 남긴다 | `agent/tools/screenshot-app.ps1` |
 
 **멈춤/폭주(hang·100% CPU)는 추론하지 말고 샘플링한다** — "어디서 도는지 모르겠다"를 오래 끌면 원인을 못 잡는다.
 
@@ -269,12 +274,12 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 1. IXxx.cs 인터페이스 읽어 계약 파악    (작은 파일, 즉시 이해 가능)
 2. 실패하는 테스트 작성 (Red)            (기대 동작 명시 — 파일은 Tests/ 하위에 만든다)
 3. Xxx.cs 구현체 작성/수정 (Green)       (파일이 500줄 넘으면 분할 신호)
-4. pwsh tools/build-and-run.ps1 -NoStart → 빌드 오류 0   (실행 중 인스턴스는 스크립트가 먼저 종료한다)
+4. pwsh agent/tools/build-and-run.ps1 -NoStart → 빌드 오류 0   (실행 중 인스턴스는 스크립트가 먼저 종료한다)
 5. dotnet test  → 전량 통과 확인
 6. UI 가 바뀌면 in-process 하네스(`GrblPilot.UITests`)로 검증한다(창을 활성화하지 않는다). 실기 창 스크린샷은 사용자 허락 후에만
 7. 변경된 파일만 diff 검토
 8. 의미 있는 수정이면 커밋 (아래 "커밋 — 자동" 참조)
-9. 작업을 마치면 pwsh tools/build-and-run.ps1 -Detached 로 새 앱을 띄운다 (옛 인스턴스를 남기지 않는다 — "고쳤는데 그대로다"의 흔한 원인)
+9. 작업을 마치면 pwsh agent/tools/build-and-run.ps1 -Detached 로 새 앱을 띄운다 (옛 인스턴스를 남기지 않는다 — "고쳤는데 그대로다"의 흔한 원인)
 ```
 
 ### 파일 편집 — 관찰 후 쓰기 (FS_STALE_VERSION 방지)
@@ -340,7 +345,7 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 - **자체 `.git` 을 가진 벤더 클론** — 그대로 `add` 하면 **깨진 gitlink** 가 된다. 빌드에 필요해
   저장소에 넣어야 하면 먼저 `.git` 을 지운다(쓰지 않는 벤더 코드는 넣지 않는다 —
   `Vector-master/`(RP.Math)가 그렇게 들어왔다가 2026-10 에 미사용으로 판명돼 제거됐다)
-- **스크래치/도구 잔해** — `.scratch/`, `.reasonix/` (`.gitignore` 에 있다)
+- **스크래치/도구 잔해** — `agent/scratch/`, `.reasonix/` (`.gitignore` 에 있다)
 - **빌드 산출물** — `bin/`, `obj/` (`.gitignore`에 포함됨)
 
 **커밋 타입·scope** (기존 이력과 동일하게)
@@ -385,10 +390,10 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 dotnet build GrblPilot.slnx
 
 # 빌드 → 새 앱 실행 (실행 중 인스턴스를 먼저 강제 종료한다 — 앱이 exe 를 잠그면 빌드가 MSB3027 로 실패한다)
-pwsh tools/build-and-run.ps1
-pwsh tools/build-and-run.ps1 -Detached  # 에이전트가 띄울 때 (셸이 자식을 회수하므로 셸 밖에 만든다)
-pwsh tools/build-and-run.ps1 -NoStart    # 빌드만 (dotnet test 를 이어서 돌릴 때)
-pwsh tools/build-and-run.ps1 -Stop       # 실행 중 인스턴스 종료만
+pwsh agent/tools/build-and-run.ps1
+pwsh agent/tools/build-and-run.ps1 -Detached  # 에이전트가 띄울 때 (셸이 자식을 회수하므로 셸 밖에 만든다)
+pwsh agent/tools/build-and-run.ps1 -NoStart    # 빌드만 (dotnet test 를 이어서 돌릴 때)
+pwsh agent/tools/build-and-run.ps1 -Stop       # 실행 중 인스턴스 종료만
 
 # 앱 실행 (WPF) — 빌드도 하므로 실행 중 인스턴스가 있으면 실패한다. 위 스크립트를 쓴다
 dotnet run --project GrblPilot.Wpf.App
@@ -403,15 +408,15 @@ dotnet test Tests/GrblSimulator.Tests/GrblSimulator.Tests.csproj
 # 수동 디버깅 — 시뮬레이터 + 앱을 함께 띄우고 로그를 남긴다 (-Stop으로 정리)
 # 시뮬레이터는 기본이 라인 단위 동기(planner 버퍼 1): ack 가 앞선 이동이 끝난 뒤에 나가므로
 # 앱의 진행 표시가 축 이송과 한 줄씩 맞물린다. 실제 컨트롤러 깊이(15)로 보려면 -PlanBufferSize 15
-pwsh tools/run-app-with-simulator.ps1
-pwsh tools/run-app-with-simulator.ps1 -PlanBufferSize 15
+pwsh agent/tools/run-app-with-simulator.ps1
+pwsh agent/tools/run-app-with-simulator.ps1 -PlanBufferSize 15
 
 # 뷰어 단독 하네스 — FPS 계기판. --measure=줄수:초 로 측정만 하고 종료한다(포커스 비탈취)
 dotnet run --project GrblPilot.Wpf.ViewerHarness
 dotnet run --project GrblPilot.Wpf.ViewerHarness -- --measure=50000:10
 
 # 화면 확인 — 기본은 in-process 하네스(창을 활성화하지 않는다). 실기 창 캡처는 포커스를 훔치므로 사용자 허락 후에만
-pwsh tools/screenshot-app.ps1 -Crop 0,150,1250,780 -Tag grbl-body
+pwsh agent/tools/screenshot-app.ps1 -Crop 0,150,1250,780 -Tag grbl-body
 ```
 
 ## 새 아키텍처 (v3.0)
@@ -461,10 +466,12 @@ GrblPilot.slnx                      # 새 솔루션
 │   ├── GrblPilot.UITests/          # UI 시나리오 — in-process GrblSimulator + 실제 TCP + 실제 창
 │   │   └── Support/                # UiPlatform(STA 소유)·UiSession·Ui(peer 패턴)·UiArtifacts(번들)
 │   └── GrblSimulator.Tests/        # 시뮬레이터 단위 테스트 — GrblSimulator 는 slnx 밖 독립 구성요소
-├── assets/                         # GCode 샘플·픽스처 — test_gcode.nc · sample_face_100x100.nc (배포는 csproj Link)
-├── docs/                           # 설계·이행·상태 문서
-├── tools/                          # 빌드·실행·디버깅 스크립트
-└── .scratch/                       # 에이전트 임시·스크래치 — 커밋 금지 (.gitignore)
+├── agent/                          # 에이전트가 쓰거나 참고하는 것 전부 — 스크립트·명세·픽스처·스크래치
+│   ├── tools/                      # 빌드·실행·디버깅 스크립트
+│   ├── specs/                      # 프로토콜 명세 (grbl-protocol.md · grblhal-protocol.md)
+│   ├── assets/                     # GCode 샘플·픽스처 — test_gcode.nc · sample_face_100x100.nc (배포는 csproj Link)
+│   └── scratch/                    # 임시·스크래치 — 커밋 금지 (.gitignore)
+├── docs/                           # 사용자 보고서 전용 — 에이전트는 읽지 않는다
 ```
 
 ### 의존성 그래프
@@ -498,10 +505,6 @@ https://github.com/terjeio/ioSender 다.
 ## 참고
 
 - 저장소 루트의 `changelog.md`가 버전을 추적하며, 최신 릴리스: 2.0.47
-- `docs/wpf-migration-design.md` — Avalonia → WPF(.NET 10) 이행 설계(결정·테스트 전략·ADR·미해결 결함)
-
-- `docs/wpf-migration-file-map.md` — 이식 규칙 R1~R35와 파일별 매핑, Phase 0~6 진행
-
-- `docs/architecture-redesign.md` — v3.0 전체 재설계 문서 (UI 헤드는 WPF로 확정 — 문서 상단 배너 참조)
-- `docs/avalonia-app-review.md` — 폐기된 Avalonia 헤드의 코드 평가(이력 — 결함 D-1~D-7의 출처)
-- `docs/project-status.md` — 현재 상태 스냅샷
+- `agent/specs/grbl-protocol.md` — Grbl/grblHAL 프로토콜 명세(GrblPilot 기준). `agent/tools/verify-grbl-protocol.ps1` 이 원문과 대조한다
+- `agent/specs/grblhal-protocol.md` — 시뮬레이터용 grblHAL 프로토콜 레퍼런스
+- **이력·회고 문서는 두지 않는다** — 무엇을 왜 바꿨는지는 git 이력(커밋 메시지)에 있다. `docs/` 는 사용자 보고서 자리이고 에이전트는 읽지 않는다

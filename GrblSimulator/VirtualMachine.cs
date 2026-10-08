@@ -120,7 +120,7 @@ public class VirtualMachine
             (GrblState.Run, GrblState.Hold) => true,
             (GrblState.Run, GrblState.Door) => true,
             // A manual tool change parks a *running* program: M6 while cycling enters Tool
-            // (docs/grbl-protocol.md §8). Without this the state stayed Run and the sender never
+            // (agent/specs/grbl-protocol.md §8). Without this the state stayed Run and the sender never
             // saw the change.
             (GrblState.Run, GrblState.Tool) => true,
 
@@ -213,7 +213,7 @@ public class VirtualMachine
     /// <summary>
     /// Resolve a target against an explicit base position. The planner plans ahead of the machine,
     /// so a relative move must be resolved against where the program will be, not where the
-    /// machine is (`docs/grbl-protocol.md` §6.2).
+    /// machine is (`agent/specs/grbl-protocol.md` §6.2).
     /// </summary>
     public (double x, double y, double z) ResolveTargetFrom(
         double baseX, double baseY, double baseZ, double x, double y, double z)

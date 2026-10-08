@@ -4,7 +4,7 @@ namespace GrblSimulator.Tests;
 
 /// <summary>
 /// Probing: the controller stops the move on the probe signal rather than at the commanded end point,
-/// and answers with the position it stopped at (docs/grbl-protocol.md §9.1).
+/// and answers with the position it stopped at (agent/specs/grbl-protocol.md §9.1).
 /// </summary>
 /// <remarks>
 /// The machine starts at Z=50 and the probes travel 5 mm, so every case stays inside the simulator's

@@ -46,8 +46,7 @@ namespace GrblPilot.Core.Grbl;
 /// A controller answers lines in the order it receives them, and every line-based command gets
 /// exactly one <c>ok</c>. Nothing in that answer says which command it belongs to, so two
 /// conversations on the link at once are ambiguous: a job streaming lines while the app reads the
-/// settings counts the settings' <c>ok</c> as one of its own lines' and runs out of step
-/// (docs/avalonia-app-review.md, finding D-7).
+/// settings counts the settings' <c>ok</c> as one of its own lines' and runs out of step.
 /// </para>
 /// <para>
 /// Holding this for as long as a command is outstanding makes the link's conversations strictly

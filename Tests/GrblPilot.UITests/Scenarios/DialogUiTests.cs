@@ -19,7 +19,7 @@ namespace GrblPilot.UITests.Scenarios;
 
 /// <summary>
 /// Holds the dialog contract the Avalonia head had: <c>IWindowService</c> maps a ViewModel to its
-/// View, the dialog is modal, and its commands are live (docs/wpf-migration-design.md §6.6).
+/// View, the dialog is modal, and its commands are live.
 /// </summary>
 /// <remarks>
 /// Two hosting shapes exist, and the assertions go through <see cref="Ui.RequireView{T}"/> so they

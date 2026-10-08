@@ -19,8 +19,9 @@ Grbl/GrblHAL 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱 애
 
 벡터 수학은 외부 라이브러리 없이 BCL `System.Numerics`(`Vector3`·`Vector2`, float)로 씁니다. 예전에 벤더로 들여온 `Vector-master/`(RP.Math — Richard Potter, CPOL 1.02)는 쓰는 곳이 없어 제거했습니다.
 
-저장소 수준 폴더: `Tests/`(모든 테스트), `assets/`(GCode 샘플·픽스처 — `test_gcode.nc`·`sample_face_100x100.nc`),
-`docs/`(문서), `tools/`(빌드·실행·디버깅 스크립트), `.scratch/`(에이전트 임시 — 커밋 금지).
+저장소 수준 폴더: `Tests/`(모든 테스트), `agent/assets/`(GCode 샘플·픽스처 — `test_gcode.nc`·`sample_face_100x100.nc`),
+`agent/specs/`(에이전트가 따르는 명세 — 프로토콜 등), `agent/tools/`(빌드·실행·디버깅 스크립트),
+`agent/scratch/`(에이전트 임시 — 커밋 금지), `docs/`(**사용자 보고서 전용** — 에이전트는 읽지 않습니다).
 **루트에는 새 파일을 만들지 않습니다** — 자세한 규칙은 `AGENTS.md` 의 "파일 배치 — 루트는 최소로" 참조.
 
 ## 빌드 · 실행
@@ -29,12 +30,12 @@ Grbl/GrblHAL 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱 애
 dotnet build GrblPilot.slnx
 
 # 빌드 → 실행 (실행 중 인스턴스를 먼저 종료한다 — 떠 있는 앱은 .exe 를 잠근다)
-pwsh tools/build-and-run.ps1
-pwsh tools/build-and-run.ps1 -NoStart   # 빌드만
-pwsh tools/build-and-run.ps1 -Stop      # 종료만
+pwsh agent/tools/build-and-run.ps1
+pwsh agent/tools/build-and-run.ps1 -NoStart   # 빌드만
+pwsh agent/tools/build-and-run.ps1 -Stop      # 종료만
 
 # 시뮬레이터 + 앱을 함께 띄워 수동 디버깅 (-Stop 으로 정리)
-pwsh tools/run-app-with-simulator.ps1
+pwsh agent/tools/run-app-with-simulator.ps1
 
 # 뷰어 단독 하네스 (FPS 계기판)
 dotnet run --project GrblPilot.Wpf.ViewerHarness -- --measure=50000:10
@@ -55,7 +56,7 @@ UI를 관찰·검증할 때는 이 in-process 경로를 먼저 씁니다.
 ## 문서
 
 - `AGENTS.md` — 아키텍처·코딩 원칙·검증 절차 (작업 시작 전 필독)
-- `docs/` — 재설계·이행 설계 문서, `docs/project-status.md` (현재 상태)
+- `agent/specs/` — 에이전트가 따르는 명세 (`agent/specs/grbl-protocol.md` 는 `agent/tools/verify-grbl-protocol.ps1` 이 검증). 이력·회고 문서는 두지 않습니다 — 이력은 git 이 담당합니다. `docs/` 는 사용자 보고서 자리입니다
 - `changelog.md` — 버전 이력
 
 ## 라이선스 / 귀속

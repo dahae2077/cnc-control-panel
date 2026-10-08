@@ -23,7 +23,7 @@ public class GrblSession : IDisposable
 
     /// <summary>
     /// 줄 실행 대기열. **읽기 루프는 여기에 넣기만 한다** — 실행(모션)이 읽기 루프를 막으면
-    /// 실시간 명령이 모션 뒤에 줄을 서게 된다(`docs/grbl-protocol.md` §6.3).
+    /// 실시간 명령이 모션 뒤에 줄을 서게 된다(`agent/specs/grbl-protocol.md` §6.3).
     /// </summary>
     private readonly Queue<string> _pendingLines = new();
     private readonly SemaphoreSlim _lineReady = new(0);
@@ -417,7 +417,7 @@ public class GrblSession : IDisposable
         }
 
         // A probe move is run to its end before it is acknowledged, and it answers with the position it
-        // stopped at — the acknowledgement waits for the probe (docs/grbl-protocol.md §9.1).
+        // stopped at — the acknowledgement waits for the probe (agent/specs/grbl-protocol.md §9.1).
         if (GCodeInterpreter.TryParseProbe(line, out ProbeMove probe))
         {
             IReadOnlyList<string> replies = await _interpreter.ExecuteProbeAsync(probe, ct);
@@ -437,7 +437,7 @@ public class GrblSession : IDisposable
             var (response, delayMs) = await _interpreter.ExecuteLineAsync(line, ct);
 
             // A manual tool change withholds the acknowledgement: the operator acknowledges with
-            // 0xA3, and the program resumes on **cycle start** (docs/grbl-protocol.md §8).
+            // 0xA3, and the program resumes on **cycle start** (agent/specs/grbl-protocol.md §8).
             if (_machine.ToolChangePending && string.IsNullOrEmpty(response))
             {
                 _logger.Log("  → (M6 parked — the line is acknowledged after the tool ack and a cycle start)");

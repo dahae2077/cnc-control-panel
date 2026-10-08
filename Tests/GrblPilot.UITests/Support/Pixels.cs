@@ -18,7 +18,7 @@ namespace GrblPilot.UITests.Support;
 /// <remarks>
 /// This answers one question only: <b>was something drawn</b>. Whether what was drawn looks right is a
 /// job for the vision model on the saved PNG — pixel statistics cannot see a broken layout
-/// (docs/wpf-migration-design.md §6.5, AGENTS.md "UI 디버깅").
+/// (AGENTS.md "UI 디버깅").
 /// </remarks>
 public static class Pixels
 {

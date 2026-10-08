@@ -7,7 +7,7 @@ using Xunit;
 namespace GrblSimulator.Tests;
 
 /// <summary>
-/// `docs/grbl-protocol.md` 를 **실행으로** 검증한다(문서 §11.2). 이 파일이 실패하면 문서와
+/// `agent/specs/grbl-protocol.md` 를 **실행으로** 검증한다(문서 §11.2). 이 파일이 실패하면 문서와
 /// 시뮬레이터가 어긋난 것이다 — 둘 중 하나를 고치고 다시 돌린다.
 /// </summary>
 /// <remarks>

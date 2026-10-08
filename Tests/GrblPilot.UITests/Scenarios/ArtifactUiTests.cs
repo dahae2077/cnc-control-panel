@@ -3,7 +3,7 @@
  *
  * Tests for the debugging system itself: a failed scenario has to leave a bundle that is enough to
  * diagnose it — the exception, the unified log, the view-model state and a real frame — and the
- * original failure must still come out (docs/wpf-migration-design.md §6.4).
+ * original failure must still come out.
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
  */

@@ -25,8 +25,8 @@ namespace GrblPilot.Wpf.ViewerHarness;
 
 /// <summary>
 /// The harness application. Frame rate is the reason it exists: the viewer can be the slow part of a
-/// job, and this window says so with a number while the app's own window cannot (docs/project-status.md
-/// §3.9 — the viewer alone was measured at 36–42 FPS with 50,000 segments).
+/// job, and this window says so with a number while the app's own window cannot (the viewer
+/// alone was measured at 36–42 FPS with 50,000 segments).
 /// </summary>
 public partial class App : Application
 {

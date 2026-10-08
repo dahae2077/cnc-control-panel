@@ -37,16 +37,16 @@
     loudly (measured: the content root came out as c:\Windows\System32\spool\drivers\x64\3).
 
 .EXAMPLE
-    ./tools/build-and-run.ps1
+    ./agent/tools/build-and-run.ps1
 
 .EXAMPLE
-    ./tools/build-and-run.ps1 -Detached
+    ./agent/tools/build-and-run.ps1 -Detached
 
 .EXAMPLE
-    ./tools/build-and-run.ps1 -NoStart
+    ./agent/tools/build-and-run.ps1 -NoStart
 
 .EXAMPLE
-    ./tools/build-and-run.ps1 -Stop
+    ./agent/tools/build-and-run.ps1 -Stop
 #>
 [CmdletBinding()]
 param(
@@ -69,7 +69,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$repo = Split-Path -Parent $PSScriptRoot
+$repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)  # agent/tools/ -> repository root
 $appExe = Join-Path $repo "GrblPilot.Wpf.App/bin/$Configuration/net10.0-windows/GrblPilot.Wpf.App.exe"
 $appProcess = 'GrblPilot.Wpf.App'
 

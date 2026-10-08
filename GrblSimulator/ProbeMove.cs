@@ -6,7 +6,7 @@ namespace GrblSimulator;
 /// <remarks>
 /// A probe is not an ordinary motion block — the controller stops it the moment the probe signals, so
 /// the commanded end point is a <b>limit</b> rather than a destination
-/// (<c>docs/grbl-protocol.md</c> §9.1).
+/// (<c>agent/specs/grbl-protocol.md</c> §9.1).
 /// </remarks>
 /// <param name="Away">
 /// <c>true</c> for <c>G38.4</c>/<c>G38.5</c> — travel until contact is <b>lost</b> (backing off a

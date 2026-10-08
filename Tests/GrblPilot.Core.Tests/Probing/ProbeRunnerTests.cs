@@ -6,7 +6,7 @@ namespace GrblPilot.Core.Tests.Probing;
 /// <summary>
 /// One probe, end to end against a fake controller: what goes out, what comes back, and what the panel
 /// is told. Every way it can end is pinned, because a probe that never comes back is a panel that
-/// never comes back (docs/project-status.md §3.9).
+/// never comes back.
 /// </summary>
 public class ProbeRunnerTests
 {

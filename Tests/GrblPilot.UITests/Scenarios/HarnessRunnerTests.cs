@@ -15,7 +15,7 @@ using Xunit;
 
 namespace GrblPilot.UITests.Scenarios;
 
-/// <summary>The scripted controller behind the frame-rate measurement (docs/project-status.md §3.9).</summary>
+/// <summary>The scripted controller behind the frame-rate measurement.</summary>
 public sealed class HarnessRunnerTests
 {
     [Fact]

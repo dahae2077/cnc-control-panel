@@ -2,8 +2,7 @@
  * SurfaceAuditUiTests.cs - part of GrblPilot UI tests
  *
  * Phase 6 acceptance: the whole surface, not just the panels that happened to get a scenario. These
- * three audits are what catches a dead button or a nameless control on the tab nobody clicked yet
- * (docs/wpf-migration-file-map.md §6, Phase 6).
+ * three audits are what catches a dead button or a nameless control on the tab nobody clicked yet.
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
  */

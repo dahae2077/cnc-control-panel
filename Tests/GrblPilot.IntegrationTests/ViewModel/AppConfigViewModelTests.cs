@@ -162,7 +162,7 @@ public class AppConfigViewModelTests
     /// <summary>
     /// The first option must apply the default culture. The app-settings combo previously
     /// listed "English" first while index 0 applied <c>ko-KR</c>, so selecting English
-    /// switched to Korean (docs/avalonia-app-review.md, finding A-1).
+    /// switched to Korean.
     /// </summary>
     [Fact]
     public void FirstLanguageOption_AppliesTheDefaultCulture()

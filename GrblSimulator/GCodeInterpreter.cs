@@ -9,7 +9,7 @@ namespace GrblSimulator;
 /// <remarks>
 /// 모션은 직접 실행하지 않고 <see cref="MovePlanner"/> 에 넘긴다: 실제 컨트롤러처럼 줄은
 /// planner 버퍼에 들어가고(그때 `ok`), 실행은 백그라운드에서 시간에 따라 진행된다
-/// (`docs/grbl-protocol.md` §6.2, §6.3).
+/// (`agent/specs/grbl-protocol.md` §6.2, §6.3).
 /// </remarks>
 public class GCodeInterpreter
 {
@@ -285,7 +285,7 @@ public class GCodeInterpreter
     /// <summary>
     /// Whether the line is a probe move, and what it asks for. A probe is <b>not</b> an ordinary motion
     /// block: the controller stops it the moment the probe signals, so the commanded end point is a
-    /// <b>limit</b> rather than a destination (<c>docs/grbl-protocol.md</c> §9.1).
+    /// <b>limit</b> rather than a destination (<c>agent/specs/grbl-protocol.md</c> §9.1).
     /// </summary>
     /// <remarks>
     /// The suffix says which way the probe travels and what a failure means: <c>.2</c>/<c>.4</c> travel

@@ -21,7 +21,7 @@ namespace GrblPilot.UITests.Scenarios;
 /// <remarks>
 /// This is where <c>StatusPollingService</c> stops being a registration and becomes behaviour: the
 /// controller only answers when asked, so a state other than <c>Unknown</c> on screen can only come
-/// from the poll loop (docs/wpf-migration-design.md §6.6).
+/// from the poll loop.
 /// </remarks>
 [Collection(UiCollection.Name)]
 public sealed class ConnectionUiTests(ITestOutputHelper output) : UiTestBase(output)

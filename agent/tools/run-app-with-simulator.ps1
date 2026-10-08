@@ -19,9 +19,9 @@
     watching the two stay in step. Pass -PlanBufferSize 15 for that behaviour.
 
 .EXAMPLE
-    ./tools/run-app-with-simulator.ps1
-    ./tools/run-app-with-simulator.ps1 -PlanBufferSize 15
-    ./tools/run-app-with-simulator.ps1 -Stop
+    ./agent/tools/run-app-with-simulator.ps1
+    ./agent/tools/run-app-with-simulator.ps1 -PlanBufferSize 15
+    ./agent/tools/run-app-with-simulator.ps1 -Stop
 #>
 [CmdletBinding()]
 param(
@@ -37,7 +37,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$repo = Split-Path -Parent $PSScriptRoot
+$repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)  # agent/tools/ -> repository root
 $logDir = if ($env:GRBLPILOT_E2E_ARTIFACTS) {
     Join-Path $env:GRBLPILOT_E2E_ARTIFACTS 'manual'
 } else {
@@ -130,4 +130,4 @@ if ($PlanBufferSize -eq 1) {
 } else {
     Write-Host "Motion : the controller accepts $PlanBufferSize blocks ahead (real controller = 15)"
 }
-Write-Host "Stop   : ./tools/run-app-with-simulator.ps1 -Stop"
+Write-Host "Stop   : ./agent/tools/run-app-with-simulator.ps1 -Stop"

@@ -6,7 +6,7 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!-- IThemeService/App.xaml use the experimental ThemeMode API (docs/wpf-migration-design.md ADR-W5). -->
+    <!-- IThemeService/App.xaml use the experimental ThemeMode API. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <RootNamespace>GrblPilot.Wpf.ViewerHarness</RootNamespace>
     <AssemblyName>GrblPilot.Wpf.ViewerHarness</AssemblyName>

@@ -71,7 +71,7 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
             session.Ui.Capture(artifacts.ScreenPath);
 
             // The camera has no view in this head, so its items stay disabled rather than opening
-            // nothing (docs/project-status.md §3.2).
+            // nothing.
             session.Ui.Invoke("shell.menu.camera");
             session.Ui.Require<MenuItem>("shell.menu.camera.open").IsEnabled.Should().BeFalse();
             session.Ui.Invoke("shell.menu.camera");

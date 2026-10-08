@@ -50,7 +50,7 @@ public sealed class BoolToLedConverter : IValueConverter
 /// Booleans are a visibility here, not a flag: Avalonia's <c>IsVisible</c> (bool) has no counterpart
 /// in WPF, whose <see cref="Visibility"/> is a three-value enum. Every <c>IsVisible="{Binding …}"</c>
 /// in the Avalonia views becomes <c>Visibility="{Binding …,
-/// Converter={StaticResource BoolToVisibility}}"</c> (docs/wpf-migration-design.md §4.1, rule R5).
+/// Converter={StaticResource BoolToVisibility}}"</c>.
 /// </summary>
 public sealed class BoolToVisibilityConverter : IValueConverter
 {

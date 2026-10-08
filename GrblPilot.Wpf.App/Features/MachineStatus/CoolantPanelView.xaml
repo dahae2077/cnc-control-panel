@@ -9,9 +9,9 @@
          It shares a row with the spindle (MachineSidePanelsView), so it is laid out for half the
          column: the title on its own line, then the two toggles side by side. Each toggle carries its
          name *inside* it, on a row over the state. Until 2026-10-07 the name was a separate TextBlock
-         over the toggle, and the pair asked for 194.5 where its half of the column is 157
-         (docs/wpf-migration-design.md §4.6; measured in the shell: the panel is 157 wide, its inner
-         grid 145). Merging the two rows into the button spends no width on chrome at all: the toggle
+         over the toggle, and the pair asked for 194.5 where its half of the column is 157.
+         (measured in the shell: the panel is 157 wide, its inner grid 145.) Merging the two rows
+         into the button spends no width on chrome at all: the toggle
          stretches over its half (70.5 x 52, measured) and wears the name it used to sit under, where
          it used to be a fixed 60 x 44 with the label stacked above it.
 
@@ -27,8 +27,7 @@
 
          The Avalonia view styled the toggles with `Style Selector="ToggleButton:checked"`; the WPF
          equivalent is a Style with a Trigger. BasedOn is REQUIRED here: a custom Style replaces the
-         Fluent implicit style, and the control would silently fall back to the Aero2 look
-         (docs/wpf-migration-design.md §4.6-2). -->
+         Fluent implicit style, and the control would silently fall back to the Aero2 look. -->
     <Border Padding="5,3" Margin="0,0,0,3"
             BorderBrush="#555" BorderThickness="1" CornerRadius="3"
             Background="#2D2D2D">

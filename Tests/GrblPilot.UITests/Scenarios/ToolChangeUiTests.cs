@@ -3,8 +3,7 @@
  *
  * A manual tool change (M6): the controller holds that line, the job asks for the tool with a modal
  * dialog, and answering it resumes the program. Before this the job sat on the M6 line until the
- * acknowledgement timeout and then died, with both cycle start and stop disabled
- * (docs/avalonia-app-review.md, finding D-6).
+ * acknowledgement timeout and then died, with both cycle start and stop disabled.
  *
  * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
  */
@@ -33,7 +32,7 @@ public sealed class ToolChangeUiTests(ITestOutputHelper output) : UiTestBase(out
 
             // The app reads the firmware info and the settings right after connecting, and those
             // commands answer with "ok" too — a job started in the middle of that handshake has its
-            // acknowledgements read from the settings traffic (finding D-7). Wait for the handshake,
+            // acknowledgements read from the settings traffic. Wait for the handshake,
             // like a user does.
             session.Ui.WaitFor(() => session.Main.Settings.Settings.Count > 0, TimeSpan.FromSeconds(10))
                 .Should().BeTrue("the link must settle before a job starts\n" + session.DumpState());
@@ -115,7 +114,7 @@ public sealed class ToolChangeUiTests(ITestOutputHelper output) : UiTestBase(out
             // The DebugAutoConnect flow: connect, load a program and press cycle start, all while the app
             // is still reading the firmware info and the settings. This used to kill reception — the job
             // stopped mid-program (the settings answers read as its acknowledgements) and no status report
-            // came through any more, so the window looked frozen (finding D-7).
+            // came through any more, so the window looked frozen.
             string path = WriteFixture(artifacts);
             _ = session.Job.LoadFileCommand.ExecuteAsync(path);
 

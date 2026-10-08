@@ -91,7 +91,7 @@ Description:
   GCode streaming (G0/G1/G2/G3/G4, M3/M5/M7/M8/M9, G90/G91, G54-G59, ...),
   and motion simulation: each move takes its nominal time (distance ÷ feed),
   and `ok` goes out when the planner accepts the line — up to --plan-buffer
-  blocks ahead of the motion, like a real controller (docs/grblhal-protocol.md §6.2).
+  blocks ahead of the motion, like a real controller (agent/specs/grblhal-protocol.md §6.2).
 
   Configuration is read from appsettings.json (copied to output directory).
 
@@ -104,7 +104,7 @@ Examples:
 
 Project:  GrblSimulator (standalone, part of ioSender verification suite)
 Source:   C:/SynologyDrive/Work/ioSenderMod/GrblSimulator
-Docs:     docs/grblhal-protocol.md   — GrblHAL protocol reference
+Docs:     agent/specs/grblhal-protocol.md   — GrblHAL protocol reference
           README.md                   — full usage guide
 Tests:    dotnet test                 — unit + TCP integration
 License:  BSD 3-clause");

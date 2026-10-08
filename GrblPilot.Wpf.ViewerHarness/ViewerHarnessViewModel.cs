@@ -21,8 +21,8 @@ using GrblPilot.UI.Features.Viewer;
 namespace GrblPilot.Wpf.ViewerHarness;
 
 /// <summary>
-/// The harness panel. Everything it shows is a real number from the real viewer (docs/project-status.md
-/// §3.9): when a job "stops", the FPS meter and the line counter together say whether the window froze
+/// The harness panel. Everything it shows is a real number from the real viewer: when a job "stops",
+/// the FPS meter and the line counter together say whether the window froze
 /// or the controller was just slow.
 /// </summary>
 public sealed partial class ViewerHarnessViewModel : ObservableObject, IDisposable

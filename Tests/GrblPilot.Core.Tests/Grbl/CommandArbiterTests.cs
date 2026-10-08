@@ -13,8 +13,7 @@ namespace GrblPilot.Core.Tests.Grbl;
 /// <summary>
 /// The link carries one command conversation at a time. A controller answers in order and its
 /// "ok" says nothing about which command it belongs to, so a job streaming lines while the app
-/// reads the settings counts the wrong acknowledgement and runs out of step
-/// (docs/avalonia-app-review.md, finding D-7).
+/// reads the settings counts the wrong acknowledgement and runs out of step.
 /// </summary>
 public class CommandArbiterTests
 {

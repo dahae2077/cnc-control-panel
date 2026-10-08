@@ -4,7 +4,7 @@ namespace GrblSimulator;
 /// 모션 planner. 받아들인 이동을 **백그라운드에서** 순서대로 실행한다.
 /// </summary>
 /// <remarks>
-/// 실제 컨트롤러(`docs/grbl-protocol.md` §6, §7)를 흉내내는 핵심 세 가지:
+/// 실제 컨트롤러(`agent/specs/grbl-protocol.md` §6, §7)를 흉내내는 핵심 세 가지:
 /// <list type="number">
 /// <item>줄은 **planner 버퍼에 자리가 있으면 즉시** 받아들여지고 그때 `ok` 가 나간다 —
 /// 이동이 끝난 시점이 아니다(§6.2). 그래서 송신자는 버퍼 깊이만큼 앞서 나갈 수 있다.</item>

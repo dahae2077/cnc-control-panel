@@ -29,7 +29,7 @@ namespace GrblPilot.UITests.Support;
 /// <summary>
 /// One UI scenario run: the real composition root, the real main window, shown <b>without</b> taking
 /// focus (<c>ShowActivated=false</c>, <c>ShowInTaskbar=false</c>) so the renderer runs for real while
-/// the user's desktop keeps its focus, keyboard and taskbar (measured — design §6.2).
+/// the user's desktop keeps its focus, keyboard and taskbar (measured).
 /// </summary>
 public sealed class UiSession : IDisposable
 {

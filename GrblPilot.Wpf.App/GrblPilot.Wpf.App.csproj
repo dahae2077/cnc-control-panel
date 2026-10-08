@@ -11,9 +11,9 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!--
       ThemeMode is [Experimental("WPF0001")] even in .NET 10, and the diagnostic is reported as an
-      error. Only IThemeService/App.xaml touch it — see docs/wpf-migration-design.md ADR-W5.
+      error. Only IThemeService/App.xaml touch it.
       Do NOT enable UseWindowsForms: it makes Application/Point/Color/Brushes/Pen/SystemFonts
-      ambiguous and the build collapses (measured — design §4.6-4).
+      ambiguous and the build collapses (measured).
     -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
@@ -42,10 +42,10 @@
   <ItemGroup Condition="'$(Configuration)' == 'Debug'">
     <!-- GCode fixtures loaded by DebugAutoConnect (Simulator:AutoLoadFile). test_gcode.nc is the
          small one the tests use; the facing sample is what a DEBUG run opens with, so the viewer has
-         something of a real size to draw. Both live in the repository's assets/ folder — the Link
+         something of a real size to draw. Both live in the repository's agent/assets/ folder — the Link
          keeps the deployed name, so Simulator:AutoLoadFile is unchanged. -->
-    <None Include="..\assets\test_gcode.nc" Link="test_gcode.nc" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\assets\sample_face_100x100.nc" Link="sample_face_100x100.nc" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\agent\assets\test_gcode.nc" Link="test_gcode.nc" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\agent\assets\sample_face_100x100.nc" Link="sample_face_100x100.nc" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

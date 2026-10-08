@@ -4,7 +4,7 @@
  * The requirement this pins: whether the controller breaks down, the cable comes out or the link merely
  * crawls, the UI must not stop working. Before the link watchdog, a job whose controller went quiet
  * waited for ever with nothing on screen to say so — the operator saw a dead app, and their next click
- * killed the job with a soft reset (docs/project-status.md §3.9).
+ * killed the job with a soft reset.
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
  */

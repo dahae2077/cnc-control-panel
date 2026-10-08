@@ -14,11 +14,11 @@ namespace GrblPilot.UITests.Support;
 /// <summary>
 /// Hosts one view on a window of its own. Panels whose host arrives in a later phase are verified
 /// this way, so a broken converter, a mistyped automation id or a binding that renders nothing cannot
-/// sit unnoticed until the shell shows them (docs/wpf-migration-design.md §6.3).
+/// sit unnoticed until the shell shows them.
 /// </summary>
 /// <remarks>
 /// The window is shown — a window that is never shown renders nothing at all — but never activated and
-/// never in the taskbar, so it cannot take the user's focus (design §6.4).
+/// never in the taskbar, so it cannot take the user's focus.
 /// </remarks>
 public static class UiViewHost
 {

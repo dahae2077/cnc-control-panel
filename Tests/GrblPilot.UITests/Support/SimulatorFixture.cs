@@ -17,8 +17,7 @@ namespace GrblPilot.UITests.Support;
 /// <para>
 /// Scenarios therefore exercise the production communication stack (<c>TelnetCommunicationStream</c>
 /// over a real socket) against a real controller protocol implementation — no external setup, no port
-/// clashes between runs. This is what makes the real-path scenarios real
-/// (docs/wpf-migration-design.md §6.2).
+/// clashes between runs. This is what makes the real-path scenarios real.
 /// </para>
 /// </summary>
 public sealed class SimulatorFixture : IDisposable
@@ -54,7 +53,7 @@ public sealed class SimulatorFixture : IDisposable
 
     /// <summary>
     /// Pulls the cable: drops every connection so the app has to notice by itself that the controller
-    /// went quiet (the link-loss contract, docs/project-status.md §3.9).
+    /// went quiet (the link-loss contract).
     /// </summary>
     public void DropConnection() => _server.DropConnections();
 

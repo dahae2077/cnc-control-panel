@@ -125,8 +125,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     /// Published because the view has to know: redrawing a large toolpath in full costs tens of
     /// milliseconds, so while the tool is being followed the canvas draws it with a stride and
     /// returns to the complete path the moment this goes back to false. Without that, a 20 Hz
-    /// marker redraws the whole path twenty times a second and the UI thread never catches up
-    /// (docs/project-status.md §3.7).
+    /// marker redraws the whole path twenty times a second and the UI thread never catches up.
     /// </remarks>
     public bool IsToolMoving
     {
@@ -192,7 +191,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     /// <summary>
     /// True while the controller is running the program. The view draws the toolpath coarsely while
     /// it is, because the progress highlight changes as the machine moves and a full repaint per
-    /// change leaves the UI thread no room to answer (docs/project-status.md §3.7).
+    /// change leaves the UI thread no room to answer.
     /// </summary>
     public bool IsJobRunning
     {

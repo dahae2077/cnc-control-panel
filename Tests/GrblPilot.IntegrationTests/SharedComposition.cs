@@ -23,8 +23,7 @@ internal static class SharedComposition
 {
     /// <summary>
     /// Core + Infrastructure + UI, with logging wired, settings in memory and the dialog service
-    /// stubbed. This is the same set the production heads add their own services to
-    /// (docs/wpf-migration-design.md §3).
+    /// stubbed. This is the same set the production heads add their own services to.
     /// </summary>
     public static IServiceCollection Create()
     {

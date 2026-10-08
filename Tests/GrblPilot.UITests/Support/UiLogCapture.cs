@@ -4,7 +4,7 @@ namespace GrblPilot.UITests.Support;
 
 /// <summary>
 /// Collects the application's diagnostics into memory so a failing scenario can dump them next to
-/// the screenshot (the debug-bundle contract from docs/project-metadata: log.txt).
+/// the screenshot (the debug-bundle contract: log.txt).
 /// </summary>
 public sealed class UiLogCapture : ILoggerProvider
 {

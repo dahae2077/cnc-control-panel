@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Verifies docs/grbl-protocol.md against the upstream Grbl/grblHAL sources it cites.
+    Verifies agent/specs/grbl-protocol.md against the upstream Grbl/grblHAL sources it cites.
 
 .DESCRIPTION
     The protocol document is only worth as much as its agreement with the real controllers, and
@@ -14,19 +14,19 @@
     Step 2 always runs, so the script is useful without a network (-Offline).
 
 .EXAMPLE
-    pwsh tools/verify-grbl-protocol.ps1
-    pwsh tools/verify-grbl-protocol.ps1 -Offline
+    pwsh agent/tools/verify-grbl-protocol.ps1
+    pwsh agent/tools/verify-grbl-protocol.ps1 -Offline
 #>
 [CmdletBinding()]
 param(
     [switch]$Offline,
-    [string]$RepoRoot = (Split-Path -Parent $PSScriptRoot)
+    [string]$RepoRoot = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))  # agent/tools/ -> repository root
 )
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-$docPath = Join-Path $RepoRoot 'docs/grbl-protocol.md'
+$docPath = Join-Path $RepoRoot 'agent/specs/grbl-protocol.md'
 $simConstantsPath = Join-Path $RepoRoot 'GrblSimulator/GrblCommands.cs'
 $workspace = Join-Path $env:TEMP 'grblpilot-protocol-verify'
 

@@ -39,8 +39,8 @@
     shows the last painted frame.
 
 .EXAMPLE
-    ./tools/screenshot-app.ps1
-    ./tools/screenshot-app.ps1 -Crop 0,300,700,700 -Tag dro
+    ./agent/tools/screenshot-app.ps1
+    ./agent/tools/screenshot-app.ps1 -Crop 0,300,700,700 -Tag dro
 #>
 [CmdletBinding()]
 param(
@@ -97,7 +97,7 @@ $target = Get-Process -Name $Process -ErrorAction SilentlyContinue |
     Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
 
 if (-not $target) {
-    throw "No window found for process '$Process'. Start the app first (tools/run-app-with-simulator.ps1)."
+    throw "No window found for process '$Process'. Start the app first (agent/tools/run-app-with-simulator.ps1)."
 }
 
 $hwnd = $target.MainWindowHandle

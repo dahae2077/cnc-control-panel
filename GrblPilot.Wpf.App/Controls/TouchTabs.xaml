@@ -4,7 +4,7 @@
   The shell's main tab strip as it looks on an FHD touch panel: the tabs run down the left edge as
   bookmark-shaped blocks — tall, narrow, square-cornered, with the label turned on its side — so a
   finger can pick one without aiming at a thin label. Merged by AppThemes.Install, so the application
-  and the UI tests resolve exactly this style (docs/wpf-migration-file-map.md R20).
+  and the UI tests resolve exactly this style.
 
   The sub-tab strips (GrblTabView's program/console) keep the ordinary look: they switch a view
   inside one panel rather than the panel's whole purpose.

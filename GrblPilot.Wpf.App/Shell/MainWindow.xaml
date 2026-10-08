@@ -40,7 +40,7 @@
       Adding or removing a rail tab means updating the surface tests too — MainViewModel tracks only the
       selected index now (the old settings-tab constant is gone with the tabs themselves).
       Every control the operator presses carries an AutomationId: the UI tests look controls up by ID,
-      never by the localised text (design §6.8), which is what lets a scenario survive a language
+      never by the localised text, which is what lets a scenario survive a language
       switch. Labels come from the string dictionaries through {DynamicResource}.
     -->
 
@@ -58,8 +58,7 @@
     <Grid>
         <DockPanel>
             <!-- ── 1. Menu bar ── -->
-            <!-- Only the File menu is disabled during a job; Help/Language/Exit must stay reachable
-                 (docs/avalonia-app-review.md, finding B-4). -->
+            <!-- Only the File menu is disabled during a job; Help/Language/Exit must stay reachable. -->
             <Menu DockPanel.Dock="Top" AutomationProperties.AutomationId="shell.menu">
                 <MenuItem Header="{DynamicResource Menu_File}"
                           IsEnabled="{Binding Job.IsNotRunning}"

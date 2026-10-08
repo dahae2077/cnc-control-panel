@@ -178,7 +178,7 @@ grblHAL 20230401 ['$' or '$I' for help]
 
 각 이동(G0/G1/G2/G3/G28/$H)은 **명목 시간**(거리 ÷ 이송속도) 동안 진행되고, 그 사이 위치는
 시간에 따라 보간된다. **`ok` 는 이동이 끝난 시점이 아니라 planner 가 줄을 받아들인 시점**에 나간다 —
-실제 컨트롤러와 같다(`docs/grblhal-protocol.md` §6.2).
+실제 컨트롤러와 같다(`agent/specs/grblhal-protocol.md` §6.2).
 
 - **거리**: 3D 유클리드 거리 `√(Δx² + Δy² + Δz²)`
 - **시간**: `거리(mm) ÷ 이송속도(mm/min) × 60`
@@ -203,8 +203,8 @@ grblHAL 20230401 ['$' or '$I' for help]
 dotnet run -- --port 2324 --plan-buffer 1
 
 # 앱과 함께 띄우는 수동 디버깅 스크립트는 기본이 라인 동기다
-pwsh tools/run-app-with-simulator.ps1                       # -PlanBufferSize 1 (기본)
-pwsh tools/run-app-with-simulator.ps1 -PlanBufferSize 15    # 실제 컨트롤러와 같은 깊이
+pwsh agent/tools/run-app-with-simulator.ps1                       # -PlanBufferSize 1 (기본)
+pwsh agent/tools/run-app-with-simulator.ps1 -PlanBufferSize 15    # 실제 컨트롤러와 같은 깊이
 ```
 
 > 단위 테스트는 수용 시점 계약(버퍼 15)을 그대로 검증하므로 기본값을 바꾸지 않는다 —

@@ -331,7 +331,7 @@ public class GrblSessionIntegrationTests : IAsyncLifetime
     /// A manual tool change (M6) parks the controller: like grblHAL, the line is not
     /// acknowledged while the change is pending, the status report shows the Tool state, the
     /// operator acknowledges with 0xA3, and the line is acknowledged when the **cycle start**
-    /// releases the program (docs/grbl-protocol.md §8).
+    /// releases the program (agent/specs/grbl-protocol.md §8).
     /// </summary>
     [Fact]
     public async Task ManualToolChange_M6_IsAcknowledgedAfterToolAckAndCycleStart()

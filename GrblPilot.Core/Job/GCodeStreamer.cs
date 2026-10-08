@@ -90,7 +90,7 @@ public sealed class GCodeStreamer : IDisposable
     /// <para>
     /// Waiting through a hold is safe because "keep waiting" can no longer mean "wait for ever":
     /// a controller that stops answering altogether is noticed by
-    /// <see cref="Communication.ILinkWatchdog"/>, which ends the run (docs/project-status.md §3.9).
+    /// <see cref="Communication.ILinkWatchdog"/>, which ends the run.
     /// </para>
     /// </param>
     public async Task<LineAck> SendAndAwaitAckAsync(

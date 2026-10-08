@@ -20,7 +20,7 @@ namespace GrblPilot.UITests.Scenarios;
 
 /// <summary>
 /// The 3D pane. The pixel assertions here answer "was the path drawn at all" — whether it looks right
-/// is what the vision pass on the saved PNG is for (docs/wpf-migration-design.md §6.5).
+/// is what the vision pass on the saved PNG is for.
 /// </summary>
 [Collection(UiCollection.Name)]
 public sealed class ViewerUiTests(ITestOutputHelper output) : UiTestBase(output)

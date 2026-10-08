@@ -44,7 +44,7 @@ namespace GrblPilot.UI.Features.AppConfig;
 /// A language the UI can actually display. Every screen that offers a language builds its
 /// list from <see cref="ILocalizationService.SupportedCultures"/> through
 /// <see cref="FromCultures"/>, so the options, their order and the culture that is applied
-/// can never drift apart (see docs/avalonia-app-review.md, finding A-1: the app-settings
+/// can never drift apart (the app-settings
 /// combo used to hardcode six languages against two supported cultures).
 /// </summary>
 public sealed class LanguageOption

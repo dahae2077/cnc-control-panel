@@ -2,8 +2,7 @@
   NumericField.xaml - part of ioSender App (WPF)
 
   The look of the numeric entry field: an entry box with a two-button spinner beside it. Merged by
-  AppThemes.Install, so the application and the UI tests resolve the same template
-  (docs/wpf-migration-file-map.md R20).
+  AppThemes.Install, so the application and the UI tests resolve the same template.
 
   The spinner buttons carry no AutomationId of their own: the field they belong to owns the id and
   exposes StepUpCommand/StepDownCommand, so a test drives the wired command rather than a duplicate id

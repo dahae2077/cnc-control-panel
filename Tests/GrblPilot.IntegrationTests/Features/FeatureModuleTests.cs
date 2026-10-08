@@ -25,8 +25,8 @@ namespace GrblPilot.IntegrationTests.Features;
 
 /// <summary>
 /// Pins the feature-module boundary. Each feature owns its ViewModels and registers them itself, so a
-/// feature can be composed on its own instead of only through the whole application
-/// (docs/feature-modules-redesign.md). No feature depends on another feature's ViewModel — the one
+/// feature can be composed on its own instead of only through the whole application.
+/// No feature depends on another feature's ViewModel — the one
 /// that used to (the application menu) moved to the shell.
 /// </summary>
 /// <remarks>

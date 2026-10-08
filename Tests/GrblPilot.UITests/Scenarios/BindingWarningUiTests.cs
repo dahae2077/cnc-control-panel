@@ -2,8 +2,7 @@
  * BindingWarningUiTests.cs - part of GrblPilot UI tests
  *
  * Guards the guard: proves the binding-warning collector really observes a broken binding, so the
- * per-scenario assertion in UiTestBase (and the tests that rely on it) cannot pass vacuously
- * (docs/avalonia-app-review.md, finding C-1).
+ * per-scenario assertion in UiTestBase (and the tests that rely on it) cannot pass vacuously.
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
  */

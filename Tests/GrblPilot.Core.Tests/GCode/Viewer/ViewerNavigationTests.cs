@@ -7,7 +7,7 @@ namespace GrblPilot.Core.Tests.GCode.Viewer;
 /// Pins the mouse map: which button drags what, how the wheel is counted, and which way a drag
 /// moves the camera. The WPF control is only the adapter that turns pointer events into these
 /// calls, so the map is checked here as numbers — a gesture that quietly does nothing, or turns the
-/// part the wrong way, is not something a screenshot can show (docs/gcode-viewer-design.md §5).
+/// part the wrong way, is not something a screenshot can show.
 /// </summary>
 public class ViewerNavigationTests
 {

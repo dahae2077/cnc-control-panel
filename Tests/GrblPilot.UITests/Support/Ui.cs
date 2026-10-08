@@ -24,7 +24,7 @@ namespace GrblPilot.UITests.Support;
 /// <see cref="AutomationProperties.AutomationId"/> — no coordinates, no injected input, no focus.
 /// </summary>
 /// <remarks>
-/// Measured facts this class is built on (docs/wpf-migration-design.md §6.2-§6.3):
+/// Measured facts this class is built on:
 /// <list type="bullet">
 /// <item>A shown, inactive window (<c>ShowActivated=false</c>) renders real pixels, so
 /// <see cref="Capture"/> sees what the user would see.</item>
@@ -100,7 +100,7 @@ public sealed class Ui
         Find(automationId) as T
         ?? throw new InvalidOperationException(
             $"No {typeof(T).Name} with AutomationId '{automationId}' is in the visual tree. " +
-            "The id may be missing (design §6.8), the tab holding it may not be selected, or the " +
+            "The id may be missing, the tab holding it may not be selected, or the " +
             "control may not be realized yet.");
 
     // ── Interaction ─────────────────────────────────────────

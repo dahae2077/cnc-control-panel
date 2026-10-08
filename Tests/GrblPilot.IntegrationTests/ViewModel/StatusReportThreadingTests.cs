@@ -14,7 +14,7 @@ namespace GrblPilot.IntegrationTests.ViewModel;
 /// Status reports arrive on the link's receive thread, and every ViewModel that mirrors them has to
 /// go through <see cref="IUiDispatcher"/> before it touches bound state. Writing to bound state from
 /// the receive thread corrupts the UI — and during a job the reports arrive many times a second,
-/// which is exactly when it hurts (docs/project-status.md §3.7).
+/// which is exactly when it hurts.
 /// </summary>
 public class StatusReportThreadingTests
 {

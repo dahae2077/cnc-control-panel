@@ -8,7 +8,7 @@ namespace GrblPilot.UITests.Services;
 /// <summary>
 /// The DRO, signals and buffer readouts only update when a status report arrives.
 /// Nothing used to request one periodically — the readings stayed frozen until the user
-/// pressed refresh (docs/avalonia-app-review.md (Avalonia 헤드 시절의 평가 — 결함 D-3), finding D-3).
+/// pressed refresh.
 /// </summary>
 public class StatusPollingServiceTests
 {

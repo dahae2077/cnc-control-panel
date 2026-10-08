@@ -8,8 +8,7 @@ namespace GrblPilot.IntegrationTests.Shell;
 
 /// <summary>
 /// Pins the shell composition: the shell asks the feature modules for the ViewModels it binds
-/// instead of taking twenty constructor parameters
-/// (docs/feature-modules-redesign.md §2.1·§4-2).
+/// instead of taking twenty constructor parameters.
 /// </summary>
 /// <remarks>
 /// Composed through the shared UI layer, so this needs no UI framework: the shell's ViewModel and the

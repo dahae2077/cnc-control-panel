@@ -22,8 +22,8 @@ namespace GrblPilot.UITests.Scenarios;
 /// </summary>
 /// <remarks>
 /// A hold cannot be synthesised: WPF controls read the device's button state, so a raised mouse event
-/// neither presses nor clicks and activates the window (measured — docs/wpf-migration-design.md
-/// §6.3-3). <see cref="JogButton"/> therefore exposes <c>Press()</c>/<c>Release()</c>, which run
+/// neither presses nor clicks and activates the window (measured).
+/// <see cref="JogButton"/> therefore exposes <c>Press()</c>/<c>Release()</c>, which run
 /// exactly what the mouse handlers run, and the result is checked at the controller: one <c>$J=</c>
 /// line, the machine in <c>Jog</c>, and a <c>JOG_CANCEL</c> when the button comes up.
 /// </remarks>

@@ -28,7 +28,7 @@ namespace GrblPilot.UI.Controls;
 /// </para>
 /// <para>
 /// The WPF <c>NumericField</c> control owns one of these and mirrors it through dependency properties;
-/// the logic lives here so it can be tested without a window (docs/wpf-migration-design.md §5).
+/// the logic lives here so it can be tested without a window.
 /// </para>
 /// </remarks>
 public sealed partial class NumericFieldViewModel : ObservableObject

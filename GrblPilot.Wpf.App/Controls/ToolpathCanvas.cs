@@ -96,8 +96,8 @@ public sealed class ToolpathCanvas : FrameworkElement
     /// <remarks>
     /// All three are drawn with a stride. A full redraw of a big toolpath costs tens of milliseconds,
     /// and during a job the marker and the highlight change many times a second — drawing the whole
-    /// path on each change leaves the UI thread no room to answer anyone
-    /// (docs/project-status.md §3.7). The complete path comes back the moment none of them holds.
+    /// path on each change leaves the UI thread no room to answer anyone.
+    /// The complete path comes back the moment none of them holds.
     /// </remarks>
     public bool IsPathStrided =>
         _moving || (ViewModel is { } viewModel && (viewModel.IsToolMoving || viewModel.IsJobRunning));

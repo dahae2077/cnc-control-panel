@@ -60,7 +60,7 @@ public class ManualToolChangeScenarioTests : IDisposable
 
         // Cycle start: the operator changed the tool. The app acknowledges the change and then
         // starts the cycle - grblHAL only leaves the secondary input buffer on the cycle start
-        // (docs/grbl-protocol.md §8).
+        // (agent/specs/grbl-protocol.md §8).
         Task resuming = _runner.ResumeAsync();
         await WaitForAsync(() => _stream.SentCommands.Contains("0xA3"),
             "the tool change must be acknowledged");

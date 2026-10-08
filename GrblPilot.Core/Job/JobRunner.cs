@@ -138,7 +138,7 @@ public sealed class JobRunner : IJobRunner
             // The controller parked on a manual tool change and is holding the acknowledgement of
             // the M6 line. The operator confirms with the tool acknowledgement, and the controller
             // then switches to a secondary input buffer; the program only resumes on a cycle start
-            // (docs/grbl-protocol.md §8 — the acknowledgement alone does not release the line).
+            // (agent/specs/grbl-protocol.md §8 — the acknowledgement alone does not release the line).
             SetState(JobState.Running);
             await _controller.ToolAckAsync(ct).ConfigureAwait(false);
             await _controller.CycleStartAsync(ct).ConfigureAwait(false);

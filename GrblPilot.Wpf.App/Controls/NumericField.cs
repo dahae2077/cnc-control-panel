@@ -16,7 +16,7 @@ using GrblPilot.UI.Controls;
 namespace GrblPilot.Wpf.App.Controls;
 
 /// <summary>
-/// Entry field for one number, with spinner buttons (docs/wpf-migration-file-map.md R14).
+/// Entry field for one number, with spinner buttons.
 /// </summary>
 /// <remarks>
 /// <para>

@@ -13,7 +13,7 @@ using System.Windows.Interop;
 namespace GrblPilot.Wpf.App.Controls;
 
 /// <summary>
-/// Caps a window to the work area of the screen it opens on (docs/wpf-migration-file-map.md R14).
+/// Caps a window to the work area of the screen it opens on.
 /// </summary>
 /// <remarks>
 /// <para>

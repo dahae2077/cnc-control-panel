@@ -4,7 +4,7 @@
 > GitHub 원문에서 확인한 사실만으로 정리한다. 추측·기억으로 채우지 않았고, 모든 표에는
 > **검증 방법**(원문 대조 스크립트 / 적합성 테스트)이 붙어 있다.
 >
-> - 상태: 이 문서는 **살아 있는 문서**다. 원문이 바뀌면 `tools/verify-grbl-protocol.ps1` 이
+> - 상태: 이 문서는 **살아 있는 문서**다. 원문이 바뀌면 `agent/tools/verify-grbl-protocol.ps1` 이
 >   불일치를 보고한다(§11).
 > - 이 문서의 표를 고치면 §11 의 검증 루프를 반드시 함께 돌린다.
 
@@ -63,7 +63,7 @@
 
 ## 4. 실시간 명령 (1바이트)
 
-**검증**: `tools/verify-grbl-protocol.ps1` 이 `grblHAL/core:grbl.h` 의 `#define CMD_*` 값과 아래 표를 기계적으로 대조한다.
+**검증**: `agent/tools/verify-grbl-protocol.ps1` 이 `grblHAL/core:grbl.h` 의 `#define CMD_*` 값과 아래 표를 기계적으로 대조한다.
 
 ### 4.1 grblHAL 확장 영역 (0x80 이상)
 
@@ -323,9 +323,9 @@ while the machine is busy executing G-code".)
 | 명세 적합성 테스트 | `GrblPilot.Core.Tests` (`JobRunnerTests` 등) | `GrblSimulator.Tests/ProtocolConformanceTests.cs`(6건) |
 
 > 시뮬레이터는 이 명세에 맞춰 2026-10-04에 `MovePlanner` 구조로 개편되었고, 적합성 테스트 6건이
-> 그 동작을 고정한다(`docs/avalonia-app-review.md` 의 조치 내역 참고). 같은 날 실기 경로(E2E)에서
+> 그 동작을 고정한다(조치 내역은 git 이력에 있다). 같은 날 실기 경로(E2E)에서
 > 드러난 두 결함 — 파킹 중 상태를 이동 종료가 덮던 문제, 리셋/정지가 파킹을 풀지 못하던 문제 —
-> 도 함께 고쳤다(`docs/gcode-viewer-design.md` §7.5, `GrblSimulator.Tests`).
+> 도 함께 고쳤다(`GrblSimulator.Tests`).
 
 ---
 
@@ -336,8 +336,8 @@ while the machine is busy executing G-code".)
 ### 11.1 문서 ↔ 원문 대조 (스크립트)
 
 ```
-pwsh tools/verify-grbl-protocol.ps1            # 온라인: GitHub 원문 재수집 후 표 대조
-pwsh tools/verify-grbl-protocol.ps1 -Offline   # 오프라인: 저장소 안의 상수와만 대조
+pwsh agent/tools/verify-grbl-protocol.ps1            # 온라인: GitHub 원문 재수집 후 표 대조
+pwsh agent/tools/verify-grbl-protocol.ps1 -Offline   # 오프라인: 저장소 안의 상수와만 대조
 ```
 
 검사 항목:
@@ -363,6 +363,6 @@ dotnet test GrblSimulator.Tests --filter ProtocolConformance
 ### 11.3 문서를 고칠 때
 
 1. 원문 확인 → 이 문서 수정
-2. `pwsh tools/verify-grbl-protocol.ps1` (불일치 0)
+2. `pwsh agent/tools/verify-grbl-protocol.ps1` (불일치 0)
 3. `dotnet test GrblSimulator.Tests --filter ProtocolConformance`
 4. `dotnet test GrblPilot.Core.Tests` / `GrblPilot.IntegrationTests` / `GrblPilot.E2ETests`
