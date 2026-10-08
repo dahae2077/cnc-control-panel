@@ -155,7 +155,7 @@ public abstract class UiTestBase
         session.Ui.WaitFor(() => session.Main.Connection.IsConnected, TimeSpan.FromSeconds(5))
             .Should().BeTrue($"the app must connect to {simulator.ConnectionString}");
 
-        session.Ui.WaitFor(() => session.Main.Status.GrblState != ControllerStatus.Unknown,
+        session.Ui.WaitFor(() => session.Main.Status.State != ControllerStatus.Unknown,
             TimeSpan.FromSeconds(5)).Should().BeTrue(
             "StatusPollingService must ask for a status report once a stream is open");
     }

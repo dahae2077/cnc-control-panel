@@ -51,7 +51,7 @@ public sealed class InputUiTests(ITestOutputHelper output) : UiTestBase(output)
                 SentJogLines(session).Should().ContainSingle(
                     "holding must not queue more moves — one continuous jog, ended by the cancel");
 
-                session.Ui.WaitFor(() => session.Status.GrblState == ControllerStatus.Jog,
+                session.Ui.WaitFor(() => session.Status.State == ControllerStatus.Jog,
                     TimeSpan.FromSeconds(5)).Should().BeTrue(
                     "the machine must keep moving while the button is held\n" + session.DumpState());
                 session.Main.Jog.IsJogging.Should().BeTrue("the jog is still running");
@@ -59,7 +59,7 @@ public sealed class InputUiTests(ITestOutputHelper output) : UiTestBase(output)
                 plus.Release();
             });
 
-            session.Ui.WaitFor(() => session.Status.GrblState != ControllerStatus.Jog,
+            session.Ui.WaitFor(() => session.Status.State != ControllerStatus.Jog,
                 TimeSpan.FromSeconds(5)).Should().BeTrue(
                 "releasing the button must stop the jog\n" + session.DumpState());
             session.Log.Lines.Should().Contain(line => line.Contains("JOG_CANCEL"),

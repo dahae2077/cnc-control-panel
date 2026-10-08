@@ -52,7 +52,7 @@ public class StatusReportThreadingTests
 
         Publish(controller, Report());
 
-        viewModel.GrblState.Should().Be(ControllerStatus.Unknown,
+        viewModel.State.Should().Be(ControllerStatus.Unknown,
             "bound state must not change before the UI thread runs the update");
 
         Action? update = take();
@@ -60,7 +60,7 @@ public class StatusReportThreadingTests
 
         update!();
 
-        viewModel.GrblState.Should().Be(ControllerStatus.Run);
+        viewModel.State.Should().Be(ControllerStatus.Run);
         viewModel.MposX.Should().Be(1d);
     }
 
@@ -99,7 +99,7 @@ public class StatusReportThreadingTests
 
         Publish(controller, Report(7d));
 
-        viewModel.GrblState.Should().Be(ControllerStatus.Run);
+        viewModel.State.Should().Be(ControllerStatus.Run);
         viewModel.MposX.Should().Be(7d);
     }
 }

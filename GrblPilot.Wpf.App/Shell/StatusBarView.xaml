@@ -25,14 +25,14 @@
             <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,4,0">
                 <Border x:Name="StateLamp" Width="14" Height="14" CornerRadius="3"
                         Margin="0,0,6,0" VerticalAlignment="Center"
-                        Background="{Binding Status.GrblState,
+                        Background="{Binding Status.State,
                             Converter={StaticResource ControllerStatusToLedConverter}}"
-                        AutomationProperties.AutomationId="status.lamp.grblState" />
+                        AutomationProperties.AutomationId="status.lamp.state" />
                 <TextBlock Text="{DynamicResource Common_State}" FontWeight="Bold"
                            Foreground="#999" Margin="0,0,4,0" FontSize="14" />
-                <TextBlock Text="{Binding Status.GrblState}"
+                <TextBlock Text="{Binding Status.State}"
                            Foreground="#DDDDDD" MinWidth="64" FontSize="14"
-                           AutomationProperties.AutomationId="status.text.grblState" />
+                           AutomationProperties.AutomationId="status.text.state" />
             </StackPanel>
             <Border Grid.Column="1" Width="1" Background="#484848" Margin="4,2" />
             <!-- Axis limits: the axis letter keeps its DRO colour, so X is still the red one. -->

@@ -4,7 +4,7 @@
  * Phase 3 acceptance: the app really talks to a controller. The simulator runs in this process, the
  * app connects over a real TCP socket, and the shell shows what came back.
  *
- * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
+ * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 using GrblPilot.Core.Communication;
@@ -46,11 +46,11 @@ public sealed class ConnectionUiTests(ITestOutputHelper output) : UiTestBase(out
                 .Should().BeTrue($"the app must connect to {simulator.ConnectionString}");
 
             // The controller answers only when it is asked: this is the poll loop talking.
-            session.Ui.WaitFor(() => session.Main.Status.GrblState != ControllerStatus.Unknown,
+            session.Ui.WaitFor(() => session.Main.Status.State != ControllerStatus.Unknown,
                 TimeSpan.FromSeconds(5)).Should().BeTrue(
                 "StatusPollingService must ask for a status report once a stream is open");
 
-            session.Ui.Text("status.text.grblState").Should().Be("Idle",
+            session.Ui.Text("status.text.state").Should().Be("Idle",
                 "the state the controller reported must reach the rendered status bar");
 
             string rxBuffer = session.Ui.Text("status.text.rxBuffer") ?? string.Empty;
@@ -68,7 +68,7 @@ public sealed class ConnectionUiTests(ITestOutputHelper output) : UiTestBase(out
 
             session.Ui.Capture(artifacts.ScreenPath);
             Output.WriteLine($"connected to {simulator.ConnectionString}; " +
-                             $"state='{session.Ui.Text("status.text.grblState")}' " +
+                             $"state='{session.Ui.Text("status.text.state")}' " +
                              $"Rx={freeRx} Plan={freePlan}");
 
             session.Main.Connection.DisconnectCommand.Execute(null);

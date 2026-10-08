@@ -3,7 +3,7 @@
  *
  * Machine status display ViewModel.
  *
- * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
+ * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -127,9 +127,13 @@ public partial class StatusViewModel : ObservableObject
 
     // ── Controller state ────────────────────────────────
 
+    /// <summary>
+    /// The state the controller reports, or <see cref="ControllerStatus.Unknown"/> while nothing has
+    /// answered. The status lamp and the state read-out bind it.
+    /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCheckMode))]
-    private ControllerStatus _grblState = ControllerStatus.Unknown;
+    private ControllerStatus _state = ControllerStatus.Unknown;
 
     [ObservableProperty]
     private string _message = string.Empty;
@@ -339,7 +343,7 @@ public partial class StatusViewModel : ObservableObject
     /// operator's reset button or another sender can turn check mode off without this app hearing
     /// about it, and a checkbox that disagreed with the controller would be worse than none.
     /// </remarks>
-    public bool IsCheckMode => GrblState == ControllerStatus.Check;
+    public bool IsCheckMode => State == ControllerStatus.Check;
 
     /// <summary>
     /// Called when a new status report is received (e.g. from a poll or auto-report).
@@ -351,7 +355,7 @@ public partial class StatusViewModel : ObservableObject
     /// <summary>Updates all bound properties at once. Runs on the UI thread.</summary>
     private void ApplyStatusReport(ControllerState report)
     {
-        GrblState = report.State;
+        State = report.State;
         Substate = report.Substate;
         HomedState = report.HomedState;
 

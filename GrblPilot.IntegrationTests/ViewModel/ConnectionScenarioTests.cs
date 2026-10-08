@@ -71,7 +71,7 @@ public class ConnectionScenarioTests : IDisposable
 
         vm.OnStatusReportReceived(report);
 
-        vm.GrblState.Should().Be(ControllerStatus.Idle);
+        vm.State.Should().Be(ControllerStatus.Idle);
         vm.MposX.Should().Be(10.0);
         vm.MposY.Should().Be(20.0);
         vm.MposZ.Should().Be(30.0);
@@ -91,7 +91,7 @@ public class ConnectionScenarioTests : IDisposable
         vm.OnStatusReportReceived(report);
 
         vm.IsEStop.Should().BeTrue();
-        vm.GrblState.Should().Be(ControllerStatus.Alarm);
+        vm.State.Should().Be(ControllerStatus.Alarm);
     }
 
     public void Dispose()

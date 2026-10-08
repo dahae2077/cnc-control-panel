@@ -107,7 +107,7 @@ public sealed class ProbingUiTests(ITestOutputHelper output) : UiTestBase(output
             // There is nothing to set a zero from, and the controller is locked out the way grbl locks out
             // a failed probe (ALARM:5) — the operator has to unlock it before anything else will run.
             session.Ui.Require<Button>("probing.button.setZero").IsEnabled.Should().BeFalse();
-            session.Ui.WaitFor(() => session.Main.Status.GrblState == ControllerStatus.Alarm, TimeSpan.FromSeconds(5))
+            session.Ui.WaitFor(() => session.Main.Status.State == ControllerStatus.Alarm, TimeSpan.FromSeconds(5))
                 .Should().BeTrue($"a failed probe is an alarm on the controller\n{session.DumpState()}");
 
             Output.WriteLine($"probe result: {result.Text}");

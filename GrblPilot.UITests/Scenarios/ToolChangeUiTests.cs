@@ -137,7 +137,7 @@ public sealed class ToolChangeUiTests(ITestOutputHelper output) : UiTestBase(out
             session.Ui.WaitFor(() => !dialog!.IsVisible, TimeSpan.FromSeconds(5))
                 .Should().BeTrue("the operator must be able to get the dialog out of the way");
 
-            session.Status.GrblState.Should().Be(ControllerStatus.Tool,
+            session.Status.State.Should().Be(ControllerStatus.Tool,
                 "the status reports must still be getting through");
 
             // The program is still parked, and cycle start is how the panel continues it.

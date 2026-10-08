@@ -63,7 +63,7 @@ public class GrblResponseParsingTests : IDisposable
 
         _statusVm.OnStatusReportReceived(report);
 
-        _statusVm.GrblState.Should().Be(ControllerStatus.Idle);
+        _statusVm.State.Should().Be(ControllerStatus.Idle);
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public class GrblResponseParsingTests : IDisposable
 
         _statusVm.OnStatusReportReceived(report);
 
-        _statusVm.GrblState.Should().Be(ControllerStatus.Run);
+        _statusVm.State.Should().Be(ControllerStatus.Run);
         _statusVm.MposX.Should().Be(1.0);
         _statusVm.MposY.Should().Be(2.0);
         _statusVm.MposZ.Should().Be(-3.5);
@@ -119,7 +119,7 @@ public class GrblResponseParsingTests : IDisposable
         // leaves the panel showing the last value it was told about: the machine runs and the
         // display never moves, which reads as a hung application.
         changed
-            .Should().Contain(nameof(StatusViewModel.GrblState))
+            .Should().Contain(nameof(StatusViewModel.State))
             .And.Contain(nameof(StatusViewModel.MposX))
             .And.Contain(nameof(StatusViewModel.MposY))
             .And.Contain(nameof(StatusViewModel.MposZ))
@@ -158,7 +158,7 @@ public class GrblResponseParsingTests : IDisposable
 
         _statusVm.OnStatusReportReceived(report);
 
-        _statusVm.GrblState.Should().Be(ControllerStatus.Alarm);
+        _statusVm.State.Should().Be(ControllerStatus.Alarm);
         _statusVm.IsEStop.Should().BeTrue();
     }
 
@@ -214,11 +214,11 @@ public class GrblResponseParsingTests : IDisposable
     {
         // Idle → Run
         _statusVm.OnStatusReportReceived(new ControllerState { State = ControllerStatus.Idle });
-        _statusVm.GrblState.Should().Be(ControllerStatus.Idle);
+        _statusVm.State.Should().Be(ControllerStatus.Idle);
 
         // → Run
         _statusVm.OnStatusReportReceived(new ControllerState { State = ControllerStatus.Run });
-        _statusVm.GrblState.Should().Be(ControllerStatus.Run);
+        _statusVm.State.Should().Be(ControllerStatus.Run);
 
         // → Hold (feed hold)
         _statusVm.OnStatusReportReceived(new ControllerState
@@ -226,12 +226,12 @@ public class GrblResponseParsingTests : IDisposable
             State = ControllerStatus.Hold,
             InputSignals = Signals.Hold,
         });
-        _statusVm.GrblState.Should().Be(ControllerStatus.Hold);
+        _statusVm.State.Should().Be(ControllerStatus.Hold);
         _statusVm.IsHold.Should().BeTrue();
 
         // → Idle (resume completed)
         _statusVm.OnStatusReportReceived(new ControllerState { State = ControllerStatus.Idle });
-        _statusVm.GrblState.Should().Be(ControllerStatus.Idle);
+        _statusVm.State.Should().Be(ControllerStatus.Idle);
     }
 
     public void Dispose()

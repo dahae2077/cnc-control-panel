@@ -4,7 +4,7 @@
  * Program listing, a controller reset during a job, and connecting straight from the Connect menu.
  * Each one pins a path the operator actually takes, not a view model call.
  *
- * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
+ * v0.04 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 using System.IO;
@@ -75,11 +75,11 @@ public sealed class ProgramAndConnectionUiTests(ITestOutputHelper output) : UiTe
             session.Ui.WaitFor(() => session.Main.Connection.IsConnected, TimeSpan.FromSeconds(5))
                 .Should().BeTrue($"the Connect menu must open the connection\n" + session.DumpState());
 
-            session.Ui.WaitFor(() => session.Status.GrblState != ControllerStatus.Unknown,
+            session.Ui.WaitFor(() => session.Status.State != ControllerStatus.Unknown,
                     TimeSpan.FromSeconds(5))
                 .Should().BeTrue("a status report must come back over TCP\n" + session.DumpState());
 
-            session.Status.GrblState.Should().Be(ControllerStatus.Idle);
+            session.Status.State.Should().Be(ControllerStatus.Idle);
             session.Ui.Capture(artifacts.ScreenPath);
         });
 
@@ -110,7 +110,7 @@ public sealed class ProgramAndConnectionUiTests(ITestOutputHelper output) : UiTe
             session.Log.Lines.Any(line => line.Contains("RESET")).Should().BeTrue(
                 "the reset must have reached the controller");
 
-            session.Ui.WaitFor(() => session.Status.GrblState == ControllerStatus.Idle, TimeSpan.FromSeconds(10))
+            session.Ui.WaitFor(() => session.Status.State == ControllerStatus.Idle, TimeSpan.FromSeconds(10))
                 .Should().BeTrue("the app must keep receiving after a reset\n" + session.DumpState());
 
             // The controller is ready again: the operator can start over. The button is enabled by the
@@ -139,7 +139,7 @@ public sealed class ProgramAndConnectionUiTests(ITestOutputHelper output) : UiTe
             session.Ui.WaitFor(() => session.Job.State == JobState.Idle, TimeSpan.FromSeconds(10))
                 .Should().BeTrue($"the job must stop\n{session.DumpState()}");
 
-            Output.WriteLine($"after reset: state={session.Job.State}, controller={session.Status.GrblState}");
+            Output.WriteLine($"after reset: state={session.Job.State}, controller={session.Status.State}");
         });
 
     private static string Write(UiArtifacts artifacts, string[] lines)

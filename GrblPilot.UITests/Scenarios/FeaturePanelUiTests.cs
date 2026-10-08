@@ -118,7 +118,7 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
             session.Main.Status.WorkCoordinateSystem = "G54";
             session.Ui.Pump();
 
-            foreach (string id in new[] { "status.lamp.grblState", "status.text.grblState",
+            foreach (string id in new[] { "status.lamp.state", "status.text.state",
                                           "status.text.rxBuffer", "status.text.planBuffer",
                                           "status.text.wcs" })
             {
@@ -128,7 +128,7 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
             session.Ui.Text("status.text.wcs").Should().Be("G54",
                 "the status bar shows the WCS the controller reported");
 
-            Output.WriteLine($"state text: '{session.Ui.Text("status.text.grblState")}'");
+            Output.WriteLine($"state text: '{session.Ui.Text("status.text.state")}'");
         });
 
     // ── Machine-status panels (they live in the Grbl tab from Phase 3 on) ──

@@ -148,7 +148,7 @@ public sealed class UiSession : IDisposable
                         $"type={Main.Connection.StreamType} " +
                         $"target='{Main.Connection.ConnectionString}' " +
                         $"lastError='{Main.Connection.LastError}'");
-        text.AppendLine($"controller  : state={Status.GrblState} mpos=({Status.MposX:F3}, {Status.MposY:F3}, " +
+        text.AppendLine($"controller  : state={Status.State} mpos=({Status.MposX:F3}, {Status.MposY:F3}, " +
                         $"{Status.MposZ:F3}) wpos=({Status.PosX:F3}, {Status.PosY:F3}, {Status.PosZ:F3}) " +
                         $"rx={Status.RxBufferAvailable} plan={Status.PlanBufferAvailable} " +
                         $"message='{Status.Message}'");

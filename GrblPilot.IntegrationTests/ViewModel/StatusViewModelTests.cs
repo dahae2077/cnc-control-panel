@@ -3,7 +3,7 @@
  *
  * 드라이런(check mode) 상태: 컨트롤러가 알려주는 값이지, 앱이 기억하는 값이 아니다.
  *
- * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
+ * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 using GrblPilot.Core.Protocol;
@@ -36,10 +36,10 @@ public sealed class StatusViewModelTests
 
         status.IsCheckMode.Should().BeFalse("아무것도 연결되지 않았고 상태는 Unknown 이다");
 
-        status.GrblState = ControllerStatus.Check;
+        status.State = ControllerStatus.Check;
         status.IsCheckMode.Should().BeTrue("컨트롤러가 드라이런 중이라고 보고했다");
 
-        status.GrblState = ControllerStatus.Idle;
+        status.State = ControllerStatus.Idle;
         status.IsCheckMode.Should().BeFalse("드라이런이 끝났다");
     }
 
@@ -54,7 +54,7 @@ public sealed class StatusViewModelTests
         var changed = new List<string?>();
         status.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
-        status.GrblState = ControllerStatus.Check;
+        status.State = ControllerStatus.Check;
 
         changed.Should().Contain(nameof(StatusViewModel.IsCheckMode),
             "the menu's check mark is bound to it");
