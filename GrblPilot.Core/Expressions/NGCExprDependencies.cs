@@ -108,6 +108,35 @@ namespace GrblPilot.Core.Expressions
         bool SpindleRpmMode { get; }
         double SpindleRPM { get; }
         double Feedrate { get; }
+
+        /// <summary>
+        /// Feed override the controller reports, in percent (<c>100</c> = no override). Read by
+        /// <c>#&lt;_feed_override&gt;</c>.
+        /// </summary>
+        double FeedOverride { get; }
+
+        /// <summary>
+        /// Spindle override the controller reports, in percent (<c>100</c> = no override). Read by
+        /// <c>#&lt;_speed_override&gt;</c>.
+        /// </summary>
+        double SpindleOverride { get; }
+
+        /// <summary>
+        /// Whether the controller is holding feed. Read by <c>#&lt;_feed_hold&gt;</c>.
+        /// </summary>
+        bool FeedHold { get; }
+
+        /// <summary>
+        /// Whether the machine knows where it is. Read by <c>#&lt;_homed_state&gt;</c>.
+        /// </summary>
+        Protocol.HomedState HomedState { get; }
+
+        /// <summary>
+        /// Which axes are homed, as a bitmask (X = 1, Y = 2, Z = 4, …). Read by
+        /// <c>#&lt;_homed_axes&gt;</c>.
+        /// </summary>
+        int HomedAxes { get; }
+
         int Tool { get; }
         bool RetractOldZ { get; }
         ToolInfo? SelectedTool { get; }

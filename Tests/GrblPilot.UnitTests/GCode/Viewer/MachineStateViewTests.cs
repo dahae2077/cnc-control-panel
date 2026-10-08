@@ -120,4 +120,69 @@ public class MachineStateViewTests
     {
         CreateView().GetScaleFactor(42).Should().Be(1d);
     }
+
+    [Fact]
+    public void FeedRateAndSpindleRPM_ReadTheMachineModel()
+    {
+        _state.SetFeedRate(1234.5d);
+        _state.SetSpindleRPM(9000d);
+
+        MachineStateView view = CreateView();
+
+        view.Feedrate.Should().Be(1234.5d);
+        view.SpindleRPM.Should().Be(9000d);
+    }
+
+    [Fact]
+    public void OverridesAndFeedHold_ReadTheMachineModel()
+    {
+        _state.SetOverrides(150d, 80d);
+        _state.SetFeedHold(true);
+
+        MachineStateView view = CreateView();
+
+        view.FeedOverride.Should().Be(150d);
+        view.SpindleOverride.Should().Be(80d);
+        view.FeedHold.Should().BeTrue();
+    }
+
+    [Fact]
+    public void NamedOverride_ThroughTheView_Evaluates()
+    {
+        // #<_feed_override> is resolved against the same machine model the view presents.
+        _state.SetOverrides(150d, 80d);
+
+        var evaluator = new GrblPilot.Core.Expressions.NGCExpr(CreateView());
+        int pos = 0;
+
+        evaluator.Eval("[#<_feed_override>]", ref pos, out double value)
+            .Should().Be(GrblPilot.Core.Expressions.OpStatus.OK);
+        value.Should().Be(150d);
+    }
+
+    [Fact]
+    public void HomedState_ReadsTheMachineModel()
+    {
+        _state.SetHomed(GrblPilot.Core.Protocol.HomedState.Homed, 7);
+
+        MachineStateView view = CreateView();
+
+        view.HomedState.Should().Be(GrblPilot.Core.Protocol.HomedState.Homed);
+        view.HomedAxes.Should().Be(7, "the controller reported X, Y and Z homed");
+    }
+
+    [Fact]
+    public void NamedHomedState_ThroughTheView_Evaluates()
+    {
+        // A probing or homing macro gating on #<_homed_state> reads the machine model the view
+        // presents, not a name that resolves to nothing.
+        _state.SetHomed(GrblPilot.Core.Protocol.HomedState.Homed, 7);
+
+        var evaluator = new GrblPilot.Core.Expressions.NGCExpr(CreateView());
+        int pos = 0;
+
+        evaluator.Eval("[#<_homed_state>]", ref pos, out double value)
+            .Should().Be(GrblPilot.Core.Expressions.OpStatus.OK);
+        value.Should().Be(1d);
+    }
 }

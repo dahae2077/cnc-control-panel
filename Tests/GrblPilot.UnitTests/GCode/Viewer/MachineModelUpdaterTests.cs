@@ -255,5 +255,79 @@ public class MachineModelUpdaterTests
         await _controller.DidNotReceive().LoadSettingsAsync(Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public void StatusReport_MirrorsOverridesFeedRateAndFeedHold()
+    {
+        using var updater = CreateUpdater();
+
+        SendReport(r =>
+        {
+            r.FeedRate = 1200d;
+            r.SpindleRPM = 8000d;
+            r.FeedOverride = 150;
+            r.SpindleOverride = 80;
+            r.InputSignals = Signals.Hold;
+        });
+
+        _state.FeedRate.Should().Be(1200d);
+        _state.SpindleRPM.Should().Be(8000d);
+        _state.FeedOverride.Should().Be(150d);
+        _state.SpindleOverride.Should().Be(80d);
+        _state.FeedHold.Should().BeTrue();
+    }
+
+    [Fact]
+    public void StatusReport_WithoutOverrideFields_LeavesTheDialsAtHundred()
+    {
+        // A report that carries no Ov: field must not drag the overrides down to zero.
+        using var updater = CreateUpdater();
+
+        SendReport(r => r.MachinePosition = new Point6D { X = 1d });
+
+        _state.FeedOverride.Should().Be(100d);
+        _state.SpindleOverride.Should().Be(100d);
+        _state.FeedHold.Should().BeFalse();
+    }
+
+    [Fact]
+    public void StatusReport_HoldState_HoldsFeed()
+    {
+        // A controller that stops on its own (feed hold, safety door) reports Hold/Door rather
+        // than the Pn input, so both are a feed hold.
+        using var updater = CreateUpdater();
+
+        SendReport(r => r.State = ControllerStatus.Hold);
+
+        _state.FeedHold.Should().BeTrue();
+    }
+
+    [Fact]
+    public void StatusReport_MirrorsHomedStateAndAxes()
+    {
+        // A program that gates on #<_homed_state> has to see what the controller reported, so the
+        // homed flag and the axes mask it came with travel into the model with everything else.
+        using var updater = CreateUpdater();
+
+        SendReport(r =>
+        {
+            r.HomedState = HomedState.Homed;
+            r.HomedAxes = 7;
+        });
+
+        _state.HomedState.Should().Be(HomedState.Homed);
+        _state.HomedAxes.Should().Be(7);
+    }
+
+    [Fact]
+    public void StatusReport_WithoutHomingInformation_LeavesTheModelUnknown()
+    {
+        using var updater = CreateUpdater();
+
+        SendReport(r => r.MachinePosition = new Point6D { X = 1d });
+
+        _state.HomedState.Should().Be(HomedState.Unknown);
+        _state.HomedAxes.Should().Be(0);
+    }
+
     private static ControllerSetting Setting(int id, string value) => new(id, value);
 }

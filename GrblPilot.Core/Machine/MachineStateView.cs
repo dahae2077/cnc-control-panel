@@ -53,10 +53,11 @@ namespace GrblPilot.Core.Machine;
 /// <c>#5420</c> (its offset) come from here.
 /// </summary>
 /// <remarks>
-/// Feed rate, spindle speed, tool number, lathe mode and tool length offset mode return neutral
-/// values: the parser tracks those for itself while reading a program. Positions and the travel
-/// come from <see cref="IMachineState"/>, which <see cref="MachineModelUpdater"/> fills from the
-/// controller's reports, and the coordinate systems from the offsets the controller reported.
+/// Positions, the travel, the live feed rate and spindle speed and the overrides come from
+/// <see cref="IMachineState"/>, which <see cref="MachineModelUpdater"/> fills from the controller's
+/// reports; the coordinate systems come from the offsets the controller reported. Tool number,
+/// lathe mode and tool length offset mode return neutral values: the parser tracks those for itself
+/// while reading a program.
 /// </remarks>
 public sealed class MachineStateView : IMachine
 {
@@ -109,10 +110,25 @@ public sealed class MachineStateView : IMachine
     public bool SpindleRpmMode => false;
 
     /// <inheritdoc/>
-    public double SpindleRPM => 0d;
+    public double SpindleRPM => _state.SpindleRPM;
 
     /// <inheritdoc/>
-    public double Feedrate => 0d;
+    public double Feedrate => _state.FeedRate;
+
+    /// <inheritdoc/>
+    public double FeedOverride => _state.FeedOverride;
+
+    /// <inheritdoc/>
+    public double SpindleOverride => _state.SpindleOverride;
+
+    /// <inheritdoc/>
+    public bool FeedHold => _state.FeedHold;
+
+    /// <inheritdoc/>
+    public Protocol.HomedState HomedState => _state.HomedState;
+
+    /// <inheritdoc/>
+    public int HomedAxes => _state.HomedAxes;
 
     /// <inheritdoc/>
     public int Tool => 0;

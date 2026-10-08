@@ -321,19 +321,21 @@ namespace GrblPilot.Core.Expressions
                     break;
 
                 case NamedParam.speed_override:
-                    value = 0d; // TODO
+                    value = machine.SpindleOverride;
                     break;
 
                 case NamedParam.feed_override:
-                    value = 0d; // TODO
+                    value = machine.FeedOverride;
                     break;
 
                 case NamedParam.adaptive_feed:
+                    // grbl/grblHAL has no adaptive feed (M52). The parameter exists for LinuxCNC
+                    // compatibility and is always off.
                     value = 0d;
                     break;
 
                 case NamedParam.feed_hold:
-                    value = 0d; // TODO
+                    value = machine.FeedHold ? 1d : 0d;
                     break;
 
                 case NamedParam.feed:
@@ -353,10 +355,26 @@ namespace GrblPilot.Core.Expressions
                     value = machine.GetPosition(param - NamedParam.x);
                     break;
 
+                case NamedParam.abs_x:
+                case NamedParam.abs_y:
+                case NamedParam.abs_z:
+                case NamedParam.abs_a:
+                case NamedParam.abs_b:
+                case NamedParam.abs_c:
+                case NamedParam.abs_u:
+                case NamedParam.abs_v:
+                case NamedParam.abs_w:
+                    // Absolute (G53) machine position. This model is machine-centric, so it is the
+                    // same source #<_x> reads here; the LinuxCNC split of work vs. absolute does
+                    // not apply to a controller whose program coordinates are machine coordinates.
+                    value = machine.GetPosition(param - NamedParam.abs_x);
+                    break;
+
                 case NamedParam.u:
                 case NamedParam.v:
                 case NamedParam.w:
-                    value = 0d;
+                    // U/V/W follow X/Y/Z/A/B/C in the enum, so the same base gives the axis index.
+                    value = machine.GetPosition(param - NamedParam.x);
                     break;
 
                 case NamedParam.current_tool:
@@ -379,6 +397,36 @@ namespace GrblPilot.Core.Expressions
 
                 case NamedParam.selected_pocket:
                     value = -1d;
+                    break;
+
+                case NamedParam.homed_state:
+                    value = machine.HomedState == Protocol.HomedState.Homed ? 1d : 0d;
+                    break;
+
+                case NamedParam.homed_axes:
+                    value = machine.HomedAxes;
+                    break;
+
+                // The controller reports nothing for these. Each answers with a defined neutral value
+                // rather than 'not a number': NaN made every expression naming one silently false, so
+                // a program gating on it read "no" instead of seeing a fault.
+                case NamedParam.call_level:
+                    value = 0d; // the program's flow belongs to the controller, not to this evaluator
+                    break;
+
+                case NamedParam.probe_state:
+                case NamedParam.probe2_state:
+                case NamedParam.toolsetter_state:
+                case NamedParam.active_probe:
+                    value = 0d; // no probe is active; a probe is reported as [PRB:…], not as state
+                    break;
+
+                case NamedParam.tool_table_size:
+                    value = 0d; // the controller keeps its tool table to itself
+                    break;
+
+                case NamedParam.free_memory:
+                    value = 0d; // no controller reports a free-memory figure over the link
                     break;
 
                 default:

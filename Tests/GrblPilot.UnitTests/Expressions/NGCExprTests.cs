@@ -183,11 +183,106 @@ public class NGCExprTests
     }
 
     [Fact]
+    public void GetNamedParameter_Overrides_ComeFromTheMachine()
+    {
+        var machine = Substitute.For<IMachine>();
+        machine.FeedOverride.Returns(150d);
+        machine.SpindleOverride.Returns(80d);
+        machine.FeedHold.Returns(true);
+        var e = new NGCExpr(machine);
+
+        e.GetNamedParameter(NamedParam.feed_override).Should().Be(150d);
+        e.GetNamedParameter(NamedParam.speed_override).Should().Be(80d);
+        e.GetNamedParameter(NamedParam.feed_hold).Should().Be(1d);
+        e.GetNamedParameter(NamedParam.adaptive_feed).Should().Be(0d, "grbl has no adaptive feed");
+    }
+
+    [Fact]
+    public void GetNamedParameter_FeedHold_IsZeroWhenNotHeld()
+    {
+        var machine = Substitute.For<IMachine>();
+        machine.FeedHold.Returns(false);
+        var e = new NGCExpr(machine);
+
+        e.GetNamedParameter(NamedParam.feed_hold).Should().Be(0d);
+    }
+
+    [Fact]
+    public void GetNamedParameter_AbsolutePosition_ReadsEachAxisOffTheMachine()
+    {
+        // These used to fall through to the default case and report 'not a number'.
+        var machine = Substitute.For<IMachine>();
+        machine.GetPosition(0).Returns(1d);
+        machine.GetPosition(3).Returns(4d);
+        machine.GetPosition(6).Returns(7d);
+        var e = new NGCExpr(machine);
+
+        e.GetNamedParameter(NamedParam.abs_x).Should().Be(1d);
+        e.GetNamedParameter(NamedParam.abs_a).Should().Be(4d, "the fourth axis");
+        e.GetNamedParameter(NamedParam.abs_u).Should().Be(7d, "the seventh axis");
+    }
+
+    [Fact]
+    public void GetNamedParameter_Uvw_ReadTheMachinePosition()
+    {
+        // These were hardcoded zero, which hid the secondary axes from a program.
+        var machine = Substitute.For<IMachine>();
+        machine.GetPosition(6).Returns(7d);
+        machine.GetPosition(7).Returns(8d);
+        machine.GetPosition(8).Returns(9d);
+        var e = new NGCExpr(machine);
+
+        e.GetNamedParameter(NamedParam.u).Should().Be(7d);
+        e.GetNamedParameter(NamedParam.v).Should().Be(8d);
+        e.GetNamedParameter(NamedParam.w).Should().Be(9d);
+    }
+
+    [Fact]
     public void IsStartOfExpression_DetectsBracketAndHash()
     {
         var e = Create();
 
         e.IsStartOfExpression("[1]", 0).Should().BeTrue();
         e.IsStartOfExpression("X1", 1).Should().BeFalse();
+    }
+
+    [Fact]
+    public void GetNamedParameter_HomedStateAndAxes_ReadTheMachine()
+    {
+        var machine = Substitute.For<IMachine>();
+        machine.HomedState.Returns(GrblPilot.Core.Protocol.HomedState.Homed);
+        machine.HomedAxes.Returns(7);
+        var e = new NGCExpr(machine);
+
+        e.GetNamedParameter(NamedParam.homed_state).Should().Be(1d);
+        e.GetNamedParameter(NamedParam.homed_axes).Should().Be(7d);
+    }
+
+    [Fact]
+    public void GetNamedParameter_HomedState_IsZeroWhenNotHomed()
+    {
+        var machine = Substitute.For<IMachine>();
+        machine.HomedState.Returns(GrblPilot.Core.Protocol.HomedState.Unknown);
+        var e = new NGCExpr(machine);
+
+        e.GetNamedParameter(NamedParam.homed_state).Should().Be(0d);
+    }
+
+    [Fact]
+    public void GetNamedParameter_EveryKnownName_ResolvesToANumber()
+    {
+        // A name that fell through the switch returned NaN, and NaN makes the expression using it
+        // silently false instead of reporting a problem to the program. Every name the enum lists
+        // has to answer with a number: the machine's when the model knows it, a documented neutral
+        // value when the controller has nothing to say.
+        var e = Create();
+
+        foreach (NamedParam param in Enum.GetValues<NamedParam>())
+        {
+            if (param == NamedParam.NGCParamLast)
+                continue; // the end marker, not a parameter
+
+            e.GetNamedParameter(param).Should().NotBe(double.NaN, $"#<_{param}> must resolve to a number");
+        }
     }
 }

@@ -54,6 +54,13 @@ public class MachineState : IMachineState
     private Point6D _maxTravel;
     private double _spindleMinRPM;
     private double _spindleMaxRPM;
+    private double _feedRate;
+    private double _spindleRPM;
+    private double _feedOverride = 100d;
+    private double _spindleOverride = 100d;
+    private bool _feedHold;
+    private Protocol.HomedState _homedState = Protocol.HomedState.Unknown;
+    private int _homedAxes;
     private Point6D _g92Offset;
     private Point6D _toolOffset;
     private Point6D _scaleFactors = new() { X = 1, Y = 1, Z = 1, A = 1, B = 1, C = 1, U = 1, V = 1, W = 1 };
@@ -79,6 +86,27 @@ public class MachineState : IMachineState
 
     /// <inheritdoc/>
     public double SpindleMaxRPM => _spindleMaxRPM;
+
+    /// <inheritdoc/>
+    public double FeedRate => _feedRate;
+
+    /// <inheritdoc/>
+    public double SpindleRPM => _spindleRPM;
+
+    /// <inheritdoc/>
+    public double FeedOverride => _feedOverride;
+
+    /// <inheritdoc/>
+    public double SpindleOverride => _spindleOverride;
+
+    /// <inheritdoc/>
+    public bool FeedHold => _feedHold;
+
+    /// <inheritdoc/>
+    public Protocol.HomedState HomedState => _homedState;
+
+    /// <inheritdoc/>
+    public int HomedAxes => _homedAxes;
 
     public Point6D WorkPosition
     {
@@ -144,6 +172,38 @@ public class MachineState : IMachineState
     }
 
     /// <inheritdoc/>
+    public void SetFeedRate(double feedRate)
+    {
+        _feedRate = feedRate;
+    }
+
+    /// <inheritdoc/>
+    public void SetSpindleRPM(double rpm)
+    {
+        _spindleRPM = rpm;
+    }
+
+    /// <inheritdoc/>
+    public void SetOverrides(double feedPercent, double spindlePercent)
+    {
+        _feedOverride = feedPercent;
+        _spindleOverride = spindlePercent;
+    }
+
+    /// <inheritdoc/>
+    public void SetFeedHold(bool hold)
+    {
+        _feedHold = hold;
+    }
+
+    /// <inheritdoc/>
+    public void SetHomed(Protocol.HomedState state, int axes)
+    {
+        _homedState = state;
+        _homedAxes = axes;
+    }
+
+    /// <inheritdoc/>
     public void SetActiveCoordinateSystem(CoordinateSystem system)
     {
         ActiveCoordinateSystem = system;
@@ -183,6 +243,13 @@ public class MachineState : IMachineState
         _toolOffset = default;
         _scaleFactors = new Point6D { X = 1, Y = 1, Z = 1, A = 1, B = 1, C = 1, U = 1, V = 1, W = 1 };
         _rotation = 0;
+        _feedRate = 0;
+        _spindleRPM = 0;
+        _feedOverride = 100d;
+        _spindleOverride = 100d;
+        _feedHold = false;
+        _homedState = Protocol.HomedState.Unknown;
+        _homedAxes = 0;
         MotionMode = MotionMode.G0;
         DistanceMode = DistanceMode.Absolute;
         FeedRateMode = FeedRateMode.UnitsPerMin;

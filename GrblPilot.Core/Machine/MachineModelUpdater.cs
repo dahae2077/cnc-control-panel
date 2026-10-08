@@ -65,9 +65,10 @@ public interface IMachineModelUpdater
 /// </summary>
 /// <remarks>
 /// <para>
-/// A status report carries the positions, the active work coordinate system and the coolant and
-/// spindle outputs, which is what this mirror needs to stay current. Modal state a report does
-/// not carry (motion mode, plane, units, distance mode) is left to whoever runs a program.
+/// A status report carries the positions, the active work coordinate system, the coolant and
+/// spindle outputs and the overrides, which is what this mirror needs to stay current. Modal state
+/// a report does not carry (motion mode, plane, units, distance mode) is left to whoever runs a
+/// program.
 /// </para>
 /// <para>
 /// The travel limits only exist in the settings, so they are read once per connection: the first
@@ -189,6 +190,17 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
     private void OnStatusReportReceived(object? sender, ControllerState report)
     {
         _state.SetMachinePosition(report.MachinePosition);
+        _state.SetFeedRate(report.FeedRate);
+        _state.SetSpindleRPM(report.SpindleRPM);
+        _state.SetOverrides(report.FeedOverride, report.SpindleOverride);
+
+        // A controller that stops on its own reports Hold (feed hold) or Door (safety door); the
+        // hold input is the other way the same thing shows up.
+        _state.SetFeedHold(report.IsMotionHeld || report.InputSignals.HasFlag(Signals.Hold));
+
+        // The homed flag and the axes mask it came with: a program can gate on #<_homed_state>,
+        // so what the controller reported has to reach the model the evaluator reads.
+        _state.SetHomed(report.HomedState, report.HomedAxes);
 
         _state.SetSpindleState(report.SpindleState switch
         {
