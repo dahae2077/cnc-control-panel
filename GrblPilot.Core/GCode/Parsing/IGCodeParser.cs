@@ -52,6 +52,20 @@ public interface IGCodeParser
     bool ProgramEnd { get; }
 
     /// <summary>
+    /// The value of a numbered parameter (<c>#1</c>, <c>#24</c>) as the program's own store holds it.
+    /// </summary>
+    /// <param name="number">Parameter number.</param>
+    /// <remarks>A parameter no block has set reads as zero, which is how this evaluator has always read one.</remarks>
+    double GetParameter(int number);
+
+    /// <summary>
+    /// Set a numbered parameter, as a block that assigns one does.
+    /// </summary>
+    /// <param name="number">Parameter number.</param>
+    /// <param name="value">Value to give it.</param>
+    void SetParameter(int number, double value);
+
+    /// <summary>
     /// Reset internal state (modal groups, coordinate system, etc.).
     /// </summary>
     void Reset();

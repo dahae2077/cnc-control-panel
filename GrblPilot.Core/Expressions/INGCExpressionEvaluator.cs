@@ -83,6 +83,23 @@ public interface INGCExpressionEvaluator
     OpStatus ReadSetParameter(string line, ref int pos);
 
     /// <summary>
+    /// The value of a numbered parameter (<c>#1</c>, <c>#24</c>) as the program's store holds it.
+    /// </summary>
+    /// <param name="number">Parameter number.</param>
+    /// <remarks>
+    /// A parameter no block has set reads as zero. A macro call needs this pair to pass its arguments
+    /// in — and to hand the caller's own values back when it returns.
+    /// </remarks>
+    double GetNumberedParameter(int number);
+
+    /// <summary>
+    /// Set a numbered parameter, as a block that assigns one does.
+    /// </summary>
+    /// <param name="number">Parameter number.</param>
+    /// <param name="value">Value to give it.</param>
+    void SetNumberedParameter(int number, double value);
+
+    /// <summary>
     /// Return true if the text at the current position indicates the start
     /// of an expression or parameter dereference.
     /// </summary>

@@ -100,6 +100,13 @@ public class GCodeParser : IGCodeParser
         return _exprEval.ReadParameter(expression, ref pos, out value) == OpStatus.OK;
     }
 
+    /// <inheritdoc/>
+    public double GetParameter(int number) => _exprEval.GetNumberedParameter(number);
+
+    /// <inheritdoc/>
+    public void SetParameter(int number, double value) =>
+        _exprEval.SetNumberedParameter(number, value);
+
     /// <inheritdoc />
     public ParseResult ParseBlock(string line)
     {

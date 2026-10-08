@@ -238,6 +238,7 @@ public sealed class GCodeProgramCompiler : IGCodeProgramCompiler
                 if (_frames.Count == 0)
                     _callSite = -1;
 
+                RestoreLocals(call.Saved);
                 _line = call.CallSite;
                 return;
             }
@@ -406,30 +407,139 @@ public sealed class GCodeProgramCompiler : IGCodeProgramCompiler
 
         private void EnterCall(GCodeFlowMarker marker)
         {
+            int call = _line;
+
+            // A call block is read as well as followed: it may carry other words (a modal G90, say),
+            // and those are part of the run. The call itself produces no motion.
+            ReadBlock();
+
+            if (_done)
+                return;
+
             if (!_map.Subroutine(marker.Label, out int bodyStart, out int bodyEnd))
             {
-                Issues.Add(new GCodeFlowIssue(GCodeFlowProblem.UnknownSubroutine, _line));
-                _line++;
+                Issues.Add(new GCodeFlowIssue(GCodeFlowProblem.UnknownSubroutine, call));
                 return;
             }
+
+            double[]? saved = AssignArguments(marker, call);
 
             if (!Push(new FlowFrame
                 {
                     Kind = GCodeFlowKind.Call,
+                    Line = call,
                     End = bodyEnd,
                     BodyStart = bodyStart,
-                    CallSite = _line + 1,
-                    Remaining = Math.Max(1, marker.Repeats) - 1
+                    CallSite = call + 1,
+                    Remaining = Math.Max(1, marker.Repeats) - 1,
+                    Saved = saved
                 }))
             {
+                RestoreLocals(saved);
                 return;
             }
 
             if (_callSite < 0)
-                _callSite = _line;
+                _callSite = call;
 
             _line = bodyStart;
         }
+
+        /// <summary>
+        /// FANUC's local parameters — <c>#1</c> to <c>#33</c>: the ones a macro call passes its
+        /// arguments in, and the ones its return hands back.
+        /// </summary>
+        private const int LocalParameterCount = 33;
+
+        /// <summary>
+        /// Give the macro the arguments its call passed, keeping what the locals held first.
+        /// </summary>
+        /// <param name="marker">The call, with its argument words as the block wrote them.</param>
+        /// <param name="line">Line of the call, for an argument that does not read.</param>
+        /// <returns>The local parameters as they were, or null when the call passes no arguments.</returns>
+        /// <remarks>
+        /// Each letter stands for one of the local parameters (A is #1 … Z is #26, FANUC's table), and
+        /// the values are handed back when the call returns: a macro that calls another one must not
+        /// lose its own arguments. A call without arguments leaves the locals alone — M98 and
+        /// <c>O100 call</c> pass none, and FANUC's M98 does not save them either.
+        /// </remarks>
+        private double[]? AssignArguments(GCodeFlowMarker marker, int line)
+        {
+            if (marker.Arguments is not { Count: > 0 } arguments)
+                return null;
+
+            double[] saved = SaveLocals();
+
+            foreach ((char letter, string text) in arguments)
+            {
+                int parameter = ParameterOf(letter);
+
+                if (parameter == 0)
+                    continue;
+
+                if (_parser.TryEvaluateExpression(text, out double value))
+                    _parser.SetParameter(parameter, value);
+                else
+                    Issues.Add(new GCodeFlowIssue(GCodeFlowProblem.BadExpression, line));
+            }
+
+            return saved;
+        }
+
+        /// <summary>The local parameters as they stand.</summary>
+        private double[] SaveLocals()
+        {
+            var saved = new double[LocalParameterCount];
+
+            for (int i = 0; i < LocalParameterCount; i++)
+                saved[i] = _parser.GetParameter(i + 1);
+
+            return saved;
+        }
+
+        /// <summary>Hand the local parameters back the way they were before a call.</summary>
+        private void RestoreLocals(double[]? saved)
+        {
+            if (saved is null)
+                return;
+
+            for (int i = 0; i < LocalParameterCount; i++)
+                _parser.SetParameter(i + 1, saved[i]);
+        }
+
+        /// <summary>
+        /// The local parameter a macro argument letter stands for, or 0 for a letter that is not one.
+        /// </summary>
+        /// <remarks>
+        /// FANUC's table, which is what a macro program is written against: A #1, B #2, C #3, I #4,
+        /// J #5, K #6, D #7, E #8, F #9, H #11, M #13, Q #17, R #18, S #19, T #20, U #21, V #22,
+        /// W #23, X #24, Y #25, Z #26. G, L, N, O and P name the call rather than an argument.
+        /// </remarks>
+        private static int ParameterOf(char letter) => letter switch
+        {
+            'A' => 1,
+            'B' => 2,
+            'C' => 3,
+            'I' => 4,
+            'J' => 5,
+            'K' => 6,
+            'D' => 7,
+            'E' => 8,
+            'F' => 9,
+            'H' => 11,
+            'M' => 13,
+            'Q' => 17,
+            'R' => 18,
+            'S' => 19,
+            'T' => 20,
+            'U' => 21,
+            'V' => 22,
+            'W' => 23,
+            'X' => 24,
+            'Y' => 25,
+            'Z' => 26,
+            _ => 0
+        };
 
         /// <summary>
         /// True when the innermost construct is the one a closing word expects; a closing word that
@@ -450,7 +560,10 @@ public sealed class GCodeProgramCompiler : IGCodeProgramCompiler
         {
             if (_frames.Count >= _limits.MaxDepth)
             {
-                Issues.Add(new GCodeFlowIssue(GCodeFlowProblem.TooDeep, _line));
+                // The construct's own line: a call has already moved the walk on to its body.
+                Issues.Add(new GCodeFlowIssue(GCodeFlowProblem.TooDeep,
+                    frame.Line >= 0 ? frame.Line : _line));
+
                 _done = true;
                 return false;
             }
@@ -476,7 +589,7 @@ public sealed class GCodeProgramCompiler : IGCodeProgramCompiler
         {
             public GCodeFlowKind Kind { get; init; }
 
-            /// <summary>Line of the opener — where a loop goes back to. -1 for a call.</summary>
+            /// <summary>Line of the construct — where a loop goes back to, or where a call stands.</summary>
             public int Line { get; init; } = -1;
 
             /// <summary>Line that closes the construct.</summary>
@@ -487,6 +600,9 @@ public sealed class GCodeProgramCompiler : IGCodeProgramCompiler
 
             /// <summary>Where the walk resumes when a call returns.</summary>
             public int CallSite { get; init; }
+
+            /// <summary>The local parameters as they were before a call, for its return to hand back.</summary>
+            public double[]? Saved { get; init; }
 
             /// <summary>Iterations still to run (a call's L word, or a repeat).</summary>
             public int Remaining { get; set; }

@@ -204,14 +204,16 @@ namespace GrblPilot.Core.Expressions
         {
             NGCExprOperators.SkipWhiteSpace(line, ref pos);
 
-            char c = line[pos], c1;
-
-            if (c == '\0')
+            // The original walked a C string and stopped at its terminating NUL; a C# string has none,
+            // so the end of the line is the end of the text. Reading past it used to throw instead of
+            // reporting — which a program with a broken expression would do to whoever read it.
+            if (pos >= line.Length)
                 return OpStatus.ExpressionSyntaxError; // No characters found when reading real value
 
-            OpStatus status;
+            char c = line[pos];
+            char c1 = pos + 1 < line.Length ? line[pos + 1] : '\0';
 
-            c1 = pos == line.Length ? '\0' : line[pos + 1];
+            OpStatus status;
 
             if (c == '[')
                 status = eval(line, ref pos, ref value);

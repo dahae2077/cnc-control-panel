@@ -309,6 +309,11 @@ internal static class GCodeFlowScanner
         if (code[0] is 'o' or 'O')
             return ClassifyOWord(code);
 
+        // G65 P<macro> <arguments>: a macro call. Its letters are the arguments rather than words a
+        // block means — X5 is the macro's #24, not a move — so the call is read here.
+        if (HasWord(code, 'G', 65))
+            return ClassifyMacroCall(code);
+
         if (TryReadWord(code, 'M') is not int m)
             return GCodeFlowMarker.Ordinary;
 
@@ -394,32 +399,95 @@ internal static class GCodeFlowScanner
             && int.TryParse(code[start..pos], NumberStyles.None, CultureInfo.InvariantCulture, out label);
     }
 
+    /// <summary>Does the block carry this letter word with this value ("G65" is G, 65)?</summary>
+    private static bool HasWord(string code, char letter, int value)
+    {
+        foreach ((char wordLetter, string text) in Words(code))
+        {
+            if (wordLetter == letter
+                && int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
+                && parsed == value)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Value of a letter word in a block ("P100" is 100), or null when it has none.</summary>
     private static int? TryReadWord(string code, char letter)
     {
-        for (int i = 0; i + 1 < code.Length; i++)
+        foreach ((char wordLetter, string text) in Words(code))
         {
-            if (char.ToUpperInvariant(code[i]) != letter)
-                continue;
-
-            // Only the start of a word counts: the M of "MSG" is not the M of "M98".
-            if (i > 0 && char.IsLetter(code[i - 1]))
-                continue;
-
-            int start = i + 1;
-            int end = start;
-
-            while (end < code.Length && (char.IsDigit(code[end]) || code[end] == '.'))
-                end++;
-
-            if (end == start)
-                continue;
-
-            if (double.TryParse(code[start..end], NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
+            if (wordLetter == letter
+                && double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
+            {
                 return (int)value;
+            }
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The letter words of a block, in the order they are written: the letter, and the text that
+    /// follows it. A letter starts a word and the next one ends it, so "X5Y3" is two words as much as
+    /// "X5 Y3" is — which is how blocks are written.
+    /// </summary>
+    private static List<(char Letter, string Text)> Words(string code)
+    {
+        var words = new List<(char Letter, string Text)>();
+        int index = 0;
+
+        while (index < code.Length)
+        {
+            if (!char.IsLetter(code[index]))
+            {
+                index++;
+                continue;
+            }
+
+            char letter = char.ToUpperInvariant(code[index]);
+            int start = ++index;
+
+            while (index < code.Length && !char.IsLetter(code[index]))
+                index++;
+
+            words.Add((letter, code[start..index].Trim()));
+        }
+
+        return words;
+    }
+
+    /// <summary>Read a G65 macro call: the macro it names, how often it runs, and its arguments.</summary>
+    private static GCodeFlowMarker ClassifyMacroCall(string code)
+    {
+        // A G65 with no P names no macro: nothing can be expanded, which is worth reporting.
+        if (TryReadWord(code, 'P') is not int macro)
+            return GCodeFlowMarker.Of(GCodeFlowKind.Unsupported);
+
+        return new GCodeFlowMarker(GCodeFlowKind.Call, macro, TryReadWord(code, 'L') ?? 1,
+                                   Arguments: MacroArguments(code));
+    }
+
+    /// <summary>
+    /// The argument words of a macro call, by letter. G names the call, P the macro, L how often it
+    /// runs, and N/O are block labels: none of those is an argument.
+    /// </summary>
+    private static IReadOnlyDictionary<char, string> MacroArguments(string code)
+    {
+        var arguments = new Dictionary<char, string>();
+
+        foreach ((char letter, string text) in Words(code))
+        {
+            if (letter is 'G' or 'P' or 'L' or 'N' or 'O' || text.Length == 0)
+                continue;
+
+            arguments[letter] = text;
+        }
+
+        return arguments;
     }
 
     /// <summary>The code of a line: comments and the block-delete marker taken out.</summary>
