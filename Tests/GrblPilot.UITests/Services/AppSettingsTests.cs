@@ -1,4 +1,4 @@
-using GrblPilot.Wpf.App.Services;
+using GrblPilot.App.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;

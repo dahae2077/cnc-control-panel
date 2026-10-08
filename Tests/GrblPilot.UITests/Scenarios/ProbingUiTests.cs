@@ -1,7 +1,7 @@
 /*
  * ProbingUiTests.cs - part of GrblPilot UI tests
  *
- * Probing down the real path: an in-process GrblSimulator on a real socket, driven by the app's own
+ * Probing down the real path: an in-process GrblPilot.Simulator on a real socket, driven by the app's own
  * probing panel, asserting what the operator is left looking at.
  *
  * v0.02 / 2026-10-09 / Io Engineering (Terje Io)

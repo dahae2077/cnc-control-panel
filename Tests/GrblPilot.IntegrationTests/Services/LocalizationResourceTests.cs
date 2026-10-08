@@ -18,14 +18,14 @@ public class LocalizationResourceTests
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "GrblPilot.Wpf.App")))
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "GrblPilot.App")))
             dir = dir.Parent;
 
         dir.Should().NotBeNull("the repository root must be reachable from the test output folder");
         return dir!.FullName;
     }
 
-    private static string AppDir => Path.Combine(RepoRoot(), "GrblPilot.Wpf.App");
+    private static string AppDir => Path.Combine(RepoRoot(), "GrblPilot.App");
 
     private static string LocaleDir => Path.Combine(AppDir, "Locale");
 

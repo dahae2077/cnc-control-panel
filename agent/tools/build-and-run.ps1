@@ -3,7 +3,7 @@
     Builds GrblPilot.slnx and starts the app, stopping whatever holds the build's output first.
 
 .DESCRIPTION
-    A running GrblPilot.Wpf.App keeps its own .exe and .dll open, so the next build fails with
+    A running GrblPilot.App keeps its own .exe and .dll open, so the next build fails with
     MSB3027/MSB3021 ("file is being used by another process") and the binaries on disk stay the
     old ones — measured: a WPF app left running from an earlier session blocked
     `dotnet build GrblPilot.slnx` until it was killed. The viewer harness is the same. The
@@ -55,7 +55,7 @@ param(
     # Processes that hold the build's output. The simulator is deliberately not one of them: it is
     # not part of GrblPilot.slnx, so it cannot block this build, and killing it would take the app's
     # DEBUG auto-connect (and with it the test_gcode.nc fixture) down as well.
-    [string[]]$ProcessName = @('GrblPilot.Wpf.App', 'GrblPilot.Wpf.ViewerHarness'),
+    [string[]]$ProcessName = @('GrblPilot.App', 'GrblPilot.ViewerHarness'),
 
     # Stop the running instances and exit without building.
     [switch]$Stop,
@@ -70,8 +70,8 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)  # agent/tools/ -> repository root
-$appExe = Join-Path $repo "GrblPilot.Wpf.App/bin/$Configuration/net10.0-windows/GrblPilot.Wpf.App.exe"
-$appProcess = 'GrblPilot.Wpf.App'
+$appExe = Join-Path $repo "GrblPilot.App/bin/$Configuration/net10.0-windows/GrblPilot.App.exe"
+$appProcess = 'GrblPilot.App'
 
 # Same place run-app-with-simulator.ps1 keeps its logs, so app.log is in one place either way.
 $logDir = if ($env:GRBLPILOT_E2E_ARTIFACTS) {
@@ -138,7 +138,7 @@ if ($NoStart) {
 }
 
 if (-not (Test-Path $appExe)) {
-    throw "No application at $appExe — check that $Configuration builds GrblPilot.Wpf.App."
+    throw "No application at $appExe — check that $Configuration builds GrblPilot.App."
 }
 
 function Start-App {

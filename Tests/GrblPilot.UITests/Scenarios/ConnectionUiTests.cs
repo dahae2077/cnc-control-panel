@@ -9,7 +9,7 @@
 
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Protocol;
-using GrblPilot.Wpf.App.Features.MachineStatus;
+using GrblPilot.App.Features.MachineStatus;
 using Xunit.Abstractions;
 
 namespace GrblPilot.UITests.Scenarios;

@@ -10,9 +10,9 @@
 using System.Windows;
 using GrblPilot.Core.Communication;
 using GrblPilot.UI.Features.Connection;
-using GrblPilot.Wpf.App.Features.AppConfig;
-using GrblPilot.Wpf.App.Features.Connection;
-using GrblPilot.Wpf.App.Features.ToolWindows;
+using GrblPilot.App.Features.AppConfig;
+using GrblPilot.App.Features.Connection;
+using GrblPilot.App.Features.ToolWindows;
 using Xunit.Abstractions;
 
 namespace GrblPilot.UITests.Scenarios;

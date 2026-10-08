@@ -9,7 +9,7 @@
 
 using System.Windows;
 using GrblPilot.UI.Services;
-using GrblPilot.Wpf.App.Services;
+using GrblPilot.App.Services;
 using Xunit.Abstractions;
 
 namespace GrblPilot.UITests.Scenarios;

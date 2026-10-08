@@ -12,8 +12,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using GrblPilot.Core.GCode.Viewer;
-using GrblPilot.Wpf.App.Controls;
-using GrblPilot.Wpf.App.Features.Viewer;
+using GrblPilot.App.Controls;
+using GrblPilot.App.Features.Viewer;
 using Xunit.Abstractions;
 
 namespace GrblPilot.UITests.Scenarios;

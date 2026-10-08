@@ -1,0 +1,22 @@
+<UserControl x:Class="GrblPilot.App.Features.Lathe.LatheWizardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:GrblPilot.App.Shell"
+             xmlns:lathe="clr-namespace:GrblPilot.App.Features.Lathe"
+             AutomationProperties.AutomationId="lathe.tab">
+
+    <!--
+      The lathe screen: the same layout as the main screen, with the console where the program listing
+      and the GCode viewer sit.
+
+      The main screen is CNC mode — a program from a CAM tool is loaded and run. This screen is the
+      interactive, semi-automatic mode: the operator works the machine by pressing the console's
+      buttons, and the machine's own columns (DRO, jog, MDI, the widgets set up between moves) and the
+      run bar are the same ones, in the same places, so the hand is already where it was.
+    -->
+    <DockPanel Margin="4">
+        <shell:MachineSidePanelsView DockPanel.Dock="Right" />
+        <shell:JobControlBarView DockPanel.Dock="Bottom" />
+        <lathe:LatheConsoleView DataContext="{Binding Lathe}" />
+    </DockPanel>
+</UserControl>

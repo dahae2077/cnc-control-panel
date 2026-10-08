@@ -15,7 +15,7 @@ using System.Windows.Threading;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Features.Job;
-using GrblPilot.Wpf.App.Features.Job;
+using GrblPilot.App.Features.Job;
 using Xunit.Abstractions;
 
 namespace GrblPilot.UITests.Scenarios;

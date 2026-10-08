@@ -1,6 +1,6 @@
 # Grbl / grblHAL 프로토콜 명세 (GrblPilot 기준)
 
-> **이 문서의 목적**: GrblPilot(앱)과 GrblSimulator(시뮬레이터)가 따르는 **컨트롤러 프로토콜**을
+> **이 문서의 목적**: GrblPilot(앱)과 GrblPilot.Simulator(시뮬레이터)가 따르는 **컨트롤러 프로토콜**을
 > GitHub 원문에서 확인한 사실만으로 정리한다. 추측·기억으로 채우지 않았고, 모든 표에는
 > **검증 방법**(원문 대조 스크립트 / 적합성 테스트)이 붙어 있다.
 >
@@ -35,7 +35,7 @@
 ## 2. 계층
 
 ```
-송신자(GrblPilot)  ⇄  직렬/TCP 링크  ⇄  컨트롤러(Grbl/grblHAL, 또는 GrblSimulator)
+송신자(GrblPilot)  ⇄  직렬/TCP 링크  ⇄  컨트롤러(Grbl/grblHAL, 또는 GrblPilot.Simulator)
 ```
 
 - **라인 명령**: `\n`(또는 `\r\n`) 으로 끝나는 텍스트. 컨트롤러가 **줄 단위로** 해석하고 응답한다.
@@ -305,27 +305,27 @@ while the machine is busy executing G-code".)
   그 줄 **이후에도 남는다**: 그래서 보내는 쪽은 프로브 직후 `G90` 을 되돌려 놓는다.
 - 프로브 신호 자체의 상태(`Pn:P` 필드)는 이 구현도, 시뮬레이터도 보고하지 않는다.
 
-구현: `GrblPilot.Core/Probing/`(명령·결과·실행기) · `GrblSimulator/GCodeInterpreter.ExecuteProbeAsync`.
-시뮬레이터의 접촉면은 `ProbeSurfaceX/Y/Z` 설정이다(`GrblSimulator/README.md`).
+구현: `GrblPilot.Core/Probing/`(명령·결과·실행기) · `GrblPilot.Simulator/GCodeInterpreter.ExecuteProbeAsync`.
+시뮬레이터의 접촉면은 `ProbeSurfaceX/Y/Z` 설정이다(`GrblPilot.Simulator/README.md`).
 
 ---
 
 ## 10. 이 프로젝트의 매핑
 
-| 프로토콜 요소 | GrblPilot 구현 | GrblSimulator 구현 |
+| 프로토콜 요소 | GrblPilot 구현 | GrblPilot.Simulator 구현 |
 |----------------|-----------------|---------------------|
-| 실시간 바이트 상수 | `GrblPilot.Core/Grbl/GrblConstants.cs` | `GrblSimulator/GrblCommands.cs` |
+| 실시간 바이트 상수 | `GrblPilot.Core/Grbl/GrblConstants.cs` | `GrblPilot.Simulator/GrblCommands.cs` |
 | 라인 수신·실행 | `IControllerProtocol`/`GrblProtocol` — 중립 계약(`GrblPilot.Core.Protocol`), 대화 직렬화: `ICommandArbiter` | `GrblSession`: 읽기 루프는 대기열에 넣기만, 실행은 별도 실행기 |
 | 상태 보고 파싱 | `GrblStateParser` | `ResponseBuilder.BuildStatusReport` |
 | 흐름 제어·planner | `GCodeStreamer`(줄 단위 `ok` 대기) | `MovePlanner`(버퍼 깊이·라이브 위치·홀드/재개, §6·§7) |
 | 공구 교체 | `JobRunner.ResumeAsync` — `0xA3` 뒤 **사이클 시작**까지 전송 | `GrblSession` `0xA3` 보류 해제는 사이클 시작에서 |
 | 프로그램 중단 | `JobRunner` 가 `AlarmReceived`/`ResetReceived` 를 구독해 실행을 즉시 끝낸다(알람=Error, 리셋=Idle) | 리셋·정지가 파킹된 `M6` 도 함께 버린다 |
-| 명세 적합성 테스트 | `GrblPilot.Core.Tests` (`JobRunnerTests` 등) | `GrblSimulator.Tests/ProtocolConformanceTests.cs`(6건) |
+| 명세 적합성 테스트 | `GrblPilot.UnitTests` (`JobRunnerTests` 등) | `GrblPilot.Simulator.Tests/ProtocolConformanceTests.cs`(6건) |
 
 > 시뮬레이터는 이 명세에 맞춰 2026-10-04에 `MovePlanner` 구조로 개편되었고, 적합성 테스트 6건이
 > 그 동작을 고정한다(조치 내역은 git 이력에 있다). 같은 날 실기 경로(E2E)에서
 > 드러난 두 결함 — 파킹 중 상태를 이동 종료가 덮던 문제, 리셋/정지가 파킹을 풀지 못하던 문제 —
-> 도 함께 고쳤다(`GrblSimulator.Tests`).
+> 도 함께 고쳤다(`GrblPilot.Simulator.Tests`).
 
 ---
 
@@ -349,12 +349,12 @@ pwsh agent/tools/verify-grbl-protocol.ps1 -Offline   # 오프라인: 저장소 �
 | 3 | §5.2 필드 이름 | `grblHAL/core:report.c` |
 | 4 | §8 공구 교체 절차 문구 | `John-Schreiber/grblHAL:doc/markdown/grblHAL extensions.md` |
 | 5 | §6.1 planner 깊이 | `gnea/grbl:grbl/planner.h` |
-| 6 | §4·§7 의 시뮬레이터 상수 일치 | `GrblSimulator/GrblCommands.cs` (오프라인 가능) |
+| 6 | §4·§7 의 시뮬레이터 상수 일치 | `GrblPilot.Simulator/GrblCommands.cs` (오프라인 가능) |
 
 ### 11.2 문서 ↔ 시뮬레이터 대조 (적합성 테스트)
 
 ```
-dotnet test GrblSimulator.Tests --filter ProtocolConformance
+dotnet test GrblPilot.Simulator.Tests --filter ProtocolConformance
 ```
 
 §6.2(`ok` 시점)·§6.3(모션 중 실시간)·§7.1(라이브 위치)·§7.3(홀드/재개)·§8(공구 교체)을
@@ -364,5 +364,5 @@ dotnet test GrblSimulator.Tests --filter ProtocolConformance
 
 1. 원문 확인 → 이 문서 수정
 2. `pwsh agent/tools/verify-grbl-protocol.ps1` (불일치 0)
-3. `dotnet test GrblSimulator.Tests --filter ProtocolConformance`
-4. `dotnet test GrblPilot.Core.Tests` / `GrblPilot.IntegrationTests` / `GrblPilot.E2ETests`
+3. `dotnet test GrblPilot.Simulator.Tests --filter ProtocolConformance`
+4. `dotnet test GrblPilot.UnitTests` / `GrblPilot.IntegrationTests` / `GrblPilot.E2ETests`

@@ -10,7 +10,7 @@
 
 using FluentAssertions;
 using GrblPilot.Core.Job;
-using GrblPilot.Wpf.ViewerHarness;
+using GrblPilot.ViewerHarness;
 using Xunit;
 
 namespace GrblPilot.UITests.Scenarios;

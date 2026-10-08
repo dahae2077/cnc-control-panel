@@ -9,7 +9,7 @@
 
       1. fetches the upstream files the document pins (commit SHAs) and compares the byte table,
          the state names, the report fields, the planner depth and the tool-change wording
-      2. compares the simulator's own constants (GrblSimulator/GrblCommands.cs) with the document
+      2. compares the simulator's own constants (GrblPilot.Simulator/GrblCommands.cs) with the document
 
     Step 2 always runs, so the script is useful without a network (-Offline).
 
@@ -27,7 +27,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $docPath = Join-Path $RepoRoot 'agent/specs/grbl-protocol.md'
-$simConstantsPath = Join-Path $RepoRoot 'GrblSimulator/GrblCommands.cs'
+$simConstantsPath = Join-Path $RepoRoot 'GrblPilot.Simulator/GrblCommands.cs'
 $workspace = Join-Path $env:TEMP 'grblpilot-protocol-verify'
 
 # Upstream, pinned so a run is reproducible. Bumping these is a deliberate act: the document
@@ -148,7 +148,7 @@ if (-not (Test-Path $simConstantsPath)) { throw "Not found: $simConstantsPath" }
 # exist are checked - both in the app's constants and in the simulator's copy of them.
 $constantFiles = @(
     @{ Label = '앱(GrblConstants)'; Path = Join-Path $RepoRoot 'GrblPilot.Core/Grbl/GrblConstants.cs' }
-    @{ Label = '시뮬레이터(GrblCommands)'; Path = Join-Path $RepoRoot 'GrblSimulator/GrblCommands.cs' }
+    @{ Label = '시뮬레이터(GrblCommands)'; Path = Join-Path $RepoRoot 'GrblPilot.Simulator/GrblCommands.cs' }
 )
 
 foreach ($file in $constantFiles) {

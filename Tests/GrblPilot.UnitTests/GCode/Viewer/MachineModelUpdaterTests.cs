@@ -1,0 +1,259 @@
+using GrblPilot.Core.GCode;
+using GrblPilot.Core.GCode.Viewer;
+using GrblPilot.Core.Job;
+using GrblPilot.Core.Machine;
+using GrblPilot.Core.Protocol;
+
+using GrblPilot.Core.GCode.Enums;
+using GrblPilot.Core.GCode.Data;
+
+namespace GrblPilot.UnitTests.GCode.Viewer;
+
+/// <summary>
+/// The machine model used to be a model nobody fed: positions and travel stayed zero, so a program
+/// reading <c>#5001</c> or asking for another work coordinate system saw a machine at the origin
+/// with no limits. These pin the mirror that keeps it current.
+/// </summary>
+public class MachineModelUpdaterTests
+{
+    // The protocol implements the settings half too, so one substitute stands in for both.
+    private readonly IControllerProtocol _controller = Substitute.For<IControllerProtocol>();
+    private readonly IJobRunner _jobs = Substitute.For<IJobRunner>();
+    private readonly MachineState _state = new();
+
+    private MachineModelUpdater CreateUpdater() => new(_controller, _controller, _state, _jobs);
+
+    private void SendReport(Action<ControllerState> configure)
+    {
+        var report = new ControllerState();
+        configure(report);
+        _controller.StateChanged += Raise.Event<EventHandler<ControllerState>>(_controller, report);
+    }
+
+    [Fact]
+    public void StatusReport_MirrorsPositionIntoTheModel()
+    {
+        using var updater = CreateUpdater();
+
+        SendReport(r => r.MachinePosition = new Point6D { X = 12.5, Y = -3d, Z = -1d });
+
+        _state.MachinePosition.X.Should().Be(12.5);
+        _state.MachinePosition.Y.Should().Be(-3d);
+        _state.MachinePosition.Z.Should().Be(-1d);
+    }
+
+    [Fact]
+    public void StatusReport_MirrorsSpindleAndCoolant()
+    {
+        using var updater = CreateUpdater();
+
+        SendReport(r =>
+        {
+            r.SpindleState = 'C';
+            r.Mist = true;
+            r.Flood = true;
+        });
+
+        _state.SpindleState.Should().Be(SpindleState.CCW);
+        _state.CoolantState.Should().HaveFlag(CoolantState.Mist);
+        _state.CoolantState.Should().HaveFlag(CoolantState.Flood);
+    }
+
+    [Fact]
+    public void StatusReport_RecordsTheActiveCoordinateSystem()
+    {
+        using var updater = CreateUpdater();
+
+        SendReport(r => r.WorkCoordinateSystem = "G57");
+
+        _state.ActiveCoordinateSystem.Id.Should().Be(57);
+        _state.ActiveCoordinateSystem.Code.Should().Be("G57");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("M")]
+    [InlineData("G28")]
+    [InlineData("G99")]
+    public void StatusReport_IgnoresCoordinateSystemsThatAreNotWorkOffsets(string code)
+    {
+        using var updater = CreateUpdater();
+
+        SendReport(r => r.WorkCoordinateSystem = code);
+
+        _state.ActiveCoordinateSystem.Id.Should().Be(54, "G54 is the default");
+    }
+
+    [Fact]
+    public void StatusReport_RecordsTheCoordinateSystemsBeyondG59()
+    {
+        using var updater = CreateUpdater();
+
+        SendReport(r => r.WorkCoordinateSystem = "G59.1");
+
+        _state.ActiveCoordinateSystem.Code.Should().Be("G59.1");
+        _state.ActiveCoordinateSystem.Id.Should().Be(60, "the system number plus 53: G59.1 is the seventh");
+    }
+
+    [Fact]
+    public async Task RefreshTravel_ReadsTheTravelLimits()
+    {
+        _controller.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<ControllerSetting>
+        {
+            Setting(130, "200.000"),
+            Setting(131, "150.000"),
+            Setting(132, "80.000"),
+            Setting(100, "800.000"),
+        });
+
+        using var updater = CreateUpdater();
+
+        (await updater.RefreshTravelAsync()).Should().BeTrue();
+
+        _state.MaxTravel.X.Should().Be(200d);
+        _state.MaxTravel.Y.Should().Be(150d);
+        _state.MaxTravel.Z.Should().Be(80d);
+    }
+
+    /// <summary>
+    /// 스핀들 범위는 설정에만 있다($31 최소, $30 최대). 슬라이더가 그 범위로 스케일되려면 여기서
+    /// 읽어 모델에 넣어야 한다.
+    /// </summary>
+    [Fact]
+    public async Task RefreshTravel_AlsoReadsTheSpindleRange()
+    {
+        _controller.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<ControllerSetting>
+        {
+            Setting(30, "24000"),
+            Setting(31, "500"),
+        });
+
+        using var updater = CreateUpdater();
+
+        await updater.RefreshTravelAsync();
+
+        _state.SpindleMaxRPM.Should().Be(24000d);
+        _state.SpindleMinRPM.Should().Be(500d);
+    }
+
+    /// <summary>
+    /// $30 이 0 이면 가변 주축이 없는 컨트롤러다 — 범위를 지어내지 않는다. 슬라이더가 0~0 으로
+    /// 스케일되면 안 되므로 패널은 비활성으로 둔다.
+    /// </summary>
+    [Fact]
+    public async Task RefreshTravel_WithoutAMaxSpindleSpeed_LeavesTheRangeUnset()
+    {
+        _controller.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<ControllerSetting>
+        {
+            Setting(30, "0"),
+            Setting(31, "100"),
+        });
+
+        using var updater = CreateUpdater();
+
+        await updater.RefreshTravelAsync();
+
+        _state.SpindleMaxRPM.Should().Be(0d, "the controller has no variable spindle to scale against");
+        _state.SpindleMinRPM.Should().Be(0d);
+    }
+
+    [Fact]
+    public void ApplyTravel_IgnoresASettingsListWithoutTravelLimits()
+    {
+        using var updater = CreateUpdater();
+
+        updater.ApplyTravel([Setting(100, "800.000")]);
+
+        _state.MaxTravel.X.Should().Be(0d);
+    }
+
+    [Fact]
+    public async Task RefreshTravel_ReportsFailureWhenTheControllerDoesNotAnswer()
+    {
+        _controller.LoadSettingsAsync(Arg.Any<CancellationToken>())
+            .Returns<IReadOnlyList<ControllerSetting>>(_ => throw new TimeoutException("no answer"));
+
+        using var updater = CreateUpdater();
+
+        (await updater.RefreshTravelAsync()).Should().BeFalse();
+        _state.MaxTravel.X.Should().Be(0d);
+    }
+
+    [Fact]
+    public async Task FirstStatusReport_AsksForTheTravelLimitsOnce()
+    {
+        _controller.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<ControllerSetting>
+        {
+            Setting(130, "200.000")
+        });
+
+        using var updater = CreateUpdater();
+
+        SendReport(r => r.MachinePosition = new Point6D { X = 1d });
+        SendReport(r => r.MachinePosition = new Point6D { X = 2d });
+
+        // The load runs in the background; give it the chance to finish.
+        for (int i = 0; i < 50 && _state.MaxTravel.X == 0d; i++)
+            await Task.Delay(10);
+
+        _state.MaxTravel.X.Should().Be(200d);
+        await _controller.Received(1).LoadSettingsAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task StatusReport_WhileAProgramRuns_DoesNotReadSettings()
+    {
+        // Command traffic during a job breaks the stream: the settings commands answer with "ok"
+        // too, and the job reads those as the acknowledgements of its own lines.
+        _controller.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<ControllerSetting>
+        {
+            Setting(130, "200.000")
+        });
+        _jobs.State.Returns(JobState.Running);
+
+        using var updater = CreateUpdater();
+
+        SendReport(r => r.MachinePosition = new Point6D { X = 1d });
+        SendReport(r => r.MachinePosition = new Point6D { X = 2d });
+        await Task.Delay(100);
+
+        await _controller.DidNotReceive().LoadSettingsAsync(Arg.Any<CancellationToken>());
+        _state.MaxTravel.X.Should().Be(0d);
+    }
+
+    [Fact]
+    public async Task StatusReport_AfterTheProgramRuns_StillReadsTheTravelLimits()
+    {
+        _controller.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<ControllerSetting>
+        {
+            Setting(130, "200.000")
+        });
+        _jobs.State.Returns(JobState.Running);
+
+        using var updater = CreateUpdater();
+        SendReport(r => r.MachinePosition = new Point6D { X = 1d });
+
+        _jobs.State.Returns(JobState.Idle);
+        SendReport(r => r.MachinePosition = new Point6D { X = 2d });
+
+        for (int i = 0; i < 50 && _state.MaxTravel.X == 0d; i++)
+            await Task.Delay(10);
+
+        _state.MaxTravel.X.Should().Be(200d, "the limits are read once the machine is free again");
+    }
+
+    [Fact]
+    public async Task StatusReport_WhenTheTravelLimitsAreKnown_DoesNotReadSettings()
+    {
+        _state.SetMaxTravel(new Point6D { X = 300d, Y = 200d, Z = 100d });
+
+        using var updater = CreateUpdater();
+
+        SendReport(r => r.MachinePosition = new Point6D { X = 1d });
+        await Task.Delay(100);
+
+        await _controller.DidNotReceive().LoadSettingsAsync(Arg.Any<CancellationToken>());
+    }
+
+    private static ControllerSetting Setting(int id, string value) => new(id, value);
+}

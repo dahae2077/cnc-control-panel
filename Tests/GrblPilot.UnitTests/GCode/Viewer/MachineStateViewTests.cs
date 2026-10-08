@@ -1,0 +1,123 @@
+using GrblPilot.Core.GCode;
+using GrblPilot.Core.GCode.Tokens;
+using GrblPilot.Core.GCode.Viewer;
+using GrblPilot.Core.Machine;
+
+using GrblPilot.Core.GCode.Data;
+
+namespace GrblPilot.UnitTests.GCode.Viewer;
+
+/// <summary>
+/// Pins what the NGC expression evaluator sees: <c>#5001</c> (machine position) comes from the
+/// machine model, and <c>#5221</c>-style coordinate system reads come from the offsets the
+/// controller reported, not just the active one.
+/// </summary>
+public class MachineStateViewTests
+{
+    private readonly MachineState _state = new();
+    private readonly WorkOffsetSource _offsets = new();
+
+    private MachineStateView CreateView() => new(_state, _offsets);
+
+    [Fact]
+    public void GetPosition_ReadsTheMachineModel()
+    {
+        _state.SetMachinePosition(new Point6D { X = 7d, Y = 8d, Z = 9d });
+
+        MachineStateView view = CreateView();
+
+        view.GetPosition(0).Should().Be(7d);
+        view.GetPosition(1).Should().Be(8d);
+        view.GetPosition(2).Should().Be(9d);
+    }
+
+    [Fact]
+    public void GetPosition_ForAnUnknownAxis_IsZero()
+    {
+        _state.SetMachinePosition(new Point6D { X = 7d });
+
+        CreateView().GetPosition(42).Should().Be(0d);
+    }
+
+    [Fact]
+    public void CoordSystem_ReportsTheActiveSystemAsNgcNumbersIt()
+    {
+        _state.SetActiveCoordinateSystem(new CoordinateSystem { Id = 57, Code = "G57" });
+
+        CreateView().CoordSystem.Should().Be(4, "G54 is 1, so G57 is 4");
+    }
+
+    [Fact]
+    public void GetCoordSystem_ReadsTheOffsetsTheControllerReported()
+    {
+        // The parameter numbers #5221..#5390 index the systems: 0 is G54, 5 is G59, 8 is G59.3.
+        _offsets.SetOffset(5, new Point3D(1d, 2d, 3d));   // G58
+
+        MachineStateView view = CreateView();
+        var system = view.GetCoordSystem(4);
+
+        system.Code.Should().Be("G58");
+        system.Values[0].Should().Be(1d);
+        system.Values[1].Should().Be(2d);
+        system.Values[2].Should().Be(3d);
+    }
+
+    [Fact]
+    public void GetCoordSystem_ForASystemThatWasNotReported_IsZero()
+    {
+        _offsets.SetOffset(1, new Point3D(10d, 0d, 0d));   // only G54
+
+        MachineStateView view = CreateView();
+
+        view.GetCoordSystem(1).Values[0].Should().Be(0d);
+        view.GetCoordSystem(9).Values[0].Should().Be(0d, "9 is past G59.3");
+        view.GetCoordSystem(0).Values[0].Should().Be(10d);
+    }
+
+    [Fact]
+    public void GetCoordSystem_ReadsTheSystemsBeyondG59()
+    {
+        _offsets.SetOffset(7, new Point3D(1d, 2d, 3d));   // G59.1
+
+        var system = CreateView().GetCoordSystem(6);
+
+        system.Code.Should().Be("G59.1");
+        system.Id.Should().Be(7, "the system number: G54 is 1, so G59.1 is 7");
+        system.Values[0].Should().Be(1d);
+    }
+
+    [Fact]
+    public void GetPredefinedPositions_ReadTheOffsetsTheControllerReported()
+    {
+        // G28/G30 are not coordinate systems in the # sense; the panel's $# response and the
+        // NGC parameters #5161/#5181 both come through these two reads.
+        _offsets.SetPredefinedPosition(1, new Point3D(1d, 2d, 3d));   // G28
+        _offsets.SetPredefinedPosition(2, new Point3D(-1d, 0d, 0d));  // G30
+
+        MachineStateView view = CreateView();
+
+        view.GetG28Position(0).Should().Be(1d);
+        view.GetG28Position(1).Should().Be(2d);
+        view.GetG28Position(2).Should().Be(3d);
+        view.GetG30Position(0).Should().Be(-1d);
+        view.GetG30Position(42).Should().Be(0d, "an axis that does not exist");
+    }
+
+    [Fact]
+    public void GetG92Offset_ReadsTheMachineModel()
+    {
+        _state.SetG92Offset(new Point6D { X = -1d, Y = 2d });
+
+        MachineStateView view = CreateView();
+
+        view.GetG92Offset(0).Should().Be(-1d);
+        view.GetG92Offset(1).Should().Be(2d);
+        view.G92Active.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ScaleFactor_DefaultsToOneForAnUnknownAxis()
+    {
+        CreateView().GetScaleFactor(42).Should().Be(1d);
+    }
+}

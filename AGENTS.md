@@ -21,7 +21,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 
 저장소는 **작업 대상물 / 에이전트 부속물 / 사용자 보고서** 세 갈래로만 나눈다.
 
-- **작업 대상물은 루트에 그대로 둔다** — 제품 프로젝트(`GrblPilot.*`) · 테스트(`Tests/`) · 시뮬레이터(`GrblSimulator/`) · 솔루션 · 표준 문서. **이것들은 우리가 만들고 고치는 코드이지 에이전트 부속물이 아니다 — `agent/` 로 옮기지 않는다.**
+- **작업 대상물은 루트에 그대로 둔다** — 제품 프로젝트(`GrblPilot.*`) · 테스트(`Tests/`) · 시뮬레이터(`GrblPilot.Simulator/`) · 솔루션 · 표준 문서. **이것들은 우리가 만들고 고치는 코드이지 에이전트 부속물이 아니다 — `agent/` 로 옮기지 않는다.**
 - **에이전트가 쓰거나 참고하는 부속물은 `agent/` 한 곳**에 모은다(아래 표).
 - **사용자 보고서는 `docs/`** — 에이전트는 읽지 않는다.
 
@@ -60,8 +60,8 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 | `GrblPilot.Core` | `net10.0` | **순수 .NET만** (UI 프레임워크·System.Drawing 금지) |
 | `GrblPilot.Infrastructure` | `net10.0` | System.IO.Ports, System.Net.Sockets |
 | `GrblPilot.UI` | `net10.0` | **UI 프레임워크 무의존** — CommunityToolkit.Mvvm만 (ViewModel 공유 계층) |
-| `GrblPilot.Wpf.App` | `net10.0-windows` | WPF(.NET 10) + Generic Host (**단일 UI 헤드**) |
-| `GrblPilot.Wpf.ViewerHarness` | `net10.0-windows` | WPF 뷰어 단독 하네스(`--measure`로 FPS 실측) |
+| `GrblPilot.App` | `net10.0-windows` | WPF(.NET 10) + Generic Host (**단일 UI 헤드**) |
+| `GrblPilot.ViewerHarness` | `net10.0-windows` | WPF 뷰어 단독 하네스(`--measure`로 FPS 실측) |
 | `GrblPilot.UITests` (경로 `Tests/GrblPilot.UITests`) | `net10.0-windows` | WPF in-process 시나리오 하네스(실기 경로) |
 
 ### UI (WPF) / MVVM
@@ -89,11 +89,11 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 | **비즈니스 로직 수정 시 테스트 먼저 작성** (Red → Green) | 회귀 방지 |
 | **View 배선도 테스트로 고정** (in-process 하네스 시나리오) | "무반응 버튼" 같은 무음 실패 방지 — `surface-wired` 감사가 활성 버튼 전수 검사 |
 | `dotnet test` 통과 후에만 작업 완료 | CI 파이프라인 |
-| **테스트는 `Tests/` 하위에만 만든다** | 새 테스트 프로젝트·테스트 파일은 저장소 루트의 `Tests/<프로젝트>/` 에 둔다 — 제품 코드와 테스트를 최상위에서 가른다. `GrblPilot.slnx` 에도 `Tests/…` 경로로 등록한다. slnx 밖 구성요소(`GrblSimulator`)의 테스트도 `Tests/GrblSimulator.Tests/` 로 같이 모은다 |
+| **테스트는 `Tests/` 하위에만 만든다** | 새 테스트 프로젝트·테스트 파일은 저장소 루트의 `Tests/<프로젝트>/` 에 둔다 — 제품 코드와 테스트를 최상위에서 가른다. `GrblPilot.slnx` 에도 `Tests/…` 경로로 등록한다. slnx 밖 구성요소(`GrblPilot.Simulator`)의 테스트도 `Tests/GrblPilot.Simulator.Tests/` 로 같이 모은다 |
 
 ### UI 시나리오 테스트 · 디버그 시스템
 
-`GrblPilot.UITests`는 **실기 경로**를 검증한다. GrblSimulator를 테스트 프로세스 안에서 임시 포트로
+`GrblPilot.UITests`는 **실기 경로**를 검증한다. GrblPilot.Simulator를 테스트 프로세스 안에서 임시 포트로
 띄우고, 실제 앱 호스트(`AddGrblPilotWpfApp()`)의 창을 **실제로 띄우되 활성화하지 않고**(`ShowActivated=false`) 렌더한 뒤 **실제 TCP**로 연결한다.
 통신 모의는 `GrblPilot.IntegrationTests`에만 둔다.
 
@@ -128,7 +128,7 @@ UI 는 멈추지 않아야 한다.**
 | **단절을 화면으로 고정** | 표면을 바꾸면 `LinkLossUiTests` 처럼 **VM 값이 아니라 실제로 그려진 컨트롤**(`TextBlock.IsVisible`)까지 단언한다 |
 
 > 뷰어·잡 로직이 의심될 때는 **앱 전체(시뮬레이터+호스트)를 띄우지 말고** 뷰어 단독 하네스를 쓴다:
-> `dotnet run --project GrblPilot.Wpf.ViewerHarness` — G코드 주입(1천/1만/5만줄) · 실행 라인 통지 ·
+> `dotnet run --project GrblPilot.ViewerHarness` — G코드 주입(1천/1만/5만줄) · 실행 라인 통지 ·
 > **FPS·프레임 계기판** · 뷰어 명령 일체 · `링크 침묵`/`긴 이동 15초` 재현 버튼.
 > 실측 기준: 5만 줄(세그먼트 50,002) 실행 중 **평균 45~51 FPS / 최소 15~23 / 마지막 49~59**
 > (WPF 헤드, 4회 반복) — 뷰어 단독으로는 멈추지 않는다. `--measure=50000:10`로 같은 측정을 다시 한다
@@ -161,7 +161,7 @@ topmost), 키·마우스를 주입하거나(`SendKeys`, `mouse_event`, `SetCurso
 
 | 규칙 | 내용 |
 |------|------|
-| **기본 수단은 in-process 하네스** | `GrblPilot.UITests`는 in-process GrblSimulator + 실제 창(`ShowActivated=false`)으로 렌더하고 `AutomationId`/컨트롤 API로 조작한다. **포커스를 건드리지 않는다.** UI를 관찰·검증할 때는 이 경로를 먼저 쓴다 |
+| **기본 수단은 in-process 하네스** | `GrblPilot.UITests`는 in-process GrblPilot.Simulator + 실제 창(`ShowActivated=false`)으로 렌더하고 `AutomationId`/컨트롤 API로 조작한다. **포커스를 건드리지 않는다.** UI를 관찰·검증할 때는 이 경로를 먼저 쓴다 |
 | **조작 방식** | 조작은 `AutomationId` + `AutomationPeer` 패턴, 그리고 컨트롤이 공개한 API(`JogButton.Press/Release`, `NumericField` 커맨드)로 한다. 좌표 클릭·마우스/키 주입은 **금지**(합성 라우티드 이벤트도 창을 활성화시킨다) |
 | **픽셀이 필요하면 하네스가 찍는다** | 하네스는 실제 WPF 프레임을 렌더하므로 `screen.png`(실패 번들, `Ui.Capture`)로 픽셀을 볼 수 있다. `view_image`로 그 PNG를 읽어라 |
 | **실기 창 검증은 금지가 아니라 `ask` 대상** | "실제 모니터에 뜬 창"을 봐야만 하는 상황이면 **먼저 사용자에게 물어라**. 허락받았더라도 포커스를 훔치지 않는 방식만 쓴다 |
@@ -181,9 +181,9 @@ topmost), 키·마우스를 주입하거나(`SendKeys`, `mouse_event`, `SetCurso
 
 | 규칙 | 내용 |
 |------|------|
-| **절차는 스크립트 하나로 한다** | `pwsh agent/tools/build-and-run.ps1` — ① `GrblPilot.Wpf.App`·`GrblPilot.Wpf.ViewerHarness` 중 떠 있는 것을 강제 종료(파일 핸들이 풀릴 때까지 기다린다) → ② `dotnet build GrblPilot.slnx` (**실패하면 아무것도 시작하지 않는다**) → ③ 새로 빌드한 앱 실행(시작 직후 죽으면 그대로 실패로 보고한다) |
-| **시뮬레이터도 exe 를 잠근다 — 빌드 전에는 떠 있으면 안 된다** | `GrblSimulator` 는 `GrblPilot.slnx` 밖이지만 **`GrblPilot.UITests` 가 `GrblSimulator.csproj` 를 참조**하므로 이 빌드가 `GrblSimulator.exe` 를 쓴다 — 떠 있으면 같은 `MSB3027` 로 **솔루션 전체 빌드가 실패한다**(실측 2026-10-05: `파일이 "GrblSimulator (25780)"에 의해 잠겨 있습니다` → `dotnet build GrblPilot.slnx` exit 1). 그래서 순서는 **빌드 → 시뮬레이터 → 앱**이다(`run-app-with-simulator.ps1` 도 먼저 떠 있는 것을 정리하고 빌드한 뒤 띄운다). 종료 목록(`build-and-run.ps1`)에는 넣지 않는다 — 넣으면 아래 "샘플 G코드" 자동 로드가 함께 사라지고, 빌드는 시뮬레이터가 **떠 있을 때만** 막힌다 |
-| **샘플 G코드(`sample_face_100x100.nc`)는 시뮬레이터가 있어야 붙는다** | DEBUG 앱은 시작 **2초 뒤** `appsettings.json` 의 `Simulator` 절로 자동 접속하고, 성공하면 `Simulator:AutoLoadFile`(기본 `sample_face_100x100.nc` — 100×100 지그재그 면치기, 깊이 20 mm, 2,968줄. 밀링 마법사의 생성기로 만든 파일이고 출력 폴더에 복사돼 있다)을 로드한다. 작은 픽스처 `test_gcode.nc` 는 **테스트용**으로 남아 있다(`AppSettingsTests` 가 배포를 고정). 시뮬레이터가 없으면 **접속도 로드도 없이 조용히 지나간다**(로그: `GrblSimulator is not listening; skipping auto-connect.`) — 뷰어·프로그램 목록이 빈 채로 뜨는 "샘플이 사라졌다" 상태의 정체다. 되돌리려면 시뮬레이터를 먼저 띄운 뒤 앱을 띄운다(자동 접속은 **한 번만** 시도하므로 순서가 중요하다) |
+| **절차는 스크립트 하나로 한다** | `pwsh agent/tools/build-and-run.ps1` — ① `GrblPilot.App`·`GrblPilot.ViewerHarness` 중 떠 있는 것을 강제 종료(파일 핸들이 풀릴 때까지 기다린다) → ② `dotnet build GrblPilot.slnx` (**실패하면 아무것도 시작하지 않는다**) → ③ 새로 빌드한 앱 실행(시작 직후 죽으면 그대로 실패로 보고한다) |
+| **시뮬레이터도 exe 를 잠근다 — 빌드 전에는 떠 있으면 안 된다** | `GrblPilot.Simulator` 는 `GrblPilot.slnx` 밖이지만 **`GrblPilot.UITests` 가 `GrblPilot.Simulator.csproj` 를 참조**하므로 이 빌드가 `GrblPilot.Simulator.exe` 를 쓴다 — 떠 있으면 같은 `MSB3027` 로 **솔루션 전체 빌드가 실패한다**(실측 2026-10-05, 당시 이름 `GrblSimulator`: `파일이 "GrblSimulator (25780)"에 의해 잠겨 있습니다` → `dotnet build GrblPilot.slnx` exit 1). 그래서 순서는 **빌드 → 시뮬레이터 → 앱**이다(`run-app-with-simulator.ps1` 도 먼저 떠 있는 것을 정리하고 빌드한 뒤 띄운다). 종료 목록(`build-and-run.ps1`)에는 넣지 않는다 — 넣으면 아래 "샘플 G코드" 자동 로드가 함께 사라지고, 빌드는 시뮬레이터가 **떠 있을 때만** 막힌다 |
+| **샘플 G코드(`sample_face_100x100.nc`)는 시뮬레이터가 있어야 붙는다** | DEBUG 앱은 시작 **2초 뒤** `appsettings.json` 의 `Simulator` 절로 자동 접속하고, 성공하면 `Simulator:AutoLoadFile`(기본 `sample_face_100x100.nc` — 100×100 지그재그 면치기, 깊이 20 mm, 2,968줄. 밀링 마법사의 생성기로 만든 파일이고 출력 폴더에 복사돼 있다)을 로드한다. 작은 픽스처 `test_gcode.nc` 는 **테스트용**으로 남아 있다(`AppSettingsTests` 가 배포를 고정). 시뮬레이터가 없으면 **접속도 로드도 없이 조용히 지나간다**(로그: `GrblPilot.Simulator is not listening; skipping auto-connect.`) — 뷰어·프로그램 목록이 빈 채로 뜨는 "샘플이 사라졌다" 상태의 정체다. 되돌리려면 시뮬레이터를 먼저 띄운 뒤 앱을 띄운다(자동 접속은 **한 번만** 시도하므로 순서가 중요하다) |
 | **앱은 자기 폴더에서 띄운다** | 호스트는 `ContentRoot`(=**작업 디렉터리**)에서 `appsettings.json` 을 읽는다 — 다른 디렉터리에서 띄우면 `Simulator` 설정 자체가 없어져 **아무 오류 없이** 자동 접속·샘플 로드가 꺼진다(실측: 작업 디렉터리를 주지 않고 띄운 앱의 로그에 `Content root path: c:\Windows\System32\spool\drivers\x64\3` 가 찍혔고, 그 인스턴스는 접속도 로드도 하지 않았다). `build-and-run.ps1` 이 작업 디렉터리를 앱의 출력 폴더로 맞춘다 |
 | **테스트까지 돌릴 때는 `-NoStart`** | 앱을 띄워 둔 채 `dotnet test` 를 돌리면 그 빌드가 다시 exe 에 막힌다. 빌드만 필요하면 `pwsh agent/tools/build-and-run.ps1 -NoStart` |
 | **정리만 할 때는 `-Stop`** | 종료만 하고 끝낸다(`run-app-with-simulator.ps1 -Stop` 과 같은 목적) |
@@ -192,7 +192,7 @@ topmost), 키·마우스를 주입하거나(`SendKeys`, `mouse_event`, `SetCurso
 | **포커스 계약과의 경계** | 이 앱은 사용자의 **실제 창**이라 포커스를 가져올 수 있다. 띄우는 것은 빌드 절차의 일부지만 **검증용 창은 남기지 않는다**(`-Stop`). UI 검증의 기본 수단은 여전히 in-process 하네스(위 절)다 |
 | **기계가 멈춰 있을 때만 종료한다** | 앱은 **송신기**다 — 잡을 스트리밍하는 도중 강제 종료하면 컨트롤러는 그대로 계속 움직인다. 잡 중이면 종료하지 않고 먼저 정지시키거나 사용자에게 확인한다. 스크립트도 앱을 종료할 때 그 줄(`the app is the sender — …`)을 함께 출력한다 |
 | **에이전트가 띄울 때는 `-Detached`** | 에이전트의 셸은 **자기가 시작한 프로세스를 명령이 끝날 때 회수**한다 — 그래서 `Start-Process` 로 띄운 앱은 화면에 나타났다가 곧 사라진다(실측: 한 명령에서 창이 뜨고 `Responding=True` 였는데 다음 명령에서는 없었고, 이벤트 로그에 크래시도 없었다). `-Detached` 는 WMI(`Win32_Process.Create`)로 만들어 셸 밖에 둔다(실측: 이 방식은 살아남는다). 사람의 터미널에서는 필요 없다 |
-| **`dotnet run --project GrblPilot.Wpf.App` 도 빌드를 한다** | 실행 중 인스턴스가 있으면 같은 이유로 실패한다. 앱을 띄우는 경로는 이 스크립트로 통일한다 |
+| **`dotnet run --project GrblPilot.App` 도 빌드를 한다** | 실행 중 인스턴스가 있으면 같은 이유로 실패한다. 앱을 띄우는 경로는 이 스크립트로 통일한다 |
 
 ### UI 디버깅 — 스크린샷 + 비전 해석
 
@@ -263,7 +263,7 @@ WPF 이행 후에는 실패 번들의 `screen.png` 가 **실제 창 렌더**(`Re
 
 ```powershell
 dotnet tool install -g dotnet-stack          # 없으면 먼저 설치한다(설치가 되면 여기서 대개 끝난다)
-Get-Process testhost,GrblPilot.Wpf.App | Sort-Object CPU -Descending |
+Get-Process testhost,GrblPilot.App | Sort-Object CPU -Descending |
   Select-Object Id,ProcessName,@{n='cpu';e={[int]$_.CPU}},Threads   # 뜨거운 프로세스·스레드 찾기
 dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME 표시된 스레드가 범인이다
 ```
@@ -371,8 +371,10 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 
 ### 네이밍
 
-- 네임스페이스: `GrblPilot.Core.GCode`, `GrblPilot.Infrastructure`, `GrblPilot.UI.Features.<기능>`, `GrblPilot.UI.Shell`, `GrblPilot.Wpf.App.Features.<기능>`, `GrblPilot.Wpf.App.Shell`, `GrblPilot.Wpf.App.Controls`
-- **기능 폴더 = 네임스페이스**: ViewModel·모듈은 `GrblPilot.UI/Features/<기능>/`에, 그 기능의 패널 뷰는 `GrblPilot.Wpf.App/Features/<기능>/`에 있고 네임스페이스도 각각 `…Features.<기능>`이다. 폴더와 네임스페이스가 어긋나면 에이전트가 경로로 책임을 찾지 못한다. 셸이 호스팅하는 뷰(MainWindow·GrblTabView·StatusBarView)는 `Shell/`
+- **프로젝트 이름 = `GrblPilot.<계층>`** — `GrblPilot.Core` · `GrblPilot.Infrastructure` · `GrblPilot.UI` · `GrblPilot.App`(WPF 헤드 — `Wpf` 를 붙이지 않는다) · `GrblPilot.ViewerHarness` · `GrblPilot.Simulator`. **폴더 이름 = 어셈블리 이름 = 루트 네임스페이스**로 같은 이름을 쓴다(`GrblSimulator` 처럼 접두사 없는 이름을 만들지 않는다)
+- **테스트 프로젝트 이름** — 앱의 테스트는 종류로: `Tests/GrblPilot.UnitTests`(Core+Infrastructure 단위) · `Tests/GrblPilot.IntegrationTests` · `Tests/GrblPilot.UITests`. 부속 도구의 테스트는 대상으로: `Tests/GrblPilot.Simulator.Tests`. 전부 `Tests/` 아래
+- 네임스페이스: `GrblPilot.Core.GCode`, `GrblPilot.Infrastructure`, `GrblPilot.UI.Features.<기능>`, `GrblPilot.UI.Shell`, `GrblPilot.App.Features.<기능>`, `GrblPilot.App.Shell`, `GrblPilot.App.Controls`
+- **기능 폴더 = 네임스페이스**: ViewModel·모듈은 `GrblPilot.UI/Features/<기능>/`에, 그 기능의 패널 뷰는 `GrblPilot.App/Features/<기능>/`에 있고 네임스페이스도 각각 `…Features.<기능>`이다. 폴더와 네임스페이스가 어긋나면 에이전트가 경로로 책임을 찾지 못한다. 셸이 호스팅하는 뷰(MainWindow·GrblTabView·StatusBarView)는 `Shell/`
 - 인터페이스: `IXxx` (예: `IGCodeParser`, `IGrblProtocol`)
 - 구현체: `Xxx` (예: `GCodeParser`, `GrblProtocol`)
 - ViewModel: `XxxViewModel` (예: `JobViewModel`)
@@ -383,7 +385,7 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 ## 프로젝트
 
 - **스택**: C# / .NET 10, **WPF 단일 UI 헤드** — Avalonia 헤드와 그 테스트(`GrblPilot.Avalonia.App`·`GrblPilot.E2ETests`·`GrblPilot.ViewerHarness`)는 2026-10-05에 삭제(이력은 git에 있다). FlaUI 기반 자동화는 채택하지 않았다
-- **솔루션**: `GrblPilot.slnx` (8개 프로젝트 — 제품 5개: Core · Infrastructure · UI · Wpf.App · Wpf.ViewerHarness / **`Tests/` 아래 3개**: Core.Tests · IntegrationTests · UITests). `GrblSimulator` 와 그 테스트는 slnx 밖에 있고 테스트만 `Tests/GrblSimulator.Tests/` 에 있다
+- **솔루션**: `GrblPilot.slnx` (8개 프로젝트 — 제품 5개: Core · Infrastructure · UI · App · ViewerHarness / **`Tests/` 아래 3개**: UnitTests · IntegrationTests · UITests). `GrblPilot.Simulator` 와 그 테스트는 slnx 밖에 있고 테스트만 `Tests/GrblPilot.Simulator.Tests/` 에 있다
 - **레거시 v2 트리**: `CNC *`·`ioSender`·`ioSender XL`·`Grbl Config App`(구 솔루션 `ioSender/ioSender.slnx` 포함)는 제거됨 — 이력은 git에 있다
 - **소스**: https://github.com/terjeio/ioSender
 
@@ -400,14 +402,14 @@ pwsh agent/tools/build-and-run.ps1 -NoStart    # 빌드만 (dotnet test 를 이�
 pwsh agent/tools/build-and-run.ps1 -Stop       # 실행 중 인스턴스 종료만
 
 # 앱 실행 (WPF) — 빌드도 하므로 실행 중 인스턴스가 있으면 실패한다. 위 스크립트를 쓴다
-dotnet run --project GrblPilot.Wpf.App
+dotnet run --project GrblPilot.App
 
 # 테스트 — 단위(Core) + 순수 통합(모의 통신) + UI 시나리오(실기 시뮬레이터, 실제 창)
 # 테스트 프로젝트는 전부 Tests/ 하위에 있다 (새 테스트도 여기에 만든다)
-dotnet test Tests/GrblPilot.Core.Tests
+dotnet test Tests/GrblPilot.UnitTests
 dotnet test Tests/GrblPilot.IntegrationTests
 dotnet test Tests/GrblPilot.UITests
-dotnet test Tests/GrblSimulator.Tests/GrblSimulator.Tests.csproj
+dotnet test Tests/GrblPilot.Simulator.Tests/GrblPilot.Simulator.Tests.csproj
 
 # 수동 디버깅 — 시뮬레이터 + 앱을 함께 띄우고 로그를 남긴다 (-Stop으로 정리)
 # 시뮬레이터는 기본이 라인 단위 동기(planner 버퍼 1): ack 가 앞선 이동이 끝난 뒤에 나가므로
@@ -416,8 +418,8 @@ pwsh agent/tools/run-app-with-simulator.ps1
 pwsh agent/tools/run-app-with-simulator.ps1 -PlanBufferSize 15
 
 # 뷰어 단독 하네스 — FPS 계기판. --measure=줄수:초 로 측정만 하고 종료한다(포커스 비탈취)
-dotnet run --project GrblPilot.Wpf.ViewerHarness
-dotnet run --project GrblPilot.Wpf.ViewerHarness -- --measure=50000:10
+dotnet run --project GrblPilot.ViewerHarness
+dotnet run --project GrblPilot.ViewerHarness -- --measure=50000:10
 
 # 화면 확인 — 기본은 in-process 하네스(창을 활성화하지 않는다). 실기 창 캡처는 포커스를 훔치므로 사용자 허락 후에만
 pwsh agent/tools/screenshot-app.ps1 -Crop 0,150,1250,780 -Tag grbl-body
@@ -451,8 +453,8 @@ GrblPilot.slnx                      # 새 솔루션
 │   ├── Localization/              # ILocalizationService (문화권 전환 계약)
 │   ├── Controls/                  # 프레임워크 무의존 공용 로직 (NumericFieldViewModel 등)
 │   └── Extensions/                # AddGrblPilotUI() — 기능 모듈을 순회 등록
-├── GrblPilot.Wpf.App/              # WPF Views + DI Host (WinExe, net10.0-windows, 단일 UI 헤드)
-│   ├── Features/                  # 기능 패널 뷰 — 네임스페이스 GrblPilot.Wpf.App.Features.<기능>
+├── GrblPilot.App/              # WPF Views + DI Host (WinExe, net10.0-windows, 단일 UI 헤드)
+│   ├── Features/                  # 기능 패널 뷰 — 네임스페이스 GrblPilot.App.Features.<기능>
 │   │   └── <기능>/                 #   (Job/GCodeListView.xaml, MachineStatus/DROControl.xaml, …)
 │   ├── Shell/                     # 셸이 직접 호스팅하는 뷰 (MainWindow, GrblTabView, StatusBarView)
 │   ├── Controls/                  # 기능 무관 공용 컨트롤 (JogButton, NumericField, ToolpathCanvas, …)
@@ -463,14 +465,14 @@ GrblPilot.slnx                      # 새 솔루션
 │   ├── Extensions/                # AddGrblPilotWpfApp() — 유일한 컴포지션 루트 (+ AddGrblPilotWpfHost())
 │   ├── App.xaml(.cs)              # Generic Host 구성
 │   └── appsettings.json           # 배포됨 — Simulator/Logging 설정
-├── GrblPilot.Wpf.ViewerHarness/    # 뷰어 단독 하네스 (net10.0-windows) — FPS 계기판, --measure=줄수:초
-├── GrblSimulator/                  # 가상 GrblHAL 컨트롤러 (작업 대상물, slnx 밖) — 그 테스트는 Tests/GrblSimulator.Tests/
+├── GrblPilot.ViewerHarness/    # 뷰어 단독 하네스 (net10.0-windows) — FPS 계기판, --measure=줄수:초
+├── GrblPilot.Simulator/                  # 가상 GrblHAL 컨트롤러 (작업 대상물, slnx 밖) — 그 테스트는 Tests/GrblPilot.Simulator.Tests/
 ├── Tests/                          # 테스트 (작업 대상물) — 제품 코드와 최상위에서 분리. 새 테스트도 여기에 만든다
-│   ├── GrblPilot.Core.Tests/       # 단위 테스트
+│   ├── GrblPilot.UnitTests/       # 단위 테스트
 │   ├── GrblPilot.IntegrationTests/ # 순수 통합 테스트 (UI 프레임워크 무의존) — ViewModel·서비스·조합
-│   ├── GrblPilot.UITests/          # UI 시나리오 — in-process GrblSimulator + 실제 TCP + 실제 창
+│   ├── GrblPilot.UITests/          # UI 시나리오 — in-process GrblPilot.Simulator + 실제 TCP + 실제 창
 │   │   └── Support/                # UiPlatform(STA 소유)·UiSession·Ui(peer 패턴)·UiArtifacts(번들)
-│   └── GrblSimulator.Tests/        # 시뮬레이터 단위 테스트 — GrblSimulator 는 slnx 밖 독립 구성요소
+│   └── GrblPilot.Simulator.Tests/        # 시뮬레이터 단위 테스트 — GrblPilot.Simulator 는 slnx 밖 독립 구성요소
 ├── agent/                          # 에이전트가 쓰거나 참고하는 것 전부 — 스크립트·명세·픽스처·스크래치
 │   ├── tools/                      # 빌드·실행·디버깅 스크립트
 │   ├── specs/                      # 프로토콜 명세 (grbl-protocol.md · grblhal-protocol.md)
@@ -482,7 +484,7 @@ GrblPilot.slnx                      # 새 솔루션
 ### 의존성 그래프
 
 ```
-GrblPilot.Wpf.App ──── GrblPilot.UI ──── GrblPilot.Core
+GrblPilot.App ──── GrblPilot.UI ──── GrblPilot.Core
         │                      │                  │
         └──────────────────────┼── GrblPilot.Infrastructure
                                │         │
@@ -500,7 +502,7 @@ https://github.com/terjeio/ioSender 다.
 - **라이선스**: BSD 3-clause — 수정 시 저작권 헤더를 유지해야 함
 - **파일 헤더**: 모든 소스 파일은 `/* Name.cs - part of ioSender Core library * vX.XX / YYYY-MM-DD / Io Engineering (Terje Io) */`로 시작하며 BSD 라이선스 블록이 뒤따름
 - **네이밍**: 타입/메서드는 PascalCase, private 필드는 `_` 접두어
-- **지역화**: WPF 헤드는 `GrblPilot.Wpf.App/Locale/Strings.<culture>.xaml` 리소스 사전 + `ILocalizationService`로 전환(기본 문화권 `ko-KR`, `en-US` 제공). 새 문구는 반드시 리소스에 추가하고 XAML에는 키만 둔다
+- **지역화**: WPF 헤드는 `GrblPilot.App/Locale/Strings.<culture>.xaml` 리소스 사전 + `ILocalizationService`로 전환(기본 문화권 `ko-KR`, `en-US` 제공). 새 문구는 반드시 리소스에 추가하고 XAML에는 키만 둔다
   - **`<sys:String>` 의 값이 `{` 로 시작하면 안 된다.** 그 값은 *요소 콘텐츠*라 `{}` 이스케이프가 적용되지 않는다 — `{}{0}줄…` 로 쓰면 리터럴로 남아 `String.Format` 이 예외를 던지고, 그 예외는 바인딩이 삼켜 **화면에는 빈 값**으로 보인다. 게다가 모든 UI 시나리오가 "바인딩 경고 0" 을 단언하므로 **UI 테스트 전량이 실패**한다(실측: 118건). 포맷 문자열은 `프로그램: {0}줄…` 처럼 단어로 시작하라
   - 새 키는 두 사전(ko-KR·en-US)에 **같은 이름**으로 넣는다 — `LocalizationResourceTests` 가 뷰 키 존재와 문화권 간 키 동일성을 검사한다
 - **에러 처리 인프라**:

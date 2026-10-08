@@ -15,7 +15,7 @@ using System.Windows.Media.Imaging;
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
-using GrblPilot.Wpf.App.Rendering;
+using GrblPilot.App.Rendering;
 
 using GrblPilot.Core.GCode.Data;
 

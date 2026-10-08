@@ -16,7 +16,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
-using GrblPilot.Wpf.App.Controls;
+using GrblPilot.App.Controls;
 using Xunit.Abstractions;
 
 namespace GrblPilot.UITests.Scenarios;

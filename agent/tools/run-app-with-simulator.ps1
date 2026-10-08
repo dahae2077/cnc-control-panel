@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-    Starts the GrblSimulator and the GrblPilot WPF app for manual debugging, and stops
+    Starts the GrblPilot.Simulator and the GrblPilot WPF app for manual debugging, and stops
     both again.
 
 .DESCRIPTION
     The app's DEBUG build auto-connects to a simulator on the port configured in
-    GrblPilot.Wpf.App/appsettings.json ("Simulator:Port", default 2324) about two
+    GrblPilot.App/appsettings.json ("Simulator:Port", default 2324) about two
     seconds after start-up, so the simulator must be listening first — this script starts
     them in that order and keeps their output in log files.
 
@@ -25,7 +25,7 @@
 #>
 [CmdletBinding()]
 param(
-    # Must match "Simulator:Port" in GrblPilot.Wpf.App/appsettings.json for auto-connect.
+    # Must match "Simulator:Port" in GrblPilot.App/appsettings.json for auto-connect.
     [int]$Port = 2324,
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug',
 
@@ -87,16 +87,16 @@ if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 # The simulator is not part of GrblPilot.slnx, so build it on its own and find its output by
 # glob: the target framework folder (net10.0) moved once already, and a hardcoded path kept
 # launching a stale exe from the previous one without saying so.
-Write-Host "Building GrblSimulator $Configuration..."
-dotnet build (Join-Path $repo 'GrblSimulator\GrblSimulator.csproj') -c $Configuration -v q --nologo
+Write-Host "Building GrblPilot.Simulator $Configuration..."
+dotnet build (Join-Path $repo 'GrblPilot.Simulator\GrblPilot.Simulator.csproj') -c $Configuration -v q --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Simulator build failed.' }
 
-$simulatorExe = Get-ChildItem -Path (Join-Path $repo "GrblSimulator\bin\$Configuration") `
-        -Filter 'GrblSimulator.exe' -Recurse -File -ErrorAction SilentlyContinue |
+$simulatorExe = Get-ChildItem -Path (Join-Path $repo "GrblPilot.Simulator\bin\$Configuration") `
+        -Filter 'GrblPilot.Simulator.exe' -Recurse -File -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending |
     Select-Object -First 1 -ExpandProperty FullName
 
-$appExe = Join-Path $repo "GrblPilot.Wpf.App\bin\$Configuration\net10.0-windows\GrblPilot.Wpf.App.exe"
+$appExe = Join-Path $repo "GrblPilot.App\bin\$Configuration\net10.0-windows\GrblPilot.App.exe"
 
 foreach ($exe in @($simulatorExe, $appExe)) {
     if ([string]::IsNullOrEmpty($exe) -or -not (Test-Path $exe)) { throw "Not found: $exe" }

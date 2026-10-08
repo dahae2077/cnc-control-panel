@@ -1,4 +1,4 @@
-using GrblPilot.Wpf.App.Services;
+using GrblPilot.App.Services;
 using GrblPilot.Core.Diagnostics;
 
 namespace GrblPilot.UITests.Services;

@@ -15,7 +15,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Milling;
-using GrblPilot.Wpf.App.Features.Milling;
+using GrblPilot.App.Features.Milling;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit.Abstractions;
 

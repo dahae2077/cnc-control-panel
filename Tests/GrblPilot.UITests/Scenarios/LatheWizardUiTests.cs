@@ -16,7 +16,7 @@ using System.Windows.Media;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Lathe;
 using GrblPilot.UI.Features.Lathe;
-using GrblPilot.Wpf.App.Features.Lathe;
+using GrblPilot.App.Features.Lathe;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit.Abstractions;
 

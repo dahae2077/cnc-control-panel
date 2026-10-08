@@ -249,7 +249,7 @@ public sealed class Ui
     /// Both the tunnelling preview and the bubbling key event are raised, in that order, the way a real
     /// keyboard press reaches a control. Raising only <c>KeyDown</c> silently skipped handlers attached
     /// to <c>PreviewKeyDown</c> — measured with the MDI box's Up/Tab handling
-    /// (<see cref="GrblPilot.Wpf.App.Controls.MdiInput"/>), which does nothing until the preview event
+    /// (<see cref="GrblPilot.App.Controls.MdiInput"/>), which does nothing until the preview event
     /// arrives.
     /// </remarks>
     public void Key(string automationId, Key key)

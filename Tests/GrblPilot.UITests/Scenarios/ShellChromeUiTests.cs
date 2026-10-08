@@ -11,7 +11,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using GrblPilot.UI.Shell;
-using GrblPilot.Wpf.App.Features.ToolWindows;
+using GrblPilot.App.Features.ToolWindows;
 using Xunit.Abstractions;
 
 namespace GrblPilot.UITests.Scenarios;
@@ -188,8 +188,8 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
                     .Should().BeTrue("the connection bar must be laid out"));
 
             dialog.Should().NotBeNull();
-            Ui.RequireView<Wpf.App.Features.Connection.ConnectionView>(dialog!).Should()
-                .BeOfType<Wpf.App.Features.Connection.ConnectionView>();
+            Ui.RequireView<App.Features.Connection.ConnectionView>(dialog!).Should()
+                .BeOfType<App.Features.Connection.ConnectionView>();
 
             Output.WriteLine($"connection dialog title='{dialog!.Title}'");
         });

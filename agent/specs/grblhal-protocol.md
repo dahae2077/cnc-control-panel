@@ -1,6 +1,6 @@
 # GrblHAL Protocol Reference
 
-> GrblSimulator가 구현하는 GrblHAL 통신 프로토콜 명세.
+> GrblPilot.Simulator가 구현하는 GrblHAL 통신 프로토콜 명세.
 > GrblPilot (`GrblPilot.Core` + `GrblPilot.Infrastructure`) 소스에서 추출.
 >
 > **버전**: 1.1 / 2025-06-20
@@ -551,9 +551,9 @@ ok
 
 ---
 
-## 8. GrblSimulator 한계
+## 8. GrblPilot.Simulator 한계
 
-> 현재 GrblSimulator가 **의도적으로 미구현한** grblHAL 기능들.
+> 현재 GrblPilot.Simulator가 **의도적으로 미구현한** grblHAL 기능들.
 > 가상 장치 테스트 시 이 한계를 인지해야 한다.
 
 ### 8.1 미구현 RT 명령
@@ -606,9 +606,9 @@ ok
 
 ---
 
-## 9. GrblSimulator 구현 매핑
+## 9. GrblPilot.Simulator 구현 매핑
 
-| GrblPilot 소스 | GrblSimulator 파일 | 설명 |
+| GrblPilot 소스 | GrblPilot.Simulator 파일 | 설명 |
 |---|---|---|
 | `GrblConstants.cs` | `GrblCommands.cs` | RT 명령 바이트 + 시스템 명령 |
 | `GrblEnums.cs` | `VirtualMachine.cs` (GrblState) | 상태 enum |

@@ -1,0 +1,51 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>GrblPilot.App</RootNamespace>
+    <AssemblyName>GrblPilot.App</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!--
+      ThemeMode is [Experimental("WPF0001")] even in .NET 10, and the diagnostic is reported as an
+      error. Only IThemeService/App.xaml touch it.
+      Do NOT enable UseWindowsForms: it makes Application/Point/Color/Brushes/Pen/SystemFonts
+      ambiguous and the build collapses (measured).
+    -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The UI tests assert on internal app-layer services (hosted services, debug auto-connect)
+         without widening the public surface of the head. -->
+    <InternalsVisibleTo Include="GrblPilot.UITests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GrblPilot.Core\GrblPilot.Core.csproj" />
+    <ProjectReference Include="..\GrblPilot.Infrastructure\GrblPilot.Infrastructure.csproj" />
+    <ProjectReference Include="..\GrblPilot.UI\GrblPilot.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <!-- GCode fixtures loaded by DebugAutoConnect (Simulator:AutoLoadFile). test_gcode.nc is the
+         small one the tests use; the facing sample is what a DEBUG run opens with, so the viewer has
+         something of a real size to draw. Both live in the repository's agent/assets/ folder — the Link
+         keeps the deployed name, so Simulator:AutoLoadFile is unchanged. -->
+    <None Include="..\agent\assets\test_gcode.nc" Link="test_gcode.nc" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\agent\assets\sample_face_100x100.nc" Link="sample_face_100x100.nc" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -8,8 +8,8 @@
  */
 
 using System.Windows;
-using GrblPilot.Wpf.App.Controls;
-using GrblPilot.Wpf.App.Shell;
+using GrblPilot.App.Controls;
+using GrblPilot.App.Shell;
 using Xunit.Abstractions;
 
 namespace GrblPilot.UITests.Scenarios;

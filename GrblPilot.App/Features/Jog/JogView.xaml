@@ -1,0 +1,247 @@
+<UserControl x:Class="GrblPilot.App.Features.Jog.JogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:GrblPilot.UI.Features.Jog;assembly=GrblPilot.UI"
+             xmlns:controls="clr-namespace:GrblPilot.App.Controls"
+             controls:JogPanelInput.Target="{Binding}"
+             Focusable="True"
+             FocusVisualStyle="{x:Null}"
+             AutomationProperties.AutomationId="jog.view">
+
+    <!-- Keyboard jogging only works while this panel has focus. Clicking its background takes focus
+         and the frame colour reports that state (= the arrow keys jog). The Avalonia view used a
+         "focused" style class; the WPF equivalent is a DataTrigger on the panel's focus
+         (rules R7/R20). FocusAdorner does not exist in WPF — FocusVisualStyle does (rule R21).
+
+         Layout: X and Y are a cross — the direction an operator reaches for without reading — and Z
+         is a vertical pair to its right, the axis the head moves along. The rotary axes A/B/C follow,
+         one pair per row. X/Y and Z are 68 wide — half again the ~44px a fingertip needs, and what
+         fits the 320px column (76 before) — and X/Y are squares while Z takes the cross's height (the
+         same pad the probing widget uses); the A/B/C pairs stay 68x48, one row each. A plain Button
+         look is enough, so nothing here restyles the controls.
+
+         A/B/C pairs exist only for the axes the machine reports (StatusViewModel.HasAxisA…), and a
+         missing one is Collapsed: no row, and no room reserved for it either. -->
+    <UserControl.Resources>
+        <Style x:Key="JogFrameStyle" TargetType="Border">
+            <Setter Property="BorderBrush" Value="#555555" />
+            <Style.Triggers>
+                <DataTrigger Value="True"
+                             Binding="{Binding IsKeyboardFocused,
+                                 RelativeSource={RelativeSource AncestorType=UserControl}}">
+                    <Setter Property="BorderBrush" Value="#3E9BFF" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Border x:Name="JogFrame" Style="{StaticResource JogFrameStyle}"
+            Padding="6" Margin="2" BorderThickness="1"
+            ToolTip="{DynamicResource Grbl_JogFocusTip}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <TextBlock Grid.Row="0" Text="{DynamicResource Grbl_QuickJog}" FontWeight="Bold"
+                       FontSize="15" Margin="0,0,0,6" />
+
+            <!-- Step selection. The items are in step order: continuous first, then the presets that
+                 match JogViewModel.JogSteps one for one, then the typed one — so the index is the item
+                 order. The value box belongs to the typed entry.
+
+                 The selector and the typed box share the row: with a preset chosen the selector takes
+                 all of it, and choosing the typed entry drops the selector back to its usual width so
+                 the box beside it has something to type into. That split is two track widths, not a
+                 width set on the control — the selector stays a plain ComboBox (StepSelectorTrack).
+
+                 No label in front of the selector: both entries name themselves ("0.001", the typed
+                 one), and the row is the jog panel's, so the word "Step:" earned nothing. The
+                 feed-rate pair stays pinned to the right edge with a gap in front of it; its label is
+                 the GCode word "F", not prose, so it is not translated. -->
+            <Grid Grid.Row="1" Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{Binding IsCustomStep, Converter={StaticResource StepSelectorTrack}, ConverterParameter=selector}" />
+                    <ColumnDefinition Width="{Binding IsCustomStep, Converter={StaticResource StepSelectorTrack}, ConverterParameter=typed}" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <ComboBox Grid.Column="0" Height="30" Margin="0,0,6,0"
+                          SelectedIndex="{Binding JogStepIndex}"
+                          AutomationProperties.AutomationId="jog.combo.step">
+                    <ComboBoxItem Content="{DynamicResource Grbl_JogContinuous}" />
+                    <ComboBoxItem Content="0.001" />
+                    <ComboBoxItem Content="0.01" />
+                    <ComboBoxItem Content="0.1" />
+                    <ComboBoxItem Content="1.0" />
+                    <ComboBoxItem Content="10.0" />
+                    <ComboBoxItem Content="{DynamicResource Grbl_JogStepCustom}" />
+                </ComboBox>
+
+                <TextBox Grid.Column="1" x:Name="CustomStepBox" Height="30" Margin="0,0,8,0"
+                         VerticalContentAlignment="Center"
+                         Text="{Binding CustomStepText, UpdateSourceTrigger=PropertyChanged}"
+                         Visibility="{Binding IsCustomStep, Converter={StaticResource BoolToVisibility}}"
+                         ToolTip="{DynamicResource Grbl_JogStepCustomTip}"
+                         AutomationProperties.AutomationId="jog.box.customStep" />
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <TextBlock Text="F" FontWeight="Bold" VerticalAlignment="Center" Margin="14,0,4,0" />
+                    <TextBox Width="60" Height="30" VerticalContentAlignment="Center"
+                             Text="{Binding JogFeedRate, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.AutomationId="jog.box.feed" />
+                </StackPanel>
+            </Grid>
+
+            <!-- X/Y cross (left) and the Z pair (right).
+                 JogButton separates press from release: in continuous mode holding keeps the machine
+                 moving, and letting go runs JogStopCommand. -->
+            <Grid Grid.Row="2" Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="72" />
+                    <ColumnDefinition Width="72" />
+                    <ColumnDefinition Width="72" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="72" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="72" />
+                    <RowDefinition Height="72" />
+                    <RowDefinition Height="72" />
+                </Grid.RowDefinitions>
+
+                <!-- ── X/Y cross ──
+                     Squares, 68x68: a fingertip lands on one without aiming, and the pad reads as a
+                     compass rather than as three rows of wide strips. The Z pair beside it keeps the
+                     same width and takes the cross's height, so Z reads as the long axis. -->
+                <controls:JogButton Grid.Row="0" Grid.Column="1" Content="+Y"
+                                    Width="68" Height="68" Margin="2"
+                                    FontSize="18" FontWeight="Bold"
+                                    PressCommand="{Binding JogYPlusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.y.plus" />
+                <controls:JogButton Grid.Row="1" Grid.Column="0" Content="-X"
+                                    Width="68" Height="68" Margin="2"
+                                    FontSize="18" FontWeight="Bold"
+                                    PressCommand="{Binding JogXMinusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.x.minus" />
+                <controls:JogButton Grid.Row="1" Grid.Column="2" Content="+X"
+                                    Width="68" Height="68" Margin="2"
+                                    FontSize="18" FontWeight="Bold"
+                                    PressCommand="{Binding JogXPlusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.x.plus" />
+                <controls:JogButton Grid.Row="2" Grid.Column="1" Content="-Y"
+                                    Width="68" Height="68" Margin="2"
+                                    FontSize="18" FontWeight="Bold"
+                                    PressCommand="{Binding JogYMinusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.y.minus" />
+
+                <!-- ── Z, a vertical pair ──
+                     No Height of its own: the pair takes its row and divides it, so Z reads as the
+                     long axis. Height=Auto + Stretch is stated rather than inherited because the
+                     themed Button style sizes a button to its label, which would leave a short
+                     centred block here instead of the stretched pair (measured: a 76-wide key came
+                     out 37 tall). -->
+                <Grid Grid.Row="0" Grid.RowSpan="3" Grid.Column="4">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <controls:JogButton Grid.Row="0" Content="+Z"
+                                        Width="68" Height="Auto" VerticalAlignment="Stretch" Margin="2"
+                                        FontSize="18" FontWeight="Bold"
+                                        PressCommand="{Binding JogZPlusCommand}"
+                                        ReleaseCommand="{Binding JogStopCommand}"
+                                        IsEnabled="{Binding IsStepUsable}"
+                                        AutomationProperties.AutomationId="jog.button.z.plus" />
+                    <controls:JogButton Grid.Row="1" Content="-Z"
+                                        Width="68" Height="Auto" VerticalAlignment="Stretch" Margin="2"
+                                        FontSize="18" FontWeight="Bold"
+                                        PressCommand="{Binding JogZMinusCommand}"
+                                        ReleaseCommand="{Binding JogStopCommand}"
+                                        IsEnabled="{Binding IsStepUsable}"
+                                        AutomationProperties.AutomationId="jog.button.z.minus" />
+                </Grid>
+            </Grid>
+
+            <!-- ── A (rotary), with Cancel on the same line ──
+                 The pair is wrapped so its Visibility applies to the pair alone: Cancel stays live
+                 whatever the controller reports, and the buttons inside keep their own step gate.
+                 Collapsed, not Hidden — a machine without A loses the row entirely instead of leaving
+                 a gap where it would have been. -->
+            <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,2,0,0">
+                <StackPanel Orientation="Horizontal"
+                            Visibility="{Binding AxisAVisible, Converter={StaticResource BoolToVisibility}}">
+                    <controls:JogButton Content="-A" Width="68" Height="48" Margin="2"
+                                        FontSize="18" FontWeight="Bold"
+                                        PressCommand="{Binding JogAMinusCommand}"
+                                        ReleaseCommand="{Binding JogStopCommand}"
+                                        IsEnabled="{Binding IsStepUsable}"
+                                        AutomationProperties.AutomationId="jog.button.a.minus" />
+                    <controls:JogButton Content="+A" Width="68" Height="48" Margin="2"
+                                        FontSize="18" FontWeight="Bold"
+                                        PressCommand="{Binding JogAPlusCommand}"
+                                        ReleaseCommand="{Binding JogStopCommand}"
+                                        IsEnabled="{Binding IsStepUsable}"
+                                        AutomationProperties.AutomationId="jog.button.a.plus" />
+                </StackPanel>
+                <!-- Cancel: the one button here that is not a jog key, and the only label longer than
+                     two characters. Its width is the label's, not the keys': measured, the themed
+                     button sizes itself to 71.8 with that label, so the 68px key width clipped it to
+                     "Cance" (the same defect the MDI send button had). -->
+                <Button Content="{DynamicResource Common_CancelButton}" Height="48"
+                        Margin="16,2,2,2" FontSize="16"
+                        Command="{Binding JogCancelCommand}"
+                        IsEnabled="{Binding IsJogging}"
+                        AutomationProperties.AutomationId="jog.button.cancel" />
+            </StackPanel>
+
+            <!-- ── B (rotary) ── -->
+            <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,2,0,0"
+                        Visibility="{Binding AxisBVisible, Converter={StaticResource BoolToVisibility}}">
+                <controls:JogButton Content="-B" Width="68" Height="48" Margin="2"
+                                    FontSize="18" FontWeight="Bold"
+                                    PressCommand="{Binding JogBMinusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.b.minus" />
+                <controls:JogButton Content="+B" Width="68" Height="48" Margin="2"
+                                    FontSize="18" FontWeight="Bold"
+                                    PressCommand="{Binding JogBPlusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.b.plus" />
+            </StackPanel>
+
+            <!-- ── C (rotary) ── -->
+            <StackPanel Grid.Row="5" Orientation="Horizontal" Margin="0,2,0,0"
+                        Visibility="{Binding AxisCVisible, Converter={StaticResource BoolToVisibility}}">
+                <controls:JogButton Content="-C" Width="68" Height="48" Margin="2"
+                                    FontSize="18" FontWeight="Bold"
+                                    PressCommand="{Binding JogCMinusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.c.minus" />
+                <controls:JogButton Content="+C" Width="68" Height="48" Margin="2"
+                                    FontSize="18" FontWeight="Bold"
+                                    PressCommand="{Binding JogCPlusCommand}"
+                                    ReleaseCommand="{Binding JogStopCommand}"
+                                    IsEnabled="{Binding IsStepUsable}"
+                                    AutomationProperties.AutomationId="jog.button.c.plus" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

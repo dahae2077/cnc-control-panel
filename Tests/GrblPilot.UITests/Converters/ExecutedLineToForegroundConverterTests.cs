@@ -11,7 +11,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
-using GrblPilot.Wpf.App.Converters;
+using GrblPilot.App.Converters;
 
 namespace GrblPilot.UITests.Converters;
 

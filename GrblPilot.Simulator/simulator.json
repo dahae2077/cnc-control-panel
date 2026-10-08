@@ -1,0 +1,19 @@
+{
+  "GrblPilot.Simulator": {
+    "Port": 2323,
+    "Axes": 3,
+    "MaxTravelX": 300.0,
+    "MaxTravelY": 200.0,
+    "MaxTravelZ": 100.0,
+    "MaxFeedRate": 2000.0,
+    "RapidFeedRate": 5000.0,
+    "SpindleMaxRPM": 12000,
+    "PlanBufferSize": 15,
+    "RxBufferSize": 128,
+    "FirmwareVersion": "1.1f",
+    "FirmwareBuild": "20230401",
+    "Identity": "grblHAL",
+    "AutoReportIntervalMs": 200,
+    "EnableAutoReporting": false
+  }
+}

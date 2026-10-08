@@ -8,7 +8,7 @@
  */
 
 using GrblPilot.Core.Machine;
-using GrblPilot.Wpf.App.Services;
+using GrblPilot.App.Services;
 using Microsoft.Extensions.Hosting;
 using Xunit.Abstractions;
 

@@ -1,0 +1,215 @@
+<Window x:Class="GrblPilot.App.Shell.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:GrblPilot.App.Shell"
+        xmlns:offsets="clr-namespace:GrblPilot.App.Features.Offsets"
+        xmlns:tools="clr-namespace:GrblPilot.App.Features.Tools"
+        xmlns:lathe="clr-namespace:GrblPilot.App.Features.Lathe"
+        xmlns:milling="clr-namespace:GrblPilot.App.Features.Milling"
+        xmlns:controls="clr-namespace:GrblPilot.App.Controls"
+        xmlns:vm="clr-namespace:GrblPilot.UI.Shell;assembly=GrblPilot.UI"
+        Title="{Binding WindowTitle}"
+        Width="1920" Height="1080"
+        MinWidth="1050" MinHeight="650"
+        WindowStartupLocation="CenterScreen"
+        Background="#252525"
+        controls:WindowFitting.FitToWorkArea="True"
+        AutomationProperties.AutomationId="shell.window">
+
+    <!--
+      The shell: the menu bar, the main tab strip down the left edge, and the status bar along the
+      bottom. Nothing else takes vertical space away from the tabs.
+
+      The rail carries the screens an operator drives the machine with — Main (run/DRO/jog/program/
+      console), Lathe wizards, Milling wizards, Offsets, Tools. Probing is not here: it is a widget on
+      the main screen (GrblTabView's widget column, between the overrides and the macros), because it
+      is a machine action an operator reaches for while setting a job up rather than a screen of its
+      own. The settings screens are not tabs either: they are configuration the operator edits between
+      jobs, not something to reach for mid-cut, so they open as modal dialogs from the "설정" menu and
+      the main window dims while one is up (shell.modalOverlay, raised by MainViewModel.IsModalOpen).
+
+      The icon toolbar that used to sit between the menu and the body is gone (2026-10-06). It was six
+      32x28 glyph buttons — open, refresh, camera, gear, connect, disconnect — a mouse-sized target on a
+      panel driven with a fingertip, and each of them either duplicated something the operator already
+      has (the gear duplicated the app-settings screen, the glyphs repeated File → Open and
+      Connect → Connect) or did nothing at all (the camera has no view in this head). Its AutomationIds
+      (shell.toolbar.*) went with it; a scenario that reached for one now takes the menu item or the
+      rail tab. Manual status refresh (Status.RefreshStatusCommand) was the one action with no other
+      caller: the poll loop refreshes on its own, and the controller is asked again on connect.
+
+      Adding or removing a rail tab means updating the surface tests too — MainViewModel tracks only the
+      selected index now (the old settings-tab constant is gone with the tabs themselves).
+      Every control the operator presses carries an AutomationId: the UI tests look controls up by ID,
+      never by the localised text, which is what lets a scenario survive a language
+      switch. Labels come from the string dictionaries through {DynamicResource}.
+    -->
+
+    <Window.InputBindings>
+        <!--
+          The keyboard shortcut the Reset button's own tip advertises (Grbl_SoftResetTip: "Ctrl-X —
+          soft reset"). It is bound to the same command the button is, so the two cannot drift and the
+          tip cannot promise a key that does nothing. A text box keeps Ctrl-X for cutting, so this
+          fires from anywhere else on the panel — and the command refuses to send while there is no
+          link (StatusViewModel.CanControl).
+        -->
+        <KeyBinding Key="X" Modifiers="Control" Command="{Binding Status.SoftResetCommand}" />
+    </Window.InputBindings>
+
+    <Grid>
+        <DockPanel>
+            <!-- ── 1. Menu bar ── -->
+            <!-- Only the File menu is disabled during a job; Help/Language/Exit must stay reachable. -->
+            <Menu DockPanel.Dock="Top" AutomationProperties.AutomationId="shell.menu">
+                <MenuItem Header="{DynamicResource Menu_File}"
+                          IsEnabled="{Binding Job.IsNotRunning}"
+                          AutomationProperties.AutomationId="shell.menu.file">
+                    <MenuItem Header="{DynamicResource Menu_Open}"
+                              Command="{Binding Job.LoadFileCommand}"
+                              AutomationProperties.AutomationId="shell.menu.file.open" />
+                    <MenuItem Header="{DynamicResource Menu_Close}"
+                              Command="{Binding Job.UnloadFileCommand}"
+                              AutomationProperties.AutomationId="shell.menu.file.close" />
+                    <Separator />
+                    <!-- Dry run: the controller parses and validates the program without moving anything
+                         ($C). It is not a mode the operator sits in for long, so it belongs in a menu
+                         rather than on the machine panel. While it is on, the status bar already reads
+                         "Check" with the purple operator-mode lamp, so nothing else has to show it. -->
+                    <MenuItem Header="{DynamicResource Menu_DryRun}"
+                              IsCheckable="True"
+                              IsChecked="{Binding Status.IsCheckMode, Mode=OneWay}"
+                              Command="{Binding Status.CheckModeToggleCommand}"
+                              AutomationProperties.AutomationId="shell.menu.file.dryRun" />
+                    <Separator />
+                    <MenuItem Header="{DynamicResource Menu_OpenConsole}"
+                              Command="{Binding OpenConsoleCommand}"
+                              AutomationProperties.AutomationId="shell.menu.file.console" />
+                    <Separator />
+                    <MenuItem Header="{DynamicResource Menu_Exit}"
+                              Command="{Binding ToolWindows.ExitCommand}"
+                              AutomationProperties.AutomationId="shell.menu.file.exit" />
+                </MenuItem>
+                <MenuItem Header="{DynamicResource Menu_Connect}"
+                          AutomationProperties.AutomationId="shell.menu.connect">
+                    <MenuItem Header="{DynamicResource Menu_Connect}"
+                              Command="{Binding Connection.ConnectCommand}"
+                              AutomationProperties.AutomationId="shell.menu.connect.connect" />
+                    <MenuItem Header="{DynamicResource Menu_Disconnect}"
+                              Command="{Binding Connection.DisconnectCommand}"
+                              AutomationProperties.AutomationId="shell.menu.connect.disconnect" />
+                    <Separator />
+                    <MenuItem Header="{DynamicResource Menu_ConnectionSettings}"
+                              Command="{Binding ToolWindows.OpenConnectionSettingsCommand}"
+                              AutomationProperties.AutomationId="shell.menu.connect.settings" />
+                </MenuItem>
+                <MenuItem Header="{DynamicResource Menu_CameraMenu}"
+                          AutomationProperties.AutomationId="shell.menu.camera">
+                    <MenuItem Header="{DynamicResource Menu_OpenCamera}" IsEnabled="False"
+                              AutomationProperties.AutomationId="shell.menu.camera.open" />
+                    <MenuItem Header="{DynamicResource Menu_Capture}" IsEnabled="False"
+                              AutomationProperties.AutomationId="shell.menu.camera.capture" />
+                </MenuItem>
+                <MenuItem Header="{DynamicResource Menu_Tuning}"
+                          AutomationProperties.AutomationId="shell.menu.tuning">
+                    <MenuItem Header="{DynamicResource Menu_StepperCalibration}"
+                              Command="{Binding ToolWindows.OpenStepperCalibrationCommand}"
+                              AutomationProperties.AutomationId="shell.menu.tuning.stepperCalibration" />
+                </MenuItem>
+                <!-- The settings screens: configuration, so they open as modal dialogs rather than
+                     taking a rail tab from the operating screens. -->
+                <MenuItem Header="{DynamicResource Menu_Settings}"
+                          AutomationProperties.AutomationId="shell.menu.settings">
+                    <MenuItem Header="{DynamicResource Menu_SettingsController}"
+                              Command="{Binding ToolWindows.OpenSettingsCommand}"
+                              AutomationProperties.AutomationId="shell.menu.settings.controller" />
+                    <MenuItem Header="{DynamicResource Menu_SettingsApp}"
+                              Command="{Binding ToolWindows.OpenAppConfigCommand}"
+                              AutomationProperties.AutomationId="shell.menu.settings.app" />
+                </MenuItem>
+                <MenuItem Header="{DynamicResource Menu_Help}"
+                          AutomationProperties.AutomationId="shell.menu.help">
+                    <MenuItem Header="{DynamicResource Menu_Wiki}"
+                              Command="{Binding ToolWindows.OpenWikiCommand}"
+                              AutomationProperties.AutomationId="shell.menu.help.wiki" />
+                    <MenuItem Header="{DynamicResource Menu_ErrorReference}"
+                              Command="{Binding ToolWindows.OpenErrorsAndAlarmsCommand}"
+                              AutomationProperties.AutomationId="shell.menu.help.errors" />
+                    <Separator />
+                    <MenuItem Header="{DynamicResource Menu_About}"
+                              Command="{Binding ToolWindows.OpenAboutCommand}"
+                              AutomationProperties.AutomationId="shell.menu.help.about" />
+                </MenuItem>
+                <MenuItem Header="{DynamicResource Menu_Language}"
+                          AutomationProperties.AutomationId="shell.menu.language">
+                    <MenuItem Header="{DynamicResource Menu_LanguageSettings}"
+                              Command="{Binding ToolWindows.OpenLanguageCommand}"
+                              AutomationProperties.AutomationId="shell.menu.language.settings" />
+                </MenuItem>
+            </Menu>
+
+            <!-- Docked children come before the filling child: the tab strip is last, so it takes the
+                 space the menu and status bar leave (DockPanel.LastChildFill). -->
+            <shell:StatusBarView DockPanel.Dock="Bottom" />
+
+            <!-- The main tab strip runs down the left edge as large finger blocks (ShellMainTab): the
+                 operator picks a screen with a fingertip on an FHD touch panel, not by aiming at a thin
+                 label. Same TabControl, same item order and same AutomationIds — only the placement and
+                 the header size change, so MainViewModel's index contract is untouched. -->
+            <TabControl TabStripPlacement="Left"
+                        Background="#1E1E1E"
+                        ItemContainerStyle="{StaticResource ShellMainTab}"
+                        SelectedIndex="{Binding MainTabIndex}"
+                        AutomationProperties.AutomationId="shell.tabs.main">
+
+                <!-- Tab 0 is the operator's main screen: job run/stop, DRO, jog, spindle/coolant, the
+                     program listing + viewer and the console all live here. It used to be headed "Grbl"
+                     (the protocol name), which said nothing about the screen and read like a sibling of
+                     the settings tab next to it. The AutomationId stays shell.tab.grbl — the index
+                     contract and the surface tests key off the ID, never the localised header. -->
+                <TabItem Header="{DynamicResource Main_TabMain}"
+                         AutomationProperties.AutomationId="shell.tab.grbl">
+                    <shell:GrblTabView />
+                </TabItem>
+
+                <!-- The lathe wizard is a screen of its own, on the rail's second tab: a small CAM the
+                     operator works in while setting a bar up — face an end, turn an outside diameter
+                     (or a taper), leave a shoulder, cut a groove or part off, open a bore, cut a
+                     thread. What it produces is a program, which it hands to the job rather than
+                     sending, so the listing, the toolpath and the main screen's cycle start run it. -->
+                <TabItem Header="{DynamicResource Menu_LatheWizards}"
+                         AutomationProperties.AutomationId="shell.tab.lathe">
+                    <lathe:LatheWizardView />
+                </TabItem>
+
+                <!-- The milling wizard is a screen of its own, next to the lathe wizards: it is a small
+                     CAM the operator works in while setting a job up (face an area, clear a pocket, bore
+                     a hole), and what it produces is a program — which it hands to the job rather than
+                     sending, so the listing, the toolpath and the main screen's cycle start are what run
+                     it. Its tab is an operating screen, not a setting, so it belongs on the rail. -->
+                <TabItem Header="{DynamicResource Menu_MillingWizards}"
+                         AutomationProperties.AutomationId="shell.tab.milling">
+                    <milling:MillingWizardView DataContext="{Binding Milling}" />
+                </TabItem>
+
+                <TabItem Header="{DynamicResource Menu_Offsets}"
+                         AutomationProperties.AutomationId="shell.tab.offsets">
+                    <offsets:OffsetView DataContext="{Binding Offsets}" />
+                </TabItem>
+
+                <TabItem Header="{DynamicResource Menu_Tools}"
+                         AutomationProperties.AutomationId="shell.tab.tools">
+                    <tools:ToolView DataContext="{Binding Tools}" />
+                </TabItem>
+
+            </TabControl>
+        </DockPanel>
+
+        <!-- While a modal window is open the main window raises a grey veil: WPF blocks the owner's
+             input on its own, but on a touch panel the operator has to see *why* the panel stopped
+             answering rather than press buttons that do nothing. It sits above the whole shell (menu,
+             rail, status bar) and is driven by ModalState through MainViewModel.IsModalOpen — every
+             dialog and the message box enters it (IModalState). -->
+        <Border AutomationProperties.AutomationId="shell.modalOverlay"
+                Background="#99A0A0A0"
+                Visibility="{Binding IsModalOpen, Converter={StaticResource BoolToVisibility}}" />
+    </Grid>
+</Window>

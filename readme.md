@@ -12,10 +12,10 @@ Grbl/GrblHAL 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱 애
 | `GrblPilot.Core` | 순수 비즈니스 로직 — GCode 파싱, Grbl 프로토콜·상태, 기계 상태, 잡 러너 |
 | `GrblPilot.Infrastructure` | 통신 구현 — Serial · Telnet · WebSocket |
 | `GrblPilot.UI` | ViewModel + 서비스 계약 (UI 프레임워크 무의존) |
-| `GrblPilot.Wpf.App` | WPF 뷰 + Generic Host (**단일 UI 헤드**) |
-| `GrblPilot.Wpf.ViewerHarness` | 뷰어 단독 하네스 — G코드 주입·FPS 계기판 |
-| `Tests/GrblPilot.Core.Tests` · `Tests/GrblPilot.IntegrationTests` · `Tests/GrblPilot.UITests` | 단위 · 순수 통합 · UI 시나리오 테스트 |
-| `GrblSimulator` (그 테스트는 `Tests/GrblSimulator.Tests`) | TCP 기반 가상 GrblHAL 컨트롤러 (UITests가 in-process로 띄운다) |
+| `GrblPilot.App` | WPF 뷰 + Generic Host (**단일 UI 헤드**) |
+| `GrblPilot.ViewerHarness` | 뷰어 단독 하네스 — G코드 주입·FPS 계기판 |
+| `Tests/GrblPilot.UnitTests` · `Tests/GrblPilot.IntegrationTests` · `Tests/GrblPilot.UITests` | 단위 · 순수 통합 · UI 시나리오 테스트 |
+| `GrblPilot.Simulator` (그 테스트는 `Tests/GrblPilot.Simulator.Tests`) | TCP 기반 가상 GrblHAL 컨트롤러 (UITests가 in-process로 띄운다) |
 
 벡터 수학은 외부 라이브러리 없이 BCL `System.Numerics`(`Vector3`·`Vector2`, float)로 씁니다. 예전에 벤더로 들여온 `Vector-master/`(RP.Math — Richard Potter, CPOL 1.02)는 쓰는 곳이 없어 제거했습니다.
 
@@ -38,16 +38,16 @@ pwsh agent/tools/build-and-run.ps1 -Stop      # 종료만
 pwsh agent/tools/run-app-with-simulator.ps1
 
 # 뷰어 단독 하네스 (FPS 계기판)
-dotnet run --project GrblPilot.Wpf.ViewerHarness -- --measure=50000:10
+dotnet run --project GrblPilot.ViewerHarness -- --measure=50000:10
 ```
 
 ## 테스트
 
 ```bash
-dotnet test Tests/GrblPilot.Core.Tests
+dotnet test Tests/GrblPilot.UnitTests
 dotnet test Tests/GrblPilot.IntegrationTests
 dotnet test Tests/GrblPilot.UITests
-dotnet test Tests/GrblSimulator.Tests/GrblSimulator.Tests.csproj
+dotnet test Tests/GrblPilot.Simulator.Tests/GrblPilot.Simulator.Tests.csproj
 ```
 
 `GrblPilot.UITests`는 실제 창(활성화하지 않음)을 렌더하고 실제 TCP로 시뮬레이터에 연결하는 실기 경로 시나리오입니다.

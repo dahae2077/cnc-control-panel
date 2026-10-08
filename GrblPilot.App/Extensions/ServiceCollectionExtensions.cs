@@ -1,0 +1,80 @@
+/*
+ * ServiceCollectionExtensions.cs - part of ioSender App (WPF)
+ *
+ * The one and only composition root for the WPF host.
+ *
+ * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ */
+
+using GrblPilot.Core.Diagnostics;
+using GrblPilot.Core.Extensions;
+using GrblPilot.Infrastructure;
+using GrblPilot.UI.Extensions;
+using GrblPilot.UI.Features.AppConfig;
+using GrblPilot.UI.Services;
+using GrblPilot.App.Services;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace GrblPilot.App.Extensions;
+
+/// <summary>
+/// The one and only composition root for the WPF host.
+/// <para>
+/// The production application (<see cref="App"/>) and the in-process UI tests both call this
+/// method, so the container they exercise is identical.
+/// </para>
+/// </summary>
+public static class ServiceCollectionExtensions
+{
+    /// <summary>
+    /// Registers the Core, Infrastructure and UI layers plus every WPF-specific service and view.
+    /// </summary>
+    public static IServiceCollection AddGrblPilotWpfApp(this IServiceCollection services) =>
+        services
+            .AddGrblPilotCore()
+            .AddGrblPilotInfrastructure()
+            .AddGrblPilotUI()
+            .AddGrblPilotWpfHost();
+
+    /// <summary>
+    /// Registers everything WPF-specific — the app-layer service implementations and the shell
+    /// view — but <b>no feature</b>.
+    /// <para>
+    /// Paired with the feature-list overload of <c>AddGrblPilotUI</c>, this is what lets a test
+    /// stand a single feature up on the real host instead of only the whole application.
+    /// </para>
+    /// </summary>
+    public static IServiceCollection AddGrblPilotWpfHost(this IServiceCollection services)
+    {
+        // App-layer implementations of the shared contracts.
+        services.AddSingleton<IAppConfigService, AppConfigService>();
+        services.AddSingleton<IMessageBoxService, MessageBoxService>();
+        services.AddSingleton<IThemeService, WpfThemeService>();
+        services.AddSingleton<IUrlService, UrlService>();
+        services.AddSingleton<IUiDispatcher, WpfUiDispatcher>();
+        services.AddSingleton<ILocalizationService, LocalizationService>();
+
+        // Dialogs: maps a ViewModel to its View and hosts it in a window (About, error reference,
+        // connection settings, language, stepper calibration).
+        services.AddSingleton<IWindowService, WindowService>();
+
+        // File dialogs: the platform's own open/save dialogs, for a ViewModel that keeps its own file
+        // format (the lathe console's Korean script). The UI layer's TryAdd default answers "nothing
+        // chosen"; this is the head that really asks the operator.
+        services.AddSingleton<IFileDialogService, FileDialogService>();
+
+        // The shell view. WindowService (dialogs) arrives with the dialog views in Phase 2; until then
+        // AddGrblPilotUI's NullWindowService fallback keeps dialog commands harmless.
+        services.AddSingleton<Shell.MainWindow>();
+
+        // Background work: keeps the DRO / signals / buffer readouts live while a controller is
+        // connected (it polls nothing when there is no open stream).
+        services.AddHostedService<StatusPollingService>();
+
+        // Start-up work: builds the machine model mirror so it follows the controller from the first
+        // status report on (it subscribes in its constructor).
+        services.AddHostedService<MachineModelService>();
+
+        return services;
+    }
+}

@@ -19,7 +19,7 @@ namespace GrblPilot.IntegrationTests.ViewModel;
 /// </summary>
 /// <remarks>
 /// Reading the controller's offsets (<c>$#</c>) and parsing them is the protocol's business now
-/// (<c>GrblWorkOffsetParser</c>, pinned in GrblPilot.Core.Tests); these tests cover what the panel
+/// (<c>GrblWorkOffsetParser</c>, pinned in GrblPilot.UnitTests); these tests cover what the panel
 /// does with the table it is handed.
 /// </remarks>
 public class OffsetViewModelTests : IDisposable

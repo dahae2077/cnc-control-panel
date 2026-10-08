@@ -8,7 +8,7 @@
 
 using System.Net;
 using System.Net.Sockets;
-using GrblSimulator;
+using GrblPilot.Simulator;
 
 namespace GrblPilot.UITests.Support;
 
@@ -107,7 +107,7 @@ public sealed class SimulatorFixture : IDisposable
     }
 
     /// <summary>The simulator's own logger interface, fed into the scenario bundle's log.</summary>
-    private sealed class SimulatorLogSink(UiLogCapture log) : GrblSimulator.ILogger
+    private sealed class SimulatorLogSink(UiLogCapture log) : GrblPilot.Simulator.ILogger
     {
         /// <inheritdoc />
         public void Log(string message) => log.Write($"simulator: {message}");

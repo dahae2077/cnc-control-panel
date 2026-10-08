@@ -10,8 +10,8 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using GrblPilot.Wpf.App.Controls;
-using GrblPilot.Wpf.App.Features.Console;
+using GrblPilot.App.Controls;
+using GrblPilot.App.Features.Console;
 using Xunit.Abstractions;
 
 namespace GrblPilot.UITests.Scenarios;
@@ -210,7 +210,7 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 "jog.button.c.minus", "jog.button.c.plus",
             })
             {
-                Wpf.App.Controls.JogButton button = session.Ui.Require<Wpf.App.Controls.JogButton>(id);
+                App.Controls.JogButton button = session.Ui.Require<App.Controls.JogButton>(id);
 
                 button.PressCommand.Should().NotBeNull($"'{id}' must start a jog");
                 button.ReleaseCommand.Should().NotBeNull($"'{id}' must stop the jog it started");
@@ -229,7 +229,7 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
 
             panel.ActualHeight.Should().BeGreaterThan(withoutRotary,
                 "the rotary rows take their room only when the axes exist");
-            session.Ui.Require<Wpf.App.Controls.JogButton>("jog.button.a.minus").IsVisible
+            session.Ui.Require<App.Controls.JogButton>("jog.button.a.minus").IsVisible
                 .Should().BeTrue("the machine has the axis now");
         });
 
@@ -258,7 +258,7 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 "jog.button.b.minus", "jog.button.c.plus",
             })
             {
-                session.Ui.Require<Wpf.App.Controls.JogButton>(id).IsVisible
+                session.Ui.Require<App.Controls.JogButton>(id).IsVisible
                     .Should().BeFalse($"'{id}' belongs to an axis this machine does not have");
             }
 
@@ -266,7 +266,7 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
             // axis carries no gap where it would have been. The button's own ActualWidth keeps
             // whatever the last arrange gave it, so the row is the thing that has to be measured.
             var row = (System.Windows.FrameworkElement)System.Windows.Media.VisualTreeHelper
-                .GetParent(session.Ui.Require<Wpf.App.Controls.JogButton>("jog.button.a.minus"));
+                .GetParent(session.Ui.Require<App.Controls.JogButton>("jog.button.a.minus"));
 
             row.ActualHeight.Should().Be(0d, "a collapsed pair takes no room at all");
         });
@@ -511,7 +511,7 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
             session.Ui.IsVisibleAndSized("console.view").Should().BeTrue();
 
             // Send something from the MDI box so there is traffic to log.
-            UiViewHost.OnInactiveWindow(session, new Wpf.App.Features.Mdi.MDIView(), session.MDI, ui =>
+            UiViewHost.OnInactiveWindow(session, new App.Features.Mdi.MDIView(), session.MDI, ui =>
             {
                 ui.SetValue("mdi.box.command", "G0 X1");
                 ui.Invoke("mdi.button.send");

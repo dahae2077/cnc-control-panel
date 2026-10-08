@@ -19,7 +19,7 @@ using GrblPilot.Core.GCode;
 using GrblPilot.Core.GCode.Parsing;
 using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Machine;
-using GrblPilot.Wpf.App.Rendering;
+using GrblPilot.App.Rendering;
 
 namespace GrblPilot.UITests.Rendering;
 

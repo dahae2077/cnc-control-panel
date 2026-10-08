@@ -10,9 +10,9 @@
 using System.Windows.Input;
 using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Features.Jog;
-using GrblPilot.Wpf.App.Controls;
-using GrblPilot.Wpf.App.Features.Jog;
-using GrblPilot.Wpf.App.Features.Mdi;
+using GrblPilot.App.Controls;
+using GrblPilot.App.Features.Jog;
+using GrblPilot.App.Features.Mdi;
 using Xunit.Abstractions;
 
 namespace GrblPilot.UITests.Scenarios;

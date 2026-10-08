@@ -8,8 +8,8 @@
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
  */
 
-using GrblPilot.Wpf.App.Controls;
-using GrblPilot.Wpf.App.Features.Probing;
+using GrblPilot.App.Controls;
+using GrblPilot.App.Features.Probing;
 using Xunit.Abstractions;
 
 namespace GrblPilot.UITests.Scenarios;
