@@ -268,4 +268,51 @@ public class GCodeParserContractTests
         toolOffset.Command.Should().Be(Commands.G43);
         toolOffset.H.Should().Be(3);
     }
+
+    [Fact]
+    public void G4_WithoutADwellTime_IsRejected()
+    {
+        // The parser ran no semantic check at all before, so a block missing the word its command
+        // requires parsed as though it were complete.
+        var result = CreateParser().ParseBlock("G4");
+
+        result.Success.Should().BeFalse();
+        result.ErrorMessage.Should().Contain("P");
+    }
+
+    [Fact]
+    public void Arc_WithoutRorIJK_IsRejected()
+    {
+        var result = CreateParser().ParseBlock("G2 X10 Y10");
+
+        result.Success.Should().BeFalse();
+        result.ErrorMessage.Should().Contain("R");
+    }
+
+    [Fact]
+    public void Arc_WithIJK_IsAccepted()
+    {
+        CreateParser().ParseBlock("G2 X10 Y10 I5 J0").Success.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ContinuedMotion_WithoutAGWord_IsNotValidated()
+    {
+        // A block that only continues the active motion mode carries no command of its own, so
+        // there is nothing to require words for.
+        var parser = CreateParser();
+        parser.ParseBlock("G1 X5");
+
+        parser.ParseBlock("Y10").Success.Should().BeTrue();
+    }
+
+    [Fact]
+    public void RejectedBlock_DoesNotChangeTheModalState()
+    {
+        // A block that fails validation must not half-apply itself.
+        var parser = CreateParser();
+
+        parser.ParseBlock("G4").Success.Should().BeFalse();
+        parser.ModalState.FeedRateMode.Should().Be(FeedRateMode.UnitsPerMin);
+    }
 }

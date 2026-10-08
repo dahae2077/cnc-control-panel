@@ -412,6 +412,20 @@ public class GCodeParser : IGCodeParser
             _tokens.Add(new GCodeToken(flowCmd, lineNum, bd));
         }
 
+        // ── Semantic validation ─────────────────────────────
+        // The tokenizer catches modal-group conflicts and repeated words; what a command needs on
+        // its own line (a dwell's P, an arc's R or I/J/K, a threading block's P/I/J/K) was never
+        // checked. Only blocks that write a G word are checked: a block that merely continues the
+        // active motion mode carries no command of its own to require words for.
+        if (flags.HasFlag(WordFlags.G))
+        {
+            foreach (var token in _tokens)
+            {
+                if (!GCodeValidator.ValidateRequiredWords(token.Command, flags, out string? missing))
+                    return new ParseResult { Success = false, ErrorMessage = missing };
+            }
+        }
+
         // ── Update modal state ──────────────────────────────
         foreach (var token in _tokens)
         {
