@@ -70,6 +70,12 @@ public class ControllerState
 
     public HomedState HomedState { get; set; } = HomedState.Unknown;
 
+    /// <summary>
+    /// Which axes the controller reports as homed, as a bitmask (X = 1, Y = 2, Z = 4, A = 8, …).
+    /// Zero when nothing is homed or the report carried no <c>H:</c> field.
+    /// </summary>
+    public int HomedAxes { get; set; }
+
     /// <summary>Whether the controller reports status on its own.</summary>
     public bool AutoReportingEnabled { get; set; }
 

@@ -108,6 +108,53 @@ public class GrblStateParserTests
     }
 
     [Fact]
+    public void ParseStatus_HomedAxesMask_IsReadAsHomed()
+    {
+        // The H field is a bitmask of the homed axes (agent/specs/grblhal-protocol.md), not a single
+        // flag. A machine that homed X, Y and Z reports 'H:7,0', which the old 'hs[0] == "1"' test
+        // read as "not homed" — so the app showed Unknown for a machine that knows where it is.
+        var result = GrblStateParser.ParseStatus("<Idle|MPos:0,0,0|H:7,0>");
+
+        result.HomedState.Should().Be(HomedState.Homed);
+        result.HomedAxes.Should().Be(7);
+    }
+
+    [Fact]
+    public void ParseStatus_SingleHomedAxis_IsHomed()
+    {
+        var result = GrblStateParser.ParseStatus("<Idle|MPos:0,0,0|H:1,0>");
+
+        result.HomedState.Should().Be(HomedState.Homed);
+        result.HomedAxes.Should().Be(1);
+    }
+
+    [Fact]
+    public void ParseStatus_PartialHomedMask_KeepsEveryAxis()
+    {
+        var result = GrblStateParser.ParseStatus("<Idle|MPos:0,0,0|H:5,2>");
+
+        result.HomedAxes.Should().Be(5, "X and Z are homed");
+    }
+
+    [Fact]
+    public void ParseStatus_NothingHomed_IsUnknown()
+    {
+        var result = GrblStateParser.ParseStatus("<Idle|MPos:0,0,0|H:0,0>");
+
+        result.HomedAxes.Should().Be(0);
+        result.HomedState.Should().Be(HomedState.Unknown);
+    }
+
+    [Fact]
+    public void ParseStatus_WithoutHField_LeavesHomingUnknown()
+    {
+        var result = GrblStateParser.ParseStatus("<Idle|MPos:0,0,0>");
+
+        result.HomedAxes.Should().Be(0);
+        result.HomedState.Should().Be(HomedState.Unknown);
+    }
+
+    [Fact]
     public void ParseAlarmCode_Alarm1_Returns1()
     {
         var result = GrblStateParser.ParseAlarmCode("ALARM:1");

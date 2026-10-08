@@ -263,8 +263,16 @@ public static class GrblStateParser
 
             case "H":
                 {
+                    // H:x,y — x is a bitmask of the homed axes (X = 1, Y = 2, Z = 4, …), y the axes
+                    // still homing (agent/specs/grblhal-protocol.md). Reading x as a single flag made
+                    // a machine that homed X, Y and Z report "H:7" and be recorded as Unknown.
                     var hs = value.Split(',');
-                    report.HomedState = hs[0] == "1"
+                    report.HomedAxes =
+                        hs.Length > 0 && int.TryParse(hs[0], NumberStyles.Integer, CultureInfo.InvariantCulture,
+                                                      out int homedAxes)
+                            ? homedAxes
+                            : 0;
+                    report.HomedState = report.HomedAxes != 0
                         ? HomedState.Homed
                         : (report.State == ControllerStatus.Alarm && report.Substate == 11
                             ? HomedState.NotHomed
