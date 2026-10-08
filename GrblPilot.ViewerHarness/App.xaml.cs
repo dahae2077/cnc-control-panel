@@ -72,7 +72,7 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Core services plus the harness overrides. <c>AddGrblPilotWpfApp</c> is the application's own
+    /// Core services plus the harness overrides. <c>AddGrblPilotApp</c> is the application's own
     /// composition, so the viewer under test is wired exactly as it ships; the scripted runner and
     /// the scripted link are registered <b>after</b> it, which is what makes them win the single
     /// resolves of <see cref="IJobRunner"/> and <see cref="ICommunicationStream"/>. The viewer
@@ -82,7 +82,7 @@ public partial class App : Application
     {
         var services = new ServiceCollection();
 
-        services.AddGrblPilotWpfApp();
+        services.AddGrblPilotApp();
         services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Warning));
 
         services.AddSingleton<ScriptedJobRunner>();

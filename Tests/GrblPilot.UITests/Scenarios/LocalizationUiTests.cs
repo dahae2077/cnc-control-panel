@@ -1,7 +1,7 @@
 /*
  * LocalizationUiTests.cs - part of GrblPilot UI tests
  *
- * Phase 1 acceptance: the string dictionaries are wired into the rendered shell, culture switching
+ * Contract: the string dictionaries are wired into the rendered shell, culture switching
  * changes what is on screen, and neither culture is missing a key.
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)

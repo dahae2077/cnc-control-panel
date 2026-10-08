@@ -14,7 +14,7 @@
       window). The stored preference in AppConfig is NOT applied here: no caller applies it on startup
       either in the Avalonia head (reported as a gap, not silently changed).
 
-      Application-wide resources are merged here and nowhere else. Phase 1 adds the localisation
+      Application-wide resources are merged here and nowhere else: the localisation
       dictionaries (Locale/Strings.<culture>.xaml) and the converter dictionary; AppThemes.cs owns
       that merge so production and the UI tests resolve the same keys.
     -->

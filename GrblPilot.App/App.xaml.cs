@@ -94,7 +94,7 @@ public partial class App : Application
     /// </summary>
     private static IHost BuildHost(string[] args) =>
         Host.CreateDefaultBuilder(args)
-            .ConfigureServices((_, services) => services.AddGrblPilotWpfApp())
+            .ConfigureServices((_, services) => services.AddGrblPilotApp())
             .ConfigureLogging(logging => logging.AddDebug())
             .Build();
 

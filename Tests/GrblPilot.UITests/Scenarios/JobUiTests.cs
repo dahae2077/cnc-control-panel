@@ -1,7 +1,7 @@
 /*
  * JobUiTests.cs - part of GrblPilot UI tests
  *
- * Phase 4 acceptance: a program loaded into the listing runs on the controller — the cycle-start
+ * Contract: a program loaded into the listing runs on the controller — the cycle-start
  * button streams it line by line, and the machine actually moves.
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)

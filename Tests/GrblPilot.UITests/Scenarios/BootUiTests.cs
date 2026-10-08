@@ -1,7 +1,7 @@
 /*
  * BootUiTests.cs - part of GrblPilot UI tests
  *
- * Phase 0 acceptance: the shell boots, every main tab is reachable by AutomationId, and the window
+ * Contract: the shell boots, every main tab is reachable by AutomationId, and the window
  * renders real pixels without touching the desktop.
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)

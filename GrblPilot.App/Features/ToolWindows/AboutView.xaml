@@ -9,7 +9,7 @@
         Title="{DynamicResource About_Title}">
 
     <!-- Spacing="12" in the Avalonia view becomes a bottom margin on every child but the last
-         (rule R4: WPF panels have no spacing). -->
+        (WPF panels have no spacing). -->
     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24">
         <TextBlock Text="{Binding AppName}" FontSize="20" FontWeight="Bold"
                    HorizontalAlignment="Center" Margin="0,0,0,12" />

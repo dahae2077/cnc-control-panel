@@ -65,7 +65,7 @@
                                                  what the setting does. The Avalonia view used the theme
                                                  brush key SystemControlBackgroundAltHighBrush, which does
                                                  not exist in WPF, so the port fell back to a system colour
-                                                 (rule R13) — that is what painted the white rows. -->
+                                                 — that is what painted the white rows. -->
                                             <Border Background="{StaticResource PanelRowBrush}"
                                                     Margin="0,0,0,2" Padding="6,4">
                                                 <Grid>
@@ -86,7 +86,7 @@
                                                                Foreground="{StaticResource PanelTextPrimaryBrush}"
                                                                VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis" />
-                                                    <!-- Read on Save, which does not move focus (rule R22). -->
+                                                    <!-- Read on Save, which does not move focus. -->
                                                     <TextBox Grid.Column="2"
                                                              Style="{StaticResource TouchFieldCompact}"
                                                              Width="140"

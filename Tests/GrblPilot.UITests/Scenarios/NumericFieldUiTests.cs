@@ -1,7 +1,7 @@
 /*
  * NumericFieldUiTests.cs - part of GrblPilot UI tests
  *
- * Phase 5 acceptance for the NumericUpDown replacement (R14): the field on screen parses what is
+ * Acceptance for the NumericUpDown replacement: the field on screen parses what is
  * typed, clamps it, and the spinner commands step it — driven through the control's public API, the
  * way JogButton's press/release is.
  *
@@ -41,7 +41,7 @@ public sealed class NumericFieldUiTests(ITestOutputHelper output) : UiTestBase(o
             feed.Maximum.Should().Be(5000);
             feed.Text.Should().Be("50", "the field shows its value in the box");
 
-            // The spinner buttons bind to these; without them the field would look dead (R25).
+            // The spinner buttons bind to these; without them the field would look dead.
             feed.StepUpCommand.Should().NotBeNull();
             feed.StepDownCommand.Should().NotBeNull();
 

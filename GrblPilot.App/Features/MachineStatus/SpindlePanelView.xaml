@@ -22,7 +22,7 @@
       from the three targets, which stay 44px.
 
       Compact: the title, the speed and the direction are one line each. Avalonia's Button.CornerRadius
-      has no WPF counterpart (rule R17); the Fluent theme supplies the rounding.
+      has no WPF counterpart; the Fluent theme supplies the rounding.
     -->
     <Border Padding="5,3" Margin="0,0,0,3"
             BorderBrush="#555" BorderThickness="1" CornerRadius="3"

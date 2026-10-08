@@ -64,7 +64,7 @@ public sealed class BoolToVisibilityConverter : IValueConverter
 }
 
 /// <summary>
-/// The same, inverted — for Avalonia's <c>IsVisible="{Binding !X}"</c> (rule R12). WPF cannot chain
+/// The same, inverted — for Avalonia's <c>IsVisible="{Binding !X}"</c>. WPF cannot chain
 /// converters inside one binding, so a negated bool needs its own converter.
 /// </summary>
 public sealed class InverseBoolToVisibilityConverter : IValueConverter
@@ -80,7 +80,7 @@ public sealed class InverseBoolToVisibilityConverter : IValueConverter
 
 /// <summary>
 /// Shows something while a bound string is empty — the WPF replacement for Avalonia's
-/// <c>TextBox.Watermark</c>, which does not exist here (rule R21). The hint is a TextBlock layered
+/// <c>TextBox.Watermark</c>, which does not exist here. The hint is a TextBlock layered
 /// over the box with <c>IsHitTestVisible="False"</c> so clicks still reach the text box.
 /// </summary>
 public sealed class EmptyStringToVisibilityConverter : IValueConverter

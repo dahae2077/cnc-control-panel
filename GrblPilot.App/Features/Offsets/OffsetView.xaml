@@ -35,7 +35,7 @@
                     Command="{Binding SelectOffsetCommand}" CommandParameter="G59"
                     AutomationProperties.AutomationId="offset.button.g59" />
             <!-- Avalonia's Separator draws a horizontal rule in WPF; a one-pixel Border is the divider
-                 between button groups here (rule R18). -->
+                 between button groups here. -->
             <Border Width="1" Background="#484848" Margin="4,6" />
             <Button Style="{StaticResource TouchButtonCompact}" Content="G92"
                     Command="{Binding SelectOffsetCommand}" CommandParameter="G92"
@@ -84,7 +84,7 @@
                         </Grid.RowDefinitions>
                         <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource ReadoutLabel}" Text="X:" />
                         <!-- The values are read when Save is pressed, and a Button does not move focus,
-                             so the box has to push every keystroke (rule R22). -->
+                             so the box has to push every keystroke. -->
                         <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource TouchField}"
                                  Margin="0,0,0,12"
                                  Text="{Binding OffsetX, UpdateSourceTrigger=PropertyChanged}"

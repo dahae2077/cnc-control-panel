@@ -1,7 +1,7 @@
 /*
  * DialogUiTests.cs - part of GrblPilot UI tests
  *
- * Phase 2 acceptance: the menu's dialog commands really open a window with the right view in it, and
+ * Contract: the menu's dialog commands really open a window with the right view in it, and
  * the dialog's own controls are wired.
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)

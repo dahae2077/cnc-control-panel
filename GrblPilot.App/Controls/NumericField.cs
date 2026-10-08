@@ -27,7 +27,7 @@ namespace GrblPilot.App.Controls;
 /// </para>
 /// <para>
 /// The template binds <c>Text</c> with <c>UpdateSourceTrigger=PropertyChanged</c>: the value has to
-/// follow typing, not focus (R22). Losing focus or pressing Enter runs <c>Commit</c>, which rewrites
+/// follow typing, not focus. Losing focus or pressing Enter runs <c>Commit</c>, which rewrites
 /// the text from the value so a clamped entry becomes visible.
 /// </para>
 /// </remarks>

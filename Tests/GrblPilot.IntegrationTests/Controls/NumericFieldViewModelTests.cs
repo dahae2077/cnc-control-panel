@@ -1,7 +1,7 @@
 /*
  * NumericFieldViewModelTests.cs - part of GrblPilot integration tests
  *
- * The arithmetic of the numeric entry field (the NumericUpDown replacement, R14). No window is
+ * The arithmetic of the numeric entry field (the NumericUpDown replacement). No window is
  * involved: the logic lives in GrblPilot.UI so it can be pinned down here.
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)

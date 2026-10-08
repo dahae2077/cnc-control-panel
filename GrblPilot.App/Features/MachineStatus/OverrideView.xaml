@@ -23,7 +23,7 @@
 
       Compact: the title and the live rate share a line — this widget sits under the DRO and above the
       jog, and the rate strip on a line of its own was a whole row of the column. Avalonia's
-      Button.CornerRadius has no WPF counterpart (rule R17); the Fluent theme supplies the rounding.
+      Button.CornerRadius has no WPF counterpart; the Fluent theme supplies the rounding.
     -->
     <Border Padding="5,3" Margin="0,0,0,3"
             BorderBrush="#555" BorderThickness="1" CornerRadius="3"

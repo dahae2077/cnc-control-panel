@@ -34,7 +34,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 | ㄴ 에이전트가 따르는 명세 | `agent/specs/` | 프로토콜 등. **이력·회고 문서는 두지 않는다** — 무엇을 왜 바꿨는지는 git 이력(커밋 메시지)에 있다 |
 | **테스트 (작업 대상물)** | `Tests/` | 루트에 둔다 — `agent/` 로 옮기지 않는다. 새 테스트도 여기에 (아래 "테스트 — 필수" 참조) |
 | **사용자 보고서** | **`docs/`** | **에이전트의 관심사가 아니다.** 사용자가 요청한 보고서만 여기에 쓴다(에이전트는 읽지 않는다) |
-| **표준 문서** | 루트 | `readme.md`·`changelog.md`·`AGENTS.md`·`LICENSE` |
+| **표준 문서** | 루트 | `readme.md`·`AGENTS.md`·`LICENSE` |
 | **빌드 로그·산출물** | 커밋 금지 | `*.log`·`bin/`·`obj/` 는 `.gitignore` 에 있다 |
 
 - **루트에 새 파일·폴더를 만들지 않는다** — 무엇을 만들든 위 표의 자리로 간다(새 자리가 필요하면 표와 `.gitignore` 를 먼저 고친다).
@@ -73,7 +73,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 | **`CommunityToolkit.Mvvm` 필수 사용** | `[ObservableProperty]`, `[RelayCommand]` 소스 제너레이터 |
 | **모든 상호작용 요소에 `AutomationId`** | 시나리오가 텍스트가 아니라 ID로 찾는다(`surface-ids` 감사가 전수 검사). 바인딩은 런타임 경고 0으로 고정 |
 | **ViewModel은 생성자 주입으로 모든 의존성 획득** | `new` 키워드로 ViewModel 생성 금지 |
-| **등록은 `AddGrblPilotWpfApp()` 한 곳에서만** | 프로덕션·UI 테스트가 동일 DI 컨테이너를 쓰도록 |
+| **등록은 `AddGrblPilotApp()` 한 곳에서만** | 프로덕션·UI 테스트가 동일 DI 컨테이너를 쓰도록 |
 | **기능은 `IFeatureModule`이 자기 등록을 소유** (`Features/<기능>/`) | `AddGrblPilotUI`에 직접 추가하지 않는다 — 기능 하나만 조립해 개별 테스트할 수 있게 (`AddGrblPilotUI(modules)` 오버로드) |
 | **새 ViewModel은 그 기능의 모듈에서 등록** | `AddGrblPilotUI`의 평면 목록으로 되돌아가지 않는다 |
 | **패널은 자기 `AutomationId` 접두사를 가진 별도 뷰** | 셸 XAML에 마크업을 인라인하지 않는다 (`GrblTabView`의 냉각수·스핀들·피드 패널을 분해한 이유) |
@@ -94,7 +94,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 ### UI 시나리오 테스트 · 디버그 시스템
 
 `GrblPilot.UITests`는 **실기 경로**를 검증한다. GrblPilot.Simulator를 테스트 프로세스 안에서 임시 포트로
-띄우고, 실제 앱 호스트(`AddGrblPilotWpfApp()`)의 창을 **실제로 띄우되 활성화하지 않고**(`ShowActivated=false`) 렌더한 뒤 **실제 TCP**로 연결한다.
+띄우고, 실제 앱 호스트(`AddGrblPilotApp()`)의 창을 **실제로 띄우되 활성화하지 않고**(`ShowActivated=false`) 렌더한 뒤 **실제 TCP**로 연결한다.
 통신 모의는 `GrblPilot.IntegrationTests`에만 둔다.
 
 | 규칙 | 내용 |
@@ -355,7 +355,7 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 **커밋 타입·scope** (기존 이력과 동일하게)
 
 - 타입: `feat` · `fix` · `refactor` · `test` · `docs` · `build` · `chore` · `perf` · `style`
-- scope 예: `core`, `infra`, `ui`, `wpf`, `avalonia`(이력), `tests`, `docs`, `legacy`
+- scope 예: `core`, `infra`, `ui`, `app`, `simulator`, `tests`, `docs`
 - 예시:
   - `fix(ui): SD 카드 버튼이 눌려도 아무 동작도 하지 않던 문제`
   - `fix(wpf): 프로그램 목록의 우클릭 메뉴가 죽어 있던 문제(팝업이 ElementName을 해석하지 못함)`
@@ -384,10 +384,9 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 
 ## 프로젝트
 
-- **스택**: C# / .NET 10, **WPF 단일 UI 헤드** — Avalonia 헤드와 그 테스트(`GrblPilot.Avalonia.App`·`GrblPilot.E2ETests`·`GrblPilot.ViewerHarness`)는 2026-10-05에 삭제(이력은 git에 있다). FlaUI 기반 자동화는 채택하지 않았다
+- **스택**: C# / .NET 10, **WPF 단일 UI 헤드**. FlaUI 기반 자동화는 채택하지 않았다
 - **솔루션**: `GrblPilot.slnx` (8개 프로젝트 — 제품 5개: Core · Infrastructure · UI · App · ViewerHarness / **`Tests/` 아래 3개**: UnitTests · IntegrationTests · UITests). `GrblPilot.Simulator` 와 그 테스트는 slnx 밖에 있고 테스트만 `Tests/GrblPilot.Simulator.Tests/` 에 있다
-- **레거시 v2 트리**: `CNC *`·`ioSender`·`ioSender XL`·`Grbl Config App`(구 솔루션 `ioSender/ioSender.slnx` 포함)는 제거됨 — 이력은 git에 있다
-- **소스**: https://github.com/terjeio/ioSender
+- **원본(upstream)**: https://github.com/terjeio/ioSender — BSD 3-clause 귀속. 이 저장소는 로컬 프로젝트다
 
 ## 명령어
 
@@ -462,7 +461,7 @@ GrblPilot.slnx                      # 새 솔루션
 │   ├── Converters/                # IValueConverter 구현 + Converters.xaml
 │   ├── Locale/                    # Strings.ko-KR.xaml / Strings.en-US.xaml
 │   ├── AppThemes.cs               # 변환기·컨트롤 템플릿 리소스(단일 진입)
-│   ├── Extensions/                # AddGrblPilotWpfApp() — 유일한 컴포지션 루트 (+ AddGrblPilotWpfHost())
+│   ├── Extensions/                # AddGrblPilotApp() — 유일한 컴포지션 루트 (+ AddGrblPilotHost())
 │   ├── App.xaml(.cs)              # Generic Host 구성
 │   └── appsettings.json           # 배포됨 — Simulator/Logging 설정
 ├── GrblPilot.ViewerHarness/    # 뷰어 단독 하네스 (net10.0-windows) — FPS 계기판, --measure=줄수:초
@@ -491,11 +490,6 @@ GrblPilot.App ──── GrblPilot.UI ──── GrblPilot.Core
                                └─────────┘
 ```
 
-## 구 아키텍처 (v2.0, 레거시 — 제거됨)
-
-`CNC *`·`ioSender`·`ioSender XL`·`Grbl Config App` 프로젝트는 2026년에 저장소에서 제거했다
-(새 솔루션은 이들을 참조하지 않았다). 원본은 git 이력에서 볼 수 있고, upstream 은
-https://github.com/terjeio/ioSender 다.
 
 ## 규칙
 
@@ -511,7 +505,6 @@ https://github.com/terjeio/ioSender 다.
 
 ## 참고
 
-- 저장소 루트의 `changelog.md`가 버전을 추적하며, 최신 릴리스: 2.0.47
 - `agent/specs/grbl-protocol.md` — Grbl/grblHAL 프로토콜 명세(GrblPilot 기준). `agent/tools/verify-grbl-protocol.ps1` 이 원문과 대조한다
 - `agent/specs/grblhal-protocol.md` — 시뮬레이터용 grblHAL 프로토콜 레퍼런스
 - **이력·회고 문서는 두지 않는다** — 무엇을 왜 바꿨는지는 git 이력(커밋 메시지)에 있다. `docs/` 는 사용자 보고서 자리이고 에이전트는 읽지 않는다

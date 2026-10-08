@@ -1,7 +1,7 @@
 /*
  * InputUiTests.cs - part of GrblPilot UI tests
  *
- * Phase 3 acceptance: the jog panel and the MDI box really drive a controller — over a real socket,
+ * Contract: the jog panel and the MDI box really drive a controller — over a real socket,
  * with the commands the operator would send.
  *
  * v0.02 / 2026-10-09 / Io Engineering (Terje Io)

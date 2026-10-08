@@ -58,7 +58,7 @@
                             </Grid.ColumnDefinitions>
 
                             <!-- PropertyChanged, not the WPF default of LostFocus: the bound value has to
-                                 follow typing (R22). The control commits on leave and on Enter. -->
+                                 follow typing. The control commits on leave and on Enter. -->
                             <TextBox x:Name="PART_TextBox"
                                      Grid.Column="0"
                                      Text="{Binding Text, RelativeSource={RelativeSource TemplatedParent},

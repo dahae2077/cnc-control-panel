@@ -80,7 +80,7 @@ public sealed class UiSession : IDisposable
     {
         var log = new UiLogCapture();
         IHost host = Host.CreateDefaultBuilder([])
-            .ConfigureServices(services => services.AddGrblPilotWpfApp())
+            .ConfigureServices(services => services.AddGrblPilotApp())
             .ConfigureLogging(logging =>
             {
                 // Trace level: IDiagnosticsService logs the interesting startup detail there.

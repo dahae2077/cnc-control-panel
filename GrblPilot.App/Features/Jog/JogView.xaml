@@ -11,7 +11,7 @@
     <!-- Keyboard jogging only works while this panel has focus. Clicking its background takes focus
          and the frame colour reports that state (= the arrow keys jog). The Avalonia view used a
          "focused" style class; the WPF equivalent is a DataTrigger on the panel's focus
-         (rules R7/R20). FocusAdorner does not exist in WPF — FocusVisualStyle does (rule R21).
+        . FocusAdorner does not exist in WPF — FocusVisualStyle does.
 
          Layout: X and Y are a cross — the direction an operator reaches for without reading — and Z
          is a vertical pair to its right, the axis the head moves along. The rotary axes A/B/C follow,

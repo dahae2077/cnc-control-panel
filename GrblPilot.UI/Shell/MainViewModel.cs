@@ -161,7 +161,7 @@ public partial class MainViewModel : ObservableObject
     public ToolViewModel? Tools { get; }
     public AppConfigViewModel? AppConfig { get; }
 
-    // Phase 1-2: New ViewModels for migrated controls
+    // Shell-hosted feature ViewModels
     public GCodeListViewModel? GCodeList { get; }
     public MacroExecuteViewModel? MacroExecute { get; }
     public THCMonitorViewModel? THCMonitor { get; }

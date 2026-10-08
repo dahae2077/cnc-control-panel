@@ -1,7 +1,7 @@
 /*
  * ConnectionUiTests.cs - part of GrblPilot UI tests
  *
- * Phase 3 acceptance: the app really talks to a controller. The simulator runs in this process, the
+ * Contract: the app really talks to a controller. The simulator runs in this process, the
  * app connects over a real TCP socket, and the shell shows what came back.
  *
  * v0.03 / 2026-10-09 / Io Engineering (Terje Io)

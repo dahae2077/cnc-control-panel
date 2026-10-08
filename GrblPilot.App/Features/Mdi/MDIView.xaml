@@ -14,7 +14,7 @@
 
             <!-- MDI input. Tab takes the completion hint and ↑/↓ walk the command history, both handled
                  by the MdiInput behaviour — the box itself owns no shortcuts.
-                 Avalonia's Watermark has no WPF counterpart (rule R21): the hint is a TextBlock on top
+                 Avalonia's Watermark has no WPF counterpart: the hint is a TextBlock on top
                  of the box that shows while its text is empty. It wraps (measured: the sentence is
                  295.6 wide, so unwrapped it set the whole panel's minimum width and pushed the column
                  wider than the jog needs). -->

@@ -121,7 +121,7 @@
         </DataGrid>
 
         <!-- Drop target overlay (declared here instead of being injected at runtime).
-             Avalonia's IsVisible is a Visibility here (rule R5), which is what the code-behind sets. -->
+             Avalonia's IsVisible is a Visibility here, which is what the code-behind sets. -->
         <Border x:Name="DropOverlay"
                 Visibility="Collapsed"
                 IsHitTestVisible="False"

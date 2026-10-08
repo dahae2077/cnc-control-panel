@@ -1,7 +1,7 @@
 /*
  * ShellChromeUiTests.cs - part of GrblPilot UI tests
  *
- * Phase 5 acceptance: the menu bar is how the operator reaches the dialogs (the settings screens
+ * Contract: the menu bar is how the operator reaches the dialogs (the settings screens
  * included, which moved off the rail), so every one of them has to do what it says.
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)

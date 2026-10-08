@@ -82,7 +82,7 @@
                             </Grid.RowDefinitions>
                             <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource FieldLabel}"
                                        Text="{DynamicResource App_Port}" Margin="0,0,12,12" />
-                            <!-- Read when a connection is opened, without the box losing focus (rule R22). -->
+                            <!-- Read when a connection is opened, without the box losing focus. -->
                             <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource TouchField}"
                                      Margin="0,0,0,12" HorizontalAlignment="Left" MinWidth="200"
                                      Text="{Binding DefaultPort, UpdateSourceTrigger=PropertyChanged}"

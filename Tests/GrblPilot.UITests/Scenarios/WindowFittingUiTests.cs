@@ -1,7 +1,7 @@
 /*
  * WindowFittingUiTests.cs - part of GrblPilot UI tests
  *
- * Phase 5 acceptance for the work-area cap: the arithmetic is pinned down without a window, and the
+ * Contract for the work-area cap: the arithmetic is pinned down without a window, and the
  * shell is measured against the monitor it actually opened on.
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)

@@ -1,7 +1,7 @@
 /*
  * ViewerUiTests.cs - part of GrblPilot UI tests
  *
- * Phase 5 acceptance: the toolpath canvas draws the loaded program, and the viewer toolbar is wired.
+ * Contract: the toolpath canvas draws the loaded program, and the viewer toolbar is wired.
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
  */

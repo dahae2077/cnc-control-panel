@@ -29,12 +29,12 @@ public static class ServiceCollectionExtensions
     /// <summary>
     /// Registers the Core, Infrastructure and UI layers plus every WPF-specific service and view.
     /// </summary>
-    public static IServiceCollection AddGrblPilotWpfApp(this IServiceCollection services) =>
+    public static IServiceCollection AddGrblPilotApp(this IServiceCollection services) =>
         services
             .AddGrblPilotCore()
             .AddGrblPilotInfrastructure()
             .AddGrblPilotUI()
-            .AddGrblPilotWpfHost();
+            .AddGrblPilotHost();
 
     /// <summary>
     /// Registers everything WPF-specific — the app-layer service implementations and the shell
@@ -44,7 +44,7 @@ public static class ServiceCollectionExtensions
     /// stand a single feature up on the real host instead of only the whole application.
     /// </para>
     /// </summary>
-    public static IServiceCollection AddGrblPilotWpfHost(this IServiceCollection services)
+    public static IServiceCollection AddGrblPilotHost(this IServiceCollection services)
     {
         // App-layer implementations of the shared contracts.
         services.AddSingleton<IAppConfigService, AppConfigService>();
@@ -63,7 +63,7 @@ public static class ServiceCollectionExtensions
         // chosen"; this is the head that really asks the operator.
         services.AddSingleton<IFileDialogService, FileDialogService>();
 
-        // The shell view. WindowService (dialogs) arrives with the dialog views in Phase 2; until then
+        // The shell view. WindowService (dialogs) arrives with the dialog views; until then
         // AddGrblPilotUI's NullWindowService fallback keeps dialog commands harmless.
         services.AddSingleton<Shell.MainWindow>();
 

@@ -102,8 +102,8 @@ Examples:
   dotnet run -- --plan-buffer 1       # line-by-line acks (watch the viewer)
   GrblPilot.Simulator -h                    # show this help
 
-Project:  GrblPilot.Simulator (standalone, part of ioSender verification suite)
-Source:   C:/SynologyDrive/Work/ioSenderMod/GrblPilot.Simulator
+Project:  GrblPilot.Simulator (standalone verification tool for GrblPilot)
+Source:   GrblPilot.Simulator/  (this repository)
 Docs:     agent/specs/grblhal-protocol.md   — GrblHAL protocol reference
           README.md                   — full usage guide
 Tests:    dotnet test                 — unit + TCP integration

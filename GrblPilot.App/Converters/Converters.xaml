@@ -10,13 +10,13 @@
     <converters:InvertBoolConverter x:Key="InvertBoolConverter" />
     <converters:BoolToLedConverter x:Key="BoolToLedConverter" />
     <converters:ControllerStatusToLedConverter x:Key="ControllerStatusToLedConverter" />
-    <!-- Avalonia's IsVisible (bool) has no WPF equivalent; Visibility is an enum (rule R5). -->
+    <!-- Avalonia's IsVisible (bool) has no WPF equivalent; Visibility is an enum. -->
     <converters:BoolToVisibilityConverter x:Key="BoolToVisibility" />
     <!-- The program listing's row colour: executed lines dimmed, the current line green. -->
     <converters:ExecutedLineToForegroundConverter x:Key="ExecutedLineToForeground" />
     <!-- For IsVisible="{Binding !X}" — a negated bool cannot be chained through two converters. -->
     <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
-    <!-- TextBox.Watermark does not exist in WPF: an overlay hint shows while the text is empty (R21). -->
+    <!-- TextBox.Watermark does not exist in WPF: an overlay hint shows while the text is empty. -->
     <converters:EmptyStringToVisibilityConverter x:Key="EmptyStringToVisibility" />
     <!-- The jog step row: the selector takes all of it until a step is typed beside it. -->
     <converters:StepSelectorTrackConverter x:Key="StepSelectorTrack" />

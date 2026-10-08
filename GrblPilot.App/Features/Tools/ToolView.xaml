@@ -86,7 +86,7 @@
                                     <TextBlock Grid.Column="1" Text="{Binding Description}" FontSize="15"
                                                Foreground="{StaticResource PanelTextSecondaryBrush}"
                                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                    <!-- Read on Save, which does not move focus (rule R22). Each row's
+                                    <!-- Read on Save, which does not move focus. Each row's
                                          boxes carry their own id, so the surface audit can name the one
                                          it means once a controller has sent a table. -->
                                     <TextBox Grid.Column="2" Style="{StaticResource TouchFieldCompact}"

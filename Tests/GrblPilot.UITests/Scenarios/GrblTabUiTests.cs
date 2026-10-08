@@ -1,7 +1,7 @@
 /*
  * GrblTabUiTests.cs - part of GrblPilot UI tests
  *
- * Phase 3 acceptance: the shell's main tab is assembled — panels, quick tabs, machine control bar and
+ * Contract: the shell's main tab is assembled — panels, quick tabs, machine control bar and
  * the program / console sub-tabs — and the console really logs the protocol.
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)

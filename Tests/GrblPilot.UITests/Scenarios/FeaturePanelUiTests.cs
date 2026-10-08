@@ -1,7 +1,7 @@
 /*
  * FeaturePanelUiTests.cs - part of GrblPilot UI tests
  *
- * Phase 2/3 acceptance: the panels that exist are reachable from the shell, and the rest at least
+ * Contract: the panels that exist are reachable from the shell, and the rest at least
  * load, bind and lay out on their own.
  *
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
@@ -131,7 +131,7 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
             Output.WriteLine($"state text: '{session.Ui.Text("status.text.state")}'");
         });
 
-    // ── Machine-status panels (they live in the Grbl tab from Phase 3 on) ──
+    // ── Machine-status panels (they live in the Grbl tab) ──
 
     [Fact]
     public void TheDro_LaysOutAndShowsAWorkPosition() =>
@@ -323,7 +323,7 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
         });
 
 
-    // ── Phase 4: offsets, tools, settings, macros ──
+    // ── offsets, tools, settings, macros ──
 
     [Fact]
     public void TheOffsetsPanel_LaysOutOnItsOwn() =>

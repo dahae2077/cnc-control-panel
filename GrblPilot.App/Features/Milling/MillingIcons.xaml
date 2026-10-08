@@ -2,8 +2,8 @@
   MillingIcons.xaml - part of ioSender App (WPF)
 
   The milling wizard's operation pictures, drawn as vectors rather than shipped as image files: they
-  are geometry the app can scale, recolour with the panels and keep in one diffable place (R20's
-  reasoning — a control template that draws nothing is invisible to a build).
+  are geometry the app can scale, recolour with the panels and keep in one diffable place —
+  a control template that draws nothing is invisible to a build.
 
   Each picture is the operation it stands for, so the operator picks by what will be cut rather than by
   the name of it:

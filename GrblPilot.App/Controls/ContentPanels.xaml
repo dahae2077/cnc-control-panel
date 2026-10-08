@@ -3,7 +3,7 @@
 
   The shared look of a main tab's *content* page: the panels behind the shell's left rail (probing,
   offsets, tools, Grbl settings, app settings, and the wizards placeholder). Merged by
-  AppThemes.Install, so the application and the UI tests resolve exactly these styles (R20).
+  AppThemes.Install, so the application and the UI tests resolve exactly these styles.
 
   Why a shared dictionary at all: each of those panels used to carry its own absolute pixel sizes
   from the Avalonia port, written for a 12px font. The theme lays a Control out at 15px with a button

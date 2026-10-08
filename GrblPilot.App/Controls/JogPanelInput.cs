@@ -65,7 +65,7 @@ public static class JogPanelInput
     /// </summary>
     /// <remarks>
     /// Avalonia's <c>NumericUpDown</c> is not in this list because WPF has no such control; the shared
-    /// <c>NumericField</c> (Phase 5) belongs here when it arrives (rule R14).
+    /// <c>NumericField</c> belongs here when it arrives.
     /// </remarks>
     public static bool FocusedControlOwnsArrowKeys(DependencyObject? focused, DependencyObject? boundary = null)
     {

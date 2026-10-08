@@ -6,7 +6,7 @@
 
     <!--
       The Avalonia view used <Separator> between groups, which draws a horizontal rule in WPF; a
-      one-pixel Border is the status-bar divider here (rule R18).
+      one-pixel Border is the status-bar divider here.
 
       The limit switches and the control signals read out here rather than in a panel of their own.
       They are read-only booleans — "is it touched right now" — so a lamp next to the state lamp is
