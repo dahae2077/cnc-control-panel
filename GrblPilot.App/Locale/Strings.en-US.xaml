@@ -44,6 +44,7 @@
     <sys:String x:Key="Settings_Import">Import</sys:String>
     <sys:String x:Key="Menu_Tools">Tools</sys:String>
     <sys:String x:Key="Tool_Add">Add tool</sys:String>
+    <sys:String x:Key="Tool_Load">Load</sys:String>
     <!-- The tool table's captions and its empty state. Three numbers sit side by side in a row with
          nothing naming them, so the table says which is which rather than leaving it to the column. -->
     <sys:String x:Key="Tool_ColumnNumber">No.</sys:String>

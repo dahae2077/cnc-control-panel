@@ -12,6 +12,10 @@
       word about why it was empty. It now has captions and says when there is nothing to show, because
       an empty table is the normal state until a controller sends one (the simulator in the UI tests
       sends no tools at all, which is how the blank page got missed).
+
+      Save and Load are one round trip over the table's own file, so the panel keeps its line about
+      what the last press did: the table the operator built is theirs across sessions, and a load that
+      failed has to say so where they are looking.
     -->
     <DockPanel Margin="16">
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}"
@@ -29,7 +33,18 @@
                     Content="{DynamicResource Common_Save}"
                     Command="{Binding SaveToolsCommand}"
                     AutomationProperties.AutomationId="tool.button.save" />
+            <Button Style="{StaticResource TouchButton}" MinWidth="88"
+                    Content="{DynamicResource Tool_Load}"
+                    Command="{Binding LoadToolsCommand}"
+                    AutomationProperties.AutomationId="tool.button.load" />
         </StackPanel>
+
+        <!-- What the last press did. The line keeps its room whether or not there is anything to say,
+             so the panel does not shift under the operator's finger when a message appears. -->
+        <TextBlock DockPanel.Dock="Bottom" MinHeight="18" Margin="2,8,2,0"
+                   Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="13"
+                   Foreground="{StaticResource PanelTextMutedBrush}"
+                   AutomationProperties.AutomationId="tool.text.status" />
 
         <Border Style="{StaticResource SectionCard}">
             <DockPanel>

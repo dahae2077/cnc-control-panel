@@ -337,7 +337,8 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
     public void TheToolTable_LaysOutOnItsOwn() =>
         RunScenario("panel-tools", (session, _) =>
             AssertViewLaysOut<ToolView, ToolViewModel>(session, "tool.view",
-                "tool.button.add", "tool.button.remove", "tool.button.save", "tool.list"));
+                "tool.button.add", "tool.button.remove", "tool.button.save", "tool.button.load",
+                "tool.list", "tool.text.status"));
 
     [Fact]
     public void TheSettingsList_LaysOutOnItsOwn() =>

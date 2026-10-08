@@ -50,6 +50,7 @@
     <sys:String x:Key="Settings_Import">가져오기</sys:String>
     <sys:String x:Key="Menu_Tools">공구</sys:String>
     <sys:String x:Key="Tool_Add">공구 추가</sys:String>
+    <sys:String x:Key="Tool_Load">불러오기</sys:String>
     <!-- The tool table's captions and its empty state. Three numbers sit side by side in a row with
          nothing naming them, so the table says which is which rather than leaving it to the column. -->
     <sys:String x:Key="Tool_ColumnNumber">번호</sys:String>

@@ -1,7 +1,7 @@
 /*
  * ToolViewModel.cs - part of ioSender UI library
  *
- * Tool table management ViewModel: add, remove, save tool entries.
+ * Tool table management ViewModel: add, remove, save and load tool entries.
  *
  * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
  */
@@ -37,6 +37,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -50,15 +51,41 @@ namespace GrblPilot.UI.Features.Tools;
 /// Backed by <see cref="IDiagnosticsService"/> for logging and
 /// <see cref="IMessageBoxService"/> for user interaction.
 /// </summary>
+/// <remarks>
+/// Saving and loading are the two halves of one round trip: what <b>Save</b> writes,
+/// <see cref="LoadTools"/> and the constructor read back. A missing file is the normal state of a
+/// fresh installation — not a failure — and a file that cannot be read is kept beside itself as
+/// <c>tools.json.invalid</c> rather than discarded, which is the treatment the app's own
+/// configuration file gets.
+/// </remarks>
 public partial class ToolViewModel : ObservableObject, IToolLengthSource
 {
+    /// <summary>How the table is written and read, indented so an operator can edit it by hand.</summary>
+    private static readonly JsonSerializerOptions ToolJson = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true,
+    };
+
     private readonly IDiagnosticsService _diagnostics;
     private readonly IMessageBoxService _messageBox;
 
-    public ToolViewModel(IDiagnosticsService diagnostics, IMessageBoxService messageBox)
+    /// <param name="diagnostics">Where a load or save problem is recorded.</param>
+    /// <param name="messageBox">How a failed load the operator asked for is told to them.</param>
+    /// <param name="filePath">Optional path override (used by tests); the table's own file otherwise.</param>
+    public ToolViewModel(IDiagnosticsService diagnostics, IMessageBoxService messageBox,
+                         string? filePath = null)
     {
         _diagnostics = diagnostics;
         _messageBox = messageBox;
+
+        if (!string.IsNullOrWhiteSpace(filePath))
+            FilePath = filePath;
+
+        // The table the operator saved last session comes back with the app: a load that waited for a
+        // press would leave the panel empty at every start. Nothing is said about it — the panel is not
+        // on screen yet, and "no file saved yet" is not a failure — but the log carries the reason.
+        ReadTable(announce: false);
     }
 
     // ── Tool collection ─────────────────────────────────
@@ -140,18 +167,14 @@ public partial class ToolViewModel : ObservableObject, IToolLengthSource
     // ── Save ────────────────────────────────────────────
 
     /// <summary>
-    /// Persist the tool table to a JSON file.
+    /// Persist the tool table to <see cref="FilePath"/>.
     /// </summary>
     [RelayCommand]
     private void SaveTools()
     {
         try
         {
-            var json = JsonSerializer.Serialize(Tools, new JsonSerializerOptions
-            {
-                WriteIndented = true
-            });
-            System.IO.File.WriteAllText(FilePath, json);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(Tools, ToolJson));
 
             _diagnostics.LogTrace($"Tools saved to {FilePath} ({Tools.Count} entries).");
             StatusMessage = $"Saved {Tools.Count} tools to {FilePath}.";
@@ -161,6 +184,92 @@ public partial class ToolViewModel : ObservableObject, IToolLengthSource
             _diagnostics.LogWarning($"Failed to save tools: {ex.Message}");
             _messageBox.ShowError("Save Failed", ex.Message);
             StatusMessage = $"Save failed: {ex.Message}";
+        }
+    }
+
+    // ── Load ────────────────────────────────────────────
+
+    /// <summary>
+    /// Read the tool table back from <see cref="FilePath"/>: what the operator presses after the file
+    /// was changed outside the app.
+    /// </summary>
+    [RelayCommand]
+    private void LoadTools() => ReadTable(announce: true);
+
+    /// <summary>
+    /// Puts what the file holds in place of the table. <paramref name="announce"/> is true for the
+    /// operator's press and false for the load the constructor does: a message box in front of the app
+    /// starting up helps nobody, and the log says the same thing to whoever looks.
+    /// </summary>
+    private void ReadTable(bool announce)
+    {
+        if (!File.Exists(FilePath))
+        {
+            // Nothing saved yet: the table is left as it stands, which at startup is empty.
+            _diagnostics.LogTrace($"No tool file at {FilePath}; the table is left as it is.");
+
+            if (announce)
+                StatusMessage = $"No tool file at {FilePath}.";
+            return;
+        }
+
+        try
+        {
+            List<ToolEntry>? entries =
+                JsonSerializer.Deserialize<List<ToolEntry>>(File.ReadAllText(FilePath), ToolJson);
+
+            Replace(entries ?? []);
+
+            _diagnostics.LogTrace($"Loaded {Tools.Count} tools from {FilePath}.");
+
+            if (announce)
+                StatusMessage = $"Loaded {Tools.Count} tools from {FilePath}.";
+        }
+        catch (Exception ex)
+        {
+            // A file that cannot be read: the table in hand is left alone (it is the file that is
+            // broken, not what the operator built up), and the file itself is kept for inspection.
+            _diagnostics.LogWarning($"Failed to load tools from {FilePath}: {ex.Message}");
+            KeepFileAside();
+
+            if (announce)
+            {
+                StatusMessage = $"Load failed: {ex.Message}";
+                _messageBox.ShowError("Load Failed", ex.Message);
+            }
+        }
+    }
+
+    /// <summary>Puts <paramref name="entries"/> in the table, in the order the file held them.</summary>
+    private void Replace(List<ToolEntry> entries)
+    {
+        Tools.Clear();
+
+        foreach (ToolEntry entry in entries)
+            Tools.Add(entry);
+
+        // The row the operator's next press acts on: the last one, as it is after a remove.
+        SelectedTool = Tools.Count > 0 ? Tools[^1] : null;
+
+        // Two rows with the same number are both kept — the grid shows one row per entry, and what a
+        // program's G43 H… reads is the last one's length (GetToolLengths) — but it is worth a word.
+        foreach (int repeated in Tools.GroupBy(tool => tool.ToolNumber)
+                                      .Where(group => group.Count() > 1)
+                                      .Select(group => group.Key))
+            _diagnostics.LogWarning($"Tool {repeated} is listed more than once in {FilePath}.");
+    }
+
+    /// <summary>Moves a file that could not be read next to itself, where it can be looked at.</summary>
+    private void KeepFileAside()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+                File.Move(FilePath, FilePath + ".invalid", overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.LogWarning($"Could not move aside '{FilePath}': {ex.Message}");
         }
     }
 }
