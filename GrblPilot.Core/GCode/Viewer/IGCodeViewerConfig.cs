@@ -81,6 +81,23 @@ public interface IGCodeViewerConfig : INotifyPropertyChanged
     /// </summary>
     ViewerMeasureMode MeasureMode { get; set; }
 
+    // ── Slice ──
+
+    /// <summary>
+    /// True while only the part of the toolpath on one side of a plane is drawn — which is what lets the
+    /// operator read what a step hides.
+    /// </summary>
+    bool SliceEnabled { get; set; }
+
+    /// <summary>Axis the slice plane cuts across: 0 = X, 1 = Y, 2 = Z.</summary>
+    int SliceAxis { get; set; }
+
+    /// <summary>Where the slice plane stands, in machine coordinates on <see cref="SliceAxis"/>.</summary>
+    double SlicePosition { get; set; }
+
+    /// <summary>True while what is kept is the part above the plane; false keeps the part below it.</summary>
+    bool SliceKeepAbove { get; set; }
+
     bool RenderExecuted { get; set; }
     bool BlackBackground { get; set; }
     bool ToolAutoScale { get; set; }

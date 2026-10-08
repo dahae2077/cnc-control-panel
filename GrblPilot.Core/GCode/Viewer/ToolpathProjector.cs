@@ -145,7 +145,7 @@ public static class ToolpathProjector
     /// </param>
     public static void Project(ToolpathGeometry geometry, ViewerCamera camera,
         ViewportSize viewport, int executedSegmentCount, ToolpathProjection projection,
-        int stride = 1, int from = 0, int to = -1)
+        int stride = 1, int from = 0, int to = -1, ToolpathSlice slice = default)
     {
         ArgumentNullException.ThrowIfNull(geometry);
         ArgumentNullException.ThrowIfNull(camera);
@@ -178,10 +178,15 @@ public static class ToolpathProjector
             var start = new Vector3(segments[offset], segments[offset + 1], segments[offset + 2]);
             var end = new Vector3(segments[offset + 3], segments[offset + 4], segments[offset + 5]);
 
-            if (!view.Project(start, out Vector2 a, out _))
+            // The slice cuts a crossing move at the plane rather than dropping it whole, so the path ends
+            // where the operator's plane stands and not somewhere short of it (see ToolpathSlice).
+            if (!slice.Clip(start, end, out Vector3 clipStart, out Vector3 clipEnd))
                 continue;
 
-            if (!view.Project(end, out Vector2 b, out _))
+            if (!view.Project(clipStart, out Vector2 a, out _))
+                continue;
+
+            if (!view.Project(clipEnd, out Vector2 b, out _))
                 continue;
 
             if (!Clip(ref a, ref b, viewport) || IsSubPixel(a, b))

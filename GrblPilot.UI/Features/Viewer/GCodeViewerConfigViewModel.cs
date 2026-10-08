@@ -87,6 +87,10 @@ public partial class GCodeViewerConfigViewModel : ObservableObject
         _config.ShowMeasurement = _appConfig.GetBool(Section, nameof(_config.ShowMeasurement), _config.ShowMeasurement);
         _config.MeasureMode = (ViewerMeasureMode)_appConfig.GetInt(
             Section, nameof(_config.MeasureMode), (int)_config.MeasureMode);
+        _config.SliceEnabled = _appConfig.GetBool(Section, nameof(_config.SliceEnabled), _config.SliceEnabled);
+        _config.SliceAxis = _appConfig.GetInt(Section, nameof(_config.SliceAxis), _config.SliceAxis);
+        _config.SlicePosition = _appConfig.GetDouble(Section, nameof(_config.SlicePosition), _config.SlicePosition);
+        _config.SliceKeepAbove = _appConfig.GetBool(Section, nameof(_config.SliceKeepAbove), _config.SliceKeepAbove);
         _config.RenderExecuted = _appConfig.GetBool(Section, nameof(_config.RenderExecuted), _config.RenderExecuted);
         _config.ToolAutoScale = _appConfig.GetBool(Section, nameof(_config.ToolAutoScale), _config.ToolAutoScale);
         _config.ViewMode = _appConfig.GetInt(Section, nameof(_config.ViewMode), _config.ViewMode);
@@ -119,6 +123,10 @@ public partial class GCodeViewerConfigViewModel : ObservableObject
         _appConfig.SetBool(Section, nameof(_config.ShowTextOverlay), _config.ShowTextOverlay);
         _appConfig.SetBool(Section, nameof(_config.ShowMeasurement), _config.ShowMeasurement);
         _appConfig.SetInt(Section, nameof(_config.MeasureMode), (int)_config.MeasureMode);
+        _appConfig.SetBool(Section, nameof(_config.SliceEnabled), _config.SliceEnabled);
+        _appConfig.SetInt(Section, nameof(_config.SliceAxis), _config.SliceAxis);
+        _appConfig.SetDouble(Section, nameof(_config.SlicePosition), _config.SlicePosition);
+        _appConfig.SetBool(Section, nameof(_config.SliceKeepAbove), _config.SliceKeepAbove);
         _appConfig.SetBool(Section, nameof(_config.RenderExecuted), _config.RenderExecuted);
         _appConfig.SetBool(Section, nameof(_config.ToolAutoScale), _config.ToolAutoScale);
         _appConfig.SetInt(Section, nameof(_config.ViewMode), _config.ViewMode);

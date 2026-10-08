@@ -74,7 +74,10 @@ public sealed class ToolpathRenderer
     {
         ToolpathProjector.Project(geometry, camera, viewport, executedSegments, _projection,
             moving ? ToolpathProjector.StrideForLength(geometry, camera, viewport, MovingPixelBudget) : 1,
-            from, to);
+            from, to,
+            // What is drawn is what the slice keeps, which is where the plane stands rather than where the
+            // moves were written — the projector cuts a crossing move at it (see ToolpathSlice).
+            new ToolpathSlice(config.SliceEnabled, config.SliceAxis, config.SlicePosition, config.SliceKeepAbove));
 
         DrawGroup(context, _projection.Rapid, _projection.RapidLength,
             config.RapidMotionColor, RapidThickness);

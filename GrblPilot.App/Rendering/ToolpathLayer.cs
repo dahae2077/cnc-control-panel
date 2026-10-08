@@ -172,7 +172,7 @@ internal sealed class ToolpathLayer
     /// <summary>Empty one of the path visuals.</summary>
     private void Clear(int visual) => ((DrawingVisual)_visuals[visual]).RenderOpen().Close();
 
-    /// <summary>The camera state a painted path depends on.</summary>
+    /// <summary>The camera state and the slice a painted path depends on.</summary>
     private static long CameraKey(GCodeViewerViewModel viewModel)
     {
         ViewerCamera camera = viewModel.Camera;
@@ -181,6 +181,18 @@ internal sealed class ToolpathLayer
             ^ BitConverter.DoubleToInt64Bits(camera.Pitch)
             ^ BitConverter.DoubleToInt64Bits(camera.Distance)
             ^ BitConverter.DoubleToInt64Bits(camera.Target.X + camera.Target.Y * 3d + camera.Target.Z * 7d)
-            ^ camera.ViewMode;
+            ^ camera.ViewMode
+            ^ SliceKey(viewModel.Config);
     }
+
+    /// <summary>
+    /// The viewer's slice as part of that key. It is in the key because moving the plane changes what is
+    /// drawn without changing the geometry, the camera or anything else the key already holds — and a
+    /// change the key misses is a change the paint never hears about.
+    /// </summary>
+    private static long SliceKey(IGCodeViewerConfig config) => config.SliceEnabled
+        ? BitConverter.DoubleToInt64Bits(config.SlicePosition)
+          ^ config.SliceAxis * 3L
+          ^ (config.SliceKeepAbove ? 1L : 0L)
+        : 0L;
 }

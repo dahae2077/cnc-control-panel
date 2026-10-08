@@ -61,6 +61,10 @@ public class GCodeViewerConfigViewModelTests
         config.ShowGrid = false;
         config.RenderExecuted = true;
         config.ViewMode = ViewerCamera.ModeXZ;
+        config.SliceEnabled = true;
+        config.SliceAxis = 1;
+        config.SlicePosition = -2.5;
+        config.SliceKeepAbove = false;
 
         // A new session over the same storage, as the app does on the next start.
         var restored = new GCodeViewerConfig();
@@ -69,6 +73,10 @@ public class GCodeViewerConfigViewModelTests
         restored.ShowGrid.Should().BeFalse();
         restored.RenderExecuted.Should().BeTrue();
         restored.ViewMode.Should().Be(ViewerCamera.ModeXZ);
+        restored.SliceEnabled.Should().BeTrue();
+        restored.SliceAxis.Should().Be(1);
+        restored.SlicePosition.Should().Be(-2.5);
+        restored.SliceKeepAbove.Should().BeFalse();
     }
 
     [Fact]

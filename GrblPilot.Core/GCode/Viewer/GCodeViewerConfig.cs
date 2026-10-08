@@ -97,6 +97,22 @@ public partial class GCodeViewerConfig : ObservableObject, IGCodeViewerConfig
     [ObservableProperty]
     private ViewerMeasureMode _measureMode = ViewerMeasureMode.Distance;
 
+    /// <summary>True while the toolpath is cut by a plane and only one side of it is drawn.</summary>
+    [ObservableProperty]
+    private bool _sliceEnabled;
+
+    /// <summary>Axis the slice plane cuts across: 0 = X, 1 = Y, 2 = Z. Z by default — the usual case.</summary>
+    [ObservableProperty]
+    private int _sliceAxis = 2;
+
+    /// <summary>Where the slice plane stands, in machine coordinates on <see cref="SliceAxis"/>.</summary>
+    [ObservableProperty]
+    private double _slicePosition;
+
+    /// <summary>True while what is kept is the part above the plane; false keeps the part below it.</summary>
+    [ObservableProperty]
+    private bool _sliceKeepAbove;
+
     [ObservableProperty]
     private bool _renderExecuted;
 

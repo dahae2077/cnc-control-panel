@@ -454,9 +454,115 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
             _camera.FitToBox(_program.Bounds);
     }
 
+    // ── Cutting the path with a plane ───────────────────
+
+    /// <summary>
+    /// True while only one side of a plane is drawn, so what a step or a wall hides can be read (see
+    /// <see cref="ToolpathSlice"/>).
+    /// </summary>
+    public bool SliceEnabled
+    {
+        get => _config.SliceEnabled;
+        set
+        {
+            if (_config.SliceEnabled == value)
+                return;
+
+            _config.SliceEnabled = value;
+
+            // The plane is driven against the loaded part, so its range is announced with it: switching the
+            // slice on is what makes the range matter.
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SliceMinimum));
+            OnPropertyChanged(nameof(SliceMaximum));
+        }
+    }
+
+    /// <summary>Axis the plane cuts across: 0 = X, 1 = Y, 2 = Z.</summary>
+    public int SliceAxis
+    {
+        get => _config.SliceAxis;
+        set
+        {
+            if (_config.SliceAxis == value)
+                return;
+
+            _config.SliceAxis = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SliceMinimum));
+            OnPropertyChanged(nameof(SliceMaximum));
+        }
+    }
+
+    /// <summary>Where the plane stands, in machine coordinates on <see cref="SliceAxis"/>.</summary>
+    public double SlicePosition
+    {
+        get => _config.SlicePosition;
+        set
+        {
+            if (_config.SlicePosition.Equals(value))
+                return;
+
+            _config.SlicePosition = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>True while what is kept is the part above the plane; false keeps the part below it.</summary>
+    public bool SliceKeepAbove
+    {
+        get => _config.SliceKeepAbove;
+        set
+        {
+            if (_config.SliceKeepAbove == value)
+                return;
+
+            _config.SliceKeepAbove = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Lower end of the plane's travel: the part's own minimum on the axis it cuts.</summary>
+    public double SliceMinimum => SliceBound(0);
+
+    /// <summary>Upper end of the plane's travel: the part's own maximum on the axis it cuts.</summary>
+    public double SliceMaximum => SliceBound(1);
+
+    /// <summary>One end of the range the plane moves over, along the axis it cuts.</summary>
+    /// <remarks>
+    /// Read off the loaded part: a plane driven outside it would draw everything or nothing, and the slider
+    /// would spend most of its travel there. Without a part the range is a millimetre either side of zero,
+    /// so the control is usable before anything is loaded.
+    /// </remarks>
+    private double SliceBound(int end)
+    {
+        if (!_program.HasToolpath)
+            return end == 0 ? -1d : 1d;
+
+        double low = _program.Bounds.Min[_config.SliceAxis];
+        double high = _program.Bounds.Max[_config.SliceAxis];
+
+        // A part with no extent on this axis — a flat program cut on Z, say — would give a zero-width range,
+        // which a slider cannot move in.
+        if (low.Equals(high))
+            return end == 0 ? low - 1d : high + 1d;
+
+        return end == 0 ? low : high;
+    }
+
     /// <summary>Re-announce a collaborator's change from here, which is the object the view binds to.</summary>
-    private void OnCollaboratorChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) =>
+    private void OnCollaboratorChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
         OnPropertyChanged(e.PropertyName);
+
+        // The plane moves over the loaded part, so its range belongs to the program that is loaded: a new
+        // one carries the slider's ends with it (and the slider then clamps the value it holds).
+        if (e.PropertyName is nameof(Bounds) or nameof(HasToolpath))
+        {
+            OnPropertyChanged(nameof(SliceMinimum));
+            OnPropertyChanged(nameof(SliceMaximum));
+        }
+    }
 
     public void Dispose()
     {
