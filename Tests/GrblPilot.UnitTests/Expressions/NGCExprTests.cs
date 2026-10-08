@@ -309,4 +309,56 @@ public class NGCExprTests
 
         e.GetNumberedParameter(5070).Should().Be(0d);
     }
+
+    [Fact]
+    public void NumberedParameter_ToolNumber_ReadsTheMachine()
+    {
+        var machine = Substitute.For<IMachine>();
+        machine.Tool.Returns(5);
+        var e = new NGCExpr(machine);
+
+        e.GetNumberedParameter(5400).Should().Be(5d);
+    }
+
+    [Fact]
+    public void NamedParameter_ToolTableSize_CountsTheOperatorsTable()
+    {
+        // #<_tool_table_size> is the number of entries in the tool table. The app's table belongs to
+        // the tools panel and reaches Core, and this evaluator, through IToolLengthSource.
+        var table = Substitute.For<GrblPilot.Core.GCode.Viewer.IToolLengthSource>();
+        table.GetToolLengths().Returns(new Dictionary<int, double> { [1] = 0d, [2] = 5d, [7] = 1d });
+        var e = new NGCExpr(Substitute.For<IMachine>(), table);
+
+        e.GetNamedParameter(NamedParam.tool_table_size).Should().Be(3d);
+    }
+
+    [Fact]
+    public void NamedParameter_ToolTableSize_IsZeroWithoutATable()
+    {
+        var e = new NGCExpr(Substitute.For<IMachine>());
+
+        e.GetNamedParameter(NamedParam.tool_table_size).Should().Be(0d);
+    }
+
+    [Fact]
+    public void NumberedParameter_M66Result_HasNoResultToReport()
+    {
+        // grbl/grblHAL has no M66 (wait on a digital input), so nothing ever sets #5399. It answers
+        // -1 — the value a failed M66 leaves in LinuxCNC — so a program gating on "ok" reads no,
+        // rather than a 0 that would look like success.
+        var e = new NGCExpr(Substitute.For<IMachine>());
+
+        e.GetNumberedParameter(5399).Should().Be(-1d);
+    }
+
+    [Fact]
+    public void NamedParameter_Pockets_HaveNoPocketToReport()
+    {
+        // This app's tool table is keyed by tool number, not by pocket, so there is no pocket these
+        // could name. They keep LinuxCNC's "none" values instead of inventing one.
+        var e = new NGCExpr(Substitute.For<IMachine>());
+
+        e.GetNamedParameter(NamedParam.current_pocket).Should().Be(0d);
+        e.GetNamedParameter(NamedParam.selected_pocket).Should().Be(-1d);
+    }
 }

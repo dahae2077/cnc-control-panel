@@ -73,8 +73,11 @@ public static class ServiceCollectionExtensions
         // mirror; whoever needs it (the viewer, for the travel limits) triggers that.
         services.AddSingleton<IMachineModelUpdater, MachineModelUpdater>();
 
+        // The evaluator also reads the operator's tool table (#<_tool_table_size>), which the
+        // controller does not report: the tools panel's table, or Core's empty default.
         services.AddTransient<INGCExpressionEvaluator>(provider =>
-            new NGCExpr(provider.GetRequiredService<IMachine>()));
+            new NGCExpr(provider.GetRequiredService<IMachine>(),
+                        provider.GetRequiredService<IToolLengthSource>()));
 
         // Job
         services.AddSingleton<GCodeStreamer>();

@@ -44,6 +44,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.GCode.Enums;
+using GrblPilot.Core.GCode.Viewer;
 
 namespace GrblPilot.Core.Expressions
 {
@@ -62,12 +63,24 @@ namespace GrblPilot.Core.Expressions
         // constructed concurrently (List.Add threw ArgumentOutOfRangeException).
         private readonly List<NgcRoParam> ro_param = new List<NgcRoParam>();
         private IMachine machine;
+        private readonly IToolLengthSource? toolTable;
         private Dictionary<string, double> paramNamed = new Dictionary<string, double>();
         private Dictionary<int, double> paramNumbered = new Dictionary<int, double>();
 
+        /// <summary>An evaluator with no tool table: every table-sized parameter reads zero.</summary>
         public NGCExpr(IMachine machine)
+            : this(machine, null)
+        {
+        }
+
+        /// <param name="toolTable">
+        /// The operator's tool table, when the app has one — the tools panel's, or Core's empty
+        /// default. <c>#&lt;_tool_table_size&gt;</c> counts it; the controller never reports it.
+        /// </param>
+        public NGCExpr(IMachine machine, IToolLengthSource? toolTable)
         {
             this.machine = machine;
+            this.toolTable = toolTable;
 
             ro_param.Add(new NgcRoParam(5061, 5069, probe_coord));          // LinuxCNC
             ro_param.Add(new NgcRoParam(5070, 5070, probe_result));         // LinuxCNC
@@ -190,7 +203,11 @@ namespace GrblPilot.Core.Expressions
         }
         private double m66_result(int id)
         {
-            return -1d; // For now
+            // #5399: what M66 (wait on a digital input) returned. grbl/grblHAL has no M66, so
+            // nothing ever sets this and every reading is -1 — the value a failed M66 leaves behind
+            // in LinuxCNC. A program gating on "ok" reads no, rather than a 0 that would look like
+            // success.
+            return -1d;
         }
         private double tool_number(int id)
         {
@@ -389,6 +406,9 @@ namespace GrblPilot.Core.Expressions
                         : -1d;
                     break;
 
+                // This app's tool table is keyed by tool number, not by pocket (see
+                // IToolLengthSource), so there is no pocket these two could name. They keep
+                // LinuxCNC's "none" values rather than inventing one.
                 case NamedParam.current_pocket:
                     value = 0d;
                     break;
@@ -420,7 +440,9 @@ namespace GrblPilot.Core.Expressions
                     break;
 
                 case NamedParam.tool_table_size:
-                    value = 0d; // the controller keeps its tool table to itself
+                    // The operator's table is the app's own data, not the controller's; the tools
+                    // panel supplies it through the same source the viewer reads for G43 H….
+                    value = toolTable?.GetToolLengths()?.Count ?? 0;
                     break;
 
                 case NamedParam.free_memory:
