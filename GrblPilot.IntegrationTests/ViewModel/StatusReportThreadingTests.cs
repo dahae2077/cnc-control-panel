@@ -1,7 +1,7 @@
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.GCode.Viewer;
-using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
+using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Offsets;
 using GrblPilot.UI.Services;
@@ -18,15 +18,15 @@ namespace GrblPilot.IntegrationTests.ViewModel;
 /// </summary>
 public class StatusReportThreadingTests
 {
-    private static GrblStateReport Report(double x = 1d) => new()
+    private static ControllerState Report(double x = 1d) => new()
     {
-        State = GrblStates.Run,
+        State = ControllerStatus.Run,
         MachinePosition = new Point6D { X = x, Y = 2d },
         WorkPosition = new Point6D { X = x, Y = 2d },
     };
 
-    private static void Publish(IGrblProtocol grbl, GrblStateReport report) =>
-        grbl.StatusReportReceived += Raise.Event<EventHandler<GrblStateReport>>(grbl, report);
+    private static void Publish(IControllerProtocol controller, ControllerState report) =>
+        controller.StateChanged += Raise.Event<EventHandler<ControllerState>>(controller, report);
 
     /// <summary>A dispatcher that holds the posted update so the test can run it when it likes.</summary>
     private static IUiDispatcher DeferredDispatcher(out Func<Action?> take)
@@ -43,16 +43,16 @@ public class StatusReportThreadingTests
     [Fact]
     public void AStatusReport_ReachesTheDroThroughTheUiDispatcher()
     {
-        IGrblProtocol grbl = Substitute.For<IGrblProtocol>();
+        IControllerProtocol controller = Substitute.For<IControllerProtocol>();
         IUiDispatcher dispatcher = DeferredDispatcher(out Func<Action?> take);
         var viewModel = new StatusViewModel(
-            grbl, Substitute.For<Core.Machine.IMachineState>(),
-            new OverrideViewModel(grbl),
+            controller, Substitute.For<Core.Machine.IMachineState>(),
+            new OverrideViewModel(controller),
             Substitute.For<Infrastructure.ICommunicationService>(), dispatcher);
 
-        Publish(grbl, Report());
+        Publish(controller, Report());
 
-        viewModel.GrblState.Should().Be(GrblStates.Unknown,
+        viewModel.GrblState.Should().Be(ControllerStatus.Unknown,
             "bound state must not change before the UI thread runs the update");
 
         Action? update = take();
@@ -60,19 +60,19 @@ public class StatusReportThreadingTests
 
         update!();
 
-        viewModel.GrblState.Should().Be(GrblStates.Run);
+        viewModel.GrblState.Should().Be(ControllerStatus.Run);
         viewModel.MposX.Should().Be(1d);
     }
 
     [Fact]
     public void AStatusReport_ReachesTheOffsetPanelThroughTheUiDispatcher()
     {
-        IGrblProtocol grbl = Substitute.For<IGrblProtocol>();
+        IControllerProtocol controller = Substitute.For<IControllerProtocol>();
         IUiDispatcher dispatcher = DeferredDispatcher(out Func<Action?> take);
-        var viewModel = new OffsetViewModel(grbl, new WorkOffsetSource(), Substitute.For<IMachineState>(),
+        var viewModel = new OffsetViewModel(controller, new WorkOffsetSource(), Substitute.For<IMachineState>(),
             dispatcher);
 
-        Publish(grbl, Report(3d));
+        Publish(controller, Report(3d));
 
         viewModel.CurrentX.Should().Be(0d,
             "bound state must not change before the UI thread runs the update");
@@ -92,14 +92,14 @@ public class StatusReportThreadingTests
     [Fact]
     public void WithoutARegisteredDispatcher_TheReportIsAppliedStraightAway()
     {
-        IGrblProtocol grbl = Substitute.For<IGrblProtocol>();
-        var viewModel = new StatusViewModel(grbl, Substitute.For<Core.Machine.IMachineState>(),
-            new OverrideViewModel(grbl),
+        IControllerProtocol controller = Substitute.For<IControllerProtocol>();
+        var viewModel = new StatusViewModel(controller, Substitute.For<Core.Machine.IMachineState>(),
+            new OverrideViewModel(controller),
             Substitute.For<Infrastructure.ICommunicationService>());
 
-        Publish(grbl, Report(7d));
+        Publish(controller, Report(7d));
 
-        viewModel.GrblState.Should().Be(GrblStates.Run);
+        viewModel.GrblState.Should().Be(ControllerStatus.Run);
         viewModel.MposX.Should().Be(7d);
     }
 }

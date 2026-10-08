@@ -1,5 +1,6 @@
 using GrblPilot.Infrastructure;
 using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Services;
 using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Features.Connection;
@@ -30,7 +31,7 @@ public class ToolWindowsViewModelTests
     {
         _connection = new ConnectionViewModel(Substitute.For<ICommunicationService>());
         _language = new LanguageViewModel();
-        _settings = new SettingsViewModel(Substitute.For<IGrblProtocol>(),
+        _settings = new SettingsViewModel(Substitute.For<IControllerSettings>(),
             Substitute.For<ICommunicationService>());
         _appConfig = new AppConfigViewModel(Substitute.For<IAppConfigService>());
         _about = new AboutViewModel();

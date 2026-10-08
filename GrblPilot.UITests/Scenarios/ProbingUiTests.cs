@@ -2,14 +2,13 @@
  * ProbingUiTests.cs - part of GrblPilot UI tests
  *
  * Probing down the real path: an in-process GrblSimulator on a real socket, driven by the app's own
- * probing panel, asserting what the operator is left looking at. Before this the panel had a direction
- * pad and a disabled Start button — nothing behind it sent anything.
+ * probing panel, asserting what the operator is left looking at.
  *
- * v0.01 / 2026-10-08 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 using System.Windows.Controls;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Features.Probing;
 using Xunit.Abstractions;
 
@@ -108,7 +107,7 @@ public sealed class ProbingUiTests(ITestOutputHelper output) : UiTestBase(output
             // There is nothing to set a zero from, and the controller is locked out the way grbl locks out
             // a failed probe (ALARM:5) — the operator has to unlock it before anything else will run.
             session.Ui.Require<Button>("probing.button.setZero").IsEnabled.Should().BeFalse();
-            session.Ui.WaitFor(() => session.Main.Status.GrblState == GrblStates.Alarm, TimeSpan.FromSeconds(5))
+            session.Ui.WaitFor(() => session.Main.Status.GrblState == ControllerStatus.Alarm, TimeSpan.FromSeconds(5))
                 .Should().BeTrue($"a failed probe is an alarm on the controller\n{session.DumpState()}");
 
             Output.WriteLine($"probe result: {result.Text}");

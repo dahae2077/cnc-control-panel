@@ -4,11 +4,11 @@
  * Phase 3 acceptance: the jog panel and the MDI box really drive a controller — over a real socket,
  * with the commands the operator would send.
  *
- * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 using System.Windows.Input;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Features.Jog;
 using GrblPilot.Wpf.App.Controls;
 using GrblPilot.Wpf.App.Features.Jog;
@@ -51,7 +51,7 @@ public sealed class InputUiTests(ITestOutputHelper output) : UiTestBase(output)
                 SentJogLines(session).Should().ContainSingle(
                     "holding must not queue more moves — one continuous jog, ended by the cancel");
 
-                session.Ui.WaitFor(() => session.Status.GrblState == GrblStates.Jog,
+                session.Ui.WaitFor(() => session.Status.GrblState == ControllerStatus.Jog,
                     TimeSpan.FromSeconds(5)).Should().BeTrue(
                     "the machine must keep moving while the button is held\n" + session.DumpState());
                 session.Main.Jog.IsJogging.Should().BeTrue("the jog is still running");
@@ -59,7 +59,7 @@ public sealed class InputUiTests(ITestOutputHelper output) : UiTestBase(output)
                 plus.Release();
             });
 
-            session.Ui.WaitFor(() => session.Status.GrblState != GrblStates.Jog,
+            session.Ui.WaitFor(() => session.Status.GrblState != ControllerStatus.Jog,
                 TimeSpan.FromSeconds(5)).Should().BeTrue(
                 "releasing the button must stop the jog\n" + session.DumpState());
             session.Log.Lines.Should().Contain(line => line.Contains("JOG_CANCEL"),

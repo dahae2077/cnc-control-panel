@@ -1,6 +1,7 @@
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
+using GrblPilot.Core.Protocol;
 using GrblPilot.IntegrationTests.Mocks;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -16,6 +17,11 @@ namespace GrblPilot.IntegrationTests.ViewModel;
 /// fixed step must move exactly once however long the button or key is held — an OS key
 /// repeat must not turn into a burst of steps.
 /// </para>
+/// <para>
+/// The ViewModel asks the protocol for a jog; the real <see cref="GrblProtocol"/> turns it into the
+/// <c>$J=</c> line, so what the fake stream receives is the wire format as well as the ViewModel's
+/// behaviour.
+/// </para>
 /// </summary>
 public class JogViewModelTests : IDisposable
 {
@@ -28,7 +34,8 @@ public class JogViewModelTests : IDisposable
 
         _services = new ServiceCollection()
             .AddSingleton<ICommunicationStream>(_mockStream)
-            .AddSingleton<IGrblProtocol, GrblProtocol>()
+            .AddSingleton<IControllerProtocol, GrblProtocol>()
+            .AddSingleton<IControllerSettings>(provider => provider.GetRequiredService<IControllerProtocol>())
             .AddSingleton<IMachineState, MachineState>()
             // The panels learn which axes exist when a link comes up (the status ViewModel reads the
             // $I+ axis list on Connected, and the jog panel builds its rows from that). These tests

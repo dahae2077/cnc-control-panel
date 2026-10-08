@@ -1,10 +1,10 @@
 /*
  * GrblFirmwareInfo.cs - part of ioSender Core library
  *
- * Ported from CNC Core Grbl.cs GrblInfo static class.
- * Converted to instance class; WPF/ViewModel dependencies removed.
+ * Ported from CNC Core Grbl.cs GrblInfo static class. Instance-based; the portable half of the
+ * identity lives on the base (ControllerIdentity), the grblHAL-specific half here.
  *
- * v0.02 / 2026-06-19 / Io Engineering (Terje Io)
+ * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -42,27 +42,22 @@ using GrblPilot.Core.GCode;
 
 using GrblPilot.Core.GCode.Enums;
 using GrblPilot.Core.GCode.Data;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.Core.Grbl;
 
 /// <summary>
-/// Holds parsed firmware identity information from $I / $I+ responses.
-/// Instance-based replacement for the original static GrblInfo class.
+/// Parsed Grbl/grblHAL firmware identity from <c>$I</c> / <c>$I+</c> responses, plus everything the
+/// handshake says that only Grbl has.
 /// </summary>
-public class GrblFirmwareInfo
+public class GrblFirmwareInfo : ControllerIdentity
 {
-    #region Properties
+    #region grblHAL-specific properties
 
-    public string Version { get; private set; } = string.Empty;
-    public int Build { get; private set; } = 0;
     public bool IsGrblHAL { get; set; }
-    public string Firmware { get; set; } = "Grbl";
     public bool ExtendedProtocol { get; set; }
-    public string Identity { get; private set; } = string.Empty;
     public string Options { get; private set; } = string.Empty;
     public string NewOptions { get; private set; } = string.Empty;
-    public int SerialBufferSize { get; private set; } = 128;
-    public int PlanBufferSize { get; private set; } = 16;
     public bool ReportProbeResult { get; set; } = false;
     public bool ForceSetOrigin { get; private set; } = false;
     public bool ExpressionsSupported { get; private set; } = false;
@@ -77,8 +72,6 @@ public class GrblFirmwareInfo
     public string IpAddress { get; private set; } = string.Empty;
     public bool HasProbe => Probes.Count != 0;
     public bool HasRTC { get; private set; } = false;
-    public bool HasVariableSpindle { get; private set; } = false;
-    public bool HasReversableSpindle { get; private set; } = true;
     public bool HomingEnabled { get; set; } = false;
     public AxisFlags HomingDirection { get; set; } = AxisFlags.None;
     public bool UseLegacyRTCommands { get; set; } = true;
@@ -86,21 +79,23 @@ public class GrblFirmwareInfo
     public bool HasFirmwareJog { get; set; } = false;
     public bool LightBurnCluster { get; private set; } = false;
     public bool THCMode { get; set; } = false;
-    public bool IsLoaded { get; set; }
 
     // Position / axis related
     private int _numAxes;
-    private string _axisLetters = GrblConstants.AXISLETTERS;
 
-    public int NumAxes
+    /// <summary>
+    /// How many axes the controller drives. Zero means "not answered yet" — the setter also rebuilds
+    /// <see cref="PositionFormatString"/> and the axis flags from the reported letters.
+    /// </summary>
+    public override int NumAxes
     {
         get => _numAxes;
-        private set
+        set
         {
             _numAxes = value;
             int flags = 0;
             PositionFormatString = string.Empty;
-            for (int i = 0; i < _numAxes; i++)
+            for (int i = 0; i < value; i++)
             {
                 flags = (flags << 1) | 0x01;
                 PositionFormatString += GrblAxisUtils.AxisIndexToLetter(i, AxisLetters) + ": {" + i + "}  ";
@@ -108,12 +103,6 @@ public class GrblFirmwareInfo
             PositionFormatString = PositionFormatString.TrimEnd(' ');
             AxisFlags = (AxisFlags)flags;
         }
-    }
-
-    public string AxisLetters
-    {
-        get => _axisLetters;
-        private set => _axisLetters = value;
     }
 
     public string SignalLetters { get; private set; } = "XYZABCUVWEPRDHSLTOMF";
@@ -127,10 +116,7 @@ public class GrblFirmwareInfo
 
     public AxisFlags AxisFlags { get; private set; } = AxisFlags.None;
 
-    public List<string> SystemInfo { get; private set; } = new List<string>();
-
     #endregion
-
 
     #region Parsing
 
@@ -280,9 +266,7 @@ public class GrblFirmwareInfo
         if (response.StartsWith("[$I:", StringComparison.Ordinal))
         {
             Identity = response.Substring(4, response.Length - 5);
-            // Try to extract version from identity string
-            // Typically: "Grbl 1.1f ['$' for help]"
-            // or "grblHAL 20230401"
+            // Typically: "Grbl 1.1f ['$' for help]" or "grblHAL 20230401"
             var parts = Identity.Split(' ');
             if (parts.Length >= 2)
             {
@@ -472,4 +456,3 @@ public class GrblFirmwareInfo
 
     #endregion
 }
-

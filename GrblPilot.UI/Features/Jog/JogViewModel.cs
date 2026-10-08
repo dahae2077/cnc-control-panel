@@ -3,7 +3,7 @@
  *
  * Jog control ViewModel for manual axis movement.
  *
- * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -39,8 +39,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GrblPilot.Core.Grbl;
-using GrblPilot.Core.Utilities;
+using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Services;
 
@@ -48,7 +47,8 @@ namespace GrblPilot.UI.Features.Jog;
 
 /// <summary>
 /// Jog control — step distance selection, feed rate, per-axis jog commands.
-/// Sends $J= GCode lines via <see cref="IGrblProtocol"/>.
+/// Sends <see cref="JogCommand"/>s through <see cref="IControllerProtocol"/>; how a jog reaches the
+/// controller (Grbl's <c>$J=</c> line, or a custom frame) is the protocol's business.
 /// <para>
 /// Jogging is a press/release pair, not a click: holding <c>X+</c> in continuous mode keeps
 /// the machine moving and releasing stops it, while a fixed step moves once per press no
@@ -58,7 +58,7 @@ namespace GrblPilot.UI.Features.Jog;
 /// </summary>
 public partial class JogViewModel : ObservableObject
 {
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
 
     /// <summary>
     /// The machine's axis list, which decides whether the rotary pairs exist at all. It is the
@@ -92,14 +92,14 @@ public partial class JogViewModel : ObservableObject
     private readonly HashSet<string> _heldAxes = [];
 
     /// <summary>
-    /// The only constructor. <paramref name="grbl"/> is the protocol service — the ViewModel
+    /// The only constructor. <paramref name="controller"/> is the protocol service — the ViewModel
     /// never opens a stream itself, so tests can substitute the protocol.
     /// <paramref name="status"/> owns the machine's axis list, which decides which rotary pairs the
     /// panel lays out.
     /// </summary>
-    public JogViewModel(IGrblProtocol grbl, StatusViewModel status)
+    public JogViewModel(IControllerProtocol controller, StatusViewModel status)
     {
-        _grbl = grbl;
+        _controller = controller;
         _status = status;
 
         // Which axes a machine has belongs to the machine, not to this panel: StatusViewModel reads
@@ -298,7 +298,7 @@ public partial class JogViewModel : ObservableObject
         JogAxis = string.Empty;
 
         if (stopContinuous)
-            await _grbl.SendRealTimeCommandAsync(GrblConstants.CMD_JOG_CANCEL, ct);
+            await _controller.JogCancelAsync(ct);
     }
 
     /// <summary>Cancel button — stops jogging whatever is held, and also clears a stuck axis.</summary>
@@ -309,7 +309,7 @@ public partial class JogViewModel : ObservableObject
         IsJogging = false;
         JogAxis = string.Empty;
 
-        await _grbl.SendRealTimeCommandAsync(GrblConstants.CMD_JOG_CANCEL, ct);
+        await _controller.JogCancelAsync(ct);
     }
 
     // ── Internal ────────────────────────────────────────
@@ -331,15 +331,13 @@ public partial class JogViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Build and send a $J= GCode jog command.
-    /// Format: $J=G91 X10.000 F1000 (step) or $J=G91 X1000 F1000 (continuous)
+    /// Build and send a jog move. A fixed step travels <see cref="CurrentStepDistance"/>; a
+    /// continuous one travels further than any axis so it only ends on the release.
     /// </summary>
     private async Task SendJogAsync(string axis, bool positive, CancellationToken ct)
     {
-        string sign = positive ? "" : "-";
-        string distance = IsContinuous
-            ? ContinuousJogDistance.ToInvariantString("F0")
-            : CurrentStepDistance.ToInvariantString("F3");
+        double distance = IsContinuous ? ContinuousJogDistance : CurrentStepDistance;
+        var command = new JogCommand(axis[0], positive ? distance : -distance, JogFeedRate);
 
         JogAxis = axis;
         IsJogging = true;
@@ -352,10 +350,7 @@ public partial class JogViewModel : ObservableObject
             // which is where stopping belongs. Commands also share the link one at a time
             // (ICommandArbiter), so the send can legitimately wait a moment behind another
             // conversation - and losing the move while it waits is exactly the bug this avoids.
-            // Invariant: a GCode line never follows the machine operator's number format.
-            await _grbl.SendLineAsync(
-                $"$J=G91 {axis}{sign}{distance} F{JogFeedRate.ToInvariantString("F0")}",
-                CancellationToken.None);
+            await _controller.JogAsync(command, CancellationToken.None);
         }
         finally
         {

@@ -2,9 +2,9 @@ using GrblPilot.Core.Expressions;
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.GCode.Parsing;
 using GrblPilot.Core.GCode.Viewer;
-using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Machine;
+using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Services;
 using GrblPilot.UI.Features.Viewer;
 
@@ -22,24 +22,24 @@ public class GCodeViewerToolMotionTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
-    private static GCodeViewerViewModel CreateViewModel(out IJobRunner jobs, out IGrblProtocol grbl)
+    private static GCodeViewerViewModel CreateViewModel(out IJobRunner jobs, out IControllerProtocol controller)
     {
         jobs = Substitute.For<IJobRunner>();
-        grbl = Substitute.For<IGrblProtocol>();
+        controller = Substitute.For<IControllerProtocol>();
 
         var loader = new ViewerProgramLoader(
             () => new GCodeParser(new NGCExpr(new MachineStateView(new MachineState(), new WorkOffsetSource()))),
             new GCodeGeometryBuilder(() => new GCodeEmulator(), new WorkOffsetSource(),
                 new MachineState()));
 
-        return new GCodeViewerViewModel(loader, jobs, grbl, Substitute.For<IMachineState>(),
+        return new GCodeViewerViewModel(loader, jobs, controller, Substitute.For<IMachineState>(),
             new ImmediateUiDispatcher(), new GCodeViewerConfig());
     }
 
-    private static void Report(IGrblProtocol grbl, double x, double y, double z)
+    private static void Report(IControllerProtocol controller, double x, double y, double z)
     {
-        var report = new GrblStateReport { MachinePosition = new Point6D { X = x, Y = y, Z = z } };
-        grbl.StatusReportReceived += Raise.Event<EventHandler<GrblStateReport>>(grbl, report);
+        var report = new ControllerState { MachinePosition = new Point6D { X = x, Y = y, Z = z } };
+        controller.StateChanged += Raise.Event<EventHandler<ControllerState>>(controller, report);
     }
 
     private static bool WaitFor(Func<bool> condition)
@@ -55,20 +55,20 @@ public class GCodeViewerToolMotionTests
     [Fact]
     public void TheHighlightFollowsTheMachineCoordinates()
     {
-        GCodeViewerViewModel viewModel = CreateViewModel(out _, out IGrblProtocol grbl);
+        GCodeViewerViewModel viewModel = CreateViewModel(out _, out IControllerProtocol controller);
 
         // Three 10 mm moves: 0→10, 10→20, 20→30.
         viewModel.RenderCommand.Execute(["G21", "G90", "G1 X10 F600", "G1 X20", "G1 X30"]);
         viewModel.SegmentCount.Should().Be(3);
         viewModel.ExecutedSegmentCount.Should().Be(0);
 
-        Report(grbl, 5d, 0d, 0d);
+        Report(controller, 5d, 0d, 0d);
         viewModel.ExecutedSegmentCount.Should().Be(0, "the first move is under way, not done");
 
-        Report(grbl, 10d, 0d, 0d);
+        Report(controller, 10d, 0d, 0d);
         viewModel.ExecutedSegmentCount.Should().Be(1);
 
-        Report(grbl, 30d, 0d, 0d);
+        Report(controller, 30d, 0d, 0d);
         viewModel.ExecutedSegmentCount.Should().Be(3, "the machine has reached the end of the path");
     }
 
@@ -90,10 +90,10 @@ public class GCodeViewerToolMotionTests
     [Fact]
     public void TheMarkerTravelsToTheReportedPosition_AndNeverPastIt()
     {
-        GCodeViewerViewModel viewModel = CreateViewModel(out _, out IGrblProtocol grbl);
+        GCodeViewerViewModel viewModel = CreateViewModel(out _, out IControllerProtocol controller);
 
         viewModel.RenderCommand.Execute(["G21", "G90", "G1 X100 F600"]);
-        Report(grbl, 100d, 0d, 0d);
+        Report(controller, 100d, 0d, 0d);
 
         WaitFor(() => viewModel.ToolMarker.X > 0d).Should().BeTrue(
             "the marker is moving towards the reported position");
@@ -107,9 +107,9 @@ public class GCodeViewerToolMotionTests
     [Fact]
     public void WithoutAProgram_TheMarkerStillFollowsTheMachine()
     {
-        GCodeViewerViewModel viewModel = CreateViewModel(out _, out IGrblProtocol grbl);
+        GCodeViewerViewModel viewModel = CreateViewModel(out _, out IControllerProtocol controller);
 
-        Report(grbl, 5d, 6d, 7d);
+        Report(controller, 5d, 6d, 7d);
 
         WaitFor(() => viewModel.ToolMarker.X == 5d).Should().BeTrue("a jog moves the tool as well");
 
@@ -120,10 +120,10 @@ public class GCodeViewerToolMotionTests
     [Fact]
     public void UnloadingTheProgram_StopsFollowingAndKeepsTheReportedPosition()
     {
-        GCodeViewerViewModel viewModel = CreateViewModel(out _, out IGrblProtocol grbl);
+        GCodeViewerViewModel viewModel = CreateViewModel(out _, out IControllerProtocol controller);
 
         viewModel.RenderCommand.Execute(["G21", "G90", "G1 X100 F600"]);
-        Report(grbl, 100d, 0d, 0d);
+        Report(controller, 100d, 0d, 0d);
         WaitFor(() => viewModel.ToolMarker.X > 0d).Should().BeTrue("the marker is following the machine");
 
         viewModel.ClearCommand.Execute(null);
@@ -143,13 +143,13 @@ public class GCodeViewerToolMotionTests
     [Fact]
     public void WhileTheMarkerFollowsTheMachine_TheViewIsToldToDrawCoarsely()
     {
-        GCodeViewerViewModel viewModel = CreateViewModel(out _, out IGrblProtocol grbl);
+        GCodeViewerViewModel viewModel = CreateViewModel(out _, out IControllerProtocol controller);
 
         viewModel.RenderCommand.Execute(["G21", "G90", "G1 X100 F600"]);
 
         viewModel.IsToolMoving.Should().BeFalse("the machine has not reported a new position yet");
 
-        Report(grbl, 100d, 0d, 0d);
+        Report(controller, 100d, 0d, 0d);
 
         viewModel.IsToolMoving.Should().BeTrue("the marker is moving, so the path is drawn coarsely");
 
@@ -160,16 +160,16 @@ public class GCodeViewerToolMotionTests
     [Fact]
     public void AReportThatDoesNotMoveTheMachine_DoesNotStartAFollow()
     {
-        GCodeViewerViewModel viewModel = CreateViewModel(out _, out IGrblProtocol grbl);
+        GCodeViewerViewModel viewModel = CreateViewModel(out _, out IControllerProtocol controller);
 
         viewModel.RenderCommand.Execute(["G21", "G90", "G1 X100 F600"]);
-        Report(grbl, 100d, 0d, 0d);
+        Report(controller, 100d, 0d, 0d);
         WaitFor(() => !viewModel.IsToolMoving).Should().BeTrue();
 
         // The machine is standing still and keeps reporting the same position (every 250 ms in the
         // app): the path must go back to being drawn in full, not stay strided for ever.
-        Report(grbl, 100d, 0d, 0d);
-        Report(grbl, 100d, 0d, 0d);
+        Report(controller, 100d, 0d, 0d);
+        Report(controller, 100d, 0d, 0d);
 
         viewModel.IsToolMoving.Should().BeFalse();
     }
@@ -177,7 +177,7 @@ public class GCodeViewerToolMotionTests
     [Fact]
     public void TheMachineLine_FollowsTheMachine_NotTheAcknowledgedLines()
     {
-        GCodeViewerViewModel viewModel = CreateViewModel(out IJobRunner jobs, out IGrblProtocol grbl);
+        GCodeViewerViewModel viewModel = CreateViewModel(out IJobRunner jobs, out IControllerProtocol controller);
 
         // Lines: 1 G21, 2 G90, 3 G1 X10, 4 G1 X20, 5 G1 X30.
         viewModel.RenderCommand.Execute(["G21", "G90", "G1 X10 F600", "G1 X20", "G1 X30"]);
@@ -188,30 +188,30 @@ public class GCodeViewerToolMotionTests
 
         // The tool is cutting the first move, which is line 3: everything before it is behind the
         // machine, which is what the program listing colours itself by.
-        Report(grbl, 5d, 0d, 0d);
+        Report(controller, 5d, 0d, 0d);
         viewModel.MachineLine.Should().Be(3);
 
         // The controller acknowledges lines a whole buffer ahead — the machine line does not follow it.
         jobs.LineCompleted += Raise.Event<EventHandler<int>>(jobs, 5);
         viewModel.MachineLine.Should().Be(3, "an acknowledged line is not where the machine is");
 
-        Report(grbl, 30d, 0d, 0d);
+        Report(controller, 30d, 0d, 0d);
         viewModel.MachineLine.Should().Be(6, "the machine reached the end of the path: past the last move");
     }
 
     [Fact]
     public void TheMachineLine_KeepsTheLastLineWhenTheMachineLeavesThePath()
     {
-        GCodeViewerViewModel viewModel = CreateViewModel(out IJobRunner jobs, out IGrblProtocol grbl);
+        GCodeViewerViewModel viewModel = CreateViewModel(out IJobRunner jobs, out IControllerProtocol controller);
 
         viewModel.RenderCommand.Execute(["G21", "G90", "G1 X10 F600", "G1 X20"]);
         jobs.StateChanged += Raise.Event<EventHandler<JobState>>(jobs, JobState.Running);
 
-        Report(grbl, 15d, 0d, 0d);
+        Report(controller, 15d, 0d, 0d);
         viewModel.MachineLine.Should().Be(4, "the second move (line 4) is under the tool");
 
         // The operator jogged away: the listing must not jump back to "nothing has run".
-        Report(grbl, 15d, 50d, 0d);
+        Report(controller, 15d, 50d, 0d);
         viewModel.MachineLine.Should().Be(4);
     }
 }

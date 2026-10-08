@@ -1,10 +1,10 @@
 /*
  * ProbeRunner.cs - part of ioSender Core library
  *
- * v0.01 / 2026-10-08 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.Core.Probing;
 
@@ -19,9 +19,9 @@ namespace GrblPilot.Core.Probing;
 /// </remarks>
 public sealed class ProbeRunner : IProbeRunner
 {
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
 
-    public ProbeRunner(IGrblProtocol grbl) => _grbl = grbl;
+    public ProbeRunner(IControllerProtocol controller) => _controller = controller;
 
     /// <inheritdoc />
     public async Task<ProbeResult> RunAsync(ProbeRequest request, CancellationToken ct = default)
@@ -40,18 +40,18 @@ public sealed class ProbeRunner : IProbeRunner
         void OnReset(object? sender, EventArgs args) =>
             completion.TrySetResult(ProbeResult.Aborted("the controller reset"));
 
-        _grbl.ProbeCompleted += OnProbe;
-        _grbl.AlarmReceived += OnAlarm;
-        _grbl.ErrorReceived += OnError;
-        _grbl.ResetReceived += OnReset;
+        _controller.ProbeCompleted += OnProbe;
+        _controller.AlarmReceived += OnAlarm;
+        _controller.ErrorReceived += OnError;
+        _controller.ResetReceived += OnReset;
 
         try
         {
-            await _grbl.SendLineAsync(ProbeCommand.Build(request), ct).ConfigureAwait(false);
+            await _controller.SendLineAsync(ProbeCommand.Build(request), ct).ConfigureAwait(false);
 
             // The probe went out relative, and the distance mode is modal on the controller: put it back
             // before anything else can be run in G91 behind the operator's back.
-            await _grbl.SendLineAsync(ProbeCommand.AbsoluteDistanceMode, ct).ConfigureAwait(false);
+            await _controller.SendLineAsync(ProbeCommand.AbsoluteDistanceMode, ct).ConfigureAwait(false);
 
             return await completion.Task.WaitAsync(TimeoutFor(request), ct).ConfigureAwait(false);
         }
@@ -65,10 +65,10 @@ public sealed class ProbeRunner : IProbeRunner
         }
         finally
         {
-            _grbl.ProbeCompleted -= OnProbe;
-            _grbl.AlarmReceived -= OnAlarm;
-            _grbl.ErrorReceived -= OnError;
-            _grbl.ResetReceived -= OnReset;
+            _controller.ProbeCompleted -= OnProbe;
+            _controller.AlarmReceived -= OnAlarm;
+            _controller.ErrorReceived -= OnError;
+            _controller.ResetReceived -= OnReset;
         }
     }
 

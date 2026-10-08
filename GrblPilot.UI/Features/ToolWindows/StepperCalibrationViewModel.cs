@@ -2,9 +2,9 @@
  * StepperCalibrationViewModel.cs - part of ioSender UI library
  *
  * Stepper steps/mm calibration wizard: jog the axis a known distance, measure how far it
- * actually moved, and write the corrected $100–$105 setting back to the controller.
+ * actually moved, and write the corrected setting back to the controller.
  *
- * v0.02 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -40,27 +40,31 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.UI.Features.ToolWindows;
 
 /// <summary>
 /// Stepper calibration wizard. The operator jogs an axis by a known distance, measures how far
 /// the machine actually moved, and the corrected steps/mm is written back as the axis'
-/// <c>$100</c>–<c>$105</c> setting:
-/// <c>corrected = current × commanded ÷ measured</c>.
+/// steps/mm setting: <c>corrected = current × commanded ÷ measured</c>.
 /// </summary>
 public partial class StepperCalibrationViewModel : ObservableObject
 {
-    /// <summary>First steps/mm setting: <c>$100</c> = X, <c>$101</c> = Y, … <c>$105</c> = C.</summary>
+    /// <summary>First steps/mm setting: the X axis; the axes follow.</summary>
     public const int StepsPerMillimetreSettingBase = 100;
 
     /// <summary>Feedrate for the calibration jog — slow enough to measure by hand.</summary>
     public const int JogFeedrate = 500;
 
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
+    private readonly IControllerSettings _settings;
 
-    public StepperCalibrationViewModel(IGrblProtocol grbl) => _grbl = grbl;
+    public StepperCalibrationViewModel(IControllerProtocol controller, IControllerSettings settings)
+    {
+        _controller = controller;
+        _settings = settings;
+    }
 
     // ── Axis selection ──────────────────────────────────
 
@@ -94,8 +98,8 @@ public partial class StepperCalibrationViewModel : ObservableObject
     private string _statusMessage = string.Empty;
 
     /// <summary>
-    /// The <c>$</c> setting that holds the selected axis' steps/mm. An axis outside
-    /// <see cref="Axes"/> falls back to X rather than landing on an unrelated setting.
+    /// The setting that holds the selected axis' steps/mm. An axis outside <see cref="Axes"/> falls
+    /// back to X rather than landing on an unrelated setting.
     /// </summary>
     public int SettingIndex => StepsPerMillimetreSettingBase + Math.Max(0, Array.IndexOf(Axes, SelectedAxis));
 
@@ -123,8 +127,8 @@ public partial class StepperCalibrationViewModel : ObservableObject
     [RelayCommand]
     private async Task ReadAsync(CancellationToken ct)
     {
-        IReadOnlyList<GrblSettingDetail> settings = await _grbl.LoadSettingsAsync(ct);
-        GrblSettingDetail? setting = settings.FirstOrDefault(s => s.Id == SettingIndex);
+        IReadOnlyList<ControllerSetting> settings = await _settings.LoadSettingsAsync(ct);
+        ControllerSetting? setting = settings.FirstOrDefault(s => s.Id == SettingIndex);
 
         CurrentStepsPerMillimetre = setting is not null
             && double.TryParse(setting.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double steps)
@@ -146,7 +150,7 @@ public partial class StepperCalibrationViewModel : ObservableObject
             return;
         }
 
-        await _grbl.SaveSettingAsync(SettingIndex, CorrectedStepsPerMillimetre, ct);
+        await _settings.SaveSettingAsync(SettingIndex, CorrectedStepsPerMillimetre, ct);
 
         CurrentStepsPerMillimetre = CorrectedStepsPerMillimetre;
         MeasuredDistance = 0;
@@ -161,6 +165,5 @@ public partial class StepperCalibrationViewModel : ObservableObject
     }
 
     private Task JogAsync(double amount, CancellationToken ct) =>
-        _grbl.SendLineAsync(
-            FormattableString.Invariant($"$J=G91 {SelectedAxis}{amount:0.###} F{JogFeedrate}"), ct);
+        _controller.JogAsync(new JogCommand(SelectedAxis[0], amount, JogFeedrate), ct);
 }

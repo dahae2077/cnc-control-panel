@@ -1,8 +1,8 @@
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.GCode.Viewer;
-using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Machine;
+using GrblPilot.Core.Protocol;
 
 using GrblPilot.Core.GCode.Enums;
 using GrblPilot.Core.GCode.Data;
@@ -16,17 +16,18 @@ namespace GrblPilot.Core.Tests.GCode.Viewer;
 /// </summary>
 public class MachineModelUpdaterTests
 {
-    private readonly IGrblProtocol _grbl = Substitute.For<IGrblProtocol>();
+    // The protocol implements the settings half too, so one substitute stands in for both.
+    private readonly IControllerProtocol _controller = Substitute.For<IControllerProtocol>();
     private readonly IJobRunner _jobs = Substitute.For<IJobRunner>();
     private readonly MachineState _state = new();
 
-    private MachineModelUpdater CreateUpdater() => new(_grbl, _state, _jobs);
+    private MachineModelUpdater CreateUpdater() => new(_controller, _controller, _state, _jobs);
 
-    private void SendReport(Action<GrblStateReport> configure)
+    private void SendReport(Action<ControllerState> configure)
     {
-        var report = new GrblStateReport();
+        var report = new ControllerState();
         configure(report);
-        _grbl.StatusReportReceived += Raise.Event<EventHandler<GrblStateReport>>(_grbl, report);
+        _controller.StateChanged += Raise.Event<EventHandler<ControllerState>>(_controller, report);
     }
 
     [Fact]
@@ -86,7 +87,7 @@ public class MachineModelUpdaterTests
     [Fact]
     public async Task RefreshTravel_ReadsTheTravelLimits()
     {
-        _grbl.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<GrblSettingDetail>
+        _controller.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<ControllerSetting>
         {
             Setting(130, "200.000"),
             Setting(131, "150.000"),
@@ -110,7 +111,7 @@ public class MachineModelUpdaterTests
     [Fact]
     public async Task RefreshTravel_AlsoReadsTheSpindleRange()
     {
-        _grbl.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<GrblSettingDetail>
+        _controller.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<ControllerSetting>
         {
             Setting(30, "24000"),
             Setting(31, "500"),
@@ -131,7 +132,7 @@ public class MachineModelUpdaterTests
     [Fact]
     public async Task RefreshTravel_WithoutAMaxSpindleSpeed_LeavesTheRangeUnset()
     {
-        _grbl.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<GrblSettingDetail>
+        _controller.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<ControllerSetting>
         {
             Setting(30, "0"),
             Setting(31, "100"),
@@ -158,8 +159,8 @@ public class MachineModelUpdaterTests
     [Fact]
     public async Task RefreshTravel_ReportsFailureWhenTheControllerDoesNotAnswer()
     {
-        _grbl.LoadSettingsAsync(Arg.Any<CancellationToken>())
-            .Returns<IReadOnlyList<GrblSettingDetail>>(_ => throw new TimeoutException("no answer"));
+        _controller.LoadSettingsAsync(Arg.Any<CancellationToken>())
+            .Returns<IReadOnlyList<ControllerSetting>>(_ => throw new TimeoutException("no answer"));
 
         using var updater = CreateUpdater();
 
@@ -170,7 +171,7 @@ public class MachineModelUpdaterTests
     [Fact]
     public async Task FirstStatusReport_AsksForTheTravelLimitsOnce()
     {
-        _grbl.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<GrblSettingDetail>
+        _controller.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<ControllerSetting>
         {
             Setting(130, "200.000")
         });
@@ -185,7 +186,7 @@ public class MachineModelUpdaterTests
             await Task.Delay(10);
 
         _state.MaxTravel.X.Should().Be(200d);
-        await _grbl.Received(1).LoadSettingsAsync(Arg.Any<CancellationToken>());
+        await _controller.Received(1).LoadSettingsAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -193,7 +194,7 @@ public class MachineModelUpdaterTests
     {
         // Command traffic during a job breaks the stream: the settings commands answer with "ok"
         // too, and the job reads those as the acknowledgements of its own lines.
-        _grbl.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<GrblSettingDetail>
+        _controller.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<ControllerSetting>
         {
             Setting(130, "200.000")
         });
@@ -205,14 +206,14 @@ public class MachineModelUpdaterTests
         SendReport(r => r.MachinePosition = new Point6D { X = 2d });
         await Task.Delay(100);
 
-        await _grbl.DidNotReceive().LoadSettingsAsync(Arg.Any<CancellationToken>());
+        await _controller.DidNotReceive().LoadSettingsAsync(Arg.Any<CancellationToken>());
         _state.MaxTravel.X.Should().Be(0d);
     }
 
     [Fact]
     public async Task StatusReport_AfterTheProgramRuns_StillReadsTheTravelLimits()
     {
-        _grbl.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<GrblSettingDetail>
+        _controller.LoadSettingsAsync(Arg.Any<CancellationToken>()).Returns(new List<ControllerSetting>
         {
             Setting(130, "200.000")
         });
@@ -240,8 +241,8 @@ public class MachineModelUpdaterTests
         SendReport(r => r.MachinePosition = new Point6D { X = 1d });
         await Task.Delay(100);
 
-        await _grbl.DidNotReceive().LoadSettingsAsync(Arg.Any<CancellationToken>());
+        await _controller.DidNotReceive().LoadSettingsAsync(Arg.Any<CancellationToken>());
     }
 
-    private static GrblSettingDetail Setting(int id, string value) => new(id, value);
+    private static ControllerSetting Setting(int id, string value) => new(id, value);
 }

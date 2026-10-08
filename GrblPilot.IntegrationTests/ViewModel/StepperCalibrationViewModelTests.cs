@@ -1,4 +1,4 @@
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Features.ToolWindows;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
@@ -9,10 +9,12 @@ namespace GrblPilot.IntegrationTests.ViewModel;
 /// </summary>
 public class StepperCalibrationViewModelTests
 {
-    private readonly IGrblProtocol _grbl = Substitute.For<IGrblProtocol>();
+    // The protocol implements the settings half too, so one substitute stands in for both.
+    private readonly IControllerProtocol _controller = Substitute.For<IControllerProtocol>();
     private readonly StepperCalibrationViewModel _vm;
 
-    public StepperCalibrationViewModelTests() => _vm = new StepperCalibrationViewModel(_grbl);
+    public StepperCalibrationViewModelTests() =>
+        _vm = new StepperCalibrationViewModel(_controller, _controller);
 
     [Fact]
     public async Task GoPositiveCommand_JogsTheSelectedAxisByTheCommandedDistance()
@@ -21,7 +23,7 @@ public class StepperCalibrationViewModelTests
 
         await _vm.GoPositiveCommand.ExecuteAsync(null);
 
-        await _grbl.Received(1).SendLineAsync("$J=G91 X10 F500", Arg.Any<CancellationToken>());
+        await _controller.Received(1).JogAsync(new JogCommand('X', 10d, 500d), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -31,18 +33,18 @@ public class StepperCalibrationViewModelTests
 
         await _vm.GoNegativeCommand.ExecuteAsync(null);
 
-        await _grbl.Received(1).SendLineAsync("$J=G91 X-10 F500", Arg.Any<CancellationToken>());
+        await _controller.Received(1).JogAsync(new JogCommand('X', -10d, 500d), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task TheJogLine_FollowsTheSelectedAxis()
+    public async Task TheJogMove_FollowsTheSelectedAxis()
     {
         _vm.SelectedAxis = "Z";
         _vm.Distance = 25;
 
         await _vm.GoPositiveCommand.ExecuteAsync(null);
 
-        await _grbl.Received(1).SendLineAsync("$J=G91 Z25 F500", Arg.Any<CancellationToken>());
+        await _controller.Received(1).JogAsync(new JogCommand('Z', 25d, 500d), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -64,8 +66,8 @@ public class StepperCalibrationViewModelTests
     [Fact]
     public async Task ReadCommand_LoadsTheSelectedAxisSettingFromTheController()
     {
-        _grbl.LoadSettingsAsync(Arg.Any<CancellationToken>())
-            .Returns(new List<GrblSettingDetail> { new(100, "80.000"), new(101, "79.500") });
+        _controller.LoadSettingsAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<ControllerSetting> { new(100, "80.000"), new(101, "79.500") });
 
         await _vm.ReadCommand.ExecuteAsync(null);
 
@@ -76,8 +78,8 @@ public class StepperCalibrationViewModelTests
     [Fact]
     public async Task ReadCommand_WithoutTheSetting_ReportsItInstead_OfAssumingAValue()
     {
-        _grbl.LoadSettingsAsync(Arg.Any<CancellationToken>())
-            .Returns(new List<GrblSettingDetail> { new(101, "79.500") });
+        _controller.LoadSettingsAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<ControllerSetting> { new(101, "79.500") });
 
         await _vm.ReadCommand.ExecuteAsync(null);
 
@@ -114,7 +116,7 @@ public class StepperCalibrationViewModelTests
 
         await _vm.SaveCommand.ExecuteAsync(null);
 
-        await _grbl.Received(1).SaveSettingAsync(100, 100, Arg.Any<CancellationToken>());
+        await _controller.Received(1).SaveSettingAsync(100, 100, Arg.Any<CancellationToken>());
         _vm.MeasuredDistance.Should().Be(0, "the next measurement starts clean for a re-check");
     }
 
@@ -126,7 +128,7 @@ public class StepperCalibrationViewModelTests
 
         await _vm.SaveCommand.ExecuteAsync(null);
 
-        await _grbl.DidNotReceive()
+        await _controller.DidNotReceive()
             .SaveSettingAsync(Arg.Any<int>(), Arg.Any<double>(), Arg.Any<CancellationToken>());
         _vm.StatusMessage.Should().NotBeEmpty("the operator is told why nothing was written");
     }

@@ -1,11 +1,12 @@
 /*
  * GrblProtocolTests.cs - part of ioSender Core test library
  *
- * v0.01 / 2026-06-19
+ * v0.02 / 2026-10-09
  */
 
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.Core.Tests.Grbl;
 
@@ -55,7 +56,7 @@ public class GrblProtocolTests
     }
 
     [Fact]
-    public async Task GetFirmwareInfoAsync_SendsDollarI()
+    public async Task GetIdentityAsync_SendsDollarI()
     {
         var stream = CreateMockStream();
         // When WriteCommand is called, raise DataReceived to complete the awaiting TCS
@@ -68,7 +69,7 @@ public class GrblProtocolTests
 
         var protocol = new GrblProtocol(stream);
 
-        var result = await protocol.GetFirmwareInfoAsync();
+        var result = await protocol.GetIdentityAsync();
 
         stream.Received(1).WriteCommand(GrblConstants.CMD_GETINFO_EXTENDED);
         result.Should().NotBeNull();
@@ -184,8 +185,8 @@ public class GrblProtocolTests
         var protocol = new GrblProtocol(stream);
 
         // 연결 직후처럼 두 소비자가 겹쳐서 묻는다 (하나는 기다리지 않고 시작한다).
-        Task<IReadOnlyList<GrblSettingDetail>> settings = protocol.LoadSettingsAsync();
-        Task<IReadOnlyList<GrblSettingDetail>> travel = protocol.LoadSettingsAsync();
+        Task<IReadOnlyList<ControllerSetting>> settings = protocol.LoadSettingsAsync();
+        Task<IReadOnlyList<ControllerSetting>> travel = protocol.LoadSettingsAsync();
 
         await Task.WhenAll(settings, travel);
 

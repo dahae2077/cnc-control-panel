@@ -4,11 +4,7 @@
  * Periodically asks the controller for a status report so the DRO, signals and buffer
  * levels update while a program runs.
  *
- * StatusViewModel documents "the status polling loop" as its update source, but no loop
- * existed: nothing periodic sent the request, so every reading stayed frozen until the
- * user pressed the refresh button.
- *
- * v0.01 / 2026-10-02 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -42,7 +38,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 using GrblPilot.Core.Diagnostics;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 using GrblPilot.Infrastructure;
 using Microsoft.Extensions.Hosting;
 
@@ -66,16 +62,16 @@ public sealed class StatusPollingService : BackgroundService
     /// </summary>
     public static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(250);
 
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
     private readonly ICommunicationService _comms;
     private readonly IDiagnosticsService? _diagnostics;
 
     public StatusPollingService(
-        IGrblProtocol grbl,
+        IControllerProtocol controller,
         ICommunicationService comms,
         IDiagnosticsService? diagnostics = null)
     {
-        _grbl = grbl;
+        _controller = controller;
         _comms = comms;
         _diagnostics = diagnostics;
     }
@@ -87,7 +83,7 @@ public sealed class StatusPollingService : BackgroundService
             try
             {
                 if (_comms.ActiveStream?.IsOpen == true)
-                    await _grbl.StatusReportAsync(stoppingToken).ConfigureAwait(false);
+                    await _controller.StatusReportAsync(stoppingToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {

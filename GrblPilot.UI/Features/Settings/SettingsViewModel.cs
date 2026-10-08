@@ -1,10 +1,9 @@
 /*
  * SettingsViewModel.cs - part of ioSender UI library
  *
- * Grbl settings viewer / editor with tree grouping, auto-load,
- * save all, and restore.
+ * Controller settings viewer / editor with tree grouping, auto-load, save all, and restore.
  *
- * v0.02 / 2025-06-20 / Io Engineering (Terje Io)
+ * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -40,33 +39,33 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 using GrblPilot.Infrastructure;
 
 namespace GrblPilot.UI.Features.Settings;
 
 /// <summary>
-/// A named group of Grbl settings for TreeView display.
+/// A named group of controller settings for TreeView display.
 /// </summary>
-public class GrblSettingGroup
+public class ControllerSettingGroup
 {
     public string GroupName { get; set; } = string.Empty;
-    public ObservableCollection<GrblSettingDetail> Settings { get; } = new();
+    public ObservableCollection<ControllerSetting> Settings { get; } = new();
 }
 
 /// <summary>
-/// Load, view, edit, export, import Grbl settings with tree grouping.
+/// Load, view, edit, export, import controller settings with tree grouping.
 /// Settings are auto-loaded when the communication service connects.
 /// </summary>
 public partial class SettingsViewModel : ObservableObject
 {
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerSettings _settings;
     private readonly ICommunicationService _commService;
     private readonly SynchronizationContext? _syncContext;
 
-    public SettingsViewModel(IGrblProtocol grbl, ICommunicationService commService)
+    public SettingsViewModel(IControllerSettings settings, ICommunicationService commService)
     {
-        _grbl = grbl;
+        _settings = settings;
         _commService = commService;
         _syncContext = SynchronizationContext.Current;
 
@@ -77,10 +76,10 @@ public partial class SettingsViewModel : ObservableObject
     // ── Grouped settings for TreeView ─────────────────
 
     /// <summary>Settings grouped by GroupName for TreeView display.</summary>
-    public ObservableCollection<GrblSettingGroup> SettingGroups { get; } = new();
+    public ObservableCollection<ControllerSettingGroup> SettingGroups { get; } = new();
 
     /// <summary>Flat list for export/import and simple iteration.</summary>
-    public ObservableCollection<GrblSettingDetail> Settings { get; } = new();
+    public ObservableCollection<ControllerSetting> Settings { get; } = new();
 
     [ObservableProperty]
     private bool _isLoading;
@@ -92,13 +91,13 @@ public partial class SettingsViewModel : ObservableObject
     private string _statusMessage = string.Empty;
 
     [ObservableProperty]
-    private GrblFirmwareInfo? _firmwareInfo;
+    private ControllerIdentity? _firmwareInfo;
 
     [ObservableProperty]
     private string _exportedSettingsText = string.Empty;
 
     [ObservableProperty]
-    private GrblSettingDetail? _selectedSetting;
+    private ControllerSetting? _selectedSetting;
 
     // ── Load (auto-triggered on connect) ────────────────
 
@@ -118,15 +117,15 @@ public partial class SettingsViewModel : ObservableObject
 
         try
         {
-            FirmwareInfo = await _grbl.GetFirmwareInfoAsync(ct);
+            FirmwareInfo = await _settings.GetIdentityAsync(ct);
 
-            var settings = await _grbl.LoadSettingsAsync(ct);
+            var settings = await _settings.LoadSettingsAsync(ct);
 
             Settings.Clear();
             SettingGroups.Clear();
 
             // Group by GroupName
-            var groups = new Dictionary<string, GrblSettingGroup>();
+            var groups = new Dictionary<string, ControllerSettingGroup>();
             foreach (var setting in settings.OrderBy(s => s.Id))
             {
                 Settings.Add(setting);
@@ -136,7 +135,7 @@ public partial class SettingsViewModel : ObservableObject
 
                 if (!groups.TryGetValue(groupName, out var group))
                 {
-                    group = new GrblSettingGroup { GroupName = groupName };
+                    group = new ControllerSettingGroup { GroupName = groupName };
                     groups[groupName] = group;
                     SettingGroups.Add(group);
                 }
@@ -185,7 +184,7 @@ public partial class SettingsViewModel : ObservableObject
 
             try
             {
-                await _grbl.SaveSettingAsync(setting.Id, value, ct);
+                await _settings.SaveSettingAsync(setting.Id, value, ct);
                 setting.IsDirty = false;
                 saved++;
             }
@@ -213,7 +212,7 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void ExportSettings()
     {
-        ExportedSettingsText = GrblSettingSerializer.Export(Settings, FirmwareInfo);
+        ExportedSettingsText = _settings.ExportSettings(Settings, FirmwareInfo);
         StatusMessage = "Settings exported.";
     }
 
@@ -223,7 +222,7 @@ public partial class SettingsViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(data))
             return;
 
-        var imported = GrblSettingSerializer.Import(data);
+        var imported = _settings.ImportSettings(data);
         if (imported.Count == 0)
         {
             StatusMessage = "No valid settings found in import data.";
@@ -249,7 +248,7 @@ public partial class SettingsViewModel : ObservableObject
 
     /// <summary>Mark a setting as dirty when the user edits it.</summary>
     [RelayCommand]
-    private void MarkDirty(GrblSettingDetail? setting)
+    private void MarkDirty(ControllerSetting? setting)
     {
         if (setting != null)
         {

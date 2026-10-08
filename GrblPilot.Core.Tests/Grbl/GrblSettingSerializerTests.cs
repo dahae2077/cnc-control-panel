@@ -1,14 +1,16 @@
 using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.Core.Tests.Grbl;
 
 /// <summary>
-/// Tests for GrblSettingDetail + GrblSettingSerializer: the export/import format
-/// used to back up and restore controller settings.
+/// Tests for the settings model and its export/import format: what is used to back up and restore
+/// controller settings. The <c>$ES</c> line parsing and the <c>$N=V</c> text format are Grbl's own,
+/// so they are exercised through the Grbl classes; the model they fill is protocol-neutral.
 /// </summary>
 public class GrblSettingSerializerTests
 {
-    private static GrblSettingDetail Setting(int id, string value, string name = "") =>
+    private static ControllerSetting Setting(int id, string value, string name = "") =>
         new(id, value) { Name = name, EnglishName = name };
 
     [Fact]
@@ -129,10 +131,10 @@ public class GrblSettingSerializerTests
     }
 
     [Fact]
-    public void Ctor_MalformedEsLine_DoesNotThrow()
+    public void ParseEsLine_MalformedLine_DoesNotThrow()
     {
         // $ES description lines come from the controller.
-        Action act = () => _ = new GrblSettingDetail("x|y|Name");
+        Action act = () => _ = GrblSettingParser.ParseEsLine("x|y|Name");
 
         act.Should().NotThrow();
     }

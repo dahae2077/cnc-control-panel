@@ -1,6 +1,7 @@
 using GrblPilot.UI.Features.Console;
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 using GrblPilot.IntegrationTests.Mocks;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -25,7 +26,7 @@ public class ConsoleViewModelTests : IDisposable
 
         _services = new ServiceCollection()
             .AddSingleton<ICommunicationStream>(_stream)
-            .AddSingleton<IGrblProtocol, GrblProtocol>()
+            .AddSingleton<IControllerProtocol, GrblProtocol>()
             .AddSingleton<ConsoleViewModel>()
             .BuildServiceProvider();
 
@@ -113,7 +114,7 @@ public class ConsoleViewModelTests : IDisposable
     [Fact]
     public async Task StatusPollRequests_AreNotLogged()
     {
-        await _services.GetRequiredService<IGrblProtocol>().StatusReportAsync();
+        await _services.GetRequiredService<IControllerProtocol>().StatusReportAsync();
 
         _console.OutputLog.Should().BeEmpty("the poll request is not worth a line of its own");
     }
@@ -121,7 +122,7 @@ public class ConsoleViewModelTests : IDisposable
     [Fact]
     public async Task OtherRealTimeCommands_AreLogged()
     {
-        await _services.GetRequiredService<IGrblProtocol>().FeedHoldAsync();
+        await _services.GetRequiredService<IControllerProtocol>().FeedHoldAsync();
 
         _console.OutputLog.Should().ContainSingle().Which.Text.Should().StartWith("[RT:0x82]");
     }

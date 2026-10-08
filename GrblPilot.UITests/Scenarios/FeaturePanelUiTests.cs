@@ -145,7 +145,7 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
         RunScenario("panel-override", (session, _) =>
         {
             OverrideViewModel overrides = session.Services.GetRequiredService<OverrideViewModel>();
-            overrides.ApplyReport(new GrblPilot.Core.Grbl.GrblStateReport
+            overrides.ApplyReport(new GrblPilot.Core.Protocol.ControllerState
             {
                 FeedRate = 850,
                 FeedOverride = 175,

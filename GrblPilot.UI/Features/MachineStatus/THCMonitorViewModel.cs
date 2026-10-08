@@ -4,7 +4,7 @@
  * Torch Height Control monitor ViewModel.
  * Displays arc voltage and THC signal states from the plasma controller.
  *
- * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -39,31 +39,31 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.UI.Features.MachineStatus;
 
 /// <summary>
 /// Torch Height Control monitor ViewModel.
 /// Reflects arc voltage and THC signal states.
-/// When <see cref="IGrblProtocol"/> is injected, future firmware
+/// When <see cref="IControllerProtocol"/> is injected, future firmware
 /// responses can be parsed via <see cref="UpdateSignals"/>.
 /// </summary>
 public partial class THCMonitorViewModel : ObservableObject
 {
-    private readonly IGrblProtocol? _grbl;
+    private readonly IControllerProtocol? _controller;
 
     /// <summary>
     /// Creates the THC monitor ViewModel.
     /// </summary>
-    /// <param name="grbl">
-    /// Optional Grbl protocol reference.  THC signals are not yet
+    /// <param name="controller">
+    /// Optional controller protocol reference. THC signals are not yet
     /// reported by the firmware; when they are, wire them through
     /// <see cref="UpdateSignals"/>.
     /// </param>
-    public THCMonitorViewModel(IGrblProtocol? grbl = null)
+    public THCMonitorViewModel(IControllerProtocol? controller = null)
     {
-        _grbl = grbl;
+        _controller = controller;
     }
 
     // ── Arc voltage ─────────────────────────────────────
@@ -128,17 +128,6 @@ public partial class THCMonitorViewModel : ObservableObject
     /// Bulk-update THC signal states from a parsed firmware response.
     /// Override or extend this method when the protocol gains THC support.
     /// </summary>
-    /// <param name="thcEnabled">THC enabled state.</param>
-    /// <param name="thcActive">THC actively controlling height.</param>
-    /// <param name="ohmicProbe">Ohmic probe contact detected.</param>
-    /// <param name="up">Torch moving up.</param>
-    /// <param name="down">Torch moving down.</param>
-    /// <param name="torchOn">Torch firing.</param>
-    /// <param name="floatSwitch">Float switch triggered.</param>
-    /// <param name="velocityLock">Velocity-based lock active.</param>
-    /// <param name="arcOk">Arc transfer OK.</param>
-    /// <param name="breakaway">Breakaway detected.</param>
-    /// <param name="voidLock">Void lock active.</param>
     public virtual void UpdateSignals(
         bool thcEnabled,
         bool thcActive,

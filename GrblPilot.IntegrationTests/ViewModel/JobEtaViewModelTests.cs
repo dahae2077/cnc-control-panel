@@ -1,9 +1,9 @@
 using GrblPilot.Core.Expressions;
 using GrblPilot.Core.GCode.Parsing;
 using GrblPilot.Core.GCode.Viewer;
-using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Machine;
+using GrblPilot.Core.Protocol;
 using Microsoft.Extensions.DependencyInjection;
 
 using GrblPilot.UI.Features.Job;
@@ -35,7 +35,7 @@ public class JobEtaViewModelTests
         runner.TotalLines.Returns(3);
         runner.ProgramName.Returns("part.nc");
 
-        var job = new JobViewModel(runner, Substitute.For<IGrblProtocol>(), eta: Readout());
+        var job = new JobViewModel(runner, Substitute.For<IControllerProtocol>(), eta: Readout());
         runner.FileChanged += Raise.Event<EventHandler>(runner, EventArgs.Empty);
 
         return (job, runner);

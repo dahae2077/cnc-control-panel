@@ -4,15 +4,15 @@
  * The probing widget's state: which way the probe travels, how far and how fast, the probe it runs, and
  * the work zero its result sets.
  *
- * v0.02 / 2026-10-08 / Io Engineering (Terje Io)
+ * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.GCode;
-using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Probing;
+using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Services;
 
 using GrblPilot.Core.GCode.Data;
@@ -52,7 +52,7 @@ public partial class ProbingViewModel : ObservableObject
     public const double DefaultDistance = 10d;
 
     private readonly IProbeRunner _probe;
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
     private readonly ILocalizationService? _localization;
 
     /// <summary>The probe in flight, so <see cref="CancelProbeCommand"/> can end its wait.</summary>
@@ -62,10 +62,11 @@ public partial class ProbingViewModel : ObservableObject
     private ProbeRequest? _lastRequest;
     private ProbeResult? _lastResult;
 
-    public ProbingViewModel(IProbeRunner probe, IGrblProtocol grbl, ILocalizationService? localization = null)
+    public ProbingViewModel(IProbeRunner probe, IControllerProtocol controller,
+                            ILocalizationService? localization = null)
     {
         _probe = probe;
-        _grbl = grbl;
+        _controller = controller;
         _localization = localization;
     }
 
@@ -210,7 +211,7 @@ public partial class ProbingViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanCancel))]
     private async Task CancelProbeAsync()
     {
-        await _grbl.JogCancelAsync();
+        await _controller.JogCancelAsync();
         _running?.Cancel();
     }
 
@@ -226,7 +227,7 @@ public partial class ProbingViewModel : ObservableObject
             return;
 
         string line = WorkZeroCommand.Build(request.Direction, ProbeOffset);
-        await _grbl.SendLineAsync(line, ct);
+        await _controller.SendLineAsync(line, ct);
 
         ShowResult(Text("Probing_ZeroSet", "The work zero was set from the probed point.") + $" ({line})",
                    success: true);

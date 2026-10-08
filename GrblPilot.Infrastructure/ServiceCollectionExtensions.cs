@@ -1,7 +1,7 @@
 /*
  * ServiceCollectionExtensions.cs - part of ioSender Infrastructure library
  *
- * v0.01 / 2025-07-11 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -35,16 +35,33 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 using Microsoft.Extensions.DependencyInjection;
+using GrblPilot.Core.Communication;
 
 namespace GrblPilot.Infrastructure;
 
 /// <summary>DI registration extension methods for the Infrastructure layer.</summary>
 public static class ServiceCollectionExtensions
 {
-    /// <summary>Registers <see cref="IStreamFactory"/> and <see cref="ICommunicationService"/> as singletons.</summary>
+    /// <summary>
+    /// Registers the stream factory, the transport connectors and <see cref="ICommunicationService"/>.
+    /// </summary>
+    /// <remarks>
+    /// A new transport is one more <see cref="IStreamConnector"/> here; <see cref="CommunicationService"/>
+    /// picks it up by <see cref="StreamType"/> without being edited.
+    /// </remarks>
     public static IServiceCollection AddGrblPilotInfrastructure(this IServiceCollection services)
     {
         services.AddSingleton<IStreamFactory, StreamFactory>();
+
+        services.AddSingleton<IStreamConnector>(provider => new SerialStreamConnector(
+            provider.GetRequiredService<IStreamFactory>()));
+        services.AddSingleton<IStreamConnector>(provider => new TelnetStreamConnector(
+            provider.GetRequiredService<IStreamFactory>(), StreamType.Telnet, 23));
+        services.AddSingleton<IStreamConnector>(provider => new TelnetStreamConnector(
+            provider.GetRequiredService<IStreamFactory>(), StreamType.Tcp, 5000));
+        services.AddSingleton<IStreamConnector>(provider => new WebSocketStreamConnector(
+            provider.GetRequiredService<IStreamFactory>()));
+
         services.AddSingleton<ICommunicationService, CommunicationService>();
         return services;
     }

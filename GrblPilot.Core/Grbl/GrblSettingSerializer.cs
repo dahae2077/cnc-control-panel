@@ -1,9 +1,10 @@
 /*
  * GrblSettingSerializer.cs - part of ioSender Core library
  *
- * Export / Import of Grbl settings to/from the format used by $$ and $+ commands.
+ * Export / Import of settings to/from the format used by $$ and $+ commands. The "$Id=Value" text
+ * format is Grbl's, so this stays Grbl-side and takes protocol-neutral settings in.
  *
- * v0.01 / 2026-06-19 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -38,11 +39,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 using System.Globalization;
 using System.Text.RegularExpressions;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.Core.Grbl;
 
 /// <summary>
-/// Serializes and deserializes Grbl settings in the standard "$N=V" format.
+/// Serializes and deserializes settings in the standard "$N=V" format.
 /// Supports the header comments produced by the original CNC Core Export().
 /// </summary>
 public static class GrblSettingSerializer
@@ -56,10 +58,10 @@ public static class GrblSettingSerializer
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// Export a collection of GrblSettingDetail to the standard text format.
+    /// Export a collection of settings to the standard text format.
     /// Format: each setting is "$Id=Value", optionally preceded by "; Id - Name".
     /// </summary>
-    public static string Export(IEnumerable<GrblSettingDetail> settings)
+    public static string Export(IEnumerable<ControllerSetting> settings)
     {
         var lines = new List<string>();
 
@@ -82,13 +84,17 @@ public static class GrblSettingSerializer
     /// <summary>
     /// Export with firmware metadata header (matching original CNC Core format).
     /// </summary>
-    public static string Export(IEnumerable<GrblSettingDetail> settings, GrblFirmwareInfo? firmwareInfo)
+    public static string Export(IEnumerable<ControllerSetting> settings, ControllerIdentity? firmwareInfo)
     {
         var lines = new List<string>();
 
+        // The grblHAL-only header bits (the % demarcation, [OPT:]/[NEWOPT:]) are read off the
+        // Grbl identity when it is one; a plain ControllerIdentity exports without them.
+        var grbl = firmwareInfo as GrblFirmwareInfo;
+
         if (firmwareInfo != null)
         {
-            if (firmwareInfo.IsGrblHAL)
+            if (grbl is { IsGrblHAL: true })
                 lines.Add("%");
 
             lines.Add(";");
@@ -97,10 +103,14 @@ public static class GrblSettingSerializer
             lines.Add("; " + firmwareInfo.Firmware +
                       (firmwareInfo.Identity.Length > 0 ? ":" + firmwareInfo.Identity : ""));
             lines.Add("; " + firmwareInfo.Version);
-            lines.Add("; [OPT:" + firmwareInfo.Options + "]");
 
-            if (firmwareInfo.NewOptions.Length > 0)
-                lines.Add("; [NEWOPT:" + firmwareInfo.NewOptions + "]");
+            if (grbl != null)
+            {
+                lines.Add("; [OPT:" + grbl.Options + "]");
+
+                if (grbl.NewOptions.Length > 0)
+                    lines.Add("; [NEWOPT:" + grbl.NewOptions + "]");
+            }
 
             foreach (string opt in firmwareInfo.SystemInfo)
                 lines.Add("; " + opt);
@@ -125,7 +135,7 @@ public static class GrblSettingSerializer
             lines.Add(setting.ToString());
         }
 
-        if (firmwareInfo?.IsGrblHAL == true)
+        if (grbl is { IsGrblHAL: true })
             lines.Add("%");
 
         return string.Join(Environment.NewLine, lines);
@@ -136,9 +146,9 @@ public static class GrblSettingSerializer
     /// Lines starting with ';' are treated as comments and skipped
     /// (but "; N - Name" lines are used to annotate the following setting).
     /// </summary>
-    public static List<GrblSettingDetail> Import(string data)
+    public static List<ControllerSetting> Import(string data)
     {
-        var settings = new List<GrblSettingDetail>();
+        var settings = new List<ControllerSetting>();
         string? pendingComment = null;
 
         if (string.IsNullOrWhiteSpace(data))
@@ -170,7 +180,7 @@ public static class GrblSettingSerializer
                         CultureInfo.InvariantCulture, out int id))
                 {
                     string value = settingMatch.Groups[2].Value.Trim();
-                    var detail = new GrblSettingDetail(id, value);
+                    var detail = new ControllerSetting(id, value);
 
                     if (pendingComment != null)
                     {
@@ -185,7 +195,6 @@ public static class GrblSettingSerializer
             else
             {
                 // Non-setting line (e.g. $I=..., $N0=...)
-                // Skip for now; could be parsed by other handlers
                 pendingComment = null;
             }
         }

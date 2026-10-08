@@ -1,6 +1,6 @@
 using GrblPilot.Core.GCode;
-using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Probing;
+using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Features.Probing;
 
 using GrblPilot.Core.GCode.Data;
@@ -15,9 +15,9 @@ namespace GrblPilot.IntegrationTests.ViewModel;
 public class ProbingViewModelTests
 {
     private readonly IProbeRunner _runner = Substitute.For<IProbeRunner>();
-    private readonly IGrblProtocol _grbl = Substitute.For<IGrblProtocol>();
+    private readonly IControllerProtocol _controller = Substitute.For<IControllerProtocol>();
 
-    private ProbingViewModel Create() => new(_runner, _grbl);
+    private ProbingViewModel Create() => new(_runner, _controller);
 
     /// <summary>A probe that touched at a machine position.</summary>
     private void ProbeTouches(double x = 0, double y = 0, double z = -4) =>
@@ -150,7 +150,7 @@ public class ProbingViewModelTests
         await viewModel.StartProbeCommand.ExecuteAsync(null);
         await viewModel.SetZeroCommand.ExecuteAsync(null);
 
-        await _grbl.Received(1).SendLineAsync("G10 L20 P0 Z10", Arg.Any<CancellationToken>());
+        await _controller.Received(1).SendLineAsync("G10 L20 P0 Z10", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public class ProbingViewModelTests
         await viewModel.StartProbeCommand.ExecuteAsync(null);
         await viewModel.SetZeroCommand.ExecuteAsync(null);
 
-        await _grbl.Received(1).SendLineAsync("G10 L20 P0 X2.5", Arg.Any<CancellationToken>());
+        await _controller.Received(1).SendLineAsync("G10 L20 P0 X2.5", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -176,7 +176,7 @@ public class ProbingViewModelTests
         viewModel.SetZeroCommand.CanExecute(null).Should().BeFalse();
         await viewModel.SetZeroCommand.ExecuteAsync(null);
 
-        await _grbl.DidNotReceive().SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _controller.DidNotReceive().SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     // ── Stopping it ─────────────────────────────────────
@@ -210,7 +210,7 @@ public class ProbingViewModelTests
         await viewModel.CancelProbeCommand.ExecuteAsync(null);
         await probe;
 
-        await _grbl.Received(1).JogCancelAsync(Arg.Any<CancellationToken>());
+        await _controller.Received(1).JogCancelAsync(Arg.Any<CancellationToken>());
         (await stopped.Task.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
         viewModel.IsProbing.Should().BeFalse();
         viewModel.IsSuccess.Should().BeFalse();

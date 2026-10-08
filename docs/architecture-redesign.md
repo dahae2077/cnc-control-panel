@@ -323,6 +323,11 @@ public interface ICommunicationStream : IDisposable
 
 ### 4.2 `IGrblProtocol` — Grbl 명령 프로토콜
 
+> **2026-10-09 갱신 — 이 인터페이스는 중립 `GrblPilot.Core.Protocol.IControllerProtocol` 로 승격되었다.**
+> Grbl 어휘(실시간 바이트, `$` 명령, `GrblStateReport`)는 `GrblProtocol` 내부로 들어가고, 소비자는 의미
+> 단위 메서드(조그·워크제로·스핀들/쿨런트·오버라이드 스텝·워크오프셋)와 중립 상태(`ControllerState`)만
+> 본다. 아래 본문은 설계 당시의 기록이다.
+
 ```csharp
 // GrblPilot.Core/Grbl/IGrblProtocol.cs
 namespace GrblPilot.Core.Grbl;

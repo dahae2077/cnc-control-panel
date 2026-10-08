@@ -4,8 +4,10 @@ using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
+using GrblPilot.Core.Protocol;
 using GrblPilot.IntegrationTests.Mocks;
 using GrblPilot.UI.Features.Offsets;
+using Microsoft.Extensions.DependencyInjection;
 
 using GrblPilot.Core.GCode.Data;
 
@@ -15,6 +17,11 @@ namespace GrblPilot.IntegrationTests.ViewModel;
 /// Tests for OffsetViewModel: coordinate system selection, offset editing,
 /// live work-position mirroring, and the Select/Cancel/SetToCurrent commands.
 /// </summary>
+/// <remarks>
+/// Reading the controller's offsets (<c>$#</c>) and parsing them is the protocol's business now
+/// (<c>GrblWorkOffsetParser</c>, pinned in GrblPilot.Core.Tests); these tests cover what the panel
+/// does with the table it is handed.
+/// </remarks>
 public class OffsetViewModelTests : IDisposable
 {
     private readonly ServiceProvider _services;
@@ -24,7 +31,8 @@ public class OffsetViewModelTests : IDisposable
     {
         _services = new ServiceCollection()
             .AddSingleton<ICommunicationStream>(new MockCommunicationStream())
-            .AddSingleton<IGrblProtocol, GrblProtocol>()
+            .AddSingleton<IControllerProtocol, GrblProtocol>()
+            .AddSingleton<IControllerSettings>(provider => provider.GetRequiredService<IControllerProtocol>())
             .AddSingleton<IMachineState, MachineState>()
             .AddSingleton<WorkOffsetSource>()
             .AddSingleton<OffsetViewModel>()
@@ -97,9 +105,9 @@ public class OffsetViewModelTests : IDisposable
     [Fact]
     public void OnStatusReportReceived_MirrorsWorkPosition()
     {
-        _vm.OnStatusReportReceived(new GrblStateReport
+        _vm.OnStatusReportReceived(new ControllerState
         {
-            State = GrblStates.Idle,
+            State = ControllerStatus.Idle,
             WorkPosition = new Point6D { X = 10, Y = 20, Z = 30, A = 40 },
         });
 
@@ -112,9 +120,9 @@ public class OffsetViewModelTests : IDisposable
     [Fact]
     public void OnStatusReportReceived_ThenSetToCurrent_ProducesReportedValues()
     {
-        _vm.OnStatusReportReceived(new GrblStateReport
+        _vm.OnStatusReportReceived(new ControllerState
         {
-            State = GrblStates.Idle,
+            State = ControllerStatus.Idle,
             WorkPosition = new Point6D { X = 1, Y = 2, Z = 3, A = 4 },
         });
 
@@ -138,15 +146,16 @@ public class OffsetViewModelTests : IDisposable
     }
 
     [Fact]
-    public void ParseOffsets_PublishesTheWorkSystemsToTheViewer()
+    public void ApplyOffsets_PublishesTheWorkSystemsToTheViewer()
     {
-        // The toolpath viewer needs these to place a program in the machine frame; the offset
-        // panel is where the controller's $# response arrives.
-        _vm.ParseOffsets(
-            "[G54:10.000,20.000,30.000,0.000]\n" +
-            "[G55:-1.500,0.000,2.000,0.000]\n" +
-            "[G59:0.000,0.000,-5.000,0.000]\n" +
-            "[G92:1.000,1.000,1.000,0.000]");
+        // The toolpath viewer needs these to place a program in the machine frame.
+        _vm.ApplyOffsets(new Dictionary<string, Point6D>
+        {
+            ["G54"] = new() { X = 10d, Y = 20d, Z = 30d },
+            ["G55"] = new() { X = -1.5d, Y = 0d, Z = 2d },
+            ["G59"] = new() { X = 0d, Y = 0d, Z = -5d },
+            ["G92"] = new() { X = 1d, Y = 1d, Z = 1d },
+        });
 
         WorkOffsetSource source = _services.GetRequiredService<WorkOffsetSource>();
 
@@ -157,14 +166,16 @@ public class OffsetViewModelTests : IDisposable
     }
 
     [Fact]
-    public void ParseOffsets_PublishesThePredefinedPositionsAndTheG92Offset()
+    public void ApplyOffsets_PublishesThePredefinedPositionsAndTheG92Offset()
     {
-        // The same response carries the return positions and the temporary offset, and those
+        // The same table carries the return positions and the temporary offset, and those
         // have to reach the model as well: the NGC parameters #5161/#5181/#5211 read them.
-        _vm.ParseOffsets(
-            "[G28:1.000,2.000,3.000,0.000]\n" +
-            "[G30:-1.000,0.000,0.000,0.000]\n" +
-            "[G92:0.500,0.000,-0.250,0.000]");
+        _vm.ApplyOffsets(new Dictionary<string, Point6D>
+        {
+            ["G28"] = new() { X = 1d, Y = 2d, Z = 3d },
+            ["G30"] = new() { X = -1d, Y = 0d, Z = 0d },
+            ["G92"] = new() { X = 0.5d, Y = 0d, Z = -0.25d },
+        });
 
         WorkOffsetSource source = _services.GetRequiredService<WorkOffsetSource>();
         IMachineState state = _services.GetRequiredService<IMachineState>();

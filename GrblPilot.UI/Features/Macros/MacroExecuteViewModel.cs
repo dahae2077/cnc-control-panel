@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.Core.GCode;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.UI.Features.Macros;
 
@@ -13,12 +13,12 @@ namespace GrblPilot.UI.Features.Macros;
 /// </summary>
 public partial class MacroExecuteViewModel : ObservableObject
 {
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
     private readonly IMessageBoxService _messageBox;
 
-    public MacroExecuteViewModel(IGrblProtocol grbl, IMessageBoxService messageBox)
+    public MacroExecuteViewModel(IControllerProtocol controller, IMessageBoxService messageBox)
     {
-        _grbl = grbl;
+        _controller = controller;
         _messageBox = messageBox;
 
         Macros.CollectionChanged += (_, _) => IsMessageVisible = Macros.Count == 0;
@@ -50,7 +50,7 @@ public partial class MacroExecuteViewModel : ObservableObject
     /// <summary>
     /// Execute a macro, optionally confirming with the user first.
     /// Sends the macro's GCode block(s) to the controller via
-    /// <see cref="IGrblProtocol.SendLineAsync"/>.
+    /// <see cref="IControllerProtocol.SendLineAsync"/>.
     /// </summary>
     [RelayCommand]
     private async Task ExecuteMacroAsync(Macro macro, CancellationToken ct)
@@ -64,6 +64,6 @@ public partial class MacroExecuteViewModel : ObservableObject
             return;
         }
 
-        await _grbl.SendLineAsync(macro.Code, ct);
+        await _controller.SendLineAsync(macro.Code, ct);
     }
 }

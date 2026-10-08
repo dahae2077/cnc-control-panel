@@ -4,11 +4,11 @@
  * Phase 3 acceptance: the app really talks to a controller. The simulator runs in this process, the
  * app connects over a real TCP socket, and the shell shows what came back.
  *
- * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 using GrblPilot.Core.Communication;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 using GrblPilot.Wpf.App.Features.MachineStatus;
 using Xunit.Abstractions;
 
@@ -46,7 +46,7 @@ public sealed class ConnectionUiTests(ITestOutputHelper output) : UiTestBase(out
                 .Should().BeTrue($"the app must connect to {simulator.ConnectionString}");
 
             // The controller answers only when it is asked: this is the poll loop talking.
-            session.Ui.WaitFor(() => session.Main.Status.GrblState != GrblStates.Unknown,
+            session.Ui.WaitFor(() => session.Main.Status.GrblState != ControllerStatus.Unknown,
                 TimeSpan.FromSeconds(5)).Should().BeTrue(
                 "StatusPollingService must ask for a status report once a stream is open");
 

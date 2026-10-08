@@ -3,7 +3,7 @@
  *
  * Job execution ViewModel: load, start, pause, stop.
  *
- * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -41,8 +41,8 @@ using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.GCode;
-using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
+using GrblPilot.Core.Protocol;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Services;
 
@@ -55,7 +55,7 @@ namespace GrblPilot.UI.Features.Job;
 public partial class JobViewModel : ObservableObject, IDisposable
 {
     private readonly IJobRunner _runner;
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
     private readonly IUiDispatcher _dispatcher;
     private readonly ILocalizationService? _localization;
     private readonly IWindowService _windowService;
@@ -63,7 +63,7 @@ public partial class JobViewModel : ObservableObject, IDisposable
     private readonly Stopwatch _elapsed = new();
     private bool _disposed;
 
-    public JobViewModel(IJobRunner runner, IGrblProtocol grbl, ICommunicationService? commService = null,
+    public JobViewModel(IJobRunner runner, IControllerProtocol controller, ICommunicationService? commService = null,
                         IUiDispatcher? dispatcher = null,
                         ILocalizationService? localization = null,
                         IWindowService? windowService = null,
@@ -71,7 +71,7 @@ public partial class JobViewModel : ObservableObject, IDisposable
                         JobEtaViewModel? eta = null)
     {
         _runner = runner;
-        _grbl = grbl;
+        _controller = controller;
         _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
         _localization = localization;
 
@@ -230,7 +230,7 @@ public partial class JobViewModel : ObservableObject, IDisposable
     private bool _isControllerConnected;
 
     /// <summary>
-    /// Feed hold goes to the controller (<c>!</c>), so the button follows the link: with it down the
+    /// Feed hold goes to the controller, so the button follows the link: with it down the
     /// press would be silently dropped.
     /// </summary>
     public bool CanFeedHold => IsControllerConnected;
@@ -320,7 +320,7 @@ public partial class JobViewModel : ObservableObject, IDisposable
             // Nothing loaded here, so there is no run of ours to start: the controller is holding a
             // run of its own (the door, a physical hold switch, another sender), and cycle start is
             // the only way to release it.
-            await _grbl.CycleStartAsync(CancellationToken.None);
+            await _controller.CycleStartAsync(CancellationToken.None);
         }
     }
 
@@ -333,7 +333,7 @@ public partial class JobViewModel : ObservableObject, IDisposable
     {
         if (State != JobState.Running)
         {
-            await _grbl.FeedHoldAsync(CancellationToken.None);
+            await _controller.FeedHoldAsync(CancellationToken.None);
             return;
         }
 

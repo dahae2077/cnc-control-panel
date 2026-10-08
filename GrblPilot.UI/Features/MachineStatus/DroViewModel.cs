@@ -3,7 +3,7 @@
  *
  * DRO 표시: 컨트롤러가 보고한 좌표로, 보고 사이는 프레임 단위로 움직인다.
  *
- * v0.01 / 2026-10-08 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -38,7 +38,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using GrblPilot.Core.GCode.Data;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.MachineStatus;
@@ -124,12 +124,12 @@ public sealed partial class DroViewModel : ObservableObject
     /// homing move ended, the controller was reset. Those are jumps, and animating them would draw
     /// movement the machine never made. Only Run, Jog and Home are motion, and only they are smoothed.
     /// </remarks>
-    public void ApplyReport(GrblStateReport report)
+    public void ApplyReport(ControllerState report)
     {
         Point6D work = report.ComputedWorkPosition;
         Point6D machine = report.MachinePosition;
 
-        if (!_hasPosition || !IsMoving(report.State))
+        if (!_hasPosition || !report.IsMoving)
         {
             _hasPosition = true;
             _motion.Snap(work, machine);
@@ -142,10 +142,6 @@ public sealed partial class DroViewModel : ObservableObject
         if (_motion.IsMoving)
             ScheduleFrame();
     }
-
-    /// <summary>The states in which the controller is driving the axes.</summary>
-    private static bool IsMoving(GrblStates state) =>
-        state is GrblStates.Run or GrblStates.Jog or GrblStates.Home;
 
     /// <summary>
     /// Queue the frame after this one. Called from the UI thread only, so a report arriving while a

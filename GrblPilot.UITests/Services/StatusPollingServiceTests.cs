@@ -1,6 +1,6 @@
 using GrblPilot.Wpf.App.Services;
 using GrblPilot.Core.Communication;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 using GrblPilot.Infrastructure;
 
 namespace GrblPilot.UITests.Services;
@@ -12,7 +12,7 @@ namespace GrblPilot.UITests.Services;
 /// </summary>
 public class StatusPollingServiceTests
 {
-    private static (StatusPollingService Service, IGrblProtocol Grbl) CreateConnected()
+    private static (StatusPollingService Service, IControllerProtocol Controller) CreateConnected()
     {
         var stream = Substitute.For<ICommunicationStream>();
         stream.IsOpen.Returns(true);
@@ -20,20 +20,20 @@ public class StatusPollingServiceTests
         var comms = Substitute.For<ICommunicationService>();
         comms.ActiveStream.Returns(stream);
 
-        var grbl = Substitute.For<IGrblProtocol>();
-        return (new StatusPollingService(grbl, comms), grbl);
+        var controller = Substitute.For<IControllerProtocol>();
+        return (new StatusPollingService(controller, comms), controller);
     }
 
     [Fact]
     public async Task Polls_Status_While_Connected()
     {
-        var (service, grbl) = CreateConnected();
+        var (service, controller) = CreateConnected();
 
         await service.StartAsync(CancellationToken.None);
         await Task.Delay(StatusPollingService.Interval * 3);
         await service.StopAsync(CancellationToken.None);
 
-        await grbl.Received().StatusReportAsync(Arg.Any<CancellationToken>());
+        await controller.Received().StatusReportAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -41,22 +41,22 @@ public class StatusPollingServiceTests
     {
         var comms = Substitute.For<ICommunicationService>();
         comms.ActiveStream.Returns((ICommunicationStream?)null);
-        var grbl = Substitute.For<IGrblProtocol>();
-        var service = new StatusPollingService(grbl, comms);
+        var controller = Substitute.For<IControllerProtocol>();
+        var service = new StatusPollingService(controller, comms);
 
         await service.StartAsync(CancellationToken.None);
         await Task.Delay(StatusPollingService.Interval * 3);
         await service.StopAsync(CancellationToken.None);
 
-        await grbl.DidNotReceive().StatusReportAsync(Arg.Any<CancellationToken>());
+        await controller.DidNotReceive().StatusReportAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Continues_Polling_After_A_Failed_Request()
     {
-        var (service, grbl) = CreateConnected();
+        var (service, controller) = CreateConnected();
         int calls = 0;
-        grbl.StatusReportAsync(Arg.Any<CancellationToken>())
+        controller.StatusReportAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Interlocked.Increment(ref calls) == 1
                 ? Task.FromException(new InvalidOperationException("port closed"))
                 : Task.CompletedTask);

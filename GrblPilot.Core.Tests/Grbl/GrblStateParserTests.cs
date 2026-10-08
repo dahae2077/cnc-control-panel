@@ -1,10 +1,11 @@
 /*
  * GrblStateParserTests.cs - part of ioSender Core test library
  *
- * v0.01 / 2026-06-19
+ * v0.02 / 2026-10-09
  */
 
 using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.Core.Tests.Grbl;
 
@@ -15,7 +16,7 @@ public class GrblStateParserTests
     {
         var result = GrblStateParser.ParseStatus("<Idle|MPos:1.000,2.000,3.000|Bf:15,128|FS:0,0>");
 
-        result.State.Should().Be(GrblStates.Idle);
+        result.State.Should().Be(ControllerStatus.Idle);
         result.IsMachinePosition.Should().BeTrue();
         result.PlanBufferAvailable.Should().Be(15);
     }
@@ -25,7 +26,7 @@ public class GrblStateParserTests
     {
         var result = GrblStateParser.ParseStatus("<Run|MPos:10.0,20.0,0.0|FS:500,1000|Ov:100,100,100>");
 
-        result.State.Should().Be(GrblStates.Run);
+        result.State.Should().Be(ControllerStatus.Run);
         result.FeedRate.Should().Be(500);
         result.SpindleRPM.Should().Be(1000);
     }
@@ -35,7 +36,7 @@ public class GrblStateParserTests
     {
         var result = GrblStateParser.ParseStatus("<Alarm|MPos:0,0,0>");
 
-        result.State.Should().Be(GrblStates.Alarm);
+        result.State.Should().Be(ControllerStatus.Alarm);
     }
 
     [Fact]

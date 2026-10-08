@@ -1,11 +1,11 @@
 /*
  * JobRunner.cs - part of ioSender Core library
  *
- * v0.02 / 2025-09-30 / Io Engineering (Terje Io)
+ * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 using GrblPilot.Core.Communication;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.Core.Job;
 
@@ -15,7 +15,7 @@ namespace GrblPilot.Core.Job;
 /// </summary>
 public sealed class JobRunner : IJobRunner
 {
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
     private readonly GCodeStreamer _streamer;
     private readonly List<string> _lines = new();
 
@@ -36,9 +36,9 @@ public sealed class JobRunner : IJobRunner
     /// </summary>
     private JobState? _abortState;
 
-    public JobRunner(IGrblProtocol grbl, GCodeStreamer streamer, ILinkWatchdog? watchdog = null)
+    public JobRunner(IControllerProtocol controller, GCodeStreamer streamer, ILinkWatchdog? watchdog = null)
     {
-        _grbl = grbl;
+        _controller = controller;
         _streamer = streamer;
         _watchdog = watchdog;
 
@@ -136,17 +136,17 @@ public sealed class JobRunner : IJobRunner
         if (State == JobState.AwaitingToolChange)
         {
             // The controller parked on a manual tool change and is holding the acknowledgement of
-            // the M6 line. The operator confirms with the tool acknowledgement, and grblHAL then
-            // switches to a secondary input buffer; the program only resumes on a cycle start
+            // the M6 line. The operator confirms with the tool acknowledgement, and the controller
+            // then switches to a secondary input buffer; the program only resumes on a cycle start
             // (docs/grbl-protocol.md §8 — the acknowledgement alone does not release the line).
             SetState(JobState.Running);
-            await _grbl.ToolAckAsync(ct).ConfigureAwait(false);
-            await _grbl.CycleStartAsync(ct).ConfigureAwait(false);
+            await _controller.ToolAckAsync(ct).ConfigureAwait(false);
+            await _controller.CycleStartAsync(ct).ConfigureAwait(false);
         }
         else if (State == JobState.Paused)
         {
             SetState(JobState.Running);
-            await _grbl.CycleStartAsync(ct).ConfigureAwait(false);
+            await _controller.CycleStartAsync(ct).ConfigureAwait(false);
         }
         else
         {
@@ -167,7 +167,7 @@ public sealed class JobRunner : IJobRunner
             return;
 
         SetState(JobState.Paused);
-        await _grbl.FeedHoldAsync(ct).ConfigureAwait(false);
+        await _controller.FeedHoldAsync(ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -179,7 +179,7 @@ public sealed class JobRunner : IJobRunner
 
         // Halt the machine first, then let the run loop unwind.
         if (wasActive)
-            await _grbl.SoftResetAsync(ct).ConfigureAwait(false);
+            await _controller.SoftResetAsync(ct).ConfigureAwait(false);
 
         Task? run = _runTask;
         if (run is not null)
@@ -207,9 +207,9 @@ public sealed class JobRunner : IJobRunner
         CancellationToken token = cts.Token;
 
         _streamer.Attach();
-        _grbl.StatusReportReceived += OnStatusReport;
-        _grbl.AlarmReceived += OnAlarm;
-        _grbl.ResetReceived += OnReset;
+        _controller.StateChanged += OnStatusReport;
+        _controller.AlarmReceived += OnAlarm;
+        _controller.ResetReceived += OnReset;
         _abortState = null;
         try
         {
@@ -253,9 +253,9 @@ public sealed class JobRunner : IJobRunner
         }
         finally
         {
-            _grbl.StatusReportReceived -= OnStatusReport;
-            _grbl.AlarmReceived -= OnAlarm;
-            _grbl.ResetReceived -= OnReset;
+            _controller.StateChanged -= OnStatusReport;
+            _controller.AlarmReceived -= OnAlarm;
+            _controller.ResetReceived -= OnReset;
             _streamer.Detach();
             _runCts = null;
             _runTask = null;
@@ -271,8 +271,7 @@ public sealed class JobRunner : IJobRunner
 
     /// <summary>
     /// The controller reset: the program is gone, so the run stops. Without this the sender kept
-    /// streaming into a controller that would never acknowledge anything again — the job still
-    /// looked like it was cutting and only gave up after its acknowledgement timeout.
+    /// streaming into a controller that would never acknowledge anything again.
     /// </summary>
     private void OnReset(object? sender, EventArgs e) => Abort(JobState.Idle);
 
@@ -293,29 +292,28 @@ public sealed class JobRunner : IJobRunner
     /// instead of timing out and failing the job.
     /// </summary>
     /// <remarks>
-    /// The controller stops for other reasons too, and each one means the same thing to the sender:
-    /// it is holding the acknowledgements until it is told to carry on, so the job is not running any
-    /// more and waiting for an acknowledgement is not a failure.
+    /// The controller stops for other reasons too (a feed hold, the safety door), and each one means
+    /// the same thing to the sender: it is holding the acknowledgements until it is told to carry on,
+    /// so the job is not running any more and waiting for an acknowledgement is not a failure.
+    /// The questions are asked of the neutral state, not of a protocol's own enum.
     /// </remarks>
-    private void OnStatusReport(object? sender, GrblStateReport report)
+    private void OnStatusReport(object? sender, ControllerState report)
     {
-        switch (report.State)
+        // The app may have missed the ALARM line (it reconnected into an alarm, say), but the
+        // report says the same thing: nothing sent now will ever be acknowledged.
+        if (report.IsAlarmed)
         {
-            case GrblStates.Tool when State == JobState.Running:
-                SetState(JobState.AwaitingToolChange);
-                break;
-
-            // An operator's feed hold, or the safety door: the machine stopped on its own.
-            case GrblStates.Hold or GrblStates.Door when State == JobState.Running:
-                SetState(JobState.Paused);
-                break;
-
-            // The app may have missed the ALARM: line (it reconnected into an alarm, say), but the
-            // report says the same thing: nothing sent now will ever be acknowledged.
-            case GrblStates.Alarm:
-                Abort(JobState.Error);
-                break;
+            Abort(JobState.Error);
+            return;
         }
+
+        if (State != JobState.Running)
+            return;
+
+        if (report.IsToolChangePending)
+            SetState(JobState.AwaitingToolChange);
+        else if (report.IsMotionHeld)
+            SetState(JobState.Paused);
     }
 
     private void SetState(JobState newState)

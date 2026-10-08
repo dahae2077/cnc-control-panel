@@ -3,7 +3,7 @@
  *
  * GCode list control ViewModel: display, select, send GCode blocks.
  *
- * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -40,8 +40,8 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Diagnostics;
-using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
+using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.Job;
@@ -74,7 +74,7 @@ public class GCodeBlock
 /// </summary>
 public partial class GCodeListViewModel : ObservableObject, IDisposable
 {
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
     private readonly IJobRunner _jobRunner;
     private readonly GCodeStreamer _streamer;
     private readonly IMessageBoxService _messageBox;
@@ -86,13 +86,13 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
     private readonly IUiDispatcher _dispatcher;
 
     public GCodeListViewModel(
-        IGrblProtocol grbl,
+        IControllerProtocol controller,
         IJobRunner jobRunner,
         GCodeStreamer streamer,
         IMessageBoxService messageBox,
         IUiDispatcher? dispatcher = null)
     {
-        _grbl = grbl;
+        _controller = controller;
         _jobRunner = jobRunner;
         _streamer = streamer;
         _messageBox = messageBox;

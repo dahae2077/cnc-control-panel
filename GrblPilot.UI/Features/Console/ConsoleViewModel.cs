@@ -1,13 +1,13 @@
 /*
  * ConsoleViewModel.cs - part of ioSender UI library
  *
- * Console output log: captures ALL Grbl request/response traffic,
+ * Console output log: captures ALL controller request/response traffic,
  * supports verbosity filtering and Clear.
  *
  * The console is the authoritative protocol trace — every line
- * exchanged between GrblPilot and the controller is recorded here.
+ * exchanged between the app and the controller is recorded here.
  *
- * v0.02 / 2025-06-20 / Io Engineering (Terje Io)
+ * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -43,50 +43,43 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.UI.Features.Console;
 
 /// <summary>
-/// Console log: records the commands sent to and the answers received from the Grbl controller.
+/// Console log: records the commands sent to and the answers received from the controller.
 /// <para>
 /// The status poll runs several times a second, so logging every report would bury everything
-/// else under a column of identical <c>&lt;Idle|...&gt;</c> lines. A report is therefore logged
-/// when the machine state changes — the state itself is shown by the status lamp — and the poll
-/// requests themselves are left out entirely. <see cref="ShowAllRealTime"/> brings the raw
-/// polling trace back, <see cref="FilterRealTime"/> hides the reports altogether.
+/// else under a column of identical lines. A report is therefore logged when the machine state
+/// changes — the state itself is shown by the status lamp — and the poll requests themselves are
+/// left out entirely. <see cref="ShowAllRealTime"/> brings the raw polling trace back,
+/// <see cref="FilterRealTime"/> hides the reports altogether.
 /// </para>
 /// </summary>
 public partial class ConsoleViewModel : ObservableObject
 {
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
     private readonly SynchronizationContext? _syncContext;
     private const int MaxLines = 200;
-
-    /// <summary>The poll requests, which are the app's own heartbeat rather than operator input.</summary>
-    private static readonly string[] StatusRequestMarkers =
-    [
-        $"[RT:0x{GrblConstants.CMD_STATUS_REPORT:X2}]",
-        $"[RT:0x{GrblConstants.CMD_STATUS_REPORT_ALL:X2}]",
-    ];
 
     /// <summary>
     /// Last state seen in a status report, so a repeated report (the polling echo) can be told
     /// from a report that actually says something new.
     /// </summary>
-    private GrblStates? _lastState;
+    private ControllerStatus? _lastState;
 
     /// <summary>Number the next appended line gets; it runs on across the capped log.</summary>
     private int _nextLineNumber = 1;
 
-    public ConsoleViewModel(IGrblProtocol grbl)
+    public ConsoleViewModel(IControllerProtocol controller)
     {
-        _grbl = grbl;
+        _controller = controller;
         _syncContext = SynchronizationContext.Current;
 
-        // Subscribe to ALL Grbl traffic — both sent commands and received responses
-        _grbl.CommandSent += OnCommandSent;
-        _grbl.ResponseReceived += OnResponseReceived;
+        // Subscribe to ALL traffic — both sent commands and received responses
+        _controller.CommandSent += OnCommandSent;
+        _controller.ResponseReceived += OnResponseReceived;
     }
 
     // ── Observable properties ─────────────────────────
@@ -132,7 +125,7 @@ public partial class ConsoleViewModel : ObservableObject
     {
         // The status poll is a heartbeat, not an operator action: four requests a second would
         // be most of the log. ShowAllRealTime asks for the raw trace anyway.
-        if (!ShowAllRealTime && StatusRequestMarkers.Contains(data))
+        if (!ShowAllRealTime && _controller.ClassifySent(data) == SentKind.StatusRequest)
             return;
 
         if (IsVerbose)
@@ -144,17 +137,16 @@ public partial class ConsoleViewModel : ObservableObject
         string trimmed = data.Trim();
 
         // Always show alarms and errors — they are why a console is open.
-        if (trimmed.StartsWith("ALARM:", StringComparison.OrdinalIgnoreCase) ||
-            trimmed.StartsWith("error:", StringComparison.OrdinalIgnoreCase))
+        if (_controller.ClassifyResponse(trimmed) == ResponseKind.Rejection)
         {
             AppendLine(trimmed);
             return;
         }
 
-        // Status report: <...>
-        if (trimmed.StartsWith('<') && trimmed.EndsWith('>'))
+        // Status report
+        if (_controller.TryParseStatusLine(trimmed, out ControllerState state))
         {
-            LogStatusReport(trimmed);
+            LogStatusReport(trimmed, state);
             return;
         }
 
@@ -169,11 +161,10 @@ public partial class ConsoleViewModel : ObservableObject
     /// Logs a status report only when it says something new. The machine state it carries is
     /// what the operator watches, and that is read from the status lamp rather than from a log.
     /// </summary>
-    private void LogStatusReport(string report)
+    private void LogStatusReport(string report, ControllerState state)
     {
-        var parsed = GrblStateParser.ParseStatus(report);
-        bool stateChanged = _lastState != parsed.State;
-        _lastState = parsed.State;
+        bool stateChanged = _lastState != state.State;
+        _lastState = state.State;
 
         if (FilterRealTime)
             return;

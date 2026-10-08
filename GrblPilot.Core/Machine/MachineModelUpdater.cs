@@ -1,7 +1,7 @@
 /*
  * MachineModelUpdater.cs - part of ioSender Core library
  *
- * v0.01 / 2026-10-04 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -37,8 +37,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 using GrblPilot.Core.GCode;
-using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
+using GrblPilot.Core.Protocol;
 
 using GrblPilot.Core.GCode.Enums;
 using GrblPilot.Core.GCode.Data;
@@ -70,8 +70,9 @@ public interface IMachineModelUpdater
 /// not carry (motion mode, plane, units, distance mode) is left to whoever runs a program.
 /// </para>
 /// <para>
-/// The travel limits only exist in the settings (<c>$130</c>–<c>$132</c>), so they are read once
-/// per connection: the first status report after connecting triggers it.
+/// The travel limits only exist in the settings, so they are read once per connection: the first
+/// status report after connecting triggers it. The setting ids are Grbl's — a custom protocol that
+/// numbers them differently would put its own ids here (see <see cref="TravelSettingIds"/>).
 /// </para>
 /// </remarks>
 public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
@@ -79,35 +80,38 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
     /// <summary>Setting ids of the X/Y/Z travel limits.</summary>
     private static readonly int[] TravelSettingIds = [130, 131, 132];
 
-    /// <summary>Setting id of the minimum spindle speed (<c>$31</c>).</summary>
+    /// <summary>Setting id of the minimum spindle speed.</summary>
     private const int SpindleMinRpmSettingId = 31;
 
-    /// <summary>Setting id of the maximum spindle speed (<c>$30</c>).</summary>
+    /// <summary>Setting id of the maximum spindle speed.</summary>
     private const int SpindleMaxRpmSettingId = 30;
 
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
+    private readonly IControllerSettings _settings;
     private readonly IMachineState _state;
     private readonly IJobRunner _jobs;
 
     private bool _travelRequested;
 
-    public MachineModelUpdater(IGrblProtocol grbl, IMachineState state, IJobRunner jobs)
+    public MachineModelUpdater(IControllerProtocol controller, IControllerSettings settings,
+                               IMachineState state, IJobRunner jobs)
     {
-        _grbl = grbl ?? throw new ArgumentNullException(nameof(grbl));
+        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
+        _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _state = state ?? throw new ArgumentNullException(nameof(state));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
 
-        _grbl.StatusReportReceived += OnStatusReportReceived;
+        _controller.StateChanged += OnStatusReportReceived;
     }
 
     /// <inheritdoc/>
     public async Task<bool> RefreshTravelAsync(CancellationToken ct = default)
     {
-        IReadOnlyList<GrblSettingDetail> settings;
+        IReadOnlyList<ControllerSetting> settings;
 
         try
         {
-            settings = await _grbl.LoadSettingsAsync(ct).ConfigureAwait(false);
+            settings = await _settings.LoadSettingsAsync(ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -127,11 +131,11 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
 
     /// <summary>Record travel limits from a settings list the caller already has.</summary>
     /// <remarks>
-    /// The settings panel loads the same list; <c>IGrblProtocol.LoadSettingsAsync</c> asks the
+    /// The settings panel loads the same list; <c>IControllerSettings.LoadSettingsAsync</c> asks the
     /// controller once per link and shares the answer, so either side can hand its list over
     /// without another exchange.
     /// </remarks>
-    public void ApplyTravel(IReadOnlyList<GrblSettingDetail> settings)
+    public void ApplyTravel(IReadOnlyList<ControllerSetting> settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
 
@@ -155,10 +159,10 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
 
     /// <summary>Record the spindle speed range from a settings list.</summary>
     /// <remarks>
-    /// A controller that leaves <c>$30</c> at 0 has no variable spindle speed to scale against, so
+    /// A controller that leaves the maximum at 0 has no variable spindle speed to scale against, so
     /// the range is left alone and the panel's slider falls back to a plain number entry.
     /// </remarks>
-    private void ApplySpindle(IReadOnlyList<GrblSettingDetail> settings)
+    private void ApplySpindle(IReadOnlyList<ControllerSetting> settings)
     {
         if (!TryReadSetting(settings, SpindleMaxRpmSettingId, out double max) || max <= 0d)
             return;
@@ -169,12 +173,12 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
     }
 
     /// <summary>Read a numeric setting, false when it is missing or not a number.</summary>
-    private static bool TryReadSetting(IReadOnlyList<GrblSettingDetail> settings, int id,
+    private static bool TryReadSetting(IReadOnlyList<ControllerSetting> settings, int id,
                                        out double value)
     {
         value = 0d;
 
-        GrblSettingDetail? setting = settings.FirstOrDefault(s => s.Id == id);
+        ControllerSetting? setting = settings.FirstOrDefault(s => s.Id == id);
 
         return setting != null && double.TryParse(setting.Value,
             System.Globalization.NumberStyles.Float,
@@ -182,7 +186,7 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
     }
 
     /// <summary>Mirror a status report into the machine model.</summary>
-    private void OnStatusReportReceived(object? sender, GrblStateReport report)
+    private void OnStatusReportReceived(object? sender, ControllerState report)
     {
         _state.SetMachinePosition(report.MachinePosition);
 
@@ -228,5 +232,5 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
         _state.SetActiveCoordinateSystem(new CoordinateSystem { Id = id, Code = code });
     }
 
-    public void Dispose() => _grbl.StatusReportReceived -= OnStatusReportReceived;
+    public void Dispose() => _controller.StateChanged -= OnStatusReportReceived;
 }

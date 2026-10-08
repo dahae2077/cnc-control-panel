@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using FluentAssertions;
 using GrblPilot.Core.Communication;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 using NSubstitute;
 using Xunit;
 
@@ -20,8 +20,8 @@ public class LinkWatchdogTests
     [Fact]
     public async Task SilenceIsReportedOnceTheLinkGoesQuiet()
     {
-        var grbl = Substitute.For<IGrblProtocol>();
-        using var watchdog = new LinkWatchdog(grbl, Warn, Fail, Tick);
+        var controller = Substitute.For<IControllerProtocol>();
+        using var watchdog = new LinkWatchdog(controller, Warn, Fail, Tick);
         var seen = new ConcurrentQueue<int>();
         watchdog.SilenceChanged += (_, seconds) => seen.Enqueue(seconds);
 
@@ -35,8 +35,8 @@ public class LinkWatchdogTests
     [Fact]
     public async Task TrafficFromTheControllerClearsTheWarning()
     {
-        var grbl = Substitute.For<IGrblProtocol>();
-        using var watchdog = new LinkWatchdog(grbl, Warn, Fail, Tick);
+        var controller = Substitute.For<IControllerProtocol>();
+        using var watchdog = new LinkWatchdog(controller, Warn, Fail, Tick);
         var seen = new ConcurrentQueue<int>();
         watchdog.SilenceChanged += (_, seconds) => seen.Enqueue(seconds);
 
@@ -44,8 +44,8 @@ public class LinkWatchdogTests
         await Task.Delay(140);
 
         // A status report is the controller answering the polling: the link is alive.
-        grbl.StatusReportReceived += Raise.Event<EventHandler<GrblStateReport>>(
-            grbl, new GrblStateReport { State = GrblStates.Run });
+        controller.StateChanged += Raise.Event<EventHandler<ControllerState>>(
+            controller, new ControllerState { State = ControllerStatus.Run });
         await Task.Delay(80);
 
         seen.Should().Contain(0, "the warning has to go away when the controller answers again");
@@ -54,8 +54,8 @@ public class LinkWatchdogTests
     [Fact]
     public async Task ALinkThatStaysQuietIsGivenUpOn()
     {
-        var grbl = Substitute.For<IGrblProtocol>();
-        using var watchdog = new LinkWatchdog(grbl, Warn, Fail, Tick);
+        var controller = Substitute.For<IControllerProtocol>();
+        using var watchdog = new LinkWatchdog(controller, Warn, Fail, Tick);
         var lost = 0;
         watchdog.LinkLost += (_, _) => Interlocked.Increment(ref lost);
 
@@ -68,8 +68,8 @@ public class LinkWatchdogTests
     [Fact]
     public async Task SilenceOutsideARunIsNotAFault()
     {
-        var grbl = Substitute.For<IGrblProtocol>();
-        using var watchdog = new LinkWatchdog(grbl, Warn, Fail, Tick);
+        var controller = Substitute.For<IControllerProtocol>();
+        using var watchdog = new LinkWatchdog(controller, Warn, Fail, Tick);
         var lost = 0;
         watchdog.LinkLost += (_, _) => Interlocked.Increment(ref lost);
 

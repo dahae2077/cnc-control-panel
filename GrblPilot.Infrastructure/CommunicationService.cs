@@ -1,7 +1,7 @@
 /*
  * CommunicationService.cs - part of ioSender Infrastructure library
  *
- * v0.01 / 2025-07-11 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -35,11 +35,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 using GrblPilot.Core.Communication;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.Infrastructure;
 
-/// <summary>Replaces the old <c>Comms.com</c> static singleton. Manages active communication stream.</summary>
+/// <summary>Replaces the old <c>Comms.com</c> static singleton. Manages the active communication stream.</summary>
 public interface ICommunicationService
 {
     ICommunicationStream? ActiveStream { get; }
@@ -59,21 +59,26 @@ public interface ICommunicationService
     event EventHandler? Disconnected;
 }
 
-/// <summary>Default implementation of <see cref="ICommunicationService"/>.</summary>
+/// <summary>
+/// Default implementation of <see cref="ICommunicationService"/>. Opens a transport by picking the
+/// <see cref="IStreamConnector"/> registered for the requested <see cref="StreamType"/>, then hands
+/// the stream to the controller protocol. Neither the connector list nor the protocol is named
+/// here, so a new transport or a custom controller protocol is a registration, not a code change.
+/// </summary>
 public class CommunicationService : ICommunicationService, IDisposable
 {
-    private readonly IStreamFactory _factory;
-    private readonly IGrblProtocol _grbl;
+    private readonly IReadOnlyList<IStreamConnector> _connectors;
+    private readonly IControllerProtocol _controller;
     private readonly object _lock = new();
     private ICommunicationStream? _activeStream;
 
     public event EventHandler? Connected;
     public event EventHandler? Disconnected;
 
-    public CommunicationService(IStreamFactory factory, IGrblProtocol grbl)
+    public CommunicationService(IEnumerable<IStreamConnector> connectors, IControllerProtocol controller)
     {
-        _factory = factory;
-        _grbl = grbl;
+        _connectors = connectors?.ToList() ?? throw new ArgumentNullException(nameof(connectors));
+        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
     }
 
     public ICommunicationStream? ActiveStream
@@ -89,47 +94,20 @@ public class CommunicationService : ICommunicationService, IDisposable
         await DisconnectAsync();
         LastError = null;
 
-        switch (type)
+        IStreamConnector? connector = _connectors.FirstOrDefault(c => c.Type == type);
+        if (connector is null)
         {
-            case StreamType.Serial:
-                ActiveStream = _factory.CreateSerial(connectionString);
-                if (ActiveStream is SerialCommunicationStream serial && serial.LastError != null)
-                    LastError = serial.LastError;
-                break;
-
-            case StreamType.Telnet:
-            {
-                var (host, port) = SplitHostPort(connectionString, 23);
-                var telnet = (TelnetCommunicationStream)_factory.CreateTelnet(host, port);
-                ActiveStream = telnet;
-                _grbl.SetStream(telnet); // Subscribe before connect to catch welcome message
-                await telnet.ConnectAsync(ct);
-                if (telnet.LastError != null) LastError = telnet.LastError;
-                break;
-            }
-
-            case StreamType.Tcp:
-            {
-                var (host, port) = SplitHostPort(connectionString, 5000);
-                var tcp = (TelnetCommunicationStream)_factory.CreateTcp(host, port);
-                ActiveStream = tcp;
-                _grbl.SetStream(tcp); // Subscribe before connect to catch welcome message
-                await tcp.ConnectAsync(ct);
-                if (tcp.LastError != null) LastError = tcp.LastError;
-                break;
-            }
-
-            case StreamType.WebSocket:
-            {
-                var ws = (WebSocketCommunicationStream)_factory.CreateWebSocket(
-                    ToWebSocketUrl(connectionString));
-                ActiveStream = ws;
-                _grbl.SetStream(ws); // Subscribe before connect to catch welcome message
-                await ws.ConnectAsync(ct);
-                if (ws.LastError != null) LastError = ws.LastError;
-                break;
-            }
+            LastError = $"No connector is registered for {type}.";
+            Disconnected?.Invoke(this, EventArgs.Empty);
+            return;
         }
+
+        StreamConnection result = await connector
+            .ConnectAsync(connectionString, stream => _controller.SetStream(stream), ct)
+            .ConfigureAwait(false);
+
+        ActiveStream = result.Stream;
+        LastError = result.Error;
 
         if (LastError != null || ActiveStream?.IsOpen != true)
         {
@@ -173,34 +151,5 @@ public class CommunicationService : ICommunicationService, IDisposable
     {
         lock (_lock) { _activeStream?.Dispose(); _activeStream = null; }
         GC.SuppressFinalize(this);
-    }
-
-    /// <summary>
-    /// Splits <c>"host:port"</c> (what the connection screen builds) into its parts, falling back to
-    /// <paramref name="defaultPort"/> when the port is missing or not a number.
-    /// </summary>
-    private static (string Host, int Port) SplitHostPort(string connectionString, int defaultPort)
-    {
-        int colon = connectionString.LastIndexOf(':');
-
-        if (colon < 0)
-            return (connectionString, defaultPort);
-
-        return (connectionString[..colon],
-                int.TryParse(connectionString[(colon + 1)..], out int port) ? port : defaultPort);
-    }
-
-    /// <summary>
-    /// Normalises what the operator typed into a URL for <see cref="WebSocketCommunicationStream"/>:
-    /// a bare <c>"host:port"</c> becomes <c>"ws://host:port"</c>, while a full <c>ws://</c> /
-    /// <c>wss://</c> URL is passed through unchanged.
-    /// </summary>
-    private static string ToWebSocketUrl(string connectionString)
-    {
-        if (connectionString.StartsWith("ws://", StringComparison.OrdinalIgnoreCase)
-            || connectionString.StartsWith("wss://", StringComparison.OrdinalIgnoreCase))
-            return connectionString;
-
-        return $"ws://{connectionString}";
     }
 }

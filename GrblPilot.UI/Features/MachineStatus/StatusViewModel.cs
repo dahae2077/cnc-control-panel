@@ -3,7 +3,7 @@
  *
  * Machine status display ViewModel.
  *
- * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -38,9 +38,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GrblPilot.Core.GCode;
-using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
+using GrblPilot.Core.Protocol;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Services;
 
@@ -49,12 +48,12 @@ using GrblPilot.Core.GCode.Enums;
 namespace GrblPilot.UI.Features.MachineStatus;
 
 /// <summary>
-/// Displays parsed Grbl status: state, positions, overrides, signals, buffers.
+/// Displays the controller's status: state, positions, overrides, signals, buffers.
 /// Updates via <see cref="OnStatusReportReceived"/> called by the status polling loop.
 /// </summary>
 public partial class StatusViewModel : ObservableObject
 {
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
 
     /// <summary>
     /// The machine model, for the values only the controller's settings carry — the travel limits and
@@ -68,11 +67,11 @@ public partial class StatusViewModel : ObservableObject
     /// </summary>
     private readonly IUiDispatcher _dispatcher;
 
-    public StatusViewModel(IGrblProtocol grbl, IMachineState machine, OverrideViewModel overrides,
+    public StatusViewModel(IControllerProtocol controller, IMachineState machine, OverrideViewModel overrides,
                            ICommunicationService commService, IUiDispatcher? dispatcher = null,
                            DroViewModel? dro = null)
     {
-        _grbl = grbl;
+        _controller = controller;
         _machine = machine;
         Overrides = overrides;
 
@@ -83,12 +82,12 @@ public partial class StatusViewModel : ObservableObject
         // a container built by hand — or a ViewModel constructed straight up — gets its own.
         Dro = dro ?? new DroViewModel(_dispatcher);
 
-        // Subscribe to Grbl push events
-        _grbl.StatusReportReceived += (_, report) => OnStatusReportReceived(report);
+        // Subscribe to the controller's push events
+        _controller.StateChanged += (_, report) => OnStatusReportReceived(report);
 
-        // The controller names its axes once per link, in the $I+ handshake ("[AXS:4:XYZA]"). That is
-        // the only place the count comes from, so it is read when a link comes up rather than at
-        // construction — see ReportAxes for what the panels do with the answer.
+        // The controller names its axes once per link, in its handshake. That is the only place the
+        // count comes from, so it is read when a link comes up rather than at construction — see
+        // ReportAxes for what the panels do with the answer.
         commService.Connected += (_, _) => _ = DetectAxesAsync();
 
         // Home / Unlock / Reset only mean something at the controller. They follow the link so they
@@ -126,11 +125,11 @@ public partial class StatusViewModel : ObservableObject
     /// <summary>Gate for the controller controls in the bar: Home, Unlock, Reset.</summary>
     public bool CanControl => IsControllerConnected;
 
-    // ── Grbl state ──────────────────────────────────────
+    // ── Controller state ────────────────────────────────
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCheckMode))]
-    private GrblStates _grblState = GrblStates.Unknown;
+    private ControllerStatus _grblState = ControllerStatus.Unknown;
 
     [ObservableProperty]
     private string _message = string.Empty;
@@ -156,7 +155,7 @@ public partial class StatusViewModel : ObservableObject
 
     /// <summary>
     /// Axis letters the controller reported, or empty while it has not said. Empty is a real answer:
-    /// a controller that reports no axis list (plain Grbl) has no rotary axes to lay out.
+    /// a controller that reports no axis list has no rotary axes to lay out.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAxisA))]
@@ -182,16 +181,15 @@ public partial class StatusViewModel : ObservableObject
     /// <see cref="ReportedAxes"/>.
     /// </summary>
     /// <remarks>
-    /// <see cref="GrblFirmwareInfo.NumAxes"/> stays 0 until something actually reports a count —
-    /// <c>[AXS:n:letters]</c> always sets it, and only GrblHAL's <c>[OPT:...]</c> carries one — so a
+    /// <see cref="ControllerIdentity.NumAxes"/> stays 0 until something actually reports a count, so a
     /// zero here means "no answer", not "no axes". Without that test the default
-    /// <see cref="GrblFirmwareInfo.AxisLetters"/> ("XYZABCUVW") would read as a six-axis machine.
+    /// <see cref="ControllerIdentity.AxisLetters"/> would read as a six-axis machine.
     /// </remarks>
     private async Task DetectAxesAsync()
     {
         try
         {
-            GrblFirmwareInfo? info = await _grbl.GetFirmwareInfoAsync().ConfigureAwait(false);
+            ControllerIdentity? info = await _controller.GetIdentityAsync().ConfigureAwait(false);
 
             string axes = info is { NumAxes: > 0 }
                 ? info.AxisLetters[..Math.Min(info.NumAxes, info.AxisLetters.Length)]
@@ -217,15 +215,15 @@ public partial class StatusViewModel : ObservableObject
     // ── Spindle speed: the range the controller allows, and the speed dialled in ──
 
     /// <summary>
-    /// Spindle speed range the controller allows, from its settings (<c>$31</c> minimum, <c>$30</c>
-    /// maximum). Zero until the machine model has read them on connect.
+    /// Spindle speed range the controller allows, from its settings. Zero until the machine model has
+    /// read them on connect.
     /// </summary>
     [ObservableProperty]
     private double _spindleMinRpm;
 
     /// <summary>
     /// Upper end of that range. Also the flag for "the range is known": a controller that reports no
-    /// <c>$30</c> has no variable spindle for a slider to scale against.
+    /// maximum has no variable spindle for a slider to scale against.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSpindleRange))]
@@ -241,7 +239,7 @@ public partial class StatusViewModel : ObservableObject
     /// <remarks>
     /// The readout follows the slider as it is dragged (it is the same bound value), and the write to
     /// the controller waits for the drop (<see cref="CommitSpindleSpeedCommand"/>). What goes out is a
-    /// bare <c>S</c> word, which is modal: it sets the speed without starting anything, so dialling
+    /// bare speed word, which is modal: it sets the speed without starting anything, so dialling
     /// while the spindle is stopped is safe and turning it up while it runs takes effect at once.
     /// </remarks>
     [ObservableProperty]
@@ -252,7 +250,7 @@ public partial class StatusViewModel : ObservableObject
     /// </summary>
     /// <remarks>
     /// Dialling sends nothing — a 420 px track would put a line on the link for every pixel, and every
-    /// speed between two positions the operator never meant to stop at. One <c>S</c> word on the drop
+    /// speed between two positions the operator never meant to stop at. One speed word on the drop
     /// says the same thing.
     /// </remarks>
     [RelayCommand]
@@ -268,7 +266,7 @@ public partial class StatusViewModel : ObservableObject
 
         try
         {
-            await _grbl.SendLineAsync($"S{rpm:F0}", CancellationToken.None);
+            await _controller.SetSpindleSpeedAsync(rpm, CancellationToken.None);
         }
         catch (Exception)
         {
@@ -341,17 +339,17 @@ public partial class StatusViewModel : ObservableObject
     /// operator's reset button or another sender can turn check mode off without this app hearing
     /// about it, and a checkbox that disagreed with the controller would be worse than none.
     /// </remarks>
-    public bool IsCheckMode => GrblState == GrblStates.Check;
+    public bool IsCheckMode => GrblState == ControllerStatus.Check;
 
     /// <summary>
-    /// Called when a new Grbl status report is received (e.g. from ? or auto-report).
+    /// Called when a new status report is received (e.g. from a poll or auto-report).
     /// Updates all bound properties at once.
     /// </summary>
-    public void OnStatusReportReceived(GrblStateReport report) =>
+    public void OnStatusReportReceived(ControllerState report) =>
         _dispatcher.Post(() => ApplyStatusReport(report));
 
     /// <summary>Updates all bound properties at once. Runs on the UI thread.</summary>
-    private void ApplyStatusReport(GrblStateReport report)
+    private void ApplyStatusReport(ControllerState report)
     {
         GrblState = report.State;
         Substate = report.Substate;
@@ -403,7 +401,7 @@ public partial class StatusViewModel : ObservableObject
         SpindleDirection = report.SpindleState;
 
         // Only the settings carry the spindle range, so the machine model is the source; it stays
-        // zero until MachineModelUpdater has read $30/$31 after a connect.
+        // zero until MachineModelUpdater has read the speed settings after a connect.
         SpindleMinRpm = _machine.SpindleMinRPM;
         SpindleMaxRpm = _machine.SpindleMaxRPM;
 
@@ -414,139 +412,135 @@ public partial class StatusViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Request an immediate status report from Grbl.
+    /// Request an immediate status report from the controller.
     /// </summary>
     [RelayCommand]
     private async Task RefreshStatusAsync(CancellationToken ct)
     {
-        await _grbl.StatusReportAsync(ct);
+        await _controller.StatusReportAsync(ct);
     }
 
     /// <summary>
-    /// Send a soft-reset (Ctrl-X) to the controller.
+    /// Send a soft-reset to the controller.
     /// </summary>
     /// <remarks>
-    /// The gate is on the command, not only on the button: Ctrl-X invokes this command directly
-    /// (MainWindow's key binding), and a shortcut that resets a machine with no link is a press the
-    /// operator would never be told about.
+    /// The gate is on the command, not only on the button: the reset key binding invokes this command
+    /// directly, and a shortcut that resets a machine with no link is a press the operator would
+    /// never be told about.
     /// </remarks>
     [RelayCommand(CanExecute = nameof(CanControl))]
     private async Task SoftResetAsync(CancellationToken ct)
     {
-        await _grbl.SoftResetAsync(ct);
+        await _controller.SoftResetAsync(ct);
     }
 
     // ── Home / Unlock ──────────────────────────────────
 
-    /// <summary>$H — 원점 복귀</summary>
+    /// <summary>원점 복귀</summary>
     [RelayCommand]
     private async Task HomeAsync(CancellationToken ct)
     {
-        await _grbl.HomeAsync(ct);
+        await _controller.HomeAsync(ct);
     }
 
-    /// <summary>$X — 알람 잠금 해제</summary>
+    /// <summary>알람 잠금 해제</summary>
     [RelayCommand]
     private async Task UnlockAsync(CancellationToken ct)
     {
-        await _grbl.UnlockAsync(ct);
+        await _controller.UnlockAsync(ct);
     }
 
     // ── Zero axes ──────────────────────────────────────
     //
-    // G10 L20 P0 writes the *active work coordinate system* (G54 unless the operator picked another),
-    // so the value the DRO shows and the value a program reads are the same one — the DRO is the
-    // origin GCode works from. G92 would leave only a temporary offset that the next program does not
-    // see. P0 means "the active system", and the legacy ioSender zeroed the same way
-    // (CNC Controls/DROControl.xaml.cs: "G10L20P0" + axis + "0").
-    //
-    // None of these touch the machine coordinates: only homing can move that origin.
+    // The work zero writes the *active work coordinate system*, so the value the DRO shows and the
+    // value a program reads are the same one — the DRO is the origin GCode works from. None of these
+    // touch the machine coordinates: only homing can move that origin.
 
-    /// <summary>G10 L20 P0 X0 — X축을 지금 위치로 (활성 工件좌표계의 원점)</summary>
+    /// <summary>X축을 지금 위치로 (활성 工件좌표계의 원점)</summary>
     [RelayCommand]
     private async Task ZeroXAsync(CancellationToken ct)
     {
-        await _grbl.SendLineAsync("G10 L20 P0 X0", ct);
+        await _controller.SetWorkZeroAsync(AxisFlags.X, ct);
     }
 
-    /// <summary>G10 L20 P0 Y0 — Y축을 지금 위치로</summary>
+    /// <summary>Y축을 지금 위치로</summary>
     [RelayCommand]
     private async Task ZeroYAsync(CancellationToken ct)
     {
-        await _grbl.SendLineAsync("G10 L20 P0 Y0", ct);
+        await _controller.SetWorkZeroAsync(AxisFlags.Y, ct);
     }
 
-    /// <summary>G10 L20 P0 Z0 — Z축을 지금 위치로</summary>
+    /// <summary>Z축을 지금 위치로</summary>
     [RelayCommand]
     private async Task ZeroZAsync(CancellationToken ct)
     {
-        await _grbl.SendLineAsync("G10 L20 P0 Z0", ct);
+        await _controller.SetWorkZeroAsync(AxisFlags.Z, ct);
     }
 
-    /// <summary>G10 L20 P0 A0 — A축(회전)을 지금 위치로</summary>
+    /// <summary>A축(회전)을 지금 위치로</summary>
     [RelayCommand]
     private async Task ZeroAAsync(CancellationToken ct)
     {
-        await _grbl.SendLineAsync("G10 L20 P0 A0", ct);
+        await _controller.SetWorkZeroAsync(AxisFlags.A, ct);
     }
 
-    /// <summary>G10 L20 P0 B0 — B축(회전)을 지금 위치로</summary>
+    /// <summary>B축(회전)을 지금 위치로</summary>
     [RelayCommand]
     private async Task ZeroBAsync(CancellationToken ct)
     {
-        await _grbl.SendLineAsync("G10 L20 P0 B0", ct);
+        await _controller.SetWorkZeroAsync(AxisFlags.B, ct);
     }
 
-    /// <summary>G10 L20 P0 C0 — C축(회전)을 지금 위치로</summary>
+    /// <summary>C축(회전)을 지금 위치로</summary>
     [RelayCommand]
     private async Task ZeroCAsync(CancellationToken ct)
     {
-        await _grbl.SendLineAsync("G10 L20 P0 C0", ct);
+        await _controller.SetWorkZeroAsync(AxisFlags.C, ct);
     }
 
     // ── Spindle direction ──────────────────────────────
 
-    /// <summary>M5 — 스핀들 정지</summary>
+    /// <summary>스핀들 정지</summary>
     [RelayCommand]
     private async Task SpindleOffAsync(CancellationToken ct)
     {
-        await _grbl.SendLineAsync("M5", ct);
+        await _controller.SetSpindleAsync(GrblPilot.Core.Protocol.SpindleDirection.Off, ct);
     }
 
-    /// <summary>M3 — 스핀들 정회전 (CW)</summary>
+    /// <summary>스핀들 정회전 (CW)</summary>
     [RelayCommand]
     private async Task SpindleCWAsync(CancellationToken ct)
     {
-        await _grbl.SendLineAsync("M3", ct);
+        await _controller.SetSpindleAsync(GrblPilot.Core.Protocol.SpindleDirection.Clockwise, ct);
     }
 
-    /// <summary>M4 — 스핀들 역회전 (CCW)</summary>
+    /// <summary>스핀들 역회전 (CCW)</summary>
     [RelayCommand]
     private async Task SpindleCCWAsync(CancellationToken ct)
     {
-        await _grbl.SendLineAsync("M4", ct);
+        await _controller.SetSpindleAsync(GrblPilot.Core.Protocol.SpindleDirection.CounterClockwise, ct);
     }
 
     // ── Coolant ────────────────────────────────────────
 
-    /// <summary>Flood 절삭유 토글 (M8/M9)</summary>
+    /// <summary>Flood 절삭유 토글</summary>
     [RelayCommand]
     private async Task CoolantFloodToggleAsync(CancellationToken ct)
     {
-        await _grbl.CoolantFloodToggleAsync(ct);
+        await _controller.ToggleCoolantAsync(CoolantKind.Flood, ct);
     }
 
-    /// <summary>Mist 절삭유 토글 (M7/M9)</summary>
+    /// <summary>Mist 절삭유 토글</summary>
     [RelayCommand]
     private async Task CoolantMistToggleAsync(CancellationToken ct)
     {
-        await _grbl.CoolantMistToggleAsync(ct);
+        await _controller.ToggleCoolantAsync(CoolantKind.Mist, ct);
     }
 
     // ── Check mode ─────────────────────────────────────
 
     /// <summary>
-    /// $C — 드라이런 토글. 컨트롤러가 프로그램을 해석·검증만 하고 움직이지 않는다.
+    /// 드라이런 토글. 컨트롤러가 프로그램을 해석·검증만 하고 움직이지 않는다.
     /// </summary>
     /// <remarks>
     /// 상태는 여기서 뒤집지 않는다: 컨트롤러가 다음 상태보고에서 <c>Check</c> 로 알려주고
@@ -555,7 +549,7 @@ public partial class StatusViewModel : ObservableObject
     [RelayCommand]
     private async Task CheckModeToggleAsync(CancellationToken ct)
     {
-        await _grbl.CheckModeToggleAsync(ct);
+        await _controller.ToggleCheckModeAsync(ct);
     }
 
     // ── Spindle direction computed properties ──────────

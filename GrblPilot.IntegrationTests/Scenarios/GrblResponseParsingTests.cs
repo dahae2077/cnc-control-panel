@@ -2,6 +2,7 @@ using GrblPilot.Core.Communication;
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
+using GrblPilot.Core.Protocol;
 using GrblPilot.IntegrationTests.Mocks;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -33,7 +34,8 @@ public class GrblResponseParsingTests : IDisposable
 
         _services = new ServiceCollection()
             .AddSingleton<ICommunicationStream>(_mockStream)
-            .AddSingleton<IGrblProtocol, GrblProtocol>()
+            .AddSingleton<IControllerProtocol, GrblProtocol>()
+            .AddSingleton<IControllerSettings>(provider => provider.GetRequiredService<IControllerProtocol>())
             .AddSingleton<IMachineState, MachineState>()
             // The jog panel reads the controller's axis list when a link comes up. These scenarios
             // drive status reports directly, so the service is a stand-in that never connects.
@@ -50,26 +52,26 @@ public class GrblResponseParsingTests : IDisposable
     }
 
     [Fact]
-    public void ParseIdleStatus_UpdatesGrblState()
+    public void ParseIdleStatus_UpdatesControllerState()
     {
-        var report = new GrblStateReport
+        var report = new ControllerState
         {
-            State = GrblStates.Idle,
+            State = ControllerStatus.Idle,
             MachinePosition = new Point6D { X = 0, Y = 0, Z = 0 },
             WorkPosition = new Point6D { X = 10, Y = 20, Z = 30 },
         };
 
         _statusVm.OnStatusReportReceived(report);
 
-        _statusVm.GrblState.Should().Be(GrblStates.Idle);
+        _statusVm.GrblState.Should().Be(ControllerStatus.Idle);
     }
 
     [Fact]
     public void ParseRunningStatus_WithPositions_UpdatesAllAxes()
     {
-        var report = new GrblStateReport
+        var report = new ControllerState
         {
-            State = GrblStates.Run,
+            State = ControllerStatus.Run,
             MachinePosition = new Point6D { X = 1.0, Y = 2.0, Z = -3.5 },
             FeedRate = 500,
             SpindleRPM = 12000,
@@ -82,7 +84,7 @@ public class GrblResponseParsingTests : IDisposable
 
         _statusVm.OnStatusReportReceived(report);
 
-        _statusVm.GrblState.Should().Be(GrblStates.Run);
+        _statusVm.GrblState.Should().Be(ControllerStatus.Run);
         _statusVm.MposX.Should().Be(1.0);
         _statusVm.MposY.Should().Be(2.0);
         _statusVm.MposZ.Should().Be(-3.5);
@@ -101,9 +103,9 @@ public class GrblResponseParsingTests : IDisposable
         var changed = new List<string?>();
         _statusVm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
-        _statusVm.OnStatusReportReceived(new GrblStateReport
+        _statusVm.OnStatusReportReceived(new ControllerState
         {
-            State = GrblStates.Run,
+            State = ControllerStatus.Run,
             MachinePosition = new Point6D { X = 1.0, Y = 2.0, Z = -3.5, A = 4.0 },
             WorkPosition = new Point6D { X = 5.0, Y = 6.0, Z = 7.0 },
             FeedRate = 500,
@@ -133,9 +135,9 @@ public class GrblResponseParsingTests : IDisposable
         var changed = new List<string?>();
         _statusVm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
-        _statusVm.OnStatusReportReceived(new GrblStateReport
+        _statusVm.OnStatusReportReceived(new ControllerState
         {
-            State = GrblStates.Run,
+            State = ControllerStatus.Run,
             InputSignals = Signals.LimitX | Signals.LimitY | Signals.LimitZ,
         });
 
@@ -148,24 +150,24 @@ public class GrblResponseParsingTests : IDisposable
     [Fact]
     public void ParseAlarmWithEStop_SetsAlarmAndEStop()
     {
-        var report = new GrblStateReport
+        var report = new ControllerState
         {
-            State = GrblStates.Alarm,
+            State = ControllerStatus.Alarm,
             InputSignals = Signals.EStop,
         };
 
         _statusVm.OnStatusReportReceived(report);
 
-        _statusVm.GrblState.Should().Be(GrblStates.Alarm);
+        _statusVm.GrblState.Should().Be(ControllerStatus.Alarm);
         _statusVm.IsEStop.Should().BeTrue();
     }
 
     [Fact]
     public void ParseHoldState_WithSignals_ReflectsAll()
     {
-        var report = new GrblStateReport
+        var report = new ControllerState
         {
-            State = GrblStates.Hold,
+            State = ControllerStatus.Hold,
             InputSignals = Signals.Hold | Signals.CycleStart,
         };
 
@@ -178,9 +180,9 @@ public class GrblResponseParsingTests : IDisposable
     [Fact]
     public void ParseAccessoryState_MistAndFlood()
     {
-        var report = new GrblStateReport
+        var report = new ControllerState
         {
-            State = GrblStates.Idle,
+            State = ControllerStatus.Idle,
             Mist = true,
             Flood = true,
             SpindleState = 'S', // CW
@@ -196,9 +198,9 @@ public class GrblResponseParsingTests : IDisposable
     [Fact]
     public void ParseDoorState_SetsSafetyDoor()
     {
-        var report = new GrblStateReport
+        var report = new ControllerState
         {
-            State = GrblStates.Door,
+            State = ControllerStatus.Door,
             InputSignals = Signals.SafetyDoor,
         };
 
@@ -211,25 +213,25 @@ public class GrblResponseParsingTests : IDisposable
     public void FullScenario_IdleToRunToHold_StateTransitions()
     {
         // Idle → Run
-        _statusVm.OnStatusReportReceived(new GrblStateReport { State = GrblStates.Idle });
-        _statusVm.GrblState.Should().Be(GrblStates.Idle);
+        _statusVm.OnStatusReportReceived(new ControllerState { State = ControllerStatus.Idle });
+        _statusVm.GrblState.Should().Be(ControllerStatus.Idle);
 
         // → Run
-        _statusVm.OnStatusReportReceived(new GrblStateReport { State = GrblStates.Run });
-        _statusVm.GrblState.Should().Be(GrblStates.Run);
+        _statusVm.OnStatusReportReceived(new ControllerState { State = ControllerStatus.Run });
+        _statusVm.GrblState.Should().Be(ControllerStatus.Run);
 
         // → Hold (feed hold)
-        _statusVm.OnStatusReportReceived(new GrblStateReport
+        _statusVm.OnStatusReportReceived(new ControllerState
         {
-            State = GrblStates.Hold,
+            State = ControllerStatus.Hold,
             InputSignals = Signals.Hold,
         });
-        _statusVm.GrblState.Should().Be(GrblStates.Hold);
+        _statusVm.GrblState.Should().Be(ControllerStatus.Hold);
         _statusVm.IsHold.Should().BeTrue();
 
         // → Idle (resume completed)
-        _statusVm.OnStatusReportReceived(new GrblStateReport { State = GrblStates.Idle });
-        _statusVm.GrblState.Should().Be(GrblStates.Idle);
+        _statusVm.OnStatusReportReceived(new ControllerState { State = ControllerStatus.Idle });
+        _statusVm.GrblState.Should().Be(ControllerStatus.Idle);
     }
 
     public void Dispose()

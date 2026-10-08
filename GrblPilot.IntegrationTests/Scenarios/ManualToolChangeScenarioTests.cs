@@ -1,6 +1,7 @@
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
+using GrblPilot.Core.Protocol;
 using GrblPilot.IntegrationTests.Mocks;
 
 namespace GrblPilot.IntegrationTests.Scenarios;
@@ -10,24 +11,24 @@ namespace GrblPilot.IntegrationTests.Scenarios;
 /// the M6 line, the operator acknowledges the change with cycle start, and the program continues.
 /// <para>
 /// The real end-to-end path (real simulator over TCP) is covered by
-/// <c>GrblPilot.E2ETests.Scenarios.ToolChangeE2ETests</c>; this scenario pins the same sequence down
-/// without a socket, so it can be debugged line by line.
+/// <c>GrblPilot.UITests</c>; this scenario pins the same sequence down without a socket, so it can be
+/// debugged line by line.
 /// </para>
 /// </summary>
 public class ManualToolChangeScenarioTests : IDisposable
 {
     private readonly MockCommunicationStream _stream = new();
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
     private readonly GCodeStreamer _streamer;
     private readonly JobRunner _runner;
     private readonly string _file;
 
     public ManualToolChangeScenarioTests()
     {
-        _grbl = new GrblProtocol(_stream);
+        _controller = new GrblProtocol(_stream);
 
         // Answer every line except the tool change, which the controller holds back.
-        _grbl.CommandSent += (_, command) =>
+        _controller.CommandSent += (_, command) =>
         {
             if (!command.StartsWith("> ", StringComparison.Ordinal))
                 return;
@@ -38,8 +39,8 @@ public class ManualToolChangeScenarioTests : IDisposable
             _stream.SimulateResponse("ok");
         };
 
-        _streamer = new GCodeStreamer(_grbl, TimeSpan.FromSeconds(5));
-        _runner = new JobRunner(_grbl, _streamer);
+        _streamer = new GCodeStreamer(_controller, TimeSpan.FromSeconds(5));
+        _runner = new JobRunner(_controller, _streamer);
         _file = Path.Combine(Path.GetTempPath(), $"toolchange-{Guid.NewGuid():N}.nc");
     }
 

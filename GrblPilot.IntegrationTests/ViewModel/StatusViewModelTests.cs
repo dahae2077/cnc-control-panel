@@ -3,10 +3,10 @@
  *
  * 드라이런(check mode) 상태: 컨트롤러가 알려주는 값이지, 앱이 기억하는 값이 아니다.
  *
- * v0.01 / 2026-10-06 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Features.MachineStatus;
 using NSubstitute;
@@ -21,12 +21,12 @@ namespace GrblPilot.IntegrationTests.ViewModel;
 public sealed class StatusViewModelTests
 {
     private static StatusViewModel CreateStatus() =>
-        new(Substitute.For<IGrblProtocol>(), Substitute.For<Core.Machine.IMachineState>(),
-            new OverrideViewModel(Substitute.For<IGrblProtocol>()),
+        new(Substitute.For<IControllerProtocol>(), Substitute.For<Core.Machine.IMachineState>(),
+            new OverrideViewModel(Substitute.For<IControllerProtocol>()),
             Substitute.For<ICommunicationService>());
 
     /// <summary>
-    /// 드라이런 중 Grbl 은 상태를 <c>Check</c> 로 보고한다. 체크 표시가 그 값을 따르므로, 리셋으로
+    /// 드라이런 중 컨트롤러는 상태를 <c>Check</c> 로 보고한다. 체크 표시가 그 값을 따르므로, 리셋으로
     /// 드라이런이 풀리면 앱이 뭘 보냈는지와 무관하게 꺼진다.
     /// </summary>
     [Fact]
@@ -36,10 +36,10 @@ public sealed class StatusViewModelTests
 
         status.IsCheckMode.Should().BeFalse("아무것도 연결되지 않았고 상태는 Unknown 이다");
 
-        status.GrblState = GrblStates.Check;
+        status.GrblState = ControllerStatus.Check;
         status.IsCheckMode.Should().BeTrue("컨트롤러가 드라이런 중이라고 보고했다");
 
-        status.GrblState = GrblStates.Idle;
+        status.GrblState = ControllerStatus.Idle;
         status.IsCheckMode.Should().BeFalse("드라이런이 끝났다");
     }
 
@@ -54,7 +54,7 @@ public sealed class StatusViewModelTests
         var changed = new List<string?>();
         status.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
-        status.GrblState = GrblStates.Check;
+        status.GrblState = ControllerStatus.Check;
 
         changed.Should().Contain(nameof(StatusViewModel.IsCheckMode),
             "the menu's check mark is bound to it");
@@ -62,15 +62,15 @@ public sealed class StatusViewModelTests
 
     /// <summary>
     /// 슬라이더를 미는 동안에는 컨트롤러에 아무것도 보내지 않는다 — 옆의 숫자(값)만 따라온다. 손을 뗄 때
-    /// 한 번 보낸다. 화면의 수백 픽셀마다 한 줄씩 나가면 링크가 지나가는 속도로 가득 찬다. S 는
+    /// 한 번 보낸다. 화면의 수백 픽셀마다 한 줄씩 나가면 링크가 지나가는 속도로 가득 찬다. 속도 단어는
     /// 모달이라 스핀들을 돌리지 않고 속도만 정한다 — 방향 버튼이 그 속도로 돌리기 시작한다.
     /// </summary>
     [Fact]
     public async Task SpindleSpeed_GoesOutOnceWhenTheDialIsLetGo()
     {
-        IGrblProtocol grbl = Substitute.For<IGrblProtocol>();
-        StatusViewModel status = new(grbl, Substitute.For<Core.Machine.IMachineState>(),
-            new OverrideViewModel(grbl),
+        IControllerProtocol controller = Substitute.For<IControllerProtocol>();
+        StatusViewModel status = new(controller, Substitute.For<Core.Machine.IMachineState>(),
+            new OverrideViewModel(controller),
             Substitute.For<ICommunicationService>());
 
         // 드래그: 지나가는 속도들.
@@ -79,27 +79,27 @@ public sealed class StatusViewModelTests
 
         await Task.Delay(50);
 
-        await grbl.DidNotReceive().SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await controller.DidNotReceive().SetSpindleSpeedAsync(Arg.Any<double>(), Arg.Any<CancellationToken>());
 
         // 드롭: 그때 한 번.
         await status.CommitSpindleSpeedCommand.ExecuteAsync(null);
 
-        await grbl.Received(1).SendLineAsync("S6000", Arg.Any<CancellationToken>());
+        await controller.Received(1).SetSpindleSpeedAsync(6000, Arg.Any<CancellationToken>());
     }
 
     /// <summary>속도 0 은 보낼 것이 없다 — 스핀들 정지는 M5 의 일이다.</summary>
     [Fact]
     public async Task SpindleSpeed_OfZero_IsNotSent()
     {
-        IGrblProtocol grbl = Substitute.For<IGrblProtocol>();
-        StatusViewModel status = new(grbl, Substitute.For<Core.Machine.IMachineState>(),
-            new OverrideViewModel(grbl),
+        IControllerProtocol controller = Substitute.For<IControllerProtocol>();
+        StatusViewModel status = new(controller, Substitute.For<Core.Machine.IMachineState>(),
+            new OverrideViewModel(controller),
             Substitute.For<ICommunicationService>());
 
         status.SpindleRpmTarget = 0;
 
         await status.CommitSpindleSpeedCommand.ExecuteAsync(null);
 
-        await grbl.DidNotReceive().SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await controller.DidNotReceive().SetSpindleSpeedAsync(Arg.Any<double>(), Arg.Any<CancellationToken>());
     }
 }

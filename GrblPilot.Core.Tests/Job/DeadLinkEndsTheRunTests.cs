@@ -1,7 +1,7 @@
 using FluentAssertions;
 using GrblPilot.Core.Communication;
-using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
+using GrblPilot.Core.Protocol;
 using NSubstitute;
 using Xunit;
 
@@ -21,11 +21,11 @@ public class DeadLinkEndsTheRunTests
     [Fact]
     public async Task ARunEndsWhenTheControllerGoesQuiet()
     {
-        var grbl = Substitute.For<IGrblProtocol>();
-        grbl.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+        var controller = Substitute.For<IControllerProtocol>();
+        controller.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
 
-        using var watchdog = new LinkWatchdog(grbl, Warn, Fail, Tick);
-        var runner = new JobRunner(grbl, new GCodeStreamer(grbl), watchdog);
+        using var watchdog = new LinkWatchdog(controller, Warn, Fail, Tick);
+        var runner = new JobRunner(controller, new GCodeStreamer(controller), watchdog);
 
         string path = Path.GetTempFileName();
 
@@ -50,11 +50,11 @@ public class DeadLinkEndsTheRunTests
     [Fact]
     public async Task SilenceIsAnnouncedWhileTheRunIsWaiting()
     {
-        var grbl = Substitute.For<IGrblProtocol>();
-        grbl.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+        var controller = Substitute.For<IControllerProtocol>();
+        controller.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
 
-        using var watchdog = new LinkWatchdog(grbl, Warn, Fail, Tick);
-        var runner = new JobRunner(grbl, new GCodeStreamer(grbl), watchdog);
+        using var watchdog = new LinkWatchdog(controller, Warn, Fail, Tick);
+        var runner = new JobRunner(controller, new GCodeStreamer(controller), watchdog);
         var reported = new List<int>();
         runner.ControllerSilence += (_, seconds) => { lock (reported) reported.Add(seconds); };
 

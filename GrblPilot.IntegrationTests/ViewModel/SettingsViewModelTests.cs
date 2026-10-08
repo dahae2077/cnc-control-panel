@@ -1,6 +1,7 @@
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
+using GrblPilot.Core.Protocol;
 using GrblPilot.Infrastructure;
 using GrblPilot.IntegrationTests.Mocks;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,7 +27,7 @@ public class SettingsViewModelTests : IDisposable
         _services = new ServiceCollection()
             .AddSingleton<ICommunicationStream>(_mockStream)
             .AddSingleton(_mockCommService)
-            .AddSingleton<IGrblProtocol, GrblProtocol>()
+            .AddSingleton<IControllerSettings, GrblProtocol>()
             .AddSingleton<IMachineState, MachineState>()
             .AddSingleton<SettingsViewModel>()
             .BuildServiceProvider();

@@ -26,7 +26,7 @@
                 <Border x:Name="StateLamp" Width="14" Height="14" CornerRadius="3"
                         Margin="0,0,6,0" VerticalAlignment="Center"
                         Background="{Binding Status.GrblState,
-                            Converter={StaticResource GrblStateToLedConverter}}"
+                            Converter={StaticResource ControllerStatusToLedConverter}}"
                         AutomationProperties.AutomationId="status.lamp.grblState" />
                 <TextBlock Text="{DynamicResource Common_State}" FontWeight="Bold"
                            Foreground="#999" Margin="0,0,4,0" FontSize="14" />

@@ -1,29 +1,35 @@
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.Core.Tests.Job;
 
 /// <summary>
 /// Tests for GCodeStreamer: stop-and-wait acknowledgement handling shared by
-/// job streaming and manual sends.
+/// job streaming and manual sends. The fake protocol classifies its lines with the real Grbl
+/// classifier, so what counts as an acknowledgement is exercised here too.
 /// </summary>
 public class GCodeStreamerTests
 {
-    private readonly IGrblProtocol _grbl = Substitute.For<IGrblProtocol>();
+    private readonly IControllerProtocol _controller = Substitute.For<IControllerProtocol>();
+
+    public GCodeStreamerTests() =>
+        _controller.ClassifyResponse(Arg.Any<string>())
+                   .Returns(ci => GrblResponseClassifier.Classify(ci.Arg<string>()));
 
     /// <summary>Answer the next SendLineAsync with the given response lines.</summary>
     private void RespondWith(params string[] responses)
     {
-        _grbl.When(g => g.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()))
+        _controller.When(g => g.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()))
              .Do(_ =>
              {
                  foreach (string response in responses)
-                     _grbl.ResponseReceived += Raise.Event<EventHandler<string>>(_grbl, response);
+                     _controller.ResponseReceived += Raise.Event<EventHandler<string>>(_controller, response);
              });
     }
 
     private GCodeStreamer Create(TimeSpan? timeout = null) =>
-        new(_grbl, timeout ?? TimeSpan.FromSeconds(5));
+        new(_controller, timeout ?? TimeSpan.FromSeconds(5));
 
     [Fact]
     public async Task ReturnsAcknowledged_OnOk()
@@ -91,7 +97,7 @@ public class GCodeStreamerTests
         var ack = await streamer.SendAndAwaitAckAsync("   ", keepWaitingWhenLate: () => false);
 
         ack.Should().Be(GCodeStreamer.LineAck.Acknowledged);
-        await _grbl.DidNotReceive().SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _controller.DidNotReceive().SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -114,7 +120,7 @@ public class GCodeStreamerTests
         int lateCallbacks = 0;
         bool sent = false;
 
-        _grbl.When(g => g.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()))
+        _controller.When(g => g.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()))
              .Do(_ => sent = true);
 
         var streamer = Create(TimeSpan.FromMilliseconds(60));
@@ -126,7 +132,7 @@ public class GCodeStreamerTests
             if (lateCallbacks > 1)
                 return false;
 
-            _grbl.ResponseReceived += Raise.Event<EventHandler<string>>(_grbl, "ok");
+            _controller.ResponseReceived += Raise.Event<EventHandler<string>>(_controller, "ok");
             return true;
         });
 

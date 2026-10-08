@@ -4,18 +4,17 @@
  * A manual tool change (M6): the controller holds that line, the job asks for the tool with a modal
  * dialog, and answering it resumes the program. Before this the job sat on the M6 line until the
  * acknowledgement timeout and then died, with both cycle start and stop disabled
- * (docs/avalonia-app-review.md, finding D-6) — carried over from the Avalonia head's E2E suite before
- * that head was deleted.
+ * (docs/avalonia-app-review.md, finding D-6).
  *
- * v0.02 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
-using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
+using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Features.Job;
 using GrblPilot.Wpf.App.Features.Job;
 using Xunit.Abstractions;
@@ -138,7 +137,7 @@ public sealed class ToolChangeUiTests(ITestOutputHelper output) : UiTestBase(out
             session.Ui.WaitFor(() => !dialog!.IsVisible, TimeSpan.FromSeconds(5))
                 .Should().BeTrue("the operator must be able to get the dialog out of the way");
 
-            session.Status.GrblState.Should().Be(GrblStates.Tool,
+            session.Status.GrblState.Should().Be(ControllerStatus.Tool,
                 "the status reports must still be getting through");
 
             // The program is still parked, and cycle start is how the panel continues it.

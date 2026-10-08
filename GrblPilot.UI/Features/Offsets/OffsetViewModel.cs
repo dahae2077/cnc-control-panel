@@ -4,7 +4,7 @@
  * Work coordinate offset display / edit ViewModel.
  * Supports G54–G59, G92, G28, G30 coordinate systems.
  *
- * v0.01 / 2025-08-01 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -38,31 +38,26 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 using System.Collections.ObjectModel;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GrblPilot.Core.GCode;
-using GrblPilot.Core.GCode.Tokens;
-using GrblPilot.Core.GCode.Viewer;
-using GrblPilot.Core.Grbl;
-using GrblPilot.Core.Machine;
-using GrblPilot.UI.Services;
-
 using GrblPilot.Core.GCode.Data;
+using GrblPilot.Core.GCode.Viewer;
+using GrblPilot.Core.Machine;
+using GrblPilot.Core.Protocol;
+using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.Offsets;
 
 /// <summary>
-/// View and edit Grbl work coordinate offsets:
-/// G54–G59 (work coordinate systems 1–6),
-/// G28 / G30 (predefined positions),
-/// and G92 (temporary offset).
-/// Communicates via <see cref="IGrblProtocol"/>; the live work position is read
-/// from <see cref="GrblStateReport"/> pushes.
+/// View and edit work coordinate offsets:
+/// G54–G59 (work coordinate systems 1–6), G28 / G30 (predefined positions), and G92 (temporary
+/// offset). Communicates via <see cref="IControllerProtocol"/> — the protocol reads and writes the
+/// offsets and reports them through <see cref="ControllerState"/> pushes; the panel only displays
+/// and edits them.
 /// </summary>
 public partial class OffsetViewModel : ObservableObject
 {
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
     private readonly WorkOffsetSource _workOffsets;
     private readonly IMachineState _machine;
 
@@ -72,10 +67,10 @@ public partial class OffsetViewModel : ObservableObject
     /// </summary>
     private readonly IUiDispatcher _dispatcher;
 
-    public OffsetViewModel(IGrblProtocol grbl, WorkOffsetSource workOffsets, IMachineState machine,
+    public OffsetViewModel(IControllerProtocol controller, WorkOffsetSource workOffsets, IMachineState machine,
                            IUiDispatcher? dispatcher = null)
     {
-        _grbl = grbl;
+        _controller = controller;
         _workOffsets = workOffsets;
         _machine = machine;
 
@@ -83,7 +78,7 @@ public partial class OffsetViewModel : ObservableObject
         _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
 
         // Keep the read-only "현재 위치" panel in sync with status reports.
-        _grbl.StatusReportReceived += (_, report) => OnStatusReportReceived(report);
+        _controller.StateChanged += (_, report) => OnStatusReportReceived(report);
     }
 
     // ── Coordinate system selection ─────────────────────
@@ -91,14 +86,6 @@ public partial class OffsetViewModel : ObservableObject
     /// <summary>Available coordinate system codes.</summary>
     public static ReadOnlyCollection<string> CoordinateSystems { get; } = new(
         ["G54", "G55", "G56", "G57", "G58", "G59", "G28", "G30", "G92"]);
-
-    /// <summary>Corresponding P argument for G10 L2 (G54–G59 use 1–6; -1 for others).</summary>
-    private static readonly IReadOnlyDictionary<string, int> _g10PArg = new Dictionary<string, int>
-    {
-        ["G54"] = 1, ["G55"] = 2, ["G56"] = 3,
-        ["G57"] = 4, ["G58"] = 5, ["G59"] = 6,
-        // G28/G30 use G10 L20; G92 uses G92 directly
-    };
 
     /// <summary>Friendly display names shown in the offsets header.</summary>
     private static readonly IReadOnlyDictionary<string, string> _displayNames = new Dictionary<string, string>
@@ -218,9 +205,8 @@ public partial class OffsetViewModel : ObservableObject
     // ── Load offset command ──────────────────────────────
 
     /// <summary>
-    /// Load all coordinate system offsets from the controller via $#.
-    /// Parses the response and updates the per-system caches as well as
-    /// the currently displayed offset values.
+    /// Load all coordinate system offsets from the controller. The protocol reads them and the panel
+    /// updates the per-system caches as well as the currently displayed offset values.
     /// </summary>
     [RelayCommand]
     private async Task LoadOffsetAsync(CancellationToken ct)
@@ -230,8 +216,8 @@ public partial class OffsetViewModel : ObservableObject
 
         try
         {
-            string response = await _grbl.SendAndWaitAsync(GrblConstants.CMD_GETNGCPARAMETERS, ct);
-            ParseOffsets(response);
+            IReadOnlyDictionary<string, Point6D> offsets = await _controller.LoadWorkOffsetsAsync(ct);
+            ApplyOffsets(offsets);
 
             // Refresh the display for the currently selected system
             ApplyCachedOffset(SelectedCoordinateSystem);
@@ -255,19 +241,15 @@ public partial class OffsetViewModel : ObservableObject
     // ── Save offset command ──────────────────────────────
 
     /// <summary>
-    /// Save the current OffsetX/Y/Z/A values to the controller for the
-    /// selected coordinate system.
-    /// G54–G59 → G10 L2 P{1..6} X.. Y.. Z.. A..
-    /// G28/G30 → G10 L20 P{0|1} X.. Y.. Z.. A..
-    /// G92     → G92 X.. Y.. Z.. A..
+    /// Save the current OffsetX/Y/Z/A values to the controller for the selected coordinate system.
+    /// The protocol knows how each system is written (G10 L2, G10 L20, G92).
     /// </summary>
     [RelayCommand]
     private async Task SaveOffsetAsync(CancellationToken ct)
     {
         string cs = SelectedCoordinateSystem;
-        string gcodeLine = BuildSaveCommand(cs);
 
-        if (string.IsNullOrEmpty(gcodeLine))
+        if (!_offsets.ContainsKey(cs))
         {
             StatusMessage = $"Cannot save to {cs}: unknown coordinate system.";
             return;
@@ -278,7 +260,13 @@ public partial class OffsetViewModel : ObservableObject
 
         try
         {
-            await _grbl.SendLineAsync(gcodeLine, ct);
+            await _controller.SaveWorkOffsetAsync(cs, new Point6D
+            {
+                X = OffsetX,
+                Y = OffsetY,
+                Z = OffsetZ,
+                A = OffsetA
+            }, ct);
 
             // Update the local cache
             if (_offsets.TryGetValue(cs, out var pt))
@@ -321,11 +309,11 @@ public partial class OffsetViewModel : ObservableObject
     }
 
     /// <summary>Mirror the live work position reported by the controller.</summary>
-    public void OnStatusReportReceived(GrblStateReport report) =>
+    public void OnStatusReportReceived(ControllerState report) =>
         _dispatcher.Post(() => ApplyStatusReport(report));
 
     /// <summary>The report applied to the read-only position fields, on the UI thread.</summary>
-    private void ApplyStatusReport(GrblStateReport report)
+    private void ApplyStatusReport(ControllerState report)
     {
         var wp = report.ComputedWorkPosition;
         CurrentX = wp.X;
@@ -335,84 +323,29 @@ public partial class OffsetViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Build the GCode line to set an offset for the given coordinate system.
-    /// </summary>
-    private string BuildSaveCommand(string cs)
-    {
-        if (_g10PArg.TryGetValue(cs, out int p))
-        {
-            // G54–G59: G10 L2 P{1..6} X.. Y.. Z.. A..
-            return $"G10 L2 P{p} X{OffsetX:F4} Y{OffsetY:F4} Z{OffsetZ:F4} A{OffsetA:F4}";
-        }
-
-        return cs switch
-        {
-            "G28" => $"G10 L20 P0 X{OffsetX:F4} Y{OffsetY:F4} Z{OffsetZ:F4} A{OffsetA:F4}",
-            "G30" => $"G10 L20 P1 X{OffsetX:F4} Y{OffsetY:F4} Z{OffsetZ:F4} A{OffsetA:F4}",
-            "G92" => $"G92 X{OffsetX:F4} Y{OffsetY:F4} Z{OffsetZ:F4} A{OffsetA:F4}",
-            _ => string.Empty
-        };
-    }
-
-    /// <summary>
-    /// Parse the $# response into the <see cref="_offsets"/> dictionary.
-    /// Example response lines:
-    ///   [G54:0.000,0.000,0.000,0.000]
-    ///   [G55:10.000,20.000,-5.000,0.000]
-    ///   ...
-    ///   [G28:0.000,0.000,0.000,0.000]
-    ///   [G30:0.000,0.000,0.000,0.000]
-    ///   [G92:0.000,0.000,0.000,0.000]
+    /// Fold the offsets the controller reported into the caches, and hand everything on to the parts
+    /// of the app that read it.
     /// </summary>
     /// <remarks>
-    /// Everything the controller reported is handed on: the G54-G59 offsets and the G28/G30
-    /// predefined positions go to the offset table the toolpath viewer and the NGC parameters
-    /// read, and the G92 offset goes to the machine model, which is what <c>#5211</c> and the
-    /// work-position readout are computed from.
+    /// The G54-G59 offsets and the G28/G30 predefined positions go to the offset table the toolpath
+    /// viewer and the NGC parameters read, and the G92 offset goes to the machine model, which is
+    /// what <c>#5211</c> and the work-position readout are computed from.
     /// </remarks>
-    public void ParseOffsets(string response)
+    public void ApplyOffsets(IReadOnlyDictionary<string, Point6D> offsets)
     {
-        if (string.IsNullOrWhiteSpace(response))
-            return;
+        ArgumentNullException.ThrowIfNull(offsets);
 
-        // Each coordinate system entry looks like [G54:1.000,2.000,3.000,4.000]
-        foreach (string line in response.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries))
+        foreach ((string code, Point6D point) in offsets)
         {
-            string trimmed = line.Trim();
-            if (!trimmed.StartsWith('[') || !trimmed.EndsWith(']'))
-                continue;
-
-            string inner = trimmed[1..^1]; // Remove [ ]
-            int colon = inner.IndexOf(':');
-            if (colon < 0)
-                continue;
-
-            string code = inner[..colon];
-            string values = inner[(colon + 1)..];
-
-            if (_offsets.TryGetValue(code, out var pt))
-            {
-                string[] parts = values.Split(',');
-                if (parts.Length >= 1)
-                    double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out pt.X);
-                if (parts.Length >= 2)
-                    double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out pt.Y);
-                if (parts.Length >= 3)
-                    double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out pt.Z);
-                if (parts.Length >= 4)
-                    double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out pt.A);
-
-                _offsets[code] = pt;
-            }
+            if (_offsets.ContainsKey(code))
+                _offsets[code] = point;
         }
 
         PublishOffsets();
     }
 
     /// <summary>
-    /// Hand everything the controller reported to the parts of the app that read it: the G54-G59
-    /// offsets and the G28/G30 predefined positions, which place a program in the frame the
-    /// machine will actually cut it in, and the G92 offset, which the machine model owns.
+    /// Hand everything the controller reported to the parts of the app that read it.
     /// </summary>
     private void PublishOffsets()
     {

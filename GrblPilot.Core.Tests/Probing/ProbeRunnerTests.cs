@@ -1,5 +1,5 @@
-using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Probing;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.Core.Tests.Probing;
 
@@ -10,11 +10,11 @@ namespace GrblPilot.Core.Tests.Probing;
 /// </summary>
 public class ProbeRunnerTests
 {
-    private readonly IGrblProtocol _grbl = Substitute.For<IGrblProtocol>();
+    private readonly IControllerProtocol _controller = Substitute.For<IControllerProtocol>();
     private readonly List<string> _sent = new();
 
     public ProbeRunnerTests() =>
-        _grbl.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _controller.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
              .Returns(ci =>
              {
                  _sent.Add(ci.ArgAt<string>(0));
@@ -25,13 +25,13 @@ public class ProbeRunnerTests
         new(ProbeDirection.ZMinus, distance, feed);
 
     private async Task<ProbeResult> RunAsync(ProbeRequest? request = null, CancellationToken ct = default) =>
-        await new ProbeRunner(_grbl).RunAsync(request ?? Touch(), ct);
+        await new ProbeRunner(_controller).RunAsync(request ?? Touch(), ct);
 
     [Fact]
     public async Task AProbe_SendsTheRelativeLineAndPutsTheDistanceModeBack()
     {
-        _grbl.When(g => g.SendLineAsync("G91 G38.2 Z-10 F50", Arg.Any<CancellationToken>()))
-             .Do(_ => _grbl.ProbeCompleted += Raise.Event<EventHandler<string>>(_grbl, "[PRB:0.000,0.000,-4.000:1]"));
+        _controller.When(g => g.SendLineAsync("G91 G38.2 Z-10 F50", Arg.Any<CancellationToken>()))
+             .Do(_ => _controller.ProbeCompleted += Raise.Event<EventHandler<string>>(_controller, "[PRB:0.000,0.000,-4.000:1]"));
 
         ProbeResult result = await RunAsync();
 
@@ -44,11 +44,11 @@ public class ProbeRunnerTests
     [Fact]
     public async Task AProbeThatNeverTouches_EndsOnTheAlarm()
     {
-        _grbl.When(g => g.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()))
+        _controller.When(g => g.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()))
              .Do(ci =>
              {
                  if (ci.ArgAt<string>(0).Contains("G38"))
-                     _grbl.AlarmReceived += Raise.Event<EventHandler<int>>(_grbl, 5);
+                     _controller.AlarmReceived += Raise.Event<EventHandler<int>>(_controller, 5);
              });
 
         (await RunAsync()).Outcome.Should().Be(ProbeOutcome.NoContact);
@@ -57,11 +57,11 @@ public class ProbeRunnerTests
     [Fact]
     public async Task AProbeOnATrippedProbe_EndsOnTheInitialAlarm()
     {
-        _grbl.When(g => g.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()))
+        _controller.When(g => g.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()))
              .Do(ci =>
              {
                  if (ci.ArgAt<string>(0).Contains("G38"))
-                     _grbl.AlarmReceived += Raise.Event<EventHandler<int>>(_grbl, 4);
+                     _controller.AlarmReceived += Raise.Event<EventHandler<int>>(_controller, 4);
              });
 
         (await RunAsync()).Outcome.Should().Be(ProbeOutcome.AlreadyTripped);
@@ -71,11 +71,11 @@ public class ProbeRunnerTests
     public async Task ARefusedProbe_EndsOnTheError()
     {
         // Locked out (an alarm, or a job in flight): the controller answers error:9 instead of probing.
-        _grbl.When(g => g.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()))
+        _controller.When(g => g.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()))
              .Do(ci =>
              {
                  if (ci.ArgAt<string>(0).Contains("G38"))
-                     _grbl.ErrorReceived += Raise.Event<EventHandler<int>>(_grbl, 9);
+                     _controller.ErrorReceived += Raise.Event<EventHandler<int>>(_controller, 9);
              });
 
         ProbeResult result = await RunAsync();
@@ -87,11 +87,11 @@ public class ProbeRunnerTests
     [Fact]
     public async Task AReset_MidProbe_EndsTheWait()
     {
-        _grbl.When(g => g.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()))
+        _controller.When(g => g.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()))
              .Do(ci =>
              {
                  if (ci.ArgAt<string>(0).Contains("G38"))
-                     _grbl.ResetReceived += Raise.Event<EventHandler>(_grbl, EventArgs.Empty);
+                     _controller.ResetReceived += Raise.Event<EventHandler>(_controller, EventArgs.Empty);
              });
 
         (await RunAsync()).Outcome.Should().Be(ProbeOutcome.Aborted);
@@ -122,12 +122,12 @@ public class ProbeRunnerTests
     [Fact]
     public async Task AProbe_DoesNotListenToWhatTheLinkSaysAfterwards()
     {
-        _grbl.When(g => g.SendLineAsync("G91 G38.2 Z-10 F50", Arg.Any<CancellationToken>()))
-             .Do(_ => _grbl.ProbeCompleted += Raise.Event<EventHandler<string>>(_grbl, "[PRB:0.000,0.000,-4.000:1]"));
+        _controller.When(g => g.SendLineAsync("G91 G38.2 Z-10 F50", Arg.Any<CancellationToken>()))
+             .Do(_ => _controller.ProbeCompleted += Raise.Event<EventHandler<string>>(_controller, "[PRB:0.000,0.000,-4.000:1]"));
 
         (await RunAsync()).Success.Should().BeTrue();
 
         // A program probing by itself an hour later must not reach this panel's last run.
-        _grbl.ProbeCompleted += Raise.Event<EventHandler<string>>(_grbl, "[PRB:9.000,9.000,9.000:1]");
+        _controller.ProbeCompleted += Raise.Event<EventHandler<string>>(_controller, "[PRB:9.000,9.000,9.000:1]");
     }
 }

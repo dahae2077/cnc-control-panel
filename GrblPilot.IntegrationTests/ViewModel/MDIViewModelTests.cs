@@ -1,6 +1,7 @@
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
+using GrblPilot.Core.Protocol;
 using GrblPilot.IntegrationTests.Mocks;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -22,7 +23,8 @@ public class MDIViewModelTests : IDisposable
 
         _services = new ServiceCollection()
             .AddSingleton<ICommunicationStream>(_mockStream)
-            .AddSingleton<IGrblProtocol, GrblProtocol>()
+            .AddSingleton<IControllerProtocol, GrblProtocol>()
+            .AddSingleton<IControllerSettings>(provider => provider.GetRequiredService<IControllerProtocol>())
             .AddSingleton<IMachineState, MachineState>()
             .AddSingleton<MDIViewModel>()
             .BuildServiceProvider();

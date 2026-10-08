@@ -3,11 +3,11 @@
  *
  * DRO 표시: 컨트롤러가 보고한 좌표로, 보고 사이는 앱이 프레임을 만들어 움직인다.
  *
- * v0.01 / 2026-10-08 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 using GrblPilot.Core.GCode.Data;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Services;
 
@@ -23,7 +23,7 @@ public sealed class DroViewModelTests
 
     private static DroViewModel CreateDro() => new(new ImmediateUiDispatcher());
 
-    private static GrblStateReport Report(GrblStates state, double machineX, double workX) => new()
+    private static ControllerState Report(ControllerStatus state, double machineX, double workX) => new()
     {
         State = state,
         MachinePosition = new Point6D { X = machineX },
@@ -49,7 +49,7 @@ public sealed class DroViewModelTests
     {
         DroViewModel dro = CreateDro();
 
-        dro.ApplyReport(Report(GrblStates.Run, 12.5d, 2.5d));
+        dro.ApplyReport(Report(ControllerStatus.Run, 12.5d, 2.5d));
 
         dro.MposX.Should().Be(12.5d);
         dro.PosX.Should().Be(2.5d, "작업 좌표계도 같은 보고에서 나온다");
@@ -64,8 +64,8 @@ public sealed class DroViewModelTests
     {
         DroViewModel dro = CreateDro();
 
-        dro.ApplyReport(Report(GrblStates.Idle, 100d, 0d));
-        dro.ApplyReport(Report(GrblStates.Idle, 100d, 100d));    // 원점 설정: 작업 좌표만 바뀐다
+        dro.ApplyReport(Report(ControllerStatus.Idle, 100d, 0d));
+        dro.ApplyReport(Report(ControllerStatus.Idle, 100d, 100d));    // 원점 설정: 작업 좌표만 바뀐다
 
         dro.MposX.Should().Be(100d);
         dro.PosX.Should().Be(100d, "기계는 서 있었고 작업 원점만 바뀌었다");
@@ -81,8 +81,8 @@ public sealed class DroViewModelTests
     {
         DroViewModel dro = CreateDro();
 
-        dro.ApplyReport(Report(GrblStates.Idle, 0d, 0d));
-        dro.ApplyReport(Report(GrblStates.Run, 100d, 100d));
+        dro.ApplyReport(Report(ControllerStatus.Idle, 0d, 0d));
+        dro.ApplyReport(Report(ControllerStatus.Run, 100d, 100d));
 
         dro.MposX.Should().BeLessThanOrEqualTo(100d, "보고된 좌표보다 앞서지 않는다");
 
@@ -105,11 +105,11 @@ public sealed class DroViewModelTests
     {
         DroViewModel dro = CreateDro();
 
-        dro.ApplyReport(Report(GrblStates.Idle, 0d, 0d));
+        dro.ApplyReport(Report(ControllerStatus.Idle, 0d, 0d));
 
         foreach (double x in new[] { 10d, 20d, 30d })
         {
-            dro.ApplyReport(Report(GrblStates.Run, x, x));
+            dro.ApplyReport(Report(ControllerStatus.Run, x, x));
             WaitFor(() => dro.MposX == x).Should().BeTrue($"보고된 {x} 에 수렴해야 한다 (지금 {dro.MposX})");
         }
     }
@@ -119,14 +119,14 @@ public sealed class DroViewModelTests
     /// 빠뜨리면 홈잉 화면만 다시 튀는 화면이 된다.
     /// </summary>
     [Theory]
-    [InlineData(GrblStates.Run)]
-    [InlineData(GrblStates.Jog)]
-    [InlineData(GrblStates.Home)]
-    public void EveryStateThatMovesTheMachine_IsSmoothed(GrblStates state)
+    [InlineData(ControllerStatus.Run)]
+    [InlineData(ControllerStatus.Jog)]
+    [InlineData(ControllerStatus.Home)]
+    public void EveryStateThatMovesTheMachine_IsSmoothed(ControllerStatus state)
     {
         DroViewModel dro = CreateDro();
 
-        dro.ApplyReport(Report(GrblStates.Idle, 0d, 0d));
+        dro.ApplyReport(Report(ControllerStatus.Idle, 0d, 0d));
         dro.ApplyReport(Report(state, 50d, 50d));
 
         WaitFor(() => dro.MposX > 0d).Should().BeTrue($"{state} 는 기계를 움직이는 상태다");
@@ -144,10 +144,10 @@ public sealed class DroViewModelTests
         var changed = new List<string?>();
         dro.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
-        dro.ApplyReport(Report(GrblStates.Idle, 0d, 0d));
+        dro.ApplyReport(Report(ControllerStatus.Idle, 0d, 0d));
         changed.Clear();
 
-        dro.ApplyReport(Report(GrblStates.Run, 10d, 10d));
+        dro.ApplyReport(Report(ControllerStatus.Run, 10d, 10d));
         WaitFor(() => dro.MposX == 10d).Should().BeTrue();
 
         changed.Should().Contain(nameof(DroViewModel.MposX))

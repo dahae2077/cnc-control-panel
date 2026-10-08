@@ -1,6 +1,6 @@
 using FluentAssertions;
-using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
+using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Features.Job;
 using GrblPilot.UI.Services;
 using NSubstitute;
@@ -18,7 +18,7 @@ public class JobControllerSilenceTests
     public void SilenceIsShownAndClearedWhenTheControllerAnswers()
     {
         var runner = Substitute.For<IJobRunner>();
-        using var viewModel = new JobViewModel(runner, Substitute.For<IGrblProtocol>());
+        using var viewModel = new JobViewModel(runner, Substitute.For<IControllerProtocol>());
 
         runner.ControllerSilence += Raise.Event<EventHandler<int>>(runner, 12);
 
@@ -41,7 +41,7 @@ public class JobControllerSilenceTests
         dispatcher.Post(Arg.Do<Action>(action => posted = action));
 
         using var viewModel = new JobViewModel(
-            runner, Substitute.For<IGrblProtocol>(), dispatcher: dispatcher);
+            runner, Substitute.For<IControllerProtocol>(), dispatcher: dispatcher);
 
         runner.ControllerSilence += Raise.Event<EventHandler<int>>(runner, 7);
 
@@ -59,7 +59,7 @@ public class JobControllerSilenceTests
     public void DisposingStopsListening()
     {
         var runner = Substitute.For<IJobRunner>();
-        var viewModel = new JobViewModel(runner, Substitute.For<IGrblProtocol>());
+        var viewModel = new JobViewModel(runner, Substitute.For<IControllerProtocol>());
 
         viewModel.Dispose();
 

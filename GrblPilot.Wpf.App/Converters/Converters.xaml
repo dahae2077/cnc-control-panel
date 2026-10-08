@@ -9,7 +9,7 @@
     -->
     <converters:InvertBoolConverter x:Key="InvertBoolConverter" />
     <converters:BoolToLedConverter x:Key="BoolToLedConverter" />
-    <converters:GrblStateToLedConverter x:Key="GrblStateToLedConverter" />
+    <converters:ControllerStatusToLedConverter x:Key="ControllerStatusToLedConverter" />
     <!-- Avalonia's IsVisible (bool) has no WPF equivalent; Visibility is an enum (rule R5). -->
     <converters:BoolToVisibilityConverter x:Key="BoolToVisibility" />
     <!-- The program listing's row colour: executed lines dimmed, the current line green. -->

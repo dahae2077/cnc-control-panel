@@ -3,7 +3,7 @@
  *
  * Manual Data Input (MDI) command entry and transmission.
  *
- * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -39,7 +39,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.UI.Features.Mdi;
 
@@ -56,7 +56,7 @@ public partial class MDIViewModel : ObservableObject
     /// <summary>How many sent commands are kept for recall and completion.</summary>
     private const int MaxHistory = 50;
 
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
 
     /// <summary>Commands sent from here, oldest first — the raw material for the command line.</summary>
     private readonly List<string> _history = [];
@@ -67,9 +67,9 @@ public partial class MDIViewModel : ObservableObject
     /// <summary>What was in the box before recall started, so ↓ can bring it back.</summary>
     private string _draft = string.Empty;
 
-    public MDIViewModel(IGrblProtocol grbl)
+    public MDIViewModel(IControllerProtocol controller)
     {
-        _grbl = grbl;
+        _controller = controller;
     }
 
     [ObservableProperty]
@@ -156,7 +156,7 @@ public partial class MDIViewModel : ObservableObject
                 if (trimmed.Length == 0)
                     continue;
 
-                string response = await _grbl.SendAndWaitAsync(trimmed, ct);
+                string response = await _controller.SendAndWaitAsync(trimmed, ct);
                 Remember(trimmed);
                 ResponseHistory.Add($"> {trimmed}");
 

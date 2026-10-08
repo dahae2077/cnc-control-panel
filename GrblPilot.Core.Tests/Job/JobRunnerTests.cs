@@ -1,5 +1,6 @@
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.Core.Tests.Job;
 
@@ -9,7 +10,7 @@ namespace GrblPilot.Core.Tests.Job;
 /// </summary>
 public class JobRunnerTests
 {
-    private readonly IGrblProtocol _grbl = Substitute.For<IGrblProtocol>();
+    private readonly IControllerProtocol _controller = Substitute.For<IControllerProtocol>();
     private readonly List<string> _sent = new();
     private readonly string _file;
 
@@ -21,13 +22,18 @@ public class JobRunnerTests
 
     public JobRunnerTests()
     {
-        _grbl.When(g => g.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()))
+        // The streamer classifies the responses through the protocol; the fake one uses the real
+        // Grbl rules so what counts as an acknowledgement is the same here as on the wire.
+        _controller.ClassifyResponse(Arg.Any<string>())
+                   .Returns(ci => GrblResponseClassifier.Classify(ci.Arg<string>()));
+
+        _controller.When(g => g.SendLineAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()))
              .Do(ci =>
              {
                  string line = ci.ArgAt<string>(0);
                  _sent.Add(line);
                  foreach (string response in _responder(line))
-                     _grbl.ResponseReceived += Raise.Event<EventHandler<string>>(_grbl, response);
+                     _controller.ResponseReceived += Raise.Event<EventHandler<string>>(_controller, response);
              });
 
         _file = Path.Combine(Path.GetTempPath(), $"job-{Guid.NewGuid():N}.nc");
@@ -35,7 +41,7 @@ public class JobRunnerTests
 
     private async Task<JobRunner> LoadedRunnerAsync(params string[] lines)
     {
-        var runner = new JobRunner(_grbl, new GCodeStreamer(_grbl));
+        var runner = new JobRunner(_controller, new GCodeStreamer(_controller));
         await File.WriteAllLinesAsync(_file, lines);
         await runner.LoadFileAsync(_file);
         return runner;
@@ -119,7 +125,7 @@ public class JobRunnerTests
     [Fact]
     public async Task StartAsync_OnEmptyProgram_CompletesWithoutSending()
     {
-        var runner = new JobRunner(_grbl, new GCodeStreamer(_grbl));
+        var runner = new JobRunner(_controller, new GCodeStreamer(_controller));
         await File.WriteAllLinesAsync(_file, Array.Empty<string>());
         await runner.LoadFileAsync(_file);
 
@@ -138,7 +144,7 @@ public class JobRunnerTests
     [Fact]
     public async Task StartAsync_BlankLines_DoNotStallTheJob()
     {
-        var runner = new JobRunner(_grbl, new GCodeStreamer(_grbl, TimeSpan.FromMilliseconds(60)));
+        var runner = new JobRunner(_controller, new GCodeStreamer(_controller, TimeSpan.FromMilliseconds(60)));
         await File.WriteAllLinesAsync(_file, ["G21", "", "G0 Z10", "", "G1 X10"]);
         await runner.LoadFileAsync(_file);
 
@@ -161,7 +167,7 @@ public class JobRunnerTests
     [Fact]
     public async Task ManualToolChange_ParksTheJob_AndResumesAfterTheOperatorAcknowledges()
     {
-        var runner = new JobRunner(_grbl, new GCodeStreamer(_grbl, TimeSpan.FromMilliseconds(60)));
+        var runner = new JobRunner(_controller, new GCodeStreamer(_controller, TimeSpan.FromMilliseconds(60)));
         await File.WriteAllLinesAsync(_file, ["G21", "T1 M6", "G0 X10"]);
         await runner.LoadFileAsync(_file);
 
@@ -174,8 +180,8 @@ public class JobRunnerTests
         Task run = runner.StartAsync();
 
         // What the status reports carry while the change is pending.
-        _grbl.StatusReportReceived += Raise.Event<EventHandler<GrblStateReport>>(
-            _grbl, new GrblStateReport { State = GrblStates.Tool });
+        _controller.StateChanged += Raise.Event<EventHandler<ControllerState>>(
+            _controller, new ControllerState { State = ControllerStatus.Tool });
 
         runner.State.Should().Be(JobState.AwaitingToolChange);
         states.Should().Contain(JobState.AwaitingToolChange);
@@ -185,16 +191,16 @@ public class JobRunnerTests
         // finish, so the acknowledgement it triggers is released from here.
         Task resuming = runner.ResumeAsync();
 
-        await _grbl.Received(1).ToolAckAsync(Arg.Any<CancellationToken>());
+        await _controller.Received(1).ToolAckAsync(Arg.Any<CancellationToken>());
 
         // The acknowledgement alone does not release the parked line: grblHAL switches to a
         // secondary input buffer and only a cycle start brings the program back
         // (docs/grbl-protocol.md §8).
-        await _grbl.Received(1).CycleStartAsync(Arg.Any<CancellationToken>());
+        await _controller.Received(1).CycleStartAsync(Arg.Any<CancellationToken>());
         runner.State.Should().Be(JobState.Running);
 
         // The controller answers the parked line and the program finishes.
-        _grbl.ResponseReceived += Raise.Event<EventHandler<string>>(_grbl, "ok");
+        _controller.ResponseReceived += Raise.Event<EventHandler<string>>(_controller, "ok");
         await resuming;
         await run;
 
@@ -205,19 +211,19 @@ public class JobRunnerTests
     [Fact]
     public async Task StopAsync_WhileAwaitingToolChange_AbortsTheJob()
     {
-        var runner = new JobRunner(_grbl, new GCodeStreamer(_grbl, TimeSpan.FromMilliseconds(60)));
+        var runner = new JobRunner(_controller, new GCodeStreamer(_controller, TimeSpan.FromMilliseconds(60)));
         await File.WriteAllLinesAsync(_file, ["G21", "T1 M6", "G0 X10"]);
         await runner.LoadFileAsync(_file);
         _responder = line => line.Contains("M6") ? Array.Empty<string>() : new[] { "ok" };
 
         Task run = runner.StartAsync();
-        _grbl.StatusReportReceived += Raise.Event<EventHandler<GrblStateReport>>(
-            _grbl, new GrblStateReport { State = GrblStates.Tool });
+        _controller.StateChanged += Raise.Event<EventHandler<ControllerState>>(
+            _controller, new ControllerState { State = ControllerStatus.Tool });
         runner.State.Should().Be(JobState.AwaitingToolChange);
 
         await runner.StopAsync();
 
-        await _grbl.Received(1).SoftResetAsync(Arg.Any<CancellationToken>());
+        await _controller.Received(1).SoftResetAsync(Arg.Any<CancellationToken>());
         runner.State.Should().Be(JobState.Idle);
         await run;
     }
@@ -225,37 +231,37 @@ public class JobRunnerTests
     [Fact]
     public async Task StatusReport_OtherStates_DoNotChangeTheJobState()
     {
-        var runner = new JobRunner(_grbl, new GCodeStreamer(_grbl, TimeSpan.FromMilliseconds(60)));
+        var runner = new JobRunner(_controller, new GCodeStreamer(_controller, TimeSpan.FromMilliseconds(60)));
         await File.WriteAllLinesAsync(_file, ["G21", "G0 X10"]);
         await runner.LoadFileAsync(_file);
 
         _responder = line => line == "G0 X10" ? Array.Empty<string>() : new[] { "ok" };
         Task run = runner.StartAsync();
 
-        foreach (GrblStates state in new[] { GrblStates.Run, GrblStates.Idle })
+        foreach (ControllerStatus state in new[] { ControllerStatus.Run, ControllerStatus.Idle })
         {
-            _grbl.StatusReportReceived += Raise.Event<EventHandler<GrblStateReport>>(
-                _grbl, new GrblStateReport { State = state });
+            _controller.StateChanged += Raise.Event<EventHandler<ControllerState>>(
+                _controller, new ControllerState { State = state });
         }
 
         runner.State.Should().Be(JobState.Running,
             "a controller that reports running or idle says nothing about the job");
 
-        _grbl.ResponseReceived += Raise.Event<EventHandler<string>>(_grbl, "ok");
+        _controller.ResponseReceived += Raise.Event<EventHandler<string>>(_controller, "ok");
         await run;
         runner.State.Should().Be(JobState.Completed);
     }
 
     [Theory]
-    [InlineData(GrblStates.Hold)]
-    [InlineData(GrblStates.Door)]
-    public async Task AControllerSideHold_ShowsUpAsAPausedJob(GrblStates state)
+    [InlineData(ControllerStatus.Hold)]
+    [InlineData(ControllerStatus.Door)]
+    public async Task AControllerSideHold_ShowsUpAsAPausedJob(ControllerStatus state)
     {
         // The operator hit feed hold on the machine itself, or opened the safety door - not the
         // app's Pause. The controller stops and withholds acknowledgements until a cycle start, so
         // a job that kept saying "running" described neither the machine nor what the app was
         // waiting for, and it would only give up after the acknowledgement timeout.
-        var runner = new JobRunner(_grbl, new GCodeStreamer(_grbl, TimeSpan.FromMilliseconds(60)));
+        var runner = new JobRunner(_controller, new GCodeStreamer(_controller, TimeSpan.FromMilliseconds(60)));
         await File.WriteAllLinesAsync(_file, ["G21", "G0 X10"]);
         await runner.LoadFileAsync(_file);
         _responder = _ => Array.Empty<string>();   // the controller is holding the line
@@ -263,14 +269,14 @@ public class JobRunnerTests
         Task run = runner.StartAsync();
         _sent.Should().Equal("G21");
 
-        _grbl.StatusReportReceived += Raise.Event<EventHandler<GrblStateReport>>(
-            _grbl, new GrblStateReport { State = state });
+        _controller.StateChanged += Raise.Event<EventHandler<ControllerState>>(
+            _controller, new ControllerState { State = state });
 
         runner.State.Should().Be(JobState.Paused);
 
         // Cycle start resumes it: the controller answers the line it was holding.
         _responder = _ => new[] { "ok" };
-        _grbl.ResponseReceived += Raise.Event<EventHandler<string>>(_grbl, "ok");
+        _controller.ResponseReceived += Raise.Event<EventHandler<string>>(_controller, "ok");
         await runner.ResumeAsync();
         await run;
 
@@ -288,8 +294,8 @@ public class JobRunnerTests
 
         Task run = runner.StartAsync();
 
-        _grbl.StatusReportReceived += Raise.Event<EventHandler<GrblStateReport>>(
-            _grbl, new GrblStateReport { State = GrblStates.Alarm });
+        _controller.StateChanged += Raise.Event<EventHandler<ControllerState>>(
+            _controller, new ControllerState { State = ControllerStatus.Alarm });
 
         await run.WaitAsync(TimeSpan.FromSeconds(2));
 
@@ -310,15 +316,15 @@ public class JobRunnerTests
         await runner.PauseAsync();
 
         runner.State.Should().Be(JobState.Paused);
-        await _grbl.Received(1).FeedHoldAsync(Arg.Any<CancellationToken>());
+        await _controller.Received(1).FeedHoldAsync(Arg.Any<CancellationToken>());
         _sent.Should().Equal("G21");
 
         // Release the acknowledgement, then cycle-start.
-        _grbl.ResponseReceived += Raise.Event<EventHandler<string>>(_grbl, "ok");
+        _controller.ResponseReceived += Raise.Event<EventHandler<string>>(_controller, "ok");
         await runner.ResumeAsync();
         await run;
 
-        await _grbl.Received(1).CycleStartAsync(Arg.Any<CancellationToken>());
+        await _controller.Received(1).CycleStartAsync(Arg.Any<CancellationToken>());
         _sent.Should().Equal("G21", "G0 X0", "G1 X10");
         runner.State.Should().Be(JobState.Completed);
     }
@@ -335,7 +341,7 @@ public class JobRunnerTests
         var run = runner.StartAsync();
         await runner.StopAsync();
 
-        await _grbl.Received(1).SoftResetAsync(Arg.Any<CancellationToken>());
+        await _controller.Received(1).SoftResetAsync(Arg.Any<CancellationToken>());
         runner.State.Should().Be(JobState.Idle);
         runner.CurrentLine.Should().Be(0);
 
@@ -375,7 +381,7 @@ public class JobRunnerTests
 
         _sent.Should().Equal("G21");
 
-        _grbl.AlarmReceived += Raise.Event<EventHandler<int>>(_grbl, 1);
+        _controller.AlarmReceived += Raise.Event<EventHandler<int>>(_controller, 1);
 
         await run.WaitAsync(TimeSpan.FromSeconds(2));
 
@@ -390,7 +396,7 @@ public class JobRunnerTests
         var states = new List<JobState>();
         runner.StateChanged += (_, s) => states.Add(s);
 
-        _grbl.AlarmReceived += Raise.Event<EventHandler<int>>(_grbl, 1);
+        _controller.AlarmReceived += Raise.Event<EventHandler<int>>(_controller, 1);
 
         runner.State.Should().Be(JobState.Idle);
         states.Should().BeEmpty();

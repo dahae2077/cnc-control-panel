@@ -1,26 +1,15 @@
 /*
  * GrblEnums.cs - part of ioSender Core library
  *
- * v0.01 / 2025-06-20 / Io Engineering (Terje Io)
+ * Grbl-specific enumerations. The protocol-neutral ones (states, signals, homed state) live in
+ * GrblPilot.Core.Protocol.
+ *
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 namespace GrblPilot.Core.Grbl;
 
-public enum GrblStates
-{
-    Unknown = 0,
-    Idle,
-    Run,
-    Tool,
-    Hold,
-    Home,
-    Check,
-    Jog,
-    Alarm,
-    Door,
-    Sleep
-}
-
+/// <summary>What a grblHAL override encoder (MPG dial) drives.</summary>
 public enum GrblEncoderMode
 {
     Unknown = 0,
@@ -29,39 +18,7 @@ public enum GrblEncoderMode
     SpindleRPM = 3
 }
 
-public enum HomedState
-{
-    Unknown = 0,
-    NotHomed,
-    Homed
-}
-
-[Flags]
-public enum Signals : int
-{
-    Off = 0,
-    LimitX = 1 << 0,
-    LimitY = 1 << 1,
-    LimitZ = 1 << 2,
-    LimitA = 1 << 3,
-    LimitB = 1 << 4,
-    LimitC = 1 << 5,
-    LimitU = 1 << 6,
-    LimitV = 1 << 7,
-    LimitW = 1 << 8,
-    EStop = 1 << 9,
-    Probe = 1 << 10,
-    Reset = 1 << 11,
-    SafetyDoor = 1 << 12,
-    Hold = 1 << 13,
-    CycleStart = 1 << 14,
-    BlockDelete = 1 << 15,
-    OptionalStop = 1 << 16,
-    ProbeDisconnected = 1 << 17,
-    MotorWarning = 1 << 18,
-    MotorFault = 1 << 19
-}
-
+/// <summary>Torch height control signals a plasma controller reports.</summary>
 [Flags]
 public enum THCSignals : int
 {
@@ -79,6 +36,7 @@ public enum THCSignals : int
     FloatSwitch = 1 << 10
 }
 
+/// <summary>Probe inputs a controller exposes.</summary>
 [Flags]
 public enum Probes : int
 {

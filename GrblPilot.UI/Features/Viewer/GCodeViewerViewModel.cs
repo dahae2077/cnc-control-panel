@@ -4,7 +4,7 @@
  * Backs the 3D toolpath view: the loaded program's geometry, the camera, the progress highlight
  * and the tool marker the viewport draws.
  *
- * v0.02 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -43,9 +43,9 @@ using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.GCode.Tokens;
 using GrblPilot.Core.GCode.Viewer;
-using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Machine;
+using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Services;
 
 using GrblPilot.Core.GCode.Enums;
@@ -93,7 +93,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
 
     private readonly IViewerProgramLoader _loader;
     private readonly IJobRunner _jobRunner;
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
     private readonly IMachineState _machine;
     private readonly IUiDispatcher _dispatcher;
     private readonly IGCodeViewerConfig _config;
@@ -142,13 +142,13 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     }
 
     public GCodeViewerViewModel(IViewerProgramLoader loader, IJobRunner jobRunner,
-                                IGrblProtocol grbl, IMachineState machine,
+                                IControllerProtocol controller, IMachineState machine,
                                 IUiDispatcher dispatcher, IGCodeViewerConfig config,
                                 IThemeService? theme = null)
     {
         _loader = loader ?? throw new ArgumentNullException(nameof(loader));
         _jobRunner = jobRunner ?? throw new ArgumentNullException(nameof(jobRunner));
-        _grbl = grbl ?? throw new ArgumentNullException(nameof(grbl));
+        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _machine = machine ?? throw new ArgumentNullException(nameof(machine));
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
         _config = config ?? throw new ArgumentNullException(nameof(config));
@@ -172,7 +172,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         IsJobRunning = IsRunning(_jobRunner.State);
 
         // Progress and tool position both come from where the machine says it is.
-        _grbl.StatusReportReceived += OnStatusReportReceived;
+        _controller.StateChanged += OnStatusReportReceived;
     }
 
     /// <summary>
@@ -279,7 +279,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     /// unknown.
     /// </summary>
     /// <remarks>
-    /// Grbl's machine origin is the front-left corner on top of the travel, so the reachable box
+    /// The machine origin is the front-left corner on top of the travel, so the reachable box
     /// is X/Y in <c>[0, travel]</c> and Z in <c>[-travel, 0]</c>. Rebuilt only when the limits
     /// change, because the renderer asks for it every frame.
     /// </remarks>
@@ -530,7 +530,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     /// Reports arrive on the receive thread, so everything they touch is marshalled to the UI
     /// thread — the renderer reads the marker and the highlight from there.
     /// </remarks>
-    private void OnStatusReportReceived(object? sender, GrblStateReport report)
+    private void OnStatusReportReceived(object? sender, ControllerState report)
     {
         Point6D position = report.MachinePosition;
         var reported = new Point3D(position.X, position.Y, position.Z);
@@ -693,7 +693,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     {
         _jobRunner.FileChanged -= OnFileChanged;
         _jobRunner.StateChanged -= OnJobStateChanged;
-        _grbl.StatusReportReceived -= OnStatusReportReceived;
+        _controller.StateChanged -= OnStatusReportReceived;
 
         // Ends any follow still running.
         _motionGeneration++;

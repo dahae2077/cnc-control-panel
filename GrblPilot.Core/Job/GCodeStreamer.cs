@@ -1,10 +1,10 @@
 /*
  * GCodeStreamer.cs - part of ioSender Core library
  *
- * v0.01 / 2025-09-30 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.Core.Job;
 
@@ -13,14 +13,16 @@ namespace GrblPilot.Core.Job;
 /// once the controller acknowledged the previous one, so no character counting
 /// is needed and the controller buffers cannot be overrun.
 /// <para>
-/// Acknowledgements are classified on the <see cref="IGrblProtocol.ResponseReceived"/>
+/// Acknowledgements are classified on the <see cref="IControllerProtocol.ResponseReceived"/>
 /// stream rather than through <c>SendAndWaitAsync</c>, because the latter hands the
 /// next response line to the next waiter (FIFO) and would be satisfied by
 /// non-acknowledgement lines such as <c>[MSG:...]</c>.
 /// </para>
 /// <para>
-/// Only one line may be outstanding at a time across the whole application, so a
-/// job and a manual send can never interleave their acknowledgements.
+/// What an acknowledgement and a rejection look like on the wire is the protocol's business
+/// (<see cref="IControllerProtocol.ClassifyResponse"/>): the streamer only acts on the meaning.
+/// Only one line may be outstanding at a time across the whole application, so a job and a manual
+/// send can never interleave their acknowledgements.
 /// </para>
 /// </summary>
 public sealed class GCodeStreamer : IDisposable
@@ -31,7 +33,7 @@ public sealed class GCodeStreamer : IDisposable
         /// <summary>The controller answered "ok".</summary>
         Acknowledged,
 
-        /// <summary>The controller answered "error:N" or "ALARM:N".</summary>
+        /// <summary>The controller refused the line (an error or an alarm).</summary>
         Rejected,
 
         /// <summary>No acknowledgement arrived in time.</summary>
@@ -41,7 +43,7 @@ public sealed class GCodeStreamer : IDisposable
     /// <summary>Default time to wait for an acknowledgement before giving up.</summary>
     public static readonly TimeSpan DefaultAckTimeout = TimeSpan.FromSeconds(30);
 
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
     private readonly TimeSpan _ackTimeout;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -49,9 +51,9 @@ public sealed class GCodeStreamer : IDisposable
     private bool _listening;
     private bool _disposed;
 
-    public GCodeStreamer(IGrblProtocol grbl, TimeSpan? ackTimeout = null)
+    public GCodeStreamer(IControllerProtocol controller, TimeSpan? ackTimeout = null)
     {
-        _grbl = grbl;
+        _controller = controller;
         _ackTimeout = ackTimeout ?? DefaultAckTimeout;
     }
 
@@ -61,7 +63,7 @@ public sealed class GCodeStreamer : IDisposable
         if (_listening || _disposed)
             return;
 
-        _grbl.ResponseReceived += OnResponse;
+        _controller.ResponseReceived += OnResponse;
         _listening = true;
     }
 
@@ -71,7 +73,7 @@ public sealed class GCodeStreamer : IDisposable
         if (!_listening)
             return;
 
-        _grbl.ResponseReceived -= OnResponse;
+        _controller.ResponseReceived -= OnResponse;
         _listening = false;
     }
 
@@ -98,10 +100,8 @@ public sealed class GCodeStreamer : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        // GrblProtocol.SendLineAsync does not transmit a blank line, so no acknowledgement can
-        // ever arrive for one. Waiting for it parked the job on the first blank line of the file
-        // until the ack timeout fired and then failed it. Sending a blank line is a no-op for the
-        // controller, so answer it here instead of on the wire.
+        // The protocol does not transmit a blank line, so no acknowledgement can ever arrive for
+        // one. Sending a blank line is a no-op for the controller, so answer it here.
         if (string.IsNullOrWhiteSpace(line))
             return LineAck.Acknowledged;
 
@@ -111,7 +111,7 @@ public sealed class GCodeStreamer : IDisposable
             var ack = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             _ack = ack;
 
-            await _grbl.SendLineAsync(line, ct).ConfigureAwait(false);
+            await _controller.SendLineAsync(line, ct).ConfigureAwait(false);
 
             while (true)
             {
@@ -125,11 +125,7 @@ public sealed class GCodeStreamer : IDisposable
                 }
                 // Only the acknowledgement timing out is worth waiting through - a feed hold or a
                 // manual tool change delays it until cycle start. Anything else that ends the wait,
-                // such as Dispose cancelling the pending acknowledgement, must not be retried: the
-                // task is already cancelled, so every retry throws immediately while
-                // keepWaitingWhenLate() keeps saying "keep waiting" for as long as the job is parked.
-                // That spun a pool thread at ~200,000 iterations per second for as long as the app
-                // ran, so the host could not shut down and the window stayed frozen.
+                // such as Dispose cancelling the pending acknowledgement, must not be retried.
                 catch (OperationCanceledException)
                     when (timeout.IsCancellationRequested && !ct.IsCancellationRequested)
                 {
@@ -145,8 +141,6 @@ public sealed class GCodeStreamer : IDisposable
             _ack = null;
 
             // The streamer can be disposed while a run is still unwinding (the app is closing).
-            // Releasing the disposed gate then threw out of the run loop and surfaced as an
-            // unhandled exception during shutdown.
             try { _gate.Release(); }
             catch (ObjectDisposedException) { }
         }
@@ -154,18 +148,18 @@ public sealed class GCodeStreamer : IDisposable
 
     private void OnResponse(object? sender, string data)
     {
-        string text = data.Trim();
-        if (text.Length == 0)
-            return;
+        // The protocol decides what a line means; a report, a [MSG:], a [GC:] is chatter, not an
+        // answer to a program line, so nothing happens for one.
+        switch (_controller.ClassifyResponse(data))
+        {
+            case ResponseKind.Acknowledgement:
+                _ack?.TrySetResult(true);
+                break;
 
-        if (text.Equals("ok", StringComparison.OrdinalIgnoreCase))
-            _ack?.TrySetResult(true);
-        else if (text.StartsWith("error:", StringComparison.OrdinalIgnoreCase) ||
-                 text.StartsWith("ALARM:", StringComparison.OrdinalIgnoreCase))
-            _ack?.TrySetResult(false);
-
-        // Any other line ([MSG:], [PRT:], [GC:], status reports) does not
-        // acknowledge a program line, so it is ignored here.
+            case ResponseKind.Rejection:
+                _ack?.TrySetResult(false);
+                break;
+        }
     }
 
     public void Dispose()

@@ -4,10 +4,10 @@
  * Which rotary axes the panels build rows for: the controller names them in the handshake, and a
  * machine without an axis must not show — or reserve — anything for it.
  *
- * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Features.Jog;
 using GrblPilot.UI.Features.MachineStatus;
@@ -27,11 +27,11 @@ public sealed class JogAxesTests
     private static (StatusViewModel Status, JogViewModel Jog) CreatePanel()
     {
         StatusViewModel status = new(
-            Substitute.For<IGrblProtocol>(), Substitute.For<Core.Machine.IMachineState>(),
-            new OverrideViewModel(Substitute.For<IGrblProtocol>()),
+            Substitute.For<IControllerProtocol>(), Substitute.For<Core.Machine.IMachineState>(),
+            new OverrideViewModel(Substitute.For<IControllerProtocol>()),
             Substitute.For<ICommunicationService>());
 
-        return (status, new JogViewModel(Substitute.For<IGrblProtocol>(), status));
+        return (status, new JogViewModel(Substitute.For<IControllerProtocol>(), status));
     }
 
     [Fact]

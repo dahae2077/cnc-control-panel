@@ -6,6 +6,7 @@
 
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 
 using GrblPilot.Core.GCode.Enums;
 

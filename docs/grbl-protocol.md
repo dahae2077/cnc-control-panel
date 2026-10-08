@@ -315,7 +315,7 @@ while the machine is busy executing G-code".)
 | 프로토콜 요소 | GrblPilot 구현 | GrblSimulator 구현 |
 |----------------|-----------------|---------------------|
 | 실시간 바이트 상수 | `GrblPilot.Core/Grbl/GrblConstants.cs` | `GrblSimulator/GrblCommands.cs` |
-| 라인 수신·실행 | `IGrblProtocol`/`GrblProtocol` (대화 직렬화: `ICommandArbiter`) | `GrblSession`: 읽기 루프는 대기열에 넣기만, 실행은 별도 실행기 |
+| 라인 수신·실행 | `IControllerProtocol`/`GrblProtocol` — 중립 계약(`GrblPilot.Core.Protocol`), 대화 직렬화: `ICommandArbiter` | `GrblSession`: 읽기 루프는 대기열에 넣기만, 실행은 별도 실행기 |
 | 상태 보고 파싱 | `GrblStateParser` | `ResponseBuilder.BuildStatusReport` |
 | 흐름 제어·planner | `GCodeStreamer`(줄 단위 `ok` 대기) | `MovePlanner`(버퍼 깊이·라이브 위치·홀드/재개, §6·§7) |
 | 공구 교체 | `JobRunner.ResumeAsync` — `0xA3` 뒤 **사이클 시작**까지 전송 | `GrblSession` `0xA3` 보류 해제는 사이클 시작에서 |

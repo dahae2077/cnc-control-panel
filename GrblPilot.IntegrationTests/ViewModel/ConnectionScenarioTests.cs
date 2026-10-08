@@ -2,6 +2,7 @@ using GrblPilot.Core.Communication;
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
+using GrblPilot.Core.Protocol;
 using GrblPilot.Infrastructure;
 using GrblPilot.IntegrationTests.Mocks;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,13 +29,13 @@ public class ConnectionScenarioTests : IDisposable
 
         _services = new ServiceCollection()
             .AddSingleton<ICommunicationStream>(_mockStream)
-            .AddSingleton<IGrblProtocol, GrblProtocol>()
+            .AddSingleton<IControllerProtocol, GrblProtocol>()
+            .AddSingleton<IControllerSettings>(provider => provider.GetRequiredService<IControllerProtocol>())
             .AddSingleton<IMachineState, MachineState>()
             .AddSingleton<ConnectionViewModel>()
             .AddSingleton<OverrideViewModel>()
             .AddSingleton<StatusViewModel>()
-            .AddSingleton<ICommunicationService, CommunicationService>()
-            .AddSingleton<IStreamFactory, StreamFactory>()
+            .AddGrblPilotInfrastructure()
             .BuildServiceProvider();
     }
 
@@ -59,9 +60,9 @@ public class ConnectionScenarioTests : IDisposable
     {
         var vm = _services.GetRequiredService<StatusViewModel>();
 
-        var report = new GrblStateReport
+        var report = new ControllerState
         {
-            State = GrblStates.Idle,
+            State = ControllerStatus.Idle,
             MachinePosition = new Point6D { X = 10.0, Y = 20.0, Z = 30.0 },
             FeedOverride = 100,
             SpindleOverride = 100,
@@ -70,7 +71,7 @@ public class ConnectionScenarioTests : IDisposable
 
         vm.OnStatusReportReceived(report);
 
-        vm.GrblState.Should().Be(GrblStates.Idle);
+        vm.GrblState.Should().Be(ControllerStatus.Idle);
         vm.MposX.Should().Be(10.0);
         vm.MposY.Should().Be(20.0);
         vm.MposZ.Should().Be(30.0);
@@ -81,16 +82,16 @@ public class ConnectionScenarioTests : IDisposable
     {
         var vm = _services.GetRequiredService<StatusViewModel>();
 
-        var report = new GrblStateReport
+        var report = new ControllerState
         {
-            State = GrblStates.Alarm,
+            State = ControllerStatus.Alarm,
             InputSignals = Signals.EStop,
         };
 
         vm.OnStatusReportReceived(report);
 
         vm.IsEStop.Should().BeTrue();
-        vm.GrblState.Should().Be(GrblStates.Alarm);
+        vm.GrblState.Should().Be(ControllerStatus.Alarm);
     }
 
     public void Dispose()

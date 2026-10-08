@@ -1,10 +1,10 @@
 /*
  * LinkWatchdog.cs - part of ioSender Core library
  *
- * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.Core.Communication;
 
@@ -16,7 +16,7 @@ namespace GrblPilot.Core.Communication;
 /// </remarks>
 public sealed class LinkWatchdog : ILinkWatchdog, IDisposable
 {
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
     private readonly TimeSpan _warnAfter;
     private readonly TimeSpan _failAfter;
     private readonly TimeSpan _tick;
@@ -29,22 +29,22 @@ public sealed class LinkWatchdog : ILinkWatchdog, IDisposable
     private bool _lost;
     private int _silentSeconds;
 
-    /// <param name="grbl">The link whose incoming words keep the watchdog quiet.</param>
+    /// <param name="controller">The link whose incoming words keep the watchdog quiet.</param>
     /// <param name="warnAfter">Silence that has to be shown to the operator (default 10 s).</param>
     /// <param name="failAfter">Silence after which the run is given up on (default 60 s).</param>
     /// <param name="tick">How often silence is sampled (default 1 s).</param>
-    public LinkWatchdog(IGrblProtocol grbl,
+    public LinkWatchdog(IControllerProtocol controller,
                         TimeSpan? warnAfter = null,
                         TimeSpan? failAfter = null,
                         TimeSpan? tick = null)
     {
-        _grbl = grbl ?? throw new ArgumentNullException(nameof(grbl));
+        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _warnAfter = warnAfter ?? TimeSpan.FromSeconds(10);
         _failAfter = failAfter ?? TimeSpan.FromSeconds(60);
         _tick = tick ?? TimeSpan.FromSeconds(1);
 
-        _grbl.StatusReportReceived += OnStatusReport;
-        _grbl.ResponseReceived += OnResponse;
+        _controller.StateChanged += OnStatusReport;
+        _controller.ResponseReceived += OnResponse;
     }
 
     /// <inheritdoc />
@@ -95,7 +95,7 @@ public sealed class LinkWatchdog : ILinkWatchdog, IDisposable
     }
 
     /// <summary>Any word from the controller means the link is alive.</summary>
-    private void OnStatusReport(object? sender, GrblStateReport report) => Touch();
+    private void OnStatusReport(object? sender, ControllerState report) => Touch();
 
     private void OnResponse(object? sender, string response) => Touch();
 
@@ -155,8 +155,8 @@ public sealed class LinkWatchdog : ILinkWatchdog, IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
-        _grbl.StatusReportReceived -= OnStatusReport;
-        _grbl.ResponseReceived -= OnResponse;
+        _controller.StateChanged -= OnStatusReport;
+        _controller.ResponseReceived -= OnResponse;
         Stop();
     }
 }

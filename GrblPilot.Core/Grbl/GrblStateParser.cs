@@ -4,7 +4,7 @@
  * Ported from CNC Core GrblViewModel.cs (ParseStatus, Set, etc.).
  * WPF/ViewModel dependencies removed; pure parsing logic.
  *
- * v0.01 / 2026-06-19 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -42,6 +42,7 @@ using GrblPilot.Core.GCode;
 
 using GrblPilot.Core.GCode.Enums;
 using GrblPilot.Core.GCode.Data;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.Core.Grbl;
 
@@ -70,7 +71,7 @@ public static class GrblStateParser
         // First element: state (e.g., "Idle" or "Run:2")
         {
             string[] pair = elements[0].Split(':');
-            if (Enum.TryParse(pair[0], true, out GrblStates state))
+            if (Enum.TryParse(pair[0], true, out ControllerStatus state))
                 report.State = state;
             if (pair.Length > 1 && int.TryParse(pair[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int substate))
                 report.Substate = substate;
@@ -265,7 +266,7 @@ public static class GrblStateParser
                     var hs = value.Split(',');
                     report.HomedState = hs[0] == "1"
                         ? HomedState.Homed
-                        : (report.State == GrblStates.Alarm && report.Substate == 11
+                        : (report.State == ControllerStatus.Alarm && report.Substate == 11
                             ? HomedState.NotHomed
                             : HomedState.Unknown);
                 }
@@ -322,9 +323,6 @@ public static class GrblStateParser
         }
     }
 
-    /// <summary>
-    /// Parse a comma-separated position string into a Point6D.
-    /// </summary>
     /// <summary>
     /// Parse a comma separated axis list into a <see cref="Point6D"/>.
     /// Returns the value instead of taking an out/ref parameter because

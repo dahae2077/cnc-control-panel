@@ -2,6 +2,7 @@ using GrblPilot.Core.Communication;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Machine;
+using GrblPilot.Core.Protocol;
 using GrblPilot.Infrastructure;
 using GrblPilot.IntegrationTests.Mocks;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,7 +26,8 @@ public class JobViewModelTests : IDisposable
 
         _services = new ServiceCollection()
             .AddSingleton<ICommunicationStream>(_mockStream)
-            .AddSingleton<IGrblProtocol, GrblProtocol>()
+            .AddSingleton<IControllerProtocol, GrblProtocol>()
+            .AddSingleton<IControllerSettings>(provider => provider.GetRequiredService<IControllerProtocol>())
             .AddSingleton<IMachineState, MachineState>()
             .AddSingleton<GCodeStreamer>()
             .AddTransient<IJobRunner, JobRunner>()
@@ -57,14 +59,14 @@ public class JobViewModelTests : IDisposable
     public void JobViewModel_ControllerControls_FollowTheLink()
     {
         var disconnected = new JobViewModel(
-            Substitute.For<IJobRunner>(), Substitute.For<IGrblProtocol>());
+            Substitute.For<IJobRunner>(), Substitute.For<IControllerProtocol>());
 
         disconnected.CanCycleStart.Should().BeFalse("with no link there is nothing to start or resume");
         disconnected.CanFeedHold.Should().BeFalse("a feed hold could not reach the controller");
 
         var comms = ConnectedLink();
         var connected = new JobViewModel(
-            Substitute.For<IJobRunner>(), Substitute.For<IGrblProtocol>(), comms);
+            Substitute.For<IJobRunner>(), Substitute.For<IControllerProtocol>(), comms);
 
         connected.CanCycleStart.Should().BeTrue("an open link leaves cycle start available");
         connected.CanFeedHold.Should().BeTrue();
@@ -205,8 +207,7 @@ public class JobViewModelTests : IDisposable
     /// the property raises PropertyChanged: <c>FilePath</c> is assigned during the load, and the
     /// runner stays in <c>Idle</c> (so the State setter raised nothing either). Without the
     /// notification the button stayed greyed out after a program was loaded, so a job could not
-    /// be started from the job panel at all — found by running the Avalonia app against the
-    /// simulator.
+    /// be started from the job panel at all.
     /// </summary>
     [Fact]
     public async Task JobViewModel_LoadFile_NotifiesCanStart()
@@ -316,7 +317,7 @@ public class JobViewModelTests : IDisposable
     public async Task JobViewModel_AwaitingToolChange_KeepsCycleStartAndStopUsable()
     {
         var runner = Substitute.For<IJobRunner>();
-        var vm = new JobViewModel(runner, Substitute.For<IGrblProtocol>());
+        var vm = new JobViewModel(runner, Substitute.For<IControllerProtocol>());
         await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
 
         runner.StateChanged +=
@@ -338,7 +339,7 @@ public class JobViewModelTests : IDisposable
     public async Task JobViewModel_CycleStart_WhileAwaitingToolChange_Resumes()
     {
         var runner = Substitute.For<IJobRunner>();
-        var vm = new JobViewModel(runner, Substitute.For<IGrblProtocol>());
+        var vm = new JobViewModel(runner, Substitute.For<IControllerProtocol>());
         await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
         runner.StateChanged +=
             Raise.Event<EventHandler<JobState>>(runner, JobState.AwaitingToolChange);
@@ -362,7 +363,7 @@ public class JobViewModelTests : IDisposable
         var parkedRun = new TaskCompletionSource();
         runner.StartAsync(Arg.Any<CancellationToken>()).Returns(parkedRun.Task);
 
-        var vm = new JobViewModel(runner, Substitute.For<IGrblProtocol>(), ConnectedLink());
+        var vm = new JobViewModel(runner, Substitute.For<IControllerProtocol>(), ConnectedLink());
         await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
 
         // The run neither completes nor fails (it is parked), so the command stays in flight.
@@ -391,7 +392,7 @@ public class JobViewModelTests : IDisposable
         runner.StartAsync(Arg.Do<CancellationToken>(token => runToken = token))
               .Returns(parkedRun.Task);
 
-        var vm = new JobViewModel(runner, Substitute.For<IGrblProtocol>());
+        var vm = new JobViewModel(runner, Substitute.For<IControllerProtocol>());
         await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
 
         Task first = vm.StartJobCommand.ExecuteAsync(null);
@@ -421,7 +422,7 @@ public class JobViewModelTests : IDisposable
         var runner = Substitute.For<IJobRunner>();
         var windows = Substitute.For<IWindowService>();
         var prompt = new ToolChangePromptViewModel();
-        var vm = new JobViewModel(runner, Substitute.For<IGrblProtocol>(),
+        var vm = new JobViewModel(runner, Substitute.For<IControllerProtocol>(),
             windowService: windows, toolChangePrompt: prompt);
 
         // The runner is holding the third line (index 2) and waiting for its acknowledgement.
@@ -445,7 +446,7 @@ public class JobViewModelTests : IDisposable
     {
         var runner = Substitute.For<IJobRunner>();
         var prompt = new ToolChangePromptViewModel();
-        var vm = new JobViewModel(runner, Substitute.For<IGrblProtocol>(), toolChangePrompt: prompt);
+        var vm = new JobViewModel(runner, Substitute.For<IControllerProtocol>(), toolChangePrompt: prompt);
         await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
         runner.StateChanged += Raise.Event<EventHandler<JobState>>(runner, JobState.AwaitingToolChange);
 
@@ -464,7 +465,7 @@ public class JobViewModelTests : IDisposable
     {
         var runner = Substitute.For<IJobRunner>();
         var windows = Substitute.For<IWindowService>();
-        var vm = new JobViewModel(runner, Substitute.For<IGrblProtocol>(), windowService: windows);
+        var vm = new JobViewModel(runner, Substitute.For<IControllerProtocol>(), windowService: windows);
         await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
 
         for (int i = 0; i < 3; i++)

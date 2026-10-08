@@ -3,13 +3,13 @@
  *
  * Scenario runner: starts the session, guards the focus contract, saves a bundle on failure.
  *
- * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 using System.Windows;
 using System.Windows.Interop;
 using GrblPilot.Core.Communication;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 using Xunit.Abstractions;
 
 namespace GrblPilot.UITests.Support;
@@ -155,7 +155,7 @@ public abstract class UiTestBase
         session.Ui.WaitFor(() => session.Main.Connection.IsConnected, TimeSpan.FromSeconds(5))
             .Should().BeTrue($"the app must connect to {simulator.ConnectionString}");
 
-        session.Ui.WaitFor(() => session.Main.Status.GrblState != GrblStates.Unknown,
+        session.Ui.WaitFor(() => session.Main.Status.GrblState != ControllerStatus.Unknown,
             TimeSpan.FromSeconds(5)).Should().BeTrue(
             "StatusPollingService must ask for a status report once a stream is open");
     }

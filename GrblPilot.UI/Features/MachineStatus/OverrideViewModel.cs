@@ -3,11 +3,11 @@
  *
  * Feature: the operator's override dials (feed, rapid, spindle) and the live feed rate.
  *
- * v0.01 / 2026-10-06 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 using CommunityToolkit.Mvvm.ComponentModel;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.UI.Features.MachineStatus;
 
@@ -16,11 +16,11 @@ namespace GrblPilot.UI.Features.MachineStatus;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Grbl has no "set the feed override to 150%" command. Everything it takes over the real-time
-/// channel is relative: reset to 100%, or step up/down by 10 (coarse) or 1 (fine). A dial therefore
-/// cannot state its value, it can only walk the controller to it — <see cref="StepAsync"/> sends the
-/// run of steps. Skipping that is what makes an override feel broken: the slider moves, nothing goes
-/// out, and the next status report puts the value straight back.
+/// A controller has no "set the override to 150%" command; everything it takes is relative — reset
+/// to 100%, or step up/down. A dial therefore cannot state its value, it can only walk the
+/// controller to it — <see cref="IControllerProtocol.StepFeedOverrideAsync"/> sends the run of
+/// steps. Skipping that is what makes an override feel broken: the slider moves, nothing goes out,
+/// and the next status report puts the value straight back.
 /// </para>
 /// <para>
 /// The steps are worked out from the dial's <em>previous</em> value, not from the last report. Ours
@@ -31,34 +31,31 @@ namespace GrblPilot.UI.Features.MachineStatus;
 /// <para>
 /// Reports are still the truth about the machine — that is the only way an outside change (a panel
 /// button, a reset, another sender) shows up here — so they are mirrored onto the dials, except while
-/// a run of steps is unconfirmed (<see cref="OverridePending"/>). Ranges are Grbl's: 10–200% for feed
-/// and spindle, 25/50/100% for rapid, and the dials clamp to them so every run ends somewhere the
-/// controller can reach.
+/// a run of steps is unconfirmed (<see cref="OverridePending"/>). The ranges are the controller's:
+/// 10–200% for feed and spindle, 25/50/100% for rapid, and the dials clamp to them so every run ends
+/// somewhere the controller can reach.
 /// </para>
 /// </remarks>
 public partial class OverrideViewModel : ObservableObject
 {
-    /// <summary>Lowest override Grbl takes for feed and spindle, in percent.</summary>
+    /// <summary>Lowest override the controller takes for feed and spindle, in percent.</summary>
     public const int MinPercent = 10;
 
-    /// <summary>Highest override Grbl takes for feed and spindle, in percent.</summary>
+    /// <summary>Highest override the controller takes for feed and spindle, in percent.</summary>
     public const int MaxPercent = 200;
 
-    /// <summary>Coarse step of the feed and spindle overrides, in percent.</summary>
-    private const int CoarseStep = 10;
-
-    /// <summary>The only rapid overrides there are: 0x95 (100%), 0x96 (50%), 0x97 (25%).</summary>
+    /// <summary>The only rapid overrides there are: 25%, 50% and 100%.</summary>
     private static readonly int[] RapidStops = [25, 50, 100];
 
-    private readonly IGrblProtocol _grbl;
+    private readonly IControllerProtocol _controller;
 
     private OverridePending _feedPending, _rapidPending, _spindlePending;
     private bool _mirroring;
 
     private int _feedOverride = 100, _rapidOverride = 100, _spindleOverride = 100;
 
-    public OverrideViewModel(IGrblProtocol grbl) =>
-        _grbl = grbl ?? throw new ArgumentNullException(nameof(grbl));
+    public OverrideViewModel(IControllerProtocol controller) =>
+        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
 
     /// <summary>Feed rate the controller reports: mm/min, or in/min while it is in G20.</summary>
     [ObservableProperty]
@@ -77,13 +74,11 @@ public partial class OverrideViewModel : ObservableObject
                 return;
 
             _feedPending.Request(dialled);
-            _ = SendAsync(() => StepAsync(previous, dialled,
-                (plus, ct) => plus ? _grbl.FeedOverrideCoarsePlusAsync(ct) : _grbl.FeedOverrideCoarseMinusAsync(ct),
-                (plus, ct) => plus ? _grbl.FeedOverrideFinePlusAsync(ct) : _grbl.FeedOverrideFineMinusAsync(ct)));
+            _ = SendAsync(() => _controller.StepFeedOverrideAsync(dialled - previous));
         }
     }
 
-    /// <summary>Rapid override in percent. Grbl knows three stops: 25, 50 and 100.</summary>
+    /// <summary>Rapid override in percent. The controller knows three stops: 25, 50 and 100.</summary>
     public int RapidOverride
     {
         get => _rapidOverride;
@@ -100,12 +95,7 @@ public partial class OverrideViewModel : ObservableObject
             if (dialled == previous)
                 return;
 
-            _ = SendAsync(() => dialled switch
-            {
-                25 => _grbl.RapidOverride25Async(),
-                50 => _grbl.RapidOverride50Async(),
-                _ => _grbl.RapidOverrideResetAsync(),
-            });
+            _ = SendAsync(() => _controller.SetRapidOverrideAsync(dialled));
         }
     }
 
@@ -122,9 +112,7 @@ public partial class OverrideViewModel : ObservableObject
                 return;
 
             _spindlePending.Request(dialled);
-            _ = SendAsync(() => StepAsync(previous, dialled,
-                (plus, ct) => plus ? _grbl.SpindleOverrideCoarsePlusAsync(ct) : _grbl.SpindleOverrideCoarseMinusAsync(ct),
-                (plus, ct) => plus ? _grbl.SpindleOverrideFinePlusAsync(ct) : _grbl.SpindleOverrideFineMinusAsync(ct)));
+            _ = SendAsync(() => _controller.StepSpindleOverrideAsync(dialled - previous));
         }
     }
 
@@ -132,7 +120,7 @@ public partial class OverrideViewModel : ObservableObject
     /// Fold a status report in: the machine's truth, except for a dial that is still waiting for its
     /// steps to land. Called on the UI thread by the status ViewModel.
     /// </summary>
-    public void ApplyReport(GrblStateReport report)
+    public void ApplyReport(ControllerState report)
     {
         ArgumentNullException.ThrowIfNull(report);
 
@@ -146,26 +134,6 @@ public partial class OverrideViewModel : ObservableObject
 
         if (_spindlePending.ShouldMirror(report.SpindleOverride))
             Mirror(() => SpindleOverride = report.SpindleOverride);
-    }
-
-    /// <summary>Move an override from <paramref name="from"/> to <paramref name="to"/> in Grbl's steps.</summary>
-    private static async Task StepAsync(int from, int to,
-                                        Func<bool, CancellationToken, Task> coarse,
-                                        Func<bool, CancellationToken, Task> fine)
-    {
-        int delta = to - from;
-
-        if (delta == 0)
-            return;
-
-        bool plus = delta > 0;
-        int magnitude = Math.Abs(delta);
-
-        for (int i = 0; i < magnitude / CoarseStep; i++)
-            await coarse(plus, CancellationToken.None);
-
-        for (int i = 0; i < magnitude % CoarseStep; i++)
-            await fine(plus, CancellationToken.None);
     }
 
     /// <summary>Set a dial from a report without treating the assignment as an operator edit.</summary>

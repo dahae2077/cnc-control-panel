@@ -4,15 +4,15 @@
  * Debug-only convenience: attach to GrblSimulator and load the test fixture.
  * Values come from appsettings.json (Simulator section) instead of being hard coded.
  *
- * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 using System.IO;
 using System.Windows;
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Diagnostics;
-using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
+using GrblPilot.Core.Protocol;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Shell;
 using Microsoft.Extensions.Configuration;
@@ -94,8 +94,8 @@ internal static class DebugAutoConnect
             return;
         }
 
-        var grbl = services.GetRequiredService<IGrblProtocol>();
-        await grbl.StatusReportAsync(CancellationToken.None);
+        var controller = services.GetRequiredService<IControllerProtocol>();
+        await controller.StatusReportAsync(CancellationToken.None);
 
         if (string.IsNullOrWhiteSpace(fixture))
             return;

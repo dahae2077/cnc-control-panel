@@ -1,14 +1,14 @@
 /*
- * GrblStateToLedConverter.cs - part of ioSender App (WPF)
+ * ControllerStatusToLedConverter.cs - part of ioSender App (WPF)
  *
- * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
-using GrblPilot.Core.Grbl;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.Wpf.App.Converters;
 
@@ -25,7 +25,7 @@ namespace GrblPilot.Wpf.App.Converters;
 /// </list>
 /// One-way only; a lamp does not set the state.
 /// </summary>
-public sealed class GrblStateToLedConverter : IValueConverter
+public sealed class ControllerStatusToLedConverter : IValueConverter
 {
     private static readonly SolidColorBrush ReadyBrush = FromHex("#4CAF50");
     private static readonly SolidColorBrush MovingBrush = FromHex("#2196F3");
@@ -38,7 +38,7 @@ public sealed class GrblStateToLedConverter : IValueConverter
 
     /// <inheritdoc />
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is GrblStates state ? BrushFor(state) : OfflineBrush;
+        value is ControllerStatus state ? BrushFor(state) : OfflineBrush;
 
     /// <inheritdoc />
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -49,15 +49,15 @@ public sealed class GrblStateToLedConverter : IValueConverter
     /// <see cref="Brush"/>, not Avalonia's <c>IBrush</c>: WPF has no brush interface, and every
     /// consumer here (a <c>Background</c> or <c>Fill</c>) takes the abstract class anyway.
     /// </remarks>
-    public static Brush BrushFor(GrblStates state) => state switch
+    public static Brush BrushFor(ControllerStatus state) => state switch
     {
-        GrblStates.Idle => ReadyBrush,
-        GrblStates.Run => MovingBrush,
-        GrblStates.Jog or GrblStates.Home => ManualBrush,
-        GrblStates.Hold or GrblStates.Door => WaitingBrush,
-        GrblStates.Alarm => FaultBrush,
-        GrblStates.Check or GrblStates.Tool => OperatorModeBrush,
-        GrblStates.Sleep => AsleepBrush,
+        ControllerStatus.Idle => ReadyBrush,
+        ControllerStatus.Run => MovingBrush,
+        ControllerStatus.Jog or ControllerStatus.Home => ManualBrush,
+        ControllerStatus.Hold or ControllerStatus.Door => WaitingBrush,
+        ControllerStatus.Alarm => FaultBrush,
+        ControllerStatus.Check or ControllerStatus.Tool => OperatorModeBrush,
+        ControllerStatus.Sleep => AsleepBrush,
         _ => OfflineBrush,
     };
 

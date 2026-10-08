@@ -1,7 +1,7 @@
 /*
  * ServiceCollectionExtensions.cs - part of ioSender Core library
  *
- * v0.01 / 2025-07-15 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -46,6 +46,7 @@ using GrblPilot.Core.Lathe;
 using GrblPilot.Core.Machine;
 using GrblPilot.Core.Milling;
 using GrblPilot.Core.Probing;
+using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.Core.Extensions;
 
@@ -53,7 +54,7 @@ namespace GrblPilot.Core.Extensions;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers Core services: GCode parser, machine state, Grbl protocol, job runner,
+    /// Registers Core services: GCode parser, machine state, controller protocol, job runner,
     /// and diagnostics.
     /// </summary>
     public static IServiceCollection AddGrblPilotCore(this IServiceCollection services)
@@ -110,13 +111,19 @@ public static class ServiceCollectionExtensions
         // through the job runner — it goes down the link on its own and is answered by [PRB:…].
         services.AddSingleton<IProbeRunner, ProbeRunner>();
 
-        // Grbl
+        // Controller link
         services.AddSingleton<ICommunicationStream, NullCommunicationStream>();
 
         // One arbiter for every command conversation on the link: the protocol's commands and a
         // streaming job must not answer over each other's heads (see ICommandArbiter).
         services.AddSingleton<ICommandArbiter, CommandArbiter>();
-        services.AddSingleton<IGrblProtocol, GrblProtocol>();
+
+        // Grbl/grblHAL is the controller protocol the app speaks today. A custom protocol is
+        // another IControllerProtocol implementation, registered here instead. The settings half is
+        // the same instance, so the settings panel and the machine model share one cached load.
+        services.AddSingleton<IControllerProtocol, GrblProtocol>();
+        services.AddSingleton<IControllerSettings>(provider =>
+            provider.GetRequiredService<IControllerProtocol>());
 
         // Diagnostics
         services.AddSingleton<IDiagnosticsService, DiagnosticsService>();
