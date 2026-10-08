@@ -140,6 +140,14 @@ public static class ServiceCollectionExtensions
                 () => provider.GetRequiredService<IGCodeParser>(),
                 provider.GetRequiredService<IGCodeGeometryBuilder>()));
 
+        // The loaded program's expected run time: the same parser and emulator, walked for time instead
+        // of geometry (see ProgramTimeEstimator). A fresh pair per estimate, for the same reason as
+        // above — a parser and an emulator both carry the modal state of the program they last read.
+        services.AddSingleton<IProgramTimeEstimator>(provider =>
+            new ProgramTimeEstimator(
+                () => provider.GetRequiredService<IGCodeParser>(),
+                () => provider.GetRequiredService<IGCodeEmulator>()));
+
         return services;
     }
 }

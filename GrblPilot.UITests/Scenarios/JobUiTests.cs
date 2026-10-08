@@ -264,6 +264,99 @@ public sealed class JobUiTests(ITestOutputHelper output) : UiTestBase(output)
             session.Job.FileName.Should().EndWith(".nc");
         });
 
+    /// <summary>
+    /// The program the read-out scenario runs: six one-second cuts.
+    /// </summary>
+    /// <remarks>
+    /// The pacing is the point. A prediction needs work behind it <b>while lines are still being streamed</b>
+    /// — the gate is three seconds of it — and the sender's clock only advances while it waits for an
+    /// acknowledgement. Two long cuts put the whole prediction in the last acknowledgement before the end of
+    /// the program (measured: it was live for milliseconds and the scenario failed on it), while six short
+    /// ones keep it on screen for the last few seconds of the run.
+    /// </remarks>
+    private static readonly string[] SlowProgram =
+    [
+        "G21",
+        "G0 X0 Y0",
+        "G1 X10 Y0 F600",
+        "G1 X20 Y0 F600",
+        "G1 X30 Y0 F600",
+        "G1 X40 Y0 F600",
+        "G1 X50 Y0 F600",
+        "G1 X60 Y0 F600",
+        "M2",
+    ];
+
+    /// <summary>
+    /// The run-time read-out belongs to the job surface: loading a program puts an estimate for the whole of
+    /// it in the status bar, and what is left of it appears while it runs.
+    /// <para>
+    /// Both also have to stay <b>inside</b> the bar. A status bar that has grown past the window edge drops
+    /// whatever comes last without saying anything — the elements still exist in the tree, so an audit that
+    /// only asks for their presence passes while the operator sees nothing (measured: the groups after the
+    /// message were missing from a rendered frame). The bounds are therefore asserted, not just the presence.
+    /// </para>
+    /// </summary>
+    [Fact]
+    public void TheStatusBar_ShowsTheProgramTime_AndKeepsItInsideTheBar() =>
+        RunScenario("job-eta-statusbar", (session, artifacts) =>
+        {
+            // One planner block deep, so each `ok` waits for its move to end: with the default depth a
+            // five-line program is acknowledged in milliseconds and the run is over before the sender can
+            // measure anything (measured — the read-out was never live and this scenario failed on it).
+            using var simulator = new SimulatorFixture(session.Log, config => config.PlanBufferSize = 1);
+            Connect(session, simulator);
+
+            string path = WriteProgram(artifacts, SlowProgram);
+            _ = session.Job.LoadFileCommand.ExecuteAsync(path);
+
+            session.Ui.WaitFor(() => session.Job.Eta.HasEstimatedTotalTime, TimeSpan.FromSeconds(5))
+                .Should().BeTrue($"the loaded program must be estimated\n{session.DumpState()}");
+
+            session.Ui.IsVisibleAndSized("status.text.estimatedTotal").Should().BeTrue(
+                "the estimate for the loaded program is what the bar shows before the run");
+
+            InsideStatusBar(session, "status.text.elapsed");
+            InsideStatusBar(session, "status.text.estimatedTotal");
+
+            session.Ui.Invoke("job.button.cycleStart");
+
+            // Enough of the program has to be behind the machine before it predicts the rest, so this is
+            // also the assertion that the read-out is not inventing a number from the first line.
+            // The read-out has to be live, not merely to have been live once: the flag alone outlives the
+            // job (a finished job keeps no prediction), so the wait asks for both.
+            session.Ui.WaitFor(() => session.Job.Eta.IsShowing && session.Job.Eta.HasRemainingTime,
+                               TimeSpan.FromSeconds(15))
+                .Should().BeTrue($"the running job must report what is left\n{session.DumpState()}");
+
+            session.Ui.IsVisibleAndSized("status.text.remaining").Should().BeTrue(
+                "what is left is shown while the job runs");
+            InsideStatusBar(session, "status.text.remaining");
+
+            session.Ui.Capture(artifacts.ScreenPath);
+            Output.WriteLine($"status bar: program {session.Job.Eta.EstimatedTotalTime}, " +
+                             $"read-out '{session.Job.Eta.RemainingText}'");
+        });
+
+    /// <summary>
+    /// The element is laid out inside the status bar rather than pushed past its end: the bounds are read in
+    /// the bar's own frame, so a bar that has run out of room fails here instead of quietly on the screen.
+    /// </summary>
+    private static void InsideStatusBar(UiSession session, string automationId)
+    {
+        var bar = session.Ui.Require<FrameworkElement>("status.bar");
+        var element = session.Ui.Require<FrameworkElement>(automationId);
+
+        Rect bounds = element.TransformToAncestor(bar)
+                             .TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
+
+        bounds.Left.Should().BeGreaterThanOrEqualTo(-1,
+            $"'{automationId}' must start inside the status bar (left {bounds.Left:F1})");
+        bounds.Right.Should().BeLessThanOrEqualTo(bar.ActualWidth + 1,
+            $"'{automationId}' must not be pushed past the end of the status bar " +
+            $"(right {bounds.Right:F1} of {bar.ActualWidth:F1})");
+    }
+
     private static string WriteProgram(UiArtifacts artifacts, string[] lines)
     {
         string path = Path.Combine(artifacts.Root, "job-program.nc");

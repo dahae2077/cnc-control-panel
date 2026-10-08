@@ -54,7 +54,7 @@ public class FeatureModuleTests
         ["Job"] =
         [
             typeof(JobViewModel), typeof(GCodeListViewModel), typeof(JobParametersViewModel),
-            typeof(ToolChangePromptViewModel),
+            typeof(JobEtaViewModel), typeof(ToolChangePromptViewModel),
         ],
         ["Mdi"] = [typeof(MDIViewModel)],
         ["Macro"] = [typeof(MacroExecuteViewModel)],

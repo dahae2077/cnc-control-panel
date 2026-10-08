@@ -645,6 +645,32 @@ Reset 버튼의 툴팁은 **"Ctrl-X — 소프트 리셋"** 인데, 앱에는 �
 `MachineStatusFeature.cs`, `GrblPilot.Wpf.App/Features/MachineStatus/DROControl.xaml`(좌표 바인딩 12개
 → `Dro.*`).
 
+### 3.13 작업 남은 시간(ETA) — 프로그램이 적은 이동으로 추정하고, 실행이 보정한다 (2026-10-09)
+
+요구: 진행률(줄 수 %)만으로는 남은 시간을 알 수 없다. 결정: **프로그램이 적어 둔 이동**에서 줄마다 소요
+시간을 만들어 두고(가중치), 실행 중에는 **실측 속도**로 그것을 보정한다.
+
+| 계층 | 내용 |
+|------|------|
+| 줄별 추정 | `ProgramTimeEstimator`(Core): 뷰어와 **같은 파서·에뮬레이터**로 프로그램을 훑어 이동마다 `거리 ÷ 이송` 초를 계산하고, 그 값을 **그 이동을 적은 줄**에 붙인다(파서의 블록 번호 → 줄 인덱스 사전). G0 은 `DefaultRapidRate`(3000 mm/min) — 실기의 축 최대속도를 알 필요는 없다(아래) |
+| 남은 시간 | `JobEta`(Core): `남은 작업 × 측정된 속도`. 속도는 실행이 만든 값(`경과 ÷ 끝난 작업`)이라 모델의 오차(가속·왕복 지연·가정한 rapid)가 **하나의 배수로 흡수**된다. 게이트: 작업 3초(단, 프로그램의 절반을 넘지 않음) + 경과 2초, 이상치 클램프 3×, 같은 관찰 중복 무시 |
+| 모델에 없는 것 | 가속·코너, G4 대기, 스핀들 기동, M6 공구 교체 대기 — 실행이 재는 값이라 위의 속도 보정이 흡수한다(테스트로 고정: `Estimate_IgnoresDwellsAndToolChanges`) |
+| 화면 | 상태 표시줄: `실행 시간` 옆에 `남은 hh:mm:ss`(예측 전에는 "계산 중…", 작업 중이 아니면 빈 문자열)와 `예상: hh:mm:ss`(프로그램을 불러오면 즉시, 실행 중에는 실측으로 갱신). 추정은 **UI 스레드 밖**에서 만든다(5만 줄짜리 프로그램) |
+| 소유 | 상태는 `JobEtaViewModel`(UI의 Job 기능), 계산은 Core(`JobEta`). `JobViewModel` 이 로드(`Eta.Begin`)·상태(`IsActive`)·진행(`Update`)·새 실행(`Restart`)·언로드(`Clear`)를 배선한다. 등록은 `JobFeature`, 추정기는 Core DI |
+| 고정한 테스트 | Core 20(`ProgramTimeEstimatorTests` 9 · `JobEtaTests` 11 — 피드 mm/min 과 인치 프로그램, 줄 귀속, 원호 경로 길이, 캔드 사이클, 게이트·보정·클램프·수렴), 통합 7(`JobEtaViewModelTests` — 로드 시 예상, 진행 시 남은, 미준비 표시, 종료 시 침묵, 되감기, 언로드, **앱 컴포지션 경로**), UI 1(`JobUiTests.TheStatusBar_ShowsTheProgramTime_AndKeepsItInsideTheBar` — 그려진 `남은`·`예상`이 바 **안쪽 경계**를 넘지 않는지까지 단언) |
+
+**실측으로 교정한 것** (시나리오가 옳게 실패해 드러난 것들):
+① 끝난 작업이 예측 플래그를 남겨 "실행 중"으로 읽혔다 → `IsActive` 가 꺼지면 예측을 버린다.
+② 시뮬레이터 기본 깊이(15)에서는 짧은 프로그램이 통째로 ack 되어 예측이 살아 있는 구간이 없었다
+→ 그 시나리오는 `PlanBufferSize = 1`(라인 단위 동기)로 돌린다.
+③ 두 개의 긴 컷은 예측이 마지막 ack 몇 ms 안에만 존재했다 → 1초 컷 6개로 페이싱을 잡는다.
+
+파일: `GrblPilot.Core/Job/JobTimeEstimate.cs`·`IProgramTimeEstimator.cs`·`ProgramTimeEstimator.cs`·`JobEta.cs`(신규),
+`GrblPilot.Core/Extensions/ServiceCollectionExtensions.cs`(추정기 등록),
+`GrblPilot.UI/Features/Job/JobEtaViewModel.cs`(신규)·`JobViewModel.cs`·`JobFeature.cs`,
+`GrblPilot.Wpf.App/Shell/StatusBarView.xaml`·`Locale/Strings.{ko-KR,en-US}.xaml`,
+`GrblPilot.UITests/Scenarios/JobUiTests.cs`.
+
 ---
 
 ## 4. Git 상태

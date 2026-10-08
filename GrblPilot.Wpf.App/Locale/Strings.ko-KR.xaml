@@ -438,4 +438,9 @@
     <sys:String x:Key="Milling_LoadTip">생성한 프로그램을 작업에 올립니다. 메인 화면의 사이클 시작으로 실행합니다</sys:String>
     <sys:String x:Key="Milling_LoadedFormat">'{0}' 프로그램을 작업에 불러왔습니다. 메인 화면에서 사이클 시작을 누르면 실행됩니다.</sys:String>
     <sys:String x:Key="Milling_StartNote">사각 포켓의 네 모서리는 공구 반경만큼 남습니다. 시작 전에 공구와 원점, 그리고 Z축이 안전 높이 위에 있는지 확인하십시오.</sys:String>
+    <!-- 작업의 남은 시간 — 프로그램이 적어 둔 이동으로 추정한 값. 실행 중에는 실측 속도로 보정된다. -->
+    <sys:String x:Key="Job_RemainingTimeFormat">남은 {0}</sys:String>
+    <sys:String x:Key="Job_EtaPending">계산 중…</sys:String>
+    <sys:String x:Key="Job_EstimatedTotal">예상:</sys:String>
+    <sys:String x:Key="Job_EtaTip">프로그램이 적어 둔 이동으로 추정한 시간입니다. 가속과 공구 교체 대기는 실행 중 실측한 속도로 보정되고, 앞부분이 충분히 지나기 전에는 추정을 미룹니다.</sys:String>
 </ResourceDictionary>

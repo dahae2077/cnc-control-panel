@@ -67,7 +67,8 @@ public partial class JobViewModel : ObservableObject, IDisposable
                         IUiDispatcher? dispatcher = null,
                         ILocalizationService? localization = null,
                         IWindowService? windowService = null,
-                        ToolChangePromptViewModel? toolChangePrompt = null)
+                        ToolChangePromptViewModel? toolChangePrompt = null,
+                        JobEtaViewModel? eta = null)
     {
         _runner = runner;
         _grbl = grbl;
@@ -78,6 +79,10 @@ public partial class JobViewModel : ObservableObject, IDisposable
         // services): the prompt is skipped, and the job bar still says what is happening.
         _windowService = windowService ?? new NullWindowService();
         _toolChangePrompt = toolChangePrompt ?? new ToolChangePromptViewModel(localization);
+
+        // With no estimator registered there is nothing to predict from, and the read-out stays quiet —
+        // a headless host must not have to know about program timing to run a job.
+        Eta = eta ?? new JobEtaViewModel();
 
         // Subscribe to runner events
         _runner.StateChanged += OnRunnerStateChanged;
@@ -160,10 +165,17 @@ public partial class JobViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private int _toolIndex;
 
-    // ── Elapsed time ────────────────────────────────────
+    // ── Elapsed and estimated time ──────────────────────
 
     [ObservableProperty]
     private TimeSpan _elapsedTime;
+
+    /// <summary>
+    /// The program's run time as the operator reads it — the estimate for the whole loaded program and how
+    /// much of it is left. Kept apart from this view model because the estimating and the predicting are a
+    /// subject of their own (see <see cref="JobEtaViewModel"/>).
+    /// </summary>
+    public JobEtaViewModel Eta { get; }
 
     // ── Progress (0.0 – 100.0) ──────────────────────────
 
@@ -297,6 +309,10 @@ public partial class JobViewModel : ObservableObject, IDisposable
         else if (CanStart)
         {
             _elapsed.Restart();
+
+            // The program runs from its first line, so the previous run's measured rate is not this run's.
+            Eta.Restart();
+
             await _runner.StartAsync(CancellationToken.None);
         }
         else
@@ -352,6 +368,11 @@ public partial class JobViewModel : ObservableObject, IDisposable
         TotalLines = 0;
         ElapsedTime = TimeSpan.Zero;
         _elapsed.Reset();
+
+        // Cleared here and not only through the runner's FileChanged: a runner that reports nothing (a
+        // stand-in in a test, a headless host) must not leave the previous program's prediction on screen.
+        Eta.Clear();
+
         _runner.Unload();
     }
 
@@ -405,6 +426,10 @@ public partial class JobViewModel : ObservableObject, IDisposable
 
             _elapsed.Reset();
             ElapsedTime = TimeSpan.Zero;
+
+            // Every path that loads a program comes through here (the file menu, drag-and-drop, a wizard
+            // handing over its own output), so this is the one place the run time is estimated from.
+            Eta.Begin(_runner.Lines);
         });
 
     private void OnRunnerStateChanged(object? sender, JobState newState) =>
@@ -415,6 +440,10 @@ public partial class JobViewModel : ObservableObject, IDisposable
             bool parked = newState == JobState.AwaitingToolChange && State != newState;
 
             State = newState;
+
+            // The prediction only means something while the job is in flight; the read-out follows the
+            // state rather than being left on screen after a stop or a finish.
+            Eta.IsActive = IsJobInFlight;
 
             if (newState == JobState.Completed || newState == JobState.Error)
             {
@@ -457,11 +486,19 @@ public partial class JobViewModel : ObservableObject, IDisposable
         return index >= 0 && index < lines.Count ? GCodeUtils.ToolNumber(lines[index]) : 0;
     }
 
+    /// <summary>
+    /// Progress moved, so the prediction moves with it. Hung off the line count rather than off the
+    /// runner's event so the read-out is derived from bound state: the elapsed time is assigned before
+    /// the count (<see cref="OnLineCompleted"/>), which makes one observation per line enough.
+    /// </summary>
+    partial void OnCurrentLineChanged(int value) => Eta.Update(ElapsedTime, value);
+
     private void OnLineCompleted(object? sender, int line) =>
         _dispatcher.Post(() =>
         {
-            CurrentLine = line;
+            // Elapsed before the count: the read-out reads both, and only the count asks it to.
             ElapsedTime = _elapsed.Elapsed;
+            CurrentLine = line;
             OnPropertyChanged(nameof(ProgressPercent));
             OnPropertyChanged(nameof(Title));
         });

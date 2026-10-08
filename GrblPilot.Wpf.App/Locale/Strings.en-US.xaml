@@ -436,4 +436,9 @@
     <sys:String x:Key="Milling_LoadTip">Put the generated program into the job. Press Cycle Start on the main screen to run it</sys:String>
     <sys:String x:Key="Milling_LoadedFormat">'{0}' is loaded into the job. Press Cycle Start on the main screen to run it.</sys:String>
     <sys:String x:Key="Milling_StartNote">A rectangular pocket leaves its corners at the cutter's radius. Check the tool and the zero, and that Z clears the safe height, before you start.</sys:String>
+    <!-- The job's remaining time — estimated from the moves the program describes, and corrected by what the run measures. -->
+    <sys:String x:Key="Job_RemainingTimeFormat">Left {0}</sys:String>
+    <sys:String x:Key="Job_EtaPending">working it out…</sys:String>
+    <sys:String x:Key="Job_EstimatedTotal">Total:</sys:String>
+    <sys:String x:Key="Job_EtaTip">Estimated from the moves the program describes. Acceleration and a tool-change wait are corrected for by what the run measures, and no estimate is shown until enough of the program is behind the machine.</sys:String>
 </ResourceDictionary>
