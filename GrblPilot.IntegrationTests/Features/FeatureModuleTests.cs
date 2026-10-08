@@ -46,7 +46,8 @@ public class FeatureModuleTests
         ["Connection"] = [typeof(ConnectionViewModel)],
         ["MachineStatus"] =
         [
-            typeof(StatusViewModel), typeof(OverrideViewModel), typeof(THCMonitorViewModel),
+            typeof(StatusViewModel), typeof(DroViewModel),
+            typeof(OverrideViewModel), typeof(THCMonitorViewModel),
         ],
         ["Jog"] = [typeof(JogViewModel)],
         ["Probing"] = [typeof(ProbingViewModel)],

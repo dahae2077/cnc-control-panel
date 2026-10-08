@@ -308,6 +308,52 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
         });
 
     /// <summary>
+    /// The DRO's numbers are carried between two reports by the app, so what the operator reads has to
+    /// agree with the controller: the drawn value may never be a position the machine has not reported
+    /// yet (the numbers travel <b>to</b> a report, never past it), and once the machine stops they must
+    /// be exactly the reported position — a readout that settles near it is not a DRO.
+    /// </summary>
+    [Fact]
+    public void TheDrawnDro_FollowsTheReportsAndSettlesOnThem() =>
+        RunScenario("dro-drawn-follows-the-machine", (session, _) =>
+        {
+            using var simulator = new SimulatorFixture(session.Log);
+            Connect(session, simulator);
+
+            var status = session.Main.Status;
+
+            session.Main.Jog.JogStepIndex = 5;   // 10 mm
+            session.Main.Jog.JogXPlusCommand.Execute(null);
+
+            bool ranAhead = false;
+            double drawn = 0d;
+
+            // Sampled through the pump, so the text is read off the live window rather than a snapshot:
+            // the value only moves while the dispatcher runs the frames.
+            session.Ui.WaitFor(
+                () =>
+                {
+                    if (double.TryParse(session.Ui.Text("dro.text.x"),
+                            System.Globalization.NumberStyles.Float,
+                            System.Globalization.CultureInfo.InvariantCulture, out double reading))
+                        drawn = reading;
+
+                    // Lagging a report is the design; leading one is a lie — the operator reads this
+                    // panel to know where the tool is.
+                    if (drawn > status.PosX + 0.001d)
+                        ranAhead = true;
+
+                    return status.MposX > 9.9d && Math.Abs(drawn - status.PosX) < 0.0005d;
+                },
+                TimeSpan.FromSeconds(20))
+                .Should().BeTrue($"the drawn DRO must settle on the reported position\n{session.DumpState()}");
+
+            ranAhead.Should().BeFalse("the DRO must not show a position the machine has not reached");
+            drawn.Should().BeApproximately(status.PosX, 0.0005d,
+                "the drawn text is the reported work position, to the three decimals it draws");
+        });
+
+    /// <summary>
     /// The step row: the selector takes the whole row while a preset step is chosen, F and its box
     /// stay pinned to the right edge, and picking the typed entry hands the middle to the box beside
     /// the selector. That box used to be a fixed 60px next to the words "Feed rate:", which on this

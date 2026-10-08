@@ -67,4 +67,18 @@ public class StatusPollingServiceTests
 
         calls.Should().BeGreaterThan(1, "a single failure must not end the polling loop");
     }
+
+    /// <summary>
+    /// The DRO's numbers travel over exactly one polling interval: a report re-aims the display and it
+    /// arrives as the next report lands. The two are therefore one decision, not two — change the
+    /// poll rate and the display would either stand still waiting for reports or lag more than one
+    /// report behind the machine. Pinned here because only this project sees both.
+    /// </summary>
+    [Fact]
+    public void TheDroTravelsOverExactlyOnePollingInterval()
+    {
+        UI.Features.MachineStatus.DroViewModel.TravelMilliseconds.Should().Be(
+            (int)StatusPollingService.Interval.TotalMilliseconds,
+            "the DRO moves between two reports, so its travel is the report interval");
+    }
 }

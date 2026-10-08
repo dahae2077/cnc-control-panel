@@ -622,6 +622,29 @@ Reset 버튼의 툴팁은 **"Ctrl-X — 소프트 리셋"** 인데, 앱에는 �
 키 입력은 주입하지 않는다(하네스는 사용자 입력을 건드리지 않는다) — 바인딩의 명령을 실행하고, 관찰은
 컨트롤러 쪽(시뮬레이터 로그)에서 한다.
 
+### 3.12 DRO 좌표가 보고율(4 Hz)로 튀었다 — 앱이 프레임을 만든다 (2026-10-08)
+
+요구: 머신 좌표와 DRO 의 좌표계가 30 FPS 로 갱신되기를. 결정: **컨트롤러와의 통신 주기는 그대로
+둔다**(`StatusPollingService.Interval`, 250 ms = 4 Hz — 실기 시리얼 115200 에서 상태보고가 링크의
+약 20% 를 먹으므로 올리지 않는다). 바꾸는 것은 화면을 다시 쓰는 횟수이고, 값이 향하는 곳은 언제나
+컨트롤러가 **보고한** 좌표다.
+
+| 계층 | 내용 |
+|------|------|
+| 보간 | `DroMotion`(9축 `Point6D`). `MoveTo` 는 **지금 보이는 값**에서 출발하고, `Advance(nowMs)` 는 이동이 끝날 때 보간식이 아니라 **보고값을 그대로 앉힌다** — DRO 는 근사값을 보여 주는 계기가 아니다 |
+| 프레임 | `DroViewModel`: 33 ms(30 FPS)마다 `Advance` → `IUiDispatcher` 로 발행. 프레임 예약은 UI 스레드에서만 일어나므로 보고와 루프가 서로를 앞지르지 않는다 (뷰어 마커와 같은 형태) |
+| 이동 시간 | 250 ms = 폴링 주기. 보고가 겨누고, 다음 보고가 닿을 때 도착한다 — `StatusPollingServiceTests.TheDroTravelsOverExactlyOnePollingInterval` 이 둘을 **한 결정**으로 묶는다(주기만 바꾸면 화면이 서 있거나 한 보고 뒤로 밀린다) |
+| 이동으로 세는 상태 | `Run`/`Jog`/`Home` 뿐. 그 밖(정지 중 원점 설정, 홈 종료, 리셋, 링크의 첫 보고)은 **즉시 표시** — 기계가 하지 않은 움직임을 그리지 않는다 |
+| 보고값 | `StatusViewModel.MposX`/`PosX`… 는 **보고된 값 그대로** 남는다(테스트·진단·뷰어의 "마커는 기계보다 앞서지 않는다" 비교가 이 값을 쓴다). 화면은 `Dro.*` 가 그린다 |
+| 고정한 테스트 | 통합 12(`DroMotionTests` 6 · `DroViewModelTests` 6) — 시계를 인자로 주입받아 결정적. UI 1(`GrblTabUiTests.TheDrawnDro_FollowsTheReportsAndSettlesOnThem`): **그려진 텍스트**가 보고 위치를 앞서지 않고 그 값에 정확히 정착. 표면 감사는 그대로(`AutomationId` 12개 유지, 바인딩 경고 0) |
+
+뷰어 공구 마커는 종전대로 20 FPS(50 ms) 틱에 250 ms 이동이다 — 따라 그리는 비용 때문에 의도적으로
+낮게 잡혀 있다(§3.7).
+
+파일: `GrblPilot.UI/Features/MachineStatus/DroMotion.cs`·`DroViewModel.cs`(신규), `StatusViewModel.cs`,
+`MachineStatusFeature.cs`, `GrblPilot.Wpf.App/Features/MachineStatus/DROControl.xaml`(좌표 바인딩 12개
+→ `Dro.*`).
+
 ---
 
 ## 4. Git 상태

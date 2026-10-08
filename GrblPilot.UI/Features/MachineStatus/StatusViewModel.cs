@@ -69,7 +69,8 @@ public partial class StatusViewModel : ObservableObject
     private readonly IUiDispatcher _dispatcher;
 
     public StatusViewModel(IGrblProtocol grbl, IMachineState machine, OverrideViewModel overrides,
-                           ICommunicationService commService, IUiDispatcher? dispatcher = null)
+                           ICommunicationService commService, IUiDispatcher? dispatcher = null,
+                           DroViewModel? dro = null)
     {
         _grbl = grbl;
         _machine = machine;
@@ -77,6 +78,10 @@ public partial class StatusViewModel : ObservableObject
 
         // Applied straight away when no UI framework registered one (unit tests, headless services).
         _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
+
+        // The host registers one (MachineStatusFeature) so the whole app shares a single follower;
+        // a container built by hand — or a ViewModel constructed straight up — gets its own.
+        Dro = dro ?? new DroViewModel(_dispatcher);
 
         // Subscribe to Grbl push events
         _grbl.StatusReportReceived += (_, report) => OnStatusReportReceived(report);
@@ -99,6 +104,14 @@ public partial class StatusViewModel : ObservableObject
     /// is still waiting for the steps it sent to land.
     /// </summary>
     public OverrideViewModel Overrides { get; }
+
+    /// <summary>
+    /// The coordinates the DRO draws. The values the controller reported stay on this ViewModel
+    /// (<see cref="PosX"/>, <see cref="MposX"/>…); this one moves them between reports so the readout
+    /// runs at frame rate instead of at the report rate. Every report is handed to it from
+    /// <see cref="ApplyStatusReport"/>.
+    /// </summary>
+    public DroViewModel Dro { get; }
 
     /// <summary>
     /// The link is open. Home / Unlock / Reset only mean something at the controller, so they are
@@ -359,6 +372,10 @@ public partial class StatusViewModel : ObservableObject
         // Overrides and the live feed rate belong to the override widget, which decides for itself
         // which of them a report may move (see OverrideViewModel).
         Overrides.ApplyReport(report);
+
+        // The DRO draws the same two positions, at frame rate: its follower travels to each reported
+        // position instead of jumping to it, and lands exactly on it (see DroViewModel).
+        Dro.ApplyReport(report);
 
         // Feed / spindle
         SpindleRPM = report.SpindleRPM;

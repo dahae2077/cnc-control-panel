@@ -37,7 +37,7 @@
                            Foreground="#D32F2F" VerticalAlignment="Center" />
                 <Border Grid.Row="0" Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
                         CornerRadius="2" Padding="6,2" Margin="4,0">
-                    <TextBlock Text="{Binding PosX, StringFormat={}{0:F3}}"
+                    <TextBlock Text="{Binding Dro.PosX, StringFormat={}{0:F3}}"
                                FontFamily="Consolas" FontSize="26"
                                TextAlignment="Right" VerticalAlignment="Center"
                                AutomationProperties.AutomationId="dro.text.x" />
@@ -49,7 +49,7 @@
                         ToolTip="{DynamicResource DRO_ZeroX}"
                         AutomationProperties.AutomationId="dro.button.zero.x" />
 
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MposX, StringFormat='M  {0:F3}'}"
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposX, StringFormat='M  {0:F3}'}"
                            FontFamily="Consolas" FontSize="12" Foreground="#8A8A8A"
                            TextAlignment="Right" Margin="4,1,4,0"
                            AutomationProperties.AutomationId="dro.text.mpos.x" />
@@ -71,7 +71,7 @@
                            Foreground="#388E3C" VerticalAlignment="Center" />
                 <Border Grid.Row="0" Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
                         CornerRadius="2" Padding="6,2" Margin="4,0">
-                    <TextBlock Text="{Binding PosY, StringFormat={}{0:F3}}"
+                    <TextBlock Text="{Binding Dro.PosY, StringFormat={}{0:F3}}"
                                FontFamily="Consolas" FontSize="26"
                                TextAlignment="Right" VerticalAlignment="Center"
                                AutomationProperties.AutomationId="dro.text.y" />
@@ -83,7 +83,7 @@
                         ToolTip="{DynamicResource DRO_ZeroY}"
                         AutomationProperties.AutomationId="dro.button.zero.y" />
 
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MposY, StringFormat='M  {0:F3}'}"
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposY, StringFormat='M  {0:F3}'}"
                            FontFamily="Consolas" FontSize="12" Foreground="#8A8A8A"
                            TextAlignment="Right" Margin="4,1,4,0"
                            AutomationProperties.AutomationId="dro.text.mpos.y" />
@@ -105,7 +105,7 @@
                            Foreground="#1976D2" VerticalAlignment="Center" />
                 <Border Grid.Row="0" Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
                         CornerRadius="2" Padding="6,2" Margin="4,0">
-                    <TextBlock Text="{Binding PosZ, StringFormat={}{0:F3}}"
+                    <TextBlock Text="{Binding Dro.PosZ, StringFormat={}{0:F3}}"
                                FontFamily="Consolas" FontSize="26"
                                TextAlignment="Right" VerticalAlignment="Center"
                                AutomationProperties.AutomationId="dro.text.z" />
@@ -117,7 +117,7 @@
                         ToolTip="{DynamicResource DRO_ZeroZ}"
                         AutomationProperties.AutomationId="dro.button.zero.z" />
 
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MposZ, StringFormat='M  {0:F3}'}"
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposZ, StringFormat='M  {0:F3}'}"
                            FontFamily="Consolas" FontSize="12" Foreground="#8A8A8A"
                            TextAlignment="Right" Margin="4,1,4,0"
                            AutomationProperties.AutomationId="dro.text.mpos.z" />
@@ -140,7 +140,7 @@
                            Foreground="#B8860B" VerticalAlignment="Center" />
                 <Border Grid.Row="0" Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
                         CornerRadius="2" Padding="6,2" Margin="4,0">
-                    <TextBlock Text="{Binding PosA, StringFormat={}{0:F3}}"
+                    <TextBlock Text="{Binding Dro.PosA, StringFormat={}{0:F3}}"
                                FontFamily="Consolas" FontSize="26"
                                TextAlignment="Right" VerticalAlignment="Center"
                                AutomationProperties.AutomationId="dro.text.a" />
@@ -152,7 +152,7 @@
                         ToolTip="{DynamicResource DRO_ZeroA}"
                         AutomationProperties.AutomationId="dro.button.zero.a" />
 
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MposA, StringFormat='M  {0:F3}'}"
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposA, StringFormat='M  {0:F3}'}"
                            FontFamily="Consolas" FontSize="12" Foreground="#8A8A8A"
                            TextAlignment="Right" Margin="4,1,4,0"
                            AutomationProperties.AutomationId="dro.text.mpos.a" />
@@ -175,7 +175,7 @@
                            Foreground="#7B1FA2" VerticalAlignment="Center" />
                 <Border Grid.Row="0" Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
                         CornerRadius="2" Padding="6,2" Margin="4,0">
-                    <TextBlock Text="{Binding PosB, StringFormat={}{0:F3}}"
+                    <TextBlock Text="{Binding Dro.PosB, StringFormat={}{0:F3}}"
                                FontFamily="Consolas" FontSize="26"
                                TextAlignment="Right" VerticalAlignment="Center"
                                AutomationProperties.AutomationId="dro.text.b" />
@@ -187,7 +187,7 @@
                         ToolTip="{DynamicResource DRO_ZeroB}"
                         AutomationProperties.AutomationId="dro.button.zero.b" />
 
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MposB, StringFormat='M  {0:F3}'}"
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposB, StringFormat='M  {0:F3}'}"
                            FontFamily="Consolas" FontSize="12" Foreground="#8A8A8A"
                            TextAlignment="Right" Margin="4,1,4,0"
                            AutomationProperties.AutomationId="dro.text.mpos.b" />
@@ -210,7 +210,7 @@
                            Foreground="#00838F" VerticalAlignment="Center" />
                 <Border Grid.Row="0" Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
                         CornerRadius="2" Padding="6,2" Margin="4,0">
-                    <TextBlock Text="{Binding PosC, StringFormat={}{0:F3}}"
+                    <TextBlock Text="{Binding Dro.PosC, StringFormat={}{0:F3}}"
                                FontFamily="Consolas" FontSize="26"
                                TextAlignment="Right" VerticalAlignment="Center"
                                AutomationProperties.AutomationId="dro.text.c" />
@@ -222,7 +222,7 @@
                         ToolTip="{DynamicResource DRO_ZeroC}"
                         AutomationProperties.AutomationId="dro.button.zero.c" />
 
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MposC, StringFormat='M  {0:F3}'}"
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposC, StringFormat='M  {0:F3}'}"
                            FontFamily="Consolas" FontSize="12" Foreground="#8A8A8A"
                            TextAlignment="Right" Margin="4,1,4,0"
                            AutomationProperties.AutomationId="dro.text.mpos.c" />
