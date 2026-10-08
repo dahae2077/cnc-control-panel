@@ -73,9 +73,14 @@ public sealed class ToolpathRenderer
     /// The machine's travel, or null while it is unknown. Moves that leave it are drawn over the path in
     /// the alarm colour, because they are what the machine cannot make.
     /// </param>
+    /// <param name="pickedLine">
+    /// The program line the listing has picked, or 0. Its move is drawn over everything else, so the
+    /// operator can find on the path the line they are reading.
+    /// </param>
     public void Render(DrawingContext context, ToolpathGeometry geometry, ViewerCamera camera,
                        ViewportSize viewport, IGCodeViewerConfig config, int executedSegments,
-                       bool moving = false, int from = 0, int to = -1, GcodeBoundingBox? envelope = null)
+                       bool moving = false, int from = 0, int to = -1, GcodeBoundingBox? envelope = null,
+                       uint pickedLine = 0)
     {
         ToolpathProjector.Project(geometry, camera, viewport, executedSegments, _projection,
             moving ? ToolpathProjector.StrideForLength(geometry, camera, viewport, MovingPixelBudget) : 1,
@@ -85,7 +90,8 @@ public sealed class ToolpathRenderer
             new ToolpathSlice(config.SliceEnabled, config.SliceAxis, config.SlicePosition, config.SliceKeepAbove),
             // A box nobody has concluded says nothing about where the machine goes, so it is not handed on
             // as one (see TravelLimits.IsKnown).
-            TravelLimits.IsKnown(envelope) ? envelope : null);
+            TravelLimits.IsKnown(envelope) ? envelope : null,
+            pickedLine);
 
         DrawGroup(context, _projection.Rapid, _projection.RapidLength,
             config.RapidMotionColor, RapidThickness);
@@ -107,6 +113,13 @@ public sealed class ToolpathRenderer
         // the operator has to see before the machine is asked to make them.
         DrawGroup(context, _projection.Outside, _projection.OutsideLength,
             config.OverrunMotionColor, overrunThickness);
+
+        const double pickedThickness = 3.0d;
+
+        // The move the operator picked in the listing is drawn over everything, thickest of all: it is what
+        // they are looking for on the path, and it can be a move that leaves the travel as well.
+        DrawGroup(context, _projection.Picked, _projection.PickedLength,
+            config.HighlightColor, pickedThickness);
     }
 
     /// <summary>Build one geometry from a pixel-pair buffer and stroke it.</summary>

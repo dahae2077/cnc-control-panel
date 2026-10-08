@@ -167,7 +167,7 @@ internal sealed class ToolpathLayer
 
         _toolpath.Render(context, viewModel.Geometry, viewModel.Camera, viewport,
             viewModel.Config, viewModel.ExecutedSegmentCount, moving, from, to,
-            viewModel.MachineEnvelope);
+            viewModel.MachineEnvelope, viewModel.HighlightedLine);
     }
 
     /// <summary>Empty one of the path visuals.</summary>
@@ -187,20 +187,24 @@ internal sealed class ToolpathLayer
     }
 
     /// <summary>
-    /// What the slice and the machine's travel put into that key. They are in the key because either
-    /// changes what is drawn — the plane hides moves, the travel decides which of them are drawn as
-    /// overruns — without changing the geometry, the camera or anything else the key already holds. A
-    /// change the key misses is a change the paint never hears about.
+    /// What the slice, the machine's travel and the picked line put into that key. They are in the key
+    /// because any of them changes what is drawn — the plane hides moves, the travel decides which of them
+    /// are drawn as overruns, the picked line which of them is drawn emphasized — without changing the
+    /// geometry, the camera or anything else the key already holds. A change the key misses is a change the
+    /// paint never hears about.
     /// </summary>
     private static long ViewKey(GCodeViewerViewModel viewModel)
     {
         IGCodeViewerConfig config = viewModel.Config;
 
-        long key = config.SliceEnabled
-            ? BitConverter.DoubleToInt64Bits(config.SlicePosition)
-              ^ config.SliceAxis * 3L
-              ^ (config.SliceKeepAbove ? 1L : 0L)
-            : 0L;
+        long key = viewModel.HighlightedLine * 31L;
+
+        if (config.SliceEnabled)
+        {
+            key ^= BitConverter.DoubleToInt64Bits(config.SlicePosition)
+                ^ config.SliceAxis * 3L
+                ^ (config.SliceKeepAbove ? 1L : 0L);
+        }
 
         if (viewModel.MachineEnvelope is not { } envelope)
             return key;

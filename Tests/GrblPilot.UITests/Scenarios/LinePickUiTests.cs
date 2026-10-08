@@ -68,6 +68,13 @@ public sealed class LinePickUiTests(ITestOutputHelper output) : UiTestBase(outpu
                 $"the viewer named the line under the pointer ({session.DumpState()})");
             listing.SelectedBlock!.LineNum.Should().Be(4u, "the move the pointer was put on is on line 4");
 
+            // And back again: a line the operator selects by reading the program is what the path draws
+            // emphasized — the shell carries the listing's own selection to the viewer.
+            listing.SelectedBlock = listing.Blocks[4];
+
+            viewer.HighlightedLine.Should().Be(5u,
+                "the move of the selected line is what the path emphasizes");
+
             // A line the program does not have is not a line of it: nothing moves.
             uint before = listing.SelectedBlock.LineNum;
             listing.SelectLine(999u);

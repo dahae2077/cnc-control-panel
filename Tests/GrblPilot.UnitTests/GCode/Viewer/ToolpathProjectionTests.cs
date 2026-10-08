@@ -264,4 +264,41 @@ public class ToolpathProjectionTests
         cut.Should().Be(whole.CutLength, "the slices add up to the path");
         rapid.Should().Be(whole.RapidLength);
     }
+
+    [Fact]
+    public void Project_MarksTheMoveOfThePickedLine()
+    {
+        // The move of the line the listing has picked is what the view draws emphasized over the path.
+        ToolpathGeometry geometry = ViewerTestSupport.Build("G0 X10 Z5", "G1 X20 Z-2");
+        var projection = new ToolpathProjection();
+
+        ToolpathProjector.Project(geometry, new ViewerCamera(), Viewport, 0, projection,
+            pickedLine: geometry.LineNumbers[1]);
+
+        projection.PickedLength.Should().Be(4, "the move that came from the picked line is marked");
+        projection.Picked.Take(4).Should().Equal(projection.Cut.Take(4),
+            "the mark repeats the pixel pair of the move it names");
+    }
+
+    [Fact]
+    public void Project_WithoutAPickedLine_MarksNothing()
+    {
+        ToolpathGeometry geometry = ViewerTestSupport.Build("G0 X10 Z5", "G1 X20 Z-2");
+        var projection = new ToolpathProjection();
+
+        ToolpathProjector.Project(geometry, new ViewerCamera(), Viewport, 0, projection);
+
+        projection.PickedLength.Should().Be(0, "nothing is selected in the listing");
+    }
+
+    [Fact]
+    public void Project_WithAPickedLineTheProgramDoesNotHave_MarksNothing()
+    {
+        ToolpathGeometry geometry = ViewerTestSupport.Build("G0 X10 Z5", "G1 X20 Z-2");
+        var projection = new ToolpathProjection();
+
+        ToolpathProjector.Project(geometry, new ViewerCamera(), Viewport, 0, projection, pickedLine: 9999u);
+
+        projection.PickedLength.Should().Be(0, "a line this program does not have belongs to no move");
+    }
 }

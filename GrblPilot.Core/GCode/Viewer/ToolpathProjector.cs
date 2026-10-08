@@ -152,10 +152,14 @@ public static class ToolpathProjector
     /// The machine's travel, or null while it is unknown. Moves that leave it are emitted again into
     /// <see cref="ToolpathProjection.Outside"/>, which is what the view draws in the alarm colour.
     /// </param>
+    /// <param name="pickedLine">
+    /// The program line the listing has picked, or 0 while none is. Its move is emitted again into
+    /// <see cref="ToolpathProjection.Picked"/>, which the view draws over everything else.
+    /// </param>
     public static void Project(ToolpathGeometry geometry, ViewerCamera camera,
         ViewportSize viewport, int executedSegmentCount, ToolpathProjection projection,
         int stride = 1, int from = 0, int to = -1, ToolpathSlice slice = default,
-        GcodeBoundingBox? envelope = null)
+        GcodeBoundingBox? envelope = null, uint pickedLine = 0)
     {
         ArgumentNullException.ThrowIfNull(geometry);
         ArgumentNullException.ThrowIfNull(camera);
@@ -231,6 +235,12 @@ public static class ToolpathProjector
 
             if (index < executed)
                 projection.AddExecuted(a.X, a.Y, b.X, b.Y);
+
+            // The move of the line the operator picked in the listing is drawn where it is, over whatever
+            // else it is: the operator asked to see that move on the path (see
+            // <c>GCodeViewerViewModel.HighlightedLine</c>).
+            if (pickedLine != 0 && geometry.LineNumbers[index] == pickedLine)
+                projection.AddPicked(a.X, a.Y, b.X, b.Y);
         }
     }
 

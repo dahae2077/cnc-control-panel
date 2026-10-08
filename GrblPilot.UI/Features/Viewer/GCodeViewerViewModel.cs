@@ -341,6 +341,32 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         LinePicked?.Invoke(this, hit.LineNumber);
     }
 
+    /// <summary>Program line the listing has picked, whose move is drawn emphasized; 0 while none is.</summary>
+    private uint _highlightedLine;
+
+    /// <summary>
+    /// The program line the listing has selected, whose move is drawn emphasized on the path — or 0 while
+    /// nothing is selected.
+    /// </summary>
+    /// <remarks>
+    /// Set by the shell from the listing's own selection, which is the only thing that knows which line the
+    /// operator is reading. The move itself is found while the path is projected rather than here: the
+    /// projector walks every move anyway, so comparing each one's line to this is part of a walk that was
+    /// going to happen.
+    /// </remarks>
+    public uint HighlightedLine
+    {
+        get => _highlightedLine;
+        set
+        {
+            if (_highlightedLine == value)
+                return;
+
+            _highlightedLine = value;
+            OnPropertyChanged();
+        }
+    }
+
     /// <summary>
     /// Shape the measurement tool takes (see <see cref="ViewerMeasureMode"/>). Saved with the rest of the
     /// viewer's options, so the tool comes back the way the operator left it.
