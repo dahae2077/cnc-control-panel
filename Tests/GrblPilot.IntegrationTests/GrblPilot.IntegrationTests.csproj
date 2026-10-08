@@ -28,8 +28,8 @@
 
   <ItemGroup>
     <!-- The debug fixture the viewer tests load: production deploys it next to the app, and the tests
-         read it from where the app would. -->
-    <None Include="..\..\test_gcode.nc" Link="test_gcode.nc" CopyToOutputDirectory="PreserveNewest" />
+         read it from where the app would. The source is the repository's assets/ folder. -->
+    <None Include="..\..\assets\test_gcode.nc" Link="test_gcode.nc" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

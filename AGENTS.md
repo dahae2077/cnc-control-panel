@@ -17,6 +17,23 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 | **한 public 클래스 = 한 파일** | partial·중첩 클래스 지양 | 에이전트가 파일명만으로 책임 파악 |
 | **메서드 50줄 이하** | 초과 시 private 메서드로 분할 | 단일 책임 + 테스트 용이 |
 
+### 파일 배치 — 루트는 최소로
+
+저장소 **루트에는 제품 코드·솔루션·표준 문서만** 둔다. 작업하며 생기는 것은 자기 자리로 보낸다.
+
+| 종류 | 위치 | 규칙 |
+|------|------|------|
+| **임시·스크래치 파일** (프로브 스크립트, 추출물, HTML 뷰, 생성 PNG·로그) | **`.scratch/`** | 루트나 프로젝트 폴더에 만들지 않는다. `.gitignore` 대상 — **커밋 금지**. 스크래치라도 끝나면 지운다 |
+| **보조 스크립트** | `tools/` | 반복해 쓰고 이력을 남길 것만. 일회성 프로브는 `.scratch/` 에 두고 승격하지 않는다 |
+| **GCode 샘플·픽스처** | `assets/` | 배포 경로는 csproj `Link` 로 정한다(`Simulator:AutoLoadFile` 의 **파일명은 그대로** 둔다) |
+| **테스트** | `Tests/` | 새 테스트도 여기에 (아래 "테스트 — 필수" 참조) |
+| **문서** | 설계·상태는 `docs/`, 표준 문서는 루트(`readme.md`·`changelog.md`·`AGENTS.md`·`LICENSE`) | |
+| **빌드 로그·산출물** | 커밋 금지 | `*.log`·`bin/`·`obj/` 는 `.gitignore` 에 있다 |
+
+- **루트에 새 파일·폴더를 만들지 않는다** — 무엇을 만들든 위 표의 자리로 간다(새 자리가 필요하면 표와 `.gitignore` 를 먼저 고친다).
+- **에이전트가 만든 것도 예외가 아니다**: E2E 아티팩트는 `.scratch/`(예: `$env:GRBLPILOT_E2E_ARTIFACTS = '<워크스페이스>\.scratch\e2e'`), 프로브 스크립트·생성물도 `.scratch/`.
+- **저장소가 더러워졌다면 이 표를 먼저 본다** — 잔해가 보이면 지우거나 해당 폴더로 옮긴다.
+
 ### 의존성 — 컴파일러보다 엄격하게
 
 | 규칙 | 근거 |
@@ -195,9 +212,9 @@ WPF 이행 후에는 실패 번들의 `screen.png` 가 **실제 창 렌더**(`Re
 
 | 단계 | 하는 일 |
 |------|---------|
-| ① | 아티팩트를 **워크스페이스 안**에 떨어뜨린다 — 테스트를 돌릴 때 `$env:GRBLPILOT_E2E_ARTIFACTS = '<워크스페이스>\c'` 로 두면 `UiArtifacts.Root = <그 경로>\<시나리오>` 가 된다(`browser_open` 은 워크스페이스 밖 `file://` 을 거부한다). `c/` 는 스크래치(커밋 금지)이고 끝나면 지운다 |
-| ② | `c/view.html` 한 장에 크롭·확대를 담는다: `<div style="position:relative;overflow:hidden;width:600px;height:400px"><img src="<시나리오>/<파일>.png" style="position:absolute;max-width:none;width:<1827x배율>px;left:<-(x*배율)>px;top:<-(y*배율)>px"></div>` — 배율을 1.3배(전체 배치)와 2.6배(세부) 두 개 두면 **한 스크린샷으로 둘 다** 본다. 페이지 좌표는 스크린샷 좌표÷배율로 되돌려 계산한다 |
-| ③ | `browser_open("file:///<워크스페이스>/c/view.html")` → **다음 호출에서** `browser_read(what="screenshot")` → 이미지가 컨텍스트로 들어온다(사용자에게도 함께 표시된다). Chrome 이미지 뷰어는 창에 맞춰 축소만 하고 영역 확대를 못 하므로 HTML 을 거친다 |
+| ① | 아티팩트를 **워크스페이스 안**에 떨어뜨린다 — 테스트를 돌릴 때 `$env:GRBLPILOT_E2E_ARTIFACTS = '<워크스페이스>\.scratch\e2e'` 로 두면 `UiArtifacts.Root = <그 경로>\<시나리오>` 가 된다(`browser_open` 은 워크스페이스 밖 `file://` 을 거부한다). `.scratch/` 는 스크래치(커밋 금지)이고 끝나면 지운다 |
+| ② | `.scratch/view.html` 한 장에 크롭·확대를 담는다: `<div style="position:relative;overflow:hidden;width:600px;height:400px"><img src="<시나리오>/<파일>.png" style="position:absolute;max-width:none;width:<1827x배율>px;left:<-(x*배율)>px;top:<-(y*배율)>px"></div>` — 배율을 1.3배(전체 배치)와 2.6배(세부) 두 개 두면 **한 스크린샷으로 둘 다** 본다. 페이지 좌표는 스크린샷 좌표÷배율로 되돌려 계산한다 |
+| ③ | `browser_open("file:///<워크스페이스>/.scratch/view.html")` → **다음 호출에서** `browser_read(what="screenshot")` → 이미지가 컨텍스트로 들어온다(사용자에게도 함께 표시된다). Chrome 이미지 뷰어는 창에 맞춰 축소만 하고 영역 확대를 못 하므로 HTML 을 거친다 |
 | ④ | 실기 앱 창을 직접 찍는 `computer_read`·`screenshot-app.ps1` 은 포커스를 건드릴 수 있으므로 기본은 **하네스 PNG** 를 이 경로로 읽는다 |
 
 **수동 캡처 절차 — 실기 창을 찍어야 할 때 (사용자 허락 후에만).**
@@ -322,7 +339,7 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 - **자체 `.git` 을 가진 벤더 클론** — 그대로 `add` 하면 **깨진 gitlink** 가 된다. 빌드에 필요해
   저장소에 넣어야 하면 먼저 `.git` 을 지운다(`Vector-master/` 가 그렇게 들어왔다 —
   `GrblPilot.Core` 가 `RP.Math`·`RP.Math.Vector3` 을 ProjectReference 로 쓴다)
-- **스크래치/도구 잔해** — `c/`, `.reasonix/`
+- **스크래치/도구 잔해** — `.scratch/`, `.reasonix/` (`.gitignore` 에 있다)
 - **빌드 산출물** — `bin/`, `obj/` (`.gitignore`에 포함됨)
 
 **커밋 타입·scope** (기존 이력과 동일하게)
@@ -437,12 +454,16 @@ GrblPilot.slnx                      # 새 솔루션
 │   ├── App.xaml(.cs)              # Generic Host 구성
 │   └── appsettings.json           # 배포됨 — Simulator/Logging 설정
 ├── GrblPilot.Wpf.ViewerHarness/    # 뷰어 단독 하네스 (net10.0-windows) — FPS 계기판, --measure=줄수:초
-└── Tests/                          # 테스트 — 제품 코드와 최상위에서 분리. 새 테스트도 여기에 만든다
-    ├── GrblPilot.Core.Tests/       # 단위 테스트
-    ├── GrblPilot.IntegrationTests/ # 순수 통합 테스트 (UI 프레임워크 무의존) — ViewModel·서비스·조합
-    ├── GrblPilot.UITests/          # UI 시나리오 — in-process GrblSimulator + 실제 TCP + 실제 창
-    │   └── Support/                # UiPlatform(STA 소유)·UiSession·Ui(peer 패턴)·UiArtifacts(번들)
-    └── GrblSimulator.Tests/        # 시뮬레이터 단위 테스트 — GrblSimulator 는 slnx 밖 독립 구성요소
+├── Tests/                          # 테스트 — 제품 코드와 최상위에서 분리. 새 테스트도 여기에 만든다
+│   ├── GrblPilot.Core.Tests/       # 단위 테스트
+│   ├── GrblPilot.IntegrationTests/ # 순수 통합 테스트 (UI 프레임워크 무의존) — ViewModel·서비스·조합
+│   ├── GrblPilot.UITests/          # UI 시나리오 — in-process GrblSimulator + 실제 TCP + 실제 창
+│   │   └── Support/                # UiPlatform(STA 소유)·UiSession·Ui(peer 패턴)·UiArtifacts(번들)
+│   └── GrblSimulator.Tests/        # 시뮬레이터 단위 테스트 — GrblSimulator 는 slnx 밖 독립 구성요소
+├── assets/                         # GCode 샘플·픽스처 — test_gcode.nc · sample_face_100x100.nc (배포는 csproj Link)
+├── docs/                           # 설계·이행·상태 문서
+├── tools/                          # 빌드·실행·디버깅 스크립트
+└── .scratch/                       # 에이전트 임시·스크래치 — 커밋 금지 (.gitignore)
 ```
 
 ### 의존성 그래프

@@ -23,6 +23,13 @@ $RECYCLE.BIN/
 bin/
 obj/
 
+# 빌드 로그 — 커밋 금지 (AGENTS.md "파일 배치 — 루트는 최소로")
+*.log
+
+# 에이전트 스크래치·도구 상태 — 커밋 금지
+/.scratch/
+/.reasonix/
+
 # =========================
 # Operating System Files
 # =========================
