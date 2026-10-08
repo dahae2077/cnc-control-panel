@@ -399,7 +399,7 @@ pwsh tools/screenshot-app.ps1 -Crop 0,150,1250,780 -Tag grbl-body
 ```
 GrblPilot.slnx                      # 새 솔루션
 ├── GrblPilot.Core/                 # 순수 비즈니스 로직 (net10.0)
-│   ├── GCode/                     # Enums, Data, Tokens(36종), Parsing
+│   ├── GCode/                     # Enums, Data, Tokens(36종), Parsing, Program(실행 순서 전개)
 │   ├── Grbl/                      # 프로토콜, 설정, 상태파싱
 │   ├── Expressions/               # NGCExpr 분할 구현
 │   ├── Communication/             # ICommunicationStream 인터페이스

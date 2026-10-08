@@ -671,6 +671,54 @@ Reset 버튼의 툴팁은 **"Ctrl-X — 소프트 리셋"** 인데, 앱에는 �
 `GrblPilot.Wpf.App/Shell/StatusBarView.xaml`·`Locale/Strings.{ko-KR,en-US}.xaml`,
 `GrblPilot.UITests/Scenarios/JobUiTests.cs`.
 
+### 3.14 GCode 해석 정확도 — 좌표계 9개 · 공구장 · 흐름 제어 · 매크로 (2026-10-09)
+
+요구(사용자 선택): **G65 매크로 · O-word 흐름 제어 · G59.1~3 · G43 공구장 보정을 실해석으로.**
+문서가 "단순 처리"로 남겨 둔 네 항목이다(§3.4 · `docs/gcode-viewer-design.md` §7.2). 네 커밋으로 나눠
+진행했고, 각 단계에서 새 실패 테스트를 먼저 세웠다.
+
+| 항목 | 이전 | 지금 |
+|------|------|------|
+| 작업 좌표계 (G59.1~3) | 컨트롤러가 보고해도 0으로 봤고, 프로그램이 `G59.1`을 선택하면 **그 블록이 무시되어 앞선 좌표계의 오프셋으로 계속 그려졌다.** `#[5221]`~`#[5390]`(좌표계 파라미터)도 **항상 0**이었다 | `WorkCoordinateSystems`(Core)가 시스템 번호(1=G54 … 9=G59.3)의 단일 출처. 에뮬레이터 · 기하 빌더 · 오프셋 테이블 · NGC 파라미터가 아홉 시스템을 같은 번호로 다룬다. `MachineStateView.GetCoordSystem` 의 계약이 어긋나 여섯 개가 죽어 있던 것도 함께 고쳤다 |
+| 공구장 보정 (G43) | "오프셋은 외부에서 관리한다"는 주석만 남기고 아무 일도 하지 않았다. H 워드가 토큰에 실리지 않아 무엇을 적용할지 알 수 없었고, G43.1은 오프셋을 **더해 나갔다** | 파서가 H 워드를 실어 보내고, 에뮬레이터가 **공구 테이블**(`IToolLengthSource` — 도구 패널이 제공)에서 그 공구의 길이를 찾아 활성 평면의 공구축에 적용한다(인치 프로그램은 단위 환산). G43.1=설정, G43.2=가산, G49=취소이며 **어느 경우에도 공구는 움직이지 않는다**(프로그램 좌표 재표현) |
+| O-word 흐름 제어 | 줄 단위로 읽던 미리보기 · 예상 시간이 서브루틴을 **적힌 자리에서 한 번** 그렸고 반복 · 조건은 **한 번만** 셌다 | `GCodeProgramCompiler`(Core)가 실행 순서로 전개한다 — `sub/endsub` · `while` · `if/elseif/else` · `repeat` · `call/return` · `M98/M99`. 블록은 실행 순서대로 파싱되므로 모달 상태와 파라미터가 실행을 따라간다. 확장하지 않는 것(DO/END, GOTO, BREAK, CONTINUE, ALARM, ERROR, M97)은 **이슈로 보고**한다. 상한(블록 200만 · 깊이 32)이 끝나지 않는 루프와 자기 호출을 끊는다 |
+| G65 매크로 | 토큰만 만들어지고 아무 일도 하지 않았다 | 호출 지점에서 전개되고, 인자가 지역 파라미터로 들어간다(A→#1 … Z→#26, FANUC 표). 인자는 **식**으로 읽고(`G65 P1000 X[#1+2]`), 호출은 지역 파라미터(#1~#33)를 저장했다가 돌려준다 — 매크로가 다른 매크로를 불러도 자기 인자를 잃지 않는다 |
+
+**함께 고친 결함 둘** (해석이 파라미터를 읽고 요구하면서 드러났다)
+
+| 증상 | 원인 | 수정 |
+|------|------|------|
+| `#1 = 5`처럼 **등호 앞뒤에 공백이 있으면 대입이 통째로 무시**되고, 이후 `X#1`이 파싱되지 않았다(파라미터가 NaN으로 남아) | `ReadSetParameter` 가 숫자를 읽은 자리에서 곧바로 `=` 를 확인했다(공백을 건너뛰지 않음) | 등호 앞뒤의 공백을 건너뛴다. 대입이 아니면 `BadNumberFormat` 을 돌려준다 |
+| 잘못된 식(`[1 +]`, `[`)이 **예외(IndexOutOfRange)를 던져** 뷰어 적재(백그라운드 스레드)를 죽였다 | 평가기가 NUL로 끝나는 C 문자열을 걷던 코드라 줄 끝을 넘어 읽었다 | 줄 끝을 넘으면 `ExpressionSyntaxError` 로 돌려준다 |
+
+**호출이 한 일의 귀속**: 서브루틴 · 매크로가 한 일은 **호출한 줄**에 붙는다 — 송신기가 세는 줄과 목록
+하이라이트 · 잡 리포트의 시간이 일치한다(`GCodeProgram.TryGetSourceLine`).
+
+**의도적으로 넣지 않은 것**(경계)
+
+- **오프셋 패널에는 G59.1~3을 넣지 않았다**: 실측으로 컨트롤러(GrblSimulator)는 G54~G59만 저장 · 보고하고
+  `G10 L2 P1~6` 만 받는다 — 넣으면 "눌러도 저장되지 않는" 버튼이 된다. 해석 계층만 아홉 시스템을 안다
+  (프로그램이 `G59.1`을 쓰면 그 시스템으로 자리를 옮겨 그린다. 컨트롤러가 보고하지 않으면 오프셋 0).
+- **컨트롤러가 보고하는 TLO**(`$#` 의 공구장)는 다루지 않았다: 우리가 말하는 컨트롤러의 `$#` 응답에 그 줄이
+  없다(`GrblSimulator/ResponseBuilder.GetNgcParameters` — G54~G59 와 G92 만). G43은 **앱의 공구 테이블**에서 온다.
+- `O100 call [args]` 의 위치 인자는 전달하지 않는다(G65만 인자를 나른다). 흐름 짝짓기는 라벨이 아니라
+  중첩으로 하므로 **라벨 불일치는 보고하지 않는다**.
+- 흐름 이슈(`GCodeProgram.Issues`)는 아직 화면에 표시하지 않는다 — Core에서 보고되고 테스트로 고정됐다.
+
+**고정한 테스트**: Core **707**(좌표계 파라미터 · 공구장 9 · 프로그램 컴파일 15 · 매크로 9 · 파라미터 대입 5 ·
+식 오류 4 · 좌표계/빌더/모델 갱신), 통합 **316 통과 / 1 skip**(도구 패널이 `IToolLengthSource` 의 출처 ·
+기능 모듈이 자기 계약까지 소유), UI **146**.
+
+파일: `GrblPilot.Core/GCode/WorkCoordinateSystems.cs`(신규), `GrblPilot.Core/GCode/Program/`(신규 6 —
+`GCodeProgram` · `GCodeFlowScanner` · `GCodeProgramCompiler` · `GCodeFlowMarker` · `GCodeFlowLimits` ·
+`IGCodeProgramCompiler`), `GrblPilot.Core/GCode/Viewer/`(`WorkOffsetSource` · `IWorkOffsetSource` ·
+`GCodeEmulator` · `GCodeEmulator.Coordinates` · `GCodeEmulator.ToolLength`(신규) · `GCodeGeometryBuilder` ·
+`IGCodeEmulator` · `ViewerProgramLoader` · `IToolLengthSource`(신규) · `NullToolLengthSource`(신규)),
+`GrblPilot.Core/GCode/Tokens/GCToolOffset.cs`, `GrblPilot.Core/GCode/Parsing/{GCodeParser,IGCodeParser}.cs`,
+`GrblPilot.Core/Expressions/{NGCExprTokenizer,INGCExpressionEvaluator}.cs`,
+`GrblPilot.Core/Machine/{MachineStateView,MachineModelUpdater}.cs`, `GrblPilot.Core/Job/ProgramTimeEstimator.cs`,
+`GrblPilot.Core/Extensions/ServiceCollectionExtensions.cs`, `GrblPilot.UI/Features/Tools/{ToolViewModel,ToolsFeature}.cs`.
+
 ---
 
 ## 4. Git 상태
@@ -711,8 +759,10 @@ Reset 버튼의 툴팁은 **"Ctrl-X — 소프트 리셋"** 인데, 앱에는 �
    더해 기계 모델·작업 영역·대용량 드로잉까지 연결됐고, 잔여 정확도 항목도 두 묶음으로 조치했다
    (G68 회전 중심·평면, `R` 워드 아크, G28/G30/G92 publish·배치, 좌표계 삼각대·뷰 큐브).
    남은 것은 G65·O-word 와 G59.1~3 뿐이다(`docs/gcode-viewer-design.md` §7.2·§7.6).
-2. **파서 실기 검증** — G65 매크로, O-word 흐름 제어, G43 공구장 보정 등은 아직 단순 처리다.
-   (G18/G19 평면 아크는 조사 결과 정확했고 회귀 테스트로 고정했다 — §3.6.) GrblSimulator와
+2. **파서 실기 검증** — ~~G65 매크로, O-word 흐름 제어, G43 공구장 보정 등은 아직 단순 처리다~~
+   **해석 완료(2026-10-09, §3.14)**. 남은 단순 처리: 커터 반경 보정(G41/G42 — 지금은 G40만 알고
+   G41/G42 블록은 토크나이저가 거부한다), G96 CSS 회전수, 나사 사이클(G76/G84), `O100 call` 의 위치
+   인자. (G18/G19 평면 아크는 조사 결과 정확했고 회귀 테스트로 고정했다 — §3.6.) 실기 컨트롤러와
    대조 검증이 필요하다.
 3. ~~**고아 뷰 스텁 구현**~~ — ~~스텝 교정 마법사~~ **완료(2026-10-05, §3.1)**, ~~Trinamic·PID 튜너~~
    **삭제(2026-10-08, §3.1)**. 남은 고아 뷰 없음.
