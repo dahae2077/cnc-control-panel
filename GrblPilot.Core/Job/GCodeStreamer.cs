@@ -48,8 +48,11 @@ public sealed class GCodeStreamer : IDisposable
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     private TaskCompletionSource<bool>? _ack;
-    private bool _listening;
     private bool _disposed;
+
+    /// <summary>How many callers are listening. One streamer serves a job and a macro at once.</summary>
+    private readonly object _listeners = new();
+    private int _attached;
 
     public GCodeStreamer(IControllerProtocol controller, TimeSpan? ackTimeout = null)
     {
@@ -57,24 +60,38 @@ public sealed class GCodeStreamer : IDisposable
         _ackTimeout = ackTimeout ?? DefaultAckTimeout;
     }
 
-    /// <summary>Start listening for acknowledgements. Safe to call repeatedly.</summary>
+    /// <summary>
+    /// Start listening for acknowledgements. Safe to call repeatedly: the streamer serves whoever is
+    /// sending — a running job and a macro the operator pressed are two callers, and each of them
+    /// attaching is one listener, not two subscriptions.
+    /// </summary>
     public void Attach()
     {
-        if (_listening || _disposed)
-            return;
+        lock (_listeners)
+        {
+            if (_disposed)
+                return;
 
-        _controller.ResponseReceived += OnResponse;
-        _listening = true;
+            if (_attached++ == 0)
+                _controller.ResponseReceived += OnResponse;
+        }
     }
 
-    /// <summary>Stop listening for acknowledgements. Safe to call repeatedly.</summary>
+    /// <summary>
+    /// Stop listening once <b>every</b> caller has detached. Stopping at the first detach would take
+    /// the acknowledgement away from a job that is still streaming (the macro runner's attach/detach
+    /// around its own lines is the caller that made this a count).
+    /// </summary>
     public void Detach()
     {
-        if (!_listening)
-            return;
+        lock (_listeners)
+        {
+            if (_attached == 0)
+                return;
 
-        _controller.ResponseReceived -= OnResponse;
-        _listening = false;
+            if (--_attached == 0)
+                _controller.ResponseReceived -= OnResponse;
+        }
     }
 
     /// <summary>
@@ -164,11 +181,22 @@ public sealed class GCodeStreamer : IDisposable
 
     public void Dispose()
     {
-        if (_disposed)
-            return;
+        lock (_listeners)
+        {
+            if (_disposed)
+                return;
 
-        _disposed = true;
-        Detach();
+            _disposed = true;
+
+            // Every caller's listening ends here, whatever any of them still holds: the subscriptions
+            // go, not one of the counts.
+            if (_attached > 0)
+            {
+                _controller.ResponseReceived -= OnResponse;
+                _attached = 0;
+            }
+        }
+
         _ack?.TrySetCanceled();
         _gate.Dispose();
     }
