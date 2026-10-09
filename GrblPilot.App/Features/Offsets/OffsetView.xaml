@@ -10,6 +10,13 @@
       Laid out as the shared content page (Controls/ContentPanels.xaml): a title, the command row, then
       two equal cards filling the page. The command buttons were 44px wide, which the Fluent theme
       leaves 20px of room inside — "G54" needs 27px, so the buttons rendered "G5" (measured).
+
+      What the controller holds is only in its own storage, so the panel reads it: 불러오기 sends the
+      $# request and the card fills with the machine's own numbers, rather than with the zeros the
+      cache starts at. A link coming up does that read by itself (the Viewer and the tool-length
+      arithmetic are wrong until the origins are in), and the line at the bottom of the page is where
+      the panel says what the last press did — it keeps its room whether or not there is anything to
+      say, so the page does not shift under the operator's finger.
     -->
     <DockPanel Margin="16">
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}"
@@ -50,6 +57,13 @@
             <Button Style="{StaticResource TouchButton}" Content="{DynamicResource Common_Save}"
                     Command="{Binding SaveOffsetCommand}"
                     AutomationProperties.AutomationId="offset.button.save" />
+            <!-- The read: what the machine holds, which the cache cannot know. Disabled without a link
+                 (ToolViewModel's rule for its own controller commands) — a press nothing answers is
+                 worse than a grey button. -->
+            <Button Style="{StaticResource TouchButton}" MinWidth="88"
+                    Content="{DynamicResource Offset_Load}"
+                    Command="{Binding LoadOffsetCommand}"
+                    AutomationProperties.AutomationId="offset.button.load" />
             <Button Style="{StaticResource TouchButton}" Content="{DynamicResource Common_Cancel}"
                     Command="{Binding CancelOffsetCommand}"
                     AutomationProperties.AutomationId="offset.button.cancel" />
@@ -59,6 +73,13 @@
                    FontSize="17" FontWeight="SemiBold" Margin="0,0,0,12"
                    Foreground="{StaticResource PanelTextSecondaryBrush}"
                    AutomationProperties.AutomationId="offset.text.selected" />
+
+        <!-- What the last read or save did. MinHeight keeps the line's room so the cards below do not
+             move when a message appears. -->
+        <TextBlock DockPanel.Dock="Bottom" MinHeight="18" Margin="2,8,2,0"
+                   Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="13"
+                   Foreground="{StaticResource PanelTextMutedBrush}"
+                   AutomationProperties.AutomationId="offset.text.status" />
 
         <Grid>
             <Grid.ColumnDefinitions>

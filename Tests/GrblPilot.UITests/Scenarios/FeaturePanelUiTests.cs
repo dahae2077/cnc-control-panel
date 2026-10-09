@@ -331,7 +331,8 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
             AssertViewLaysOut<OffsetView, OffsetViewModel>(session, "offset.view",
                 "offset.button.g54", "offset.button.g59", "offset.button.g92",
                 "offset.box.x", "offset.button.setToCurrent",
-                "offset.button.save", "offset.button.cancel"));
+                "offset.button.save", "offset.button.load", "offset.button.cancel",
+                "offset.text.status"));
 
     [Fact]
     public void TheToolTable_LaysOutOnItsOwn() =>

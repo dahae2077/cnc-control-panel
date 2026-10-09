@@ -4,7 +4,7 @@
  * Work coordinate offset display / edit ViewModel.
  * Supports G54–G59, G92, G28, G30 coordinate systems.
  *
- * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
+ * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -42,8 +42,10 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.GCode.Data;
 using GrblPilot.Core.GCode.Viewer;
+using GrblPilot.Core.Job;
 using GrblPilot.Core.Machine;
 using GrblPilot.Core.Protocol;
+using GrblPilot.Infrastructure;
 using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.Offsets;
@@ -52,9 +54,25 @@ namespace GrblPilot.UI.Features.Offsets;
 /// View and edit work coordinate offsets:
 /// G54–G59 (work coordinate systems 1–6), G28 / G30 (predefined positions), and G92 (temporary
 /// offset). Communicates via <see cref="IControllerProtocol"/> — the protocol reads and writes the
-/// offsets and reports them through <see cref="ControllerState"/> pushes; the panel only displays
-/// and edits them.
+/// offsets and reports them through <see cref="ControllerState"/> pushes; the panel displays and
+/// edits them.
 /// </summary>
+/// <remarks>
+/// <para>
+/// The values a controller holds are only ever in its own storage, so the panel reads them with
+/// <c>$#</c> (<see cref="LoadOffsetAsync"/>) — the one exchange that answers with the whole table.
+/// Without it the panel would show the zeros its cache starts at and, worse, a press of 저장 would
+/// write those zeros over what the machine actually has. A link coming up reads the table by itself
+/// (see <see cref="OnConnected"/>), because everything downstream of it — the toolpath viewer's
+/// work-offset frame, the NGC parameters, the tool-length arithmetic — is wrong until the origins
+/// are in.
+/// </para>
+/// <para>
+/// The buttons that read or write the controller follow the link: a press with nothing to answer it
+/// is the silent failure the gating exists to prevent (ToolViewModel's rule for its own controller
+/// commands).
+/// </para>
+/// </remarks>
 public partial class OffsetViewModel : ObservableObject
 {
     private readonly IControllerProtocol _controller;
@@ -62,23 +80,58 @@ public partial class OffsetViewModel : ObservableObject
     private readonly IMachineState _machine;
 
     /// <summary>
+    /// The job runner, when there is one. It is what says whether the machine is busy: the <c>$#</c>
+    /// answer ends in "ok", and a program streaming at the same time reads that as the
+    /// acknowledgement of its own line and desynchronises (the same reason
+    /// <c>MachineModelUpdater</c> waits for an idle machine before reading settings).
+    /// </summary>
+    private readonly IJobRunner? _jobs;
+
+    /// <summary>
     /// Reports arrive on the link's receive thread; the mirrored position is only ever changed
     /// through this, so the UI thread owns it.
     /// </summary>
     private readonly IUiDispatcher _dispatcher;
 
+    /// <param name="controller">What reads and writes the offsets.</param>
+    /// <param name="workOffsets">Where the origins go once they are read: the viewer and the
+    /// evaluator's NGC parameters read them.</param>
+    /// <param name="machine">Where the G92 offset goes — <c>#5211</c> and the work readout read it.</param>
+    /// <param name="dispatcher">How a link event — which arrives on the connect's thread — reaches
+    /// the UI thread. Optional, so the panel can be built headless.</param>
+    /// <param name="commService">Whether there is a link at all. Optional: a container built by hand
+    /// gets no link events and only the press path.</param>
+    /// <param name="jobs">Whether a program is running, which decides whether a fresh link may read
+    /// the table by itself. Optional for the same reason as <paramref name="commService"/>.</param>
     public OffsetViewModel(IControllerProtocol controller, WorkOffsetSource workOffsets, IMachineState machine,
-                           IUiDispatcher? dispatcher = null)
+                           IUiDispatcher? dispatcher = null, ICommunicationService? commService = null,
+                           IJobRunner? jobs = null)
     {
         _controller = controller;
         _workOffsets = workOffsets;
         _machine = machine;
+        _jobs = jobs;
 
         // Applied straight away when no UI framework registered one (unit tests, headless services).
         _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
 
         // Keep the read-only "현재 위치" panel in sync with status reports.
         _controller.StateChanged += (_, report) => OnStatusReportReceived(report);
+
+        if (commService is not null)
+        {
+            // Must be published before OnConnected: OffsetViewModel is constructed by the container
+            // at the same time as its peers, so a link that is *already* open would otherwise never
+            // reach the service. Its own Connected event is still subscribed for the one that comes
+            // later.
+            IsControllerConnected = commService.ActiveStream?.IsOpen == true;
+
+            if (IsControllerConnected)
+                OnConnected();
+
+            commService.Connected += (_, _) => _dispatcher.Post(OnConnected);
+            commService.Disconnected += (_, _) => _dispatcher.Post(() => IsControllerConnected = false);
+        }
     }
 
     // ── Coordinate system selection ─────────────────────
@@ -162,6 +215,46 @@ public partial class OffsetViewModel : ObservableObject
     [ObservableProperty]
     private string _statusMessage = string.Empty;
 
+    // ── The link ─────────────────────────────────────────
+
+    /// <summary>
+    /// The link is open, so the controller commands have somewhere to go. Maintained from
+    /// <see cref="ICommunicationService"/>'s Connected/Disconnected events.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanControl))]
+    [NotifyCanExecuteChangedFor(nameof(LoadOffsetCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveOffsetCommand))]
+    private bool _isControllerConnected;
+
+    /// <summary>Gate for the commands that reach the controller: 불러오기 and 저장.</summary>
+    public bool CanControl => IsControllerConnected;
+
+    /// <summary>
+    /// A link came up: unlock the controller commands, and read the table once so the panel, the
+    /// viewer's work-offset frame and the NGC parameters are all showing the machine rather than the
+    /// zeros this cache starts at.
+    /// </summary>
+    /// <remarks>
+    /// A program that is already running keeps the read out: its trailing "ok" would be taken for an
+    /// acknowledgement of the program's own line. That corner is the operator's, and 불러오기 is
+    /// there for it; the status line says so rather than leaving a silently empty panel.
+    /// </remarks>
+    private void OnConnected()
+    {
+        IsControllerConnected = true;
+
+        if (_jobs is { State: not JobState.Idle })
+        {
+            StatusMessage = "A program is running — offsets were not read. Press 불러오기 when it ends.";
+            return;
+        }
+
+        // The command blocks a second run of itself, so a link that comes up during a read cannot
+        // stack another one behind it.
+        _ = LoadOffsetCommand.ExecuteAsync(null);
+    }
+
     // ── Selection changed handler ────────────────────────
 
     /// <summary>
@@ -208,11 +301,15 @@ public partial class OffsetViewModel : ObservableObject
     /// Load all coordinate system offsets from the controller. The protocol reads them and the panel
     /// updates the per-system caches as well as the currently displayed offset values.
     /// </summary>
-    [RelayCommand]
+    /// <remarks>
+    /// The press is the operator's own read, so it works whatever the job state: what it must not do
+    /// is look alive with no link (see <see cref="CanControl"/>).
+    /// </remarks>
+    [RelayCommand(CanExecute = nameof(CanControl))]
     private async Task LoadOffsetAsync(CancellationToken ct)
     {
         IsLoading = true;
-        StatusMessage = "Loading offsets...";
+        StatusMessage = "컨트롤러에서 오프셋을 읽는 중...";
 
         try
         {
@@ -222,15 +319,15 @@ public partial class OffsetViewModel : ObservableObject
             // Refresh the display for the currently selected system
             ApplyCachedOffset(SelectedCoordinateSystem);
 
-            StatusMessage = "Offsets loaded.";
+            StatusMessage = $"컨트롤러에서 {offsets.Count}개 좌표계를 읽었습니다.";
         }
         catch (OperationCanceledException)
         {
-            StatusMessage = "Load cancelled.";
+            StatusMessage = "읽기를 취소했습니다.";
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Load error: {ex.Message}";
+            StatusMessage = $"읽기 실패: {ex.Message}";
         }
         finally
         {
@@ -244,7 +341,7 @@ public partial class OffsetViewModel : ObservableObject
     /// Save the current OffsetX/Y/Z/A values to the controller for the selected coordinate system.
     /// The protocol knows how each system is written (G10 L2, G10 L20, G92).
     /// </summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanControl))]
     private async Task SaveOffsetAsync(CancellationToken ct)
     {
         string cs = SelectedCoordinateSystem;

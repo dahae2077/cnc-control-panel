@@ -139,6 +139,7 @@
     <sys:String x:Key="Errors_Errors">Errors</sys:String>
     <sys:String x:Key="Menu_Offsets">Offsets</sys:String>
     <sys:String x:Key="Offset_Values">Offset values</sys:String>
+    <sys:String x:Key="Offset_Load">Load</sys:String>
     <sys:String x:Key="Settings_RestoreDefaults">Restore defaults</sys:String>
     <sys:String x:Key="Grbl_Home">Home</sys:String>
     <sys:String x:Key="Menu_Wiki">_Wiki</sys:String>
