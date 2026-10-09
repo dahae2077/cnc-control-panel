@@ -62,6 +62,7 @@ public sealed class WorkOffsetSource : IWorkOffsetSource
     private readonly Lock _gate = new();
     private readonly Point3D[] _offsets = new Point3D[CoordinateSystemCount];
     private readonly Point3D[] _predefinedPositions = new Point3D[PredefinedPositionCount];
+    private bool _hasOffsets;
 
     /// <summary>Publish the offset of a coordinate system.</summary>
     /// <param name="coordinateSystem">1 for G54 through 9 for G59.3.</param>
@@ -72,7 +73,10 @@ public sealed class WorkOffsetSource : IWorkOffsetSource
             return;
 
         lock (_gate)
+        {
             _offsets[coordinateSystem] = offset;
+            _hasOffsets = true;
+        }
     }
 
     /// <inheritdoc/>
@@ -83,6 +87,16 @@ public sealed class WorkOffsetSource : IWorkOffsetSource
 
         lock (_gate)
             return _offsets[coordinateSystem];
+    }
+
+    /// <inheritdoc/>
+    public bool HasOffsets
+    {
+        get
+        {
+            lock (_gate)
+                return _hasOffsets;
+        }
     }
 
     /// <summary>Publish a predefined position.</summary>

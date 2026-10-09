@@ -99,6 +99,13 @@ public interface IMachineState
     /// </summary>
     int CurrentTool { get; }
 
+    /// <summary>
+    /// Code the controller reported the loaded tool under — a number for most, a name where the
+    /// controller lets tools be named (<c>T:probe</c>). Empty when none is loaded. Read by
+    /// <c>#&lt;_selected_tool&gt;</c> through <c>IMachine.SelectedTool</c>.
+    /// </summary>
+    string ToolCode { get; }
+
     // Modal state
     MotionMode MotionMode { get; }
     DistanceMode DistanceMode { get; }
@@ -160,6 +167,10 @@ public interface IMachineState
     /// <summary>Record the tool a status report shows as loaded.</summary>
     /// <param name="tool">The tool number; <c>0</c> when no tool is loaded.</param>
     void SetCurrentTool(int tool);
+
+    /// <summary>Record the code a status report gave for the loaded tool.</summary>
+    /// <param name="code">The code the controller reported; empty when no tool is loaded.</param>
+    void SetToolCode(string code);
 
     /// <summary>Record the coordinate system the controller reports it is working in.</summary>
     void SetActiveCoordinateSystem(CoordinateSystem system);

@@ -78,7 +78,6 @@ public static class GrblConstants
     public const string AXISLETTERS = "XYZABCUVW";
     public const string FORMAT_METRIC = "###0.000";
     public const string FORMAT_IMPERIAL = "##0.0000";
-    public const string NO_TOOL = "None";
     public const string THCSIGNALS = "AERTOVHDUBF";
 
     #endregion

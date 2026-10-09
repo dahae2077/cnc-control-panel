@@ -173,6 +173,24 @@ public class GrblStateParserTests
     }
 
     [Fact]
+    public void ParseStatus_ToolCode_IsReadFromTheReport()
+    {
+        // T: carries the name as well as the number — grblHAL lets a tool be named — and
+        // #<_selected_tool> is the parameter a program asks that code with.
+        var result = GrblStateParser.ParseStatus("<Idle|MPos:0,0,0|T:probe>");
+
+        result.ToolCode.Should().Be("probe");
+    }
+
+    [Fact]
+    public void ParseStatus_ToolZero_ReportsNoCode()
+    {
+        var result = GrblStateParser.ParseStatus("<Idle|MPos:0,0,0|T:0>");
+
+        result.ToolCode.Should().BeEmpty("T0 unloads the tool");
+    }
+
+    [Fact]
     public void ParseAlarmCode_Alarm1_Returns1()
     {
         var result = GrblStateParser.ParseAlarmCode("ALARM:1");

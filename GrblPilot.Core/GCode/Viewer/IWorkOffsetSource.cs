@@ -62,4 +62,14 @@ public interface IWorkOffsetSource
     /// <param name="index">1 for G28, 2 for G30.</param>
     /// <returns>Zero when that position has not been read (yet).</returns>
     Point3D GetPredefinedPosition(int index);
+
+    /// <summary>
+    /// Whether a response has been read from the controller at all.
+    /// </summary>
+    /// <remarks>
+    /// A caller that has to tell "nothing read yet" from "the origin really is zero" asks this: the
+    /// tool length offset is derived by subtracting the active system's origin, and before the read
+    /// that subtraction would report the whole work offset as a tool offset.
+    /// </remarks>
+    bool HasOffsets { get; }
 }

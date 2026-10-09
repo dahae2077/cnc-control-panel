@@ -1,7 +1,7 @@
 /*
  * MachineModelUpdater.cs - part of ioSender Core library
  *
- * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
+ * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -37,6 +37,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 using GrblPilot.Core.GCode;
+using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Protocol;
 
@@ -91,16 +92,18 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
     private readonly IControllerSettings _settings;
     private readonly IMachineState _state;
     private readonly IJobRunner _jobs;
+    private readonly IWorkOffsetSource _workOffsets;
 
     private bool _travelRequested;
 
     public MachineModelUpdater(IControllerProtocol controller, IControllerSettings settings,
-                               IMachineState state, IJobRunner jobs)
+                               IMachineState state, IJobRunner jobs, IWorkOffsetSource workOffsets)
     {
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _state = state ?? throw new ArgumentNullException(nameof(state));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
+        _workOffsets = workOffsets ?? throw new ArgumentNullException(nameof(workOffsets));
 
         _controller.StateChanged += OnStatusReportReceived;
 
@@ -224,6 +227,10 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
         // in every status report.
         _state.SetCurrentTool(report.ToolNumber);
 
+        // The code it reported the tool under, which #<_selected_tool> asks for. A controller that
+        // only numbers its tools reports the number here as well.
+        _state.SetToolCode(report.ToolCode);
+
         _state.SetSpindleState(report.SpindleState switch
         {
             'S' => SpindleState.CW,
@@ -235,6 +242,7 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
                              | (report.Flood ? CoolantState.Flood : CoolantState.Off));
 
         ApplyActiveCoordinateSystem(report.WorkCoordinateSystem);
+        ApplyToolOffset(report);
 
         // The travel limits are not in a status report; ask for them once, after a report proves
         // the controller is talking. Never while a program runs: the settings commands answer with
@@ -250,6 +258,43 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
     /// <summary>True once the travel limits are known.</summary>
     private bool HasTravel() =>
         _state.MaxTravel.X > 0d || _state.MaxTravel.Y > 0d || _state.MaxTravel.Z > 0d;
+
+    /// <summary>
+    /// Record the tool length offset the controller has in force, derived from the work coordinate
+    /// offset it reports.
+    /// </summary>
+    /// <remarks>
+    /// A status report carries no tool offset of its own — only its sum with the work offsets
+    /// (<c>agent/specs/grblhal-protocol.md</c> §5.5:
+    /// <c>WCO = CoordinateSystemOrigin + G92Offset + ToolOffset</c>). What a <c>G43</c> applied is
+    /// therefore the part of the reported WCO that is neither the active system's origin nor the
+    /// G92 offset. Without the origins — the <c>$#</c> response the offsets panel reads — that
+    /// arithmetic would report a whole work offset as a tool offset, so nothing is derived until
+    /// they are in.
+    /// </remarks>
+    private void ApplyToolOffset(ControllerState report)
+    {
+        if (!report.HasWorkCoordinateOffset || !_workOffsets.HasOffsets)
+            return;
+
+        int system = WorkCoordinateSystems.IndexOf(report.WorkCoordinateSystem);
+
+        // A report that names no system (the simulator's carries no WCS field) leaves the origin to
+        // be read for the system the model knows it is in: the sum was built from that one's origin.
+        if (system == 0)
+            system = WorkCoordinateSystems.IndexOfMachineId(_state.ActiveCoordinateSystem.Id);
+
+        Point3D origin = _workOffsets.GetOffset(system);
+        Point6D g92 = _state.GetG92Offset();
+        Point6D wco = report.WorkCoordinateOffset;
+
+        _state.SetToolOffset(new Point6D
+        {
+            X = wco.X - origin.X - g92.X,
+            Y = wco.Y - origin.Y - g92.Y,
+            Z = wco.Z - origin.Z - g92.Z
+        });
+    }
 
     /// <summary>Record which work coordinate system the controller is in (a "G54" style code).</summary>
     private void ApplyActiveCoordinateSystem(string code)

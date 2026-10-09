@@ -63,6 +63,14 @@ public class ControllerState
     /// </summary>
     public int ToolNumber { get; set; }
 
+    /// <summary>
+    /// The code the controller reported the loaded tool under — a number for most, a name
+    /// (<c>probe</c>) where the controller lets tools be named. Empty when none is loaded. Read by
+    /// <c>#&lt;_selected_tool&gt;</c> through <c>IMachine.SelectedTool</c>, which answers -1 for a
+    /// code that is not a number rather than faulting the expression around it.
+    /// </summary>
+    public string ToolCode { get; set; } = string.Empty;
+
     /// <summary>'S' = CW, 'C' = CCW, ' ' = off.</summary>
     public char SpindleState { get; set; } = ' ';
 

@@ -54,11 +54,11 @@ namespace GrblPilot.Core.Machine;
 /// </summary>
 /// <remarks>
 /// Positions, the travel, the live feed rate and spindle speed, the overrides, the homing state, the
-/// last probe result and the tool the controller has loaded come from
-/// <see cref="IMachineState"/>, which <see cref="MachineModelUpdater"/> fills from the controller's
-/// reports; the coordinate systems come from the offsets the controller reported. Lathe mode and
-/// tool length offset mode return neutral values: the parser tracks those for itself while reading
-/// a program.
+/// last probe result, the tool the controller has loaded (its number and the code it reported) and
+/// the tool length offset it has in force come from <see cref="IMachineState"/>, which
+/// <see cref="MachineModelUpdater"/> fills from the controller's reports; the coordinate systems
+/// come from the offsets the controller reported. Lathe mode returns a neutral value: the parser
+/// tracks that for itself while reading a program.
 /// </remarks>
 public sealed class MachineStateView : IMachine
 {
@@ -105,7 +105,13 @@ public sealed class MachineStateView : IMachine
     public SpindleState SpindleState => _state.SpindleState;
 
     /// <inheritdoc/>
-    public ToolLengthOffset ToolLengthOffset => ToolLengthOffset.Cancel;
+    /// <remarks>
+    /// In force when the offset the controller reports is not zero: a status report does not say
+    /// which G-code put an offset there, so the offset itself is the evidence (see
+    /// <see cref="GetToolOffset"/>).
+    /// </remarks>
+    public ToolLengthOffset ToolLengthOffset =>
+        HasToolOffset() ? ToolLengthOffset.Enable : ToolLengthOffset.Cancel;
 
     /// <inheritdoc/>
     public bool SpindleRpmMode => false;
@@ -141,7 +147,13 @@ public sealed class MachineStateView : IMachine
     public bool RetractOldZ => false;
 
     /// <inheritdoc/>
-    public ToolInfo? SelectedTool => null;
+    /// <remarks>
+    /// The code the controller reported the loaded tool under: grblHAL's <c>T:</c> carries a name as
+    /// well as a number, and <c>#&lt;_selected_tool&gt;</c> is the parameter that asks for it. Null
+    /// while no tool is loaded — which the evaluator answers -1 with, LinuxCNC's "no tool".
+    /// </remarks>
+    public ToolInfo? SelectedTool =>
+        string.IsNullOrEmpty(_state.ToolCode) ? null : new ToolInfo { Code = _state.ToolCode };
 
     /// <inheritdoc/>
     public bool IsImperial => _state.Units == Units.Imperial;
@@ -206,8 +218,24 @@ public sealed class MachineStateView : IMachine
         return result;
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// The offset the tool in the spindle has, one axis. Read by <c>#5401</c>–<c>#5409</c>.
+    /// </summary>
+    /// <remarks>
+    /// The controller reports no tool offset of its own; <see cref="MachineModelUpdater"/> derives
+    /// it from the work coordinate offset it reports (<c>agent/specs/grblhal-protocol.md</c> §5.5).
+    /// </remarks>
     public double GetToolOffset(int axis) => AxisOf(_state.GetToolOffset(), axis);
+
+    /// <summary>True when the controller reports a tool length offset that is not zero.</summary>
+    private bool HasToolOffset()
+    {
+        Point6D offset = _state.GetToolOffset();
+
+        return offset.X != 0d || offset.Y != 0d || offset.Z != 0d
+            || offset.A != 0d || offset.B != 0d || offset.C != 0d
+            || offset.U != 0d || offset.V != 0d || offset.W != 0d;
+    }
 
     /// <summary>One axis of an XYZ value, or zero when the axis does not exist.</summary>
     private static double AxisOf(Point3D value, int axis) => axis switch

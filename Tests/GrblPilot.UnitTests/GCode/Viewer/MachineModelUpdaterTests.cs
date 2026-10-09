@@ -20,8 +20,9 @@ public class MachineModelUpdaterTests
     private readonly IControllerProtocol _controller = Substitute.For<IControllerProtocol>();
     private readonly IJobRunner _jobs = Substitute.For<IJobRunner>();
     private readonly MachineState _state = new();
+    private readonly WorkOffsetSource _offsets = new();
 
-    private MachineModelUpdater CreateUpdater() => new(_controller, _controller, _state, _jobs);
+    private MachineModelUpdater CreateUpdater() => new(_controller, _controller, _state, _jobs, _offsets);
 
     private void SendReport(Action<ControllerState> configure)
     {
@@ -395,6 +396,87 @@ public class MachineModelUpdaterTests
         SendReport(r => r.MachinePosition = new Point6D { X = 1d });
 
         _state.CurrentTool.Should().Be(0);
+    }
+
+    [Fact]
+    public void StatusReport_MirrorsTheToolCode()
+    {
+        // The code as well as the number: a controller that names its tools reports both, and
+        // #<_selected_tool> asks for the code.
+        using var updater = CreateUpdater();
+
+        SendReport(r => r.ToolCode = "probe");
+
+        _state.ToolCode.Should().Be("probe");
+    }
+
+    [Fact]
+    public void StatusReport_DerivesTheToolLengthOffsetFromTheOffsetTheControllerReports()
+    {
+        // §5.5: WCO = CoordinateSystemOrigin + G92Offset + ToolOffset. The controller reports the
+        // sum, so what a G43 applied is the part left over — the only place the value exists.
+        using var updater = CreateUpdater();
+
+        _offsets.SetOffset(1, new Point3D(10d, 20d, -5d));   // G54
+        _state.SetG92Offset(new Point6D { Z = 1d });
+
+        SendReport(r =>
+        {
+            r.WorkCoordinateSystem = "G54";
+            r.HasWorkCoordinateOffset = true;
+            r.WorkCoordinateOffset = new Point6D { X = 10d, Y = 20d, Z = -5d + 1d - 12.5d };
+        });
+
+        _state.GetToolOffset().X.Should().Be(0d);
+        _state.GetToolOffset().Y.Should().Be(0d);
+        _state.GetToolOffset().Z.Should().Be(-12.5d);
+    }
+
+    [Fact]
+    public void StatusReport_WithoutAWorkCoordinateSystem_UsesTheOneTheModelKnows()
+    {
+        // The simulator's status report carries no WCS field, so the system the origin is read for
+        // is the one the model knows it is in.
+        using var updater = CreateUpdater();
+
+        _offsets.SetOffset(1, new Point3D(0d, 0d, -5d));   // G54
+
+        SendReport(r =>
+        {
+            r.HasWorkCoordinateOffset = true;
+            r.WorkCoordinateOffset = new Point6D { Z = -5d - 12.5d };
+        });
+
+        _state.GetToolOffset().Z.Should().Be(-12.5d);
+    }
+
+    [Fact]
+    public void StatusReport_BeforeTheWorkOffsetsAreRead_LeavesTheToolOffsetAlone()
+    {
+        // Without the controller's $# the origin is unknown, so the whole work offset would be
+        // read as tool offset. Nothing is derived until the origins are there.
+        using var updater = CreateUpdater();
+
+        SendReport(r =>
+        {
+            r.WorkCoordinateSystem = "G54";
+            r.HasWorkCoordinateOffset = true;
+            r.WorkCoordinateOffset = new Point6D { Z = -30d };
+        });
+
+        _state.GetToolOffset().Z.Should().Be(0d);
+    }
+
+    [Fact]
+    public void StatusReport_WithoutAWorkCoordinateOffset_LeavesTheToolOffsetAlone()
+    {
+        using var updater = CreateUpdater();
+
+        _offsets.SetOffset(1, new Point3D(10d, 0d, 0d));
+
+        SendReport(r => r.MachinePosition = new Point6D { X = 1d });
+
+        _state.GetToolOffset().Z.Should().Be(0d);
     }
 
     private static ControllerSetting Setting(int id, string value) => new(id, value);

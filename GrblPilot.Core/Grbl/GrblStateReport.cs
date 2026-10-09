@@ -26,7 +26,6 @@ public class GrblStateReport : ControllerState
     public int ProbeIndex { get; set; } = 0;
     public int PWM { get; set; } = 0;
 
-    public string Tool { get; set; } = string.Empty;
     public bool IsTloReferenceSet { get; set; }
     public bool IsMPGActive { get; set; }
 

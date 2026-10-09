@@ -233,4 +233,75 @@ public class MachineStateViewTests
         evaluator.GetNumberedParameter(5400).Should().Be(5d);
         evaluator.GetNamedParameter(GrblPilot.Core.Expressions.NamedParam.current_tool).Should().Be(5d);
     }
+
+    [Fact]
+    public void SelectedTool_ReadsTheCodeTheControllerReported()
+    {
+        // A controller names a tool as well as numbering it; #<_selected_tool> is the parameter that
+        // asks for the name, and it heard -1 however the controller answered.
+        _state.SetToolCode("3");
+
+        CreateView().SelectedTool!.Code.Should().Be("3");
+    }
+
+    [Fact]
+    public void SelectedTool_WithNoToolLoaded_IsNull()
+    {
+        CreateView().SelectedTool.Should().BeNull();
+    }
+
+    [Fact]
+    public void SelectedToolNumber_ThroughTheView_Evaluates()
+    {
+        _state.SetToolCode("7");
+
+        var evaluator = new GrblPilot.Core.Expressions.NGCExpr(CreateView());
+
+        evaluator.GetNamedParameter(GrblPilot.Core.Expressions.NamedParam.selected_tool).Should().Be(7d);
+    }
+
+    [Fact]
+    public void SelectedTool_WithNoControllerAnswer_EvaluatesToMinusOne()
+    {
+        var evaluator = new GrblPilot.Core.Expressions.NGCExpr(CreateView());
+
+        evaluator.GetNamedParameter(GrblPilot.Core.Expressions.NamedParam.selected_tool)
+            .Should().Be(-1d, "LinuxCNC's 'no tool', so a program gating on it reads no");
+    }
+
+    [Fact]
+    public void GetToolOffset_ReadsTheOffsetTheControllerHasInForce()
+    {
+        _state.SetToolOffset(new Point6D { Z = -12.5d });
+
+        MachineStateView view = CreateView();
+
+        view.GetToolOffset(0).Should().Be(0d);
+        view.GetToolOffset(2).Should().Be(-12.5d);
+        view.GetToolOffset(42).Should().Be(0d, "an axis that does not exist");
+    }
+
+    [Fact]
+    public void ToolLengthOffset_ReportsWhetherAnOffsetIsInForce()
+    {
+        CreateView().ToolLengthOffset.Should().Be(GrblPilot.Core.GCode.Enums.ToolLengthOffset.Cancel);
+
+        _state.SetToolOffset(new Point6D { Z = -12.5d });
+
+        CreateView().ToolLengthOffset.Should().Be(GrblPilot.Core.GCode.Enums.ToolLengthOffset.Enable);
+    }
+
+    [Fact]
+    public void ToolOffsetParameters_ThroughTheView_Evaluate()
+    {
+        // #5401..#5409 is the offset of the tool in the spindle and #<_tool_offset> says whether one
+        // is in force. Both read a field nothing ever wrote, so every program heard zero.
+        _state.SetToolOffset(new Point6D { Z = -12.5d });
+
+        var evaluator = new GrblPilot.Core.Expressions.NGCExpr(CreateView());
+
+        evaluator.GetNumberedParameter(5401).Should().Be(0d, "the X axis of the offset");
+        evaluator.GetNumberedParameter(5403).Should().Be(-12.5d, "the Z axis of the offset");
+        evaluator.GetNamedParameter(GrblPilot.Core.Expressions.NamedParam.tool_offset).Should().Be(1d);
+    }
 }
