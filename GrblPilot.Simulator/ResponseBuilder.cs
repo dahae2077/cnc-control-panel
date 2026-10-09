@@ -138,7 +138,7 @@ public class ResponseBuilder
         }
     }
 
-    /// <summary>$# GCode parameters (coordinate offsets).</summary>
+    /// <summary>$# GCode parameters (coordinate offsets, and the tool table the machine keeps).</summary>
     public string[] GetNgcParameters()
     {
         var lines = new List<string>();
@@ -152,6 +152,15 @@ public class ResponseBuilder
         }
         lines.Add(string.Create(CultureInfo.InvariantCulture,
             $"[G92:{_machine.G92OffsetX:F3},{_machine.G92OffsetY:F3},{_machine.G92OffsetZ:F3}]"));
+
+        // The table the machine keeps, in tool-number order so the answer is the same every time.
+        // Only the length is modelled: it is the one thing a G10 L1 can carry that the app writes
+        // (see GCodeInterpreter), so the diameter and the description are grblHAL's own [TLB:…]
+        // fields left at zero and empty rather than invented.
+        foreach (int tool in _machine.ToolLengths.Keys.Order())
+            lines.Add(string.Create(CultureInfo.InvariantCulture,
+                $"[TLB:{tool}:0.000,0.000,{_machine.ToolLengths[tool]:F3}:0.000:]"));
+
         lines.Add("ok");
         return lines.ToArray();
     }

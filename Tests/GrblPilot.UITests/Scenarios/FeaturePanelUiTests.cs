@@ -338,7 +338,7 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
         RunScenario("panel-tools", (session, _) =>
             AssertViewLaysOut<ToolView, ToolViewModel>(session, "tool.view",
                 "tool.button.add", "tool.button.remove", "tool.button.save", "tool.button.load",
-                "tool.button.write", "tool.button.apply", "tool.button.cancel",
+                "tool.button.read", "tool.button.write", "tool.button.apply", "tool.button.cancel",
                 "tool.list", "tool.text.status"));
 
     [Fact]

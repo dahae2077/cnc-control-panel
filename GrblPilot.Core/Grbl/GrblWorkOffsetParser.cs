@@ -45,6 +45,12 @@ public static class GrblWorkOffsetParser
                 continue;
 
             string code = inner[..colon];
+
+            // A coordinate system's code is a G-code ("G54", "G92"). The same response also carries
+            // the controller's tool table ([TLB:…]), which names a tool rather than a system.
+            if (!code.StartsWith('G'))
+                continue;
+
             string[] parts = inner[(colon + 1)..].Split(',');
 
             var point = new Point6D();

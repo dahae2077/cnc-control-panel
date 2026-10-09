@@ -104,6 +104,12 @@ public interface IControllerProtocol : IControllerSettings
     // --- Tool table ---
 
     /// <summary>
+    /// Read the tool table the controller keeps (<c>$#</c>), so the panel can show what the machine
+    /// holds rather than only what has been written to it.
+    /// </summary>
+    Task<IReadOnlyList<ControllerToolEntry>> LoadToolTableAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// Write one tool's length offset into the controller's tool table, where a program's
     /// <c>G43 H…</c> finds it. The table is the controller's to keep: written once, it outlives the
     /// reset a run begins with.

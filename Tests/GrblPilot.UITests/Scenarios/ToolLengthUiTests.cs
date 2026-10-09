@@ -61,6 +61,48 @@ public sealed class ToolLengthUiTests(ITestOutputHelper output) : UiTestBase(out
             session.Ui.Capture(artifacts.ScreenPath);
         });
 
+    [Fact]
+    public void TheToolsPanel_ReadsTheTableBackFromTheController() =>
+        RunScenario("tools-read-controller-table", (session, artifacts) =>
+        {
+            using var simulator = new SimulatorFixture(session.Log);
+            Connect(session, simulator);
+
+            ToolViewModel tools = session.Services.GetRequiredService<ToolViewModel>();
+            session.Ui.SelectTab("shell.tab.tools");
+
+            // 한 줄을 만들어 컨트롤러 표에 적는다 — 이제 그 길이를 들고 있는 쪽은 기계다.
+            session.Ui.Invoke("tool.button.add");
+            session.Ui.SetValue("tool.box.lengthOffset.1", "-12.5");
+
+            session.Ui.WaitFor(() => tools.CanWrite, TimeSpan.FromSeconds(5))
+                   .Should().BeTrue("연결됐고 공구가 골라졌으면 쓰기 버튼이 살아 있어야 한다\n" +
+                                    session.DumpState());
+
+            session.Ui.Invoke("tool.button.write");
+            session.Ui.WaitFor(() => SentLines(session, "G10 L1 P1 Z-12.500").Count > 0,
+                               TimeSpan.FromSeconds(5))
+                   .Should().BeTrue("컨트롤러의 툴 테이블에 길이가 들어가야 한다\n" + session.DumpState());
+
+            // 화면의 값을 다른 수로 바꿔 둔다: 읽어 온 줄이 컨트롤러에서 온 것임을 가르는 조건이다.
+            session.Ui.SetValue("tool.box.lengthOffset.1", "-99");
+
+            session.Ui.Invoke("tool.button.read");
+
+            // 그려진 상자의 값까지 본다 — VM 만 맞고 화면이 안 따라오는 결함을 막는다. peer 이름이
+            // 아니라 TextBox 의 Text 를 읽어야 한다(이름은 라벨이라 값이 아니다).
+            session.Ui.WaitFor(() => tools.Tools.Count == 1
+                                     && session.Ui.Find("tool.box.lengthOffset.1")
+                                            is System.Windows.Controls.TextBox drawn
+                                     && drawn.Text == "-12.5",
+                               TimeSpan.FromSeconds(5))
+                   .Should().BeTrue("컨트롤러가 들고 있는 표가 화면에 와야 한다\n" + session.DumpState());
+
+            tools.Tools[0].ToolNumber.Should().Be(1);
+
+            session.Ui.Capture(artifacts.ScreenPath);
+        });
+
     /// <summary>Lines the controller received that contain <paramref name="needle"/>.</summary>
     private static List<string> SentLines(UiSession session, string needle) =>
         session.Log.Lines.Where(line => line.Contains(needle)).ToList();

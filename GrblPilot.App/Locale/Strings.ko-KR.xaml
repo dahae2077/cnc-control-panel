@@ -83,7 +83,8 @@
     <sys:String x:Key="Tool_ColumnType">종류</sys:String>
     <sys:String x:Key="Tool_ColumnComment">비고</sys:String>
     <sys:String x:Key="Tool_Table_Empty">공구 테이블이 비어 있습니다. '공구 추가'를 누르거나 컨트롤러에서 공구 목록을 읽어 오십시오.</sys:String>
-    <!-- 컨트롤러에 닿는 세 버튼: 앱의 표를 컨트롤러의 표에 남기고, 그 길이를 적용/해제한다. -->
+    <!-- 컨트롤러에 닿는 버튼: 표를 읽어 오고, 앱의 표를 컨트롤러의 표에 남기고, 그 길이를 적용/해제한다. -->
+    <sys:String x:Key="Tool_ReadFromController">컨트롤러에서 읽기</sys:String>
     <sys:String x:Key="Tool_WriteLength">컨트롤러에 쓰기</sys:String>
     <sys:String x:Key="Tool_ApplyLength">길이 적용 (G43)</sys:String>
     <sys:String x:Key="Tool_CancelLength">길이 해제 (G49)</sys:String>

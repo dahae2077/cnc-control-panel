@@ -169,16 +169,66 @@ public partial class ToolViewModel : ObservableObject, IToolLengthSource
     /// nothing it does can reach a machine that is not there.
     /// </summary>
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ReadFromControllerCommand))]
     [NotifyCanExecuteChangedFor(nameof(WriteLengthCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplyLengthCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelLengthCommand))]
     private bool _isControllerConnected;
 
-    /// <summary>Whether the length-offset commands have anywhere to go.</summary>
+    /// <summary>Whether the commands that need a link have anywhere to go.</summary>
     public bool CanControl => IsControllerConnected;
 
     /// <summary>Whether a tool is selected to write or apply a length for, on an open link.</summary>
     public bool CanWrite => IsControllerConnected && SelectedTool is { ToolNumber: > 0 };
+
+    /// <summary>
+    /// Read the table the controller keeps back into the panel — what the machine holds once a length
+    /// was written into it, which the app's own file cannot say.
+    /// </summary>
+    /// <remarks>
+    /// What came back replaces the rows, because the panel is then showing the machine. An answer
+    /// listing no tool leaves them alone: a controller that keeps no table is not the operator's rows
+    /// being wrong, and a press that wiped them would destroy work.
+    /// </remarks>
+    [RelayCommand(CanExecute = nameof(CanControl))]
+    private async Task ReadFromControllerAsync(CancellationToken ct)
+    {
+        try
+        {
+            IReadOnlyList<ControllerToolEntry> entries = await _controller.LoadToolTableAsync(ct);
+
+            if (entries.Count == 0)
+            {
+                _diagnostics.LogTrace(
+                    "The controller holds no tool table; the table is left as it is.");
+                StatusMessage = "The controller holds no tool table; the table is left as it is.";
+                return;
+            }
+
+            Replace(entries.Select(entry => new ToolEntry
+            {
+                ToolNumber = entry.ToolNumber,
+                Description = entry.Description,
+                Diameter = entry.Diameter,
+                OffsetX = entry.Offset.X,
+                OffsetY = entry.Offset.Y,
+                LengthOffset = entry.Offset.Z
+            }).ToList());
+
+            _diagnostics.LogTrace($"Read {Tools.Count} tools from the controller.");
+            StatusMessage = $"Read {Tools.Count} tools from the controller.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Read cancelled.";
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.LogWarning(
+                $"Failed to read the tool table from the controller: {ex.Message}");
+            StatusMessage = $"Read failed: {ex.Message}";
+        }
+    }
 
     /// <summary>
     /// Write the selected tool's length into the controller's own tool table, so a program's

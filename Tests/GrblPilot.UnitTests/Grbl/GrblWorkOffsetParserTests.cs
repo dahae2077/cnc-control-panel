@@ -59,4 +59,16 @@ public class GrblWorkOffsetParserTests
         offsets["G54"].X.Should().Be(0d, "a field the controller mangled must not abort the read");
         offsets["G54"].Y.Should().Be(20d);
     }
+
+    [Fact]
+    public void Parse_DoesNotReadAToolTableLineAsACoordinateSystem()
+    {
+        // $# carries the tool table on the same response; a TLB line names a tool, not a system, and
+        // a "TLB" entry in the offset table is a key nothing consumes.
+        var offsets = GrblWorkOffsetParser.Parse(
+            "[G54:10.000,0.000,0.000,0.000]\n[TLB:1:0.000,0.000,5.000:6.0:Drill]");
+
+        offsets.Should().HaveCount(1);
+        offsets.Should().NotContainKey("TLB");
+    }
 }

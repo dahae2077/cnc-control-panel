@@ -133,4 +133,27 @@ public class ToolTableTests
 
         Assert.Contains("|WCO:0.000,0.000,-12.500", builder.BuildStatusReport());
     }
+
+    [Fact]
+    public async Task TheNgcParameters_CarryTheToolTableTheControllerKeeps()
+    {
+        // 앱이 컨트롤러 표를 읽어 올 수 있어야 한다 — 쓰기(G10 L1)만 있고 읽기가 없으면 기계가
+        // 들고 있는 것과 화면이 영영 다르다.
+        await ExecuteAsync("G10 L1 P7 Z-12.5");
+        await ExecuteAsync("G10 L1 P3 Z4.0");
+
+        var builder = new ResponseBuilder(_machine, _config);
+        string[] response = builder.GetNgcParameters();
+
+        Assert.Contains("[TLB:3:0.000,0.000,4.000:0.000:]", response);
+        Assert.Contains("[TLB:7:0.000,0.000,-12.500:0.000:]", response);
+    }
+
+    [Fact]
+    public void AnEmptyToolTable_ReportsNoTlbLines()
+    {
+        var builder = new ResponseBuilder(_machine, _config);
+
+        Assert.DoesNotContain(builder.GetNgcParameters(), line => line.StartsWith("[TLB:"));
+    }
 }

@@ -38,10 +38,14 @@
                     Command="{Binding LoadToolsCommand}"
                     AutomationProperties.AutomationId="tool.button.load" />
 
-            <!-- Whether the controller's own table can be written to. The panel's rows are the
-                 app's table; these three are what reach the machine, and each is disabled until
-                 there is a link and a row to act on — a press that nothing answers is the defect
-                 they exist to avoid. -->
+            <!-- What reaches the controller. The panel's rows are the app's table; the read brings
+                 back what the machine holds, and the three below are what change it. Each is
+                 disabled until there is a link (and a row to act on) — a press that nothing answers
+                 is the defect they exist to avoid. -->
+            <Button Style="{StaticResource TouchButton}" MinWidth="88"
+                    Content="{DynamicResource Tool_ReadFromController}"
+                    Command="{Binding ReadFromControllerCommand}"
+                    AutomationProperties.AutomationId="tool.button.read" />
             <Button Style="{StaticResource TouchButton}" MinWidth="88"
                     Content="{DynamicResource Tool_WriteLength}"
                     Command="{Binding WriteLengthCommand}"

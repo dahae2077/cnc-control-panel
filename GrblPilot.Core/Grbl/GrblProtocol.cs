@@ -280,8 +280,8 @@ public class GrblProtocol : IControllerProtocol, IDisposable
 
     public async Task<IReadOnlyDictionary<string, Point6D>> LoadWorkOffsetsAsync(CancellationToken ct = default)
     {
-        string response = await SendAndWaitAsync(GrblConstants.CMD_GETNGCPARAMETERS, ct).ConfigureAwait(false);
-        return GrblWorkOffsetParser.Parse(response);
+        IReadOnlyList<string> lines = await ReadNgcParametersAsync(ct).ConfigureAwait(false);
+        return GrblWorkOffsetParser.Parse(string.Join('\n', lines));
     }
 
     public Task SaveWorkOffsetAsync(string system, Point6D offset, CancellationToken ct = default)
@@ -293,6 +293,24 @@ public class GrblProtocol : IControllerProtocol, IDisposable
     #endregion
 
     #region Tool table
+
+    public async Task<IReadOnlyList<ControllerToolEntry>> LoadToolTableAsync(CancellationToken ct = default)
+    {
+        // A grblHAL controller lists its tool table on the same $# response (agent/specs/
+        // grblhal-protocol.md §6.6), so one exchange answers the offsets and the table together.
+        IReadOnlyList<string> lines = await ReadNgcParametersAsync(ct).ConfigureAwait(false);
+        return GrblToolTableParser.Parse(string.Join('\n', lines));
+    }
+
+    /// <summary>The lines a <c>$#</c> request answers with — the whole burst.</summary>
+    /// <remarks>
+    /// <c>$#</c> answers with one line per coordinate system, then the tool table, then <c>ok</c>.
+    /// Waiting for a single answer line (as <see cref="SendAndWaitAsync"/> does) returns the first
+    /// line only, which leaves every system but G54 and the whole tool table unread. Bracketed lines
+    /// are the answer here, the opposite of a settings dump.
+    /// </remarks>
+    private Task<IReadOnlyList<string>> ReadNgcParametersAsync(CancellationToken ct) =>
+        SendAndCollectAsync(GrblConstants.CMD_GETNGCPARAMETERS, includeBracketed: true, ct);
 
     public Task SetToolLengthAsync(int toolNumber, double length, CancellationToken ct = default)
     {
