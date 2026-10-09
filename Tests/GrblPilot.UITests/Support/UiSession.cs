@@ -76,11 +76,22 @@ public sealed class UiSession : IDisposable
     /// renderer produces real pixels — a window that is never shown renders nothing at all
     /// (measured: 0 pixels).
     /// </summary>
-    public static UiSession Start()
+    /// <param name="configure">
+    /// Extra registrations for this run, after the real composition root. It exists for the services
+    /// that keep the operator's own files: a scenario that saves settings or macros must not write the
+    /// files someone has defined, so it registers the in-memory store instead — and then what the
+    /// panel shows is the same for every run, which is what makes an assertion about an empty list
+    /// mean anything. Everything else comes up exactly as production does.
+    /// </param>
+    public static UiSession Start(Action<IServiceCollection>? configure = null)
     {
         var log = new UiLogCapture();
         IHost host = Host.CreateDefaultBuilder([])
-            .ConfigureServices(services => services.AddGrblPilotApp())
+            .ConfigureServices(services =>
+            {
+                services.AddGrblPilotApp();
+                configure?.Invoke(services);
+            })
             .ConfigureLogging(logging =>
             {
                 // Trace level: IDiagnosticsService logs the interesting startup detail there.

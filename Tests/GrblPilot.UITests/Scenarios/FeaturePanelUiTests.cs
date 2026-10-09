@@ -10,6 +10,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using GrblPilot.Core.Macros;
 using GrblPilot.UI.Features.Macros;
 using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Offsets;
@@ -349,11 +350,20 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
                 "settings.list", "settings.button.export", "settings.button.import",
                 "settings.button.save", "settings.button.restore"));
 
+    /// <summary>
+    /// The macro panel as an operator with no macros defined meets it: the way into the editor, and the
+    /// line telling them how to add one.
+    /// </summary>
+    /// <remarks>
+    /// The macros are the operator's own file, so the scenario registers the in-memory store: without
+    /// it, "nothing defined yet" would depend on whose machine ran the suite.
+    /// </remarks>
     [Fact]
     public void TheMacroPanel_LaysOutOnItsOwn() =>
         RunScenario("panel-macros", (session, _) =>
-            AssertViewLaysOut<MacroExecuteView, MacroExecuteViewModel>(session, "macro.view",
-                "macro.list", "macro.text.empty"));
+                AssertViewLaysOut<MacroExecuteView, MacroExecuteViewModel>(session, "macro.view",
+                    "macro.list", "macro.button.manage", "macro.text.empty"),
+            services => services.AddSingleton<IMacroStore, InMemoryMacroStore>());
 
     /// <summary>Resolves the ViewModel from the container and hosts the view on an inactive window.</summary>
     private static void AssertViewLaysOut<TView, TViewModel>(UiSession session, string rootId,

@@ -45,6 +45,7 @@ using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Lathe;
 using GrblPilot.Core.Machine;
+using GrblPilot.Core.Macros;
 using GrblPilot.Core.Milling;
 using GrblPilot.Core.Probing;
 using GrblPilot.Core.Protocol;
@@ -114,6 +115,10 @@ public static class ServiceCollectionExtensions
         // The probing panel's one command: a probe is a single line, not a program, so it does not go
         // through the job runner — it goes down the link on its own and is answered by [PRB:…].
         services.AddSingleton<IProbeRunner, ProbeRunner>();
+
+        // A macro the operator presses: its lines go out on the streamer above, one at a time, so a
+        // macro pressed mid-job cannot make the two count each other's acknowledgements.
+        services.AddSingleton<IMacroRunner, MacroRunner>();
 
         // Controller link
         services.AddSingleton<ICommunicationStream, NullCommunicationStream>();

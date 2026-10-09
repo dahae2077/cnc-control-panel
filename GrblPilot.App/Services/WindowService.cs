@@ -10,12 +10,14 @@ using GrblPilot.Core.Diagnostics;
 using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Features.Connection;
 using GrblPilot.UI.Features.Job;
+using GrblPilot.UI.Features.Macros;
 using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.ToolWindows;
 using GrblPilot.UI.Services;
 using GrblPilot.App.Features.AppConfig;
 using GrblPilot.App.Features.Connection;
 using GrblPilot.App.Features.Job;
+using GrblPilot.App.Features.Macros;
 using GrblPilot.App.Features.Settings;
 using GrblPilot.App.Features.ToolWindows;
 
@@ -146,6 +148,12 @@ public sealed class WindowService : IWindowService
                 // Small and to the point: the machine is standing still until this is answered.
                 window = Host(new ToolChangePromptView(), "dialog.toolChange",
                     Text("Window_ToolChange", "Tool change"), 480, 240);
+                break;
+            case MacroEditorViewModel:
+                // The macro editor: a list on the left, the selected macro's name and GCode on the
+                // right, and the buttons that add, remove and save underneath.
+                window = Host(new MacroManagerView(), "dialog.macroEditor",
+                    Text("Window_MacroEditor", "Macro editor"), 780, 560);
                 break;
             default:
                 window = null!;

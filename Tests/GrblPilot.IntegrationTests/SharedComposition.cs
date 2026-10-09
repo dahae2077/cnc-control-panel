@@ -11,6 +11,7 @@
 
 using GrblPilot.Core.Diagnostics;
 using GrblPilot.Core.Extensions;
+using GrblPilot.Core.Macros;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Extensions;
 using GrblPilot.UI.Features.AppConfig;
@@ -34,6 +35,12 @@ internal static class SharedComposition
         services.AddGrblPilotInfrastructure();
         services.AddSingleton<IMessageBoxService, SilentMessageBox>();
         services.AddSingleton<IAppConfigService, MemoryAppConfig>();
+
+        // The operator's macros as well: Infrastructure registers the file-backed store, and a test
+        // must neither read nor write the macro file the operator has defined. Registered after it,
+        // so this is the one a resolved ViewModel gets.
+        services.AddSingleton<IMacroStore, InMemoryMacroStore>();
+
         services.AddGrblPilotUI();
 
         return services;

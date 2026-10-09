@@ -1,5 +1,6 @@
 using GrblPilot.Core.Extensions;
 using GrblPilot.Core.GCode.Viewer;
+using GrblPilot.Core.Macros;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Features;
 using GrblPilot.UI.Extensions;
@@ -58,7 +59,7 @@ public class FeatureModuleTests
             typeof(JobEtaViewModel), typeof(ToolChangePromptViewModel),
         ],
         ["Mdi"] = [typeof(MDIViewModel)],
-        ["Macro"] = [typeof(MacroExecuteViewModel)],
+        ["Macro"] = [typeof(MacroExecuteViewModel), typeof(MacroEditorViewModel)],
         ["Console"] = [typeof(ConsoleViewModel)],
         ["Offsets"] = [typeof(OffsetViewModel)],
         ["Tools"] = [typeof(ToolViewModel)],
@@ -84,6 +85,11 @@ public class FeatureModuleTests
         // A program's G43 H… reads the tool table. The controller reports its work offsets, not the
         // lengths of the tools, so the panel that owns the table is what the viewer asks.
         ["Tools"] = [typeof(IToolLengthSource)],
+
+        // The macros the operator defined, kept between runs. The panel and the editor work on one
+        // set, so the feature that owns them is the one that says where they are kept — and a head
+        // without a disk still gets the in-memory default rather than a panel that cannot be built.
+        ["Macro"] = [typeof(IMacroStore)],
     };
 
     [Fact]

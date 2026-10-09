@@ -4,47 +4,63 @@
              xmlns:vm="clr-namespace:GrblPilot.UI.Features.Macros;assembly=GrblPilot.UI"
              AutomationProperties.AutomationId="macro.view">
 
-    <!-- A widget in the widget column, not a flyout: the card spans the column, so the fixed width
-         and the close button the Avalonia port carried are both gone — nothing was subscribed to
-         that button's OnClose, so it did nothing, and a panel that cannot be reopened has no
-         business offering to close itself. The colours are the dark ones every other panel uses
-         (the ported light background read as a defect once the panel stopped being a flyout).
-         The list keeps a fixed height because a vertical WrapPanel needs one to wrap into columns.
-         The "Edit" button is gone with the no-op editor service it called: a button that opens
-         nothing is the defect this panel was reviewed for. -->
+    <!-- A widget in the widget column, not a flyout: the card spans the column, so it keeps the fixed
+         height the column's other panels have (the column must fit without a scrollbar) and the dark
+         colours every other panel uses. No close button: the panel is part of the screen and a panel
+         that cannot be reopened has no business offering to close itself.
+
+         The "Edit" button is back with an editor behind it. It was removed with the no-op editor
+         service it used to call — a button that opens nothing is the defect this panel was reviewed
+         for — and what replaced it is a real dialog (MacroManagerView) that writes the set the buttons
+         here are built from. Each button's AutomationId comes from the macro's own position, so a
+         scenario can name the button it means without depending on its label.
+
+         The list keeps a fixed height because a vertical WrapPanel needs one to wrap into columns. -->
     <Border BorderBrush="#555" BorderThickness="1" CornerRadius="3"
             Background="#2D2D2D" Height="220" Margin="0,0,0,4" Padding="6">
-        <Grid>
-            <!-- Macro button list (wrapped). Avalonia binds the command through the visual ancestor
-                 with a cast; WPF's RelativeSource does the same without one. -->
-            <ItemsControl ItemsSource="{Binding Macros}"
-                          AutomationProperties.AutomationId="macro.list">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel Height="180" Margin="0,5,0,0"
-                                   Orientation="Vertical" ItemWidth="145"
-                                   VerticalAlignment="Top" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Button Width="140" Height="25" Focusable="False"
-                                Margin="5,3,0,0" VerticalAlignment="Top"
-                                Content="{Binding Name}" Tag="{Binding Id}"
-                                Command="{Binding DataContext.ExecuteMacroCommand,
-                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                CommandParameter="{Binding}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+        <DockPanel>
+            <!-- The way in and out of the macro set. What the editor saves is on the buttons above
+                 it by the time this is pressed again. -->
+            <Button DockPanel.Dock="Bottom" Height="25" Margin="0,4,0,0"
+                    Focusable="False"
+                    Content="{DynamicResource Macro_Button_Manage}"
+                    Command="{Binding OpenEditorCommand}"
+                    AutomationProperties.AutomationId="macro.button.manage" />
 
-            <!-- Empty-collection message -->
-            <TextBlock Text="{DynamicResource Macro_EmptyList}"
-                       TextWrapping="Wrap"
-                       Visibility="{Binding IsMessageVisible, Converter={StaticResource BoolToVisibility}}"
-                       HorizontalAlignment="Center"
-                       Margin="0,80,0,0" VerticalAlignment="Top"
-                       AutomationProperties.AutomationId="macro.text.empty" />
-        </Grid>
+            <Grid>
+                <!-- Macro button list (wrapped). The command is reached through the visual ancestor:
+                     the buttons are data, so they have no command of their own. -->
+                <ItemsControl ItemsSource="{Binding Macros}"
+                              AutomationProperties.AutomationId="macro.list">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Height="170" Margin="0,5,0,0"
+                                       Orientation="Vertical" ItemWidth="145"
+                                       VerticalAlignment="Top" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Width="140" Height="25" Focusable="False"
+                                    Margin="5,3,0,0" VerticalAlignment="Top"
+                                    Content="{Binding Name}" Tag="{Binding Id}"
+                                    Command="{Binding DataContext.ExecuteMacroCommand,
+                                        RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding}"
+                                    AutomationProperties.AutomationId="{Binding Id,
+                                        StringFormat='macro.button.{0}'}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Empty-collection message -->
+                <TextBlock Text="{DynamicResource Macro_EmptyList}"
+                           TextWrapping="Wrap"
+                           Visibility="{Binding IsMessageVisible, Converter={StaticResource BoolToVisibility}}"
+                           HorizontalAlignment="Center"
+                           Margin="0,80,0,0" VerticalAlignment="Top"
+                           AutomationProperties.AutomationId="macro.text.empty" />
+            </Grid>
+        </DockPanel>
     </Border>
 </UserControl>

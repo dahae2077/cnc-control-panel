@@ -36,6 +36,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 using Microsoft.Extensions.DependencyInjection;
 using GrblPilot.Core.Communication;
+using GrblPilot.Core.Macros;
+using GrblPilot.Infrastructure.Macros;
 
 namespace GrblPilot.Infrastructure;
 
@@ -63,6 +65,12 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<IStreamFactory>()));
 
         services.AddSingleton<ICommunicationService, CommunicationService>();
+
+        // The operator's macros live in their own file, written where the app keeps its settings. The
+        // UI layer's default keeps them in memory, so a headless composition still has a working
+        // panel; this is the registration that makes them outlive the session.
+        services.AddSingleton<IMacroStore, JsonMacroStore>();
+
         return services;
     }
 }

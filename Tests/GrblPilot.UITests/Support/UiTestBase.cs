@@ -33,7 +33,12 @@ public abstract class UiTestBase
     /// scenario body, so a scenario that starts stealing focus fails here instead of silently
     /// disturbing whoever is using the machine.
     /// </summary>
-    protected void RunScenario(string name, Action<UiSession, UiArtifacts> scenario)
+    /// <param name="configure">
+    /// Extra registrations for this run, after the real composition root — for a scenario that would
+    /// otherwise write one of the operator's own files (see <see cref="UiSession.Start"/>).
+    /// </param>
+    protected void RunScenario(string name, Action<UiSession, UiArtifacts> scenario,
+                               Action<IServiceCollection>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(scenario);
 
@@ -50,7 +55,7 @@ public abstract class UiTestBase
             UiSession? session = null;
             try
             {
-                session = UiSession.Start();
+                session = UiSession.Start(configure);
                 session.Log.Write($"ui-test: scenario '{name}' started");
 
                 scenario(session, artifacts);
