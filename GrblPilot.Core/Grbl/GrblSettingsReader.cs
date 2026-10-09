@@ -120,13 +120,20 @@ public sealed class GrblSettingsReader
                 groupNames[gid] = parts[1];
         }
 
-        // 4. Assign group names and return sorted list
-        foreach (var detail in settings.Values)
+        // 4. Assign group names, then take what the controller said as the baseline
+        var loaded = settings.Values.OrderBy(d => d.Id).ToList();
+
+        foreach (ControllerSetting detail in loaded)
         {
             if (groupNames.TryGetValue(detail.GroupId, out var gname))
                 detail.GroupName = gname;
+
+            // Filling a setting assigns its value through the same property an operator types into,
+            // so the whole dump would otherwise read as edited. What the controller just reported is
+            // the value a later edit is measured against — nothing here is waiting to be written.
+            detail.AcceptChanges();
         }
 
-        return settings.Values.OrderBy(d => d.Id).ToList().AsReadOnly();
+        return loaded.AsReadOnly();
     }
 }
