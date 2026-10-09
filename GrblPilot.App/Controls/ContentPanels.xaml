@@ -40,6 +40,9 @@
          palette brush and does not follow the dark theme: measured on the Grbl settings tab, the
          list painted ~400px of light rows (from y=180 down) in an otherwise #252525 window. -->
     <SolidColorBrush x:Key="PanelRowBrush" Color="#2E2E2E" />
+    <!-- A row the operator has moved away from what the controller reported. The settings dialog
+         writes back exactly the changed rows, so which ones they are has to read at a glance. -->
+    <SolidColorBrush x:Key="PanelRowChangedBrush" Color="#3E3A25" />
 
     <!-- ── Page furniture ── -->
 

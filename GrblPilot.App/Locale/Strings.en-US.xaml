@@ -59,6 +59,11 @@
     <sys:String x:Key="Grbl_HomeTip">$H — Home the machine</sys:String>
     <sys:String x:Key="Grbl_UnlockTip">$X — Clear the alarm lock</sys:String>
     <sys:String x:Key="Settings_Import">Import</sys:String>
+    <sys:String x:Key="Settings_ExportTitle">Export controller settings</sys:String>
+    <sys:String x:Key="Settings_ImportTitle">Import controller settings</sys:String>
+    <sys:String x:Key="Settings_FileFilter">Settings file (*.txt)|*.txt|All files (*.*)|*.*</sys:String>
+    <sys:String x:Key="Settings_Filter">Find</sys:String>
+    <sys:String x:Key="Settings_NoMatch">No setting matches.</sys:String>
     <sys:String x:Key="Menu_Tools">Tools</sys:String>
     <sys:String x:Key="Tool_Add">Add tool</sys:String>
     <sys:String x:Key="Tool_Load">Load</sys:String>

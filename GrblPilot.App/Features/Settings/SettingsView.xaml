@@ -11,30 +11,51 @@
       ThemeMode=Dark — a white band with white text, in an otherwise #252525 window (measured from the
       captured tab). The rows now use the shared row brush, the unit and description are readable at
       arm's length (they were 10px), and the status line is 13px rather than 11px.
+
+      A row the operator has moved away from what the controller reported is tinted (PanelRowChangedBrush):
+      Save writes exactly those rows, so which ones they are has to be visible without reading every
+      value against the controller. The field is read on Save, which does not move focus.
+
+      About two hundred settings are not read top to bottom, so the list is searched: the filter matches
+      a setting's number, its name or its group, and rebuilds the grouped list as it is typed. The
+      table behind it is untouched — save and export walk every row, filter or no filter.
     -->
     <DockPanel Margin="16">
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}"
                    Text="{DynamicResource Settings_Title}" />
 
-        <!-- Top bar: the controller's load report on the left, Export/Import on the right. -->
-        <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Grid.Column="0" Text="{Binding StatusMessage}"
-                       Style="{StaticResource HintText}" Margin="0,0,12,0"
-                       AutomationProperties.AutomationId="settings.text.status" />
-            <Button Grid.Column="1" Style="{StaticResource TouchButton}"
-                    Content="{DynamicResource Settings_Export}"
-                    Command="{Binding ExportSettingsCommand}"
-                    AutomationProperties.AutomationId="settings.button.export" />
-            <Button Grid.Column="2" Style="{StaticResource TouchButton}"
-                    Content="{DynamicResource Settings_Import}"
-                    Command="{Binding ImportSettingsCommand}"
-                    AutomationProperties.AutomationId="settings.button.import" />
-        </Grid>
+        <!-- Top bar: the controller's load report on the left, Export/Import on the right, and the
+             search under them. -->
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding StatusMessage}"
+                           Style="{StaticResource HintText}" Margin="0,0,12,0"
+                           AutomationProperties.AutomationId="settings.text.status" />
+                <Button Grid.Column="1" Style="{StaticResource TouchButton}"
+                        Content="{DynamicResource Settings_Export}"
+                        IsEnabled="{Binding CanUseFiles}"
+                        Command="{Binding ExportSettingsCommand}"
+                        AutomationProperties.AutomationId="settings.button.export" />
+                <Button Grid.Column="2" Style="{StaticResource TouchButton}"
+                        Content="{DynamicResource Settings_Import}"
+                        IsEnabled="{Binding CanUseFiles}"
+                        Command="{Binding ImportSettingsCommand}"
+                        AutomationProperties.AutomationId="settings.button.import" />
+            </Grid>
+
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <TextBlock Style="{StaticResource FieldLabel}"
+                           Text="{DynamicResource Settings_Filter}" />
+                <TextBox Width="280" Style="{StaticResource TouchFieldCompact}" Margin="0"
+                         Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.AutomationId="settings.filter" />
+            </StackPanel>
+        </StackPanel>
 
         <!-- Bottom bar: Save / Restore -->
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
@@ -51,66 +72,94 @@
 
         <!-- Grouped settings with Expanders -->
         <Border Style="{StaticResource SectionCard}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding SettingGroups}"
-                              AutomationProperties.AutomationId="settings.list">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Expander Header="{Binding GroupName}" Margin="0,0,0,8"
-                                      ExpandDirection="Down" IsExpanded="True">
-                                <ItemsControl ItemsSource="{Binding Settings}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <!-- A row at a time: $number, name, the value box, its unit and
-                                                 what the setting does. The Avalonia view used the theme
-                                                 brush key SystemControlBackgroundAltHighBrush, which does
-                                                 not exist in WPF, so the port fell back to a system colour
-                                                 — that is what painted the white rows. -->
-                                            <Border Background="{StaticResource PanelRowBrush}"
-                                                    Margin="0,0,0,2" Padding="6,4">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="70" />
-                                                        <ColumnDefinition Width="220" />
-                                                        <ColumnDefinition Width="150" />
-                                                        <ColumnDefinition Width="100" />
-                                                        <ColumnDefinition Width="*" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <TextBlock Grid.Column="0"
-                                                               Text="{Binding Id, StringFormat='${0}'}"
-                                                               FontSize="15" FontWeight="Bold"
-                                                               Foreground="{StaticResource PanelTextMutedBrush}"
-                                                               VerticalAlignment="Center" Margin="4,0" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding Name}"
-                                                               FontSize="15"
-                                                               Foreground="{StaticResource PanelTextPrimaryBrush}"
-                                                               VerticalAlignment="Center"
-                                                               TextTrimming="CharacterEllipsis" />
-                                                    <!-- Read on Save, which does not move focus. -->
-                                                    <TextBox Grid.Column="2"
-                                                             Style="{StaticResource TouchFieldCompact}"
-                                                             Width="140"
-                                                             FontFamily="Consolas"
-                                                             Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" />
-                                                    <TextBlock Grid.Column="3" Text="{Binding Unit}"
-                                                               VerticalAlignment="Center" Margin="8,0,0,0"
-                                                               FontSize="13"
-                                                               Foreground="{StaticResource PanelTextSecondaryBrush}" />
-                                                    <TextBlock Grid.Column="4" Text="{Binding Description}"
-                                                               VerticalAlignment="Center"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               Margin="8,0,0,0" FontSize="13"
-                                                               Foreground="{StaticResource PanelTextMutedBrush}" />
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </Expander>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- A search that found nothing says so, rather than showing an empty page. -->
+                <TextBlock Grid.Row="0" Style="{StaticResource HintText}" Margin="0,0,0,8"
+                           Text="{DynamicResource Settings_NoMatch}"
+                           Visibility="{Binding HasMatches, Converter={StaticResource InverseBoolToVisibility}}"
+                           AutomationProperties.AutomationId="settings.text.nomatch" />
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding SettingGroups}"
+                                  AutomationProperties.AutomationId="settings.list">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Expander Header="{Binding GroupName}" Margin="0,0,0,8"
+                                          ExpandDirection="Down" IsExpanded="True">
+                                    <ItemsControl ItemsSource="{Binding Settings}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <!-- A row at a time: $number, name, the value box, its unit
+                                                     and what the setting does. The Avalonia view used the
+                                                     theme brush key SystemControlBackgroundAltHighBrush,
+                                                     which does not exist in WPF, so the port fell back to
+                                                     a system colour — that is what painted the white rows. -->
+                                                <Border Margin="0,0,0,2" Padding="6,4">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background"
+                                                                    Value="{StaticResource PanelRowBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsDirty}" Value="True">
+                                                                    <Setter Property="Background"
+                                                                            Value="{StaticResource PanelRowChangedBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="70" />
+                                                            <ColumnDefinition Width="220" />
+                                                            <ColumnDefinition Width="150" />
+                                                            <ColumnDefinition Width="100" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0"
+                                                                   Text="{Binding Id, StringFormat='${0}'}"
+                                                                   FontSize="15" FontWeight="Bold"
+                                                                   Foreground="{StaticResource PanelTextMutedBrush}"
+                                                                   VerticalAlignment="Center" Margin="4,0" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Name}"
+                                                                   FontSize="15"
+                                                                   Foreground="{StaticResource PanelTextPrimaryBrush}"
+                                                                   VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <!-- Read on Save, which does not move focus. The
+                                                             id names the row, so a scenario can type into
+                                                             the column the operator edits. -->
+                                                        <TextBox Grid.Column="2"
+                                                                 Style="{StaticResource TouchFieldCompact}"
+                                                                 Width="140"
+                                                                 FontFamily="Consolas"
+                                                                 Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
+                                                                 AutomationProperties.AutomationId="{Binding Id,
+                                                                     StringFormat='settings.box.value.{0}'}" />
+                                                        <TextBlock Grid.Column="3" Text="{Binding Unit}"
+                                                                   VerticalAlignment="Center" Margin="8,0,0,0"
+                                                                   FontSize="13"
+                                                                   Foreground="{StaticResource PanelTextSecondaryBrush}" />
+                                                        <TextBlock Grid.Column="4" Text="{Binding Description}"
+                                                                   VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   Margin="8,0,0,0" FontSize="13"
+                                                                   Foreground="{StaticResource PanelTextMutedBrush}" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Expander>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
         </Border>
     </DockPanel>
 </UserControl>

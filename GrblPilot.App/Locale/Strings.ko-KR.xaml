@@ -65,6 +65,11 @@
     <sys:String x:Key="Grbl_HomeTip">$H — 원점 복귀</sys:String>
     <sys:String x:Key="Grbl_UnlockTip">$X — 알람 잠금 해제</sys:String>
     <sys:String x:Key="Settings_Import">가져오기</sys:String>
+    <sys:String x:Key="Settings_ExportTitle">컨트롤러 설정 내보내기</sys:String>
+    <sys:String x:Key="Settings_ImportTitle">컨트롤러 설정 가져오기</sys:String>
+    <sys:String x:Key="Settings_FileFilter">설정 파일 (*.txt)|*.txt|모든 파일 (*.*)|*.*</sys:String>
+    <sys:String x:Key="Settings_Filter">찾기</sys:String>
+    <sys:String x:Key="Settings_NoMatch">찾는 설정이 없습니다.</sys:String>
     <sys:String x:Key="Menu_Tools">공구</sys:String>
     <sys:String x:Key="Tool_Add">공구 추가</sys:String>
     <sys:String x:Key="Tool_Load">불러오기</sys:String>
