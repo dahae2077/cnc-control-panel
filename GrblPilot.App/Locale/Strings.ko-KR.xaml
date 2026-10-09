@@ -39,6 +39,12 @@
     <sys:String x:Key="Viewer_SliceTip">경로를 평면으로 잘라 한쪽만 그립니다 — 단차나 벽에 가려 보이지 않던 경로를 확인할 때 씁니다</sys:String>
     <sys:String x:Key="Viewer_SliceAxis">축</sys:String>
     <sys:String x:Key="Viewer_SliceKeepAbove">위쪽 남김</sys:String>
+    <sys:String x:Key="Viewer_Play">재생</sys:String>
+    <sys:String x:Key="Viewer_Pause">일시정지</sys:String>
+    <sys:String x:Key="Viewer_PlaybackStop">정지</sys:String>
+    <sys:String x:Key="Viewer_PlaybackTip">기계를 움직이지 않고 프로그램을 뷰어에서 재생합니다 — 예상 시간대로 공구가 경로를 따라갑니다</sys:String>
+    <sys:String x:Key="Viewer_PlaybackStopTip">재생을 멈추고 처음으로 되돌립니다</sys:String>
+    <sys:String x:Key="Viewer_PlaybackSpeed">배속</sys:String>
     <sys:String x:Key="Viewer_View3DTip">자유 시점 — 좌드래그 이동, 우드래그(또는 가운데) 회전, 휠 확대(커서 기준), 가운데 더블클릭 맞춤</sys:String>
     <sys:String x:Key="Viewer_ViewXYTip">상면도(XY 평면)</sys:String>
     <sys:String x:Key="Viewer_ViewXZTip">정면도(XZ 평면)</sys:String>

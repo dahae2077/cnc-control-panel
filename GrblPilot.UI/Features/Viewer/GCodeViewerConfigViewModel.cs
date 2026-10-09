@@ -87,6 +87,7 @@ public partial class GCodeViewerConfigViewModel : ObservableObject
         _config.ShowMeasurement = _appConfig.GetBool(Section, nameof(_config.ShowMeasurement), _config.ShowMeasurement);
         _config.MeasureMode = (ViewerMeasureMode)_appConfig.GetInt(
             Section, nameof(_config.MeasureMode), (int)_config.MeasureMode);
+        _config.PlaybackSpeed = _appConfig.GetDouble(Section, nameof(_config.PlaybackSpeed), _config.PlaybackSpeed);
         _config.SliceEnabled = _appConfig.GetBool(Section, nameof(_config.SliceEnabled), _config.SliceEnabled);
         _config.SliceAxis = _appConfig.GetInt(Section, nameof(_config.SliceAxis), _config.SliceAxis);
         _config.SlicePosition = _appConfig.GetDouble(Section, nameof(_config.SlicePosition), _config.SlicePosition);

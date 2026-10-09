@@ -33,6 +33,12 @@
     <sys:String x:Key="Viewer_SliceTip">Cut the path with a plane and draw one side of it — for reading a path a step or a wall hides</sys:String>
     <sys:String x:Key="Viewer_SliceAxis">Axis</sys:String>
     <sys:String x:Key="Viewer_SliceKeepAbove">Keep above</sys:String>
+    <sys:String x:Key="Viewer_Play">Play</sys:String>
+    <sys:String x:Key="Viewer_Pause">Pause</sys:String>
+    <sys:String x:Key="Viewer_PlaybackStop">Stop</sys:String>
+    <sys:String x:Key="Viewer_PlaybackTip">Play the program through the viewer without moving the machine — the tool follows the path at the time the program is expected to take</sys:String>
+    <sys:String x:Key="Viewer_PlaybackStopTip">Stop the playback and go back to the start</sys:String>
+    <sys:String x:Key="Viewer_PlaybackSpeed">Speed</sys:String>
     <sys:String x:Key="Viewer_View3DTip">Free view — left-drag to pan, right-drag (or middle) to rotate, wheel zooms at the pointer, middle double-click fits</sys:String>
     <sys:String x:Key="Viewer_ViewXYTip">Top view (XY plane)</sys:String>
     <sys:String x:Key="Viewer_ViewXZTip">Front view (XZ plane)</sys:String>

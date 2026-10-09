@@ -81,6 +81,14 @@ public interface IGCodeViewerConfig : INotifyPropertyChanged
     /// </summary>
     ViewerMeasureMode MeasureMode { get; set; }
 
+    // ── Playback ──
+
+    /// <summary>
+    /// How many times real time the simulation clock runs at when the loaded program is played through the
+    /// viewport (see the viewer's playback).
+    /// </summary>
+    double PlaybackSpeed { get; set; }
+
     // ── Slice ──
 
     /// <summary>

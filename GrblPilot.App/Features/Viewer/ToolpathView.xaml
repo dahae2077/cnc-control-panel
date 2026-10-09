@@ -105,6 +105,53 @@
             </StackPanel>
         </Border>
 
+        <!-- ── Playing the program through ── -->
+        <!-- The preview runs on the path's own times (see ViewerPlayback): the clock is the program's
+             expected run time, and the slider is a place in it that the operator can drag to. -->
+        <Border DockPanel.Dock="Top" Padding="4,3" Background="#242424"
+                BorderBrush="#484848" BorderThickness="0,1,0,0">
+            <WrapPanel Orientation="Horizontal">
+                <Button Content="{Binding PlaybackButtonText}" Height="28" MinWidth="64" Padding="8,0"
+                        Margin="0,0,4,0"
+                        IsEnabled="{Binding CanPlay}"
+                        Command="{Binding TogglePlaybackCommand}"
+                        ToolTip="{DynamicResource Viewer_PlaybackTip}"
+                        AutomationProperties.AutomationId="viewer.playback.play" />
+                <Button Content="{DynamicResource Viewer_PlaybackStop}" Height="28" Padding="8,0"
+                        Margin="0,0,12,0"
+                        IsEnabled="{Binding CanPlay}"
+                        Command="{Binding StopPlaybackCommand}"
+                        ToolTip="{DynamicResource Viewer_PlaybackStopTip}"
+                        AutomationProperties.AutomationId="viewer.playback.stop" />
+
+                <!-- Wrapping, not a straight row: the bar carries six controls, and a narrow pane must
+                     give the ones that do not fit a second line rather than clip them off the edge. -->
+                <Slider Width="220" Height="28" VerticalAlignment="Center" Margin="0,0,8,0"
+                        Minimum="0" Maximum="1"
+                        Value="{Binding PlaybackProgress}"
+                        SmallChange="0.01" LargeChange="0.1"
+                        AutomationProperties.AutomationId="viewer.playback.position" />
+
+                <TextBlock Text="{Binding PlaybackClock}" FontFamily="Consolas" Foreground="#E8E8E8"
+                           FontSize="15" MinWidth="96" VerticalAlignment="Center" Margin="0,0,14,0"
+                           AutomationProperties.AutomationId="viewer.playback.clock" />
+
+                <TextBlock Text="{DynamicResource Viewer_PlaybackSpeed}" Foreground="#B4B4B4"
+                           FontSize="15" VerticalAlignment="Center" Margin="0,0,6,0" />
+
+                <Slider Width="110" Height="28" VerticalAlignment="Center" Margin="0,0,8,0"
+                        Minimum="0.1" Maximum="20"
+                        Value="{Binding PlaybackSpeed}"
+                        SmallChange="0.1" LargeChange="1"
+                        AutomationProperties.AutomationId="viewer.playback.speed" />
+
+                <TextBlock Text="{Binding PlaybackSpeed, StringFormat={}×{0:0.#}}"
+                           FontFamily="Consolas" Foreground="#E8E8E8" FontSize="15" MinWidth="48"
+                           VerticalAlignment="Center"
+                           AutomationProperties.AutomationId="viewer.playback.speed.text" />
+            </WrapPanel>
+        </Border>
+
         <!-- ── Cutting the path with a plane ── -->
         <!-- The plane is driven against the part that is loaded, so its range comes from the view model
              (the part's own bounds on the axis it cuts) and the slider simply moves inside it. -->

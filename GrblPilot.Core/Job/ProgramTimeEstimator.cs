@@ -1,7 +1,7 @@
 /*
  * ProgramTimeEstimator.cs - part of ioSender Core library
  *
- * v0.01 / 2026-10-09 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 using GrblPilot.Core.GCode.Enums;
@@ -18,10 +18,9 @@ namespace GrblPilot.Core.Job;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A move costs <c>distance ÷ rate</c>: the programmed feed for a cutting move (millimetres per minute,
-/// which is what <see cref="RunAction.Feed"/> carries) and <paramref name="rapidRate"/> for a rapid. Work
-/// offsets and G92 are deliberately not applied — they translate the program, and how long a move takes
-/// does not depend on where it happens.
+/// How long a move takes is <see cref="MoveTiming"/>'s to say — the same answer the viewer's simulation
+/// clock is built on. Work offsets and G92 are deliberately not applied — they translate the program, and
+/// how long a move takes does not depend on where it happens.
 /// </para>
 /// <para>
 /// Deliberately not modelled: acceleration and cornering, dwells (G4), spindle spin-up, and a manual tool
@@ -45,7 +44,7 @@ public sealed class ProgramTimeEstimator : IProgramTimeEstimator
     /// does and corrects for it (see <see cref="JobEta"/>), and only the estimate shown before the run
     /// depends on this number.
     /// </remarks>
-    public const double DefaultRapidRate = 3000d;
+    public const double DefaultRapidRate = MoveTiming.DefaultRapidRate;
 
     private readonly IGCodeProgramCompiler _compiler;
     private readonly Func<IGCodeEmulator> _emulatorFactory;
@@ -83,36 +82,9 @@ public sealed class ProgramTimeEstimator : IProgramTimeEstimator
             if (program.TryGetSourceLine(action.LineNumber, out int line))
                 lineOfLastMove = line;
 
-            seconds[lineOfLastMove] += MoveSeconds(action);
+            seconds[lineOfLastMove] += MoveTiming.Seconds(action, _rapidRate);
         }
 
         return new JobTimeEstimate(seconds);
-    }
-
-    /// <summary>How long one resolved move takes, in seconds.</summary>
-    private double MoveSeconds(in RunAction action)
-    {
-        // Positions are in the units the program was written in; the factor is what puts the distance
-        // in millimetres, like every other length in the app.
-        double unit = action.UnitFactor > 0d ? action.UnitFactor : 1d;
-        double dx = (action.End.X - action.Start.X) * unit;
-        double dy = (action.End.Y - action.Start.Y) * unit;
-        double dz = (action.End.Z - action.Start.Z) * unit;
-        double distance = Math.Sqrt((dx * dx) + (dy * dy) + (dz * dz));
-
-        if (distance <= 0d)
-            return 0d;
-
-        // G0 is the rapid, and the feed word does not apply to it — grbl moves it at the axis maximum
-        // rate. The emulator's canned-cycle moves ask for G0 and G1 explicitly, so this holds for them
-        // as well.
-        double rate = action.Token.Command == Commands.G0 ? _rapidRate : action.Feed;
-
-        // A cutting move with no feed programmed cannot run on a real controller; time it as a
-        // positioning move rather than as an instant, so a broken program does not report zero.
-        if (rate <= 0d)
-            rate = _rapidRate;
-
-        return distance / rate * 60d;
     }
 }

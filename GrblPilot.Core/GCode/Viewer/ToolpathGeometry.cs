@@ -1,7 +1,7 @@
 /*
  * ToolpathGeometry.cs - part of ioSender Core library
  *
- * v0.02 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -93,7 +93,8 @@ public sealed class ToolpathGeometry
     }
 
     public ToolpathGeometry(float[] segments, byte[] kinds, uint[] lineNumbers,
-                            GcodeBoundingBox bounds, LatheMode latheMode = LatheMode.Disabled)
+                            GcodeBoundingBox bounds, LatheMode latheMode = LatheMode.Disabled,
+                            float[]? segmentSeconds = null)
     {
         ArgumentNullException.ThrowIfNull(segments);
         ArgumentNullException.ThrowIfNull(kinds);
@@ -110,11 +111,20 @@ public sealed class ToolpathGeometry
                 $"Expected {kinds.Length} line numbers for {kinds.Length} segments, got {lineNumbers.Length}.",
                 nameof(lineNumbers));
 
+        if (segmentSeconds is not null && segmentSeconds.Length != kinds.Length)
+            throw new ArgumentException(
+                $"Expected {kinds.Length} segment times for {kinds.Length} segments, got {segmentSeconds.Length}.",
+                nameof(segmentSeconds));
+
         Segments = segments;
         Kinds = kinds;
         LineNumbers = lineNumbers;
         Bounds = bounds;
         LatheMode = latheMode;
+
+        // A geometry built without times (hand-built in a test, or by a caller with no rate to charge
+        // against) reads as an instant path rather than as a null to check at every read.
+        SegmentSeconds = segmentSeconds ?? new float[kinds.Length];
 
         foreach (byte kind in kinds)
         {
@@ -134,6 +144,13 @@ public sealed class ToolpathGeometry
     /// from, so a line-based view (the program listing) can be mapped onto the path.
     /// </summary>
     public uint[] LineNumbers { get; }
+
+    /// <summary>
+    /// How long each segment takes to run, in seconds, parallel to <see cref="Segments"/> — the
+    /// simulation clock's weights (see <see cref="MoveTiming"/>). Zero for a geometry built without
+    /// them.
+    /// </summary>
+    public float[] SegmentSeconds { get; }
 
     /// <summary>Axis-aligned bounds of every emitted segment endpoint.</summary>
     public GcodeBoundingBox Bounds { get; }
@@ -173,4 +190,7 @@ public sealed class ToolpathGeometry
         Segments[index * FloatsPerSegment + 3],
         Segments[index * FloatsPerSegment + 4],
         Segments[index * FloatsPerSegment + 5]);
+
+    /// <summary>How long the segment at <paramref name="index"/> takes to run, in seconds.</summary>
+    public double SecondsOf(int index) => SegmentSeconds[index];
 }

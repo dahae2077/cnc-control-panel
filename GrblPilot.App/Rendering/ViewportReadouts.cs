@@ -46,13 +46,24 @@ internal static class ViewportReadouts
 
         // The counters, what the program actually travels, and the size of the part: the distances are read
         // off the moves themselves, and the size is what the loaded toolpath occupies.
-        return string.Format(CultureInfo.InvariantCulture,
+        string readout = string.Format(CultureInfo.InvariantCulture,
             "{0}\n{1} moves  (cut {2} / rapid {3} / retract {4})" +
             "\npath  cut {5:F1} mm   rapid {6:F1} mm" +
             "\npart  {7:F1} x {8:F1} x {9:F1} mm",
             position, viewModel.SegmentCount, viewModel.CutCount, viewModel.RapidCount,
             viewModel.RetractCount, viewModel.CutLength, viewModel.RapidLength,
             viewModel.Bounds.Size[0], viewModel.Bounds.Size[1], viewModel.Bounds.Size[2]);
+
+        // While the program is being played through, the clock that is driving the marker is worth reading
+        // beside it: it is the run this would be, not a count of moves.
+        if (viewModel.IsPlaybackActive)
+        {
+            readout += string.Format(CultureInfo.InvariantCulture,
+                "\nplay  {0:F1} / {1:F1} s   x{2:0.#}",
+                viewModel.PlaybackElapsed, viewModel.PlaybackTotal, viewModel.PlaybackSpeed);
+        }
+
+        return readout;
     }
 
     /// <summary>

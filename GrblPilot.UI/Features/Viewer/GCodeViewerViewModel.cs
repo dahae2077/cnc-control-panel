@@ -4,7 +4,7 @@
  * The 3D toolpath pane: what the view binds to. The state it stands for is held by a collaborator to a
  * concern, and each of them is re-published here under the name the view knows.
  *
- * v0.07 / 2026-10-09 / Io Engineering (Terje Io)
+ * v0.08 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -60,15 +60,22 @@ namespace GrblPilot.UI.Features.Viewer;
 /// <para>
 /// This is the pane's surface, not its machinery. Each concern is a collaborator of its own — the
 /// program (<see cref="ViewerProgram"/>), the camera (<see cref="ViewerCameraController"/>), the
-/// machine's place on the path (<see cref="ViewerFollow"/>), the pointer and the measurements taken from
-/// it (<see cref="ViewerPointer"/>), the machine's reach (<see cref="ViewerEnvelope"/>) — and this class
-/// holds them together, publishes what they hold under the names the view binds to, and decides what
-/// follows from a change: a new path starts the follow over and drops what the pointer had picked.
+/// machine's place on the path (<see cref="ViewerFollow"/>), the preview (<see cref="ViewerPlayback"/>),
+/// the pointer and the measurements taken from it (<see cref="ViewerPointer"/>), the machine's reach
+/// (<see cref="ViewerEnvelope"/>) — and this class holds them together, publishes what they hold under
+/// the names the view binds to, and decides what follows from a change: a new path starts the follow over
+/// and drops what the pointer had picked.
 /// </para>
 /// <para>
 /// The surface is flat on purpose. The view binds straight to this object (the pane's own XAML, the
 /// viewer harness, the program listing's line display), so a member the operator can see is a member
 /// here, spelled the same way whether a collaborator holds it or not.
+/// </para>
+/// <para>
+/// The machine's place on the path and the preview are one surface here, because the view has room for
+/// one tool: while the preview is up (<see cref="IsPlaybackActive"/>) the marker, the progress highlight
+/// and the line are the preview's, and the moment it is taken down they are the machine's again. Which of
+/// the two a read is answered from is this class's decision — neither collaborator knows about the other.
 /// </para>
 /// <para>
 /// Everything is set on the UI thread. Geometry is built off it (<see cref="ViewerProgram"/>) and
@@ -81,9 +88,11 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     private readonly ViewerProgram _program;
     private readonly ViewerCameraController _camera;
     private readonly ViewerFollow _follow;
+    private readonly ViewerPlayback _playback;
     private readonly ViewerPointer _pointer;
     private readonly ViewerEnvelope _envelope;
     private readonly IClipboardService _clipboard;
+    private readonly ILocalizationService? _localization;
 
     /// <summary>The measurement listing, rebuilt whenever a measurement is taken or dropped.</summary>
     private readonly ObservableCollection<ViewerMeasurementRow> _measurementRows = [];
@@ -91,14 +100,17 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     public GCodeViewerViewModel(IViewerProgramLoader loader, IJobRunner jobRunner,
                                 IControllerProtocol controller, IMachineState machine,
                                 IUiDispatcher dispatcher, IGCodeViewerConfig config,
-                                IClipboardService clipboard, IThemeService? theme = null)
+                                IClipboardService clipboard, IThemeService? theme = null,
+                                ILocalizationService? localization = null)
     {
         _config = config ?? throw new ArgumentNullException(nameof(config));
         _clipboard = clipboard ?? throw new ArgumentNullException(nameof(clipboard));
+        _localization = localization;
 
         _program = new ViewerProgram(loader, jobRunner, dispatcher, config);
         _camera = new ViewerCameraController(config);
         _follow = new ViewerFollow(jobRunner, controller, dispatcher);
+        _playback = new ViewerPlayback(dispatcher, config);
         _pointer = new ViewerPointer(config);
         _envelope = new ViewerEnvelope(machine);
 
@@ -115,6 +127,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         _camera.PropertyChanged += OnCollaboratorChanged;
         _follow.PropertyChanged += OnCollaboratorChanged;
         _pointer.PropertyChanged += OnCollaboratorChanged;
+        _playback.PropertyChanged += OnPlaybackChanged;
 
         _program.GeometryReplaced += OnGeometryReplaced;
 
@@ -170,21 +183,23 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     public Point3D ToolPosition => _follow.ToolPosition;
 
     /// <summary>
-    /// Where the viewport draws the tool: the reported position, or - for the moment it takes to travel
-    /// to a position that has just been reported - a point on the way to it.
+    /// Where the viewport draws the tool: the preview's position while one is playing, and otherwise the
+    /// reported position — or, for the moment it takes to travel to a position that has just been
+    /// reported, a point on the way to it.
     /// </summary>
-    public Point3D ToolMarker => _follow.ToolMarker;
+    public Point3D ToolMarker => _playback.IsActive ? _playback.Marker : _follow.ToolMarker;
 
     /// <summary>
-    /// Segments the machine has already finished, drawn as the progress overlay. The segment under the
-    /// tool is not one of them: the highlight is what is behind the tool, worked out from the controller's
-    /// reported position.
+    /// Segments already finished, drawn as the progress overlay: the preview's while one is playing, and
+    /// otherwise the machine's. The segment under the tool is not one of them — the highlight is what is
+    /// behind the tool.
     /// </summary>
-    public int ExecutedSegmentCount => _follow.ExecutedSegmentCount;
+    public int ExecutedSegmentCount =>
+        _playback.IsActive ? _playback.ExecutedSegments : _follow.ExecutedSegmentCount;
 
     /// <summary>
-    /// True while the marker is travelling to the position the controller last reported, so the view draws
-    /// the path coarsely.
+    /// True while a large path cannot be drawn in full every frame: the preview is running, or the marker
+    /// is travelling to the position the controller last reported.
     /// </summary>
     /// <remarks>
     /// The view has to know: redrawing a large toolpath in full costs tens of milliseconds, so while the
@@ -192,7 +207,7 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     /// moment this goes back to false. Without that, a 20 Hz marker redraws the whole path twenty times a
     /// second and the UI thread never catches up.
     /// </remarks>
-    public bool IsToolMoving => _follow.IsToolMoving;
+    public bool IsToolMoving => _playback.IsPlaying || _follow.IsToolMoving;
 
     /// <summary>
     /// True while the controller is running the program. The view draws the toolpath coarsely while it is,
@@ -202,11 +217,11 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     public bool IsJobRunning => _follow.IsJobRunning;
 
     /// <summary>
-    /// The line the machine has reached, for the views that show progress by line (the program listing).
-    /// Derived from the path progress, so it cannot run ahead of the axes the way the sender's
-    /// acknowledged-line count does.
+    /// The line the run has reached, for the views that show progress by line (the program listing): the
+    /// preview's line while one is playing, and otherwise the machine's. Derived from the path progress,
+    /// so it cannot run ahead of the axes the way the sender's acknowledged-line count does.
     /// </summary>
-    public int MachineLine => _follow.MachineLine;
+    public int MachineLine => _playback.IsActive ? _playback.Line : _follow.MachineLine;
 
     /// <summary>
     /// The machine's travel limits as a box in machine coordinates, or null while they are unknown.
@@ -215,6 +230,64 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
 
     /// <summary>True when the machine's travel limits are known.</summary>
     public bool HasMachineEnvelope => _envelope.IsKnown;
+
+    // ── Playing the program through ─────────────────────
+
+    /// <summary>True while the preview is up — running, paused, or scrubbed to a point.</summary>
+    public bool IsPlaybackActive => _playback.IsActive;
+
+    /// <summary>True while the preview's clock is running.</summary>
+    public bool IsPlaying => _playback.IsPlaying;
+
+    /// <summary>True when there is a path to play.</summary>
+    public bool CanPlay => _playback.HasTimeline;
+
+    /// <summary>Seconds into the preview's run.</summary>
+    public double PlaybackElapsed => _playback.ElapsedSeconds;
+
+    /// <summary>Seconds the preview's run takes, as the program describes it.</summary>
+    public double PlaybackTotal => _playback.TotalSeconds;
+
+    /// <summary>
+    /// How much of the run is behind the clock, 0 to 1. Written to by the timeline slider, which is what
+    /// makes scrubbing a run the operator can drag through.
+    /// </summary>
+    public double PlaybackProgress
+    {
+        get => _playback.Progress;
+        set => _playback.SeekFraction(value);
+    }
+
+    /// <summary>How many times real time the preview's clock runs at.</summary>
+    public double PlaybackSpeed
+    {
+        get => _playback.Speed;
+        set => _playback.Speed = value;
+    }
+
+    /// <summary>The run's clock, elapsed and total, for the toolbar's readout.</summary>
+    public string PlaybackClock => $"{Clock(PlaybackElapsed)} / {Clock(PlaybackTotal)}";
+
+    /// <summary>The word the play/pause button shows, which follows the language in force.</summary>
+    public string PlaybackButtonText => IsPlaying
+        ? Localized("Viewer_Pause", "Pause")
+        : Localized("Viewer_Play", "Play");
+
+    /// <summary>Start the preview — or hold it, when it is already running.</summary>
+    [RelayCommand]
+    private void TogglePlayback() => _playback.TogglePlay();
+
+    /// <summary>Put the preview back to the start and take it down.</summary>
+    [RelayCommand]
+    private void StopPlayback() => _playback.Stop();
+
+    /// <summary>A moment as <c>m:ss</c>, so a short program and a long one read the same way.</summary>
+    private static string Clock(double seconds) =>
+        TimeSpan.FromSeconds(Math.Max(0d, seconds)).ToString(@"m\:ss");
+
+    /// <summary>A word from the application's resources, or <paramref name="fallback"/> when there is none.</summary>
+    private string Localized(string key, string fallback) =>
+        _localization?.GetString(key, fallback) ?? fallback;
 
     // ── Looking at it ───────────────────────────────────
 
@@ -499,6 +572,11 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     private void OnGeometryReplaced(object? sender, ToolpathGeometry geometry)
     {
         _follow.Track(geometry);
+
+        // The preview plays a path, so a new one is a new run: the clock goes back to the start and the
+        // preview is put away (the collaborator does that; this only tells it which path).
+        _playback.Track(geometry);
+
         _pointer.Clear();
 
         if (_program.HasToolpath)
@@ -703,6 +781,64 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         RefreshPathWalk();
     }
 
+    /// <summary>
+    /// The preview's change, re-announced under the names the view knows. The names are not the
+    /// collaborator's own: what the operator sees is one tool and one highlight, so the preview and the
+    /// machine's follow are published as the same members (<see cref="ToolMarker"/> and the rest).
+    /// </summary>
+    private void OnPlaybackChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(ViewerPlayback.IsPlaying):
+                OnPropertyChanged(nameof(IsPlaying));
+                OnPropertyChanged(nameof(PlaybackButtonText));
+                OnPropertyChanged(nameof(IsToolMoving));
+                break;
+
+            case nameof(ViewerPlayback.IsActive):
+                OnPropertyChanged(nameof(IsPlaybackActive));
+                OnPropertyChanged(nameof(ToolMarker));
+                OnPropertyChanged(nameof(ExecutedSegmentCount));
+                OnPropertyChanged(nameof(MachineLine));
+                break;
+
+            case nameof(ViewerPlayback.Marker):
+                OnPropertyChanged(nameof(ToolMarker));
+                break;
+
+            case nameof(ViewerPlayback.ExecutedSegments):
+                OnPropertyChanged(nameof(ExecutedSegmentCount));
+                break;
+
+            case nameof(ViewerPlayback.Line):
+                OnPropertyChanged(nameof(MachineLine));
+                break;
+
+            case nameof(ViewerPlayback.ElapsedSeconds):
+                OnPropertyChanged(nameof(PlaybackElapsed));
+                OnPropertyChanged(nameof(PlaybackClock));
+                break;
+
+            case nameof(ViewerPlayback.TotalSeconds):
+                OnPropertyChanged(nameof(PlaybackTotal));
+                OnPropertyChanged(nameof(PlaybackClock));
+                break;
+
+            case nameof(ViewerPlayback.Progress):
+                OnPropertyChanged(nameof(PlaybackProgress));
+                break;
+
+            case nameof(ViewerPlayback.Speed):
+                OnPropertyChanged(nameof(PlaybackSpeed));
+                break;
+
+            case nameof(ViewerPlayback.HasTimeline):
+                OnPropertyChanged(nameof(CanPlay));
+                break;
+        }
+    }
+
     public void Dispose()
     {
         _program.GeometryReplaced -= OnGeometryReplaced;
@@ -711,9 +847,11 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         _camera.PropertyChanged -= OnCollaboratorChanged;
         _follow.PropertyChanged -= OnCollaboratorChanged;
         _pointer.PropertyChanged -= OnCollaboratorChanged;
+        _playback.PropertyChanged -= OnPlaybackChanged;
 
         _program.Dispose();
         _follow.Dispose();
         _pointer.Dispose();
+        _playback.Dispose();
     }
 }

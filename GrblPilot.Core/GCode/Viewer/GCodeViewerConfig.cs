@@ -97,6 +97,10 @@ public partial class GCodeViewerConfig : ObservableObject, IGCodeViewerConfig
     [ObservableProperty]
     private ViewerMeasureMode _measureMode = ViewerMeasureMode.Distance;
 
+    /// <summary>How many times real time the simulation clock runs at when a program is played through.</summary>
+    [ObservableProperty]
+    private double _playbackSpeed = 1.0;
+
     /// <summary>True while the toolpath is cut by a plane and only one side of it is drawn.</summary>
     [ObservableProperty]
     private bool _sliceEnabled;

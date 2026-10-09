@@ -120,7 +120,8 @@ public sealed class GCodeGeometryBuilder : IGCodeGeometryBuilder
                 continue;
 
             accumulator.AddMove(Radial(action.End, emulator.LatheMode), action.LineNumber,
-                                ClassifyMove(action), action.UnitFactor);
+                                ClassifyMove(action), action.UnitFactor,
+                                isRapid: action.Token.Command == Commands.G0, feed: action.Feed);
         }
 
         return accumulator.ToGeometry(emulator.LatheMode);

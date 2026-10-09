@@ -1,7 +1,7 @@
 /*
  * ToolpathAccumulator.cs - part of ioSender Core library
  *
- * v0.01 / 2026-10-04 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
 /*
@@ -56,6 +56,11 @@ using GrblPilot.Core.GCode.Tokens;
 /// </list>
 /// </para>
 /// <para>
+/// Each kept segment is also charged its run time (<see cref="MoveTiming"/>), measured on the
+/// <b>stored</b> segment: a run of dropped points merges into the next kept one, so the distance — and
+/// with it the time — of the moves that were folded in stays on the path the viewer draws.
+/// </para>
+/// <para>
 /// One instance is used per build, so this type is not thread-safe by design.
 /// </para>
 /// </summary>
@@ -64,10 +69,14 @@ internal sealed class ToolpathAccumulator
     private readonly List<float> _segments = [];
     private readonly List<byte> _kinds = [];
     private readonly List<uint> _lineNumbers = [];
+    private readonly List<float> _seconds = [];
     private readonly GcodeBoundingBox _bounds = new();
 
     /// <summary>Minimum spacing between kept cutting points, in millimetres.</summary>
     private readonly double _minDistance;
+
+    /// <summary>Rate a rapid move is charged at, in millimetres per minute.</summary>
+    private readonly double _rapidRate;
 
     /// <summary>Last kept point, in the units the program was written in.</summary>
     private Point3D _point0;
@@ -78,9 +87,11 @@ internal sealed class ToolpathAccumulator
     /// Minimum spacing between kept cutting points, in millimetres (the viewer's display unit).
     /// Zero or negative disables the filter.
     /// </param>
-    public ToolpathAccumulator(double minDistance)
+    /// <param name="rapidRate">Rate a rapid move is charged at, in millimetres per minute.</param>
+    public ToolpathAccumulator(double minDistance, double rapidRate = MoveTiming.DefaultRapidRate)
     {
         _minDistance = minDistance > 0d ? minDistance : 0d;
+        _rapidRate = rapidRate > 0d ? rapidRate : MoveTiming.DefaultRapidRate;
     }
 
     /// <summary>Append a move that ends at <paramref name="point"/>.</summary>
@@ -91,17 +102,16 @@ internal sealed class ToolpathAccumulator
     /// Program-unit to millimetre factor (25.4 after G20); geometry is stored in millimetres so
     /// it matches every other length in the UI.
     /// </param>
-    /// <param name="feedRate">
-    /// Feed rate for the move in millimetres per minute, as the emulator reports it; 0 when the
-    /// program never programmed one.
-    /// </param>
+    /// <param name="isRapid">True for a G0, which moves at the rapid rate and ignores the feed word.</param>
+    /// <param name="feed">Feed word in effect for the move, in millimetres per minute (0 when none).</param>
     public void AddMove(Point3D point, uint lineNumber, ToolpathMoveType moveType,
-                        double unitFactor = 1d)
+                        double unitFactor = 1d, bool isRapid = false, double feed = 0d)
     {
         if (IsTooCloseToLastKeptCut(point, unitFactor))
             return;
 
-        AddSegment(Scale(_point0, unitFactor), Scale(point, unitFactor), moveType, lineNumber);
+        AddSegment(Scale(_point0, unitFactor), Scale(point, unitFactor), moveType, lineNumber,
+            isRapid, feed);
 
         _point0 = point;
         _lastType = moveType;
@@ -114,7 +124,8 @@ internal sealed class ToolpathAccumulator
     {
         _bounds.Conclude();
         return new ToolpathGeometry(
-            _segments.ToArray(), _kinds.ToArray(), _lineNumbers.ToArray(), _bounds, latheMode);
+            _segments.ToArray(), _kinds.ToArray(), _lineNumbers.ToArray(), _bounds, latheMode,
+            _seconds.ToArray());
     }
 
     /// <summary>
@@ -139,7 +150,8 @@ internal sealed class ToolpathAccumulator
         return dx * dx + dy * dy + dz * dz < threshold * threshold;
     }
 
-    private void AddSegment(Point3D start, Point3D end, ToolpathMoveType moveType, uint lineNumber)
+    private void AddSegment(Point3D start, Point3D end, ToolpathMoveType moveType, uint lineNumber,
+                            bool isRapid, double feed)
     {
         if (start.X == end.X && start.Y == end.Y && start.Z == end.Z)
             return;
@@ -153,6 +165,7 @@ internal sealed class ToolpathAccumulator
 
         _kinds.Add((byte)moveType);
         _lineNumbers.Add(lineNumber);
+        _seconds.Add((float)MoveTiming.Seconds(ToolpathMotion.Distance(start, end), isRapid, feed, _rapidRate));
 
         _bounds.AddPoint(start);
         _bounds.AddPoint(end);
