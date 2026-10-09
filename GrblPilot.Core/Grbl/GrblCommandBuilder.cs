@@ -69,6 +69,13 @@ public static class GrblCommandBuilder
     /// Write one work-offset system. G54–G59 use <c>G10 L2 P1..6</c>, the predefined positions use
     /// <c>G10 L20</c>, and G92 is written directly.
     /// </summary>
+    /// <remarks>
+    /// This builder never returns an empty line: a system it does not recognise is a caller error,
+    /// and silently sending nothing would turn a typo into a machine that quietly does not move.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="system"/> is not one of G54–G59, G28, G30 or G92.
+    /// </exception>
     public static string WorkOffset(string system, Point6D offset)
     {
         string values = FormattableString.Invariant(
@@ -81,7 +88,8 @@ public static class GrblCommandBuilder
             "G28" => $"G10 L20 P0 {values}",
             "G30" => $"G10 L20 P1 {values}",
             "G92" => $"G92 {values}",
-            _ => string.Empty
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(system), system, "Not a work-offset system this controller writes (G54–G59, G28, G30, G92).")
         };
     }
 
