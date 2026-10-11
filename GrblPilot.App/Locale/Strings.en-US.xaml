@@ -331,7 +331,19 @@
     <sys:String x:Key="Lathe_ThreadCanned">G76 canned cycle (the passes are the controller's)</sys:String>
     <sys:String x:Key="Lathe_ThreadRepeated">G33 repeated passes (the passes are worked out here)</sys:String>
     <sys:String x:Key="Lathe_ThreadingNote">Threading needs the feed locked to the spindle, and only some grblHAL builds accept G33 and G76.</sys:String>
-    <sys:String x:Key="Lathe_Preview">Preview</sys:String>
+    <sys:String x:Key="Lathe_Machine">Machine</sys:String>
+    <!-- The stock: the bar in the chuck and the two sizes that make it. The console opens on an empty machine. -->
+    <sys:String x:Key="Lathe_StockDiameterShort">Stock diameter (mm)</sys:String>
+    <sys:String x:Key="Lathe_StockLengthShort">Stock length (mm)</sys:String>
+    <sys:String x:Key="Lathe_AddStock">Add stock</sys:String>
+    <sys:String x:Key="Lathe_AddStockTip">Chuck a bar of the diameter and length on screen — there is nothing to cut until there is a bar</sys:String>
+    <sys:String x:Key="Lathe_RemoveStock">Remove stock</sys:String>
+    <sys:String x:Key="Lathe_RemoveStockTip">Take the bar out of the chuck and draw the machine on its own</sys:String>
+    <sys:String x:Key="Lathe_MachineEmpty">Add stock and the bar in the chuck is drawn here; every cut changes what it looks like.</sys:String>
+    <sys:String x:Key="Lathe_StockNeedsSize">A bar needs a diameter and a length, both over zero.</sys:String>
+    <sys:String x:Key="Lathe_StockAddedFormat">A Ø{0} × {1} mm bar is chucked.</sys:String>
+    <sys:String x:Key="Lathe_StockRemoved">The bar is out of the chuck.</sys:String>
+    <sys:String x:Key="Lathe_StrokeFormat">Stroke X {0} · Z {1} mm</sys:String>
     <sys:String x:Key="Lathe_PreviewSteps">Step by step</sys:String>
     <sys:String x:Key="Lathe_PreviewEmpty">(fix the numbers to generate a program)</sys:String>
     <!-- The step captions: the stock, then what each pass leaves. -->

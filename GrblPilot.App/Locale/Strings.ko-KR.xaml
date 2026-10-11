@@ -333,7 +333,19 @@
     <sys:String x:Key="Lathe_ThreadCanned">G76 캔드 사이클 (패스를 컨트롤러가 계산)</sys:String>
     <sys:String x:Key="Lathe_ThreadRepeated">G33 반복 패스 (패스를 여기서 계산)</sys:String>
     <sys:String x:Key="Lathe_ThreadingNote">나사 가공은 이송을 스핀들에 묶어야 합니다 — grblHAL 중에서도 일부 빌드만 G33·G76을 받습니다.</sys:String>
-    <sys:String x:Key="Lathe_Preview">미리보기</sys:String>
+    <sys:String x:Key="Lathe_Machine">기계</sys:String>
+    <!-- 소재: 척에 물린 바와 그것을 만드는 두 치수. 콘솔은 빈 기계로 열립니다. -->
+    <sys:String x:Key="Lathe_StockDiameterShort">소재 지름 (mm)</sys:String>
+    <sys:String x:Key="Lathe_StockLengthShort">소재 길이 (mm)</sys:String>
+    <sys:String x:Key="Lathe_AddStock">소재 추가</sys:String>
+    <sys:String x:Key="Lathe_AddStockTip">화면의 지름·길이로 소재를 척에 물립니다 — 소재가 있어야 깎을 것이 생깁니다</sys:String>
+    <sys:String x:Key="Lathe_RemoveStock">소재 빼기</sys:String>
+    <sys:String x:Key="Lathe_RemoveStockTip">소재를 척에서 빼고 기계만 그립니다</sys:String>
+    <sys:String x:Key="Lathe_MachineEmpty">소재를 추가하면 척에 물린 바가 여기에 그려지고, 깎을 때마다 그 모습이 바뀝니다.</sys:String>
+    <sys:String x:Key="Lathe_StockNeedsSize">소재는 지름과 길이가 모두 0보다 커야 합니다.</sys:String>
+    <sys:String x:Key="Lathe_StockAddedFormat">Ø{0} × {1} mm 소재를 척에 물렸습니다.</sys:String>
+    <sys:String x:Key="Lathe_StockRemoved">소재를 척에서 뺐습니다.</sys:String>
+    <sys:String x:Key="Lathe_StrokeFormat">기계 스트로크 X {0} · Z {1} mm</sys:String>
     <sys:String x:Key="Lathe_PreviewSteps">단계별 설명</sys:String>
     <sys:String x:Key="Lathe_PreviewEmpty">(치수를 고치면 프로그램이 만들어집니다)</sys:String>
     <!-- 단계별 설명의 한 줄씩: 처음 소재, 그리고 패스마다 깎은 뒤의 모습. -->
