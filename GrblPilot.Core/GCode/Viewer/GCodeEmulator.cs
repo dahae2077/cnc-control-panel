@@ -89,10 +89,6 @@ public partial class GCodeEmulator : IGCodeEmulator
     // ── reused action ──
     private RunAction _action;
 
-    // ── flow-control ──
-    private readonly Stack<FlowStackEntry> _flowStack = new();
-    private readonly List<Subroutine> _subroutines = new();
-
     /// <summary>Current active work plane (G17/G18/G19).</summary>
     public Plane Plane => _plane;
 
@@ -205,8 +201,6 @@ public partial class GCodeEmulator : IGCodeEmulator
         _coolantState = CoolantState.Off;
         ClearRotation();
         _retractOldZ = true;
-        _flowStack.Clear();
-        _subroutines.Clear();
         _action = default;
     }
 
@@ -477,35 +471,4 @@ public partial class GCodeEmulator : IGCodeEmulator
                 _scaleFactors[i] = vals[i];
         }
     }
-
-    #region internal types
-
-    // O-word flow control (IF/ELSEIF/ELSE/ENDIF/WHILE, subroutines) is not implemented yet:
-    // the stack and subroutine list are only cleared between runs, so these holders are
-    // declared as properties — they are scaffolding with a documented default, not fields
-    // that some code forgot to assign (CS0649).
-    internal struct FlowStackEntry
-    {
-        public uint Label { get; set; }
-
-        /// <summary>IF, ELSEIF, ELSE or ENDIF.</summary>
-        public string? Op { get; set; }
-
-        public string? Expr { get; set; }
-
-        public int Repeats { get; set; }
-
-        public bool Skip { get; set; }
-
-        public bool Handled { get; set; }
-    }
-
-    internal class Subroutine
-    {
-        public uint Label { get; set; }
-
-        public List<GCodeToken> Tokens { get; } = new();
-    }
-
-    #endregion
 }
