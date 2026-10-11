@@ -1,5 +1,5 @@
 /*
- * GCodeValidator.cs - part of ioSender Core library
+ * RequiredWordsValidator - part of ioSender Core library
  *
  * v0.01 / 2025-06-20 / Io Engineering (Terje Io)
  *
@@ -43,65 +43,14 @@ using GrblPilot.Core.GCode.Enums;
 namespace GrblPilot.Core.GCode.Parsing;
 
 /// <summary>
-/// Result of validating a tokenized GCode block.
-/// </summary>
-public class ValidationResult
-{
-    /// <summary>True if the block passes all validation checks.</summary>
-    public bool IsValid { get; init; } = true;
-
-    /// <summary>Error message if validation failed.</summary>
-    public string? ErrorMessage { get; init; }
-
-    /// <summary>
-    /// The primary command identified in this block, if any.
-    /// This is set by the parser after full interpretation.
-    /// </summary>
-    public Commands Command { get; init; } = Commands.Undefined;
-}
-
-/// <summary>
-/// Validates tokenized GCode blocks against modal state and
-/// semantic rules before they are converted to tokens.
+/// Checks that the words a single command requires on its own line are present.
 ///
-/// Checks include:
-/// - Modal group conflicts (two commands from the same modal group)
-/// - Repeated words in the same block
-/// - Missing required parameters for specific commands
+/// The tokenizer catches modal-group conflicts and repeated words; the semantic
+/// checks that remain are per command — a dwell's P, an arc's R or I/J/K, a
+/// threading block's P/I/J/K.
 /// </summary>
-public class GCodeValidator
+public class RequiredWordsValidator
 {
-    /// <summary>
-    /// Validate a tokenized block against the current modal state.
-    /// </summary>
-    /// <param name="values">The raw word values.</param>
-    /// <param name="flags">Which words were present.</param>
-    /// <param name="modalState">Current modal state for context.</param>
-    /// <returns>A <see cref="ValidationResult"/> indicating success or failure.</returns>
-    public ValidationResult Validate(GCValues values, WordFlags flags, GCodeModalState modalState)
-    {
-        // Most validation is already done during tokenization
-        // (modal group conflicts, repeated words).
-        //
-        // Additional semantic checks can be added here:
-        // - G1 without feed rate
-        // - G2/G3 without I/J/K or R
-        // - G4 without P
-        // - M6 without T
-        // etc.
-
-        return new ValidationResult { IsValid = true };
-    }
-
-    /// <summary>
-    /// Check whether <paramref name="group"/> conflicts with any group
-    /// already seen in <paramref name="groupsSeen"/>.
-    /// </summary>
-    public static bool HasConflict(ModalGroups groupsSeen, ModalGroups group)
-    {
-        return groupsSeen.HasFlag(group);
-    }
-
     /// <summary>
     /// Validate that required words are present for a specific command.
     /// </summary>

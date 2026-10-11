@@ -4,7 +4,7 @@
  * v0.01 / 2025-06-20 / Io Engineering (Terje Io)
  *
  * Derived from CNC Core GCodeParser.cs — orchestrates the parsing pipeline:
- *   Tokenizer → Validator → Token builder + Modal state update.
+ *   Tokenizer → Token builder + Modal state update.
  */
 
 /*
@@ -55,7 +55,6 @@ namespace GrblPilot.Core.GCode.Parsing;
 public class GCodeParser : IGCodeParser
 {
     private readonly GCodeTokenizer _tokenizer;
-    private readonly GCodeValidator _validator;
     private readonly GCodeModalState _modalState;
     private readonly INGCExpressionEvaluator _exprEval;
     private readonly List<GCodeToken> _tokens = new();
@@ -81,7 +80,6 @@ public class GCodeParser : IGCodeParser
     {
         _exprEval = exprEval;
         _tokenizer = new GCodeTokenizer(exprEval);
-        _validator = new GCodeValidator();
         _modalState = new GCodeModalState();
     }
 
@@ -131,12 +129,7 @@ public class GCodeParser : IGCodeParser
         if (result.Flags == WordFlags.None && result.ModalGroups == ModalGroups.None)
             return new ParseResult { Success = true };
 
-        // ── 2. Validate ──────────────────────────────────────
-        var validation = _validator.Validate(result.Values, result.Flags, _modalState);
-        if (!validation.IsValid)
-            return new ParseResult { Success = false, ErrorMessage = validation.ErrorMessage };
-
-        // ── 3. Build tokens from modal groups ────────────────
+        // ── 2. Build tokens from modal groups ────────────────
         var v = result.Values;
         var flags = result.Flags;
         var mg = result.ModalGroups;
@@ -421,7 +414,7 @@ public class GCodeParser : IGCodeParser
         {
             foreach (var token in _tokens)
             {
-                if (!GCodeValidator.ValidateRequiredWords(token.Command, flags, out string? missing))
+                if (!RequiredWordsValidator.ValidateRequiredWords(token.Command, flags, out string? missing))
                     return new ParseResult { Success = false, ErrorMessage = missing };
             }
         }
