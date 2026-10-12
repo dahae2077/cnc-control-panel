@@ -265,8 +265,10 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
             // 절삭유가 실제로 받는 폭은 320 짜리 오른쪽 열의 반(157)이다 — 그 폭에서 렌더한다.
             // 창 폭(480)으로 넓게 띄우면 실제 폭에서만 드러나는 넘침을 숨기고, 찍히는 아티팩트도
             // 실제 모습이 아니게 된다. 높이는 자연 높이로 둔다(앱에서도 StackPanel 안의 자연 높이다).
-            // Left 로 붙이는 이유는 RenderTargetBitmap 이 요소를 제 부모 기준 오프셋에 그리기 때문이다 —
-            // 가운데 정렬이면 캡처가 빈 채로 나온다(실측).
+            // Left·Top 으로 붙이는 것은 이제 **취향이 아니라 이 시나리오의 뜻**이다 — 이 패널이 실제로
+            // 받는 폭이 157 이라는 것을 재는 자리라, 늘리지 않고 왼쪽에 둔다. (한때는 캡처를 위해서도
+            // 필요했다: 캡처가 요소를 부모 오프셋에 그려 가운데 정렬이면 빈 PNG 가 나왔다. 그 고침은
+            // `Ui.CaptureElement` 안에 있다 — `iss-0031`.)
             var panel = new CoolantPanelView
             {
                 Width = 157d,

@@ -535,6 +535,18 @@ public sealed class Ui
     /// <remarks>
     /// A control with a transparent background comes out transparent, and a viewer shows that as white
     /// (measured on the program listing). Read the colours, not the background, in such a PNG.
+    /// <para>
+    /// The element is copied out through a <see cref="VisualBrush"/>, <b>not</b> rendered directly:
+    /// both <c>RenderTargetBitmap.Render(visual)</c> and the brush work in the visual's <b>parent</b>
+    /// coordinates, so an element that sits away from its parent's origin is shifted by that offset and
+    /// a bitmap of its own size comes back empty. Measured on the THC panel of the shell (311x133,
+    /// <c>iss-0031</c>): the direct render left a 290-byte single-colour PNG that a person could not
+    /// judge, which is worse than no picture at all — it reads as "the panel is blank". Putting the
+    /// brush's viewbox on the element's rectangle <b>including</b> its offset, and filling the bitmap
+    /// with it, takes the offset out. Measured side by side on a 200x130 control at (200,180) — opaque
+    /// pixels out of 31200: direct render 0 · viewbox at the origin 0 · viewbox at the offset 31196 ·
+    /// cropping a render of the whole window 31200.
+    /// </para>
     /// </remarks>
     public void CaptureElement(string automationId, string path)
     {
@@ -547,10 +559,27 @@ public sealed class Ui
 
         if (width <= 0 || height <= 0)
             throw new InvalidOperationException(
-                $"'{automationId}' has no size ({width}x{height}); it is not laid out");
+                $"'{automationId}' has no size ({width}x{height}); it is not laid out, or not visible " +
+                "(a collapsed control is 0x0 — show it before capturing it)");
+
+        // Where the element sits in its parent; the render has to be moved back by exactly this much.
+        Vector offset = VisualTreeHelper.GetOffset(element);
+
+        var drawing = new DrawingVisual();
+        using (DrawingContext dc = drawing.RenderOpen())
+        {
+            dc.DrawRectangle(new VisualBrush(element)
+            {
+                ViewboxUnits = BrushMappingMode.Absolute,
+                Viewbox = new Rect(offset.X, offset.Y, width, height),
+                Stretch = Stretch.Fill,
+                AlignmentX = AlignmentX.Left,
+                AlignmentY = AlignmentY.Top,
+            }, null, new Rect(0, 0, width, height));
+        }
 
         var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(element);
+        bitmap.Render(drawing);
 
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
