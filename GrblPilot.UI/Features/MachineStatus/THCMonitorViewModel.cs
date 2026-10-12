@@ -4,7 +4,7 @@
  * Torch Height Control monitor ViewModel.
  * Displays arc voltage and THC signal states from the plasma controller.
  *
- * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
+ * v0.03 / 2026-10-12 / Io Engineering (Terje Io)
  */
 
 /*
@@ -49,6 +49,7 @@ namespace GrblPilot.UI.Features.MachineStatus;
 /// Torch Height Control monitor ViewModel.
 /// Reflects arc voltage and THC signal states, fed from the controller's status reports:
 /// a report carrying a THC field (<c>THC:voltage,signals</c>) moves the panel and shows it.
+/// A close by the operator outlasts those reports — only a new arc brings the panel back.
 /// </summary>
 public partial class THCMonitorViewModel : ObservableObject
 {
@@ -56,6 +57,16 @@ public partial class THCMonitorViewModel : ObservableObject
 
     /// <summary>Reports arrive on the link's receive thread; bound state is only touched here.</summary>
     private readonly IUiDispatcher _dispatcher;
+
+    /// <summary>
+    /// The operator closed the panel with × — a decision a status report must not overturn. While it
+    /// stands the values keep following the reports but the panel stays away; it is not off forever:
+    /// a new arc (the torch having gone off and on again) releases it.
+    /// </summary>
+    private bool _closedByOperator;
+
+    /// <summary>The torch has been reported off since that close, so an arc starting now is a new one.</summary>
+    private bool _torchSeenOffSinceClose;
 
     /// <summary>
     /// Creates the THC monitor ViewModel.
@@ -83,12 +94,26 @@ public partial class THCMonitorViewModel : ObservableObject
         // when a report comes without it — a reading nobody is reporting now must not be shown as now.
         bool carriesThc = !double.IsNaN(grbl.THCVoltage) || grbl.THCSignals != THCSignals.Off;
 
+        // The torch's own signal is what tells one arc from the next.
+        bool torchOn = Has(grbl.THCSignals, THCSignals.TorchOn);
+
         _dispatcher.Post(() =>
         {
             if (!carriesThc)
             {
                 IsVisible = false;
                 return;
+            }
+
+            // The close is the operator's decision, so reports must not overturn it: the values still
+            // move but the panel stays away. Only a new arc releases it — the torch having gone off
+            // and on again (the torch merely being off is not a new arc, it is the end of this one).
+            if (_closedByOperator)
+            {
+                if (!torchOn)
+                    _torchSeenOffSinceClose = true;
+                else if (_torchSeenOffSinceClose)
+                    _closedByOperator = false;
             }
 
             UpdateSignals(
@@ -105,8 +130,10 @@ public partial class THCMonitorViewModel : ObservableObject
                 Has(grbl.THCSignals, THCSignals.Breakaway),
                 Has(grbl.THCSignals, THCSignals.VoidLock));
 
-            // A reading nobody can see is worth nothing: the first word about the torch shows the panel.
-            IsVisible = true;
+            // A reading nobody can see is worth nothing: the first word about the torch shows the panel
+            // — unless this arc is the one the operator closed it for.
+            if (!_closedByOperator)
+                IsVisible = true;
         });
     }
 
@@ -161,11 +188,14 @@ public partial class THCMonitorViewModel : ObservableObject
     // ── Commands ────────────────────────────────────────
 
     /// <summary>
-    /// Hide the THC monitor panel.
+    /// Hide the THC monitor panel. Remembers the operator's decision, so the reports of the arc
+    /// running right now leave the panel hidden; the next arc shows it again.
     /// </summary>
     [RelayCommand]
     private void Close()
     {
+        _closedByOperator = true;
+        _torchSeenOffSinceClose = false;
         IsVisible = false;
     }
 
