@@ -39,32 +39,79 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Protocol;
+using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.MachineStatus;
 
 /// <summary>
 /// Torch Height Control monitor ViewModel.
-/// Reflects arc voltage and THC signal states.
-/// When <see cref="IControllerProtocol"/> is injected, future firmware
-/// responses can be parsed via <see cref="UpdateSignals"/>.
+/// Reflects arc voltage and THC signal states, fed from the controller's status reports:
+/// a report carrying a THC field (<c>THC:voltage,signals</c>) moves the panel and shows it.
 /// </summary>
 public partial class THCMonitorViewModel : ObservableObject
 {
     private readonly IControllerProtocol? _controller;
 
+    /// <summary>Reports arrive on the link's receive thread; bound state is only touched here.</summary>
+    private readonly IUiDispatcher _dispatcher;
+
     /// <summary>
     /// Creates the THC monitor ViewModel.
     /// </summary>
-    /// <param name="controller">
-    /// Optional controller protocol reference. THC signals are not yet
-    /// reported by the firmware; when they are, wire them through
-    /// <see cref="UpdateSignals"/>.
-    /// </param>
-    public THCMonitorViewModel(IControllerProtocol? controller = null)
+    /// <param name="controller">Controller protocol whose status reports feed the panel; null leaves it hidden.</param>
+    /// <param name="dispatcher">Marshals a report onto the UI thread; runs inline when none is registered.</param>
+    public THCMonitorViewModel(IControllerProtocol? controller = null, IUiDispatcher? dispatcher = null)
     {
         _controller = controller;
+        _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
+
+        // One subscription for the panel's lifetime; every report the controller pushes is a candidate.
+        if (_controller is not null)
+            _controller.StateChanged += OnStateChanged;
     }
+
+    /// <summary>Status report; a <see cref="GrblStateReport"/> decides whether the panel is shown at all.</summary>
+    private void OnStateChanged(object? sender, ControllerState report)
+    {
+        // Only a Grbl report speaks about the torch — another protocol's report leaves the panel alone.
+        if (report is not GrblStateReport grbl)
+            return;
+
+        // THC is a grblHAL extension: the panel follows the report that really carries it, and hides
+        // when a report comes without it — a reading nobody is reporting now must not be shown as now.
+        bool carriesThc = !double.IsNaN(grbl.THCVoltage) || grbl.THCSignals != THCSignals.Off;
+
+        _dispatcher.Post(() =>
+        {
+            if (!carriesThc)
+            {
+                IsVisible = false;
+                return;
+            }
+
+            UpdateSignals(
+                grbl.THCVoltage,
+                Has(grbl.THCSignals, THCSignals.THCEnabled),
+                Has(grbl.THCSignals, THCSignals.THCActive),
+                Has(grbl.THCSignals, THCSignals.OhmicProbe),
+                Has(grbl.THCSignals, THCSignals.Up),
+                Has(grbl.THCSignals, THCSignals.Down),
+                Has(grbl.THCSignals, THCSignals.TorchOn),
+                Has(grbl.THCSignals, THCSignals.FloatSwitch),
+                Has(grbl.THCSignals, THCSignals.VelocityLock),
+                Has(grbl.THCSignals, THCSignals.ArcOk),
+                Has(grbl.THCSignals, THCSignals.Breakaway),
+                Has(grbl.THCSignals, THCSignals.VoidLock));
+
+            // A reading nobody can see is worth nothing: the first word about the torch shows the panel.
+            IsVisible = true;
+        });
+    }
+
+    /// <summary>Is <paramref name="flag"/> set in the reported signal bits?</summary>
+    private static bool Has(THCSignals signals, THCSignals flag) => (signals & flag) == flag;
 
     // ── Arc voltage ─────────────────────────────────────
 
