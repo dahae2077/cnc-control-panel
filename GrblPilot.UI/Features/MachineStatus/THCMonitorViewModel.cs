@@ -101,6 +101,12 @@ public partial class THCMonitorViewModel : ObservableObject
         {
             if (!carriesThc)
             {
+                // No THC in the report means the arc is not being reported now — that is this arc
+                // ending (the link dropping is one way it happens). Remember it, so a THC report
+                // arriving later is read as a new arc rather than the one the operator closed for.
+                if (_closedByOperator)
+                    _torchSeenOffSinceClose = true;
+
                 IsVisible = false;
                 return;
             }
