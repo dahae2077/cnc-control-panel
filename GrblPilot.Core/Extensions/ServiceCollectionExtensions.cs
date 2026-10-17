@@ -104,6 +104,21 @@ public static class ServiceCollectionExtensions
         // same text read back. Pure — the console decides which file the text goes to.
         services.AddSingleton<ILatheScript, LatheScript>();
 
+        // The console's words: a step said back to the operator before it is taken ("무엇을 할지"),
+        // and the operator's own sentence read into a step. Pure and culture-independent, so the
+        // console asks and understands without a controller or a screen in sight.
+        services.AddSingleton<ILatheNarrator, LatheNarrator>();
+        services.AddSingleton<ILatheCommandParser, LatheCommandParser>();
+
+        // What the sequence would run into before it runs: the chuck, the slide's stroke, and a
+        // spindle told to follow the surface speed with nothing to stop it. It says so; it does not
+        // refuse — the operator knows the holding better than the console does.
+        services.AddSingleton<ILatheValidator, LatheValidator>();
+
+        // The two tables the console fills numbers from: a standard thread's pitch, and the speeds a
+        // material starts at. Lookups by name, so "M16" and "m16x1.5" both find their thread.
+        services.AddSingleton<ILatheLibrary, LatheLibrary>();
+
         // The wizard's own picture: the material, the finished part and the steps between, built from
         // the same parameters and the same pass schedule as the program (LatheGeometry).
         services.AddSingleton<ILathePreviewBuilder, LathePreviewBuilder>();

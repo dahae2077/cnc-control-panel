@@ -57,6 +57,13 @@ public enum LatheStepType
 
     // ── Between the cuts ────────────────────────────────
 
+    /// <summary>
+    /// Change to another tool: <c>T… M6</c>, with its length offset applied. The steps after it cut
+    /// with that tool, which is what lets one job rough, finish and thread without the operator
+    /// stopping to set the machine up by hand.
+    /// </summary>
+    ToolChange,
+
     /// <summary>Start the spindle, at the sequence's speed or the step's own.</summary>
     SpindleOn,
 

@@ -60,6 +60,7 @@ public sealed class LatheScript : ILatheScript
         (LatheStepType.Grooving, "홈"),
         (LatheStepType.Boring, "내경"),
         (LatheStepType.Threading, "나사"),
+        (LatheStepType.ToolChange, "공구"),
         (LatheStepType.SpindleOn, "스핀들"),
         (LatheStepType.SpindleOff, "스핀들정지"),
         (LatheStepType.Dwell, "대기"),
@@ -141,6 +142,7 @@ public sealed class LatheScript : ILatheScript
             $"홈 지름 = {N(step.TargetDiameter)} 길이 = {N(step.Length)} 폭 = {N(step.GrooveWidth)}",
         LatheStepType.Boring =>
             $"내경 시작 = {N(step.StartDiameter)} 지름 = {N(step.TargetDiameter)} 길이 = {N(step.Length)}",
+        LatheStepType.ToolChange => $"공구 번호 = {step.ToolNumber}",
         _ => $"나사 지름 = {N(step.TargetDiameter)} 피치 = {N(step.Pitch)} " +
              $"길이 = {N(step.Length)} 패스 = {step.ThreadPasses}",
     };
@@ -338,6 +340,18 @@ public sealed class LatheScript : ILatheScript
                 return values.Error == LatheScriptError.None
                     ? (LatheStep.Dwell(seconds), LatheScriptError.None)
                     : (null, values.Error);
+            }
+
+            case LatheStepType.ToolChange:
+            {
+                int tool = values.Int("번호", 0);
+
+                if (values.Error != LatheScriptError.None)
+                    return (null, values.Error);
+
+                return tool > 0
+                    ? (LatheStep.ToolChange(tool), LatheScriptError.None)
+                    : (null, LatheScriptError.MissingValue);
             }
 
             default:

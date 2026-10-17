@@ -66,6 +66,11 @@ public sealed record LatheStep
 
     // ── Between the cuts ────────────────────────────────
 
+    /// <summary>The tool to change to, as the operator numbers the turret or the post (tool change).</summary>
+    public int ToolNumber { get; init; }
+
+    // ── Between the cuts ────────────────────────────────
+
     /// <summary>Spindle speed for a spindle start, in rpm. Zero follows the sequence's own speed.</summary>
     public double SpindleRpm { get; init; }
 
@@ -174,6 +179,10 @@ public sealed record LatheStep
             Type = LatheStepType.Threading,
             TargetDiameter = diameter, Pitch = pitch, Length = length, ThreadPasses = passes,
         };
+
+    /// <summary>Change to the given tool, with its length offset applied.</summary>
+    public static LatheStep ToolChange(int tool) =>
+        new() { Type = LatheStepType.ToolChange, ToolNumber = tool };
 
     /// <summary>Start the spindle; a speed of zero follows the sequence's own.</summary>
     public static LatheStep SpindleOn(double rpm = 0, bool clockwise = true) =>

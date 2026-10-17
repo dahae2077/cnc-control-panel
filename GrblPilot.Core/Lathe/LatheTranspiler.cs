@@ -114,6 +114,10 @@ public sealed class LatheTranspiler : ILatheTranspiler
                 lines.Add($"G0{Axes(step)}");
                 return LatheError.None;
 
+            case LatheStepType.ToolChange:
+                AppendToolChange(lines, step, settings, ref spindle);
+                return LatheError.None;
+
             case LatheStepType.Feed:
                 lines.Add($"G1{Axes(step)} F{N(settings.FeedRate)}");
                 return LatheError.None;
@@ -176,6 +180,21 @@ public sealed class LatheTranspiler : ILatheTranspiler
         },
         _ => s,
     };
+
+    /// <summary>
+    /// A tool change: the cross slide clear of the work first, then the tool, then its length offset.
+    /// The spindle counts as stopped afterwards — <c>M6</c> stops it — so the next cut starts its own.
+    /// </summary>
+    private static void AppendToolChange(List<string> lines, LatheStep step, LatheParameters settings,
+                                         ref string? spindle)
+    {
+        double safeX = LatheGeometry.SafeOutside(settings, settings.StockDiameter);
+
+        lines.Add($"G0 X{N(safeX)}");
+        lines.Add($"T{step.ToolNumber} M6");
+        lines.Add($"G43 H{step.ToolNumber}");
+        spindle = null;
+    }
 
     /// <summary>Writes a spindle block unless the same one is already in force.</summary>
     private static void StartSpindle(List<string> lines, string block, ref string? spindle)
