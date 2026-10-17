@@ -4,7 +4,7 @@
  * The 3D toolpath pane: what the view binds to. The state it stands for is held by a collaborator to a
  * concern, and each of them is re-published here under the name the view knows.
  *
- * v0.08 / 2026-10-09 / Io Engineering (Terje Io)
+ * v0.09 / 2026-10-17 / Io Engineering (Terje Io)
  */
 
 /*
@@ -58,28 +58,23 @@ namespace GrblPilot.UI.Features.Viewer;
 /// </summary>
 /// <remarks>
 /// <para>
-/// This is the pane's surface, not its machinery. Each concern is a collaborator of its own — the
-/// program (<see cref="ViewerProgram"/>), the camera (<see cref="ViewerCameraController"/>), the
-/// machine's place on the path (<see cref="ViewerFollow"/>), the preview (<see cref="ViewerPlayback"/>),
-/// the pointer and the measurements taken from it (<see cref="ViewerPointer"/>), the machine's reach
-/// (<see cref="ViewerEnvelope"/>) — and this class holds them together, publishes what they hold under
-/// the names the view binds to, and decides what follows from a change: a new path starts the follow over
-/// and drops what the pointer had picked.
+/// This is the pane's surface, not its machinery. Each concern is a collaborator of its own — the program
+/// (<see cref="ViewerProgram"/>), the camera (<see cref="ViewerCameraController"/>), the machine's place on
+/// the path (<see cref="ViewerFollow"/>), the preview (<see cref="ViewerPlayback"/>), the pointer and its
+/// listing (<see cref="ViewerPointer"/>, <see cref="ViewerMeasurementListing"/>), the measurement tool's
+/// shape (<see cref="ViewerMeasureTool"/>), the machine's reach (<see cref="ViewerEnvelope"/>), the plane
+/// the path is cut with (<see cref="ViewerSlice"/>) and the distances one walk over it finds
+/// (<see cref="ViewerPathWalk"/>) — and this class holds them together and decides what follows from a
+/// change.
 /// </para>
 /// <para>
-/// The surface is flat on purpose. The view binds straight to this object (the pane's own XAML, the
-/// viewer harness, the program listing's line display), so a member the operator can see is a member
-/// here, spelled the same way whether a collaborator holds it or not.
-/// </para>
-/// <para>
-/// The machine's place on the path and the preview are one surface here, because the view has room for
-/// one tool: while the preview is up (<see cref="IsPlaybackActive"/>) the marker, the progress highlight
-/// and the line are the preview's, and the moment it is taken down they are the machine's again. Which of
-/// the two a read is answered from is this class's decision — neither collaborator knows about the other.
-/// </para>
-/// <para>
-/// Everything is set on the UI thread. Geometry is built off it (<see cref="ViewerProgram"/>) and
-/// published back on it, so the renderer never reads a half-built toolpath.
+/// The surface is flat on purpose: the view binds straight to this object, so a member the operator can see
+/// is a member here, spelled the same way whether a collaborator holds it or not. The machine's place on the
+/// path and the preview are one surface here too, because the view has room for one tool: while the preview
+/// is up (<see cref="IsPlaybackActive"/>) the marker, the progress highlight and the line are the preview's,
+/// and the moment it is taken down they are the machine's again. Everything is set on the UI thread;
+/// geometry is built off it (<see cref="ViewerProgram"/>) and published back on it, so the renderer never
+/// reads a half-built toolpath.
 /// </para>
 /// </remarks>
 public partial class GCodeViewerViewModel : ObservableObject, IDisposable
@@ -91,11 +86,12 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     private readonly ViewerPlayback _playback;
     private readonly ViewerPointer _pointer;
     private readonly ViewerEnvelope _envelope;
+    private readonly ViewerSlice _slice;
+    private readonly ViewerMeasureTool _measure;
+    private readonly ViewerPathWalk _walk;
+    private readonly ViewerMeasurementListing _listing;
     private readonly IClipboardService _clipboard;
     private readonly ILocalizationService? _localization;
-
-    /// <summary>The measurement listing, rebuilt whenever a measurement is taken or dropped.</summary>
-    private readonly ObservableCollection<ViewerMeasurementRow> _measurementRows = [];
 
     public GCodeViewerViewModel(IViewerProgramLoader loader, IJobRunner jobRunner,
                                 IControllerProtocol controller, IMachineState machine,
@@ -113,6 +109,10 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         _playback = new ViewerPlayback(dispatcher, config);
         _pointer = new ViewerPointer(config);
         _envelope = new ViewerEnvelope(machine);
+        _slice = new ViewerSlice(config, () => _program.Geometry);
+        _measure = new ViewerMeasureTool(config);
+        _walk = new ViewerPathWalk(() => _program.Geometry, () => _envelope.Box);
+        _listing = new ViewerMeasurementListing(clipboard);
 
         // The viewer paints in the application's colours, and follows the theme being switched while it
         // is open. It is the viewer that does this rather than the settings panel: the panel is built
@@ -128,6 +128,8 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         _follow.PropertyChanged += OnCollaboratorChanged;
         _pointer.PropertyChanged += OnCollaboratorChanged;
         _playback.PropertyChanged += OnPlaybackChanged;
+        _slice.Changed += OnSurfaceNamesChanged;
+        _measure.Changed += OnSurfaceNamesChanged;
 
         _program.GeometryReplaced += OnGeometryReplaced;
 
@@ -204,15 +206,14 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     /// <remarks>
     /// The view has to know: redrawing a large toolpath in full costs tens of milliseconds, so while the
     /// tool is being followed the canvas draws it with a stride and returns to the complete path the
-    /// moment this goes back to false. Without that, a 20 Hz marker redraws the whole path twenty times a
-    /// second and the UI thread never catches up.
+    /// moment this goes back to false.
     /// </remarks>
     public bool IsToolMoving => _playback.IsPlaying || _follow.IsToolMoving;
 
     /// <summary>
-    /// True while the controller is running the program. The view draws the toolpath coarsely while it is,
-    /// because the progress highlight changes as the machine moves and a full repaint per change leaves
-    /// the UI thread no room to answer.
+    /// True while the controller is running the program, so the view draws the toolpath coarsely: the
+    /// progress highlight changes as the machine moves, and a full repaint per change leaves the UI thread
+    /// no room to answer.
     /// </summary>
     public bool IsJobRunning => _follow.IsJobRunning;
 
@@ -230,6 +231,18 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
 
     /// <summary>True when the machine's travel limits are known.</summary>
     public bool HasMachineEnvelope => _envelope.IsKnown;
+
+    /// <summary>
+    /// The moves of the loaded program that leave the machine's travel, in program order (see
+    /// <see cref="ViewerPathWalk"/>).
+    /// </summary>
+    public IReadOnlyList<TravelOverrun> TravelOverruns => _walk.Overruns;
+
+    /// <summary>How far the loaded program's cutting moves travel, in millimetres.</summary>
+    public double CutLength => _walk.CutLength;
+
+    /// <summary>How far the loaded program's rapid moves travel, in millimetres.</summary>
+    public double RapidLength => _walk.RapidLength;
 
     // ── Playing the program through ─────────────────────
 
@@ -370,10 +383,9 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// The measurements as the listing shows them: one line each, numbered, carrying that line's copy and
-    /// delete. Rebuilt whenever a measurement is taken or dropped, so the numbers always count the lines
-    /// that are up.
+    /// delete (see <see cref="ViewerMeasurementListing"/>).
     /// </summary>
-    public ObservableCollection<ViewerMeasurementRow> MeasurementRows => _measurementRows;
+    public ObservableCollection<ViewerMeasurementRow> MeasurementRows => _listing.Rows;
 
     /// <summary>
     /// The measurement being taken — the points picked so far, fewer than its mode needs — or null while
@@ -441,40 +453,28 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Shape the measurement tool takes (see <see cref="ViewerMeasureMode"/>). Saved with the rest of the
+    /// Shape the measurement tool takes (see <see cref="ViewerMeasureTool"/>). Saved with the rest of the
     /// viewer's options, so the tool comes back the way the operator left it.
     /// </summary>
     public ViewerMeasureMode MeasureMode
     {
-        get => _config.MeasureMode;
-        set
-        {
-            if (_config.MeasureMode == value)
-                return;
-
-            _config.MeasureMode = value;
-            NotifyMeasureModeChanged();
-        }
+        get => _measure.MeasureMode;
+        set => _measure.MeasureMode = value;
     }
 
     /// <summary>True while the measurement tool takes a distance over two points (radio button display).</summary>
-    public bool IsMeasureDistance => MeasureMode == ViewerMeasureMode.Distance;
+    public bool IsMeasureDistance => _measure.IsMeasureDistance;
 
     /// <summary>True while the measurement tool takes an angle over three points (radio button display).</summary>
-    public bool IsMeasureAngle => MeasureMode == ViewerMeasureMode.Angle;
+    public bool IsMeasureAngle => _measure.IsMeasureAngle;
 
     /// <summary>Take a distance over two points. The radio's own command, so a click really moves the mode.</summary>
-    /// <remarks>
-    /// The radios are display plus a command rather than a two-way <c>IsChecked</c>: WPF's radio-group
-    /// housekeeping travels back through a two-way binding and would move the setting on its own (defect
-    /// D1 — see the shell's audit of every radio group).
-    /// </remarks>
     [RelayCommand]
-    private void SetMeasureDistance() => MeasureMode = ViewerMeasureMode.Distance;
+    private void SetMeasureDistance() => _measure.SetDistance();
 
     /// <summary>Take an angle over three points.</summary>
     [RelayCommand]
-    private void SetMeasureAngle() => MeasureMode = ViewerMeasureMode.Angle;
+    private void SetMeasureAngle() => _measure.SetAngle();
 
     /// <summary>
     /// Point the readout at what is under <paramref name="screen"/>: the nearest point of the loaded
@@ -502,34 +502,11 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
 
     /// <summary>Put every measurement's numbers on the clipboard, one to a line.</summary>
     [RelayCommand]
-    private void CopyMeasurements() => _clipboard.SetText(MeasurementReport());
-
-    /// <summary>Every measurement, numbered, as one block of text.</summary>
-    private string MeasurementReport() =>
-        string.Join(Environment.NewLine,
-            _pointer.Measurements.Select((measurement, index) => $"{index + 1}. {measurement.Summary}"));
+    private void CopyMeasurements() => _clipboard.SetText(_listing.Report(_pointer.Measurements));
 
     /// <summary>Rebuild the listing: one numbered line per measurement, with that line's own actions.</summary>
-    private void RebuildMeasurementRows()
-    {
-        _measurementRows.Clear();
-
-        for (int index = 0; index < _pointer.Measurements.Count; index++)
-        {
-            _measurementRows.Add(new ViewerMeasurementRow(
-                index + 1, _pointer.Measurements[index],
-                measurement => _clipboard.SetText(measurement.Summary),
-                measurement => _pointer.Remove(measurement)));
-        }
-    }
-
-    /// <summary>The members the mode is read through, so a switch moves the radio buttons with it.</summary>
-    private void NotifyMeasureModeChanged()
-    {
-        OnPropertyChanged(nameof(MeasureMode));
-        OnPropertyChanged(nameof(IsMeasureDistance));
-        OnPropertyChanged(nameof(IsMeasureAngle));
-    }
+    private void RebuildMeasurementRows() =>
+        _listing.Rebuild(_pointer.Measurements, measurement => _pointer.Remove(measurement));
 
     // ── Options of the viewer's own ─────────────────────
 
@@ -550,19 +527,9 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>
-    /// Paint the viewer in the active theme's colours: the background it is drawn on, and the colours that
-    /// have to be read on that background.
-    /// </summary>
+    /// <summary>Paint the viewer in the set of colours the application's theme calls for.</summary>
     /// <param name="theme">The application's theme; null while there is none to follow.</param>
-    /// <remarks>
-    /// These are not the user's settings — the viewer has no colour picker — so they are not loaded from
-    /// storage and not saved back: the theme decides them, and they are held on the config only because
-    /// that is what the renderer reads. Dark is the application's own default, so a viewer built before
-    /// the theme has been applied to anything still gets the colours the application opens with.
-    /// </remarks>
-    private void ApplyTheme(IThemeService? theme) =>
-        GCodeViewerPalette.For(theme?.IsDark ?? true).ApplyTo(_config);
+    private void ApplyTheme(IThemeService? theme) => GCodeViewerPalette.Apply(theme, _config);
 
     /// <summary>
     /// A new path has been published: the machine's place on it starts over, and so does what the pointer
@@ -586,181 +553,49 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     // ── Cutting the path with a plane ───────────────────
 
     /// <summary>
-    /// True while only one side of a plane is drawn, so what a step or a wall hides can be read (see
-    /// <see cref="ToolpathSlice"/>).
+    /// True while only one side of the plane is drawn, so what a step or a wall hides can be read (see
+    /// <see cref="ViewerSlice"/>).
     /// </summary>
     public bool SliceEnabled
     {
-        get => _config.SliceEnabled;
-        set
-        {
-            if (_config.SliceEnabled == value)
-                return;
-
-            _config.SliceEnabled = value;
-
-            // The plane is driven against the loaded part, so its range is announced with it: switching the
-            // slice on is what makes the range matter.
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(SliceMinimum));
-            OnPropertyChanged(nameof(SliceMaximum));
-        }
+        get => _slice.SliceEnabled;
+        set => _slice.SliceEnabled = value;
     }
 
     /// <summary>Axis the plane cuts across: 0 = X, 1 = Y, 2 = Z.</summary>
     public int SliceAxis
     {
-        get => _config.SliceAxis;
-        set
-        {
-            if (_config.SliceAxis == value)
-                return;
-
-            _config.SliceAxis = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(SliceMinimum));
-            OnPropertyChanged(nameof(SliceMaximum));
-        }
+        get => _slice.SliceAxis;
+        set => _slice.SliceAxis = value;
     }
 
     /// <summary>Where the plane stands, in machine coordinates on <see cref="SliceAxis"/>.</summary>
     public double SlicePosition
     {
-        get => _config.SlicePosition;
-        set
-        {
-            if (_config.SlicePosition.Equals(value))
-                return;
-
-            _config.SlicePosition = value;
-            OnPropertyChanged();
-        }
+        get => _slice.SlicePosition;
+        set => _slice.SlicePosition = value;
     }
 
     /// <summary>True while what is kept is the part above the plane; false keeps the part below it.</summary>
     public bool SliceKeepAbove
     {
-        get => _config.SliceKeepAbove;
-        set
-        {
-            if (_config.SliceKeepAbove == value)
-                return;
-
-            _config.SliceKeepAbove = value;
-            OnPropertyChanged();
-        }
+        get => _slice.SliceKeepAbove;
+        set => _slice.SliceKeepAbove = value;
     }
 
     /// <summary>Lower end of the plane's travel: the part's own minimum on the axis it cuts.</summary>
-    public double SliceMinimum => SliceBound(0);
+    public double SliceMinimum => _slice.SliceMinimum;
 
     /// <summary>Upper end of the plane's travel: the part's own maximum on the axis it cuts.</summary>
-    public double SliceMaximum => SliceBound(1);
+    public double SliceMaximum => _slice.SliceMaximum;
 
-    /// <summary>One end of the range the plane moves over, along the axis it cuts.</summary>
-    /// <remarks>
-    /// Read off the loaded part: a plane driven outside it would draw everything or nothing, and the slider
-    /// would spend most of its travel there. Without a part the range is a millimetre either side of zero,
-    /// so the control is usable before anything is loaded.
-    /// </remarks>
-    private double SliceBound(int end)
+    // ── What a change means for the surface ─────────────
+
+    /// <summary>A collaborator spoke in surface names: pass each of them on as they are.</summary>
+    private void OnSurfaceNamesChanged(object? sender, IReadOnlyList<string> names)
     {
-        if (!_program.HasToolpath)
-            return end == 0 ? -1d : 1d;
-
-        double low = _program.Bounds.Min[_config.SliceAxis];
-        double high = _program.Bounds.Max[_config.SliceAxis];
-
-        // A part with no extent on this axis — a flat program cut on Z, say — would give a zero-width range,
-        // which a slider cannot move in.
-        if (low.Equals(high))
-            return end == 0 ? low - 1d : high + 1d;
-
-        return end == 0 ? low : high;
-    }
-
-    // ── What one walk over the loaded path finds ────────
-
-    /// <summary>
-    /// What the last walk over the loaded toolpath found: where it leaves the machine's travel, and how far
-    /// it goes.
-    /// </summary>
-    private (ToolpathGeometry Geometry, GcodeBoundingBox? Envelope, IReadOnlyList<TravelOverrun> Overruns,
-             double CutLength, double RapidLength) _walk =
-        (ToolpathGeometry.Empty, null, [], 0d, 0d);
-
-    /// <summary>
-    /// The moves of the loaded program that leave the machine's travel, in program order. Empty while the
-    /// controller has not said how far the machine goes.
-    /// </summary>
-    /// <remarks>
-    /// Held rather than walked on every read: the viewport readout asks for this on each frame, and a fresh
-    /// walk of a 50,000-move program per frame is work the answer does not need. What the walk is made
-    /// against is read here all the same, because the machine's travel arrives when the controller says so
-    /// — neither before nor after the program in any order this object is told about (the box itself is
-    /// rebuilt only when the limits change, so the walk is made once for each pair).
-    /// </remarks>
-    public IReadOnlyList<TravelOverrun> TravelOverruns
-    {
-        get
-        {
-            WalkPath();
-            return _walk.Overruns;
-        }
-    }
-
-    /// <summary>How far the loaded program's cutting moves travel, in millimetres.</summary>
-    public double CutLength
-    {
-        get
-        {
-            WalkPath();
-            return _walk.CutLength;
-        }
-    }
-
-    /// <summary>How far the loaded program's rapid moves travel, in millimetres.</summary>
-    public double RapidLength
-    {
-        get
-        {
-            WalkPath();
-            return _walk.RapidLength;
-        }
-    }
-
-    /// <summary>
-    /// Walk the loaded toolpath, when it or the machine's travel is not what the last walk was made against.
-    /// Nothing is walked when neither has moved, so this is cheap between frames.
-    /// </summary>
-    /// <returns>True when it walked, false when what it would walk is what it already holds.</returns>
-    private bool WalkPath()
-    {
-        ToolpathGeometry geometry = _program.Geometry;
-        GcodeBoundingBox? envelope = _envelope.Box;
-
-        if (ReferenceEquals(_walk.Geometry, geometry) && ReferenceEquals(_walk.Envelope, envelope))
-            return false;
-
-        _walk = (geometry, envelope, TravelLimits.Overruns(geometry, envelope),
-            ToolpathMotion.LengthOf(geometry, ToolpathMoveType.Cut),
-            ToolpathMotion.LengthOf(geometry, ToolpathMoveType.Rapid));
-
-        return true;
-    }
-
-    /// <summary>
-    /// Walk it and say so, for the change the view has to be told about: the viewport draws these moves and
-    /// reports these distances, so a program that has just been loaded brings a repaint with it.
-    /// </summary>
-    private void RefreshPathWalk()
-    {
-        if (!WalkPath())
-            return;
-
-        OnPropertyChanged(nameof(TravelOverruns));
-        OnPropertyChanged(nameof(CutLength));
-        OnPropertyChanged(nameof(RapidLength));
+        foreach (string name in names)
+            OnPropertyChanged(name);
     }
 
     /// <summary>Re-announce a collaborator's change from here, which is the object the view binds to.</summary>
@@ -771,72 +606,26 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         // The plane moves over the loaded part, so its range belongs to the program that is loaded: a new
         // one carries the slider's ends with it (and the slider then clamps the value it holds).
         if (e.PropertyName is nameof(Bounds) or nameof(HasToolpath))
-        {
-            OnPropertyChanged(nameof(SliceMinimum));
-            OnPropertyChanged(nameof(SliceMaximum));
-        }
+            _slice.RefreshRange();
 
         // A new program, and the machine's travel, are both things the last walk was made against — the
         // walk itself does nothing when neither has moved.
-        RefreshPathWalk();
+        if (_walk.Refresh())
+        {
+            OnPropertyChanged(nameof(TravelOverruns));
+            OnPropertyChanged(nameof(CutLength));
+            OnPropertyChanged(nameof(RapidLength));
+        }
     }
 
     /// <summary>
-    /// The preview's change, re-announced under the names the view knows. The names are not the
-    /// collaborator's own: what the operator sees is one tool and one highlight, so the preview and the
-    /// machine's follow are published as the same members (<see cref="ToolMarker"/> and the rest).
+    /// The preview's change, re-announced under the names the view knows (see
+    /// <see cref="ViewerPlaybackSurface"/>).
     /// </summary>
     private void OnPlaybackChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        switch (e.PropertyName)
-        {
-            case nameof(ViewerPlayback.IsPlaying):
-                OnPropertyChanged(nameof(IsPlaying));
-                OnPropertyChanged(nameof(PlaybackButtonText));
-                OnPropertyChanged(nameof(IsToolMoving));
-                break;
-
-            case nameof(ViewerPlayback.IsActive):
-                OnPropertyChanged(nameof(IsPlaybackActive));
-                OnPropertyChanged(nameof(ToolMarker));
-                OnPropertyChanged(nameof(ExecutedSegmentCount));
-                OnPropertyChanged(nameof(MachineLine));
-                break;
-
-            case nameof(ViewerPlayback.Marker):
-                OnPropertyChanged(nameof(ToolMarker));
-                break;
-
-            case nameof(ViewerPlayback.ExecutedSegments):
-                OnPropertyChanged(nameof(ExecutedSegmentCount));
-                break;
-
-            case nameof(ViewerPlayback.Line):
-                OnPropertyChanged(nameof(MachineLine));
-                break;
-
-            case nameof(ViewerPlayback.ElapsedSeconds):
-                OnPropertyChanged(nameof(PlaybackElapsed));
-                OnPropertyChanged(nameof(PlaybackClock));
-                break;
-
-            case nameof(ViewerPlayback.TotalSeconds):
-                OnPropertyChanged(nameof(PlaybackTotal));
-                OnPropertyChanged(nameof(PlaybackClock));
-                break;
-
-            case nameof(ViewerPlayback.Progress):
-                OnPropertyChanged(nameof(PlaybackProgress));
-                break;
-
-            case nameof(ViewerPlayback.Speed):
-                OnPropertyChanged(nameof(PlaybackSpeed));
-                break;
-
-            case nameof(ViewerPlayback.HasTimeline):
-                OnPropertyChanged(nameof(CanPlay));
-                break;
-        }
+        foreach (string name in ViewerPlaybackSurface.NamesOf(e.PropertyName))
+            OnPropertyChanged(name);
     }
 
     public void Dispose()
@@ -848,6 +637,8 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         _follow.PropertyChanged -= OnCollaboratorChanged;
         _pointer.PropertyChanged -= OnCollaboratorChanged;
         _playback.PropertyChanged -= OnPlaybackChanged;
+        _slice.Changed -= OnSurfaceNamesChanged;
+        _measure.Changed -= OnSurfaceNamesChanged;
 
         _program.Dispose();
         _follow.Dispose();

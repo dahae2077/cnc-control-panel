@@ -1,10 +1,11 @@
 /*
  * GCodeViewerPalette.cs - part of ioSender UI library
  *
- * v0.01 / 2026-10-07 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-17 / Io Engineering (Terje Io)
  */
 
 using GrblPilot.Core.GCode.Viewer;
+using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.Viewer;
 
@@ -17,6 +18,12 @@ namespace GrblPilot.UI.Features.Viewer;
 /// dark application — with a near-white readout on it — is what this replaces. The viewer applies the
 /// set for the active theme to its configuration (<see cref="GCodeViewerViewModel"/>), which is what
 /// the renderer reads.
+/// </para>
+/// <para>
+/// These are not the user's settings, so they are not loaded from storage and not saved back: the theme
+/// decides them, and they are held on the config only because that is what the renderer reads. Dark is
+/// the application's own default, so a viewer built before the theme has been applied to anything still
+/// gets the colours the application opens with.
 /// </para>
 /// <para>
 /// The dark set is the one the viewer has always drawn with; its colours were chosen for a dark
@@ -58,6 +65,12 @@ public sealed record GCodeViewerPalette(
 
     /// <summary>The set that goes with the given theme variant.</summary>
     public static GCodeViewerPalette For(bool isDark) => isDark ? Dark : Light;
+
+    /// <summary>Paint a viewer in the set the application's theme calls for.</summary>
+    /// <param name="theme">The application's theme; null while there is none to follow.</param>
+    /// <param name="config">The configuration the renderer reads.</param>
+    public static void Apply(IThemeService? theme, IGCodeViewerConfig config) =>
+        For(theme?.IsDark ?? true).ApplyTo(config);
 
     /// <summary>Paint a viewer configuration in this set, so the renderer draws in it.</summary>
     /// <param name="config">The configuration the renderer reads.</param>
