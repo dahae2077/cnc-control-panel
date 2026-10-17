@@ -81,24 +81,12 @@ public sealed class MillingPreviewBuilder : IMillingPreviewBuilder
         }
 
         double margin = Math.Max(r, WallMargin);
-        return new MillingPreview
-        {
-            MinX = -r,
-            MinY = -r,
-            MaxX = p.Width + r,
-            MaxY = p.Height + r,
-            Depth = p.Depth,
-            Feature = Rect(0, 0, p.Width, p.Height),
-            ToolDiameter = p.ToolDiameter,
-            Stages = stages,
-            Dimensions =
-            [
-                Width(MillingField.Width, p.Width, 0, p.Width, station: -r),
-                Height(MillingField.Height, p.Height, 0, p.Height, station: p.Width + r),
-                DepthDimension(p.Depth, station: -r - margin),
-            ],
-            IsValid = true,
-        };
+        return Preview(p, stages, Rect(0, 0, p.Width, p.Height),
+        [
+            Width(MillingField.Width, p.Width, 0, p.Width, station: -r),
+            Height(MillingField.Height, p.Height, 0, p.Height, station: p.Width + r),
+            DepthDimension(p.Depth, station: -r - margin),
+        ], -r, -r, p.Width + r, p.Height + r);
     }
 
     // ── A rectangular pocket ────────────────────────────
@@ -138,24 +126,12 @@ public sealed class MillingPreviewBuilder : IMillingPreviewBuilder
         }
 
         double margin = Math.Max(r, WallMargin);
-        return new MillingPreview
-        {
-            MinX = -margin,
-            MinY = -margin,
-            MaxX = p.Width + margin,
-            MaxY = p.Height + margin,
-            Depth = p.Depth,
-            Feature = Rect(0, 0, p.Width, p.Height),
-            ToolDiameter = p.ToolDiameter,
-            Stages = stages,
-            Dimensions =
-            [
-                Width(MillingField.Width, p.Width, 0, p.Width, station: -margin),
-                Height(MillingField.Height, p.Height, 0, p.Height, station: p.Width + margin),
-                DepthDimension(p.Depth, station: -margin),
-            ],
-            IsValid = true,
-        };
+        return Preview(p, stages, Rect(0, 0, p.Width, p.Height),
+        [
+            Width(MillingField.Width, p.Width, 0, p.Width, station: -margin),
+            Height(MillingField.Height, p.Height, 0, p.Height, station: p.Width + margin),
+            DepthDimension(p.Depth, station: -margin),
+        ], -margin, -margin, p.Width + margin, p.Height + margin);
     }
 
     // ── A round pocket ──────────────────────────────────
@@ -186,34 +162,22 @@ public sealed class MillingPreviewBuilder : IMillingPreviewBuilder
         }
 
         double margin = Math.Max(r, WallMargin);
-        return new MillingPreview
-        {
-            MinX = -wall - margin,
-            MinY = -wall - margin,
-            MaxX = wall + margin,
-            MaxY = wall + margin,
-            Depth = p.Depth,
-            Feature = Circle(0, 0, wall),
-            ToolDiameter = p.ToolDiameter,
-            Stages = stages,
-            Dimensions =
-            [
-                new()
-                {
-                    Value = p.Diameter,
-                    View = MillingView.Plan,
-                    Vertical = false,
-                    From = -wall,
-                    To = wall,
-                    Station = 0,
-                    Outward = false,
-                    Prefix = "Ø",
-                    Field = MillingField.Diameter,
-                },
-                DepthDimension(p.Depth, station: -wall - margin),
-            ],
-            IsValid = true,
-        };
+        return Preview(p, stages, Circle(0, 0, wall),
+        [
+            new()
+            {
+                Value = p.Diameter,
+                View = MillingView.Plan,
+                Vertical = false,
+                From = -wall,
+                To = wall,
+                Station = 0,
+                Outward = false,
+                Prefix = "Ø",
+                Field = MillingField.Diameter,
+            },
+            DepthDimension(p.Depth, station: -wall - margin),
+        ], -wall - margin, -wall - margin, wall + margin, wall + margin);
     }
 
     // ── A slot ──────────────────────────────────────────
@@ -235,23 +199,11 @@ public sealed class MillingPreviewBuilder : IMillingPreviewBuilder
         }
 
         double margin = Math.Max(r, WallMargin);
-        return new MillingPreview
-        {
-            MinX = -margin,
-            MinY = -r - margin,
-            MaxX = p.SlotLength + margin,
-            MaxY = r + margin,
-            Depth = p.Depth,
-            Feature = Rect(0, -r, p.SlotLength, r),
-            ToolDiameter = p.ToolDiameter,
-            Stages = stages,
-            Dimensions =
-            [
-                Width(MillingField.SlotLength, p.SlotLength, 0, p.SlotLength, station: -r - margin),
-                DepthDimension(p.Depth, station: -margin),
-            ],
-            IsValid = true,
-        };
+        return Preview(p, stages, Rect(0, -r, p.SlotLength, r),
+        [
+            Width(MillingField.SlotLength, p.SlotLength, 0, p.SlotLength, station: -r - margin),
+            DepthDimension(p.Depth, station: -margin),
+        ], -margin, -r - margin, p.SlotLength + margin, r + margin);
     }
 
     // ── A contour ───────────────────────────────────────
@@ -275,24 +227,12 @@ public sealed class MillingPreviewBuilder : IMillingPreviewBuilder
         }
 
         double margin = r + WallMargin;
-        return new MillingPreview
-        {
-            MinX = -margin,
-            MinY = -margin,
-            MaxX = p.Width + margin,
-            MaxY = p.Height + margin,
-            Depth = p.Depth,
-            Feature = Rect(0, 0, p.Width, p.Height),
-            ToolDiameter = p.ToolDiameter,
-            Stages = stages,
-            Dimensions =
-            [
-                Width(MillingField.Width, p.Width, 0, p.Width, station: -margin),
-                Height(MillingField.Height, p.Height, 0, p.Height, station: p.Width + margin),
-                DepthDimension(p.Depth, station: -margin),
-            ],
-            IsValid = true,
-        };
+        return Preview(p, stages, Rect(0, 0, p.Width, p.Height),
+        [
+            Width(MillingField.Width, p.Width, 0, p.Width, station: -margin),
+            Height(MillingField.Height, p.Height, 0, p.Height, station: p.Width + margin),
+            DepthDimension(p.Depth, station: -margin),
+        ], -margin, -margin, p.Width + margin, p.Height + margin);
     }
 
     // ── A drilling ──────────────────────────────────────
@@ -314,25 +254,35 @@ public sealed class MillingPreviewBuilder : IMillingPreviewBuilder
         }
 
         double margin = Math.Max(r, WallMargin);
-        return new MillingPreview
-        {
-            MinX = -r - margin,
-            MinY = -r - margin,
-            MaxX = r + margin,
-            MaxY = r + margin,
-            Depth = p.Depth,
-            Feature = Circle(0, 0, r),
-            ToolDiameter = p.ToolDiameter,
-            Stages = stages,
-            Dimensions = [DepthDimension(p.Depth, station: -r - margin)],
-            IsValid = true,
-        };
+        return Preview(p, stages, Circle(0, 0, r),
+            [DepthDimension(p.Depth, station: -r - margin)], -r - margin, -r - margin, r + margin, r + margin);
     }
 
     // ── The shape every picture is made of ──────────────
 
     /// <summary>The block as it is set up, before anything is cut.</summary>
     private static MillingStage Stock() => new() { Kind = MillingStageKind.Stock, Paths = [] };
+
+    /// <summary>
+    /// The picture a plan is drawn from: what every variant shares — the depth, the tool, the stages it was
+    /// cut in — with the shape and the box the caller worked out for itself.
+    /// </summary>
+    private static MillingPreview Preview(MillingParameters p, IReadOnlyList<MillingStage> stages,
+                                          IReadOnlyList<MillingPoint> feature,
+                                          IReadOnlyList<MillingDimension> dimensions,
+                                          double minX, double minY, double maxX, double maxY) => new()
+    {
+        MinX = minX,
+        MinY = minY,
+        MaxX = maxX,
+        MaxY = maxY,
+        Depth = p.Depth,
+        Feature = feature,
+        ToolDiameter = p.ToolDiameter,
+        Stages = stages,
+        Dimensions = dimensions,
+        IsValid = true,
+    };
 
     /// <summary>
     /// One depth level: where the tool goes, what the level takes out of the front view, and the tool's

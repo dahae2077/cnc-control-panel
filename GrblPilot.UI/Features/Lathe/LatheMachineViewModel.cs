@@ -290,10 +290,6 @@ public partial class LatheMachineViewModel : ObservableObject
     /// <summary>Says what the console last did, in the one line the operator reads.</summary>
     private void Say(string text) => StatusChanged?.Invoke(this, text);
 
-    /// <summary>
-    /// A UI string in the operator's language. The console's own messages are built in code (they carry
-    /// numbers), so they are resolved through the same dictionaries the views use — falling back to
-    /// English where no UI framework registered a service.
-    /// </summary>
-    private string Text(string key, string fallback) => _localization?.GetString(key, fallback) ?? fallback;
+    /// <summary>A UI string in the operator's language (see <see cref="LatheNames.Text"/>).</summary>
+    private string Text(string key, string fallback) => LatheNames.Text(_localization, key, fallback);
 }

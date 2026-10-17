@@ -36,12 +36,3 @@ public enum Direction
     Positive = 0,
     Negative
 }
-
-public enum InputWaitMode
-{
-    Immediate = 0,
-    Rise,
-    Fall,
-    High,
-    Low
-}

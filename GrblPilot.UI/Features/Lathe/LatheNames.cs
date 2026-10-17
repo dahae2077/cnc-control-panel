@@ -25,4 +25,11 @@ internal static class LatheNames
     /// <param name="what">What the program is — the action, or the sequence.</param>
     public static string Program(ILocalizationService? localization, string what) =>
         $"{localization?.GetString("Menu_LatheWizards", "Lathe wizard") ?? "Lathe wizard"} · {what}";
+
+    /// <summary>
+    /// A UI string in the operator's language, for the console's own sentences — the ones built in code
+    /// because they carry numbers. English where no view has registered a localization service.
+    /// </summary>
+    public static string Text(ILocalizationService? localization, string key, string fallback) =>
+        localization?.GetString(key, fallback) ?? fallback;
 }
