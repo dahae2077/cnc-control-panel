@@ -91,12 +91,13 @@ Write-Host "Building GrblPilot.Simulator $Configuration..."
 dotnet build (Join-Path $repo 'GrblPilot.Simulator\GrblPilot.Simulator.csproj') -c $Configuration -v q --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Simulator build failed.' }
 
-$simulatorExe = Get-ChildItem -Path (Join-Path $repo "GrblPilot.Simulator\bin\$Configuration") `
+# Output lives under the repository root, one folder per project (see Directory.Build.props).
+$simulatorExe = Get-ChildItem -Path (Join-Path $repo "bin\GrblPilot.Simulator\bin\$Configuration") `
         -Filter 'GrblPilot.Simulator.exe' -Recurse -File -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending |
     Select-Object -First 1 -ExpandProperty FullName
 
-$appExe = Join-Path $repo "GrblPilot.App\bin\$Configuration\net10.0-windows\GrblPilot.App.exe"
+$appExe = Join-Path $repo "bin\GrblPilot.App\bin\$Configuration\net10.0-windows\GrblPilot.App.exe"
 
 foreach ($exe in @($simulatorExe, $appExe)) {
     if ([string]::IsNullOrEmpty($exe) -or -not (Test-Path $exe)) { throw "Not found: $exe" }

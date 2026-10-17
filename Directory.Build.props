@@ -1,0 +1,39 @@
+<Project>
+
+  <!--
+    One output root for the whole repository, one folder per project:
+
+      bin/<project>/bin/<Configuration>/<TargetFramework>/   what runs (exe, dll, copied content)
+      bin/<project>/obj/                                     intermediate files (restore, generated code)
+
+    So a project folder holds source only, and where a build's output went is the same question
+    for every project. Measured paths after this is in place:
+
+      bin/GrblPilot.App/bin/Debug/net10.0-windows/GrblPilot.App.exe
+      bin/GrblPilot.Simulator/bin/Debug/net10.0/GrblPilot.Simulator.exe
+
+    agent/tools/build-and-run.ps1 and agent/tools/run-app-with-simulator.ps1 resolve the app and
+    the simulator under bin/, so they move together with this file.
+
+    The folder name comes from the project's *directory*, not $(MSBuildProjectName), on purpose:
+    the WPF markup compiler builds a generated copy of an app project named
+    <project>_<id>_wpftmp.csproj in the same directory, and it has to land in the same obj folder
+    as the real project or it cannot find project.assets.json (measured: NETSDK1004 for
+    bin/GrblPilot.App_4sx4sj0d_wpftmp/obj/project.assets.json). One project per folder, as the
+    naming rules require, is therefore a condition of this layout.
+
+    BaseIntermediateOutputPath and MSBuildProjectExtensionsPath are set here together on purpose:
+    NuGet restore writes project.assets.json under MSBuildProjectExtensionsPath while the rest of
+    the build looks for it under BaseIntermediateOutputPath, and a mismatch makes restore succeed
+    into one folder and the build fail in another. Both are in place before either default is
+    taken because Microsoft.Common.props imports this file.
+  -->
+  <PropertyGroup>
+    <GrblPilotProjectFolder>$([System.IO.Path]::GetFileName($(MSBuildProjectDirectory)))</GrblPilotProjectFolder>
+    <GrblPilotArtifactsRoot>$(MSBuildThisFileDirectory)bin\$(GrblPilotProjectFolder)</GrblPilotArtifactsRoot>
+    <BaseOutputPath>$(GrblPilotArtifactsRoot)\bin\</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(GrblPilotArtifactsRoot)\obj\</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>$(BaseIntermediateOutputPath)</MSBuildProjectExtensionsPath>
+  </PropertyGroup>
+
+</Project>

@@ -70,7 +70,8 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)  # agent/tools/ -> repository root
-$appExe = Join-Path $repo "GrblPilot.App/bin/$Configuration/net10.0-windows/GrblPilot.App.exe"
+# Output lives under the repository root, one folder per project (see Directory.Build.props).
+$appExe = Join-Path $repo "bin/GrblPilot.App/bin/$Configuration/net10.0-windows/GrblPilot.App.exe"
 $appProcess = 'GrblPilot.App'
 
 # Same place run-app-with-simulator.ps1 keeps its logs, so app.log is in one place either way.

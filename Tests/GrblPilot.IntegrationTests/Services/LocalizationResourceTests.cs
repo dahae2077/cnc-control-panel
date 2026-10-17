@@ -18,7 +18,12 @@ public class LocalizationResourceTests
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "GrblPilot.App")))
+
+        // The marker is the solution file, not the head's folder: build output lives under
+        // <repo>/bin/<project>/ (Directory.Build.props), so <repo>/bin/GrblPilot.App also exists and
+        // matching on it would stop one level too high, where there is no Locale dictionary
+        // (measured: cultures came back empty and both tests failed against the new layout).
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "GrblPilot.slnx")))
             dir = dir.Parent;
 
         dir.Should().NotBeNull("the repository root must be reachable from the test output folder");

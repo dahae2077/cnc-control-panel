@@ -429,6 +429,7 @@ pwsh agent/tools/screenshot-app.ps1 -Crop 0,150,1250,780 -Tag grbl-body
 
 ```
 GrblPilot.slnx                      # 새 솔루션
+Directory.Build.props               # 빌드 산출물을 루트 bin/<프로젝트>/(bin·obj) 로 모은다
 ├── GrblPilot.Core/                 # 순수 비즈니스 로직 (net10.0)
 │   ├── GCode/                     # Enums, Data, Tokens(36종), Parsing, Program(실행 순서 전개)
 │   ├── Grbl/                      # 프로토콜, 설정, 상태파싱
