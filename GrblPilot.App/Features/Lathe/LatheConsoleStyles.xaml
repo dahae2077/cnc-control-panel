@@ -1,0 +1,55 @@
+<!--
+  LatheConsoleStyles.xaml - part of ioSender App (WPF)
+  
+  The console's own styles: the page's field label, its dimension box, a sequence key and the palette
+  heading. Kept in a dictionary of their own so the page and the panels split out of it all find them —
+  a style declared inside one UserControl is not visible to another.
+  
+  v0.01 / 2026-10-17 / Io Engineering (Terje Io)
+-->
+
+
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+        <!-- This page's own field label: the console's settings sit two-up, where a single line
+             ("플런지 이송 (mm/min)") runs past its column and is cut off. -->
+        <Style x:Key="FieldLabel" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="{StaticResource PanelTextSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="MinHeight" Value="38" />
+        </Style>
+
+        <!-- A dimension box on the drawing: the theme's own field colours, a fixed size. -->
+        <Style x:Key="LatheDimField" TargetType="{x:Type TextBox}"
+               BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="Width" Value="56" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template" Value="{StaticResource FieldBox}" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        </Style>
+
+        <!-- A key on a sequence row: four of them fill the row, so they are sized by it. -->
+        <Style x:Key="SeqKey" TargetType="{x:Type Button}">
+            <Setter Property="Height" Value="34" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="Margin" Value="2,0" />
+        </Style>
+
+        <!-- A module heading inside the palette: smaller than the page's own section headers. -->
+        <Style x:Key="PaletteGroup" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource PanelTextSecondaryBrush}" />
+            <Setter Property="Margin" Value="0,8,0,2" />
+        </Style>
+
+</ResourceDictionary>
