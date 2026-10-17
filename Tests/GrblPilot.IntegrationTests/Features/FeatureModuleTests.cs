@@ -66,6 +66,8 @@ public class FeatureModuleTests
         ["Lathe"] =
         [
             typeof(LatheViewModel), typeof(LatheSequenceViewModel), typeof(LatheConversationViewModel),
+            typeof(LatheParametersViewModel), typeof(LathePaletteViewModel), typeof(LatheMachineViewModel),
+            typeof(LatheScriptViewModel), typeof(LatheRunViewModel),
         ],
         ["Milling"] = [typeof(MillingViewModel)],
         ["Settings"] = [typeof(SettingsViewModel)],

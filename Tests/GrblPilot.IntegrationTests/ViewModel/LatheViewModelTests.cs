@@ -49,9 +49,9 @@ public sealed class LatheViewModelTests : IDisposable
     {
         LatheViewModel console = Console;
 
-        console.SelectActionCommand.Execute("Facing");
-        console.Depth = 2;
-        console.AddStepCommand.Execute(null);
+        console.Palette.SelectActionCommand.Execute("Facing");
+        console.Numbers.Depth = 2;
+        console.Palette.AddStepCommand.Execute(null);
 
         console.Sequence.Count.Should().Be(1);
         console.CanRun.Should().BeTrue();
@@ -70,16 +70,16 @@ public sealed class LatheViewModelTests : IDisposable
     {
         LatheViewModel console = Console;
 
-        console.SelectActionCommand.Execute("Rapid");
-        console.MoveX = "44";
-        console.MoveZ = "2";
-        console.AddStepCommand.Execute(null);
+        console.Palette.SelectActionCommand.Execute("Rapid");
+        console.Numbers.MoveX = "44";
+        console.Numbers.MoveZ = "2";
+        console.Palette.AddStepCommand.Execute(null);
 
-        console.SelectActionCommand.Execute("Turning");
-        console.StartDiameter = 20;
-        console.EndDiameter = 16;
-        console.Length = 30;
-        console.AddStepCommand.Execute(null);
+        console.Palette.SelectActionCommand.Execute("Turning");
+        console.Numbers.StartDiameter = 20;
+        console.Numbers.EndDiameter = 16;
+        console.Numbers.Length = 30;
+        console.Palette.AddStepCommand.Execute(null);
 
         console.Sequence.Count.Should().Be(2);
         console.Sequence.Steps[0].Number.Should().Be(1);
@@ -98,16 +98,16 @@ public sealed class LatheViewModelTests : IDisposable
     {
         LatheViewModel console = Console;
 
-        console.SelectActionCommand.Execute("Turning");
-        console.StartDiameter = 20;
-        console.EndDiameter = 16;
-        console.AddStepCommand.Execute(null);
+        console.Palette.SelectActionCommand.Execute("Turning");
+        console.Numbers.StartDiameter = 20;
+        console.Numbers.EndDiameter = 16;
+        console.Palette.AddStepCommand.Execute(null);
 
-        console.StartDiameter = 16;
-        console.EndDiameter = 12;
-        console.AddStepCommand.Execute(null);
+        console.Numbers.StartDiameter = 16;
+        console.Numbers.EndDiameter = 12;
+        console.Palette.AddStepCommand.Execute(null);
 
-        console.Feed = 333;
+        console.Numbers.Feed = 333;
 
         console.Program.Should().NotContain("F200", "the new feed replaces the setting every cut shares");
         console.Program.Should().Contain("F333");
@@ -122,20 +122,20 @@ public sealed class LatheViewModelTests : IDisposable
     {
         LatheViewModel console = Console;
 
-        console.SelectActionCommand.Execute("Grooving");
-        console.ToolWidth = 3;
-        console.GrooveWidth = 2;
-        console.AddStepCommand.Execute(null);
+        console.Palette.SelectActionCommand.Execute("Grooving");
+        console.Numbers.ToolWidth = 3;
+        console.Numbers.GrooveWidth = 2;
+        console.Palette.AddStepCommand.Execute(null);
 
         console.CanRun.Should().BeFalse();
         console.Error.Should().NotBeEmpty("the console says why, in the operator's own language");
-        console.LoadIntoJobCommand.CanExecute(null).Should().BeFalse();
+        console.Run.LoadIntoJobCommand.CanExecute(null).Should().BeFalse();
 
         // A step carries the sizes it was added with, so fixing the width and adding it again is what
         // makes the sequence runnable — not editing the number after the fact.
-        console.GrooveWidth = 6;
+        console.Numbers.GrooveWidth = 6;
         console.Sequence.Clear();
-        console.AddStepCommand.Execute(null);
+        console.Palette.AddStepCommand.Execute(null);
 
         console.CanRun.Should().BeTrue();
         console.Error.Should().BeEmpty();
@@ -150,11 +150,11 @@ public sealed class LatheViewModelTests : IDisposable
     {
         LatheViewModel console = Console;
 
-        console.SelectActionCommand.Execute("Rapid");
-        console.MoveX = string.Empty;
-        console.MoveZ = string.Empty;
+        console.Palette.SelectActionCommand.Execute("Rapid");
+        console.Numbers.MoveX = string.Empty;
+        console.Numbers.MoveZ = string.Empty;
 
-        console.AddStepCommand.Execute(null);
+        console.Palette.AddStepCommand.Execute(null);
 
         console.Sequence.Count.Should().Be(0);
         console.Status.Should().NotBeEmpty();
@@ -166,10 +166,10 @@ public sealed class LatheViewModelTests : IDisposable
     {
         LatheViewModel console = Console;
 
-        console.AddStepCommand.Execute(null);
-        console.SelectActionCommand.Execute("Dwell");
-        console.DwellSeconds = 2;
-        console.AddStepCommand.Execute(null);
+        console.Palette.AddStepCommand.Execute(null);
+        console.Palette.SelectActionCommand.Execute("Dwell");
+        console.Numbers.DwellSeconds = 2;
+        console.Palette.AddStepCommand.Execute(null);
 
         console.Sequence.Steps[0].Step.Type.Should().Be(LatheStepType.Facing);
         console.Sequence.Steps[1].Step.Type.Should().Be(LatheStepType.Dwell);
@@ -202,11 +202,11 @@ public sealed class LatheViewModelTests : IDisposable
 
         navigation.MainScreenRequested += (_, _) => asked = true;
 
-        console.SelectActionCommand.Execute("Turning");
-        console.AddStepCommand.Execute(null);
+        console.Palette.SelectActionCommand.Execute("Turning");
+        console.Palette.AddStepCommand.Execute(null);
         string shown = console.Program;
 
-        console.LoadIntoJobCommand.Execute(null);
+        console.Run.LoadIntoJobCommand.Execute(null);
 
         runner.Lines.Should().Equal(shown.Split(Environment.NewLine),
             "the job holds exactly the program the console showed");
@@ -230,9 +230,9 @@ public sealed class LatheViewModelTests : IDisposable
 
         navigation.MainScreenRequested += (_, _) => asked = true;
 
-        console.SelectActionCommand.Execute("Facing");
-        console.Depth = 2;
-        console.ExportToMainCommand.Execute(null);
+        console.Palette.SelectActionCommand.Execute("Facing");
+        console.Numbers.Depth = 2;
+        console.Run.ExportToMainCommand.Execute(null);
 
         runner.Lines.Should().Contain("G1 X0 F200", "the face is taken to the centre");
         runner.Lines.Should().Contain("G0 Z-2", "and the depth on screen reaches the program");
@@ -252,28 +252,28 @@ public sealed class LatheViewModelTests : IDisposable
     {
         LatheViewModel console = Console;
 
-        console.SelectActionCommand.Execute("Dwell");
-        console.DwellSeconds = 1;
-        console.AddStepCommand.Execute(null);
+        console.Palette.SelectActionCommand.Execute("Dwell");
+        console.Numbers.DwellSeconds = 1;
+        console.Palette.AddStepCommand.Execute(null);
 
-        console.SelectActionCommand.Execute("Turning");
-        console.AddStepCommand.Execute(null);
+        console.Palette.SelectActionCommand.Execute("Turning");
+        console.Palette.AddStepCommand.Execute(null);
 
         console.Sequence.Count.Should().Be(2);
 
-        console.EditStepCommand.Execute(console.Sequence.Steps[0]);
+        console.Palette.EditStepCommand.Execute(console.Sequence.Steps[0]);
 
-        console.IsEditing.Should().BeTrue("the palette is changing a step, not adding one");
-        console.Action.Should().Be(LatheStepType.Dwell, "the step's own action is loaded");
-        console.DwellSeconds.Should().Be(1);
+        console.Palette.IsEditing.Should().BeTrue("the palette is changing a step, not adding one");
+        console.Palette.Action.Should().Be(LatheStepType.Dwell, "the step's own action is loaded");
+        console.Numbers.DwellSeconds.Should().Be(1);
 
         // Only a step's own numbers are loaded: editing the pause must not blank the turn's diameters.
-        console.StartDiameter.Should().Be(20, "a pause does not name a diameter, so the turn's is kept");
+        console.Numbers.StartDiameter.Should().Be(20, "a pause does not name a diameter, so the turn's is kept");
 
-        console.DwellSeconds = 4;
-        console.ApplyEditCommand.Execute(null);
+        console.Numbers.DwellSeconds = 4;
+        console.Palette.ApplyEditCommand.Execute(null);
 
-        console.IsEditing.Should().BeFalse();
+        console.Palette.IsEditing.Should().BeFalse();
         console.Sequence.Count.Should().Be(2, "an edit changes a step, it does not add one");
         console.Sequence.Steps[0].Step.Should().Be(LatheStep.Dwell(4));
         console.Sequence.Steps[0].Number.Should().Be(1, "the step keeps its place in the order");
@@ -286,15 +286,15 @@ public sealed class LatheViewModelTests : IDisposable
     {
         LatheViewModel console = Console;
 
-        console.SelectActionCommand.Execute("Dwell");
-        console.DwellSeconds = 2;
-        console.AddStepCommand.Execute(null);
+        console.Palette.SelectActionCommand.Execute("Dwell");
+        console.Numbers.DwellSeconds = 2;
+        console.Palette.AddStepCommand.Execute(null);
 
-        console.EditStepCommand.Execute(console.Sequence.Steps[0]);
-        console.DwellSeconds = 9;
-        console.CancelEditCommand.Execute(null);
+        console.Palette.EditStepCommand.Execute(console.Sequence.Steps[0]);
+        console.Numbers.DwellSeconds = 9;
+        console.Palette.CancelEditCommand.Execute(null);
 
-        console.IsEditing.Should().BeFalse();
+        console.Palette.IsEditing.Should().BeFalse();
         console.Sequence.Steps[0].Step.Should().Be(LatheStep.Dwell(2), "the step was left alone");
     }
 
@@ -307,20 +307,20 @@ public sealed class LatheViewModelTests : IDisposable
     {
         LatheViewModel console = Console;
 
-        console.SelectActionCommand.Execute("Facing");
-        console.Depth = 1;
-        console.AddStepCommand.Execute(null);
+        console.Palette.SelectActionCommand.Execute("Facing");
+        console.Numbers.Depth = 1;
+        console.Palette.AddStepCommand.Execute(null);
 
-        console.ScriptText.Should().Contain("단면 깊이").And.Contain("[단계]",
+        console.Script.Text.Should().Contain("단면 깊이").And.Contain("[단계]",
             "the editor is the operator's own language");
 
-        console.ScriptText = "소재 = 30\n\n[단계]\n단면 깊이 = 3\n주축정지";
-        console.ApplyScriptCommand.Execute(null);
+        console.Script.Text = "소재 = 30\n\n[단계]\n단면 깊이 = 3\n주축정지";
+        console.Script.ApplyCommand.Execute(null);
 
         console.Sequence.Count.Should().Be(2);
         console.Sequence.Steps[0].Step.Should().Be(LatheStep.Facing(3));
         console.Sequence.Steps[1].Step.Should().Be(LatheStep.SpindleOff());
-        console.StockDiameter.Should().Be(30, "the script's settings become the console's");
+        console.Numbers.StockDiameter.Should().Be(30, "the script's settings become the console's");
         console.Program.Should().Contain("G0 X34 Z2",
             "the settings the script brought reach the program: a Ø30 stock clears at Ø34");
     }
@@ -331,11 +331,11 @@ public sealed class LatheViewModelTests : IDisposable
     {
         LatheViewModel console = Console;
 
-        console.AddStepCommand.Execute(null);
+        console.Palette.AddStepCommand.Execute(null);
         int before = console.Sequence.Count;
 
-        console.ScriptText = "단면 깊이 = 깊게";
-        console.ApplyScriptCommand.Execute(null);
+        console.Script.Text = "단면 깊이 = 깊게";
+        console.Script.ApplyCommand.Execute(null);
 
         console.Sequence.Count.Should().Be(before, "a refused script does not touch the sequence");
         console.Status.Should().Contain("Line 1", "the operator is told which line to look at");
@@ -350,21 +350,21 @@ public sealed class LatheViewModelTests : IDisposable
     {
         LatheViewModel console = Console;
 
-        console.SelectActionCommand.Execute("Threading");
-        console.Action.Should().Be(LatheStepType.Threading);
-        console.IsThreading.Should().BeTrue();
-        console.NeedsThread.Should().BeTrue();
-        console.NeedsMove.Should().BeFalse();
-        console.IsCut.Should().BeTrue();
+        console.Palette.SelectActionCommand.Execute("Threading");
+        console.Palette.Action.Should().Be(LatheStepType.Threading);
+        console.Palette.IsThreading.Should().BeTrue();
+        console.Palette.NeedsThread.Should().BeTrue();
+        console.Palette.NeedsMove.Should().BeFalse();
+        console.Palette.IsCut.Should().BeTrue();
 
-        console.SelectActionCommand.Execute("SpindleOff");
-        console.IsSpindleOff.Should().BeTrue();
-        console.IsCut.Should().BeFalse("a spindle stop cuts nothing, so there is no drawing");
-        console.NeedsMove.Should().BeFalse();
+        console.Palette.SelectActionCommand.Execute("SpindleOff");
+        console.Palette.IsSpindleOff.Should().BeTrue();
+        console.Palette.IsCut.Should().BeFalse("a spindle stop cuts nothing, so there is no drawing");
+        console.Palette.NeedsMove.Should().BeFalse();
 
         // An action that is not one leaves the console where it was.
-        console.SelectActionCommand.Execute("Nonsense");
-        console.Action.Should().Be(LatheStepType.SpindleOff);
+        console.Palette.SelectActionCommand.Execute("Nonsense");
+        console.Palette.Action.Should().Be(LatheStepType.SpindleOff);
     }
 
     /// <summary>
@@ -377,27 +377,27 @@ public sealed class LatheViewModelTests : IDisposable
     {
         LatheViewModel console = Console;
 
-        console.SelectActionCommand.Execute("Turning");
-        console.AddStepCommand.Execute(null);
+        console.Palette.SelectActionCommand.Execute("Turning");
+        console.Palette.AddStepCommand.Execute(null);
 
-        string[] script = console.ScriptText.Split(Environment.NewLine);
+        string[] script = console.Script.Text.Split(Environment.NewLine);
         int stepLine = Array.FindIndex(script, line => line.StartsWith("외경")) + 1;
 
         stepLine.Should().BeGreaterThan(0, "the turn is a line of the script");
 
-        console.ScriptLine = stepLine;
+        console.Script.Line = stepLine;
 
-        console.ProgramLine.Should().BeGreaterThan(0, "the step's block in the program");
-        console.ProgramSpan.Should().BeGreaterThan(1, "a turn is several passes, so several lines");
+        console.Script.ProgramLine.Should().BeGreaterThan(0, "the step's block in the program");
+        console.Script.ProgramSpan.Should().BeGreaterThan(1, "a turn is several passes, so several lines");
 
         string[] program = console.Program.Split(Environment.NewLine);
-        program[console.ProgramLine - 1].Should().Be("M3 S800",
+        program[console.Script.ProgramLine - 1].Should().Be("M3 S800",
             "the step's own lines start at the spindle it needed");
 
         // And back: the machine reaching a line inside that block lights up the step that asked for it.
-        console.ProgramLine += console.ProgramSpan - 1;
+        console.Script.ProgramLine += console.Script.ProgramSpan - 1;
 
-        console.ScriptLine.Should().Be(stepLine, "any line of the block belongs to the step");
+        console.Script.Line.Should().Be(stepLine, "any line of the block belongs to the step");
     }
 
     /// <summary>
@@ -409,13 +409,13 @@ public sealed class LatheViewModelTests : IDisposable
     {
         LatheViewModel console = Console;
 
-        console.SelectActionCommand.Execute("Turning");
-        console.StockDiameter = 30;
+        console.Palette.SelectActionCommand.Execute("Turning");
+        console.Numbers.StockDiameter = 30;
 
-        console.Preview.IsValid.Should().BeTrue();
-        console.Preview.StockDiameter.Should().Be(30);
-        console.DimensionFields.Single(f => f.Field == LatheField.Length).IsPlaced.Should().BeTrue();
-        console.DimensionFields.Single(f => f.Field == LatheField.Depth).IsPlaced.Should().BeFalse(
+        console.Palette.Preview.IsValid.Should().BeTrue();
+        console.Palette.Preview.StockDiameter.Should().Be(30);
+        console.Palette.DimensionFields.Single(f => f.Field == LatheField.Length).IsPlaced.Should().BeTrue();
+        console.Palette.DimensionFields.Single(f => f.Field == LatheField.Depth).IsPlaced.Should().BeFalse(
             "a turn has no face depth to measure");
     }
 }

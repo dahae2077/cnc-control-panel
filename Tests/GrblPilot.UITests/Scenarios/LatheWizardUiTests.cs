@@ -122,12 +122,12 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
         {
             session.Ui.SelectTab("shell.tab.lathe");
 
-            session.Main.Lathe.Action.Should().Be(LatheStepType.Facing, "facing is what a bar starts with");
+            session.Main.Lathe.Palette.Action.Should().Be(LatheStepType.Facing, "facing is what a bar starts with");
             session.Ui.IsVisibleAndSized("lathe.dim.depth").Should().BeTrue();
 
             session.Ui.Invoke("lathe.radio.turning");
 
-            session.Main.Lathe.Action.Should().Be(LatheStepType.Turning);
+            session.Main.Lathe.Palette.Action.Should().Be(LatheStepType.Turning);
             session.Ui.IsVisibleAndSized("lathe.preview").Should().BeTrue("a turn is drawn");
             session.Ui.IsVisibleAndSized("lathe.dim.length").Should().BeTrue();
             session.Ui.IsVisibleAndSized("lathe.dim.depth").Should().BeFalse(
@@ -135,7 +135,7 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
 
             session.Ui.Invoke("lathe.radio.rapid");
 
-            session.Main.Lathe.Action.Should().Be(LatheStepType.Rapid);
+            session.Main.Lathe.Palette.Action.Should().Be(LatheStepType.Rapid);
             session.Ui.IsVisibleAndSized("lathe.field.moveX").Should().BeTrue("a move names where it goes");
             session.Ui.IsVisibleAndSized("lathe.preview").Should().BeFalse(
                 "a move cuts nothing, so there is no drawing");
@@ -154,7 +154,7 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             session.Ui.Invoke("lathe.radio.turning");
             session.Ui.SetValue("lathe.field.stepDown", "2");
             session.Ui.Key("lathe.field.stepDown", Key.Enter);
-            session.Main.Lathe.Length = 30;
+            session.Main.Lathe.Numbers.Length = 30;
 
             session.Ui.Invoke("lathe.button.addStep");
             session.Ui.Pump();
@@ -307,7 +307,7 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             session.Main.Lathe.Sequence.Count.Should().Be(2);
             session.Main.Lathe.Sequence.Steps[0].Step.Should().Be(LatheStep.Facing(2));
             session.Main.Lathe.Sequence.Steps[1].Step.Should().Be(LatheStep.SpindleOff());
-            session.Main.Lathe.StockDiameter.Should().Be(30, "the script's settings become the console's");
+            session.Main.Lathe.Numbers.StockDiameter.Should().Be(30, "the script's settings become the console's");
             Program(session).Should().Contain("G0 X34 Z2",
                 "the settings the script brought reach the program");
         });
@@ -341,8 +341,8 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             session.Ui.Invoke("lathe.step.1.edit");
             session.Ui.Pump();
 
-            session.Main.Lathe.IsEditing.Should().BeTrue("the palette is changing a step, not adding one");
-            session.Main.Lathe.Action.Should().Be(LatheStepType.Dwell, "the step's own action is loaded");
+            session.Main.Lathe.Palette.IsEditing.Should().BeTrue("the palette is changing a step, not adding one");
+            session.Main.Lathe.Palette.Action.Should().Be(LatheStepType.Dwell, "the step's own action is loaded");
             session.Ui.IsVisibleAndSized("lathe.field.dwell").Should().BeTrue();
             session.Ui.IsVisibleAndSized("lathe.button.applyEdit").Should().BeTrue();
 
@@ -353,7 +353,7 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
 
             session.Main.Lathe.Sequence.Steps[0].Step.Should().Be(LatheStep.Dwell(3));
             session.Main.Lathe.Sequence.Steps[0].Number.Should().Be(1, "the edit kept the row's place");
-            session.Main.Lathe.IsEditing.Should().BeFalse();
+            session.Main.Lathe.Palette.IsEditing.Should().BeFalse();
 
             // Reorder and remove, unchanged.
             session.Ui.Invoke("lathe.step.2.up");
@@ -385,10 +385,10 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             session.Ui.Pump();
 
             LatheViewModel console = session.Main.Lathe;
-            string[] script = console.ScriptText.Split(Environment.NewLine);
+            string[] script = console.Script.Text.Split(Environment.NewLine);
             int stepLine = Array.FindIndex(script, line => line.StartsWith("외경")) + 1;
 
-            console.ScriptLine = stepLine;
+            console.Script.Line = stepLine;
             session.Ui.Pump();
 
             session.Ui.Require<TextBox>("lathe.text.script").SelectedText
@@ -397,7 +397,7 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             string selected = session.Ui.Require<TextBox>("lathe.text.gcode").SelectedText;
 
             selected.Should().NotBeNullOrWhiteSpace("the program lines it stands for are highlighted");
-            selected.Split('\n').Length.Should().Be(console.ProgramSpan,
+            selected.Split('\n').Length.Should().Be(console.Script.ProgramSpan,
                 "the whole block, not only its first line");
         });
 

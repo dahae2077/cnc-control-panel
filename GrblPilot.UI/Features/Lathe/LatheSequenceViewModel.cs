@@ -100,6 +100,17 @@ public partial class LatheSequenceViewModel : ObservableObject
     /// <summary>The settings every step shares, as the console last set them.</summary>
     public LatheParameters Settings => _settings;
 
+    /// <summary>
+    /// The list as the transpiler, the script and the validator see it: the settings every step shares
+    /// and the steps in their order. Taken afresh on each read, because the steps are held as the rows
+    /// the list shows and what anything else wants is the steps themselves.
+    /// </summary>
+    public LatheSequence Snapshot => new()
+    {
+        Settings = _settings,
+        Steps = Steps.Select(line => line.Step).ToList(),
+    };
+
     // ── Building the list ───────────────────────────────
 
     /// <summary>Sets the settings every step shares and rebuilds the program from them.</summary>

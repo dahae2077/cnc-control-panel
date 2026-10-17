@@ -3,7 +3,7 @@
  *
  * Feature module: the lathe wizard.
  *
- * v0.01 / 2026-10-07 / Io Engineering (Terje Io)
+ * v0.02 / 2026-10-17 / Io Engineering (Terje Io)
  */
 
 using Microsoft.Extensions.DependencyInjection;
@@ -18,8 +18,10 @@ namespace GrblPilot.UI.Features.Lathe;
 /// <remarks>
 /// The feature owns no CAM of its own: the transpiler it turns its steps into a program with is Core's
 /// (<c>ILatheTranspiler</c>), built on the same generator the wizard uses, and the program it produces
-/// is handed to Core's job runner. The sequence and the console are the feature's own ViewModels; the
-/// file dialogs they save and open through are the head's (<c>IFileDialogService</c>).
+/// is handed to Core's job runner. The feature's own ViewModels are the console's parts — the numbers,
+/// the palette, the machine view, the script and the run presses — and the console itself, which holds
+/// them together; the file dialogs they save and open through are the head's
+/// (<c>IFileDialogService</c>).
 /// </remarks>
 public sealed class LatheFeature : IFeatureModule
 {
@@ -29,6 +31,11 @@ public sealed class LatheFeature : IFeatureModule
     {
         services.AddSingleton<LatheSequenceViewModel>();
         services.AddSingleton<LatheConversationViewModel>();
+        services.AddSingleton<LatheParametersViewModel>();
+        services.AddSingleton<LathePaletteViewModel>();
+        services.AddSingleton<LatheMachineViewModel>();
+        services.AddSingleton<LatheScriptViewModel>();
+        services.AddSingleton<LatheRunViewModel>();
         services.AddSingleton<LatheViewModel>();
     }
 }
