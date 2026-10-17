@@ -61,6 +61,7 @@ public partial class LatheViewModel : ObservableObject
     private readonly ILocalizationService? _localization;
     private readonly IShellNavigation? _navigation;
     private readonly LatheJobStore _store;
+    private readonly LatheWarningText _warningText;
 
     /// <summary>The boxes the drawing carries, one per size it can edit.</summary>
     private readonly List<LatheFieldViewModel> _fields;
@@ -130,6 +131,7 @@ public partial class LatheViewModel : ObservableObject
         _localization = localization;
         _navigation = navigation;
         _store = new LatheJobStore(config, script);
+        _warningText = new LatheWarningText(localization);
         _fields = BuildFields();
 
         Sequence.Changed += (_, _) => RefreshFromSequence();
@@ -1142,35 +1144,8 @@ public partial class LatheViewModel : ObservableObject
     /// Reads the sequence against the bar and the stroke, in one line the operator can act on: which
     /// step, which axis, and by how much. Nothing is refused — the console says what it sees.
     /// </summary>
-    private void RefreshWarnings()
-    {
-        IReadOnlyList<LatheWarning> warnings = _validator.Check(SequenceSnapshot, _travel);
-
-        WarningText = string.Join(" · ", warnings.Take(3).Select(Describe));
-
-        if (warnings.Count > 3)
-        {
-            WarningText += " " + string.Format(CultureInfo.CurrentCulture,
-                Text("Lathe_MoreWarningsFormat", "외 {0}건"), warnings.Count - 3);
-        }
-    }
-
-    /// <summary>One warning as a sentence.</summary>
-    private string Describe(LatheWarning warning) => warning.Kind switch
-    {
-        LatheWarningKind.NoStock =>
-            Text("Lathe_WarnNoStock", "소재가 없습니다 — 소재를 먼저 걸어 주세요."),
-
-        LatheWarningKind.ChuckCollision => string.Format(CultureInfo.CurrentCulture,
-            Text("Lathe_WarnChuckFormat", "{0}단계가 바 뒤로 들어갑니다 — Z {1}, 바는 {2}까지."),
-            warning.StepIndex + 1, warning.Value, warning.Limit),
-
-        LatheWarningKind.StrokeExceeded => string.Format(CultureInfo.CurrentCulture,
-            Text("Lathe_WarnStrokeFormat", "{0}단계가 {1} 스트로크를 넘습니다 — {2}, 한계 {3}."),
-            warning.StepIndex + 1, warning.Axis, warning.Value, warning.Limit),
-
-        _ => Text("Lathe_WarnSpindle", "표면속도에 상한이 없습니다 — 상한 회전수를 정하세요."),
-    };
+    private void RefreshWarnings() =>
+        WarningText = _warningText.Compose(_validator.Check(SequenceSnapshot, _travel));
 
     /// <summary>
     /// Draws the machine view again from the bar, the cuts taken off it and where the tool stands.
