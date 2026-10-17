@@ -15,6 +15,7 @@ public class GrblSession : IDisposable
     private readonly MovePlanner _planner;
     private readonly GCodeInterpreter _interpreter;
     private readonly ResponseBuilder _responses;
+    private readonly SystemCommands _systemCommands;
     private readonly SimulatorConfig _config;
     private readonly CancellationTokenSource _cts = new();
     private readonly byte[] _readBuffer = new byte[256];
@@ -48,6 +49,7 @@ public class GrblSession : IDisposable
         _planner = new MovePlanner(_machine, config);
         _interpreter = new GCodeInterpreter(_machine, _planner);
         _responses = new ResponseBuilder(_machine, config);
+        _systemCommands = new SystemCommands(_machine, _responses, SendLine, HomeAsync, ProcessJogCommandAsync);
     }
 
     /// <summary>Start the read loop and send welcome message.</summary>
@@ -405,7 +407,7 @@ public class GrblSession : IDisposable
         // System commands ($...)
         if (line.StartsWith('$'))
         {
-            ProcessSystemCommand(line);
+            _systemCommands.Handle(line);
             return;
         }
 
@@ -479,122 +481,6 @@ public class GrblSession : IDisposable
         {
             _machine.SetState(GrblState.Idle);
             SendLine("error:1"); // Interrupted
-        }
-    }
-
-    private void ProcessSystemCommand(string cmd)
-    {
-        string response;
-
-        switch (cmd)
-        {
-            case "$I":
-                response = _responses.InfoLegacy;
-                SendLine(response);
-                SendLine("ok");
-                break;
-
-            case "$I+":
-                foreach (var line in _responses.InfoExtended)
-                    SendLine(line);
-                break;
-
-            case "$$":
-                foreach (var line in _responses.GetSettings())
-                    SendLine(line);
-                break;
-
-            case "$+": // Extended settings (same as $$ for now)
-                foreach (var line in _responses.GetSettings())
-                    SendLine(line);
-                break;
-
-            case "$ES": // Settings metadata
-                foreach (var line in _responses.GetSettingsDetails())
-                    SendLine(line);
-                break;
-
-            case "$EG": // Settings groups
-                foreach (var line in ResponseBuilder.GetSettingsGroups())
-                    SendLine(line);
-                break;
-
-            case "$EA": // Alarm codes
-                foreach (var line in ResponseBuilder.GetAlarmCodes())
-                    SendLine(line);
-                break;
-
-            case "$EE": // Error codes
-                foreach (var line in ResponseBuilder.GetErrorCodes())
-                    SendLine(line);
-                break;
-
-            case "$SPINDLESH": // Spindle definitions
-                foreach (var line in ResponseBuilder.GetSpindleDefinitions())
-                    SendLine(line);
-                break;
-
-            case "$G":
-                SendLine(_responses.ParserState);
-                SendLine("ok");
-                break;
-
-            case "$#":
-                foreach (var line in _responses.GetNgcParameters())
-                    SendLine(line);
-                break;
-
-            case "$N":
-                foreach (var line in _responses.StartupLines)
-                    SendLine(line);
-                break;
-
-            case "$X": // Unlock
-                _machine.SetState(GrblState.Idle);
-                SendLine("ok");
-                break;
-
-            case "$H": // Home
-                _ = HomeAsync();
-                break;
-
-            case "$C": // Check mode
-                if (_machine.State == GrblState.Check)
-                    _machine.SetState(GrblState.Idle);
-                else
-                    _machine.SetState(GrblState.Check);
-                SendLine("ok");
-                break;
-
-            default:
-                // Jog command: $J=G91 <axis><distance> F<rate>
-                if (cmd.StartsWith("$J="))
-                {
-                    _ = ProcessJogCommandAsync(cmd[3..]);
-                    return;
-                }
-
-                // SD card commands are not supported: this simulator has no filesystem. They are named
-                // explicitly because "$F=" and "$FD=" carry an "=" and would otherwise be read as a
-                // settings write and acknowledged with "ok" — a command that did nothing must not be
-                // answered as if it had.
-                if (cmd.StartsWith("$F"))
-                {
-                    SendLine("error:20"); // Unsupported or invalid command
-                    return;
-                }
-
-                // Settings write: $N=value
-                if (cmd.Length > 2 && cmd[1] != '$' && cmd.Contains('='))
-                {
-                    SendLine("ok");
-                }
-                // Other unknown $ commands
-                else
-                {
-                    SendLine("error:20"); // Unsupported or invalid command
-                }
-                break;
         }
     }
 
