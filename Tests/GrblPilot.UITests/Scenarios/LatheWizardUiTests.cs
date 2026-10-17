@@ -428,6 +428,53 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
         });
 
     /// <summary>
+    /// The console can be worked by talking: a line typed in is read by the same parser the palette is
+    /// built on, the step it names goes into the same sequence, and the console answers with the
+    /// sentence it understood — so a misreading is on screen before the cut is taken.
+    /// </summary>
+    [Fact]
+    public void TheTalk_TakesALineAndAddsTheStepItNames() =>
+        RunScenario("lathe-talk", (session, artifacts) =>
+        {
+            session.Ui.SelectTab("shell.tab.lathe");
+
+            LatheViewModel console = session.Main.Lathe;
+
+            session.Ui.IsVisibleAndSized("lathe.text.guide").Should().BeTrue(
+                "an empty console shows the three things a turner does in order");
+
+            session.Ui.SetValue("lathe.field.command", "외경 16 30");
+            session.Ui.Invoke("lathe.button.say");
+            session.Ui.Pump();
+
+            console.Sequence.Count.Should().Be(1, "the line the operator said became a step");
+            console.Sequence.Steps[0].Step.Type.Should().Be(LatheStepType.Turning);
+            console.Sequence.Steps[0].Step.EndDiameter.Should().Be(16);
+            console.Sequence.Steps[0].Step.Length.Should().Be(30);
+
+            console.Conversation.Lines.Should().HaveCountGreaterThan(1);
+            console.Conversation.Lines[^1].IsOperator.Should().BeFalse("the console answered");
+            console.Conversation.Lines[^1].Text.Should().Contain("Ø16", "the step is said back");
+
+            session.Ui.IsVisibleAndSized("lathe.text.conversation").Should().BeTrue();
+            session.Ui.IsVisibleAndSized("lathe.text.guide").Should().BeFalse(
+                "the guide gives way to the list once there is a step");
+            session.Ui.IsVisibleAndSized("lathe.text.echo").Should().BeTrue(
+                "the console says what the action on screen would do");
+
+            // A cut deeper than the bar is said before it runs: nothing is refused, it is named.
+            session.Ui.SetValue("lathe.field.command", "외경 16 70");
+            session.Ui.Invoke("lathe.button.say");
+            session.Ui.Pump();
+
+            console.HasWarnings.Should().BeTrue("a cut deeper than the bar is worth saying");
+            console.WarningText.Should().Contain("바 뒤로");
+            session.Ui.IsVisibleAndSized("lathe.text.warnings").Should().BeTrue();
+
+            session.Ui.Capture(artifacts.ScreenPath);
+        });
+
+    /// <summary>
     /// Waits for the app's connect-time settings queries to finish before a run begins. The settings
     /// listing is a conversation of its own and a job started under it answers over its lines; the
     /// existing streaming scenarios leave the same gap by loading a file first, so this one waits.

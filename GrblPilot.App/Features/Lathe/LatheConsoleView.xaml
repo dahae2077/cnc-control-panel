@@ -320,7 +320,7 @@
                                                                     Converter={StaticResource BoolToVisibility}}"
                                                        AutomationProperties.AutomationId="lathe.text.stroke" />
 
-                                            <lathe:LatheMachinePanel Height="230" Margin="0,6,0,0"
+                                            <lathe:LatheMachinePanel Height="185" Margin="0,6,0,0"
                                                                      Scene="{Binding Scene}"
                                                                      AutomationProperties.AutomationId="lathe.machine" />
 
@@ -335,7 +335,7 @@
                                              it is judged by: the operator changes a number where the
                                              drawing shows it. A move, the spindle, a pause or a note cuts
                                              nothing, so it has no figure. -->
-                                        <lathe:LatheDrawingPanel Grid.Column="1" Width="250" Height="230"
+                                        <lathe:LatheDrawingPanel Grid.Column="1" Width="250" Height="185"
                                                                  Preview="{Binding Preview}"
                                                                  StageIndex="{Binding LastStepIndex}"
                                                                  Fields="{Binding DimensionFields}"
@@ -662,6 +662,11 @@
                                        Visibility="{Binding Sequence.IsEmpty,
                                                     Converter={StaticResource InverseBoolToVisibility}}"
                                        AutomationProperties.AutomationId="lathe.text.summary" />
+                            <TextBlock Text="{Binding Words}" Style="{StaticResource HintText}"
+                                       TextWrapping="Wrap" Margin="0,2,0,0"
+                                       Visibility="{Binding Sequence.IsEmpty,
+                                                    Converter={StaticResource InverseBoolToVisibility}}"
+                                       AutomationProperties.AutomationId="lathe.text.words" />
                             <TextBlock Text="{Binding Error}" Foreground="#FF9A9A" FontSize="14"
                                        TextWrapping="Wrap" Margin="0,4,0,0"
                                        AutomationProperties.AutomationId="lathe.text.error" />
@@ -749,27 +754,6 @@
         <!-- ── 4. The program: the Korean script on the left, the GCode on the right ── -->
         <Border Grid.Row="1" Style="{StaticResource SectionCard}" Margin="0,8,0,0">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                    <StackPanel Orientation="Horizontal">
-                        <Button Content="{DynamicResource Lathe_ScriptApply}"
-                                Command="{Binding ApplyScriptCommand}"
-                                Style="{StaticResource TouchButton}"
-                                AutomationProperties.AutomationId="lathe.button.scriptApply" />
-                        <Button Content="{DynamicResource Lathe_ScriptSave}"
-                                Command="{Binding SaveScriptCommand}"
-                                Style="{StaticResource TouchButton}" Margin="8,0,0,0"
-                                AutomationProperties.AutomationId="lathe.button.scriptSave" />
-                        <Button Content="{DynamicResource Lathe_ScriptOpen}"
-                                Command="{Binding OpenScriptCommand}"
-                                Style="{StaticResource TouchButton}" Margin="8,0,0,0"
-                                AutomationProperties.AutomationId="lathe.button.scriptOpen" />
-                        <Button Content="{DynamicResource Lathe_ScriptRefresh}"
-                                Command="{Binding RefreshScriptCommand}"
-                                Style="{StaticResource TouchButton}" Margin="8,0,0,0"
-                                AutomationProperties.AutomationId="lathe.button.scriptRefresh" />
-                    </StackPanel>
-                </StackPanel>
-
                 <!-- The two views of one program, side by side: the text the operator reads and edits on
                      the left, the GCode it transpiles to on the right. Each follows the run — the line
                      the machine is on is highlighted in both — and each shows what the other's picked
@@ -778,14 +762,51 @@
                      needs. -->
                 <Grid>
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="11*" MinWidth="210" />
+                        <ColumnDefinition Width="6" />
                         <ColumnDefinition Width="11*" MinWidth="220" />
                         <ColumnDefinition Width="6" />
                         <ColumnDefinition Width="9*" MinWidth="200" />
                     </Grid.ColumnDefinitions>
 
-                    <DockPanel Grid.Column="0">
+                    <!-- The talk: what the operator said, what the console answered, and the line to
+                         say it with. It stands where the eye goes first, beside the two views of the
+                         program it edits. -->
+                    <lathe:LatheConversationView Grid.Column="0" DataContext="{Binding}" />
+
+                    <GridSplitter Grid.Column="1" ResizeDirection="Columns"
+                                  Background="#484848"
+                                  HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+
+                    <DockPanel Grid.Column="2">
                         <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Lathe_Script}"
                                    Style="{StaticResource SectionHeader}" />
+                        <!-- The script's own keys, under the script they act on: an apply/save row
+                             under the conversation would read as the conversation's. Wrapped, because
+                             four Korean labels do not fit across this column — and given a fixed
+                             height so the program box beside it stays level. -->
+                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" Height="96">
+                            <Button Content="{DynamicResource Lathe_ScriptApply}"
+                                    Command="{Binding ApplyScriptCommand}"
+                                    Style="{StaticResource TouchButton}" Padding="4,0" FontSize="12"
+                                    Margin="0,0,6,6"
+                                    AutomationProperties.AutomationId="lathe.button.scriptApply" />
+                            <Button Content="{DynamicResource Lathe_ScriptSave}"
+                                    Command="{Binding SaveScriptCommand}"
+                                    Style="{StaticResource TouchButton}" Margin="0,0,6,6"
+                                    Padding="4,0" FontSize="12"
+                                    AutomationProperties.AutomationId="lathe.button.scriptSave" />
+                            <Button Content="{DynamicResource Lathe_ScriptOpen}"
+                                    Command="{Binding OpenScriptCommand}"
+                                    Style="{StaticResource TouchButton}" Margin="0,0,6,6"
+                                    Padding="4,0" FontSize="12"
+                                    AutomationProperties.AutomationId="lathe.button.scriptOpen" />
+                            <Button Content="{DynamicResource Lathe_ScriptRefresh}"
+                                    Command="{Binding RefreshScriptCommand}"
+                                    Style="{StaticResource TouchButton}" Margin="0,0,6,6"
+                                    Padding="4,0" FontSize="12"
+                                    AutomationProperties.AutomationId="lathe.button.scriptRefresh" />
+                        </WrapPanel>
                         <controls:ProgramTextView Text="{Binding ScriptText}"
                                                   Line="{Binding ScriptLine}"
                                                   HighlightLines="1"
@@ -794,13 +815,19 @@
                                                   AutomationProperties.AutomationId="lathe.text.script" />
                     </DockPanel>
 
-                    <GridSplitter Grid.Column="1" ResizeDirection="Columns"
+                    <GridSplitter Grid.Column="3" ResizeDirection="Columns"
                                   Background="#484848"
                                   HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
 
-                    <DockPanel Grid.Column="2">
+                    <DockPanel Grid.Column="4">
                         <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Lathe_GCode}"
                                    Style="{StaticResource SectionHeader}" />
+                        <!-- The program box carries a line of its own at the bottom, the same height as
+                             the script's key rows (96 + 8), so the two views of one program stay level. -->
+                        <TextBlock DockPanel.Dock="Bottom" Text="{DynamicResource Lathe_ProgramHint}"
+                                   Style="{StaticResource HintText}" TextWrapping="Wrap"
+                                   Margin="0,8,0,0" Height="96"
+                                   AutomationProperties.AutomationId="lathe.text.programHint" />
                         <controls:ProgramTextView Text="{Binding Program, Mode=OneWay}"
                                                   IsReadOnly="True"
                                                   Line="{Binding ProgramLine}"

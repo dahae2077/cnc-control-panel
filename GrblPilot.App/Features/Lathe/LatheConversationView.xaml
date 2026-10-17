@@ -1,0 +1,94 @@
+<UserControl x:Class="GrblPilot.App.Features.Lathe.LatheConversationView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.AutomationId="lathe.conversation">
+
+    <!--
+      The console's front door: the operator says what to cut in words, the console adds the step and
+      says it back. The talk is a list, oldest first, so a misreading is seen before the cut rather
+      than after it.
+
+      The strip at the bottom is the whole of the input: a line, and the press that says it. Enter
+      says it too — a turner types with one hand and the other is on the handwheel.
+    -->
+
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Lathe_Conversation}"
+                   Style="{StaticResource SectionHeader}" />
+
+        <!-- What the action on screen would do, said as the sentence the operator is agreeing to. -->
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+            <TextBlock Text="{DynamicResource Lathe_EchoLabel}" Style="{StaticResource HintText}" />
+            <TextBlock Text="{Binding Echo}" TextWrapping="Wrap" Style="{StaticResource HintText}"
+                       AutomationProperties.AutomationId="lathe.text.echo" />
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <!-- What the sequence would run into. Nothing is refused; the console says what it sees. -->
+            <TextBlock Text="{Binding WarningText}" TextWrapping="Wrap" Margin="0,0,0,6"
+                       Foreground="#FFB060"
+                       Visibility="{Binding HasWarnings, Converter={StaticResource BoolToVisibility}}"
+                       AutomationProperties.AutomationId="lathe.text.warnings" />
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBox Grid.Column="0"
+                         Text="{Binding Conversation.Command, UpdateSourceTrigger=PropertyChanged}"
+                         Style="{StaticResource TouchFieldCompact}"
+                         VerticalContentAlignment="Center"
+                         AutomationProperties.AutomationId="lathe.field.command">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Enter" Command="{Binding SayCommand}" />
+                    </TextBox.InputBindings>
+                </TextBox>
+
+                <Button Grid.Column="1" Content="{DynamicResource Lathe_Say}"
+                        Command="{Binding SayCommand}"
+                        Style="{StaticResource TouchButton}" Margin="8,0,0,0"
+                        AutomationProperties.AutomationId="lathe.button.say" />
+            </Grid>
+
+            <TextBlock Text="{Binding Conversation.Help}" TextWrapping="Wrap" Margin="0,6,0,0"
+                       Style="{StaticResource HintText}"
+                       AutomationProperties.AutomationId="lathe.text.help" />
+        </StackPanel>
+
+        <!-- First run: the three things a turner does in order, in place of an empty list. -->
+        <Border Background="{StaticResource PanelFieldBrush}"
+                BorderBrush="{StaticResource PanelCardBorderBrush}" BorderThickness="1"
+                CornerRadius="4" Padding="10" Margin="0,0,0,6"
+                VerticalAlignment="Top"
+                Visibility="{Binding ShowGuide, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="{DynamicResource Lathe_Guide}" TextWrapping="Wrap"
+                       Foreground="{StaticResource PanelTextSecondaryBrush}" FontSize="13"
+                       AutomationProperties.AutomationId="lathe.text.guide" />
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding Conversation.Lines}"
+                          AutomationProperties.AutomationId="lathe.text.conversation">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,3">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource PanelTextSecondaryBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsOperator}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource PanelTextPrimaryBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

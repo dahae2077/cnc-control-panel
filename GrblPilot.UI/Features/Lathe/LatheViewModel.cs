@@ -17,6 +17,7 @@ using GrblPilot.Core.Job;
 using GrblPilot.Core.Lathe;
 using GrblPilot.Core.Machine;
 using GrblPilot.Core.Protocol;
+using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.Lathe;
@@ -51,11 +52,15 @@ public partial class LatheViewModel : ObservableObject
     private readonly IMachineState _machine;
     private readonly ILatheTranspiler _transpiler;
     private readonly ILatheScript _script;
+    private readonly ILatheNarrator _narrator;
+    private readonly ILatheValidator _validator;
+    private readonly ILatheLibrary _library;
     private readonly IJobRunner _jobs;
     private readonly IUiDispatcher _dispatcher;
     private readonly IFileDialogService? _fileDialogs;
     private readonly ILocalizationService? _localization;
     private readonly IShellNavigation? _navigation;
+    private readonly LatheJobStore _store;
 
     /// <summary>The boxes the drawing carries, one per size it can edit.</summary>
     private readonly List<LatheFieldViewModel> _fields;
@@ -101,9 +106,12 @@ public partial class LatheViewModel : ObservableObject
     /// </summary>
     public LatheViewModel(LatheSequenceViewModel sequence, ILathePreviewBuilder previewBuilder,
                           ILatheSceneBuilder scenes, IControllerProtocol controller, IMachineState machine,
-                          ILatheTranspiler transpiler, ILatheScript script, IJobRunner jobs,
+                          ILatheTranspiler transpiler, ILatheScript script,
+                          LatheConversationViewModel conversation, ILatheNarrator narrator,
+                          ILatheValidator validator, ILatheLibrary library, IJobRunner jobs,
                           IFileDialogService? fileDialogs = null, ILocalizationService? localization = null,
-                          IShellNavigation? navigation = null, IUiDispatcher? dispatcher = null)
+                          IShellNavigation? navigation = null, IUiDispatcher? dispatcher = null,
+                          IAppConfigService? config = null)
     {
         Sequence = sequence ?? throw new ArgumentNullException(nameof(sequence));
         _previewBuilder = previewBuilder ?? throw new ArgumentNullException(nameof(previewBuilder));
@@ -112,14 +120,23 @@ public partial class LatheViewModel : ObservableObject
         _machine = machine ?? throw new ArgumentNullException(nameof(machine));
         _transpiler = transpiler ?? throw new ArgumentNullException(nameof(transpiler));
         _script = script ?? throw new ArgumentNullException(nameof(script));
+        Conversation = conversation ?? throw new ArgumentNullException(nameof(conversation));
+        _narrator = narrator ?? throw new ArgumentNullException(nameof(narrator));
+        _validator = validator ?? throw new ArgumentNullException(nameof(validator));
+        _library = library ?? throw new ArgumentNullException(nameof(library));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
         _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
         _fileDialogs = fileDialogs;
         _localization = localization;
         _navigation = navigation;
+        _store = new LatheJobStore(config, script);
         _fields = BuildFields();
 
         Sequence.Changed += (_, _) => RefreshFromSequence();
+
+        // The job is kept between sessions as it is built — the steps are what change a job, not the
+        // numbers the next cut is tried with, so the list's own change is what writes it out.
+        Sequence.Steps.CollectionChanged += (_, _) => Keep();
 
         // The script and program panes follow the run the way the main screen's listing does, so they
         // need the same signal. The runner reports from its streaming task, so it is marshalled.
@@ -131,10 +148,14 @@ public partial class LatheViewModel : ObservableObject
         _controller.StateChanged += OnStateChanged;
 
         Rebuild();
+        OfferLastJob();
     }
 
     /// <summary>The sequence the buttons build, and the list the console shows.</summary>
     public LatheSequenceViewModel Sequence { get; }
+
+    /// <summary>The talk the console has with its operator: a line in, a step added, a sentence back.</summary>
+    public LatheConversationViewModel Conversation { get; }
 
     // ── The action the operator is about to take ────────
 
@@ -419,6 +440,154 @@ public partial class LatheViewModel : ObservableObject
 
     /// <summary>Whether there is a sequence to run.</summary>
     public bool CanRun => Sequence.CanRun;
+
+    // ── The talk ────────────────────────────────────────
+
+    /// <summary>Whether the console is empty — an empty sequence shows the guide instead of a list.</summary>
+    public bool ShowGuide => Sequence.IsEmpty;
+
+    /// <summary>
+    /// The step the action on screen would add, said as a sentence — the console's answer to "이걸
+    /// 눌러도 되나", before the press.
+    /// </summary>
+    public string Echo { get; private set; } = string.Empty;
+
+    /// <summary>The sequence in one line, in the operator's words.</summary>
+    public string Words => _narrator.Sequence(SequenceSnapshot);
+
+    /// <summary>The settings every step shares, in one line.</summary>
+    public string SettingsWords => _narrator.Settings(Parameters);
+
+    /// <summary>What the sequence would run into, in one line, or empty when it is sound.</summary>
+    public string WarningText { get; private set; } = string.Empty;
+
+    /// <summary>Whether the sequence raises anything the operator should hear about.</summary>
+    public bool HasWarnings => WarningText.Length > 0;
+
+    /// <summary>The materials the console offers speeds for.</summary>
+    public IReadOnlyList<LatheMaterialPreset> Materials => _library.Materials;
+
+    /// <summary>The threads the console can fill a pitch from.</summary>
+    public IReadOnlyList<LatheThread> Threads => _library.Threads;
+
+    /// <summary>The material picked in the list: its speeds replace the console's own.</summary>
+    [ObservableProperty]
+    private LatheMaterialPreset? _selectedMaterial;
+
+    /// <summary>The thread picked in the list: its size and pitch replace the console's own.</summary>
+    [ObservableProperty]
+    private LatheThread? _selectedThread;
+
+    /// <summary>
+    /// Says the line the operator typed: the console reads it, adds the step it named and answers with
+    /// the step said back — the whole of "말로 시키고, 되읽어 확인한다".
+    /// </summary>
+    [RelayCommand]
+    private void Say()
+    {
+        string said = Conversation.Command.Trim();
+
+        if (IsContinue(said))
+        {
+            Conversation.Record(said);
+            Conversation.Command = string.Empty;
+            Restore();
+            return;
+        }
+
+        LatheChatOutcome outcome = Conversation.Submit(said, Parameters);
+
+        if (outcome.Material is LatheMaterialPreset material)
+        {
+            ApplyMaterial(material, announce: false);
+            return;
+        }
+
+        if (outcome.Step is not LatheStep step)
+            return;
+
+        Sequence.Add(step);
+        Take(step);
+
+        Status = string.Format(CultureInfo.CurrentCulture,
+            Text("Lathe_SaidFormat", "말한 대로 단계를 넣었습니다 — {0}"), _narrator.Summary(step, Parameters));
+    }
+
+    /// <summary>Picking a material sets its speeds and says so.</summary>
+    partial void OnSelectedMaterialChanged(LatheMaterialPreset? value)
+    {
+        if (value is not null)
+            ApplyMaterial(value, announce: true);
+    }
+
+    /// <summary>Picking a thread fills the sizes the thread step reads.</summary>
+    partial void OnSelectedThreadChanged(LatheThread? value)
+    {
+        if (value is null)
+            return;
+
+        TargetDiameter = value.Diameter;
+        Pitch = value.Pitch;
+    }
+
+    /// <summary>Whether a line asks for the job the console kept from the last session.</summary>
+    private static bool IsContinue(string said) => said is "이어서" or "계속" or "불러오기" or "지난 작업";
+
+    /// <summary>Applies a material's speeds, and says what was set when the operator asked for it.</summary>
+    private void ApplyMaterial(LatheMaterialPreset material, bool announce)
+    {
+        ApplySettings(material.ApplyTo(Parameters));
+
+        string said = string.Format(CultureInfo.CurrentCulture,
+            Text("Lathe_MaterialFormat", "{0}(으)로 맞췄습니다 — 표면속도 {1} m/min, 이송 {2}, 절입 {3}."),
+            material.Name, material.SurfaceSpeed, material.FeedRate, material.StepDown);
+
+        if (announce)
+            Conversation.Announce(said);
+
+        Status = said;
+    }
+
+    // ── The job the console keeps between sessions ──────
+
+    /// <summary>
+    /// Offers the job the console was closed with instead of loading it: a console that comes up with
+    /// a program already in it makes the next press a surprise. The operator says 이어서 when they
+    /// mean it.
+    /// </summary>
+    private void OfferLastJob()
+    {
+        LatheSequence? last = _store.Load();
+
+        if (last is null || last.IsEmpty)
+            return;
+
+        Conversation.Announce(string.Format(CultureInfo.CurrentCulture,
+            Text("Lathe_ChatLastJobFormat",
+                "지난 작업이 있습니다 — {0}단계. 이어서 하려면 '이어서'라고 하세요."),
+            last.Steps.Count));
+    }
+
+    /// <summary>Loads the job the console was closed with — its settings and its steps.</summary>
+    private void Restore()
+    {
+        LatheSequence? last = _store.Load();
+
+        if (last is null || last.IsEmpty)
+        {
+            Conversation.Announce(Text("Lathe_ChatNoLastJob", "불러올 지난 작업이 없습니다."));
+            return;
+        }
+
+        ApplySettings(last.Settings);
+        Sequence.Replace(last.Steps);
+
+        Conversation.Announce(string.Format(CultureInfo.CurrentCulture,
+            Text("Lathe_ChatRestoredFormat", "지난 작업을 불러왔습니다 — {0}단계."), last.Steps.Count));
+    }
+
+    /// <summary>Keeps the job as it stands, so the next session can be offered it.</summary>
+    private void Keep() => _store.Keep(SequenceSnapshot);
 
     /// <summary>What the console last did — the note that tells the operator what happened.</summary>
     [ObservableProperty]
@@ -958,9 +1127,50 @@ public partial class LatheViewModel : ObservableObject
 
         Sequence.SetSettings(Parameters);
 
+        Echo = _narrator.Step(BuildStep(), Parameters);
+        RefreshWarnings();
+
         OnPropertyChanged(nameof(Preview));
         OnPropertyChanged(nameof(LastStepIndex));
+        OnPropertyChanged(nameof(Echo));
+        OnPropertyChanged(nameof(SettingsWords));
+        OnPropertyChanged(nameof(WarningText));
+        OnPropertyChanged(nameof(HasWarnings));
     }
+
+    /// <summary>
+    /// Reads the sequence against the bar and the stroke, in one line the operator can act on: which
+    /// step, which axis, and by how much. Nothing is refused — the console says what it sees.
+    /// </summary>
+    private void RefreshWarnings()
+    {
+        IReadOnlyList<LatheWarning> warnings = _validator.Check(SequenceSnapshot, _travel);
+
+        WarningText = string.Join(" · ", warnings.Take(3).Select(Describe));
+
+        if (warnings.Count > 3)
+        {
+            WarningText += " " + string.Format(CultureInfo.CurrentCulture,
+                Text("Lathe_MoreWarningsFormat", "외 {0}건"), warnings.Count - 3);
+        }
+    }
+
+    /// <summary>One warning as a sentence.</summary>
+    private string Describe(LatheWarning warning) => warning.Kind switch
+    {
+        LatheWarningKind.NoStock =>
+            Text("Lathe_WarnNoStock", "소재가 없습니다 — 소재를 먼저 걸어 주세요."),
+
+        LatheWarningKind.ChuckCollision => string.Format(CultureInfo.CurrentCulture,
+            Text("Lathe_WarnChuckFormat", "{0}단계가 바 뒤로 들어갑니다 — Z {1}, 바는 {2}까지."),
+            warning.StepIndex + 1, warning.Value, warning.Limit),
+
+        LatheWarningKind.StrokeExceeded => string.Format(CultureInfo.CurrentCulture,
+            Text("Lathe_WarnStrokeFormat", "{0}단계가 {1} 스트로크를 넘습니다 — {2}, 한계 {3}."),
+            warning.StepIndex + 1, warning.Axis, warning.Value, warning.Limit),
+
+        _ => Text("Lathe_WarnSpindle", "표면속도에 상한이 없습니다 — 상한 회전수를 정하세요."),
+    };
 
     /// <summary>
     /// Draws the machine view again from the bar, the cuts taken off it and where the tool stands.
@@ -1000,7 +1210,14 @@ public partial class LatheViewModel : ObservableObject
         OnPropertyChanged(nameof(Summary));
         OnPropertyChanged(nameof(Error));
         OnPropertyChanged(nameof(CanRun));
+        OnPropertyChanged(nameof(ShowGuide));
+        OnPropertyChanged(nameof(Words));
+        OnPropertyChanged(nameof(SettingsWords));
         LoadIntoJobCommand.NotifyCanExecuteChanged();
+
+        RefreshWarnings();
+        OnPropertyChanged(nameof(WarningText));
+        OnPropertyChanged(nameof(HasWarnings));
 
         ScriptText = outline.Text;
         SyncLines();

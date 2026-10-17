@@ -28,6 +28,7 @@ public sealed class LatheFeature : IFeatureModule
     public void Register(IServiceCollection services)
     {
         services.AddSingleton<LatheSequenceViewModel>();
+        services.AddSingleton<LatheConversationViewModel>();
         services.AddSingleton<LatheViewModel>();
     }
 }
