@@ -90,7 +90,62 @@ public static class GrblStateParser
         return report;
     }
 
+    /// <summary>
+    /// Fold one <c>key:value</c> element of a status report into <paramref name="report"/>.
+    ///
+    /// A report carries a field only when something changed it, so a key that is absent keeps the
+    /// report's default. <c>D</c> (lathe radius/diameter mode) and <c>S</c> (spindle number) are
+    /// reported by the controller but nothing in the report models them, so they fall through.
+    /// </summary>
     private static void ParseField(string key, string value, GrblStateReport report)
+    {
+        switch (key)
+        {
+            case "MPos":
+            case "WPos":
+            case "WCO":
+                ParsePositionField(key, value, report);
+                break;
+
+            case "A": ParseAccessoryState(value, report); break;
+            case "WCS": report.WorkCoordinateSystem = value; break;
+            case "Bf": ParseBufferAvailability(value, report); break;
+            case "Ln": report.LineNumber = ParseInt(value); break;
+
+            case "FS":
+            case "F":
+            case "Ov":
+                ParseRateField(key, value, report);
+                break;
+
+            case "PWM":
+            case "P":
+                ParseSpindleField(key, value, report);
+                break;
+
+            case "Pn":
+            case "Sc":
+            case "Fan":
+            case "In":
+                ParseSignalField(key, value, report);
+                break;
+
+            case "T": ParseToolField(value, report); break;
+            case "TLR": report.IsTloReferenceSet = value != "0"; break;
+            case "MPG": report.IsMPGActive = value == "1"; break;
+            case "H": ParseHomedState(value, report); break;
+            case "$C": report.SysCommandsAlwaysAvailable = value != "0"; break;
+            case "AR": ParseAutoReport(value, report); break;
+            case "THC": ParseThc(value, report); break;
+            case "Enc": ParseEncoderMode(value, report); break;
+            case "FW": report.Firmware = value; break;
+        }
+    }
+
+    // ── Positions ───────────────────────────────────────────────
+
+    /// <summary>MPos, WPos and WCO — a position and the frame it is written in.</summary>
+    private static void ParsePositionField(string key, string value, GrblStateReport report)
     {
         switch (key)
         {
@@ -108,139 +163,168 @@ public static class GrblStateParser
                 report.HasWorkCoordinateOffset = true;
                 report.WorkCoordinateOffset = ParsePosition(value);
                 break;
+        }
+    }
 
-            case "A":
-                report.AccessoryState = value;
+    /// <summary>
+    /// H:x,y — x is a bitmask of the homed axes (X = 1, Y = 2, Z = 4, …), y the axes still homing
+    /// (agent/specs/grblhal-protocol.md). Reading x as a single flag made a machine that homed X, Y
+    /// and Z report "H:7" and be recorded as Unknown.
+    /// </summary>
+    private static void ParseHomedState(string value, GrblStateReport report)
+    {
+        var hs = value.Split(',');
+
+        report.HomedAxes = hs.Length > 0 && int.TryParse(hs[0], NumberStyles.Integer,
+                                                         CultureInfo.InvariantCulture, out int homedAxes)
+            ? homedAxes
+            : 0;
+
+        report.HomedState = report.HomedAxes != 0
+            ? HomedState.Homed
+            : (report.State == ControllerStatus.Alarm && report.Substate == 11
+                ? HomedState.NotHomed
+                : HomedState.Unknown);
+    }
+
+    // ── Machine state ───────────────────────────────────────────
+
+    /// <summary>A — the accessory state letters (mist, flood, tool change, spindle direction).</summary>
+    private static void ParseAccessoryState(string value, GrblStateReport report)
+    {
+        report.AccessoryState = value;
+
+        if (string.IsNullOrEmpty(value))
+        {
+            report.Mist = report.Flood = report.IsToolChanging = false;
+            report.SpindleState = ' ';
+            return;
+        }
+
+        report.Mist = value.Contains('M');
+        report.Flood = value.Contains('F');
+        report.IsToolChanging = value.Contains('T');
+        report.SpindleState = value.Contains('S') ? 'S' : (value.Contains('C') ? 'C' : ' ');
+    }
+
+    /// <summary>Bf — how much room is left in the planner and receive buffers.</summary>
+    private static void ParseBufferAvailability(string value, GrblStateReport report)
+    {
+        string[] buffers = value.Split(',');
+
+        report.PlanBufferAvailable = buffers.Length > 0
+            ? ParseInt(buffers[0])
+            : 0;
+
+        report.RxBufferAvailable = buffers.Length > 1
+            ? ParseInt(buffers[1])
+            : 0;
+    }
+
+    /// <summary>T — the selected tool. T0 unloads the tool.</summary>
+    /// <remarks>
+    /// The code is grblHAL's — a tool can be named, not only numbered — and both spellings reach
+    /// the neutral report: the number is what #5400 counts with, the code is what
+    /// #&lt;_selected_tool&gt; names.
+    /// </remarks>
+    private static void ParseToolField(string value, GrblStateReport report)
+    {
+        report.ToolNumber = value == "0" ? 0 : ParseInt(value);
+        report.ToolCode = value == "0" ? string.Empty : value;
+    }
+
+    private static void ParseAutoReport(string value, GrblStateReport report)
+    {
+        report.AutoReportingEnabled = true;
+        report.AutoReportInterval = ParseInt(value);
+    }
+
+    private static void ParseEncoderMode(string value, GrblStateReport report)
+    {
+        var enc = value.Split(',');
+
+        if (enc.Length > 0 && int.TryParse(enc[0], out int encMode))
+            report.OverrideEncoderMode = (GrblEncoderMode)encMode;
+    }
+
+    // ── Rates ───────────────────────────────────────────────────
+
+    /// <summary>FS (feed rate and spindle RPM), F (feed rate) and Ov (the three overrides).</summary>
+    private static void ParseRateField(string key, string value, GrblStateReport report)
+    {
+        switch (key)
+        {
+            case "FS":
                 if (string.IsNullOrEmpty(value))
                 {
-                    report.Mist = report.Flood = report.IsToolChanging = false;
-                    report.SpindleState = ' ';
+                    report.FeedRate = report.SpindleRPM = 0d;
+                    report.ActualSpindleRPM = double.NaN;
                 }
                 else
                 {
-                    report.Mist = value.Contains('M');
-                    report.Flood = value.Contains('F');
-                    report.IsToolChanging = value.Contains('T');
-                    report.SpindleState = value.Contains('S') ? 'S' : (value.Contains('C') ? 'C' : ' ');
-                }
-                break;
-
-            case "WCS":
-                report.WorkCoordinateSystem = value;
-                break;
-
-            case "Bf":
-                {
-                    string[] buffers = value.Split(',');
-                    int pb = 0, rx = 0;
-                    if (buffers.Length > 0)
-                        int.TryParse(buffers[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out pb);
-                    report.PlanBufferAvailable = pb;
-                    if (buffers.Length > 1)
-                        int.TryParse(buffers[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out rx);
-                    report.RxBufferAvailable = rx;
-                }
-                break;
-
-            case "Ln":
-                int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int ln);
-                report.LineNumber = ln;
-                break;
-
-            case "FS":
-                {
-                    if (string.IsNullOrEmpty(value))
-                    {
-                        report.FeedRate = report.SpindleRPM = 0d;
-                        report.ActualSpindleRPM = double.NaN;
-                    }
-                    else
-                    {
-                        double[] fsValues = ParseDoubleList(value);
-                        if (fsValues.Length > 0)
-                            report.FeedRate = fsValues[0];
-                        if (fsValues.Length > 1)
-                            report.SpindleRPM = fsValues[1];
-                        if (fsValues.Length > 2)
-                            report.ActualSpindleRPM = fsValues[2];
-                    }
+                    double[] fsValues = ParseDoubleList(value);
+                    if (fsValues.Length > 0)
+                        report.FeedRate = fsValues[0];
+                    if (fsValues.Length > 1)
+                        report.SpindleRPM = fsValues[1];
+                    if (fsValues.Length > 2)
+                        report.ActualSpindleRPM = fsValues[2];
                 }
                 break;
 
             case "F":
-                if (string.IsNullOrEmpty(value))
-                    report.FeedRate = 0d;
-                else
-                    report.FeedRate = ParseDouble(value);
-                break;
-
-            case "FW":
-                report.Firmware = value;
-                break;
-
-            case "PWM":
-                int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int pwm);
-                report.PWM = pwm;
-                break;
-
-            case "P":
-                {
-                    var state = value.Split(',');
-                    int probe = 0;
-                    if (state.Length > 0)
-                        int.TryParse(state[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out probe);
-                    report.ProbeIndex = probe;
-                }
-                break;
-
-            case "Pn":
-                {
-                    int s = 0;
-                    foreach (char c in value)
-                    {
-                        int idx = "XYZABCUVWEPRDHSLTOMF".IndexOf(c);
-                        if (idx >= 0)
-                            s |= (1 << idx);
-                    }
-                    report.InputSignals = (Signals)s;
-                }
+                report.FeedRate = string.IsNullOrEmpty(value) ? 0d : ParseDouble(value);
                 break;
 
             case "Ov":
+                if (string.IsNullOrEmpty(value))
                 {
-                    if (string.IsNullOrEmpty(value))
-                    {
-                        report.FeedOverride = report.RapidOverride = report.SpindleOverride = 100;
-                    }
-                    else
-                    {
-                        double[] ovValues = ParseDoubleList(value);
-                        if (ovValues.Length > 0)
-                            report.FeedOverride = (int)ovValues[0];
-                        if (ovValues.Length > 1)
-                            report.RapidOverride = (int)ovValues[1];
-                        if (ovValues.Length > 2)
-                            report.SpindleOverride = (int)ovValues[2];
-                    }
+                    report.FeedOverride = report.RapidOverride = report.SpindleOverride = 100;
+                }
+                else
+                {
+                    double[] ovValues = ParseDoubleList(value);
+                    if (ovValues.Length > 0)
+                        report.FeedOverride = (int)ovValues[0];
+                    if (ovValues.Length > 1)
+                        report.RapidOverride = (int)ovValues[1];
+                    if (ovValues.Length > 2)
+                        report.SpindleOverride = (int)ovValues[2];
                 }
                 break;
+        }
+    }
 
-            case "S":
-                int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int spindleNum);
+    /// <summary>PWM — the spindle PWM value, and P — the probe index in use.</summary>
+    private static void ParseSpindleField(string key, string value, GrblStateReport report)
+    {
+        switch (key)
+        {
+            case "PWM":
+                report.PWM = ParseInt(value);
+                break;
+
+            case "P":
+                var state = value.Split(',');
+                report.ProbeIndex = state.Length > 0 ? ParseInt(state[0]) : 0;
+                break;
+        }
+    }
+
+    // ── Signals ─────────────────────────────────────────────────
+
+    /// <summary>Pn (input signals), Sc (scaled axes), Fan (fan 0) and In (aux input value).</summary>
+    private static void ParseSignalField(string key, string value, GrblStateReport report)
+    {
+        switch (key)
+        {
+            case "Pn":
+                report.InputSignals = (Signals)BitmaskOf(value, "XYZABCUVWEPRDHSLTOMF");
                 break;
 
             case "Sc":
-                {
-                    int s = 0;
-                    foreach (char c in value)
-                    {
-                        int idx = GrblConstants.AXISLETTERS.IndexOf(c);
-                        if (idx >= 0)
-                            s |= (1 << idx);
-                    }
-                    report.AxisScaled = (AxisFlags)s;
-                    report.Scaling = value;
-                }
+                report.AxisScaled = (AxisFlags)BitmaskOf(value, GrblConstants.AXISLETTERS);
+                report.Scaling = value;
                 break;
 
             case "Fan":
@@ -248,90 +332,40 @@ public static class GrblStateParser
                     report.Fan0 = (fanVal & 0x1) == 1;
                 break;
 
-            case "T":
-                // T0 unloads the tool. The code is grblHAL's — a tool can be named, not only
-                // numbered — and both spellings reach the neutral report: the number is what #5400
-                // counts with, the code is what #<_selected_tool> names.
-                report.ToolNumber = value == "0" ? 0 : (int.TryParse(value, out int t) ? t : 0);
-                report.ToolCode = value == "0" ? string.Empty : value;
-                break;
-
-            case "TLR":
-                report.IsTloReferenceSet = value != "0";
-                break;
-
-            case "MPG":
-                report.IsMPGActive = value == "1";
-                break;
-
-            case "H":
-                {
-                    // H:x,y — x is a bitmask of the homed axes (X = 1, Y = 2, Z = 4, …), y the axes
-                    // still homing (agent/specs/grblhal-protocol.md). Reading x as a single flag made
-                    // a machine that homed X, Y and Z report "H:7" and be recorded as Unknown.
-                    var hs = value.Split(',');
-                    report.HomedAxes =
-                        hs.Length > 0 && int.TryParse(hs[0], NumberStyles.Integer, CultureInfo.InvariantCulture,
-                                                      out int homedAxes)
-                            ? homedAxes
-                            : 0;
-                    report.HomedState = report.HomedAxes != 0
-                        ? HomedState.Homed
-                        : (report.State == ControllerStatus.Alarm && report.Substate == 11
-                            ? HomedState.NotHomed
-                            : HomedState.Unknown);
-                }
-                break;
-
-            case "D":
-                // Lathe mode: 0=Radius, 1=Diameter
-                break;
-
-            case "$C":
-                report.SysCommandsAlwaysAvailable = value != "0";
-                break;
-
-            case "AR":
-                report.AutoReportingEnabled = true;
-                report.AutoReportInterval =
-                    int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int interval)
-                        ? interval
-                        : 0;
-                break;
-
-            case "THC":
-                {
-                    var values = value.Split(',');
-                    if (values.Length > 0)
-                        report.THCVoltage = ParseDouble(values[0]);
-
-                    if (values.Length > 1)
-                    {
-                        int s = 0;
-                        foreach (char c in values[1])
-                        {
-                            int idx = GrblConstants.THCSIGNALS.IndexOf(c);
-                            if (idx >= 0)
-                                s |= (1 << idx);
-                        }
-                        report.THCSignals = (THCSignals)s;
-                    }
-                }
-                break;
-
-            case "Enc":
-                {
-                    var enc = value.Split(',');
-                    if (enc.Length > 0 && int.TryParse(enc[0], out int encMode))
-                        report.OverrideEncoderMode = (GrblEncoderMode)encMode;
-                }
-                break;
-
             case "In":
-                int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int auxVal);
-                report.AuxInputValue = auxVal;
+                report.AuxInputValue = ParseInt(value);
                 break;
         }
+    }
+
+    /// <summary>THC — torch voltage and the THC status letters.</summary>
+    private static void ParseThc(string value, GrblStateReport report)
+    {
+        var values = value.Split(',');
+
+        if (values.Length > 0)
+            report.THCVoltage = ParseDouble(values[0]);
+
+        if (values.Length > 1)
+            report.THCSignals = (THCSignals)BitmaskOf(values[1], GrblConstants.THCSIGNALS);
+    }
+
+    /// <summary>
+    /// Bitmask of the letters a field lists, each letter taking the bit of its position in
+    /// <paramref name="letters"/>; letters that are not in it raise nothing.
+    /// </summary>
+    private static int BitmaskOf(string lettersPresent, string letters)
+    {
+        int mask = 0;
+
+        foreach (char c in lettersPresent)
+        {
+            int idx = letters.IndexOf(c);
+            if (idx >= 0)
+                mask |= (1 << idx);
+        }
+
+        return mask;
     }
 
     /// <summary>
@@ -421,6 +455,10 @@ public static class GrblStateParser
     }
 
     #region Numeric helpers
+
+    /// <summary>Integer value of a field, or 0 when it does not read as one.</summary>
+    private static int ParseInt(string value) =>
+        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed : 0;
 
     private static double[] ParseDoubleList(string s)
     {
