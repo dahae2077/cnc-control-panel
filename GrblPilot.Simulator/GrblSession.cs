@@ -16,6 +16,7 @@ public class GrblSession : IDisposable
     private readonly GCodeInterpreter _interpreter;
     private readonly ResponseBuilder _responses;
     private readonly SystemCommands _systemCommands;
+    private readonly RealTimeCommandHandler _commands;
     private readonly SimulatorConfig _config;
     private readonly CancellationTokenSource _cts = new();
     private readonly byte[] _readBuffer = new byte[256];
@@ -50,6 +51,8 @@ public class GrblSession : IDisposable
         _interpreter = new GCodeInterpreter(_machine, _planner);
         _responses = new ResponseBuilder(_machine, config);
         _systemCommands = new SystemCommands(_machine, _responses, SendLine, HomeAsync, ProcessJogCommandAsync);
+        _commands = new RealTimeCommandHandler(_machine, _planner, _responses, logger, SendLine,
+                                               HandleCycleStart, AbortToolChange, StartAutoReporting, _cts.Token);
     }
 
     /// <summary>Start the read loop and send welcome message.</summary>
@@ -87,14 +90,14 @@ public class GrblSession : IDisposable
                     // Real-time commands: handle immediately
                     if (GrblCommands.IsRealTimeCommand(b))
                     {
-                        ProcessRealTimeCommand(b);
+                        _commands.Dispatch(b);
                         continue;
                     }
 
                     // Character commands: !, ~, ?
                     if (b is (byte)'!' or (byte)'~' or (byte)'?')
                     {
-                        ProcessCharacterCommand((char)b);
+                        _commands.Character((char)b);
                         continue;
                     }
 
@@ -159,202 +162,7 @@ public class GrblSession : IDisposable
         catch (OperationCanceledException) { }
     }
 
-    #region Real-time commands
-
-    private void ProcessRealTimeCommand(byte cmd)
-    {
-        switch (cmd)
-        {
-            case GrblCommands.CMD_RESET: // 0x18 — Soft reset
-                _logger.Log("  ← RT: RESET (0x18)");
-                _planner.Clear();
-                AbortToolChange();
-                _machine.Reset();
-                SendLine(_responses.WelcomeMessage);
-                break;
-
-            case GrblCommands.CMD_STOP: // 0x19 — Stop
-                _logger.Log("  ← RT: STOP (0x19)");
-                _planner.Clear();
-                AbortToolChange();
-                _machine.SetState(GrblState.Idle);
-                break;
-
-            case GrblCommands.CMD_FEED_HOLD: // 0x82 — Feed hold
-                _logger.Log("  ← RT: FEED_HOLD (0x82)");
-                HandleFeedHold();
-                break;
-
-            case GrblCommands.CMD_CYCLE_START: // 0x81 — Cycle start
-                _logger.Log("  ← RT: CYCLE_START (0x81)");
-                HandleCycleStart();
-                break;
-
-            case GrblCommands.CMD_SAFETY_DOOR: // 0x84 — Safety door toggle
-                _logger.Log("  ← RT: SAFETY_DOOR");
-                if (_machine.State == GrblState.Door)
-                {
-                    _machine.SetState(GrblState.Idle);
-                }
-                else if (_machine.State == GrblState.Run)
-                {
-                    _planner.Hold();
-                    _machine.SetState(GrblState.Door);
-                }
-                else
-                {
-                    _machine.SetState(GrblState.Door);
-                }
-                break;
-
-            case GrblCommands.CMD_JOG_CANCEL: // 0x85 — Jog cancel
-                _logger.Log("  ← RT: JOG_CANCEL");
-                _planner.Clear();
-                _machine.SetState(GrblState.Idle);
-                break;
-
-            case GrblCommands.CMD_STATUS_REPORT:      // 0x80
-            case GrblCommands.CMD_STATUS_REPORT_ALL:  // 0x87
-                _logger.Log("  ← RT: STATUS_REPORT");
-                SendStatusReport();
-                break;
-
-            case GrblCommands.CMD_GCODE_REPORT: // 0x83
-                _logger.Log("  ← RT: GCODE_REPORT");
-                SendLine(_responses.ParserState);
-                break;
-
-            case GrblCommands.CMD_OPTIONAL_STOP_TOGGLE: // 0x88
-                _machine.IsOptionalStopEnabled = !_machine.IsOptionalStopEnabled;
-                _logger.Log($"  ← RT: OPTIONAL_STOP (now {_machine.IsOptionalStopEnabled})");
-                break;
-
-            case GrblCommands.CMD_SINGLE_BLOCK_TOGGLE: // 0x89
-                _machine.IsSingleBlockEnabled = !_machine.IsSingleBlockEnabled;
-                _logger.Log($"  ← RT: SINGLE_BLOCK (now {_machine.IsSingleBlockEnabled})");
-                break;
-
-            case GrblCommands.CMD_OVERRIDE_FAN0_TOGGLE: // 0x8A
-                _machine.FanEnabled = !_machine.FanEnabled;
-                _logger.Log($"  ← RT: FAN_TOGGLE (now {_machine.FanEnabled})");
-                break;
-
-            case GrblCommands.CMD_MPG_MODE_TOGGLE: // 0x8B
-                _machine.IsMpgModeEnabled = !_machine.IsMpgModeEnabled;
-                _logger.Log($"  ← RT: MPG_MODE (now {_machine.IsMpgModeEnabled})");
-                break;
-
-            case GrblCommands.CMD_AUTO_REPORTING_TOGGLE: // 0x8C
-                _machine.AutoReportingEnabled = !_machine.AutoReportingEnabled;
-                _logger.Log($"  ← RT: AUTO_REPORTING (now {_machine.AutoReportingEnabled})");
-                if (_machine.AutoReportingEnabled)
-                    StartAutoReporting();
-                break;
-
-            case GrblCommands.CMD_PID_REPORT: // 0xA2
-                _logger.Log("  ← RT: PID_REPORT (not implemented)");
-                break;
-
-            case GrblCommands.CMD_TOOL_ACK: // 0xA3
-                _logger.Log("  ← RT: TOOL_ACK");
-                if (_machine.ToolChangePending)
-                {
-                    // §8: ack 는 보조 입력 버퍼로 넘길 뿐이다. 보류된 `ok` 는 **사이클 시작**이
-                    // 풀어 준다(HandleCycleStart 가 _toolChangeRelease 를 깨운다).
-                    _logger.Log("  → tool change acknowledged (waiting for cycle start)");
-                }
-                else if (_machine.State == GrblState.Tool)
-                {
-                    _machine.SetState(GrblState.Idle);
-                    _logger.Log("  → tool ack with no pending change");
-                }
-                else
-                {
-                    _logger.Log($"  → tool ack ignored (state {_machine.State})");
-                }
-                break;
-
-            case GrblCommands.CMD_PROBE_CONNECTED_TOGGLE: // 0xA4
-                _machine.IsProbeConnected = !_machine.IsProbeConnected;
-                _logger.Log($"  ← RT: PROBE_TOGGLE (now {_machine.IsProbeConnected})");
-                break;
-
-            // Feed override commands
-            case GrblCommands.CMD_OVERRIDE_FEED_RESET:      _machine.FeedOverride = 100; break;
-            case GrblCommands.CMD_OVERRIDE_FEED_COARSE_PLUS:  _machine.FeedOverride = Math.Min(200, _machine.FeedOverride + 10); break;
-            case GrblCommands.CMD_OVERRIDE_FEED_COARSE_MINUS: _machine.FeedOverride = Math.Max(10, _machine.FeedOverride - 10); break;
-            case GrblCommands.CMD_OVERRIDE_FEED_FINE_PLUS:    _machine.FeedOverride = Math.Min(200, _machine.FeedOverride + 1); break;
-            case GrblCommands.CMD_OVERRIDE_FEED_FINE_MINUS:   _machine.FeedOverride = Math.Max(10, _machine.FeedOverride - 1); break;
-            // Rapid override commands
-            case GrblCommands.CMD_OVERRIDE_RAPID_RESET:     _machine.RapidOverride = 100; break;
-            case GrblCommands.CMD_OVERRIDE_RAPID_MEDIUM:    _machine.RapidOverride = 50; break;
-            case GrblCommands.CMD_OVERRIDE_RAPID_LOW:       _machine.RapidOverride = 25; break;
-            // Spindle override commands
-            case GrblCommands.CMD_OVERRIDE_SPINDLE_RESET:       _machine.SpindleOverride = 100; break;
-            case GrblCommands.CMD_OVERRIDE_SPINDLE_COARSE_PLUS:  _machine.SpindleOverride = Math.Min(200, _machine.SpindleOverride + 10); break;
-            case GrblCommands.CMD_OVERRIDE_SPINDLE_COARSE_MINUS: _machine.SpindleOverride = Math.Max(10, _machine.SpindleOverride - 10); break;
-            case GrblCommands.CMD_OVERRIDE_SPINDLE_FINE_PLUS:    _machine.SpindleOverride = Math.Min(200, _machine.SpindleOverride + 1); break;
-            case GrblCommands.CMD_OVERRIDE_SPINDLE_FINE_MINUS:   _machine.SpindleOverride = Math.Max(10, _machine.SpindleOverride - 1); break;
-            case GrblCommands.CMD_OVERRIDE_SPINDLE_STOP:         _machine.SpindleOverride = 0; break;
-            // Coolant override
-            case GrblCommands.CMD_OVERRIDE_COOLANT_FLOOD_TOGGLE: _machine.FloodCoolant = !_machine.FloodCoolant; break;
-            case GrblCommands.CMD_OVERRIDE_COOLANT_MIST_TOGGLE:  _machine.MistCoolant = !_machine.MistCoolant; break;
-
-            default:
-                _logger.Log($"  ← RT: unknown 0x{cmd:X2}");
-                break;
-        }
-    }
-
-    /// <summary>Simulate Hold deceleration: after a short delay, mark hold complete.</summary>
-    private async Task CompleteHoldAfterDelay()
-    {
-        try
-        {
-            await Task.Delay(200, _cts.Token); // Simulate deceleration time
-        }
-        catch (OperationCanceledException) { return; }
-        _machine.CompleteHold();
-    }
-
-    private void ProcessCharacterCommand(char c)
-    {
-        switch (c)
-        {
-            case '?':
-                // 4Hz로 오므로 로그를 남기지 않는다(로그가 넘친다).
-                SendStatusReport();
-                break;
-            case '~':
-                _logger.Log("  ← CHAR: CYCLE_START '~' (0x7E)");
-                HandleCycleStart();
-                break;
-            case '!':
-                _logger.Log("  ← CHAR: FEED_HOLD '!' (0x21)");
-                HandleFeedHold();
-                break;
-        }
-    }
-
-    /// <summary>상태 보고: `Bf:` 가 실제 planner 여유를 보고하도록 맞춰 보낸다(§5.2).</summary>
-    private void SendStatusReport()
-    {
-        _machine.PlanBufferAvailable = _planner.FreeBlocks;
-        SendLine(_responses.BuildStatusReport());
-    }
-
-    /// <summary>피드 홀드: 진행을 그 자리에서 멈춘다(§7.3).</summary>
-    private void HandleFeedHold()
-    {
-        if (_machine.State is not (GrblState.Run or GrblState.Idle or GrblState.Jog))
-            return;
-
-        _planner.Hold();
-        _machine.SetState(GrblState.Hold);
-
-        // 감속 시간을 흉내낸 뒤 Hold:0 (문서 §5.1).
-        _ = CompleteHoldAfterDelay();
-    }
+    #region Tool change
 
     /// <summary>
     /// 사이클 시작: 멈춘 이동을 잇고, `M6` 로 보류된 `ok` 를 풀어 준다(§7.3, §8).
