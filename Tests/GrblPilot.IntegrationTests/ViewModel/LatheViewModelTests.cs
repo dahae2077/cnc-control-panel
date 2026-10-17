@@ -418,4 +418,41 @@ public sealed class LatheViewModelTests : IDisposable
         console.Palette.DimensionFields.Single(f => f.Field == LatheField.Depth).IsPlaced.Should().BeFalse(
             "a turn has no face depth to measure");
     }
+
+    /// <summary>
+    /// The line the machine reports marks the cuts up to the step under the tool — and a step is not a
+    /// line of the script: the settings stand above the steps, so a step index taken from a line number
+    /// would mark the whole sequence cut the moment the run reached its first step.
+    /// </summary>
+    [Fact]
+    public void TheMachinesLine_TakesOnlyTheCutsUpToTheStepUnderTheTool()
+    {
+        LatheViewModel console = Console;
+
+        console.Numbers.StockDiameter = 30;
+        console.Numbers.StockLength = 50;
+        console.Machine.AddStockCommand.Execute(null);
+
+        console.Palette.SelectActionCommand.Execute("Facing");
+        console.Numbers.Depth = 1;
+        console.Palette.AddStepCommand.Execute(null);
+
+        console.Numbers.Depth = 2;
+        console.Palette.AddStepCommand.Execute(null);
+
+        string[] script = console.Script.Text.Split(Environment.NewLine);
+        int first = Array.FindIndex(script, line => line.StartsWith("단면")) + 1;
+
+        first.Should().BeGreaterThan(1, "the script's settings stand above its steps");
+
+        console.Script.Line = first;
+        int programLine = console.Script.ProgramLine;
+        int redraws = 0;
+
+        console.Machine.Changed += (_, _) => redraws++;
+
+        console.ShowMachineLine(programLine);
+
+        redraws.Should().Be(1, "only the first face is under the tool; the second has not been cut yet");
+    }
 }

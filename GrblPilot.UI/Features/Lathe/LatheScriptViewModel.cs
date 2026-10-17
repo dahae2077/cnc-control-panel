@@ -224,7 +224,13 @@ public partial class LatheScriptViewModel : ObservableObject
     /// has had acknowledged (those lead the axes by a planner buffer).
     /// </summary>
     /// <param name="line">The program line the machine is on, counted from one.</param>
-    /// <returns>The script line the machine's step stands on, counted from zero (-1 for none).</returns>
+    /// <returns>The step the machine is under, counted from zero (-1 when no step stands there).</returns>
+    /// <remarks>
+    /// The two numbers are not the same one: the script carries its settings above the steps, so a
+    /// step's line of the script is not its place in the sequence. What the machine view takes cuts off
+    /// the bar by is the <b>step</b> — found through the map's own line-to-step table — while the line of
+    /// the script is only what the two panes highlight.
+    /// </remarks>
     public int ShowMachineLine(int line)
     {
         if (line <= 0)
@@ -238,14 +244,29 @@ public partial class LatheScriptViewModel : ObservableObject
         {
             ProgramLine = line;
             Line = scriptLine is int at ? at + 1 : 0;
-            ProgramSpan = scriptLine is int step ? _map.GCodeLinesFor(step)?.Count ?? 1 : 1;
+            ProgramSpan = scriptLine is int span ? _map.GCodeLinesFor(span)?.Count ?? 1 : 1;
         }
         finally
         {
             _syncingLines = false;
         }
 
-        return Line > 0 ? Line - 1 : -1;
+        return scriptLine is int stepLine ? StepAt(stepLine) : -1;
+    }
+
+    /// <summary>
+    /// The step whose own line of the script this is, counted from zero — or -1 when no step stands on
+    /// that line (a setting, the section heading, a blank).
+    /// </summary>
+    private int StepAt(int scriptLine)
+    {
+        for (int step = 0; step < _map.Steps; step++)
+        {
+            if (_map.ScriptStepLines[step] == scriptLine)
+                return step;
+        }
+
+        return -1;
     }
 
     /// <summary>The line the operator picked, in either pane, moves the other.</summary>

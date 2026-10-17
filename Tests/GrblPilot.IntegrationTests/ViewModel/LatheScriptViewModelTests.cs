@@ -109,8 +109,8 @@ public sealed class LatheScriptViewModelTests : IDisposable
         programLine.Should().BeGreaterThan(0);
         span.Should().BeGreaterThan(1, "a turn is several passes of one script line");
 
-        script.ShowMachineLine(programLine).Should().Be(first - 1,
-            "the script line the machine's step stands on");
+        script.ShowMachineLine(programLine).Should().Be(0,
+            "the step the machine is under — not the script line it stands on");
         script.Line.Should().Be(first, "the script line that asked for it");
 
         // Any line inside the block belongs to the step, and is not dragged back to its first line.
