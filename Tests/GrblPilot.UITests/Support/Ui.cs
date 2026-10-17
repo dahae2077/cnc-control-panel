@@ -6,15 +6,14 @@
  * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
  */
 
-using System.IO;
 using System.Windows;
-using System.Windows.Automation;using System.Windows.Automation.Peers;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 namespace GrblPilot.UITests.Support;
@@ -496,98 +495,12 @@ public sealed class Ui
 
     // ── Pixels ──────────────────────────────────────────────
 
-    /// <summary>Saves the window's pixels as a PNG artifact (the <c>screen.png</c> of the bundle).</summary>
-    /// <remarks>
-    /// The bitmap is sized to the <b>content</b> but the <b>window</b> is what gets rendered:
-    /// <c>Window.ActualHeight</c> includes the frame and title bar, which <c>RenderTargetBitmap</c> does
-    /// not draw, so the frame's height came out as an untouched band along the bottom (measured: 38
-    /// transparent rows, which a viewer shows as white and reads as an empty strip). Rendering the
-    /// content instead is no better — the root panel has no background of its own, so the menu strip
-    /// vanished. Popups (an open submenu, a drop-down) cannot appear in any
-    /// <c>RenderTargetBitmap</c> of the window: they live in their own <c>HwndSource</c>.
-    /// </remarks>
-    public void Capture(string path)
-    {
-        Pump();
-        FrameworkElement content = _window.Content as FrameworkElement ?? _window;
+    /// <summary>Saves the window's pixels as a PNG artifact (see <see cref="UiCapture.Window"/>).</summary>
+    public void Capture(string path) => UiCapture.Window(_window, Pump, path);
 
-        int width = (int)Math.Ceiling(content.ActualWidth);
-        int height = (int)Math.Ceiling(content.ActualHeight);
-        if (width <= 0 || height <= 0)
-            throw new InvalidOperationException($"The window has no size ({width}x{height}); it was not shown.");
-
-        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(_window);
-
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        using FileStream stream = File.Create(path);
-        encoder.Save(stream);
-    }
-
-    /// <summary>
-    /// Saves one control's pixels. Used when a claim is about a *part* of the window — the colours of
-    /// the program listing, say — so the picture that is looked at is the control itself instead of a
-    /// crop of the whole frame (which means guessing where the control sits).
-    /// </summary>
-    /// <remarks>
-    /// A control with a transparent background comes out transparent, and a viewer shows that as white
-    /// (measured on the program listing). Read the colours, not the background, in such a PNG.
-    /// <para>
-    /// The element is copied out through a <see cref="VisualBrush"/>, <b>not</b> rendered directly:
-    /// both <c>RenderTargetBitmap.Render(visual)</c> and the brush work in the visual's <b>parent</b>
-    /// coordinates, so an element that sits away from its parent's origin is shifted by that offset and
-    /// a bitmap of its own size comes back empty. Measured on the THC panel of the shell (311x133,
-    /// <c>iss-0031</c>): the direct render left a 290-byte single-colour PNG that a person could not
-    /// judge, which is worse than no picture at all — it reads as "the panel is blank". Putting the
-    /// brush's viewbox on the element's rectangle <b>including</b> its offset, and filling the bitmap
-    /// with it, takes the offset out. Measured side by side on a 200x130 control at (200,180) — opaque
-    /// pixels out of 31200: direct render 0 · viewbox at the origin 0 · viewbox at the offset 31196 ·
-    /// cropping a render of the whole window 31200.
-    /// </para>
-    /// </remarks>
-    public void CaptureElement(string automationId, string path)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(automationId);
-        Pump();
-
-        var element = Require<FrameworkElement>(automationId);
-        int width = (int)Math.Ceiling(element.ActualWidth);
-        int height = (int)Math.Ceiling(element.ActualHeight);
-
-        if (width <= 0 || height <= 0)
-            throw new InvalidOperationException(
-                $"'{automationId}' has no size ({width}x{height}); it is not laid out, or not visible " +
-                "(a collapsed control is 0x0 — show it before capturing it)");
-
-        // Where the element sits in its parent; the render has to be moved back by exactly this much.
-        Vector offset = VisualTreeHelper.GetOffset(element);
-
-        var drawing = new DrawingVisual();
-        using (DrawingContext dc = drawing.RenderOpen())
-        {
-            dc.DrawRectangle(new VisualBrush(element)
-            {
-                ViewboxUnits = BrushMappingMode.Absolute,
-                Viewbox = new Rect(offset.X, offset.Y, width, height),
-                Stretch = Stretch.Fill,
-                AlignmentX = AlignmentX.Left,
-                AlignmentY = AlignmentY.Top,
-            }, null, new Rect(0, 0, width, height));
-        }
-
-        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(drawing);
-
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        using FileStream stream = File.Create(path);
-        encoder.Save(stream);
-    }
+    /// <summary>Saves one control's pixels (see <see cref="UiCapture.Element"/>).</summary>
+    public void CaptureElement(string automationId, string path) =>
+        UiCapture.Element(Require<FrameworkElement>(automationId), automationId, Pump, path);
 
     // ── Helpers ─────────────────────────────────────────────
 
