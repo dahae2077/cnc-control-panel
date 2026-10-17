@@ -10,6 +10,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GrblPilot.Core.Milling;
+using GrblPilot.UI.Controls;
 
 namespace GrblPilot.UI.Features.Milling;
 
@@ -28,7 +29,7 @@ namespace GrblPilot.UI.Features.Milling;
 /// (<see cref="Unplace"/>) rather than leaving it somewhere meaningless.
 /// </para>
 /// </remarks>
-public sealed class MillingFieldViewModel : ObservableObject
+public sealed class MillingFieldViewModel : ObservableObject, IDimensionField
 {
     private readonly Func<double> _read;
     private readonly Action<double> _write;
