@@ -34,7 +34,7 @@ internal struct OverridePending
     private int _settle;
 
     /// <summary>True while a run of steps is on its way and unconfirmed.</summary>
-    public bool IsWaiting { get; private set; }
+    private bool IsWaiting { get; set; }
 
     /// <summary>Note that the operator asked for <paramref name="target"/>.</summary>
     public void Request(int target)

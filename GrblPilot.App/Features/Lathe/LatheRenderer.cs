@@ -36,38 +36,38 @@ internal static class LatheRenderer
     public static readonly Brush PaperBrush = Frozen(Color.FromRgb(0x1F, 0x1F, 0x1F));
     public static readonly Brush MaterialBrush = Frozen(Color.FromRgb(0xC2, 0xC2, 0xC2));
     public static readonly Pen MaterialPen = FrozenPen(Color.FromRgb(0xE8, 0xE8, 0xE8), 1.2);
-    public static readonly Pen FinishedPen = FrozenDashedPen(Color.FromRgb(0x5F, 0xA8, 0xF0), 1.4);
-    public static readonly Pen CentrePen = FrozenPen(Color.FromRgb(0x6A, 0x6A, 0x6A), 1.0);
+    private static readonly Pen FinishedPen = FrozenDashedPen(Color.FromRgb(0x5F, 0xA8, 0xF0), 1.4);
+    private static readonly Pen CentrePen = FrozenPen(Color.FromRgb(0x6A, 0x6A, 0x6A), 1.0);
     public static readonly Pen DimensionPen = FrozenPen(Color.FromRgb(0x8A, 0x93, 0x9C), 1.0);
-    public static readonly Brush ToolBrush = Frozen(Color.FromRgb(0xF2, 0xA0, 0x3C));
+    private static readonly Brush ToolBrush = Frozen(Color.FromRgb(0xF2, 0xA0, 0x3C));
 
     // The machine view's own colours: the castings one shade off the paper, and the line the chosen
     // cut aims at in the same blue the finished part is drawn in.
-    public static readonly Pen TargetPen = FrozenDashedPen(Color.FromRgb(0x5F, 0xA8, 0xF0), 1.4);
-    public static readonly Brush MachineBrush = Frozen(Color.FromRgb(0x4A, 0x4A, 0x4A));
-    public static readonly Pen MachinePen = FrozenPen(Color.FromRgb(0x8C, 0x8C, 0x8C), 1.2);
+    private static readonly Pen TargetPen = FrozenDashedPen(Color.FromRgb(0x5F, 0xA8, 0xF0), 1.4);
+    private static readonly Brush MachineBrush = Frozen(Color.FromRgb(0x4A, 0x4A, 0x4A));
+    private static readonly Pen MachinePen = FrozenPen(Color.FromRgb(0x8C, 0x8C, 0x8C), 1.2);
 
     /// <summary>How far a dimension line stands clear of the part, so it is not mistaken for its edge.</summary>
     public const double LineOffset = 14.0;
 
     /// <summary>Where a length's line sits below the part.</summary>
-    public const double LineBelow = 22.0;
+    private const double LineBelow = 22.0;
 
     /// <summary>Room kept around the drawing for its dimension lines.</summary>
     public const double SideRoom = 30.0;
 
     public const double BottomRoom = 40.0;
 
-    public const double PlainMargin = 8.0;
+    private const double PlainMargin = 8.0;
 
     /// <summary>Room kept at the foot of the machine view for the bed rail.</summary>
-    public const double BedRoom = 30.0;
+    private const double BedRoom = 30.0;
 
     /// <summary>
     /// Room kept to the left of the work for the headstock the bar comes out of. Without it the
     /// casting has nowhere to stand and is squeezed into the margin beside the bar.
     /// </summary>
-    public const double HeadRoom = 84.0;
+    private const double HeadRoom = 84.0;
 
     /// <summary>How wide the headstock and the carriage are drawn, in pixels.</summary>
     private const double HeadWidth = 62.0;
@@ -106,7 +106,7 @@ internal static class LatheRenderer
         private readonly double _centerY;
 
         /// <summary>The area the material is drawn in.</summary>
-        public Rect Plot { get; }
+        internal Rect Plot { get; }
 
         private Frame(double zMid, double scaleX, double scaleY, double centerX, double centerY, Rect plot)
         {
@@ -197,7 +197,7 @@ internal static class LatheRenderer
         }
 
         /// <summary>The Z at the left edge of the plot, so a shape can be anchored to the picture.</summary>
-        public double ZLeft => _zMid + (Plot.Left - _centerX) / _scaleX;
+        internal double ZLeft => _zMid + (Plot.Left - _centerX) / _scaleX;
 
         /// <summary>
         /// The box the machine picture has to cover: the bar, the line the chosen cut aims at, and the
@@ -264,7 +264,7 @@ internal static class LatheRenderer
         /// The material a boundary encloses: its upper half and its mirror about the axis, closed into
         /// one shape. The boundary is chuck end first, so the chord that closes it is the axis itself.
         /// </summary>
-        public Geometry Region(IReadOnlyList<LatheProfilePoint> boundary)
+        internal Geometry Region(IReadOnlyList<LatheProfilePoint> boundary)
         {
             var geometry = new StreamGeometry();
 

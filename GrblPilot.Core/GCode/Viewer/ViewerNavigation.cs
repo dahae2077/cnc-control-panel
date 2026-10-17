@@ -115,7 +115,7 @@ public static class ViewerNavigation
         : ViewerClick.None;
 
     /// <summary>One notch of the wheel, in the units a wheel event reports.</summary>
-    public const int WheelUnitsPerNotch = 120;
+    private const int WheelUnitsPerNotch = 120;
 
     /// <summary>
     /// Wheel notches a raw wheel delta stands for.

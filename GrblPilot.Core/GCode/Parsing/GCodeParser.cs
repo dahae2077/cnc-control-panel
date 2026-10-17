@@ -71,7 +71,7 @@ public class GCodeParser : IGCodeParser
     public event Func<int, bool>? ToolChanged;
 
     /// <summary>Number of tool changes encountered since last Reset.</summary>
-    public int ToolChanges { get; private set; }
+    private int ToolChanges { get; set; }
 
     /// <summary>True if the program-end command (M2/M30) has been parsed.</summary>
     public bool ProgramEnd { get; private set; }

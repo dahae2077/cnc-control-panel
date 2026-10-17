@@ -202,7 +202,7 @@ public partial class MainViewModel : ObservableObject
     private int _gcodeAreaTabIndex;
 
     /// <summary>Index of the console sub-tab in <c>GrblTabView.axaml</c>.</summary>
-    public const int ConsoleAreaTabIndex = 1;
+    private const int ConsoleAreaTabIndex = 1;
 
     /// <summary>Select the console sub-tab.</summary>
     [RelayCommand]
@@ -215,7 +215,7 @@ public partial class MainViewModel : ObservableObject
     // ── Main tab selection (Main / Probing / Lathe / Offsets / Tools) ──
 
     /// <summary>Index of the shell's main operating screen — the rail's first tab (job, DRO, program).</summary>
-    public const int MainScreenTabIndex = 0;
+    private const int MainScreenTabIndex = 0;
 
     /// <summary>Index of the selected main tab declared by <c>MainWindow.xaml</c>.</summary>
     /// <remarks>

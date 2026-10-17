@@ -383,6 +383,9 @@ public static class GrblStateParser
     /// <summary>
     /// Parse [GC:...] parser state response; returns the inner GC state string.
     /// </summary>
+    /// <remarks>
+    /// §9 의 <c>$G</c> 응답이 이 형태다. 지금은 상태 보고의 모달 필드를 쓰므로 호출자가 없다.
+    /// </remarks>
     public static string ParseGCStatus(string data)
     {
         if (string.IsNullOrEmpty(data) || !data.StartsWith("[GC:", StringComparison.Ordinal))

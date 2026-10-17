@@ -124,6 +124,9 @@ public class ControllerSetting : INotifyPropertyChanged
 
     public double MinValue => Min;
     public double MaxValue => Max;
+
+    // §9 — `$$` 는 설정의 최소/최대만 보고하고 기본값은 보고하지 않는다(grblHAL `$ES` 도 이름·단위·범위까지다).
+    // 그래서 기본값은 알 수 없음(NaN)이고, 이 자리는 호출자가 없다.
     public double DefaultValue => double.NaN;
     public bool AllowNull { get; set; }
     public bool RebootRequired { get; set; }

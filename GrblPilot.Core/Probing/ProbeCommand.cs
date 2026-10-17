@@ -28,7 +28,7 @@ namespace GrblPilot.Core.Probing;
 public static class ProbeCommand
 {
     /// <summary>The distance mode a probe is sent in, and the one it is put back into.</summary>
-    public const string RelativeDistanceMode = "G91";
+    private const string RelativeDistanceMode = "G91";
 
     /// <summary>What the controller is set back to once the probe line is away.</summary>
     public const string AbsoluteDistanceMode = "G90";

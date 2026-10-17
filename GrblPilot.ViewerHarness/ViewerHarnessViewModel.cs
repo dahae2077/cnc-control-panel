@@ -102,7 +102,7 @@ public sealed partial class ViewerHarnessViewModel : ObservableObject, IDisposab
     public int TotalLines => _runner.TotalLines;
 
     /// <summary>The scripted job runs while this is true.</summary>
-    public bool IsAdvanced => _runner.State is GrblPilot.Core.Job.JobState.Running;
+    private bool IsAdvanced => _runner.State is GrblPilot.Core.Job.JobState.Running;
 
     /// <summary>Forgets the frame samples, so a measurement starts from the injection.</summary>
     public void ResetFrameStatistics()

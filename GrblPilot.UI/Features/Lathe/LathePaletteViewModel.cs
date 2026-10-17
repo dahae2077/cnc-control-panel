@@ -127,7 +127,7 @@ public partial class LathePaletteViewModel : ObservableObject
     public bool IsCut => IsFacing || IsTurning || IsProfiling || IsGrooving || IsBoring || IsThreading;
 
     /// <summary>Whether the action's cut has a length along Z (every cut but facing).</summary>
-    public bool NeedsLength => IsTurning || IsProfiling || IsGrooving || IsBoring || IsThreading;
+    private bool NeedsLength => IsTurning || IsProfiling || IsGrooving || IsBoring || IsThreading;
 
     /// <summary>Whether the action names the size at the near end (turning) or the existing bore (boring).</summary>
     public bool NeedsStartDiameter => IsTurning || IsBoring;
@@ -136,7 +136,7 @@ public partial class LathePaletteViewModel : ObservableObject
     public bool NeedsEndDiameter => IsTurning;
 
     /// <summary>Whether one target diameter stands for the size the cut aims at.</summary>
-    public bool NeedsTargetDiameter => IsProfiling || IsGrooving || IsBoring || IsThreading;
+    private bool NeedsTargetDiameter => IsProfiling || IsGrooving || IsBoring || IsThreading;
 
     /// <summary>Whether the action takes material off the face.</summary>
     public bool NeedsDepth => IsFacing;

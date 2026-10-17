@@ -54,31 +54,34 @@ public class GrblFirmwareInfo : ControllerIdentity
 {
     #region grblHAL-specific properties
 
+    // 앱이 지금 읽지 않는 항목도 남긴다 — 프로토콜(agent/specs/grbl-protocol.md)이 정의한 이름 그대로의
+    // 표면이고, 각 줄의 각주가 어느 보고에서 오는 값인지 가리킨다(지우면 커버리지가 코드에서 사라진다).
+
     public bool IsGrblHAL { get; set; }
-    public bool ExtendedProtocol { get; set; }
+    public bool ExtendedProtocol { get; set; }              // §9 — `$I+` 확장 보고를 받는 펌웨어인가
     public string Options { get; private set; } = string.Empty;
     public string NewOptions { get; private set; } = string.Empty;
-    public bool ReportProbeResult { get; set; } = false;
+    public bool ReportProbeResult { get; set; } = false;    // §9 — 프로브 결과를 상태 보고에 싣는가
     public bool ForceSetOrigin { get; private set; } = false;
     public bool ExpressionsSupported { get; private set; } = false;
     public int NumTools { get; private set; } = 0;
-    public int NumFans { get; private set; } = 0;
+    private int NumFans { get; set; } = 0;
     public bool HasATC { get; private set; }
     public bool HasEnums { get; private set; }
-    public bool HasSettingDescriptions { get; private set; }
-    public bool HasSimpleProbeProtect { get; set; }
-    public bool ManualToolChange { get; private set; }
-    public bool UseLinenumbers { get; set; }
-    public string IpAddress { get; private set; } = string.Empty;
+    private bool HasSettingDescriptions { get; set; }
+    public bool HasSimpleProbeProtect { get; set; }         // §9.1 — 단순 프로브 보호(G38.x) 지원
+    private bool ManualToolChange { get; set; }
+    public bool UseLinenumbers { get; set; }                // §2 — 줄 번호를 붙여 보내는 프로토콜 모드
+    private string IpAddress { get; set; } = string.Empty;
     public bool HasProbe => Probes.Count != 0;
-    public bool HasRTC { get; private set; } = false;
-    public bool HomingEnabled { get; set; } = false;
-    public AxisFlags HomingDirection { get; set; } = AxisFlags.None;
-    public bool UseLegacyRTCommands { get; set; } = true;
-    public bool MPGMode { get; set; }
-    public bool HasFirmwareJog { get; set; } = false;
-    public bool LightBurnCluster { get; private set; } = false;
-    public bool THCMode { get; set; } = false;
+    private bool HasRTC { get; set; } = false;
+    private bool HomingEnabled { get; set; } = false;
+    public AxisFlags HomingDirection { get; set; } = AxisFlags.None;   // §9 — `$H` 가 향하는 축
+    private bool UseLegacyRTCommands { get; set; } = true;
+    public bool MPGMode { get; set; }                       // §4.1 — `0x8B` MPG 모드 토글
+    public bool HasFirmwareJog { get; set; } = false;       // §7.4 — 조그를 펌웨어가 처리하는가(`$J=`)
+    private bool LightBurnCluster { get; set; } = false;
+    private bool THCMode { get; set; } = false;
 
     // Position / axis related
     private int _numAxes;
@@ -105,7 +108,7 @@ public class GrblFirmwareInfo : ControllerIdentity
         }
     }
 
-    public string SignalLetters { get; private set; } = "XYZABCUVWEPRDHSLTOMF";
+    private string SignalLetters { get; set; } = "XYZABCUVWEPRDHSLTOMF";
 
     public string PositionFormatString { get; private set; } = string.Empty;
 
@@ -408,6 +411,10 @@ public class GrblFirmwareInfo : ControllerIdentity
     /// <summary>
     /// Detect number of axes from a real-time status report.
     /// </summary>
+    /// <remarks>
+    /// §5.2 — 축 수는 <c>$I</c> 가 아니라 상태 보고의 <c>MPos</c>/<c>WPos</c> 필드 길이로 알 수 있다.
+    /// 지금 앱은 접속 시 한 번만 <see cref="NumAxes"/> 를 세우므로 상시 호출자가 없다.
+    /// </remarks>
     public bool DetectNumAxes(string rtReport)
     {
         var segments = rtReport.Split('|');

@@ -34,7 +34,7 @@ internal static class LatheGeometry
     /// Radial height of a 60° ISO external thread as a fraction of its pitch — the standard
     /// <c>0.6134·P</c>, measured from the crest to the root.
     /// </summary>
-    public const double ThreadHeightFactor = 0.6134;
+    private const double ThreadHeightFactor = 0.6134;
 
     /// <summary>
     /// Whether the values the operator entered can be cut: every tool, feed, step and clearance has

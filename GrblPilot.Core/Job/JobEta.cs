@@ -37,11 +37,11 @@ public readonly record struct JobEtaSample(bool HasEstimate, TimeSpan Remaining,
 public sealed class JobEta
 {
     /// <summary>Work that has to be behind the machine before a rate means anything, in seconds.</summary>
-    public const double MinimumWorkSeconds = 3d;
+    private const double MinimumWorkSeconds = 3d;
 
     /// <summary>How long the run has to have taken before a rate means anything, in seconds.</summary>
     /// <remarks>The first acknowledgement and the controller's own start-up are not the program's cost.</remarks>
-    public const double MinimumElapsedSeconds = 2d;
+    private const double MinimumElapsedSeconds = 2d;
 
     /// <summary>How far a single observation may move the measured rate, as a factor.</summary>
     /// <remarks>

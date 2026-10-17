@@ -62,7 +62,7 @@ public sealed class LanguageOption
     public string Name { get; }
 
     /// <summary>Display name of a culture code (<c>ko-KR</c> → <c>한국어</c>).</summary>
-    public static string NativeName(string culture) => culture switch
+    private static string NativeName(string culture) => culture switch
     {
         "ko-KR" => "한국어",
         "en-US" => "English",

@@ -29,7 +29,7 @@ public class GCCubicSpline : GCAxisCommand3
     }
 
     [XmlIgnore]
-    public double[] IJPQKvalues { get; set; } = new double[4];
+    private double[] IJPQKvalues { get; set; } = new double[4];
     public double I { get { return IJPQKvalues[0]; } set { IJPQKvalues[0] = value; } }
     public double J { get { return IJPQKvalues[1]; } set { IJPQKvalues[1] = value; } }
     public double P { get { return IJPQKvalues[2]; } set { IJPQKvalues[2] = value; } }

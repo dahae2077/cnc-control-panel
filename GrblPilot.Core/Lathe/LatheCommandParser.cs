@@ -548,13 +548,13 @@ public sealed class LatheCommandParser : ILatheCommandParser
         }
 
         /// <summary>Whether a size was named without a number.</summary>
-        public bool IsMissing { get; private set; }
+        internal bool IsMissing { get; set; }
 
         /// <summary>Whether the line said a range — "20에서 16까지" — rather than two loose sizes.</summary>
-        public bool HasRange { get; }
+        internal bool HasRange { get; }
 
         /// <summary>Whether the line asked for the spindle to turn anticlockwise.</summary>
-        public bool IsReverse { get; }
+        internal bool IsReverse { get; }
 
         /// <summary>The number named <paramref name="key"/>, if it was named.</summary>
         public double? Named(string key) => _named.TryGetValue(key, out double value) ? value : null;

@@ -157,12 +157,12 @@ public partial class JobParametersViewModel : ObservableObject
     /// The ViewModel instance is passed as the argument so the caller
     /// can read all property values.
     /// </summary>
-    public Action<JobParametersViewModel>? OnOk { get; set; }
+    private Action<JobParametersViewModel>? OnOk { get; set; }
 
     /// <summary>
     /// Callback invoked when the user cancels.
     /// </summary>
-    public Action? OnCancel { get; set; }
+    private Action? OnCancel { get; set; }
 }
 
 // ── Nested types ─────────────────────────────────────────

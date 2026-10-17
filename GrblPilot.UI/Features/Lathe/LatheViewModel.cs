@@ -172,7 +172,7 @@ public partial class LatheViewModel : ObservableObject
     public string Words => _narrator.Sequence(Sequence.Snapshot);
 
     /// <summary>The settings every step shares, in one line.</summary>
-    public string SettingsWords => _narrator.Settings(Numbers.Parameters);
+    private string SettingsWords => _narrator.Settings(Numbers.Parameters);
 
     /// <summary>What the sequence would run into, in one line, or empty when it is sound.</summary>
     public string WarningText { get; private set; } = string.Empty;

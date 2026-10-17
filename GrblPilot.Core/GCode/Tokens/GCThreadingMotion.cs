@@ -46,7 +46,7 @@ public class GCThreadingMotion : AxisCommand3IJK
     }
 
     [XmlIgnore]
-    public double[] OptionValues { get; set; } = new double[5];
+    private double[] OptionValues { get; set; } = new double[5];
     public ThreadingFlags ThreadingFlags { get; set; }
     public ThreadTaper ThreadTaper { get; set; }
     public int Spindle { get; set; }

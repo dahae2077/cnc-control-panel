@@ -69,7 +69,7 @@ public partial class LatheConversationViewModel : ObservableObject
     public ObservableCollection<LatheChatLine> Lines { get; } = [];
 
     /// <summary>Whether anything has been said yet — the view scrolls when it has.</summary>
-    public bool HasLines => Lines.Count > 0;
+    private bool HasLines => Lines.Count > 0;
 
     /// <summary>The one line that says what can be said — the console's own vocabulary.</summary>
     public string Help => string.Format(CultureInfo.CurrentCulture,

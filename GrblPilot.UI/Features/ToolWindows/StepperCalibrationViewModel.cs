@@ -52,10 +52,10 @@ namespace GrblPilot.UI.Features.ToolWindows;
 public partial class StepperCalibrationViewModel : ObservableObject
 {
     /// <summary>First steps/mm setting: the X axis; the axes follow.</summary>
-    public const int StepsPerMillimetreSettingBase = 100;
+    private const int StepsPerMillimetreSettingBase = 100;
 
     /// <summary>Feedrate for the calibration jog — slow enough to measure by hand.</summary>
-    public const int JogFeedrate = 500;
+    private const int JogFeedrate = 500;
 
     private readonly IControllerProtocol _controller;
     private readonly IControllerSettings _settings;

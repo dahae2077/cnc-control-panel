@@ -125,7 +125,7 @@ public sealed class ViewerCamera
     /// turn. Half a degree per pixel (which is what this started as) spins the part twice over in
     /// the same sweep and reads as jumpy rather than as a part being turned.
     /// </summary>
-    public double OrbitRate { get; set; }
+    private double OrbitRate { get; set; }
 
     /// <summary>True by default: CNC geometry is measured orthographically.</summary>
     public bool Orthographic { get; set; } = true;

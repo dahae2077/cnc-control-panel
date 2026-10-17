@@ -163,7 +163,7 @@ public class GCodeModalState
     public int Line { get; set; } = 0;
 
     /// <summary>Scale factors per axis.</summary>
-    public double[] ScaleFactors { get; } = new double[9] { 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+    private double[] ScaleFactors { get; } = new double[9] { 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 
     // ── Methods ─────────────────────────────────────────────────
 

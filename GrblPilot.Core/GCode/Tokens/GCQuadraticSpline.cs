@@ -29,7 +29,7 @@ public class GCQuadraticSpline : GCAxisCommand3
     }
 
     [XmlIgnore]
-    public double[] IJvalues { get; set; } = new double[2];
+    private double[] IJvalues { get; set; } = new double[2];
     public double I { get { return IJvalues[0]; } set { IJvalues[0] = value; } }
     public double J { get { return IJvalues[1]; } set { IJvalues[1] = value; } }
 

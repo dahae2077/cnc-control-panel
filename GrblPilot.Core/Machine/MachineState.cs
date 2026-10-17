@@ -308,7 +308,7 @@ public class CoordinateSystem
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public double Rotation { get; set; }
-    public double OriginX { get; set; }
-    public double OriginY { get; set; }
-    public double OriginZ { get; set; }
+    internal double OriginX { get; set; }
+    internal double OriginY { get; set; }
+    internal double OriginZ { get; set; }
 }

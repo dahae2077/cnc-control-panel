@@ -62,7 +62,7 @@ namespace GrblPilot.Core.GCode.Viewer;
 public readonly struct ViewerProjection
 {
     /// <summary>Distance in front of the camera below which geometry is discarded.</summary>
-    public const double NearPlane = 1e-4d;
+    private const double NearPlane = 1e-4d;
 
     private readonly Matrix4x4 _view;
     private readonly ViewportSize _viewport;

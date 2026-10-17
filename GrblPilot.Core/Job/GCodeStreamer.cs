@@ -41,7 +41,7 @@ public sealed class GCodeStreamer : IDisposable
     }
 
     /// <summary>Default time to wait for an acknowledgement before giving up.</summary>
-    public static readonly TimeSpan DefaultAckTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan DefaultAckTimeout = TimeSpan.FromSeconds(30);
 
     private readonly IControllerProtocol _controller;
     private readonly TimeSpan _ackTimeout;

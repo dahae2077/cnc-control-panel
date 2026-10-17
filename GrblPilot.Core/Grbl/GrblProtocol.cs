@@ -333,24 +333,35 @@ public class GrblProtocol : IControllerProtocol, IDisposable
 
     #region Extended Grbl real-time toggles (not part of the neutral contract)
 
+    // §4.1 — grblHAL 확장 실시간 영역(0x80 이상). 클래식 Grbl 은 이 바이트들을 모른다(§4.2 호환 주의).
+    // 지금 화면에 이 토글들을 노출하는 표면이 없어 호출자가 0건이지만, 프로토콜이 정의한 동작 그대로
+    // 남긴다 — 지우면 앱이 어느 실시간 명령을 할 수 있는지가 코드에서 사라진다.
+
+    // `0x84` — 세이프티 도어(도어 열림/닫힘을 컨트롤러가 처리)
     public Task SafetyDoorToggleAsync(CancellationToken ct = default) =>
         SendRealTimeCommandAsync(GrblConstants.CMD_SAFETY_DOOR, ct);
 
+    // `0x88` — 옵셔널 스톱(M1) 토글
     public Task OptionalStopToggleAsync(CancellationToken ct = default) =>
         SendRealTimeCommandAsync(GrblConstants.CMD_OPTIONAL_STOP_TOGGLE, ct);
 
+    // `0x89` — 싱글 블록(M0 정지 없이 한 줄씩) 토글
     public Task SingleBlockToggleAsync(CancellationToken ct = default) =>
         SendRealTimeCommandAsync(GrblConstants.CMD_SINGLE_BLOCK_TOGGLE, ct);
 
+    // `0x8B` — MPG 모드 토글
     public Task MpgModeToggleAsync(CancellationToken ct = default) =>
         SendRealTimeCommandAsync(GrblConstants.CMD_MPG_MODE_TOGGLE, ct);
 
+    // `0x8C` — 자동 보고(주기적 상태 push) 토글 — §9 의 "자동 보고" 절
     public Task AutoReportingToggleAsync(CancellationToken ct = default) =>
         SendRealTimeCommandAsync(GrblConstants.CMD_AUTO_REPORTING_TOGGLE, ct);
 
+    // `0x8A` — 팬(냉각팬 0) 오버라이드 토글
     public Task FanToggleAsync(CancellationToken ct = default) =>
         SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_FAN0_TOGGLE, ct);
 
+    // `0xA4` — 프로브 연결 상태 토글(grblHAL)
     public Task ProbeConnectedToggleAsync(CancellationToken ct = default) =>
         SendRealTimeCommandAsync(GrblConstants.CMD_PROBE_CONNECTED_TOGGLE, ct);
 

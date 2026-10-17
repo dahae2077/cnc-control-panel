@@ -98,7 +98,7 @@ public partial class PortDialogViewModel : ObservableObject
     /// Invoked when the dialog closes.
     /// Parameter: true = OK (confirmed), false = Cancel.
     /// </summary>
-    public Action<bool>? CloseAction { get; set; }
+    private Action<bool>? CloseAction { get; set; }
 
     // ── Initialisation ───────────────────────────────────
 

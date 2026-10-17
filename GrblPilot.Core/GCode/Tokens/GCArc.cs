@@ -71,8 +71,8 @@ public class GCArc : GCAxisCommand3
     /// and every R-form arc resolved as if the block had named the centre (0, 0) — the arc of an
     /// I/J/K block whose offsets are all zero.
     /// </remarks>
-    public bool IsRadiusMode => IjkFlags == IJKFlags.None;
-    public bool IsClocwise { get; private set; }
+    private bool IsRadiusMode => IjkFlags == IJKFlags.None;
+    private bool IsClocwise { get; set; }
 
     public new string ToString()
     {
@@ -90,7 +90,7 @@ public class GCArc : GCAxisCommand3
         return s;
     }
 
-    public double[] GetCenter(Plane plane, double[] start, bool isRelative = false)
+    private double[] GetCenter(Plane plane, double[] start, bool isRelative = false)
     {
         if (!center_ok)
         {
@@ -197,7 +197,7 @@ public class GCArc : GCAxisCommand3
         return bbox;
     }
 
-    public double GetStartAngle(Plane plane, double[] start, bool isRelative = false)
+    private double GetStartAngle(Plane plane, double[] start, bool isRelative = false)
     {
         if (!center_ok)
             GetCenter(plane, start, isRelative);
@@ -205,7 +205,7 @@ public class GCArc : GCAxisCommand3
         return GetAngle(center!, start[plane.Axis0()], start[plane.Axis1()]);
     }
 
-    public double GetEndAngle(Plane plane, double[] start, bool isRelative = false)
+    private double GetEndAngle(Plane plane, double[] start, bool isRelative = false)
     {
         if (!center_ok)
             GetCenter(plane, start, isRelative);

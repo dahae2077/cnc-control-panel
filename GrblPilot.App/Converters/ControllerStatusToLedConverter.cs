@@ -49,7 +49,7 @@ public sealed class ControllerStatusToLedConverter : IValueConverter
     /// <see cref="Brush"/>, not Avalonia's <c>IBrush</c>: WPF has no brush interface, and every
     /// consumer here (a <c>Background</c> or <c>Fill</c>) takes the abstract class anyway.
     /// </remarks>
-    public static Brush BrushFor(ControllerStatus state) => state switch
+    private static Brush BrushFor(ControllerStatus state) => state switch
     {
         ControllerStatus.Idle => ReadyBrush,
         ControllerStatus.Run => MovingBrush,

@@ -36,18 +36,18 @@ internal static class MillingRenderer
     public static readonly Brush PaperBrush = Frozen(Color.FromRgb(0x1F, 0x1F, 0x1F));
     public static readonly Brush MaterialBrush = Frozen(Color.FromRgb(0xC2, 0xC2, 0xC2));
     public static readonly Pen MaterialPen = FrozenPen(Color.FromRgb(0xE8, 0xE8, 0xE8), 1.2);
-    public static readonly Pen FeaturePen = FrozenDashedPen(Color.FromRgb(0x5F, 0xA8, 0xF0), 1.4);
-    public static readonly Pen CutPen = FrozenPen(Color.FromRgb(0x6E, 0x6E, 0x6E), 1.0);
-    public static readonly Pen PathPen = FrozenPen(Color.FromRgb(0x5F, 0xA8, 0xF0), 1.3);
-    public static readonly Pen OlderPathPen = FrozenPen(Color.FromRgb(0x3D, 0x63, 0x88), 1.0);
-    public static readonly Pen ToolPen = FrozenPen(Color.FromRgb(0xF2, 0xA0, 0x3C), 1.5);
+    private static readonly Pen FeaturePen = FrozenDashedPen(Color.FromRgb(0x5F, 0xA8, 0xF0), 1.4);
+    private static readonly Pen CutPen = FrozenPen(Color.FromRgb(0x6E, 0x6E, 0x6E), 1.0);
+    private static readonly Pen PathPen = FrozenPen(Color.FromRgb(0x5F, 0xA8, 0xF0), 1.3);
+    private static readonly Pen OlderPathPen = FrozenPen(Color.FromRgb(0x3D, 0x63, 0x88), 1.0);
+    private static readonly Pen ToolPen = FrozenPen(Color.FromRgb(0xF2, 0xA0, 0x3C), 1.5);
     public static readonly Pen DimensionPen = FrozenPen(Color.FromRgb(0x8A, 0x93, 0x9C), 1.0);
 
     /// <summary>How far a dimension line stands clear of the block, in pixels.</summary>
     public const double LineOffset = 14.0;
 
     public const double SideRoom = 34.0;
-    public const double TopRoom = 12.0;
+    private const double TopRoom = 12.0;
     public const double BottomRoom = 34.0;
 
     /// <summary>How much of the drawing's height the plan takes.</summary>
@@ -106,17 +106,17 @@ internal static class MillingRenderer
         public double Z(double z) => _elevTop - z * _elevPerMm;
 
         /// <summary>A length in millimetres, as the plan draws it across.</summary>
-        public double Mm(double millimetres) => millimetres * _scaleX;
+        internal double Mm(double millimetres) => millimetres * _scaleX;
 
-        public double XMid => _xMid;
+        internal double XMid => _xMid;
 
-        public double YMid => _yMid;
+        internal double YMid => _yMid;
 
         /// <summary>The block, as the plan covers it.</summary>
         public Rect Block => new(X(_minX), Y(_maxY), (_maxX - _minX) * _scaleX, (_maxY - _minY) * _scaleY);
 
         /// <summary>The block, as the front view covers it — the same X, and the full depth.</summary>
-        public Rect ElevationBlock => new(X(_minX), Z(0), (_maxX - _minX) * _scaleX, Z(-_depth) - Z(0));
+        internal Rect ElevationBlock => new(X(_minX), Z(0), (_maxX - _minX) * _scaleX, Z(-_depth) - Z(0));
 
         /// <summary>Works out both views' places and the scale, or fails when there is nothing to draw.</summary>
         /// <remarks>
@@ -166,7 +166,7 @@ internal static class MillingRenderer
         }
 
         /// <summary>A polyline through the given plan points, optionally closed.</summary>
-        public Geometry Polyline(IReadOnlyList<MillingPoint> points, bool closed = false)
+        internal Geometry Polyline(IReadOnlyList<MillingPoint> points, bool closed = false)
         {
             var geometry = new StreamGeometry();
 

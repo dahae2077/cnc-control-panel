@@ -118,7 +118,7 @@ public sealed class GCodeProgramCompiler : IGCodeProgramCompiler
         public List<GCodeToken> Tokens { get; } = new();
 
         /// <summary>Which source line each block's line number came from.</summary>
-        public Dictionary<uint, int> SourceLineOf { get; } = new();
+        internal Dictionary<uint, int> SourceLineOf { get; } = new();
 
         /// <summary>What could not be expanded.</summary>
         public List<GCodeFlowIssue> Issues { get; } = new();

@@ -39,10 +39,10 @@ namespace GrblPilot.UI.Features.MachineStatus;
 public partial class OverrideViewModel : ObservableObject
 {
     /// <summary>Lowest override the controller takes for feed and spindle, in percent.</summary>
-    public const int MinPercent = 10;
+    private const int MinPercent = 10;
 
     /// <summary>Highest override the controller takes for feed and spindle, in percent.</summary>
-    public const int MaxPercent = 200;
+    private const int MaxPercent = 200;
 
     /// <summary>The only rapid overrides there are: 25%, 50% and 100%.</summary>
     private static readonly int[] RapidStops = [25, 50, 100];

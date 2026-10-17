@@ -67,7 +67,7 @@ public static class JogPanelInput
     /// Avalonia's <c>NumericUpDown</c> is not in this list because WPF has no such control; the shared
     /// <c>NumericField</c> belongs here when it arrives.
     /// </remarks>
-    public static bool FocusedControlOwnsArrowKeys(DependencyObject? focused, DependencyObject? boundary = null)
+    private static bool FocusedControlOwnsArrowKeys(DependencyObject? focused, DependencyObject? boundary = null)
     {
         for (DependencyObject? element = focused;
              element is not null && !ReferenceEquals(element, boundary);
@@ -88,7 +88,7 @@ public static class JogPanelInput
     /// ancestor above it, cannot take keys the panel gets as the focused element.
     /// </para>
     /// </summary>
-    public static bool PanelOwnsTheKeyboard(Control panel) =>
+    private static bool PanelOwnsTheKeyboard(Control panel) =>
         panel.IsFocused
         && !FocusedControlOwnsArrowKeys(Keyboard.FocusedElement as DependencyObject, boundary: panel);
 
@@ -97,7 +97,7 @@ public static class JogPanelInput
     /// selector and the feed rate box need the keys to pick a value and move a caret. A press anywhere
     /// else in the panel (its background, a jog button, Cancel) hands the keyboard to the panel.
     /// </summary>
-    public static bool KeepsItsOwnKeyboard(DependencyObject? pressed)
+    private static bool KeepsItsOwnKeyboard(DependencyObject? pressed)
     {
         for (DependencyObject? element = pressed; element is not null;
              element = VisualTreeHelper.GetParent(element))

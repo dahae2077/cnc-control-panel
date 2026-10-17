@@ -56,22 +56,22 @@ public static class MdiInput
     /// second Enter on that empty line sends the lot. An empty box has nothing to send, so Enter there
     /// just opens the line.
     /// </summary>
-    public static bool EnterSends(string text, int caretIndex) =>
+    private static bool EnterSends(string text, int caretIndex) =>
         !string.IsNullOrWhiteSpace(text) && IsOnAnEmptyLine(text, caretIndex);
 
     /// <summary>True when the line the caret is on holds nothing at all.</summary>
-    public static bool IsOnAnEmptyLine(string text, int caretIndex)
+    private static bool IsOnAnEmptyLine(string text, int caretIndex)
     {
         (int start, int end) = LineAround(text, caretIndex);
         return string.IsNullOrWhiteSpace(text[start..end]);
     }
 
     /// <summary>True when the caret is on the first line — where ↑ belongs to the history.</summary>
-    public static bool IsOnFirstLine(string text, int caretIndex) =>
+    private static bool IsOnFirstLine(string text, int caretIndex) =>
         !text[..Caret(text, caretIndex)].Contains('\n');
 
     /// <summary>True when the caret is on the last line — where ↓ belongs to the history.</summary>
-    public static bool IsOnLastLine(string text, int caretIndex) =>
+    private static bool IsOnLastLine(string text, int caretIndex) =>
         !text[Caret(text, caretIndex)..].Contains('\n');
 
     private static int Caret(string text, int caretIndex) => Math.Clamp(caretIndex, 0, text.Length);

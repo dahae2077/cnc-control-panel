@@ -241,7 +241,7 @@ public partial class LatheMachineViewModel : ObservableObject
     /// rebuilt here when there is no bar: the scene then is an empty machine, which is what the operator
     /// sees until they add one.
     /// </remarks>
-    public void Redraw()
+    private void Redraw()
     {
         LatheParameters numbers = _palette.Parameters;
 

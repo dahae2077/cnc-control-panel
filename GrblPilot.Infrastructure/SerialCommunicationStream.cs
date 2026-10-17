@@ -304,6 +304,6 @@ public class SerialCommunicationStream : ICommunicationStream
 /// </summary>
 internal static class CommsConstants
 {
-    public const int TxBufferSize = 4096;
+    internal const int TxBufferSize = 4096;
     public const int RxBufferSize = 1024;
 }

@@ -523,7 +523,7 @@ public sealed class LatheScript : ILatheScript
         }
 
         /// <summary>The whole number under <paramref name="key"/>.</summary>
-        public int Int(string key, int fallback) => (int)Number(key, fallback);
+        internal int Int(string key, int fallback) => (int)Number(key, fallback);
 
         /// <summary>The text under <paramref name="key"/>, or <c>null</c> when it is not there.</summary>
         public string? Text(string key) => values.TryGetValue(key, out string? value) ? value : null;

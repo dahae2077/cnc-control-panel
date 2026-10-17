@@ -24,19 +24,19 @@ namespace GrblPilot.App;
 public static class AppThemes
 {
     /// <summary>Converter resources shared by every host.</summary>
-    public const string ConvertersUri =
+    private const string ConvertersUri =
         "pack://application:,,,/GrblPilot.App;component/Converters/Converters.xaml";
 
     /// <summary>The numeric entry field's template and spinner style.</summary>
-    public const string ControlsUri =
+    private const string ControlsUri =
         "pack://application:,,,/GrblPilot.App;component/Controls/NumericField.xaml";
 
     /// <summary>The shell's main tab strip, sized as finger blocks for the touch panel.</summary>
-    public const string TouchTabsUri =
+    private const string TouchTabsUri =
         "pack://application:,,,/GrblPilot.App;component/Controls/TouchTabs.xaml";
 
     /// <summary>The card, field and button look a main tab's content page is built from.</summary>
-    public const string ContentPanelsUri =
+    private const string ContentPanelsUri =
         "pack://application:,,,/GrblPilot.App;component/Controls/ContentPanels.xaml";
 
     private static bool _installed;

@@ -55,7 +55,7 @@ public class WebSocketCommunicationStream : ICommunicationStream
 
     public WebSocketCommunicationStream(string url) { Url = url; }
 
-    public string Url { get; }
+    private string Url { get; }
     public string? LastError { get; private set; }
 
     // ---- ICommunicationStream ----

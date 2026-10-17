@@ -46,7 +46,7 @@ namespace GrblPilot.UI.Features.Probing;
 public partial class ProbingViewModel : ObservableObject
 {
     /// <summary>Probe feed in mm/min. Slow: the tool is being driven into the work by itself.</summary>
-    public const double DefaultFeedRate = 50d;
+    private const double DefaultFeedRate = 50d;
 
     /// <summary>How far the probe is allowed to travel, in mm.</summary>
     public const double DefaultDistance = 10d;

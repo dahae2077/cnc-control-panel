@@ -137,7 +137,7 @@ public partial class OffsetViewModel : ObservableObject
     // ── Coordinate system selection ─────────────────────
 
     /// <summary>Available coordinate system codes.</summary>
-    public static ReadOnlyCollection<string> CoordinateSystems { get; } = new(
+    private static ReadOnlyCollection<string> CoordinateSystems { get; } = new(
         ["G54", "G55", "G56", "G57", "G58", "G59", "G28", "G30", "G92"]);
 
     /// <summary>Friendly display names shown in the offsets header.</summary>
