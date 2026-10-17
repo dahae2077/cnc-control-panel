@@ -54,13 +54,13 @@ public class GCodeViewerMeasurementTests
     {
         GCodeViewerViewModel viewModel = WithAPath();
 
-        viewModel.TrackPointer(Screen(viewModel, OnThePath(10d)));
+        viewModel.Measure.TrackPointer(Screen(viewModel, OnThePath(10d)));
 
-        viewModel.Hover.Should().NotBeNull("the pointer is on the cut");
-        viewModel.Hover!.Value.Position.X.Should().BeApproximately(10d, 0.05d);
-        viewModel.Hover.Value.Position.Z.Should().BeApproximately(5d, 0.05d);
-        viewModel.Hover.Value.MoveType.Should().Be(ToolpathMoveType.Cut);
-        viewModel.Hover.Value.LineNumber.Should().Be(viewModel.Geometry.LineNumbers[1]);
+        viewModel.Measure.Hover.Should().NotBeNull("the pointer is on the cut");
+        viewModel.Measure.Hover!.Value.Position.X.Should().BeApproximately(10d, 0.05d);
+        viewModel.Measure.Hover.Value.Position.Z.Should().BeApproximately(5d, 0.05d);
+        viewModel.Measure.Hover.Value.MoveType.Should().Be(ToolpathMoveType.Cut);
+        viewModel.Measure.Hover.Value.LineNumber.Should().Be(viewModel.Geometry.LineNumbers[1]);
     }
 
     [Fact]
@@ -68,20 +68,20 @@ public class GCodeViewerMeasurementTests
     {
         GCodeViewerViewModel viewModel = WithAPath();
 
-        viewModel.TrackPointer(new Vector2(5f, 5f));
+        viewModel.Measure.TrackPointer(new Vector2(5f, 5f));
 
-        viewModel.Hover.Should().BeNull("a reading has to be of the path, not of the pane");
+        viewModel.Measure.Hover.Should().BeNull("a reading has to be of the path, not of the pane");
     }
 
     [Fact]
     public void EndHover_DropsThePointUnderThePointer()
     {
         GCodeViewerViewModel viewModel = WithAPath();
-        viewModel.TrackPointer(Screen(viewModel, OnThePath(10d)));
+        viewModel.Measure.TrackPointer(Screen(viewModel, OnThePath(10d)));
 
-        viewModel.EndHover();
+        viewModel.Measure.EndHover();
 
-        viewModel.Hover.Should().BeNull();
+        viewModel.Measure.Hover.Should().BeNull();
     }
 
     [Fact]
@@ -90,9 +90,9 @@ public class GCodeViewerMeasurementTests
         var viewModel = CreateViewModel();
         viewModel.RenderCommand.Execute(new[] { "G0 X-5 Y-10 Z5", "G1 X25 Y-10 Z5 F300" });
 
-        viewModel.TrackPointer(new Vector2(400f, 300f));
+        viewModel.Measure.TrackPointer(new Vector2(400f, 300f));
 
-        viewModel.Hover.Should().BeNull("nothing has said how big the pane is, so nothing can be projected");
+        viewModel.Measure.Hover.Should().BeNull("nothing has said how big the pane is, so nothing can be projected");
     }
 
     [Fact]
@@ -100,16 +100,16 @@ public class GCodeViewerMeasurementTests
     {
         GCodeViewerViewModel viewModel = WithAPath();
 
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
 
-        viewModel.Measurement.Should().NotBeNull();
-        viewModel.Measurement!.Value.IsComplete.Should().BeFalse(
+        viewModel.Measure.Measurement.Should().NotBeNull();
+        viewModel.Measure.Measurement!.Value.IsComplete.Should().BeFalse(
             "the first point is an anchor to measure everything else against, not half a measurement");
-        viewModel.Measurement.Value.Start.X.Should().BeApproximately(0d, 0.05d);
+        viewModel.Measure.Measurement.Value.Start.X.Should().BeApproximately(0d, 0.05d);
 
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(20d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(20d)));
 
-        ViewerMeasurement measurement = viewModel.Measurement!.Value;
+        ViewerMeasurement measurement = viewModel.Measure.Measurement!.Value;
 
         measurement.IsComplete.Should().BeTrue();
         measurement.DistanceX.Should().BeApproximately(20d, 0.1d);
@@ -123,12 +123,12 @@ public class GCodeViewerMeasurementTests
     {
         GCodeViewerViewModel viewModel = WithAPath();
 
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(20d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(20d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
 
-        viewModel.Measurement!.Value.Start.X.Should().BeApproximately(10d, 0.05d);
-        viewModel.Measurement.Value.IsComplete.Should().BeFalse(
+        viewModel.Measure.Measurement!.Value.Start.X.Should().BeApproximately(10d, 0.05d);
+        viewModel.Measure.Measurement.Value.IsComplete.Should().BeFalse(
             "a third click moves the anchor rather than leaving the last measurement up");
     }
 
@@ -137,9 +137,9 @@ public class GCodeViewerMeasurementTests
     {
         GCodeViewerViewModel viewModel = WithAPath();
 
-        viewModel.MarkMeasurementPoint(new Vector2(5f, 5f));
+        viewModel.Measure.MarkMeasurementPoint(new Vector2(5f, 5f));
 
-        viewModel.Measurement.Should().BeNull(
+        viewModel.Measure.Measurement.Should().BeNull(
             "a screen position stands for a whole ray, so a point invented from one is not a measurement");
     }
 
@@ -149,21 +149,21 @@ public class GCodeViewerMeasurementTests
         var viewModel = CreateViewModel();
         viewModel.RenderCommand.Execute(new[] { "G0 X-5 Y-10 Z5", "G1 X25 Y-10 Z5 F300" });
 
-        viewModel.MarkMeasurementPoint(new Vector2(400f, 300f));
+        viewModel.Measure.MarkMeasurementPoint(new Vector2(400f, 300f));
 
-        viewModel.Measurement.Should().BeNull();
+        viewModel.Measure.Measurement.Should().BeNull();
     }
 
     [Fact]
     public void ClearMeasurement_DropsThePoints()
     {
         GCodeViewerViewModel viewModel = WithAPath();
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(20d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(20d)));
 
-        viewModel.ClearMeasurementCommand.Execute(null);
+        viewModel.Measure.ClearMeasurementCommand.Execute(null);
 
-        viewModel.Measurement.Should().BeNull();
+        viewModel.Measure.Measurement.Should().BeNull();
     }
 
     [Fact]
@@ -172,16 +172,16 @@ public class GCodeViewerMeasurementTests
         GCodeViewerViewModel viewModel = WithAPath();
         viewModel.Config.ShowMeasurement = true;
 
-        viewModel.TrackPointer(Screen(viewModel, OnThePath(10d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
+        viewModel.Measure.TrackPointer(Screen(viewModel, OnThePath(10d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
 
-        viewModel.Hover.Should().NotBeNull();
-        viewModel.Measurement.Should().NotBeNull();
+        viewModel.Measure.Hover.Should().NotBeNull();
+        viewModel.Measure.Measurement.Should().NotBeNull();
 
         viewModel.Config.ShowMeasurement = false;
 
-        viewModel.Hover.Should().BeNull("the mode that put them there is off");
-        viewModel.Measurement.Should().BeNull("points held by a mode that is off would come back with it");
+        viewModel.Measure.Hover.Should().BeNull("the mode that put them there is off");
+        viewModel.Measure.Measurement.Should().BeNull("points held by a mode that is off would come back with it");
     }
 
     [Fact]
@@ -189,13 +189,13 @@ public class GCodeViewerMeasurementTests
     {
         GCodeViewerViewModel viewModel = WithAPath();
 
-        viewModel.TrackPointer(Screen(viewModel, OnThePath(10d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
+        viewModel.Measure.TrackPointer(Screen(viewModel, OnThePath(10d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
 
         viewModel.RenderCommand.Execute(new[] { "G0 X0 Y0 Z0", "G1 X5 Y5 Z0 F300" });
 
-        viewModel.Hover.Should().BeNull("the coordinates picked on the last program are not this one's");
-        viewModel.Measurement.Should().BeNull();
+        viewModel.Measure.Hover.Should().BeNull("the coordinates picked on the last program are not this one's");
+        viewModel.Measure.Measurement.Should().BeNull();
     }
 
     [Fact]
@@ -203,14 +203,14 @@ public class GCodeViewerMeasurementTests
     {
         GCodeViewerViewModel viewModel = WithAPath();
 
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(15d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(25d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(15d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(25d)));
 
-        viewModel.Measurements.Should().HaveCount(2, "a closed measurement stays until it is deleted");
-        viewModel.Measurements[0].Distance.Should().BeApproximately(10d, 0.1d);
-        viewModel.Measurements[1].Distance.Should().BeApproximately(10d, 0.1d);
+        viewModel.Measure.Measurements.Should().HaveCount(2, "a closed measurement stays until it is deleted");
+        viewModel.Measure.Measurements[0].Distance.Should().BeApproximately(10d, 0.1d);
+        viewModel.Measure.Measurements[1].Distance.Should().BeApproximately(10d, 0.1d);
     }
 
     [Fact]
@@ -218,15 +218,15 @@ public class GCodeViewerMeasurementTests
     {
         GCodeViewerViewModel viewModel = WithAPath();
 
-        viewModel.SetMeasureAngleCommand.Execute(null);
+        viewModel.Measure.SetMeasureAngleCommand.Execute(null);
 
-        viewModel.MeasureMode.Should().Be(ViewerMeasureMode.Angle);
-        viewModel.IsMeasureDistance.Should().BeFalse();
+        viewModel.Measure.MeasureMode.Should().Be(ViewerMeasureMode.Angle);
+        viewModel.Measure.IsMeasureDistance.Should().BeFalse();
         _provider.GetRequiredService<IGCodeViewerConfig>().MeasureMode.Should().Be(ViewerMeasureMode.Angle,
             "the tool comes back the way the operator left it");
 
-        viewModel.MeasureMode = ViewerMeasureMode.Distance;
-        viewModel.IsMeasureAngle.Should().BeFalse("the radio buttons follow the mode whichever way it moved");
+        viewModel.Measure.MeasureMode = ViewerMeasureMode.Distance;
+        viewModel.Measure.IsMeasureAngle.Should().BeFalse("the radio buttons follow the mode whichever way it moved");
     }
 
     [Fact]
@@ -234,12 +234,12 @@ public class GCodeViewerMeasurementTests
     {
         GCodeViewerViewModel viewModel = WithAPath();
 
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(15d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(25d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(15d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(25d)));
 
-        viewModel.CopyMeasurementsCommand.Execute(null);
+        viewModel.Measure.CopyMeasurementsCommand.Execute(null);
 
         string copied = Clipboard().Text!;
         copied.Split(Environment.NewLine).Should().HaveCount(2);
@@ -251,28 +251,28 @@ public class GCodeViewerMeasurementTests
     public void TheListing_NumbersEveryMeasurementTaken()
     {
         GCodeViewerViewModel viewModel = WithAPath();
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(15d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(25d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(15d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(25d)));
 
-        viewModel.MeasurementRows.Should().HaveCount(2);
-        viewModel.MeasurementRows[0].Number.Should().Be(1);
-        viewModel.MeasurementRows[1].Number.Should().Be(2);
-        viewModel.MeasurementRows[0].Text.Should().Be("d 10.000");
-        viewModel.MeasurementRows[1].CopyAutomationId.Should().Be("viewer.measure.copy.2",
+        viewModel.Measure.MeasurementRows.Should().HaveCount(2);
+        viewModel.Measure.MeasurementRows[0].Number.Should().Be(1);
+        viewModel.Measure.MeasurementRows[1].Number.Should().Be(2);
+        viewModel.Measure.MeasurementRows[0].Text.Should().Be("d 10.000");
+        viewModel.Measure.MeasurementRows[1].CopyAutomationId.Should().Be("viewer.measure.copy.2",
             "the ids carry the line's number, because the buttons repeat down the list");
-        viewModel.MeasurementRows[1].DeleteAutomationId.Should().Be("viewer.measure.delete.2");
+        viewModel.Measure.MeasurementRows[1].DeleteAutomationId.Should().Be("viewer.measure.delete.2");
     }
 
     [Fact]
     public void CopyingOneMeasurement_NamesOnlyThatOne()
     {
         GCodeViewerViewModel viewModel = WithAPath();
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
 
-        viewModel.MeasurementRows[0].CopyCommand.Execute(null);
+        viewModel.Measure.MeasurementRows[0].CopyCommand.Execute(null);
 
         Clipboard().Text.Should().Be("d 10.000");
     }
@@ -281,33 +281,33 @@ public class GCodeViewerMeasurementTests
     public void RemovingOneMeasurement_LeavesTheRestAndRenumbersThem()
     {
         GCodeViewerViewModel viewModel = WithAPath();
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(15d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(25d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(15d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(25d)));
 
-        viewModel.MeasurementRows[0].DeleteCommand.Execute(null);
+        viewModel.Measure.MeasurementRows[0].DeleteCommand.Execute(null);
 
-        viewModel.Measurements.Should().ContainSingle();
-        viewModel.Measurements[0].Start.X.Should().BeApproximately(15d, 0.05d);
-        viewModel.MeasurementRows.Should().ContainSingle().Which.Number.Should().Be(1,
+        viewModel.Measure.Measurements.Should().ContainSingle();
+        viewModel.Measure.Measurements[0].Start.X.Should().BeApproximately(15d, 0.05d);
+        viewModel.Measure.MeasurementRows.Should().ContainSingle().Which.Number.Should().Be(1,
             "the line that is left is the first one now that the one before it is gone");
-        viewModel.MeasurementRows[0].DeleteAutomationId.Should().Be("viewer.measure.delete.1");
+        viewModel.Measure.MeasurementRows[0].DeleteAutomationId.Should().Be("viewer.measure.delete.1");
     }
 
     [Fact]
     public void ClearMeasurement_DropsEveryMeasurementAndTheOneBeingTaken()
     {
         GCodeViewerViewModel viewModel = WithAPath();
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
-        viewModel.MarkMeasurementPoint(Screen(viewModel, OnThePath(15d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(0d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(10d)));
+        viewModel.Measure.MarkMeasurementPoint(Screen(viewModel, OnThePath(15d)));
 
-        viewModel.ClearMeasurementCommand.Execute(null);
+        viewModel.Measure.ClearMeasurementCommand.Execute(null);
 
-        viewModel.Measurements.Should().BeEmpty();
-        viewModel.Measurement.Should().BeNull();
-        viewModel.HasMeasurement.Should().BeFalse();
+        viewModel.Measure.Measurements.Should().BeEmpty();
+        viewModel.Measure.Measurement.Should().BeNull();
+        viewModel.Measure.HasMeasurement.Should().BeFalse();
     }
 
     /// <summary>The clipboard the composition handed the viewer, so what a copy produced can be read.</summary>

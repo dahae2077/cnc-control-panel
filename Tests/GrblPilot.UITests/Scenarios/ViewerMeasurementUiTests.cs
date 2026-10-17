@@ -93,19 +93,19 @@ public sealed class ViewerMeasurementUiTests(ITestOutputHelper output) : UiTestB
                     // The pointer is put on the cut through the same door the canvas uses, and the readout
                     // and the measurement are taken before another frame is pumped, so no frame can come
                     // between them and the answer to "was it taken".
-                    viewModel.TrackPointer(onThePath);
-                    viewModel.Hover.Should().NotBeNull(
+                    viewModel.Measure.TrackPointer(onThePath);
+                    viewModel.Measure.Hover.Should().NotBeNull(
                         $"the pointer must be on the cut ({Where(theCorner, onThePath, canvas)})");
 
-                    viewModel.MarkMeasurementPoint(theCorner);
-                    viewModel.MarkMeasurementPoint(onThePath);
+                    viewModel.Measure.MarkMeasurementPoint(theCorner);
+                    viewModel.Measure.MarkMeasurementPoint(onThePath);
 
-                    viewModel.Measurement.Should().NotBeNull(
+                    viewModel.Measure.Measurement.Should().NotBeNull(
                         $"both points of the cut must be taken as a measurement " +
                         $"(option={viewModel.Config.ShowMeasurement}, " +
-                        $"hover={(viewModel.Hover is null ? "none" : "set")}, {Where(theCorner, onThePath, canvas)})");
+                        $"hover={(viewModel.Measure.Hover is null ? "none" : "set")}, {Where(theCorner, onThePath, canvas)})");
 
-                    viewModel.Measurement!.Value.DistanceX.Should().BeApproximately(10d, 0.2d,
+                    viewModel.Measure.Measurement!.Value.DistanceX.Should().BeApproximately(10d, 0.2d,
                         "the two points are 10 mm apart along the cut the pointer was put on");
 
                     canvas.Refresh();
@@ -159,11 +159,11 @@ public sealed class ViewerMeasurementUiTests(ITestOutputHelper output) : UiTestB
                     // The mode is the radios': clicking one runs the command that owns it (the shape the
                     // shell's radio audit asks for, since a two-way IsChecked would move the mode by itself).
                     ui.Invoke("viewer.measure.angle");
-                    viewModel.MeasureMode.Should().Be(ViewerMeasureMode.Angle,
+                    viewModel.Measure.MeasureMode.Should().Be(ViewerMeasureMode.Angle,
                         "the radio must run the command that owns the mode");
 
                     ui.Invoke("viewer.measure.distance");
-                    viewModel.MeasureMode.Should().Be(ViewerMeasureMode.Distance);
+                    viewModel.Measure.MeasureMode.Should().Be(ViewerMeasureMode.Distance);
 
                     ui.IsVisibleAndSized("viewer.measure.list").Should().BeFalse(
                         "the listing is only there while there is something to read");
@@ -174,17 +174,17 @@ public sealed class ViewerMeasurementUiTests(ITestOutputHelper output) : UiTestB
                     canvas.Refresh();
                     ui.Pump();
 
-                    viewModel.TrackPointer(onThePath);
+                    viewModel.Measure.TrackPointer(onThePath);
 
-                    viewModel.MarkMeasurementPoint(theCorner);
-                    viewModel.MarkMeasurementPoint(onThePath);
+                    viewModel.Measure.MarkMeasurementPoint(theCorner);
+                    viewModel.Measure.MarkMeasurementPoint(onThePath);
                     ui.PumpFor(TimeSpan.FromMilliseconds(250));
 
-                    viewModel.Measurements.Should().ContainSingle(
+                    viewModel.Measure.Measurements.Should().ContainSingle(
                         $"both points of the cut must be taken " +
-                        $"(option={viewModel.Config.ShowMeasurement}, mode={viewModel.MeasureMode}, " +
-                        $"hover={(viewModel.Hover is null ? "none" : "set")}, " +
-                        $"pending={viewModel.Pending?.Points.Count.ToString() ?? "null"}, " +
+                        $"(option={viewModel.Config.ShowMeasurement}, mode={viewModel.Measure.MeasureMode}, " +
+                        $"hover={(viewModel.Measure.Hover is null ? "none" : "set")}, " +
+                        $"pending={viewModel.Measure.Pending?.Points.Count.ToString() ?? "null"}, " +
                         $"segments={viewModel.SegmentCount}, toolpath={viewModel.HasToolpath}, " +
                         $"camera={viewModel.Camera.Distance:F1}/{viewModel.Camera.ViewMode}, " +
                         $"{Where(theCorner, onThePath, canvas)})");
@@ -201,7 +201,7 @@ public sealed class ViewerMeasurementUiTests(ITestOutputHelper output) : UiTestB
                     ui.Invoke("viewer.measure.delete.1");
                     ui.Pump();
 
-                    viewModel.Measurements.Should().BeEmpty("the line deleted its own measurement");
+                    viewModel.Measure.Measurements.Should().BeEmpty("the line deleted its own measurement");
                     ui.IsVisibleAndSized("viewer.measure.list").Should().BeFalse();
 
                     ui.Capture(artifacts.ScreenPath);

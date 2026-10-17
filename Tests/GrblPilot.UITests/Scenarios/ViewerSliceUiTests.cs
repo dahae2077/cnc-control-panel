@@ -67,14 +67,14 @@ public sealed class ViewerSliceUiTests(ITestOutputHelper output) : UiTestBase(ou
                     ui.SetChecked("viewer.slice.enabled", true);
                     ui.Pump();
 
-                    viewModel.SliceEnabled.Should().BeTrue("the toolbar's box is what switches the slice on");
+                    viewModel.Slice.SliceEnabled.Should().BeTrue("the toolbar's box is what switches the slice on");
                     ui.IsVisibleAndSized("viewer.slice.axis").Should().BeTrue();
                     ui.IsVisibleAndSized("viewer.slice.position").Should().BeTrue();
                     ui.IsVisibleAndSized("viewer.slice.keep").Should().BeTrue();
 
                     // The range the slider works in is the loaded part's own, on the axis the plane cuts.
-                    viewModel.SliceMinimum.Should().BeApproximately(-5d, 1e-6);
-                    viewModel.SliceMaximum.Should().BeApproximately(5d, 1e-6);
+                    viewModel.Slice.SliceMinimum.Should().BeApproximately(-5d, 1e-6);
+                    viewModel.Slice.SliceMaximum.Should().BeApproximately(5d, 1e-6);
 
                     // What the pane projects is what it draws, so the slice is pinned here against the real
                     // geometry and camera, at each end of the part's travel along Z.
@@ -89,8 +89,8 @@ public sealed class ViewerSliceUiTests(ITestOutputHelper output) : UiTestBase(ou
                         return projection.CutLength + projection.RapidLength + projection.RetractLength;
                     }
 
-                    Projected(viewModel.SliceMinimum).Should().BeGreaterThan(
-                        Projected(viewModel.SliceMaximum),
+                    Projected(viewModel.Slice.SliceMinimum).Should().BeGreaterThan(
+                        Projected(viewModel.Slice.SliceMaximum),
                         "the plane at the top of the part leaves less of the path than the plane at its bottom");
 
                     // And the pane really redraws: everything the canvas draws without a toolpath is off, so
@@ -117,22 +117,22 @@ public sealed class ViewerSliceUiTests(ITestOutputHelper output) : UiTestBase(ou
                     }
 
                     // Keeping the part above the plane: at the bottom of the part nothing is hidden.
-                    viewModel.SliceKeepAbove = true;
-                    viewModel.SlicePosition = viewModel.SliceMinimum;
+                    viewModel.Slice.SliceKeepAbove = true;
+                    viewModel.Slice.SlicePosition = viewModel.Slice.SliceMinimum;
                     int whole = CountPixels();
 
-                    viewModel.SlicePosition = viewModel.SliceMaximum;
+                    viewModel.Slice.SlicePosition = viewModel.Slice.SliceMaximum;
                     int sliced = CountPixels();
 
                     sliced.Should().BeLessThan(whole,
                         $"the plane at the top of the part leaves less of the path drawn " +
-                        $"(whole={whole}, sliced={sliced}, plane={viewModel.SlicePosition}, " +
-                        $"min={viewModel.SliceMinimum}, max={viewModel.SliceMaximum})");
+                        $"(whole={whole}, sliced={sliced}, plane={viewModel.Slice.SlicePosition}, " +
+                        $"min={viewModel.Slice.SliceMinimum}, max={viewModel.Slice.SliceMaximum})");
 
                     // An axis the part has no extent on still gets a range to move in — a slider whose ends
                     // meet cannot be moved at all.
-                    viewModel.SliceAxis = 1;
-                    viewModel.SliceMaximum.Should().BeGreaterThan(viewModel.SliceMinimum);
+                    viewModel.Slice.SliceAxis = 1;
+                    viewModel.Slice.SliceMaximum.Should().BeGreaterThan(viewModel.Slice.SliceMinimum);
 
                     ui.Capture(artifacts.ScreenPath);
                     Output.WriteLine($"viewer slice: whole={whole} sliced={sliced}");

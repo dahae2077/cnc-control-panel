@@ -53,7 +53,7 @@ namespace GrblPilot.UI.Features.Viewer;
 /// saves; this holds the rules that go with them — a switch moves the slider's ends, an axis moves them
 /// again — and announces the surface members a change moves so one binding hears all of them.
 /// </remarks>
-internal sealed class ViewerSlice
+public sealed class ViewerSlice
 {
     private readonly IGCodeViewerConfig _config;
     private readonly Func<ToolpathGeometry> _geometry;

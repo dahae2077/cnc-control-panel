@@ -62,7 +62,7 @@ public sealed class LinePickUiTests(ITestOutputHelper output) : UiTestBase(outpu
                 .Should().BeTrue($"the point must be inside the pane ({canvas.RenderSize.Width:F0}" +
                                  $"x{canvas.RenderSize.Height:F0})");
 
-            viewer.PickLine(onThePath);
+            viewer.Measure.PickLine(onThePath);
 
             listing.SelectedBlock.Should().NotBeNull(
                 $"the viewer named the line under the pointer ({session.DumpState()})");
@@ -72,7 +72,7 @@ public sealed class LinePickUiTests(ITestOutputHelper output) : UiTestBase(outpu
             // emphasized — the shell carries the listing's own selection to the viewer.
             listing.SelectedBlock = listing.Blocks[4];
 
-            viewer.HighlightedLine.Should().Be(5u,
+            viewer.Measure.HighlightedLine.Should().Be(5u,
                 "the move of the selected line is what the path emphasizes");
 
             // A line the program does not have is not a line of it: nothing moves.

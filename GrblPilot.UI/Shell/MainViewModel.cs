@@ -141,7 +141,7 @@ public partial class MainViewModel : ObservableObject
         // owns neither end of that — the viewer says which line is under the pointer, the listing knows how
         // to select one — so the subscription lives here, beside the one that carries the machine's line
         // the other way.
-        viewer.LinePicked += (_, line) => GCodeList?.SelectLine(line);
+        viewer.Measure.LinePicked += (_, line) => GCodeList?.SelectLine(line);
 
         // And back again: the move of the line the listing has selected is drawn emphasized on the path, so
         // a line found by reading the program can be seen on the part (and the line the viewer itself asked
@@ -151,7 +151,7 @@ public partial class MainViewModel : ObservableObject
             listing.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(GCodeListViewModel.SelectedBlock))
-                    viewer.HighlightedLine = listing.SelectedBlock?.LineNum ?? 0u;
+                    viewer.Measure.HighlightedLine = listing.SelectedBlock?.LineNum ?? 0u;
             };
         }
     }

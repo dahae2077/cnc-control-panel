@@ -238,7 +238,7 @@ public static class ToolpathProjector
 
             // The move of the line the operator picked in the listing is drawn where it is, over whatever
             // else it is: the operator asked to see that move on the path (see
-            // <c>GCodeViewerViewModel.HighlightedLine</c>).
+            // <c>ViewerMeasurePane.HighlightedLine</c>).
             if (pickedLine != 0 && geometry.LineNumbers[index] == pickedLine)
                 projection.AddPicked(a.X, a.Y, b.X, b.Y);
         }

@@ -84,21 +84,21 @@
                      what changes it. -->
                 <RadioButton Content="{DynamicResource Viewer_MeasureDistance}"
                              GroupName="ViewerMeasureMode"
-                             IsChecked="{Binding IsMeasureDistance, Mode=OneWay}"
-                             Command="{Binding SetMeasureDistanceCommand}"
+                             IsChecked="{Binding Measure.IsMeasureDistance, Mode=OneWay}"
+                             Command="{Binding Measure.SetMeasureDistanceCommand}"
                              VerticalAlignment="Center" Margin="0,0,8,0"
                              AutomationProperties.AutomationId="viewer.measure.distance" />
                 <RadioButton Content="{DynamicResource Viewer_MeasureAngle}"
                              GroupName="ViewerMeasureMode"
-                             IsChecked="{Binding IsMeasureAngle, Mode=OneWay}"
-                             Command="{Binding SetMeasureAngleCommand}"
+                             IsChecked="{Binding Measure.IsMeasureAngle, Mode=OneWay}"
+                             Command="{Binding Measure.SetMeasureAngleCommand}"
                              VerticalAlignment="Center" Margin="0,0,8,0"
                              AutomationProperties.AutomationId="viewer.measure.angle" />
 
                 <Border Width="1" Background="#484848" Margin="4,2" />
 
                 <CheckBox Content="{DynamicResource Viewer_Slice}"
-                          IsChecked="{Binding SliceEnabled}"
+                          IsChecked="{Binding Slice.SliceEnabled}"
                           VerticalAlignment="Center"
                           ToolTip="{DynamicResource Viewer_SliceTip}"
                           AutomationProperties.AutomationId="viewer.slice.enabled" />
@@ -157,12 +157,12 @@
              (the part's own bounds on the axis it cuts) and the slider simply moves inside it. -->
         <Border DockPanel.Dock="Top" Padding="4,3" Background="#252525"
                 BorderBrush="#484848" BorderThickness="0,1,0,0"
-                Visibility="{Binding SliceEnabled, Converter={StaticResource BoolToVisibility}}">
+                Visibility="{Binding Slice.SliceEnabled, Converter={StaticResource BoolToVisibility}}">
             <WrapPanel Orientation="Horizontal">
                 <TextBlock Text="{DynamicResource Viewer_SliceAxis}" Foreground="#B4B4B4" FontSize="15"
                            VerticalAlignment="Center" Margin="0,0,6,0" />
 
-                <ComboBox Width="72" Height="28" SelectedIndex="{Binding SliceAxis}"
+                <ComboBox Width="72" Height="28" SelectedIndex="{Binding Slice.SliceAxis}"
                           VerticalAlignment="Center" Margin="0,0,12,0"
                           AutomationProperties.AutomationId="viewer.slice.axis">
                     <ComboBoxItem Content="X" />
@@ -171,18 +171,18 @@
                 </ComboBox>
 
                 <Slider Width="260" Height="28" VerticalAlignment="Center" Margin="0,0,8,0"
-                        Minimum="{Binding SliceMinimum}"
-                        Maximum="{Binding SliceMaximum}"
-                        Value="{Binding SlicePosition}"
+                        Minimum="{Binding Slice.SliceMinimum}"
+                        Maximum="{Binding Slice.SliceMaximum}"
+                        Value="{Binding Slice.SlicePosition}"
                         SmallChange="0.1" LargeChange="1"
                         AutomationProperties.AutomationId="viewer.slice.position" />
 
-                <TextBlock Text="{Binding SlicePosition, StringFormat={}{0:F2}}" FontFamily="Consolas"
+                <TextBlock Text="{Binding Slice.SlicePosition, StringFormat={}{0:F2}}" FontFamily="Consolas"
                            Foreground="#E8E8E8" FontSize="15" MinWidth="64"
                            VerticalAlignment="Center" Margin="0,0,12,0" />
 
                 <CheckBox Content="{DynamicResource Viewer_SliceKeepAbove}"
-                          IsChecked="{Binding SliceKeepAbove}"
+                          IsChecked="{Binding Slice.SliceKeepAbove}"
                           VerticalAlignment="Center"
                           AutomationProperties.AutomationId="viewer.slice.keep" />
             </WrapPanel>
@@ -193,9 +193,9 @@
              read, so the viewport keeps the whole pane until the operator measures something. -->
         <Border DockPanel.Dock="Bottom" Padding="4,3" Background="#252525"
                 BorderBrush="#484848" BorderThickness="0,1,0,0"
-                Visibility="{Binding HasMeasurement, Converter={StaticResource BoolToVisibility}}">
+                Visibility="{Binding Measure.HasMeasurement, Converter={StaticResource BoolToVisibility}}">
             <StackPanel Orientation="Horizontal">
-                <ItemsControl ItemsSource="{Binding MeasurementRows}"
+                <ItemsControl ItemsSource="{Binding Measure.MeasurementRows}"
                               VerticalAlignment="Center"
                               AutomationProperties.AutomationId="viewer.measure.list">
                     <ItemsControl.ItemsPanel>
@@ -230,7 +230,7 @@
 
                 <Button Content="{DynamicResource Viewer_ClearAll}" Height="28" Padding="8,0" Margin="6,0,0,0"
                         VerticalAlignment="Center"
-                        Command="{Binding ClearMeasurementCommand}"
+                        Command="{Binding Measure.ClearMeasurementCommand}"
                         AutomationProperties.AutomationId="viewer.measure.clear" />
             </StackPanel>
         </Border>

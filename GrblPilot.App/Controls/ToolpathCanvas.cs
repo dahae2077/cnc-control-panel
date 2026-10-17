@@ -35,7 +35,7 @@ namespace GrblPilot.App.Controls;
 /// <para>
 /// With the measurement on, the pointer is also a reading of the part: the point of the path under it is
 /// named beside the cursor, and a left click that never turns into a drag takes that point as a
-/// measurement point (see <see cref="GCodeViewerViewModel.TrackPointer"/>).
+/// measurement point (see <see cref="ViewerMeasurePane.TrackPointer"/>).
 /// </para>
 /// </remarks>
 public sealed class ToolpathCanvas : FrameworkElement
@@ -172,17 +172,17 @@ public sealed class ToolpathCanvas : FrameworkElement
         bool measuring = viewModel.Config.ShowMeasurement;
 
         IReadOnlyList<ViewerMeasurement> measurements =
-            measuring ? viewModel.Measurements : Array.Empty<ViewerMeasurement>();
+            measuring ? viewModel.Measure.Measurements : Array.Empty<ViewerMeasurement>();
 
         _layer.DrawOverlay(_decor, viewModel.Config, viewModel.Camera, viewport, measurements,
-            measuring ? viewModel.Pending : null,
+            measuring ? viewModel.Measure.Pending : null,
             PointerReadout(viewModel), VisualTreeHelper.GetDpi(this).PixelsPerDip);
     }
 
     /// <summary>What the pointer readout should say, or null when there is nothing to say.</summary>
     private ViewerPointerReadout? PointerReadout(GCodeViewerViewModel viewModel)
     {
-        if (!viewModel.Config.ShowMeasurement || viewModel.Hover is not { } hit)
+        if (!viewModel.Config.ShowMeasurement || viewModel.Measure.Hover is not { } hit)
             return null;
 
         return new ViewerPointerReadout(ViewportReadouts.Pointer(viewModel),
@@ -384,7 +384,7 @@ public sealed class ToolpathCanvas : FrameworkElement
 
         if (!viewModel.Config.ShowMeasurement)
         {
-            viewModel.EndHover();
+            viewModel.Measure.EndHover();
             return;
         }
 
@@ -395,7 +395,7 @@ public sealed class ToolpathCanvas : FrameworkElement
 
         _hoverAt = now;
 
-        viewModel.TrackPointer(new Vector2((float)position.X, (float)position.Y));
+        viewModel.Measure.TrackPointer(new Vector2((float)position.X, (float)position.Y));
         InvalidateVisual();
     }
 
@@ -405,7 +405,7 @@ public sealed class ToolpathCanvas : FrameworkElement
         base.OnMouseLeave(e);
 
         // The readout names a point of the path the pointer is over; with the pointer gone there is none.
-        ViewModel?.EndHover();
+        ViewModel?.Measure.EndHover();
     }
 
     /// <inheritdoc />
@@ -417,7 +417,7 @@ public sealed class ToolpathCanvas : FrameworkElement
             return;
 
         // Escape is the way back to no measurement; clicking again is the way to a different one.
-        viewModel.ClearMeasurementCommand.Execute(null);
+        viewModel.Measure.ClearMeasurementCommand.Execute(null);
         e.Handled = true;
     }
 
@@ -468,12 +468,12 @@ public sealed class ToolpathCanvas : FrameworkElement
 
             if (click == ViewerClick.PickLine)
             {
-                viewModel?.PickLine(at);
+                viewModel?.Measure.PickLine(at);
             }
             else if (click == ViewerClick.Measure && viewModel is not null)
             {
                 // The path point under where the press landed is the point taken.
-                viewModel.MarkMeasurementPoint(at);
+                viewModel.Measure.MarkMeasurementPoint(at);
                 InvalidateVisual();
             }
         }

@@ -167,7 +167,7 @@ internal sealed class ToolpathLayer
 
         _toolpath.Render(context, viewModel.Geometry, viewModel.Camera, viewport,
             viewModel.Config, viewModel.ExecutedSegmentCount, moving, from, to,
-            viewModel.MachineEnvelope, viewModel.HighlightedLine);
+            viewModel.MachineEnvelope, viewModel.Measure.HighlightedLine);
     }
 
     /// <summary>Empty one of the path visuals.</summary>
@@ -197,7 +197,7 @@ internal sealed class ToolpathLayer
     {
         IGCodeViewerConfig config = viewModel.Config;
 
-        long key = viewModel.HighlightedLine * 31L;
+        long key = viewModel.Measure.HighlightedLine * 31L;
 
         if (config.SliceEnabled)
         {

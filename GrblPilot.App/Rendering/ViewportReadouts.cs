@@ -79,14 +79,14 @@ internal static class ViewportReadouts
     /// </remarks>
     public static string Pointer(GCodeViewerViewModel viewModel)
     {
-        if (viewModel.Hover is not { } hit)
+        if (viewModel.Measure.Hover is not { } hit)
             return string.Empty;
 
         string text = string.Format(CultureInfo.InvariantCulture,
             "X {0:F3}  Y {1:F3}  Z {2:F3}\nline {3}  {4}",
             hit.Position.X, hit.Position.Y, hit.Position.Z, hit.LineNumber, MoveName(hit.MoveType));
 
-        if (viewModel.Measurement is not { } measurement)
+        if (viewModel.Measure.Measurement is not { } measurement)
             return text;
 
         ViewerMeasurement live = measurement.Preview(hit.Position);
