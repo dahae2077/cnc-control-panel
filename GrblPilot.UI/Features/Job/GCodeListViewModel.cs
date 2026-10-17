@@ -46,26 +46,6 @@ using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.Job;
 
-/// <summary>
-/// Represents a single GCode block (line) with metadata for the list control.
-/// </summary>
-public class GCodeBlock
-{
-    /// <summary>1-based line number in the program.</summary>
-    public uint LineNum { get; set; }
-
-    /// <summary>Raw GCode data string.</summary>
-    public string Data { get; set; } = "";
-
-    /// <summary>Sent status indicator (e.g. "" or "✓").</summary>
-    public string Sent { get; set; } = "";
-
-    /// <summary>Whether execution should pause before this block.</summary>
-    public bool BreakAt { get; set; }
-
-    /// <summary>Whether this block is a comment-only line.</summary>
-    public bool IsComment { get; set; }
-}
 
 /// <summary>
 /// ViewModel for the GCode list control. Manages a collection of <see cref="GCodeBlock"/>
@@ -214,12 +194,12 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
     /// Optional callback for confirmation dialogs (title, message) → true if confirmed.
     /// When not set, <see cref="IMessageBoxService.ConfirmAsync"/> asks the user instead.
     /// </summary>
-    public Func<string, string, bool>? ConfirmCallback { get; set; }
+    private Func<string, string, bool>? ConfirmCallback { get; set; }
 
     /// <summary>
     /// Optional callback to copy text to the MDI input.
     /// </summary>
-    public Action<string>? CopyToMDICallback { get; set; }
+    private Action<string>? CopyToMDICallback { get; set; }
 
     // ── Observable properties ───────────────────────────
 
@@ -274,10 +254,10 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
     // ── Computed properties ─────────────────────────────
 
     /// <summary>True when exactly one block is selected.</summary>
-    public bool SingleSelected => SelectedBlock != null;
+    private bool SingleSelected => SelectedBlock != null;
 
     /// <summary>True when one or more blocks are selected.</summary>
-    public bool MultipleSelected =>
+    private bool MultipleSelected =>
         (SelectedBlocks != null && SelectedBlocks.Count > 0) || SelectedBlock != null;
 
     // ── Public methods ──────────────────────────────────
