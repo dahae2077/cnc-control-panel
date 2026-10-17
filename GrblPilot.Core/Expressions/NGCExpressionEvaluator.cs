@@ -193,7 +193,9 @@ namespace GrblPilot.Core.Expressions
 
             id = (id - 5220 - axis - (id == 0 ? 10 : 0)) / 20;
 
-            if (axis > 0 && axis <= GrblInfo.NumAxes)
+            // Any axis the machine reports, not just the three GrblInfo allowed: the value comes
+            // from the report alone, so an axis nothing reported stays zero.
+            if (axis > 0)
             {
                 CoordinateSystem data = machine.GetCoordSystem(id);
                 value = data.Values[axis - 1];

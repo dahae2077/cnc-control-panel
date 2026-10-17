@@ -57,6 +57,22 @@ public interface IWorkOffsetSource
     Point3D GetOffset(int coordinateSystem);
 
     /// <summary>
+    /// The same offset with the rotary axes included — the four values a controller reports for a
+    /// system in its <c>$#</c> response (X, Y, Z, A).
+    /// </summary>
+    /// <param name="coordinateSystem">1 for G54 through 9 for G59.3.</param>
+    /// <returns>Zero axes when that system has not been read (yet).</returns>
+    Point6D GetOffset6D(int coordinateSystem);
+
+    /// <summary>
+    /// Publish the offset of a coordinate system, the rotary axes as well as X/Y/Z, so a program
+    /// reading <c>#5224</c> sees the A offset the controller reported.
+    /// </summary>
+    /// <param name="coordinateSystem">1 for G54 through 9 for G59.3.</param>
+    /// <param name="offset">Machine coordinates of that system's origin.</param>
+    void SetOffset(int coordinateSystem, Point6D offset);
+
+    /// <summary>
     /// A predefined position the controller reported — where G28/G30 send the tool.
     /// </summary>
     /// <param name="index">1 for G28, 2 for G30.</param>

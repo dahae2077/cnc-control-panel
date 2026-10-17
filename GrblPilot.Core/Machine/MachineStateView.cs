@@ -207,13 +207,14 @@ public sealed class MachineStateView : IMachine
         if (index < 0 || index >= CoordinateSystemCount)
             return result;
 
-        Point3D offset = _workOffsets.GetOffset(system);
+        Point6D offset = _workOffsets.GetOffset6D(system);
 
-        // Only X/Y/Z are published: the offset panel reads the three values a controller reports
-        // in its $# response, so the rotary axes stay zero.
+        // What the controller reported: X, Y, Z and the rotary A. Nothing is invented for the axes
+        // a controller does not report, so a program reading #5225 or beyond reads zero.
         result.Values[0] = offset.X;
         result.Values[1] = offset.Y;
         result.Values[2] = offset.Z;
+        result.Values[3] = offset.A;
 
         return result;
     }

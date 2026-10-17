@@ -448,8 +448,10 @@ public partial class OffsetViewModel : ObservableObject
     {
         for (int index = 0; index < 6; index++)
         {
+            // The whole offset, A included: the XYZ overload would drop it here and a program would
+            // read #5224 as zero however the controller answered.
             if (_offsets.TryGetValue(CoordinateSystems[index], out var pt))
-                _workOffsets.SetOffset(index + 1, new Point3D(pt.X, pt.Y, pt.Z));
+                _workOffsets.SetOffset(index + 1, pt);
         }
 
         PublishPredefinedPosition("G28", 1);

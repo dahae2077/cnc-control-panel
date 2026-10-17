@@ -60,14 +60,18 @@ public sealed class WorkOffsetSource : IWorkOffsetSource
     private const int PredefinedPositionCount = 3;
 
     private readonly Lock _gate = new();
-    private readonly Point3D[] _offsets = new Point3D[CoordinateSystemCount];
+    private readonly Point6D[] _offsets = new Point6D[CoordinateSystemCount];
     private readonly Point3D[] _predefinedPositions = new Point3D[PredefinedPositionCount];
     private bool _hasOffsets;
 
     /// <summary>Publish the offset of a coordinate system.</summary>
     /// <param name="coordinateSystem">1 for G54 through 9 for G59.3.</param>
     /// <param name="offset">Machine coordinates of that system's origin.</param>
-    public void SetOffset(int coordinateSystem, Point3D offset)
+    public void SetOffset(int coordinateSystem, Point3D offset) =>
+        SetOffset(coordinateSystem, new Point6D { X = offset.X, Y = offset.Y, Z = offset.Z });
+
+    /// <inheritdoc/>
+    public void SetOffset(int coordinateSystem, Point6D offset)
     {
         if (coordinateSystem < 1 || coordinateSystem >= CoordinateSystemCount)
             return;
@@ -81,6 +85,14 @@ public sealed class WorkOffsetSource : IWorkOffsetSource
 
     /// <inheritdoc/>
     public Point3D GetOffset(int coordinateSystem)
+    {
+        Point6D offset = GetOffset6D(coordinateSystem);
+
+        return new Point3D(offset.X, offset.Y, offset.Z);
+    }
+
+    /// <inheritdoc/>
+    public Point6D GetOffset6D(int coordinateSystem)
     {
         if (coordinateSystem < 1 || coordinateSystem >= CoordinateSystemCount)
             return default;
