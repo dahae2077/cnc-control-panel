@@ -127,7 +127,7 @@ public partial class LatheConversationViewModel : ObservableObject
         + "\n" + string.Join("\n", Examples.Select(example => example.Sample))
         + "\n\n" + string.Format(CultureInfo.CurrentCulture,
             Text("Lathe_ChatHelpWordsFormat", "아는 말 — {0}"), string.Join(" · ", _parser.Keywords))
-        + "\n" + Text("Lathe_ChatHelpFix", "고치기 — 마지막 지워 · 2번 지워 · 전부 지워.");
+        + "\n" + Text("Lathe_ChatHelpFix", "고치기 — 마지막 지워 · 2번 지워 · 전부 지워, 또는 되돌리기 버튼.");
 
     /// <summary>Takes the typed line away without saying it.</summary>
     [RelayCommand]

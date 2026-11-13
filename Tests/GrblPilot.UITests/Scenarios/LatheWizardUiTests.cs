@@ -484,6 +484,21 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             console.HasWarnings.Should().BeFalse("nothing left in the sequence runs behind the bar");
             session.Ui.IsVisibleAndSized("lathe.text.warnings").Should().BeFalse();
 
+            // …and the same correction with the hand that is not on the handwheel: the key beside the
+            // line takes the last step back out, answers the way the word does, and goes dark when the
+            // list runs out — the console's answer, not a silent press.
+            session.Ui.Require<Button>("lathe.button.undo").IsEnabled.Should().BeTrue(
+                "there is a step left to take back");
+            session.Ui.Invoke("lathe.button.undo");
+            session.Ui.Pump();
+
+            console.Sequence.IsEmpty.Should().BeTrue("the key takes the last step back out");
+            console.Conversation.Lines[^1].Text.Should().Contain("모두 지웠습니다");
+            session.Ui.IsVisibleAndSized("lathe.text.guide").Should().BeTrue(
+                "an empty console shows the guide again");
+            session.Ui.Require<Button>("lathe.button.undo").IsEnabled.Should().BeFalse(
+                "a dark key says there is nothing left to take back");
+
             string talk = Path.Combine(artifacts.Root, "lathe-talk.png");
             session.Ui.CaptureElement("lathe.conversation", talk);
             Output.WriteLine($"lathe talk panel: {talk}");

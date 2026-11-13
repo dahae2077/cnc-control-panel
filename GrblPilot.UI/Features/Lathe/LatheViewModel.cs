@@ -231,6 +231,17 @@ public partial class LatheViewModel : ObservableObject
             _narrator.Summary(step, Numbers.Parameters));
     }
 
+    /// <summary>Whether there is a step the console could take back out — a dark 되돌리기 says there is not.</summary>
+    public bool CanUndo => !Sequence.IsEmpty;
+
+    /// <summary>
+    /// Takes the last step back out on the press alone. It is the act "지워" names, without the typing:
+    /// one hand is on the handwheel, and a correction that needs two hands is a correction the operator
+    /// skips. The answer says which step went, exactly as the spoken word does.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    private void Undo() => ShowRevised(TakeBackLast());
+
     /// <summary>
     /// Takes a step back out, as the operator said it: the last one, a numbered one, or every one. The
     /// picture is redrawn from the steps that are left and the answer names what went — a console that
@@ -244,13 +255,7 @@ public partial class LatheViewModel : ObservableObject
         switch (outcome.Intent)
         {
             case LatheChatIntent.Undo:
-                LatheStep? undone = Sequence.RemoveLast();
-                answer = undone is null ? nothing
-                    : Sequence.IsEmpty
-                        ? Text("Lathe_ChatCleared", "단계를 모두 지웠습니다.")
-                        : string.Format(CultureInfo.CurrentCulture,
-                            Text("Lathe_ChatUndoneFormat", "마지막 단계를 지웠습니다 — {0}. {1}단계 남았습니다."),
-                            _narrator.Summary(undone, Numbers.Parameters), Sequence.Count);
+                answer = TakeBackLast();
                 break;
 
             case LatheChatIntent.Remove:
@@ -265,6 +270,30 @@ public partial class LatheViewModel : ObservableObject
                 return;
         }
 
+        ShowRevised(answer);
+    }
+
+    /// <summary>Takes the last step out, and says which one went — the word "지워" and the key share it.</summary>
+    private string TakeBackLast()
+    {
+        LatheStep? undone = Sequence.RemoveLast();
+
+        if (undone is null)
+            return Text("Lathe_ChatNothingToUndo", "지울 단계가 없습니다.");
+
+        return Sequence.IsEmpty
+            ? Text("Lathe_ChatCleared", "단계를 모두 지웠습니다.")
+            : string.Format(CultureInfo.CurrentCulture,
+                Text("Lathe_ChatUndoneFormat", "마지막 단계를 지웠습니다 — {0}. {1}단계 남았습니다."),
+                _narrator.Summary(undone, Numbers.Parameters), Sequence.Count);
+    }
+
+    /// <summary>
+    /// Shows what a correction left behind: the bar redrawn from the steps that are left, the answer in
+    /// the talk, and the same sentence under it.
+    /// </summary>
+    private void ShowRevised(string answer)
+    {
         Machine.ShowCuts(Sequence.Snapshot.Steps);
         Conversation.Announce(answer);
         Status = answer;
@@ -379,7 +408,9 @@ public partial class LatheViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowGuide));
         OnPropertyChanged(nameof(Words));
         OnPropertyChanged(nameof(SettingsWords));
+        OnPropertyChanged(nameof(CanUndo));
 
+        UndoCommand.NotifyCanExecuteChanged();
         Run.RefreshCommands();
         RefreshWarnings();
     }

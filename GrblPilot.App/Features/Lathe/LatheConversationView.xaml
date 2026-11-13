@@ -39,6 +39,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <TextBox Grid.Column="0"
@@ -55,6 +56,15 @@
                         Command="{Binding SayCommand}"
                         Style="{StaticResource TouchButton}" Margin="8,0,0,0"
                         AutomationProperties.AutomationId="lathe.button.say" />
+
+                <!-- The same correction as "지워" for the hand that is not on the handwheel: the console
+                     answers it with the sentence the word would have got, so a misread step is taken
+                     back out without typing. Dark while there is nothing to take back. -->
+                <Button Grid.Column="2" Content="{DynamicResource Lathe_Undo}"
+                        Command="{Binding UndoCommand}"
+                        Style="{StaticResource TouchButtonCompact}" Margin="6,0,0,0"
+                        ToolTip="{DynamicResource Lathe_UndoTip}"
+                        AutomationProperties.AutomationId="lathe.button.undo" />
             </Grid>
 
             <TextBlock Text="{Binding Conversation.Help}" TextWrapping="Wrap" Margin="0,6,0,0"

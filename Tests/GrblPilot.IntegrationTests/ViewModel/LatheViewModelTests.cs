@@ -498,6 +498,41 @@ public sealed class LatheViewModelTests : IDisposable
         console.Status.Should().NotBeEmpty();
     }
 
+    /// <summary>
+    /// The same correction without the keyboard: the undo key takes the last step back out and answers
+    /// where the spoken "지워" would — the operator's other hand is on the handwheel, so a correction
+    /// that needs typing is one they skip.
+    /// </summary>
+    [Fact]
+    public void PressingUndo_TakesTheLastStepBackOut()
+    {
+        LatheViewModel console = Console;
+
+        Say(console, "단면 1");
+        Say(console, "외경 16 30");
+
+        console.CanUndo.Should().BeTrue();
+        console.UndoCommand.CanExecute(null).Should().BeTrue();
+
+        string program = console.Program;
+
+        console.UndoCommand.Execute(null);
+
+        console.Sequence.Count.Should().Be(1);
+        console.CanUndo.Should().BeTrue();
+        console.Conversation.Lines[^1].Text.Should().Contain("마지막 단계를 지웠습니다").And.Contain("1단계 남았습니다");
+        console.Program.Should().NotBe(program).And.NotContain("G1 X16 Z-30");
+        console.Status.Should().NotBeEmpty();
+
+        console.UndoCommand.Execute(null);
+
+        console.Sequence.IsEmpty.Should().BeTrue();
+        console.CanUndo.Should().BeFalse("the key goes dark when there is nothing left to take back");
+        console.UndoCommand.CanExecute(null).Should().BeFalse();
+        console.ShowGuide.Should().BeTrue("an empty console shows the guide again");
+        console.Conversation.Lines[^1].Text.Should().Contain("모두 지웠습니다");
+    }
+
     /// <summary>"2번 지워" names one step, and the list renumbers what is left.</summary>
     [Fact]
     public void SayingANumber_TakesThatStepOut()
