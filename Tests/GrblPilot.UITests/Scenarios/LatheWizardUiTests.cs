@@ -556,6 +556,20 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             session.Ui.CaptureElement("lathe.conversation", longHelp);
             Output.WriteLine($"lathe talk help (long talk): {longHelp}");
 
+            // The hint under the box already carries the samples and 도움, so an answer to a line it
+            // could not read names only what went wrong — the same words are not said three times.
+            session.Ui.SetValue("lathe.field.command", "우웩");
+            session.Ui.Invoke("lathe.button.say");
+            session.Ui.Pump();
+
+            console.Conversation.Lines[^1].Text.Should().Be("'우웩' 는 모르는 말입니다.");
+            session.Ui.IsVisibleAndSized("lathe.text.help").Should().BeTrue(
+                "the hint stays under the box while the answer is on screen");
+
+            string unknown = Path.Combine(artifacts.Root, "lathe-talk-unknown.png");
+            session.Ui.CaptureElement("lathe.conversation", unknown);
+            Output.WriteLine($"lathe talk unknown word: {unknown}");
+
             session.Ui.Capture(artifacts.ScreenPath);
         });
 

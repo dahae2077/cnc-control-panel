@@ -161,7 +161,7 @@ public partial class LatheConversationViewModel : ObservableObject
 
         if (said.Length == 0)
         {
-            Answer(Text("Lathe_ChatEmpty", "무엇을 깎을지 말해 주세요 — 예: 외경 16 30, 도움."));
+            Answer(Text("Lathe_ChatEmpty", "무엇을 깎을지 말해 주세요."));
             return LatheChatOutcome.Unread();
         }
 
@@ -184,7 +184,7 @@ public partial class LatheConversationViewModel : ObservableObject
         if (IsBareNumbers(said))
         {
             Answer(Text("Lathe_ChatNeedWord",
-                "무엇을 할지 먼저 말해 주세요 — 숫자만으로는 알 수 없습니다. 예: 외경 16 30."));
+                "무엇을 할지 먼저 말해 주세요 — 숫자만으로는 알 수 없습니다."));
             return LatheChatOutcome.Unread();
         }
 
@@ -214,10 +214,10 @@ public partial class LatheConversationViewModel : ObservableObject
     /// <summary>The reason a line could not be read, said as a turner would hear it.</summary>
     private string Reason(LatheCommandError error, string said) => error switch
     {
-        LatheCommandError.Empty => Text("Lathe_ChatEmpty", "무엇을 깎을지 말해 주세요 — 예: 외경 16 30, 도움."),
+        LatheCommandError.Empty => Text("Lathe_ChatEmpty", "무엇을 깎을지 말해 주세요."),
 
         LatheCommandError.UnknownWord => string.Format(CultureInfo.CurrentCulture,
-            Text("Lathe_ChatUnknownFormat", "'{0}' 는 모르는 말입니다. '도움'이라고 하면 쓸 수 있는 말을 보여 드립니다."),
+            Text("Lathe_ChatUnknownFormat", "'{0}' 는 모르는 말입니다."),
             FirstWord(said)),
 
         _ => string.Format(CultureInfo.CurrentCulture,

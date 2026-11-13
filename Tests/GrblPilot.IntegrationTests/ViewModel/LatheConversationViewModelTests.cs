@@ -118,7 +118,28 @@ public sealed class LatheConversationViewModelTests : IDisposable
         LatheChatOutcome outcome = talk.Submit("16 30", Settings);
 
         outcome.Understood.Should().BeFalse();
-        talk.Lines[^1].Text.Should().Contain("먼저 말해").And.Contain("외경 16 30");
+        talk.Lines[^1].Text.Should().Contain("먼저 말해").And.NotContain("외경");
+    }
+
+    /// <summary>
+    /// The hint under the box is always on screen — with a sample and the word that lists them all —
+    /// so an answer never says them again: it names only what went wrong. When the answers carry the
+    /// samples too, the same two words are said three times and the screen reads as noise.
+    /// </summary>
+    [Fact]
+    public void AnAnswer_DoesNotRepeatTheHintUnderTheBox()
+    {
+        LatheConversationViewModel talk = Talk;
+        string hint = talk.Help;
+
+        hint.Should().Contain("외경 16 30").And.Contain("도움", "otherwise this test proves nothing");
+
+        foreach (string said in new[] { string.Empty, "16 30", "우웩" })
+        {
+            talk.Submit(said, Settings);
+            talk.Lines[^1].Text.Should().NotContain("외경 16 30").And.NotContain("도움",
+                "the hint is the one place the samples and 도움 are said for '{0}'", said);
+        }
     }
 
     /// <summary>A word whose sizes are missing is answered with its own example, not a generic one.</summary>

@@ -422,11 +422,11 @@
     <sys:String x:Key="Lathe_ChatHint">Korean words — try: 단면 0.5 · 외경 16 30. Say help for every word.</sys:String>
     <sys:String x:Key="Lathe_ChatHelpFormat">All the words —</sys:String>
     <sys:String x:Key="Lathe_ChatHelpFix">To correct — 마지막 지워 · 2번 지워 · 전부 지워, or the Undo button.</sys:String>
-    <sys:String x:Key="Lathe_ChatEmpty">Say what to cut — e.g. taper 16 30, or help.</sys:String>
-    <sys:String x:Key="Lathe_ChatUnknownFormat">'{0}' is not a word the console knows. Say help to see the words it does.</sys:String>
+    <sys:String x:Key="Lathe_ChatEmpty">Say what to cut.</sys:String>
+    <sys:String x:Key="Lathe_ChatUnknownFormat">'{0}' is not a word the console knows.</sys:String>
     <sys:String x:Key="Lathe_ChatMissing">A number is missing — e.g. outside 16 length 30.</sys:String>
     <sys:String x:Key="Lathe_ChatMissingFormat">'{0}' needs a number — e.g. {1}.</sys:String>
-    <sys:String x:Key="Lathe_ChatNeedWord">Say what to do first — a number alone is not a step. E.g. 외경 16 30.</sys:String>
+    <sys:String x:Key="Lathe_ChatNeedWord">Say what to do first — a number alone is not a step.</sys:String>
     <sys:String x:Key="Lathe_ChatMaterialFormat">Set up for {0} — surface speed {1} m/min, feed {2}, step-down {3}.</sys:String>
     <sys:String x:Key="Lathe_ChatMaterialNeedsNameFormat">Name the material — known grades: {0}.</sys:String>
     <sys:String x:Key="Lathe_ChatUnknownMaterialFormat">'{0}' is not in the material table — known grades: {1}.</sys:String>
