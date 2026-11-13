@@ -48,6 +48,15 @@ public sealed class LatheConversationViewModelTests : IDisposable
         answer.Should().Contain("아는 말", "the vocabulary is still listed, with the examples");
         answer.Split('\n').Should().Contain("외경 20 16 30", "each example sits on a line of its own");
         answer.Should().NotContain("단면 0.5 ·", "the examples are a list, not one wrapped paragraph");
+
+        // The known words are the same problem: fourteen of them on one dotted line wrap into a block
+        // in the narrow chat panel, so they come three to a line.
+        answer.Split('\n').Should().Contain("아는 말 — 단면 · 외경 · 단차", "the words start the first row");
+        answer.Split('\n').Should().Contain("홈 · 절단 · 내경", "and run on in rows of three");
+        answer.Split('\n')
+            .Where(line => line.Contains(" · ", StringComparison.Ordinal))
+            .Should().OnlyContain(line => line.Split(" · ").Length <= 3,
+                "no line of the answer carries more than three words");
     }
 
     /// <summary>
