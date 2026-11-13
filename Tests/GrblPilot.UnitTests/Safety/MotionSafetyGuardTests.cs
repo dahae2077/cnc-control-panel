@@ -140,7 +140,9 @@ public class MotionSafetyGuardTests
     [InlineData("G28")]
     [InlineData("G53 G0 Z0")]
     [InlineData("G91 G1 X1")]
-    [InlineData("G10 L20 P0 X0")]
+    [InlineData("G10 L2 P1 X0 Y0 Z0")]
+    [InlineData("G10 L20 P0 X5")]
+    [InlineData("G10 L20 P0 X0 Y0 Z0 A0")]
     [InlineData("$J=G91 X1 F300")]
     [InlineData("$H")]
     public void Raw_motion_lines_are_refused_while_armed(string line)
@@ -158,6 +160,7 @@ public class MotionSafetyGuardTests
     [InlineData("M5")]
     [InlineData("S1000")]
     [InlineData("G54")]
+    [InlineData("G10 L20 P0 X0 Y0 Z0")]
     public void Non_motion_lines_are_allowed_while_armed(string line)
     {
         var guard = Armed();

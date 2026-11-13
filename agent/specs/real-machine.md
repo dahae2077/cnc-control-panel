@@ -29,7 +29,8 @@
 2. `$I+` 로 컨트롤러를 식별한다. 대답이 없으면 **모션 테스트를 시작하지 않는다**.
 3. `?` 상태를 받아 `Idle` 인지 확인한다. `Alarm` 이면 운용자가 기계에서 직접 해제해야 하고, 스위트는 `$X`(unlock)를 보내지 않는다.
 4. 그 자리에서 `MotionSafetyGuard.Arm(현재 위치)` — 이후 모든 이동은 이 위치 기준 ±5 mm 안에서만 허용된다.
-5. 세션을 닫을 때(`DisposeAsync`) 원위치 복귀 → 검증 → 링크 종료 순서로 되돌린다. 복귀에 실패하면 예외로 알린다(삼키지 않는다).
+5. `G54` + `G10 L20 P0 X0 Y0 Z0` 로 **현재 위치를 작업 원점으로 잡는다**(`SetWorkZeroAsync`). 이동은 없다 — 오프셋만 바뀐다. 이전 G54 오프셋을 읽어 두고 세션을 닫을 때 되돌린다.
+6. 세션을 닫을 때(`DisposeAsync`) 원위치 복귀 → 검증(MPos 0.05 mm, WPos 영점 0.05 mm) → G54 오프셋 복원 → 링크 종료 순서로 되돌린다. 복귀에 실패하면 예외로 알린다(삼키지 않는다).
 
 ## 모션 안전 계약
 
@@ -45,6 +46,43 @@
 | 홈·리셋·프로그램 스트리밍 없음 | 세션 표면에 아예 없다. 필요한 테스트는 손으로 돌린다 |
 
 조그 이송은 `RealMachineSession.JogFeedRate`(300 mm/min)로 고정된다.
+
+## 공중 주행(air run) — 대화 시퀀스를 실기에서 확인
+
+이 컨트롤러는 카테시안 밀링(XYZA)이다. 선반 절삭(단면+외경)은 성립하지 않으므로, 대화로 쌓은
+프로그램이 실기에서 끝까지 흐르는지는 **소재·공구 없이** 확인한다. 이것이 t4 의 실기 검증 방식이다.
+
+| 항목 | 값 |
+|------|-----|
+| 게이트 | `GRBLPILOT_REAL_MACHINE=1` **그리고** `GRBLPILOT_REAL_AIRRUN=1` |
+| 프레임 | `$32=2`(선반 모드) → `G7` 수용 확인 → 프로그램의 `G21 G90 G18 G7` |
+| 영점 | 모션 **전에** 현재 위치를 G54 원점으로 잡는다 — `G21 G90 G54 G10 L20 P0 X0 Y0 Z0`(같은 `IJobRunner`). 이전 G54 오프셋을 읽어 두고 끝나면 되돌린다 |
+| 이송 | 래피드 오버라이드 25%, 절삭 피드는 기본값의 절반 — 사람이 지켜보는 주행이라 빠르게 갈 이유가 없다 |
+| 스핀들·쿨런트 | `M3/M4/M7/M8` 이 없어야 한다 — `SpindleRpm=0` 이 `M3/M5` 를 프로그램에서 뺀다 |
+| 이동 상자 | `LatheAirRunEnvelope.Standard` — X −1..40(지름), Z −25..10 |
+| 사전 점검 | `LatheAirRun.Refusals` — 상자 밖 이동 · 다른 축(Y/A/B/C/U/V/W) · G53(기계좌표) · G28/G30(홈·저장 위치) · G91(증분)을 **보내기 전에** 거부 |
+| 스트리밍 | `IJobRunner` 하나 — 대화 → `LatheTranspiler` → `LoadProgram`/`StartAsync` |
+| 복귀 | 프로그램 종료 뒤 `G8`(반지름) + `G0 X.. Z..` 로 시작 WPos 복귀, 0.05 mm 이내 확인 |
+| 설정 원복 | `$32` 를 원래 값으로 되돌린다 — 실패하면 출력에 남기고 손으로 되돌린다 |
+| 운용자 | 소재·공구 없음, G54 X0/Z0 여유 확인, 비상정지 앞에 선다 |
+
+`RealMachineSession` 은 여전히 프로그램 스트리밍을 하지 않는다(모션 테스트의 표면). 공중 주행은
+그 세션이 아니라 **앱과 같은 조립**(`CommunicationService` + `GrblProtocol` + `GCodeStreamer` +
+`JobRunner`)을 쓰는 별도 시험이며, 두 번째 게이트가 없으면 기본 실행에서 건너뛴다.
+
+검증:
+
+```powershell
+# 사전 점검(기계 없이)
+dotnet test Tests/GrblPilot.UnitTests --filter "FullyQualifiedName~LatheAirRun"
+
+# 실기 공중 주행 — 소재·공구를 빼고 운용자가 기계 앞에 선 뒤
+$env:GRBLPILOT_REAL_MACHINE = "1"
+$env:GRBLPILOT_REAL_AIRRUN = "1"
+dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~LatheAirRunRealMachineTests" `
+  --logger "console;verbosity=detailed"
+```
+
 
 ## 테스트 실행
 

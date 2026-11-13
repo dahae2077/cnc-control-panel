@@ -37,6 +37,9 @@ public sealed class RealMachineSession : IAsyncDisposable
     /// <summary>How close to the origin counts as "back home", in mm.</summary>
     public const double ReturnToleranceMm = 0.05;
 
+    /// <summary>How close to zero the work position has to read after the zero block, in mm.</summary>
+    public const double WorkZeroToleranceMm = 0.05;
+
     /// <summary>Feed used for every test move, in mm/min. Slow enough to watch, fast enough to finish.</summary>
     public const double JogFeedRate = 300;
 
@@ -50,6 +53,12 @@ public sealed class RealMachineSession : IAsyncDisposable
 
     private ControllerState? _lastState;
     private long _stateVersion;
+
+    /// <summary>The G54 offset before the test took the work zero, so the run can put it back.</summary>
+    private Point6D? _previousG54;
+
+    /// <summary>True once <see cref="SetWorkZeroAsync"/> has taken the current position as zero.</summary>
+    private bool _workZeroSet;
 
     public RealMachineSession(ICommunicationService comms, IControllerProtocol controller,
                               IMotionSafetyGuard guard)
@@ -72,6 +81,9 @@ public sealed class RealMachineSession : IAsyncDisposable
 
     /// <summary>True once the link is open and the guard is armed.</summary>
     public bool IsConnected => _comms.ActiveStream?.IsOpen == true;
+
+    /// <summary>The work position the run took as zero, or null before it was taken.</summary>
+    public Point6D? WorkZero { get; private set; }
 
     /// <summary>
     /// Open the fixed <see cref="RealMachineEndpoint"/> link, identify the controller, require
@@ -96,7 +108,50 @@ public sealed class RealMachineSession : IAsyncDisposable
         RequireIdle(state);
 
         _guard.Arm(ReportedPosition(state));
+
+        // Every real-machine test starts from a G-code work zero taken where the machine stands:
+        // the tests then read, move and verify in the same small frame, and a test never begins from
+        // whatever offset the last job left in G54.
+        await SetWorkZeroAsync(ct).ConfigureAwait(false);
+
         return state;
+    }
+
+    /// <summary>
+    /// Take the machine's current position as the work zero with a G-code block
+    /// (<c>G54</c> + <c>G10 L20 P0 X0 Y0 Z0</c>). Nothing moves: only the offset changes, so the
+    /// guarded ±5 mm envelope is untouched. The previous G54 offset is kept and put back on dispose.
+    /// </summary>
+    public async Task<Point6D> SetWorkZeroAsync(CancellationToken ct = default)
+    {
+        EnsureArmed();
+
+        ControllerState state = await WaitForStateAsync(
+            _ => true, TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+
+        if (!state.IsMachinePosition)
+            throw new MotionSafetyException(
+                "The controller reports work positions only; a work zero needs machine coordinates.");
+
+        IReadOnlyDictionary<string, Point6D> offsets =
+            await _controller.LoadWorkOffsetsAsync(ct).ConfigureAwait(false);
+        _previousG54 = offsets.TryGetValue("G54", out Point6D g54) ? g54 : null;
+
+        await SendAsync("G54", ct).ConfigureAwait(false);
+        await SendAsync("G10 L20 P0 X0 Y0 Z0", ct).ConfigureAwait(false);
+
+        ControllerState zeroed = await WaitForStateAsync(
+            _ => true, TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+        Point6D work = zeroed.ComputedWorkPosition;
+
+        if (Math.Abs(work.X) > WorkZeroToleranceMm || Math.Abs(work.Y) > WorkZeroToleranceMm ||
+            Math.Abs(work.Z) > WorkZeroToleranceMm)
+            throw new MotionSafetyException(
+                $"The work zero did not take: WPos {Describe(work)} is not 0,0,0.");
+
+        WorkZero = work;
+        _workZeroSet = true;
+        return work;
     }
 
     /// <summary>Ask the controller where it is, in the frame it reports (machine coordinates when available).</summary>
@@ -161,6 +216,19 @@ public sealed class RealMachineSession : IAsyncDisposable
                     $"Axis {"XYZ"[i]} is {Math.Abs(current[i] - origin[i]):F3} mm from the origin " +
                     $"(limit {ReturnToleranceMm:F2} mm). The machine is not where the test started.");
         }
+
+        // The return is physical; this is the same place read in the work frame the run zeroed.
+        if (_workZeroSet)
+        {
+            ControllerState state = await WaitForStateAsync(
+                _ => true, TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+            Point6D work = state.ComputedWorkPosition;
+
+            if (Math.Abs(work.X) > WorkZeroToleranceMm || Math.Abs(work.Y) > WorkZeroToleranceMm ||
+                Math.Abs(work.Z) > WorkZeroToleranceMm)
+                throw new MotionSafetyException(
+                    $"The machine is not at the work zero: WPos {Describe(work)}.");
+        }
     }
 
     /// <inheritdoc />
@@ -185,6 +253,21 @@ public sealed class RealMachineSession : IAsyncDisposable
         _controller.StateChanged -= OnStateChanged;
         _guard.Disarm();
 
+        // The zero was only for this test: put the operator's G54 offset back. The guard is gone by
+        // now (G10 L2 would be refused while armed) and nothing here moves an axis.
+        Exception? offsetFailure = null;
+        if (IsConnected && _previousG54 is { } g54)
+        {
+            try
+            {
+                await _controller.SaveWorkOffsetAsync("G54", g54, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                offsetFailure = ex;
+            }
+        }
+
         try
         {
             await _comms.DisconnectAsync().ConfigureAwait(false);
@@ -197,7 +280,23 @@ public sealed class RealMachineSession : IAsyncDisposable
         if (returnFailure is not null)
             throw new MotionSafetyException(
                 "Could not return the machine to its origin after the test: " + returnFailure.Message);
+
+        if (offsetFailure is not null)
+            throw new MotionSafetyException(
+                "Could not put the G54 work offset back after the test: " + offsetFailure.Message);
     }
+
+    /// <summary>Send a setup block that moves nothing, and insist the controller took it.</summary>
+    private async Task SendAsync(string line, CancellationToken ct)
+    {
+        string answer = await _controller.SendAndWaitAsync(line, ct).ConfigureAwait(false);
+
+        if (!string.Equals(answer.Trim(), "ok", StringComparison.OrdinalIgnoreCase))
+            throw new MotionSafetyException($"The controller refused '{line}': {answer}");
+    }
+
+    private static string Describe(Point6D point) =>
+        FormattableString.Invariant($"X{point.X:0.###} Y{point.Y:0.###} Z{point.Z:0.###}");
 
     /// <summary>
     /// Connect the fixed endpoint with a guarded <see cref="GrblProtocol"/>. The protocol itself

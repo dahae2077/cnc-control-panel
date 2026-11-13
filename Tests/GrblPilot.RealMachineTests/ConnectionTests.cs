@@ -22,6 +22,11 @@ public class ConnectionTests
         session.Identity.Should().NotBeNull();
         session.Identity!.Version.Should().NotBeNullOrWhiteSpace();
         session.LastState!.State.Should().Be(ControllerStatus.Idle);
+
+        // Every real-machine test starts from a G-code work zero taken where the machine stands.
+        session.WorkZero.Should().NotBeNull("the session takes the current position as G54 zero");
+        session.WorkZero!.Value.X.Should().BeApproximately(0, RealMachineSession.WorkZeroToleranceMm);
+        session.WorkZero!.Value.Z.Should().BeApproximately(0, RealMachineSession.WorkZeroToleranceMm);
     }
 
     [RealMachineFact]

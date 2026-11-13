@@ -8,6 +8,7 @@
  */
 
 using System.Globalization;
+using System.Text.RegularExpressions;
 using GrblPilot.Core.GCode.Data;
 using GrblPilot.Core.Protocol;
 
@@ -28,6 +29,15 @@ public sealed class MotionSafetyGuard : IMotionSafetyGuard
     /// <summary>GCode words that command or redefine motion, refused while the guard is armed.</summary>
     private static readonly string[] MotionWords =
         ["G0", "G1", "G2", "G3", "G10", "G28", "G29", "G30", "G38", "G53", "G90", "G91", "$J=", "$H"];
+
+    /// <summary>
+    /// A work-zero block: <c>G10 L20 Pn</c> with nothing but zero words on X/Y/Z. It redefines where
+    /// the work origin is — it does not move an axis — so a test may take the machine's current
+    /// position as zero without the guard refusing the setup.
+    /// </summary>
+    private static readonly Regex WorkZeroBlock = new(
+        @"^G10\s+L20\s+P\d+(?:\s+[XYZ]0+(?:\.0*)?)+$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     public double MaxTravelMm => EnvelopeMm;
 
@@ -107,6 +117,11 @@ public sealed class MotionSafetyGuard : IMotionSafetyGuard
             return;
 
         string trimmed = line.Trim().ToUpperInvariant();
+
+        // Taking the current position as the work zero moves nothing: the block only redefines the
+        // offset. It is the one G10 a test may send while armed.
+        if (WorkZeroBlock.IsMatch(trimmed))
+            return;
 
         foreach (string word in MotionWords)
         {
