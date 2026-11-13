@@ -146,15 +146,35 @@ dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~LinkLo
 검증:
 
 ```powershell
-# 사전 점검(기계 없이)
+# 사전 점검(기계 없이) — 공중 주행 계약과 긴 프로그램(상자·사전 점검·결정성)
 dotnet test Tests/GrblPilot.UnitTests --filter "FullyQualifiedName~LatheAirRun"
+dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~SerpentineAirRun"
 
 # 실기 공중 주행 — 소재·공구를 빼고 운용자가 기계 앞에 선 뒤
+# (~LatheAirRun 은 대화 주행과 긴 주행 두 시험을 모두 고른다)
 $env:GRBLPILOT_REAL_MACHINE = "1"
 $env:GRBLPILOT_REAL_AIRRUN = "1"
-dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~LatheAirRunRealMachineTests" `
+dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~LatheAirRun" `
   --logger "console;verbosity=detailed"
 ```
+
+### 긴 프로그램 스트리밍 + 일시정지/재개 (2026-11-14 실측)
+
+대화 주행은 18줄이라 플래너가 한 번에 받아들인다 — 흐름제어가 실제로 걸리는지, ack 이 이동에 묶이는지
+그 시험으로는 알 수 없었다. 긴 주행은 상자 안 서펜타인 807블록을 흘려 그 둘을 잰다.
+
+| 항목 | 값 |
+|------|-----|
+| 프로그램 | `Tests/GrblPilot.RealMachineTests/SerpentineAirRun.cs` — X 2..38(지름) 0.5 mm 걸음 72블록 × Z −8..2 1 mm 11패스 = 807줄, X 워드 396 mm, F400 |
+| 실제 이동 | G7 은 X 워드를 지름으로 읽으므로 축은 그 절반(198 mm)을 간다 — 시간 계산의 기준 |
+| 흐름제어 | 송신은 정지-대기(`GCodeStreamer`) — 한 줄 보내고 `ok` 를 기다리며, **문자 카운팅은 없다**. `ok` 는 컨트롤러가 블록을 플래너에 넣을 때 나므로 플래너가 차면 ack 이 이동 속도에 묶인다 |
+| 실측 (2026-11-14) | 2.1 s 에 150줄 수용(그 시점 이동은 ~56블록) → 플래너가 ~94블록 앞섬. 807줄 완주 29.3 s(2초 홀드 포함, 사전 계산 30 s) |
+| 일시정지 | 150줄에서 `PauseAsync` → `0x82`. 첫 상태 보고에 이미 `Hold:0`, WPos X24.854 Y0 Z-8 에서 정지. 2초 동안 `CurrentLine` 이 150 그대로 — **홀드 중에는 한 줄도 더 나가지 않는다** |
+| 재개 | `ResumeAsync` → `0x81`. 컨트롤러가 붙잡고 있던 줄의 `ok` 가 사이클 스타트 뒤에야 도착해 151줄부터 이어진다 |
+| 완주·복귀·원복 | `Completed`, 807/807, 거부 0. Idle 뒤 `G0 X0 Z0` 복귀가 0.05 mm 이내, G54·`$32` 원복 |
+| 상태 보고의 함정 | `JobRunner` 는 보고가 `Hold` 면 `Paused` 로 되돌린다. 재개 직후 `?` 를 보내면 0x81 이 먹기 전 `Hold` 가 잡혀 작업이 다시 멈추고 아무도 재개하지 않는다 — 시험은 재개 뒤 진행을 `CurrentLine` 으로만 확인한다 |
+| M6 공구교체 대기 | **공중 주행으로 덮지 않는다** — `LatheAirRun.Refusals` 가 M6 를 거부한다(공중 주행 계약). 이 경로는 시뮬레이터 시나리오(`Tests/GrblPilot.IntegrationTests/Scenarios/ManualToolChangeScenarioTests.cs`)가 고정한다. 실기에서 재려면 `$341` 값 확인과 **모션 없는 M6 단독** 시험이 따로 필요하다 |
+| 운용자 | 소재·공구 없음, Z 가 세로축이므로 Z −8..+2 여유 확인, 비상정지 앞에 선다 |
 
 
 ## 앱 UI 경로 (2026-11-14 확인)
@@ -195,6 +215,10 @@ dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~Realti
 
 # 링크 단절·재접속 — 실행 중 30초 Error, 홀드 60초 LinkLost, 직접 재접속
 dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~LinkLossRealMachineTests"
+
+# 공중 주행 — 대화 18줄 + 긴 서펜타인 807줄(일시정지/재개). 두 번째 게이트가 더 필요하다
+$env:GRBLPILOT_REAL_AIRRUN = "1"
+dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~LatheAirRun"
 ```
 
 - `GRBLPILOT_REAL_MACHINE=1` 이 없으면 `[RealMachineFact]` 가 `Skip` 사유와 함께 건너뛴다.
