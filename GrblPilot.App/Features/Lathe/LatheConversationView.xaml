@@ -16,19 +16,24 @@
         <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Lathe_Conversation}"
                    Style="{StaticResource SectionHeader}" />
 
-        <!-- What the action on screen would do, said as the sentence the operator is agreeing to. -->
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
-            <TextBlock Text="{DynamicResource Lathe_EchoLabel}" Style="{StaticResource HintText}" />
-            <TextBlock Text="{Binding Echo}" TextWrapping="Wrap" Style="{StaticResource HintText}"
-                       AutomationProperties.AutomationId="lathe.text.echo" />
-        </StackPanel>
-
         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
             <!-- What the sequence would run into. Nothing is refused; the console says what it sees. -->
             <TextBlock Text="{Binding WarningText}" TextWrapping="Wrap" Margin="0,0,0,6"
                        Foreground="#FFB060"
                        Visibility="{Binding HasWarnings, Converter={StaticResource BoolToVisibility}}"
                        AutomationProperties.AutomationId="lathe.text.warnings" />
+
+            <!-- What the action on screen would do, said as the sentence the operator is agreeing to.
+                 It is the palette's sentence, not the talk's, so it stands in a box of its own under
+                 the talk: a preview of a button must not read like an answer the console gave. -->
+            <Border Background="{StaticResource PanelFieldBrush}"
+                    BorderBrush="{StaticResource PanelCardBorderBrush}" BorderThickness="1"
+                    CornerRadius="4" Padding="8,4" Margin="0,0,0,6">
+                <TextBlock TextWrapping="Wrap" Style="{StaticResource HintText}"
+                           AutomationProperties.AutomationId="lathe.text.echo">
+                    <Run Text="{DynamicResource Lathe_EchoLabel}" FontWeight="SemiBold" /><Run Text="{Binding Echo, Mode=OneWay}" />
+                </TextBlock>
+            </Border>
 
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -68,7 +73,8 @@
                        AutomationProperties.AutomationId="lathe.text.guide" />
         </Border>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer x:Name="TalkScroll"
+                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <ItemsControl ItemsSource="{Binding Conversation.Lines}"
                           AutomationProperties.AutomationId="lathe.text.conversation">
                 <ItemsControl.ItemTemplate>

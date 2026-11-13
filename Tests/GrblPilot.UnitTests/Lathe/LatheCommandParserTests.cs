@@ -193,6 +193,20 @@ public class LatheCommandParserTests
         _parser.Parse("대기 0", Settings).IsValid.Should().BeFalse();
     }
 
+    /// <summary>
+    /// A particle can ride on the word rather than stand between it and its sizes: a turner says
+    /// "외경은 16 30" as readily as "외경 16 30", and both are the same turn.
+    /// </summary>
+    [Theory]
+    [InlineData("외경은 16 30")]
+    [InlineData("외경을 16 30")]
+    [InlineData("단면은 1")]
+    [InlineData("홈은 16 10 3")]
+    public void AWordWithItsParticleOn_IsStillTheWord(string line)
+    {
+        _parser.Parse(line, Settings).Error.Should().Be(LatheCommandError.None, $"'{line}' must read");
+    }
+
     private LatheStep Valid(string line)
     {
         LatheCommandResult result = _parser.Parse(line, Settings);

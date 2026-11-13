@@ -453,8 +453,10 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             console.Sequence.Steps[0].Step.Length.Should().Be(30);
 
             console.Conversation.Lines.Should().HaveCountGreaterThan(1);
-            console.Conversation.Lines[^1].IsOperator.Should().BeFalse("the console answered");
-            console.Conversation.Lines[^1].Text.Should().Contain("Ø16", "the step is said back");
+            console.Conversation.Lines[^2].IsOperator.Should().BeFalse("the console answered");
+            console.Conversation.Lines[^2].Text.Should().Contain("Ø16", "the step is said back");
+            console.Conversation.Lines[^1].Text.Should().Contain("번째 단계로 넣었습니다",
+                "the console says which step the line became");
 
             session.Ui.IsVisibleAndSized("lathe.text.conversation").Should().BeTrue();
             session.Ui.IsVisibleAndSized("lathe.text.guide").Should().BeFalse(
@@ -470,6 +472,34 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             console.HasWarnings.Should().BeTrue("a cut deeper than the bar is worth saying");
             console.WarningText.Should().Contain("바 뒤로");
             session.Ui.IsVisibleAndSized("lathe.text.warnings").Should().BeTrue();
+
+            // …and a line that was misread is undone in the words it was said in: the warning goes
+            // with the step it was about, and the answer says which step came out.
+            session.Ui.SetValue("lathe.field.command", "지워");
+            session.Ui.Invoke("lathe.button.say");
+            session.Ui.Pump();
+
+            console.Sequence.Count.Should().Be(1, "the last step — the one behind the bar — is gone");
+            console.Conversation.Lines[^1].Text.Should().Contain("마지막 단계를 지웠습니다");
+            console.HasWarnings.Should().BeFalse("nothing left in the sequence runs behind the bar");
+            session.Ui.IsVisibleAndSized("lathe.text.warnings").Should().BeFalse();
+
+            string talk = Path.Combine(artifacts.Root, "lathe-talk.png");
+            session.Ui.CaptureElement("lathe.conversation", talk);
+            Output.WriteLine($"lathe talk panel: {talk}");
+
+            // The whole vocabulary, with an example of each: the answer is several lines, and it is
+            // the one a turner reads when they do not know what to say.
+            session.Ui.SetValue("lathe.field.command", "도움");
+            session.Ui.Invoke("lathe.button.say");
+            session.Ui.Pump();
+
+            console.Conversation.Lines[^1].Text.Should().Contain("외경 20 16 30").And.Contain("전부 지워");
+            session.Ui.IsVisibleAndSized("lathe.text.help").Should().BeTrue("the one-line hint stays under the box");
+
+            string help = Path.Combine(artifacts.Root, "lathe-talk-help.png");
+            session.Ui.CaptureElement("lathe.conversation", help);
+            Output.WriteLine($"lathe talk help: {help}");
 
             session.Ui.Capture(artifacts.ScreenPath);
         });

@@ -27,8 +27,14 @@ public sealed record LatheChatOutcome
     /// <summary>The material the operator named, or <c>null</c>.</summary>
     public LatheMaterialPreset? Material { get; init; }
 
+    /// <summary>What the line asked to do to the steps already stacked — usually nothing.</summary>
+    public LatheChatIntent Intent { get; init; }
+
+    /// <summary>The step a <see cref="LatheChatIntent.Remove"/> names, counted from one.</summary>
+    public int StepNumber { get; init; }
+
     /// <summary>Whether the console understood the line.</summary>
-    public bool Understood => Step is not null || Material is not null;
+    public bool Understood => Step is not null || Material is not null || Intent != LatheChatIntent.None;
 
     /// <summary>A line that named a step.</summary>
     public static LatheChatOutcome FromStep(LatheStep step) => new() { Step = step };
@@ -36,6 +42,16 @@ public sealed record LatheChatOutcome
     /// <summary>A line that named a material.</summary>
     public static LatheChatOutcome FromMaterial(LatheMaterialPreset material) => new() { Material = material };
 
-    /// <summary>A line that named a step or a material.</summary>
+    /// <summary>A line that takes the last step back out.</summary>
+    public static LatheChatOutcome ForUndo() => new() { Intent = LatheChatIntent.Undo };
+
+    /// <summary>A line that takes one numbered step out.</summary>
+    public static LatheChatOutcome ForRemove(int number) =>
+        new() { Intent = LatheChatIntent.Remove, StepNumber = number };
+
+    /// <summary>A line that takes every step out.</summary>
+    public static LatheChatOutcome ForClear() => new() { Intent = LatheChatIntent.Clear };
+
+    /// <summary>A line that named nothing the console can act on.</summary>
     public static LatheChatOutcome Unread() => new();
 }

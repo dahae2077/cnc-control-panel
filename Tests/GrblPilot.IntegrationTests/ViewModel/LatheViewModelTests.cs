@@ -455,4 +455,91 @@ public sealed class LatheViewModelTests : IDisposable
 
         redraws.Should().Be(1, "only the first face is under the tool; the second has not been cut yet");
     }
+
+    /// <summary>
+    /// Talking is the console's front door: the step a line names goes into the same list the buttons
+    /// fill, and the answer names the step it became — a console that only reads back what it
+    /// understood leaves the operator guessing whether the line went in.
+    /// </summary>
+    [Fact]
+    public void Talking_AddsTheStep_AndNamesItsNumber()
+    {
+        LatheViewModel console = Console;
+
+        Say(console, "외경 16 30");
+
+        console.Sequence.Count.Should().Be(1);
+        console.Conversation.Lines[^2].Text.Should().Contain("Ø16", "the console reads the step back");
+        console.Conversation.Lines[^1].Text.Should().Contain("번째 단계로 넣었습니다");
+        console.Program.Should().Contain("G1 X16 Z-30");
+        console.Status.Should().NotBeEmpty();
+    }
+
+    /// <summary>
+    /// A misread line is undone in the words it was said in: "지워" takes the last step back out, the
+    /// program and the picture follow, and the answer says what went.
+    /// </summary>
+    [Fact]
+    public void SayingRemove_TakesTheLastStepBackOut()
+    {
+        LatheViewModel console = Console;
+
+        Say(console, "단면 1");
+        Say(console, "외경 16 30");
+        console.Sequence.Count.Should().Be(2);
+
+        string program = console.Program;
+
+        Say(console, "지워");
+
+        console.Sequence.Count.Should().Be(1);
+        console.Conversation.Lines[^1].Text.Should().Contain("마지막 단계를 지웠습니다").And.Contain("1단계 남았습니다");
+        console.Program.Should().NotBe(program).And.NotContain("G1 X16 Z-30");
+        console.Status.Should().NotBeEmpty();
+    }
+
+    /// <summary>"2번 지워" names one step, and the list renumbers what is left.</summary>
+    [Fact]
+    public void SayingANumber_TakesThatStepOut()
+    {
+        LatheViewModel console = Console;
+
+        Say(console, "단면 1");
+        Say(console, "단면 2");
+        Say(console, "단면 3");
+
+        Say(console, "2번 지워");
+
+        console.Sequence.Count.Should().Be(2);
+        console.Sequence.Steps.Select(step => step.Step.Depth).Should().Equal(1, 3);
+        console.Conversation.Lines[^1].Text.Should().Contain("번째 단계를 지웠습니다");
+        console.Program.Should().Contain("G0 Z-3", "the third face is still there");
+    }
+
+    /// <summary>"전부 지워" empties the list, and saying it again says there is nothing left.</summary>
+    [Fact]
+    public void SayingClear_TakesEveryStepOut()
+    {
+        LatheViewModel console = Console;
+
+        Say(console, "단면 1");
+        Say(console, "단면 2");
+
+        Say(console, "전부 지워");
+
+        console.Sequence.IsEmpty.Should().BeTrue();
+        console.CanRun.Should().BeFalse();
+        console.Conversation.Lines[^1].Text.Should().Contain("모두 지웠습니다");
+
+        Say(console, "지워");
+
+        console.Conversation.Lines[^1].Text.Should().Contain("지울 단계가 없습니다");
+    }
+
+    /// <summary>Says a line the way the operator does — through the command the press runs.</summary>
+    private static void Say(LatheViewModel console, string line)
+    {
+        console.Conversation.Command = line;
+        console.SayCommand.Execute(null);
+    }
 }

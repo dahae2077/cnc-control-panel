@@ -172,6 +172,40 @@ public partial class LatheSequenceViewModel : ObservableObject
         Rebuild();
     }
 
+    /// <summary>
+    /// Takes the last step back out, which is what "지워" said to the console undoes: the list keeps
+    /// one name for a step, so the one the operator just heard read back is the one that goes.
+    /// </summary>
+    /// <returns>The step that was taken out, or <c>null</c> when there was nothing to take out.</returns>
+    public LatheStep? RemoveLast()
+    {
+        if (Steps.Count == 0)
+            return null;
+
+        LatheStepViewModel last = Steps[^1];
+
+        Steps.RemoveAt(Steps.Count - 1);
+        Rebuild();
+
+        return last.Step;
+    }
+
+    /// <summary>Takes one numbered step out — what "2번 지워" names, counted from one.</summary>
+    /// <param name="number">The step's number as the list shows it.</param>
+    /// <returns>The step that was taken out, or <c>null</c> when there is no step with that number.</returns>
+    public LatheStep? Remove(int number)
+    {
+        LatheStepViewModel? step = Steps.FirstOrDefault(row => row.Number == number);
+
+        if (step is null)
+            return null;
+
+        Steps.Remove(step);
+        Rebuild();
+
+        return step.Step;
+    }
+
     /// <summary>Takes one step out.</summary>
     [RelayCommand]
     private void RemoveStep(LatheStepViewModel? step)

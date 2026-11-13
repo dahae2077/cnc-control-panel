@@ -209,19 +209,100 @@ public partial class LatheViewModel : ObservableObject
             return;
         }
 
+        if (outcome.Intent != LatheChatIntent.None)
+        {
+            Revise(outcome);
+            return;
+        }
+
         if (outcome.Step is not LatheStep step)
             return;
 
         Sequence.Add(step);
         Machine.Take(step);
 
+        // The read-back said what the console heard; this says what it did with it. A step that is not
+        // named as added leaves the operator to guess whether the line went into the list.
+        Conversation.Announce(string.Format(CultureInfo.CurrentCulture,
+            Text("Lathe_ChatAddedFormat", "시퀀스 {0}번째 단계로 넣었습니다."), Sequence.Count));
+
         Status = string.Format(CultureInfo.CurrentCulture,
             Text("Lathe_SaidFormat", "말한 대로 단계를 넣었습니다 — {0}"),
             _narrator.Summary(step, Numbers.Parameters));
     }
 
+    /// <summary>
+    /// Takes a step back out, as the operator said it: the last one, a numbered one, or every one. The
+    /// picture is redrawn from the steps that are left and the answer names what went — a console that
+    /// stayed silent would leave the operator guessing whether the word was heard.
+    /// </summary>
+    private void Revise(LatheChatOutcome outcome)
+    {
+        string nothing = Text("Lathe_ChatNothingToUndo", "지울 단계가 없습니다.");
+        string answer;
+
+        switch (outcome.Intent)
+        {
+            case LatheChatIntent.Undo:
+                LatheStep? undone = Sequence.RemoveLast();
+                answer = undone is null ? nothing
+                    : Sequence.IsEmpty
+                        ? Text("Lathe_ChatCleared", "단계를 모두 지웠습니다.")
+                        : string.Format(CultureInfo.CurrentCulture,
+                            Text("Lathe_ChatUndoneFormat", "마지막 단계를 지웠습니다 — {0}. {1}단계 남았습니다."),
+                            _narrator.Summary(undone, Numbers.Parameters), Sequence.Count);
+                break;
+
+            case LatheChatIntent.Remove:
+                answer = Remove(outcome.StepNumber, nothing);
+                break;
+
+            case LatheChatIntent.Clear:
+                answer = Sequence.IsEmpty ? nothing : ClearAll();
+                break;
+
+            default:
+                return;
+        }
+
+        Machine.ShowCuts(Sequence.Snapshot.Steps);
+        Conversation.Announce(answer);
+        Status = answer;
+    }
+
+    /// <summary>Takes one numbered step out, and says which one went or that there is no such step.</summary>
+    private string Remove(int number, string nothing)
+    {
+        if (Sequence.IsEmpty)
+            return nothing;
+
+        if (Sequence.Remove(number) is not LatheStep removed)
+        {
+            return string.Format(CultureInfo.CurrentCulture,
+                Text("Lathe_ChatNoSuchStepFormat", "시퀀스에 {0}번째 단계가 없습니다 — 1부터 {1}까지입니다."),
+                number, Sequence.Count);
+        }
+
+        return string.Format(CultureInfo.CurrentCulture,
+            Text("Lathe_ChatRemovedFormat", "시퀀스에서 {0}번째 단계를 지웠습니다 — {1}."),
+            number, _narrator.Summary(removed, Numbers.Parameters));
+    }
+
+    /// <summary>Takes every step out, and says how many of them went.</summary>
+    private string ClearAll()
+    {
+        int count = Sequence.Count;
+
+        Sequence.Clear();
+
+        return string.Format(CultureInfo.CurrentCulture,
+            Text("Lathe_ChatClearedFormat", "단계를 모두 지웠습니다 — {0}단계."), count);
+    }
+
     /// <summary>Whether a line asks for the job the console kept from the last session.</summary>
-    private static bool IsContinue(string said) => said is "이어서" or "계속" or "불러오기" or "지난 작업";
+    private static bool IsContinue(string said) =>
+        (said.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? said)
+        is "이어서" or "계속" or "불러오기" or "지난";
 
     // ── The job the console keeps between sessions ──────
 

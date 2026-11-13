@@ -230,6 +230,28 @@ public partial class LatheMachineViewModel : ObservableObject
     /// </summary>
     public void Restart() => _takenThrough = -1;
 
+    /// <summary>
+    /// Redraws the bar from the steps a sequence holds — what the console calls after a step is taken
+    /// back out. The picture shows the job that is left, so undoing a misheard cut does not leave the
+    /// bar wearing it.
+    /// </summary>
+    /// <param name="steps">The cuts still in the sequence, in the order they are taken.</param>
+    public void ShowCuts(IEnumerable<LatheStep> steps)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+
+        _taken.Clear();
+        _takenThrough = -1;
+
+        foreach (LatheStep step in steps)
+        {
+            if (step.Operation is not null)
+                _taken.Add(step);
+        }
+
+        Redraw();
+    }
+
     // ── Drawing it ──────────────────────────────────────
 
     /// <summary>

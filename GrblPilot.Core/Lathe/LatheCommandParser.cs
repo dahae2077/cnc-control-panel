@@ -76,7 +76,16 @@ public sealed class LatheCommandParser : ILatheCommandParser
         string word = FirstToken(text, out string tail);
 
         if (!ByWord.TryGetValue(word, out LatheStepType type))
-            return LatheCommandResult.Invalid(LatheCommandError.UnknownWord);
+        {
+            // A turner says "외경은 16 30": the particle rides on the word rather than standing
+            // between it and its sizes.
+            string bare = Bare(word);
+
+            if (bare == word || !ByWord.TryGetValue(bare, out type))
+                return LatheCommandResult.Invalid(LatheCommandError.UnknownWord);
+
+            word = bare;
+        }
 
         return Build(type, word, tail, settings);
     }
@@ -374,6 +383,20 @@ public sealed class LatheCommandParser : ILatheCommandParser
 
         tail = text[(space + 1)..].Trim();
         return text[..space];
+    }
+
+    /// <summary>The particles that may still be stuck to the first word — "외경은", "나사를".</summary>
+    private static readonly string[] Particles = ["으로", "은", "는", "이", "가", "을", "를", "로", "만", "도"];
+
+    /// <summary>A word with its trailing particle taken off, or the word itself when it has none.</summary>
+    private static string Bare(string word)
+    {
+        string? particle = Particles
+            .OrderByDescending(particle => particle.Length)
+            .FirstOrDefault(particle => word.Length > particle.Length &&
+                                        word.EndsWith(particle, StringComparison.Ordinal));
+
+        return particle is null ? word : word[..^particle.Length];
     }
 
     /// <summary>
