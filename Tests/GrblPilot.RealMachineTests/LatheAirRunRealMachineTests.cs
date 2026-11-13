@@ -23,6 +23,7 @@ using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Lathe;
 using GrblPilot.Core.Protocol;
+using GrblPilot.Core.Safety;
 using GrblPilot.Infrastructure;
 using Xunit.Abstractions;
 
@@ -117,8 +118,7 @@ public class LatheAirRunRealMachineTests(ITestOutputHelper output)
             startWork = zeroed.ComputedWorkPosition;
 
             output.WriteLine($"work zero: WPos {Format(startWork.Value)} (taken at the current position)");
-            startWork.Value.X.Should().BeApproximately(0, ZeroToleranceMm, "X is the work zero");
-            startWork.Value.Z.Should().BeApproximately(0, ZeroToleranceMm, "Z is the work zero");
+            RequireWorkZero(startWork.Value);
 
             await protocol.SetRapidOverrideAsync(SlowRapidPercent);
             output.WriteLine($"rapid override: {SlowRapidPercent}% until the run ends");
@@ -187,6 +187,19 @@ public class LatheAirRunRealMachineTests(ITestOutputHelper output)
         await runner.StartAsync().WaitAsync(ProgramTimeout);
 
         runner.State.Should().Be(JobState.Completed, "the setup blocks must be acknowledged");
+    }
+
+    /// <summary>
+    /// The one gate the air run may not pass without: the program is in work coordinates, so it is
+    /// not sent unless the zero reads 0,0,0. This is the same rule the guarded session enforces
+    /// with <see cref="MotionSafetyException"/> before any jog.
+    /// </summary>
+    private static void RequireWorkZero(Point6D work)
+    {
+        if (Math.Abs(work.X) > ZeroToleranceMm || Math.Abs(work.Y) > ZeroToleranceMm ||
+            Math.Abs(work.Z) > ZeroToleranceMm)
+            throw new MotionSafetyException(
+                $"The work zero did not take: WPos {Format(work)} is not 0,0,0 — the program was not sent.");
     }
 
     /// <summary>The G54 offset as it stands, so the run can put it back.</summary>

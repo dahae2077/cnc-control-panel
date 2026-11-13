@@ -17,22 +17,26 @@ public class MotionSafetyGuardTests
 {
     private static readonly Point6D Origin = new() { X = 100, Y = -50, Z = 12.5 };
 
+    /// <summary>Armed with the work zero taken — the state a motion test must reach before a jog.</summary>
     private static MotionSafetyGuard Armed()
     {
         var guard = new MotionSafetyGuard();
         guard.Arm(Origin);
+        guard.MarkWorkZero(new Point6D());
         return guard;
     }
 
     [Fact]
     public void Arm_captures_the_origin_and_reports_armed()
     {
-        var guard = Armed();
+        var guard = new MotionSafetyGuard();
+        guard.Arm(Origin);
 
         guard.IsArmed.Should().BeTrue();
         guard.Origin.Should().Be(Origin);
         guard.LastPosition.Should().Be(Origin);
         guard.MaxTravelMm.Should().Be(5.0);
+        guard.IsWorkZeroSet.Should().BeFalse("arming captures the envelope; the work zero is a separate step");
     }
 
     [Fact]
@@ -44,6 +48,21 @@ public class MotionSafetyGuardTests
 
         guard.IsArmed.Should().BeFalse();
         guard.Origin.Should().BeNull();
+        guard.IsWorkZeroSet.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// The one refusal no test may bypass: a jog before the work zero is taken. Without it the
+    /// first program line is measured from whatever offset the last job left in G54.
+    /// </summary>
+    [Fact]
+    public void Jog_before_the_work_zero_is_refused()
+    {
+        var guard = new MotionSafetyGuard();
+        guard.Arm(Origin);
+
+        guard.Invoking(g => g.EnsureAllowed(new JogCommand('X', 1, 300)))
+             .Should().Throw<MotionSafetyException>().WithMessage("*work zero*");
     }
 
     [Fact]

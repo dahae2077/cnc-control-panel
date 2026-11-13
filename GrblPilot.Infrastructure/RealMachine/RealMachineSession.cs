@@ -57,9 +57,6 @@ public sealed class RealMachineSession : IAsyncDisposable
     /// <summary>The G54 offset before the test took the work zero, so the run can put it back.</summary>
     private Point6D? _previousG54;
 
-    /// <summary>True once <see cref="SetWorkZeroAsync"/> has taken the current position as zero.</summary>
-    private bool _workZeroSet;
-
     public RealMachineSession(ICommunicationService comms, IControllerProtocol controller,
                               IMotionSafetyGuard guard)
     {
@@ -150,7 +147,7 @@ public sealed class RealMachineSession : IAsyncDisposable
                 $"The work zero did not take: WPos {Describe(work)} is not 0,0,0.");
 
         WorkZero = work;
-        _workZeroSet = true;
+        _guard.MarkWorkZero(work);
         return work;
     }
 
@@ -218,7 +215,7 @@ public sealed class RealMachineSession : IAsyncDisposable
         }
 
         // The return is physical; this is the same place read in the work frame the run zeroed.
-        if (_workZeroSet)
+        if (_guard.IsWorkZeroSet)
         {
             ControllerState state = await WaitForStateAsync(
                 _ => true, TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
@@ -236,7 +233,7 @@ public sealed class RealMachineSession : IAsyncDisposable
     {
         Exception? returnFailure = null;
 
-        if (IsConnected && _guard.IsArmed)
+        if (IsConnected && _guard.IsArmed && _guard.IsWorkZeroSet)
         {
             try
             {

@@ -40,6 +40,7 @@
 | **한 번의 조그 ≤ 5 mm**, 시작점 기준 **누적 ≤ ±5 mm** | 같은 메서드. 투영 위치(`현재 + 거리`)가 원점 ±5 mm 를 벗어나면 거부 |
 | 5 mm 를 넘는 이동은 **전송 전에** 거부 | `GrblProtocol.JogAsync` 가 가드를 먼저 호출한다 — 호출자가 세션을 거치지 않고 프로토콜을 쥐어도 우회할 수 없다 |
 | 원시 모션 GCode 금지 | `GrblProtocol.SendLineAsync`/`SendAndWaitAsync`/`SendAndCollectAsync` 가 `G0·G1·G2·G3·G10·G28·G29·G30·G38·G53·G90·G91·$J=·$H` 를 거부 |
+| **영점 없이는 어떤 조그도 없다** | `MotionSafetyGuard.EnsureAllowed` 가 `IsWorkZeroSet` 을 먼저 본다 — `Arm` 만으로는 부족하고 `MarkWorkZero`(세션의 `SetWorkZeroAsync`) 뒤에만 이동이 허용된다. 프로토콜이 가드를 쥐고 있어도 우회할 수 없다 |
 | 위치가 봉투를 벗어나면 **즉시 실패** | `RecordPosition` 이 보고된 위치를 검사한다 — 가드를 우회한 이동이 있었다는 뜻이므로 테스트를 계속하지 않는다 |
 | 원위치 복귀는 **검증까지** | `ReturnToOriginAsync` 는 축별로 되돌린 뒤 `VerifyAtOriginAsync` 로 0.05 mm 이내인지 확인한다 |
 | 실패해도 복귀 시도 | 테스트가 중간에 던져도 `await using` 의 `DisposeAsync` 가 복귀를 시도한다 |

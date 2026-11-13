@@ -30,8 +30,25 @@ public interface IMotionSafetyGuard
     /// <summary>The latest position reported by the controller.</summary>
     Point6D? LastPosition { get; }
 
+    /// <summary>
+    /// True once the current position has been taken as the work zero (<see cref="MarkWorkZero"/>).
+    /// No jog is allowed before that: a test that starts from an unknown offset can drive the
+    /// machine into its own frame on the first rapid.
+    /// </summary>
+    bool IsWorkZeroSet { get; }
+
+    /// <summary>The work position the run took as zero, or null before it was taken.</summary>
+    Point6D? WorkZero { get; }
+
     /// <summary>Capture the position every later move is measured against. Requires a known position.</summary>
     void Arm(Point6D origin);
+
+    /// <summary>
+    /// Record that the controller has taken <paramref name="work"/> as the work zero (a G-code
+    /// <c>G10 L20</c> block). From here on jogging is allowed; before it, <see cref="EnsureAllowed"/>
+    /// refuses every move.
+    /// </summary>
+    void MarkWorkZero(Point6D work);
 
     /// <summary>Stop guarding (the link is closed or the session is over).</summary>
     void Disarm();

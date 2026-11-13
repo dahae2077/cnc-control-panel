@@ -47,6 +47,12 @@ public sealed class MotionSafetyGuard : IMotionSafetyGuard
 
     public Point6D? LastPosition { get; private set; }
 
+    /// <summary>True once the current position has been taken as the work zero.</summary>
+    public bool IsWorkZeroSet { get; private set; }
+
+    /// <summary>The work position the run took as zero, or null before it was taken.</summary>
+    public Point6D? WorkZero { get; private set; }
+
     /// <inheritdoc />
     public void Arm(Point6D origin)
     {
@@ -56,6 +62,23 @@ public sealed class MotionSafetyGuard : IMotionSafetyGuard
         Origin = origin;
         LastPosition = origin;
         IsArmed = true;
+
+        // A new run has to take its own zero; an earlier run's zero must not carry over.
+        IsWorkZeroSet = false;
+        WorkZero = null;
+    }
+
+    /// <inheritdoc />
+    public void MarkWorkZero(Point6D work)
+    {
+        if (!IsArmed)
+            throw new MotionSafetyException("The guard is not armed; a work zero means nothing without an armed envelope.");
+
+        if (!IsFinite(work))
+            throw new MotionSafetyException("The work zero is not a finite point.");
+
+        WorkZero = work;
+        IsWorkZeroSet = true;
     }
 
     /// <inheritdoc />
@@ -64,6 +87,8 @@ public sealed class MotionSafetyGuard : IMotionSafetyGuard
         IsArmed = false;
         Origin = null;
         LastPosition = null;
+        IsWorkZeroSet = false;
+        WorkZero = null;
     }
 
     /// <inheritdoc />
@@ -88,6 +113,14 @@ public sealed class MotionSafetyGuard : IMotionSafetyGuard
     {
         if (!IsArmed || Origin is not { } origin || LastPosition is not { } last)
             throw new MotionSafetyException("The motion guard is not armed; refusing to move.");
+
+        // The one thing no test may skip: where the work zero is. Without it a program's first
+        // G0 is measured from whatever offset the last job left behind, which is how a machine
+        // gets driven into its own table.
+        if (!IsWorkZeroSet)
+            throw new MotionSafetyException(
+                "The work zero has not been taken; refusing to move. " +
+                "A motion test must send its G-code zero (G54 + G10 L20 P0 X0 Y0 Z0) first.");
 
         char axis = char.ToUpperInvariant(command.Axis);
 
