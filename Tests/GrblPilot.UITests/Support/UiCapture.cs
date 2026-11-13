@@ -72,16 +72,23 @@ internal static class UiCapture
     /// A control with a transparent background comes out transparent, and a viewer shows that as white
     /// (measured on the program listing). Read the colours, not the background, in such a PNG.
     /// <para>
-    /// The element is copied out through a <see cref="VisualBrush"/>, <b>not</b> rendered directly:
-    /// both <c>RenderTargetBitmap.Render(visual)</c> and the brush work in the visual's <b>parent</b>
-    /// coordinates, so an element that sits away from its parent's origin is shifted by that offset and
-    /// a bitmap of its own size comes back empty. Measured on the THC panel of the shell (311x133,
-    /// <c>iss-0031</c>): the direct render left a 290-byte single-colour PNG that a person could not
-    /// judge, which is worse than no picture at all — it reads as "the panel is blank". Putting the
-    /// brush's viewbox on the element's rectangle <b>including</b> its offset, and filling the bitmap
-    /// with it, takes the offset out. Measured side by side on a 200x130 control at (200,180) — opaque
-    /// pixels out of 31200: direct render 0 · viewbox at the origin 0 · viewbox at the offset 31196 ·
-    /// cropping a render of the whole window 31200.
+    /// The pixels are cut out of a render of the <b>root</b> the control hangs from — its window, or a
+    /// popup's own root — rather than out of a render aimed at the control. Two things are wrong with
+    /// aiming at the control. Its content is drawn in the control's <b>parent</b> coordinates, so it
+    /// comes back shifted and a bitmap of its own size is empty (the THC panel, 311x133 at (200,180),
+    /// <c>iss-0031</c>); the brush-over-the-offset trick below answers that. And even with the offset
+    /// taken out, a control's own controls can be left behind: the lathe talk panel (398x323) came out
+    /// with its echo box, its talk and its help line but with the input row — a field and two keys —
+    /// as a transparent band whose only painted pixels were the 155 of the button's label, while the
+    /// same panel inside a window render had all of it (measured 2026-11-14). Cutting the control out
+    /// of the root render has every one of them, and it was already the most complete of the four
+    /// methods measured on the THC panel (31200 opaque pixels of 31200, against 31196 for the brush
+    /// over the offset). The control has to be inside the root; one scrolled or clipped out of view is
+    /// refused rather than captured as its own empty rectangle.
+    /// </para>
+    /// <para>
+    /// A control with no presentation source yet (laid out, not on screen) falls back to the brush: it
+    /// is the only one of the two that can draw what no window is showing.
     /// </para>
     /// </remarks>
     public static void Element(FrameworkElement element, string automationId, Action pump, string path)
@@ -101,7 +108,49 @@ internal static class UiCapture
                 $"'{automationId}' has no size ({width}x{height}); it is not laid out, or not visible " +
                 "(a collapsed control is 0x0 — show it before capturing it)");
 
-        // Where the element sits in its parent; the render has to be moved back by exactly this much.
+        if (PresentationSource.FromVisual(element)?.RootVisual is FrameworkElement root)
+        {
+            Save(Cut(root, element, width, height, automationId), path);
+            return;
+        }
+
+        Save(Render(element, width, height), path);
+    }
+
+    /// <summary>The control's own rectangle, cut out of one render of the root it hangs from.</summary>
+    private static BitmapSource Cut(FrameworkElement root, FrameworkElement element,
+                                    int width, int height, string automationId)
+    {
+        int rootWidth = Math.Max(1, (int)Math.Ceiling(root.ActualWidth));
+        int rootHeight = Math.Max(1, (int)Math.Ceiling(root.ActualHeight));
+
+        var bitmap = new RenderTargetBitmap(rootWidth, rootHeight, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(root);
+
+        Point at = ReferenceEquals(root, element)
+            ? new Point(0, 0)
+            : element.TransformToAncestor(root).Transform(new Point(0, 0));
+
+        int x = (int)Math.Round(at.X);
+        int y = (int)Math.Round(at.Y);
+
+        if (x < 0 || y < 0 || x + width > rootWidth || y + height > rootHeight)
+            throw new InvalidOperationException(
+                $"'{automationId}' is not inside the {root.GetType().Name} it hangs from " +
+                $"({x},{y} {width}x{height} in {rootWidth}x{rootHeight}): it is scrolled or clipped out " +
+                "of view, so the picture would be a piece of something else");
+
+        return new CroppedBitmap(bitmap, new Int32Rect(x, y, width, height));
+    }
+
+    /// <summary>
+    /// The control alone, through a <see cref="VisualBrush"/> whose viewbox is its place in its parent —
+    /// what to take when the control is not in a window yet.
+    /// </summary>
+    private static RenderTargetBitmap Render(FrameworkElement element, int width, int height)
+    {
+        // Both RenderTargetBitmap.Render and the brush work in the element's parent coordinates, so the
+        // viewbox has to be moved by exactly the element's offset.
         Vector offset = VisualTreeHelper.GetOffset(element);
 
         var drawing = new DrawingVisual();
@@ -120,11 +169,11 @@ internal static class UiCapture
         var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(drawing);
 
-        Save(bitmap, path);
+        return bitmap;
     }
 
     /// <summary>Encode the frame as a PNG where the bundle expects it.</summary>
-    private static void Save(RenderTargetBitmap bitmap, string path)
+    private static void Save(BitmapSource bitmap, string path)
     {
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
