@@ -45,18 +45,33 @@ public sealed class LatheConversationViewModelTests : IDisposable
 
         answer.Should().Contain("외경 20 16 30").And.Contain("나사 M16 15").And.Contain("재질 알루미늄");
         answer.Should().Contain("마지막 지워").And.Contain("2번 지워").And.Contain("전부 지워");
-        answer.Should().Contain("아는 말", "the vocabulary is still listed, with the examples");
         answer.Split('\n').Should().Contain("외경 20 16 30", "each example sits on a line of its own");
         answer.Should().NotContain("단면 0.5 ·", "the examples are a list, not one wrapped paragraph");
+    }
 
-        // The known words are the same problem: fourteen of them on one dotted line wrap into a block
-        // in the narrow chat panel, so they come three to a line.
-        answer.Split('\n').Should().Contain("아는 말 — 단면 · 외경 · 단차", "the words start the first row");
-        answer.Split('\n').Should().Contain("홈 · 절단 · 내경", "and run on in rows of three");
-        answer.Split('\n')
-            .Where(line => line.Contains(" · ", StringComparison.Ordinal))
-            .Should().OnlyContain(line => line.Split(" · ").Length <= 3,
-                "no line of the answer carries more than three words");
+    /// <summary>
+    /// Every word the parser knows is shown by its own example line — so "도움" does not have to list
+    /// the words a second time under "아는 말". The examples are the list: a word lost from them is a
+    /// word a turner cannot find.
+    /// </summary>
+    [Fact]
+    public void TheHelp_ShowsEveryKnownWord_AsAnExample_AndDoesNotListThemAgain()
+    {
+        LatheConversationViewModel talk = Talk;
+        ILatheCommandParser parser = _services.GetRequiredService<ILatheCommandParser>();
+        parser.Keywords.Should().NotBeEmpty("otherwise this test proves nothing");
+
+        talk.Submit("도움", Settings);
+
+        string answer = talk.Lines[^1].Text;
+        string[] lines = answer.Split('\n');
+
+        foreach (string word in parser.Keywords)
+            lines.Should().Contain(line => line.Split(' ')[0] == word,
+                "the parser knows '{0}', so an example of it starts a line of the answer", word);
+
+        answer.Should().NotContain("아는 말",
+            "the examples already say every word — listing them again makes the answer read twice");
     }
 
     /// <summary>

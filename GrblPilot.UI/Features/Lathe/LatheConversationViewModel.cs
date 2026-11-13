@@ -72,13 +72,6 @@ public partial class LatheConversationViewModel : ObservableObject
         ("메모", "메모 첫 면"),
     ];
 
-    /// <summary>
-    /// How many known words "도움" puts on one line — the same reason the samples run one to a line:
-    /// in the narrow chat panel one dotted line of fourteen words wraps into a block a turner cannot
-    /// find a word in.
-    /// </summary>
-    private const int WordsPerLine = 3;
-
     /// <summary>The words that put a step back out, as a turner says them — "지워", "지워줘", "지우세요".</summary>
     private static readonly string[] CorrectionStems = ["지워", "지우", "삭제", "취소", "되돌"];
 
@@ -127,21 +120,13 @@ public partial class LatheConversationViewModel : ObservableObject
 
     /// <summary>
     /// The whole vocabulary with an example of each, and the words that take a step back out — the
-    /// answer to "도움", and the only place the full list is said. The examples run one word to a
-    /// line, and the known words three to a line, so neither is a block a turner cannot find their
-    /// word in.
+    /// answer to "도움", and the only place the full list is said. Each word is shown once, through an
+    /// example of it: the known words are the examples, not a second list under them.
     /// </summary>
     public string Vocabulary =>
         Text("Lathe_ChatHelpFormat", "쓸 수 있는 말 전부 —")
         + "\n" + string.Join("\n", Examples.Select(example => example.Sample))
-        + "\n\n" + string.Format(CultureInfo.CurrentCulture,
-            Text("Lathe_ChatHelpWordsFormat", "아는 말 — {0}"),
-            string.Join("\n", InRows(_parser.Keywords, WordsPerLine)))
-        + "\n" + Text("Lathe_ChatHelpFix", "고치기 — 마지막 지워 · 2번 지워 · 전부 지워, 또는 되돌리기 버튼.");
-
-    /// <summary>The words in rows of <paramref name="perLine"/>, each row one line, dotted like a list.</summary>
-    private static IEnumerable<string> InRows(IReadOnlyList<string> words, int perLine) =>
-        words.Chunk(perLine).Select(row => string.Join(" · ", row));
+        + "\n\n" + Text("Lathe_ChatHelpFix", "고치기 — 마지막 지워 · 2번 지워 · 전부 지워, 또는 되돌리기 버튼.");
 
     /// <summary>Takes the typed line away without saying it.</summary>
     [RelayCommand]

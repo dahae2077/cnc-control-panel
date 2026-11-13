@@ -421,7 +421,6 @@
     <sys:String x:Key="Lathe_ChatGreeting">What shall we cut? Say it in words — the console turns it into a step and reads it back.</sys:String>
     <sys:String x:Key="Lathe_ChatHint">Korean words — try: 단면 0.5 · 외경 16 30. Say help for every word.</sys:String>
     <sys:String x:Key="Lathe_ChatHelpFormat">All the words —</sys:String>
-    <sys:String x:Key="Lathe_ChatHelpWordsFormat">The words — {0}</sys:String>
     <sys:String x:Key="Lathe_ChatHelpFix">To correct — 마지막 지워 · 2번 지워 · 전부 지워, or the Undo button.</sys:String>
     <sys:String x:Key="Lathe_ChatEmpty">Say what to cut — e.g. taper 16 30, or help.</sys:String>
     <sys:String x:Key="Lathe_ChatUnknownFormat">'{0}' is not a word the console knows. Say help to see the words it does.</sys:String>
