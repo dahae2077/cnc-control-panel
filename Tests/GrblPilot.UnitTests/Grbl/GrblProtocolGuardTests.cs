@@ -25,6 +25,22 @@ public class GrblProtocolGuardTests
         var guard = new MotionSafetyGuard();
         guard.Arm(new Point6D { X = 10, Y = 10, Z = 10 });
 
+        // Arming only captures the envelope — the guard refuses every motion until the session has
+        // taken its G-code zero (G10 L20 P0 X0 Y0 Z0), so a servable jog needs both steps.
+        guard.MarkWorkZero(new Point6D());
+
+        return (new GrblProtocol(stream, motionGuard: guard), stream);
+    }
+
+    /// <summary>Armed but with no work zero taken — the state that must refuse every move.</summary>
+    private static (GrblProtocol Protocol, ICommunicationStream Stream) BuildWithoutWorkZero()
+    {
+        var stream = Substitute.For<ICommunicationStream>();
+        stream.IsOpen.Returns(true);
+
+        var guard = new MotionSafetyGuard();
+        guard.Arm(new Point6D { X = 10, Y = 10, Z = 10 });
+
         return (new GrblProtocol(stream, motionGuard: guard), stream);
     }
 
@@ -34,6 +50,17 @@ public class GrblProtocolGuardTests
         var (protocol, stream) = Build();
 
         Func<Task> jog = () => protocol.JogAsync(new JogCommand('X', 6, 300));
+
+        await jog.Should().ThrowAsync<MotionSafetyException>();
+        stream.DidNotReceive().WriteCommand(Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task A_jog_before_the_work_zero_never_reaches_the_stream()
+    {
+        var (protocol, stream) = BuildWithoutWorkZero();
+
+        Func<Task> jog = () => protocol.JogAsync(new JogCommand('X', 1, 300));
 
         await jog.Should().ThrowAsync<MotionSafetyException>();
         stream.DidNotReceive().WriteCommand(Arg.Any<string>());
