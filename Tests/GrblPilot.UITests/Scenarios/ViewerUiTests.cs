@@ -286,6 +286,11 @@ public sealed class ViewerUiTests(ITestOutputHelper output) : UiTestBase(output)
             canvas.RenderSize.Width.Should().BeGreaterThan(0d, "the pane must be on screen");
             canvas.RenderSize.Height.Should().BeGreaterThan(0d);
 
+            // The canvas answers its own keys — Esc drops the measurement (see ToolpathCanvas.OnKeyDown).
+            // A canvas that cannot take focus never sees them, so the picture would look right and the
+            // key would do nothing.
+            canvas.Focusable.Should().BeTrue("the canvas must be able to take the keys it handles");
+
             // Panning slides the camera: without a pane size to measure the drag against there is
             // nothing to move it by and the drag is a no-op.
             Vector3 target = viewModel.Camera.Target;
