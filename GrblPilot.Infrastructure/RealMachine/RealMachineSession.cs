@@ -83,6 +83,14 @@ public sealed class RealMachineSession : IAsyncDisposable
     public Point6D? WorkZero { get; private set; }
 
     /// <summary>
+    /// The guarded protocol the session was built on, for tests that exercise real-time commands
+    /// (feed hold, cycle start, jog cancel, reset, overrides). It is not a way around the guard: the
+    /// same instance refuses raw motion lines and checks every jog, and <see cref="DisposeAsync"/>
+    /// still returns the machine to the origin.
+    /// </summary>
+    internal IControllerProtocol Controller => _controller;
+
+    /// <summary>
     /// Open the fixed <see cref="RealMachineEndpoint"/> link, identify the controller, require
     /// <see cref="ControllerStatus.Idle"/> and arm the motion guard where the machine stands.
     /// </summary>

@@ -56,6 +56,96 @@ public class GrblProtocolTests
     }
 
     [Fact]
+    public async Task FeedHoldAsync_SendsFeedHoldByte()
+    {
+        var stream = CreateMockStream();
+        var protocol = new GrblProtocol(stream);
+
+        await protocol.FeedHoldAsync();
+
+        stream.Received(1).WriteByte(GrblConstants.CMD_FEED_HOLD);
+        protocol.Dispose();
+    }
+
+    [Fact]
+    public async Task CycleStartAsync_SendsCycleStartByte()
+    {
+        var stream = CreateMockStream();
+        var protocol = new GrblProtocol(stream);
+
+        await protocol.CycleStartAsync();
+
+        stream.Received(1).WriteByte(GrblConstants.CMD_CYCLE_START);
+        protocol.Dispose();
+    }
+
+    [Fact]
+    public async Task JogCancelAsync_SendsJogCancelByte()
+    {
+        var stream = CreateMockStream();
+        var protocol = new GrblProtocol(stream);
+
+        await protocol.JogCancelAsync();
+
+        stream.Received(1).WriteByte(GrblConstants.CMD_JOG_CANCEL);
+        protocol.Dispose();
+    }
+
+    // Grbl has no "set this override to N%" frame: a target is walked in 10% coarse steps and then
+    // 1% fine steps. Getting that split wrong leaves the dial and the controller disagreeing.
+    [Fact]
+    public async Task StepFeedOverrideAsync_WalksCoarseThenFineSteps()
+    {
+        var stream = CreateMockStream();
+        var protocol = new GrblProtocol(stream);
+
+        await protocol.StepFeedOverrideAsync(12);
+
+        Received.InOrder(() =>
+        {
+            stream.WriteByte(GrblConstants.CMD_OVERRIDE_FEED_COARSE_PLUS);
+            stream.WriteByte(GrblConstants.CMD_OVERRIDE_FEED_FINE_PLUS);
+            stream.WriteByte(GrblConstants.CMD_OVERRIDE_FEED_FINE_PLUS);
+        });
+        stream.DidNotReceive().WriteByte(GrblConstants.CMD_OVERRIDE_FEED_COARSE_MINUS);
+        protocol.Dispose();
+    }
+
+    [Fact]
+    public async Task StepSpindleOverrideAsync_NegativeDeltaUsesMinusSteps()
+    {
+        var stream = CreateMockStream();
+        var protocol = new GrblProtocol(stream);
+
+        await protocol.StepSpindleOverrideAsync(-21);
+
+        Received.InOrder(() =>
+        {
+            stream.WriteByte(GrblConstants.CMD_OVERRIDE_SPINDLE_COARSE_MINUS);
+            stream.WriteByte(GrblConstants.CMD_OVERRIDE_SPINDLE_COARSE_MINUS);
+            stream.WriteByte(GrblConstants.CMD_OVERRIDE_SPINDLE_FINE_MINUS);
+        });
+        stream.DidNotReceive().WriteByte(GrblConstants.CMD_OVERRIDE_SPINDLE_COARSE_PLUS);
+        protocol.Dispose();
+    }
+
+    [Theory]
+    [InlineData(25, GrblConstants.CMD_OVERRIDE_RAPID_LOW)]
+    [InlineData(50, GrblConstants.CMD_OVERRIDE_RAPID_MEDIUM)]
+    [InlineData(100, GrblConstants.CMD_OVERRIDE_RAPID_RESET)]
+    [InlineData(37, GrblConstants.CMD_OVERRIDE_RAPID_RESET)]
+    public async Task SetRapidOverrideAsync_MapsTheControllersThreeStops(int percent, byte expected)
+    {
+        var stream = CreateMockStream();
+        var protocol = new GrblProtocol(stream);
+
+        await protocol.SetRapidOverrideAsync(percent);
+
+        stream.Received(1).WriteByte(expected);
+        protocol.Dispose();
+    }
+
+    [Fact]
     public async Task GetIdentityAsync_SendsDollarI()
     {
         var stream = CreateMockStream();

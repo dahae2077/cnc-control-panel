@@ -44,9 +44,38 @@
 | 위치가 봉투를 벗어나면 **즉시 실패** | `RecordPosition` 이 보고된 위치를 검사한다 — 가드를 우회한 이동이 있었다는 뜻이므로 테스트를 계속하지 않는다 |
 | 원위치 복귀는 **검증까지** | `ReturnToOriginAsync` 는 축별로 되돌린 뒤 `VerifyAtOriginAsync` 로 0.05 mm 이내인지 확인한다 |
 | 실패해도 복귀 시도 | 테스트가 중간에 던져도 `await using` 의 `DisposeAsync` 가 복귀를 시도한다 |
-| 홈·리셋·프로그램 스트리밍 없음 | 세션 표면에 아예 없다. 필요한 테스트는 손으로 돌린다 |
+| 홈·리셋·프로그램 스트리밍 없음 (공개 표면) | 공개 세션 표면에는 아예 없다. 실시간 시험은 `internal Controller`(같은 링크·같은 가드)로 프로토콜을 직접 쓴다 — `Tests/GrblPilot.RealMachineTests/RealtimeTests.cs` |
 
 조그 이송은 `RealMachineSession.JogFeedRate`(300 mm/min)로 고정된다.
+
+## 실시간 명령 — 실기 계약 (2026-11-14 실측)
+
+`GrblProtocol` 의 실시간 바이트는 컨트롤러가 **ack 하지 않는다**. 증거는 그 뒤의 상태 보고뿐이므로
+`RealtimeTests`(`[RealMachineFact]`, 5건)는 모두 `?`/`0x87` 응답의 상태·`Ov:` 값으로 단언한다.
+
+| 명령 | 실기 동작 | 실측 |
+|------|-----------|------|
+| 피드 홀드 `0x82` | 정지 중에도 `Hold` 로 들어가고 `?` 가 계속 `Hold` 를 답한다. 사이클 시작 `0x81` 이 `Idle` 로 돌린다 | Hold → Idle, 위치 불변 |
+| 조그 취소 `0x85` | 조그 중 `Jog` 상태·라이브 `MPos` 를 보고하고, `0x85` 가 명령 끝 전에 세운다 | `$J=G91 X4 F30` → Jog (X0.028) → `0x85` → Idle (X0.670) |
+| 피드 홀드 vs 조그 | **grblHAL 은 `STATE_JOG` 에서 피드 홀드를 무시한다**(`state_machine.c`). 조그 정지는 `0x85` 하나다 — 앱의 `JogViewModel` 이 그렇게 배선돼 있다 | 홀드 후에도 `Jog` 유지 |
+| 오버라이드 | `0x91/0x92/0x93/0x94`, `0x96/0x97/0x95`, `0x9A…` 가 다음 `Ov:` 에 그대로 실린다 | feed 100→110→90, spindle 100→110, rapid 100→50→25 |
+| 소프트 리셋 `0x18` (Idle) | 배너가 돌아오고 상태는 `Idle`. 알람 없음, 위치 불변. `ResetReceived` 는 배너와 별개로 송신 측에서도 발화한다 | Idle → Idle |
+| 소프트 리셋 `0x18` (조그 중) | `ALARM:3`(AbortCycle) — 위치가 손실됐을 수 있다는 뜻이다. `$X` 로 해제하면 `Idle`, `G54` 영점은 유지된다 | Alarm:3 (X0.237) → `$X` → Idle → 원위치 복귀 |
+
+- **프로그램 이동 중 홀드는 이 시험 범위 밖**이다: 가드가 원시 `G1` 을 거부하므로(위 모션 안전 계약)
+  실기 시험 세션으로는 만들 수 없다. 그 경로는 공중 주행 게이트(`GRBLPILOT_REAL_AIRRUN=1`)나
+  시뮬레이터 UI 시나리오가 덮는다.
+- 조그 시험은 X +4 mm · F30(8초)로 하고 취소·리셋 모두 5 mm 봉투 안에서 끝난다. 리셋 시험의
+  `finally` 는 `$X`, 조그 시험의 `finally` 는 `0x85`, 홀드 시험의 `finally` 는 `0x81` 을 보내
+  다음 시험이 `Idle` 에서 시작하게 한다.
+
+검증:
+
+```powershell
+$env:GRBLPILOT_REAL_MACHINE = "1"
+dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~Realtime" `
+  --logger "console;verbosity=detailed"
+```
 
 ## 공중 주행(air run) — 대화 시퀀스를 실기에서 확인
 
@@ -125,6 +154,9 @@ dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~Connec
 
 # 가드된 모션 ±5 mm + 원위치 복귀
 dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~Motion"
+
+# 실시간 명령 — hold/resume, jog cancel, override, reset, ALARM:3 복구
+dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~Realtime"
 ```
 
 - `GRBLPILOT_REAL_MACHINE=1` 이 없으면 `[RealMachineFact]` 가 `Skip` 사유와 함께 건너뛴다.
