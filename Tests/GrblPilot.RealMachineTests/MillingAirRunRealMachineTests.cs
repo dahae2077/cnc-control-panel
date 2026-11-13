@@ -73,6 +73,12 @@ public class MillingAirRunRealMachineTests(ITestOutputHelper output)
 
         var protocol = new GrblProtocol(new NullCommunicationStream());
         var runner = new JobRunner(protocol, new GCodeStreamer(protocol));
+
+        // The controller's own words when it refuses a line: the run ends in Error and this is the
+        // only place the reason is written down.
+        protocol.ErrorReceived += (_, code) => output.WriteLine($"controller refused a line: error:{code}");
+        protocol.MessageReceived += (_, message) => output.WriteLine($"controller: {message}");
+
         var comms = new CommunicationService(
             [new TelnetStreamConnector(new StreamFactory(), RealMachineEndpoint.StreamType,
                                        RealMachineEndpoint.Port)],
@@ -81,6 +87,13 @@ public class MillingAirRunRealMachineTests(ITestOutputHelper output)
         double originalMode = double.NaN;
         Point6D? previousG54 = null;
         Point6D? startWork = null;
+
+        // The app polls the machine's state the whole time it is connected (StatusPollingService,
+        // 250 ms). The run needs those reports: the acknowledgement of a line that is still standing
+        // in the planner queue arrives only when the machine reaches it, and the runner tells that
+        // apart from a dead link by the state being reported (JobRunner.KeepWaitingWhenLate).
+        using var polling = new CancellationTokenSource();
+        Task? poll = null;
 
         try
         {
@@ -121,10 +134,15 @@ public class MillingAirRunRealMachineTests(ITestOutputHelper output)
             await protocol.SetRapidOverrideAsync(AirRunSupport.SlowRapidPercent);
             output.WriteLine($"rapid override: {AirRunSupport.SlowRapidPercent}% until the run ends");
 
+            // From here the machine only answers program lines, so the app's own status polling
+            // starts now — it is what tells a late acknowledgement apart from a dead link.
+            poll = PollStatusAsync(protocol, polling.Token);
+
             runner.LoadProgram(program.Lines, "milling air run");
             await runner.StartAsync().WaitAsync(ProgramTimeout);
             runner.State.Should().Be(JobState.Completed,
-                "every line must be acknowledged — an error or an alarm ends the run");
+                $"every line must be acknowledged — stopped at line {runner.CurrentLine} of " +
+                $"{runner.TotalLines}; an error or an alarm ends the run");
 
             ControllerState traced = await AirRunSupport.WaitForIdleAsync(protocol, AirRunSupport.IdleTimeout);
             output.WriteLine($"after the air run: state {traced.State}, " +
@@ -153,8 +171,42 @@ public class MillingAirRunRealMachineTests(ITestOutputHelper output)
             await AirRunSupport.RestoreAsync(output, protocol, comms, runner, ProgramTimeout,
                                              originalMode, previousG54, startWork,
                                              MillingAirRun.ReturnProgram);
+
+            polling.Cancel();
+            if (poll is not null)
+            {
+                try { await poll; }
+                catch (OperationCanceledException) { }
+            }
+
             await comms.DisconnectAsync();
             protocol.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Ask for a status report four times a second, as the app's <c>StatusPollingService</c> does —
+    /// the reports are what tell a late acknowledgement apart from a link that stopped answering.
+    /// </summary>
+    private static async Task PollStatusAsync(IControllerProtocol protocol, CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await protocol.StatusReportAsync(ct);
+                await Task.Delay(TimeSpan.FromMilliseconds(250), ct);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                // The link went away; the run's own checks report that.
+                _ = ex;
+                return;
+            }
         }
     }
 

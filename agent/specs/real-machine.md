@@ -176,6 +176,32 @@ dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~LatheA
 | M6 공구교체 대기 | **공중 주행으로 덮지 않는다** — `LatheAirRun.Refusals` 가 M6 를 거부한다(공중 주행 계약). 이 경로는 시뮬레이터 시나리오(`Tests/GrblPilot.IntegrationTests/Scenarios/ManualToolChangeScenarioTests.cs`)가 고정한다. 실기에서 재려면 `$341` 값 확인과 **모션 없는 M6 단독** 시험이 따로 필요하다 |
 | 운용자 | 소재·공구 없음, Z 가 세로축이므로 Z −8..+2 여유 확인, 비상정지 앞에 선다 |
 
+### 밀링 헛돌리기 (2026-11-14 실측)
+
+`Tests/GrblPilot.RealMachineTests/MillingAirRunRealMachineTests` — 콘솔과 같은 조립(소재·공구 →
+`MillingAdvisor` 추천 적용)으로 만든 면치기 잡을 `MillingAirRun.Program` 으로 소재 위 10mm 에서 흘린다.
+실측: 24×16×20 소재, 6mm 엔드밀, 깊이 0.5, 47줄, 1 m 47 s(예상 95 s + 복귀) — 4차 실행 통과.
+
+| 항목 | 값 |
+|------|-----|
+| 게이트 | `GRBLPILOT_REAL_MACHINE=1` **그리고** `GRBLPILOT_REAL_AIRRUN=1` |
+| 프레임 | `$32=0`(밀링) 으로 읽고 되돌린다. 프로그램은 `G21 G90 G17`, `M3/M5` 없음(수동 스핀들) |
+| 사전 점검 | `MillingAirRun.Refusals(program, MillingAirRun.Box(job, height))` — 상자 밖 이동 · `G7/G8/G10/G18/G19` · `G28/G30` · `G53` · `G91` · `G92` · `M3/M4/M6/M7/M8` · `A/B/C/U/V/W` 를 보내기 전에 거부. 상자는 잡 상자를 프로그램과 같은 만큼 들어올린 것 |
+| 행정 | `$130–$132` 을 읽어 경로 폭이 축 행정 − 2×5mm 안인지 확인한다. 이 기계는 **호밍 없음**(`$22=0`)이라 기계 좌표에 고정 원점이 없다 — 영점은 지금 서 있는 자리에 잡으므로 운용자가 그 자리 주변 여유(약 30mm)를 확인한다 |
+| 영점·복귀 | 모션 전 `G21 G90 G54 G10 L20 P0 X0 Y0 Z0`, 끝나면 `MillingAirRun.ReturnProgram`(G0 Z → G0 X Y)으로 0.05mm 이내 복귀, G54·`$32`·래피드 오버라이드 원복 |
+| 이송 | 래피드 25%, 절삭 피드는 추천값(이 시험 F300·플런지 F100) |
+| 운용자 | 소재·공구 없음, 헤드를 +X/+Y/+Z 로 30mm 이상 남겨 두고, 비상정지 앞에 선다 |
+
+- **`ok` 는 "플래너에 들어갔다"이지 "끝났다"가 아니다** — 47줄짜리 프로그램은 100블록 플래너에 통째로
+  들어가고, 마지막 `M30` 의 `ok` 는 기계가 그 줄에 닿을 때(95초 뒤) 온다. 첫 두 실행은 30초 ack
+  타임아웃으로 `Error` 가 났고 **그때도 기계는 프로그램을 끝까지 정상 주행했다**(실측). `JobRunner` 는
+  이제 상태 보고가 `Run` 이면 계속 기다린다(`KeepWaitingWhenLate`) — 링크가 죽는 것은
+  `ILinkWatchdog` 이 끝낸다. 시험은 앱과 같이 `StatusPollingService`(250ms)에 해당하는 상태 질의를
+  돌려 그 보고를 만든다. 폴링을 접속 직후(식별·설정 읽기 전)에 시작하면 `$I`·설정 응답과 섞여
+  `GetIdentityAsync` 가 null 이 된다 — 프로그램을 보내기 직전에 시작한다.
+- **복귀 뒤 상태** — `M30` 뒤 `[MSG:Pgm End]`, Idle, WPos 0,0,0. 복귀·원복까지 끝나면 기계는 시험
+  전 자리로 돌아온다.
+
 
 ## 앱 UI 경로 (2026-11-14 확인)
 
@@ -219,6 +245,9 @@ dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~LinkLo
 # 공중 주행 — 대화 18줄 + 긴 서펜타인 807줄(일시정지/재개). 두 번째 게이트가 더 필요하다
 $env:GRBLPILOT_REAL_AIRRUN = "1"
 dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~LatheAirRun"
+
+# 밀링 헛돌리기 — 콘솔의 면치기 잡 47줄을 소재 위 10mm 에서 (약 2분)
+dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~MillingAirRun"
 ```
 
 - `GRBLPILOT_REAL_MACHINE=1` 이 없으면 `[RealMachineFact]` 가 `Skip` 사유와 함께 건너뛴다.

@@ -36,6 +36,12 @@ public sealed class JobRunner : IJobRunner
     /// </summary>
     private JobState? _abortState;
 
+    /// <summary>
+    /// The last status report, so a late acknowledgement can be read against what the machine is
+    /// doing (see <see cref="KeepWaitingWhenLate"/>).
+    /// </summary>
+    private ControllerState? _lastReport;
+
     public JobRunner(IControllerProtocol controller, GCodeStreamer streamer, ILinkWatchdog? watchdog = null)
     {
         _controller = controller;
@@ -229,8 +235,7 @@ public sealed class JobRunner : IJobRunner
                     await Task.Delay(50, token).ConfigureAwait(false);
 
                 var ack = await _streamer
-                    .SendAndAwaitAckAsync(_lines[_currentLine], token,
-                        () => State is JobState.Paused or JobState.AwaitingToolChange)
+                    .SendAndAwaitAckAsync(_lines[_currentLine], token, KeepWaitingWhenLate)
                     .ConfigureAwait(false);
 
                 if (ack != GCodeStreamer.LineAck.Acknowledged)
@@ -299,6 +304,8 @@ public sealed class JobRunner : IJobRunner
     /// </remarks>
     private void OnStatusReport(object? sender, ControllerState report)
     {
+        _lastReport = report;
+
         // The app may have missed the ALARM line (it reconnected into an alarm, say), but the
         // report says the same thing: nothing sent now will ever be acknowledged.
         if (report.IsAlarmed)
@@ -315,6 +322,28 @@ public sealed class JobRunner : IJobRunner
         else if (report.IsMotionHeld)
             SetState(JobState.Paused);
     }
+
+    /// <summary>
+    /// Whether a missing acknowledgement is worth waiting for instead of failing the job.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A hold or a manual tool change withholds the acknowledgement until cycle start, and so does a
+    /// line that is still standing in the controller's planner queue: <c>ok</c> means "taken into the
+    /// queue", not "done", so the last block's acknowledgement arrives when the machine reaches it. A
+    /// program small enough to be buffered whole therefore waits exactly as long as it runs — on the
+    /// real machine a 47-line air run was buffered into a 100-block planner at once and its final
+    /// <c>M30</c> was answered 95 s later, well past the 30 s timeout, failing a run that had gone
+    /// perfectly (2026-11-14).
+    /// </para>
+    /// <para>
+    /// Waiting is safe because it cannot become "wait for ever": a controller that stops answering
+    /// altogether is what <see cref="Communication.ILinkWatchdog"/> ends the run on.
+    /// </para>
+    /// </remarks>
+    private bool KeepWaitingWhenLate() =>
+        State is JobState.Paused or JobState.AwaitingToolChange
+        || _lastReport?.State == ControllerStatus.Run;
 
     private void SetState(JobState newState)
     {

@@ -283,6 +283,44 @@ public class JobRunnerTests
     }
 
     [Fact]
+    public async Task AnAckThatWaitsBehindThePlannerQueue_DoesNotFailTheRun()
+    {
+        // "ok" means the controller took the line into its planner, not that the motion is done, so a
+        // program small enough to be buffered whole is acknowledged line by line in a moment and its
+        // last line only when the machine reaches it. On the real machine a 47-line air run was
+        // buffered into a 100-block planner at once and its final M30 was answered 95 s later — the
+        // 30 s acknowledgement timeout then failed a run that had gone perfectly (2026-11-14).
+        var runner = new JobRunner(_controller, new GCodeStreamer(_controller, TimeSpan.FromMilliseconds(60)));
+        await File.WriteAllLinesAsync(_file, ["G21", "G0 X10"]);
+        await runner.LoadFileAsync(_file);
+        _responder = _ => Array.Empty<string>();   // the whole program sits in the queue, unanswered
+
+        Task run = runner.StartAsync();
+        _sent.Should().Equal("G21");
+
+        // What the machine reports while it works through the queue.
+        _controller.StateChanged += Raise.Event<EventHandler<ControllerState>>(
+            _controller, new ControllerState { State = ControllerStatus.Run });
+
+        // Several acknowledgement timeouts pass with the line still in the queue.
+        await Task.Delay(250);
+
+        runner.State.Should().Be(JobState.Running,
+            "a line behind the planner queue is not a link that stopped answering");
+
+        // The machine reaches the lines and answers them.
+        _controller.ResponseReceived += Raise.Event<EventHandler<string>>(_controller, "ok");
+        for (int i = 0; i < 50 && _sent.Count < 2; i++)
+            await Task.Delay(20);
+
+        _sent.Should().Equal("G21", "G0 X10");
+        _controller.ResponseReceived += Raise.Event<EventHandler<string>>(_controller, "ok");
+
+        await run.WaitAsync(TimeSpan.FromSeconds(2));
+        runner.State.Should().Be(JobState.Completed);
+    }
+
+    [Fact]
     public async Task AControllerSideAlarm_EndsTheJob()
     {
         // The app can miss the ALARM: line - reconnecting into an alarm, say - so the state report
