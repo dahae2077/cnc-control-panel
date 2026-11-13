@@ -211,11 +211,12 @@ GrblPilot.App ──── GrblPilot.UI ──── GrblPilot.Core
 
 **UI 시나리오 하네스(`GrblPilot.UITests`) — 실기 경로**
 
-`GrblPilot.Simulator`를 테스트 프로세스 안에서 임시 포트로 띄우고, 실제 앱 호스트(`AddGrblPilotApp()`)의 창을 **실제로 띄우되 활성화하지 않고**(`ShowActivated=false`) 렌더한 뒤 **실제 TCP**로 연결한다. 통신 모의는 `GrblPilot.IntegrationTests`에만 둔다.
+`GrblPilot.Simulator`를 테스트 프로세스 안에서 임시 포트로 띄우고, 실제 앱 호스트(`AddGrblPilotApp()`)의 창을 **실제로 띄우되 화면 밖에 주차하고 활성화하지 않고**(`WpfHost.ShowOffscreen`) 렌더한 뒤 **실제 TCP**로 연결한다. 통신 모의는 `GrblPilot.IntegrationTests`에만 둔다.
 
 | 규칙 | 내용 |
 |------|------|
 | 시나리오 작성 | `UiTestBase.RunScenario("이름", (session, artifacts) => { ... })` — 시나리오 클래스는 `[Collection(UiCollection.Name)]`으로 직렬화(정의에 `DisableParallelization = true`) |
+| **창 표시** | 창은 `WpfHost.ShowOffscreen(window, 폭, 높이)` 하나로 띄운다 — 가상 화면 밖에 주차하고 비활성·비작업표시줄로 세운다(`Support/WpfHost.cs`). 테스트 파일의 직접 `window.Show()` 는 UI 계약 감사의 위반이다(허용은 `WpfHost.cs` 한 파일) |
 | UI 조작 | 기본은 `Ui`(`AutomationId` 조회 + AutomationPeer 패턴) + `Pump`(디스패처 플러시). 단 **누름/뗌처럼 입력 이벤트를 흉내 내야만 재현되는 동작(조그 홀드 등)은 키보드/마우스를 주입하지 않는다** — 버튼이 배선된 ViewModel 명령을 직접 실행하고 결과는 시뮬레이터가 받은 라인·상태로 확인한다 |
 | 대기 | 비동기 호출을 UI 스레드에서 블로킹하지 않는다. 명령을 띄워 두고 `Ui.WaitFor(...)`로 디스패처를 펌프하며 기다린다 |
 | 병렬 실행 | 시나리오 클래스는 `[Collection(UiCollection.Name)]`으로 직렬화한다 (프로세스 전역 `Application`·창·테마 공유 — 직렬화하지 않으면 서로를 덮는다) |

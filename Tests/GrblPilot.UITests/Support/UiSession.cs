@@ -117,9 +117,9 @@ public sealed class UiSession : IDisposable
         var main = host.Services.GetRequiredService<MainViewModel>();
         window.DataContext = main;
 
-        window.ShowActivated = false;
-        window.ShowInTaskbar = false;
-        window.Show();
+        // The harness shows its windows offscreen and inactive; the log below keeps the facts a
+        // failing scenario needs (visible? active? which theme?).
+        WpfHost.ShowOffscreen(window);
 
         var session = new UiSession(host, log, window, main);
         session.Ui.Pump();

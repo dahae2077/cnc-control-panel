@@ -34,11 +34,9 @@ public sealed class BindingWarningUiTests(ITestOutputHelper output) : UiTestBase
             {
                 Content = text,
                 DataContext = new object(),
-                ShowActivated = false,
-                ShowInTaskbar = false,
             };
 
-            window.Show();
+            WpfHost.ShowOffscreen(window);
             window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
 
             IReadOnlyList<string> warnings = BindingWarnings.Messages;

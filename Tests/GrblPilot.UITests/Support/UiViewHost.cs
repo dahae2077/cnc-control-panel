@@ -52,16 +52,11 @@ public static class UiViewHost
         var window = new Window
         {
             Content = content,
-            Width = width,
-            Height = height,
-            ShowActivated = false,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterScreen,
         };
 
         try
         {
-            window.Show();
+            WpfHost.ShowOffscreen(window, width, height);
             session.Ui.Pump();
             assert(new Ui(window));
         }
