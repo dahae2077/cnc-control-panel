@@ -46,6 +46,8 @@ public sealed class LatheConversationViewModelTests : IDisposable
         answer.Should().Contain("외경 20 16 30").And.Contain("나사 M16 15").And.Contain("재질 알루미늄");
         answer.Should().Contain("마지막 지워").And.Contain("2번 지워").And.Contain("전부 지워");
         answer.Should().Contain("아는 말", "the vocabulary is still listed, with the examples");
+        answer.Split('\n').Should().Contain("외경 20 16 30", "each example sits on a line of its own");
+        answer.Should().NotContain("단면 0.5 ·", "the examples are a list, not one wrapped paragraph");
     }
 
     /// <summary>

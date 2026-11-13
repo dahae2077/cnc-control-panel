@@ -117,12 +117,15 @@ public partial class LatheConversationViewModel : ObservableObject
     public string Help => Text("Lathe_ChatHint",
         "예: 단면 0.5 · 외경 16 30 · 나사 M16 15 · 재질 알루미늄 — '도움'이면 전부.");
 
-    /// <summary>The whole vocabulary with an example of each, and the words that take a step back out.</summary>
+    /// <summary>
+    /// The whole vocabulary with an example of each, and the words that take a step back out. The
+    /// examples run one word to a line: fifteen samples in one wrapped paragraph is a block a turner
+    /// cannot find their word in.
+    /// </summary>
     public string Vocabulary =>
-        string.Format(CultureInfo.CurrentCulture,
-            Text("Lathe_ChatHelpFormat", "이렇게 말해 보세요 — {0}"),
-            string.Join(" · ", Examples.Select(example => example.Sample)))
-        + "\n" + string.Format(CultureInfo.CurrentCulture,
+        Text("Lathe_ChatHelpFormat", "이렇게 말해 보세요 —")
+        + "\n" + string.Join("\n", Examples.Select(example => example.Sample))
+        + "\n\n" + string.Format(CultureInfo.CurrentCulture,
             Text("Lathe_ChatHelpWordsFormat", "아는 말 — {0}"), string.Join(" · ", _parser.Keywords))
         + "\n" + Text("Lathe_ChatHelpFix", "고치기 — 마지막 지워 · 2번 지워 · 전부 지워.");
 

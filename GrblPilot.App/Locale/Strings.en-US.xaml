@@ -417,7 +417,7 @@
     <sys:String x:Key="Lathe_Guide">1. Chuck a bar — set its diameter and length, then Add bar. 2. Say what to cut — e.g. taper 16 30, face 1, thread M16 length 15. 3. Check the drawing and the sentence, then run it.</sys:String>
     <sys:String x:Key="Lathe_ChatGreeting">What shall we cut? Say it in words — the console turns it into a step and reads it back. Say help to see examples.</sys:String>
     <sys:String x:Key="Lathe_ChatHint">Korean words — try: 단면 0.5 · 외경 16 30 · 나사 M16 15 · 재질 알루미늄. Say help for all.</sys:String>
-    <sys:String x:Key="Lathe_ChatHelpFormat">Try saying — {0}</sys:String>
+    <sys:String x:Key="Lathe_ChatHelpFormat">Try saying —</sys:String>
     <sys:String x:Key="Lathe_ChatHelpWordsFormat">The words — {0}</sys:String>
     <sys:String x:Key="Lathe_ChatHelpFix">To correct — 마지막 지워 · 2번 지워 · 전부 지워.</sys:String>
     <sys:String x:Key="Lathe_ChatEmpty">Say what to cut — e.g. taper 16 30, or help.</sys:String>
