@@ -1,6 +1,7 @@
 using GrblPilot.Core.Extensions;
 using GrblPilot.Core.GCode.Viewer;
 using GrblPilot.Core.Macros;
+using GrblPilot.Core.Milling;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Features;
 using GrblPilot.UI.Extensions;
@@ -69,7 +70,7 @@ public class FeatureModuleTests
             typeof(LatheParametersViewModel), typeof(LathePaletteViewModel), typeof(LatheMachineViewModel),
             typeof(LatheScriptViewModel), typeof(LatheRunViewModel),
         ],
-        ["Milling"] = [typeof(MillingViewModel)],
+        ["Milling"] = [typeof(MillingViewModel), typeof(MillingConsoleViewModel)],
         ["Settings"] = [typeof(SettingsViewModel)],
         ["AppConfig"] = [typeof(AppConfigViewModel), typeof(LanguageViewModel)],
         ["Viewer"] = [typeof(GCodeViewerViewModel), typeof(GCodeViewerConfigViewModel)],
@@ -95,6 +96,11 @@ public class FeatureModuleTests
         // set, so the feature that owns them is the one that says where they are kept — and a head
         // without a disk still gets the in-memory default rather than a panel that cannot be built.
         ["Macro"] = [typeof(IMacroStore)],
+
+        // The milling console's own: the tables a recommendation is read from, the recommendation, and
+        // the words a step is said back with. They are Core types the console is handed, so they are
+        // provided rather than owned as ViewModels — and a head without them gets no console at all.
+        ["Milling"] = [typeof(IMillingLibrary), typeof(MillingAdvisor), typeof(IMillingNarrator)],
     };
 
     [Fact]
