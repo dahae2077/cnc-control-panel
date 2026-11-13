@@ -1,4 +1,5 @@
 using GrblPilot.App.Services;
+using GrblPilot.Core.Protocol;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -25,6 +26,10 @@ public class AppSettingsTests
         config.GetValue<bool>("Simulator:Enabled").Should().BeTrue();
         config.GetValue<string>("Simulator:AutoLoadFile").Should().Be("sample_face_100x100.nc",
             "a DEBUG run opens the facing sample: the small test_gcode.nc leaves the viewer with nothing much to draw");
+
+        config.GetValue<string>("RealMachine:Host").Should().Be(RealMachineEndpoint.Host,
+            "the fixed real-machine address lives in code; the deployed setting must not drift from it");
+        config.GetValue<int>("RealMachine:Port").Should().Be(RealMachineEndpoint.Port);
     }
 
     [Fact]

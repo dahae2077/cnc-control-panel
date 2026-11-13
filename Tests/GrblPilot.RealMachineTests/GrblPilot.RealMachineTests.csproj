@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Real-hardware tests against the fixed grblHAL machine at 192.168.0.17:8887. They are skipped
+    unless GRBLPILOT_REAL_MACHINE=1, because every one of them talks to a physical machine. The
+    motion envelope (±5 mm, X/Y/Z only, return to origin) is enforced in code by
+    GrblPilot.Core.Safety.MotionSafetyGuard — not by test discipline.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>GrblPilot.RealMachineTests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.2" />
+    <PackageReference Include="FluentAssertions" Version="6.12.2" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\GrblPilot.Core\GrblPilot.Core.csproj" />
+    <ProjectReference Include="..\..\GrblPilot.Infrastructure\GrblPilot.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="FluentAssertions" />
+  </ItemGroup>
+</Project>

@@ -43,6 +43,7 @@ using GrblPilot.Core.Communication;
 using GrblPilot.Core.GCode.Data;
 using GrblPilot.Core.GCode.Enums;
 using GrblPilot.Core.Protocol;
+using GrblPilot.Core.Safety;
 
 namespace GrblPilot.Core.Grbl;
 
@@ -61,12 +62,20 @@ public class GrblProtocol : IControllerProtocol, IDisposable
     private readonly object _lock = new();
     private readonly ICommandArbiter _arbiter;
 
+    /// <summary>
+    /// Optional motion guard for a real machine. Null in the app; real-hardware tests pass one so
+    /// that no jog can leave the ±5 mm envelope, whichever caller builds it.
+    /// </summary>
+    private readonly IMotionSafetyGuard? _motionGuard;
+
     /// <summary>The settings half ($ES/$$/$EG), cached per link.</summary>
     private readonly GrblSettingsReader _settings;
 
-    public GrblProtocol(ICommunicationStream stream, ICommandArbiter? arbiter = null)
+    public GrblProtocol(ICommunicationStream stream, ICommandArbiter? arbiter = null,
+                        IMotionSafetyGuard? motionGuard = null)
     {
         _stream = stream ?? throw new ArgumentNullException(nameof(stream));
+        _motionGuard = motionGuard;
 
         // Shared by every component that sends commands (the container passes one instance, so a
         // job and the settings reader cannot talk over each other).
@@ -206,8 +215,17 @@ public class GrblProtocol : IControllerProtocol, IDisposable
 
     #region Motion
 
-    public Task JogAsync(JogCommand command, CancellationToken ct = default) =>
-        SendLineAsync(GrblCommandBuilder.Jog(command), ct);
+    /// <remarks>
+    /// When a motion guard is attached it is consulted <em>before</em> the line is built, so a
+    /// refused move never reaches the wire. The jog line itself skips the raw-line check that
+    /// <see cref="SendLineAsync"/> applies — it was already validated here, and <c>$J=</c> is a
+    /// motion word the raw-line check refuses.
+    /// </remarks>
+    public Task JogAsync(JogCommand command, CancellationToken ct = default)
+    {
+        _motionGuard?.EnsureAllowed(command);
+        return SendLineCoreAsync(GrblCommandBuilder.Jog(command), ct);
+    }
 
     public Task JogCancelAsync(CancellationToken ct = default) =>
         SendRealTimeCommandAsync(GrblConstants.CMD_JOG_CANCEL, ct);
@@ -399,7 +417,17 @@ public class GrblProtocol : IControllerProtocol, IDisposable
     #region Transmission
 
     /// <inheritdoc />
-    public async Task SendLineAsync(string line, CancellationToken ct = default)
+    public Task SendLineAsync(string line, CancellationToken ct = default)
+    {
+        _motionGuard?.EnsureSentLineAllowed(line);
+        return SendLineCoreAsync(line, ct);
+    }
+
+    /// <summary>
+    /// The write, without the motion-guard check. Only <see cref="JogAsync"/> (already validated as
+    /// a jog) and <see cref="SendLineAsync"/> (which checks first) may call this.
+    /// </summary>
+    private async Task SendLineCoreAsync(string line, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (string.IsNullOrEmpty(line))
@@ -423,6 +451,8 @@ public class GrblProtocol : IControllerProtocol, IDisposable
         ct.ThrowIfCancellationRequested();
         if (string.IsNullOrEmpty(command))
             return string.Empty;
+
+        _motionGuard?.EnsureSentLineAllowed(command);
 
         // The whole conversation is exclusive: this command's answer is the next one the
         // controller sends, and no line may go out in between.
@@ -475,6 +505,8 @@ public class GrblProtocol : IControllerProtocol, IDisposable
     {
         if (string.IsNullOrEmpty(command))
             return Array.Empty<string>();
+
+        _motionGuard?.EnsureSentLineAllowed(command);
 
         // Exclusive for the whole collection: the lines coming back belong to this command, and
         // nothing may be sent that would answer in between them.
