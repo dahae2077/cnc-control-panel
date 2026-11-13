@@ -144,7 +144,7 @@ Directory.Build.props               # 빌드 산출물을 루트 bin/<프로젝�
 │   └── GrblPilot.Simulator.Tests/        # 시뮬레이터 단위 테스트 — GrblPilot.Simulator 는 slnx 밖 독립 구성요소
 ├── agent/                          # 에이전트가 쓰거나 참고하는 것 전부 — 스크립트·명세·픽스처·스크래치
 │   ├── tools/                      # 빌드·실행·디버깅 스크립트
-│   ├── specs/                      # 프로토콜 명세 (grbl-protocol.md · grblhal-protocol.md)
+│   ├── specs/                      # 프로토콜 명세 (grbl-protocol.md · grblhal-protocol.md · grblhal-gcode.md)
 │   ├── assets/                     # GCode 샘플·픽스처 — test_gcode.nc · sample_face_100x100.nc (배포는 csproj Link)
 │   └── scratch/                    # 임시·스크래치 — 커밋 금지 (.gitignore)
 ├── docs/                           # 사용자 보고서 전용 — 에이전트는 읽지 않는다
@@ -359,7 +359,8 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 ### 1.18 참고
 
 - `agent/specs/grbl-protocol.md` — Grbl/grblHAL 프로토콜 명세(GrblPilot 기준). `agent/tools/verify-grbl-protocol.ps1` 이 원문과 대조한다
-- `agent/specs/grblhal-protocol.md` — 시뮬레이터용 grblHAL 프로토콜 레퍼런스
+- `agent/specs/grblhal-protocol.md` — grblHAL 프로토콜 정본(송신기·시뮬레이터 공통)
+- `agent/specs/grblhal-gcode.md` — grblHAL 지원 G코드 목록과 드라이버·설정 조건
 - **이력·회고 문서는 두지 않는다** — 무엇을 왜 바꿨는지는 git 이력(커밋 메시지)에 있다
 
 ## 2. 공통규칙 (이하 절대 수정금지)
