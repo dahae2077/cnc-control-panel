@@ -93,6 +93,27 @@ dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~LatheA
 ```
 
 
+## 앱 UI 경로 (2026-11-14 확인)
+
+앱 화면에서 실기로 접속 → DRO 표시 → X/Y/Z 각 1 mm 조그 → 원위치 → 연결 종료까지 통과했다.
+나머지 실기 시험은 `RealMachineSession`·스트리밍 조립을 직접 호출하므로, **앱 배선**
+(`ConnectionViewModel` → `CommunicationService` → `GrblProtocol` → `StatusViewModel` → 뷰)이 실기에서
+도는 것은 `Tests/GrblPilot.UITests/Scenarios/RealMachineUiSmokeTests.cs` 하나가 고정한다.
+
+| 항목 | 값 |
+|------|-----|
+| 게이트 | `GRBLPILOT_REAL_MACHINE=1` (프로토콜 시험과 같은 변수, 두 번째 게이트 없음) |
+| 이동 | 축별 +1 mm → −1 mm 한 번씩. 보고 위치가 0.05 mm 이내로 돌아와야 통과 |
+| 프로그램 | 시작하지 않는다 — `Job.State` 가 `Idle` 인지 단언한다 |
+| 가드 | 앱 구성에는 `MotionSafetyGuard` 가 없다(unarmed). ±5 mm 봉투는 실기 시험 **세션**의 것이고, 앱 조그는 그 밖이다 |
+| 확인된 값(1회) | X 0.000 → 1.000 → 0.000, Y −177.322 → −176.322 → −177.322, Z 50.198 → 51.198 → 50.198 |
+
+```powershell
+$env:GRBLPILOT_REAL_MACHINE = "1"
+dotnet test Tests/GrblPilot.UITests --filter "FullyQualifiedName~RealMachineUiSmokeTests" `
+  --logger "console;verbosity=detailed"
+```
+
 ## 테스트 실행
 
 실기 테스트는 **기본으로 건너뛴다**. 명시적으로 켤 때만 움직인다.
