@@ -94,7 +94,7 @@
 
         <ScrollViewer x:Name="TalkScroll"
                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl ItemsSource="{Binding Conversation.Lines}"
+            <ItemsControl x:Name="TalkLines" ItemsSource="{Binding Conversation.Lines}"
                           AutomationProperties.AutomationId="lathe.text.conversation">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>

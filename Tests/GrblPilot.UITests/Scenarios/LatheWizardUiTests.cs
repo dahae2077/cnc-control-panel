@@ -505,6 +505,10 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             session.Ui.Require<Button>("lathe.button.undo").IsEnabled.Should().BeFalse(
                 "a dark key says there is nothing left to take back");
 
+            ScrollViewer talkScroll = TalkScroll(session);
+            talkScroll.VerticalOffset.Should().BeApproximately(talkScroll.ScrollableHeight, 1,
+                "a one-line answer is followed to its last line — it is on screen, not below the fold");
+
             string talk = Path.Combine(artifacts.Root, "lathe-talk.png");
             session.Ui.CaptureElement("lathe.conversation", talk);
             Output.WriteLine($"lathe talk panel: {talk}");
@@ -517,6 +521,13 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
 
             console.Conversation.Lines[^1].Text.Should().Contain("외경 20 16 30").And.Contain("전부 지워");
             session.Ui.IsVisibleAndSized("lathe.text.help").Should().BeTrue("the one-line hint stays under the box");
+
+            // …and the list is taller than the panel, so it is the answer's first line that is on
+            // screen — the whole vocabulary starts with "쓸 수 있는 말 전부", not with its last word.
+            LineTop(session, console.Conversation.Lines.Count - 1).Should().BeApproximately(0, 1.5,
+                "a tall answer is read from its first line");
+            TalkScroll(session).VerticalOffset.Should().BeGreaterThan(0,
+                "the talk moved down to that answer instead of trailing its end");
 
             string help = Path.Combine(artifacts.Root, "lathe-talk-help.png");
             session.Ui.CaptureElement("lathe.conversation", help);
@@ -539,6 +550,21 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
     /// <summary>The Korean script the editor is showing.</summary>
     private static string Script(UiSession session) =>
         session.Ui.Require<TextBox>("lathe.text.script").Text;
+
+    /// <summary>The panel the talk scrolls in — the ScrollViewer around the conversation list.</summary>
+    private static ScrollViewer TalkScroll(UiSession session)
+    {
+        ItemsControl talk = session.Ui.Require<ItemsControl>("lathe.text.conversation");
+        return session.Ui.FindAll<ScrollViewer>().Single(scroll => scroll.IsAncestorOf(talk));
+    }
+
+    /// <summary>Where the top of the answered line at <paramref name="index"/> sits, in panel pixels.</summary>
+    private static double LineTop(UiSession session, int index)
+    {
+        ItemsControl talk = session.Ui.Require<ItemsControl>("lathe.text.conversation");
+        var line = (FrameworkElement)talk.ItemContainerGenerator.ContainerFromIndex(index);
+        return line.TranslatePoint(new Point(0, 0), TalkScroll(session)).Y;
+    }
 
     /// <summary>
     /// The pixels of <paramref name="element"/> that are not <paramref name="background"/> — what it

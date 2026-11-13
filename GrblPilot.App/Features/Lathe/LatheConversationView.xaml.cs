@@ -4,7 +4,7 @@
  * Tail-following auto-scroll. View-only concern, so it lives in code-behind (AGENTS.md allows it for
  * auto-scroll and drag&drop, and nothing else).
  *
- * v0.02 / 2026-11-14 / Io Engineering (Terje Io)
+ * v0.03 / 2026-11-14 / Io Engineering (Terje Io)
  */
 
 using System.Collections.Specialized;
@@ -21,14 +21,17 @@ namespace GrblPilot.App.Features.Lathe;
 /// <c>LatheViewModel.Conversation</c>.
 /// <para>
 /// The one thing the view owns is following the newest line: the answer to what was just said belongs
-/// on screen, not below the fold. Reading back through the talk is not interrupted — following resumes
-/// when the operator returns to the bottom, exactly as the console's log behaves.
+/// on screen, not below the fold. An answer taller than the panel is the exception — it starts at its
+/// first line, so the operator who asked for it reads where it begins, not where it ends.
 /// </para>
 /// </summary>
 public partial class LatheConversationView : UserControl
 {
-    /// <summary>True while the view follows the newest line; false once the operator scrolls away.</summary>
+    /// <summary>True while the view moves itself to a new line; false once the operator scrolls away.</summary>
     private bool _followTail = true;
+
+    /// <summary>The offset of our own jump to an answer's first line — not the operator scrolling away.</summary>
+    private double? _answerTop;
 
     private LatheViewModel? _console;
 
@@ -82,17 +85,24 @@ public partial class LatheConversationView : UserControl
         }
 
         if (_followTail && e.Action == NotifyCollectionChangedAction.Add)
-            FollowTail();
+            FollowAnswer(e.NewStartingIndex, e.NewItems?.Count ?? 0);
     }
 
     /// <summary>
     /// The other half: the <i>operator</i> moved the view. What the layout did on its own is ignored
-    /// here (an extent change is not a scroll), so following resumes only at the newest line.
+    /// here (an extent change is not a scroll), and so is our own jump to an answer's first line —
+    /// following resumes only at the newest line.
     /// </summary>
     private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
     {
         if (e.Source is not ScrollViewer scroll || e.ExtentHeightChange != 0)
             return;
+
+        if (_answerTop is double top && Math.Abs(scroll.VerticalOffset - top) < 0.5)
+        {
+            _answerTop = null;
+            return;
+        }
 
         if (e.VerticalChange != 0 || e.ViewportHeightChange != 0)
             _followTail = scroll.VerticalOffset >= scroll.ExtentHeight - scroll.ViewportHeight - 1;
@@ -105,5 +115,41 @@ public partial class LatheConversationView : UserControl
 
         // Posted: the new line is not laid out yet when the collection reports it.
         _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => TalkScroll.ScrollToEnd()));
+    }
+
+    /// <summary>
+    /// A new answer, once it is laid out: the newest line as usual, unless the answer is taller than
+    /// the panel — then its first line, because that is the line the operator asked for.
+    /// </summary>
+    private void FollowAnswer(int startIndex, int count)
+    {
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Background,
+            new Action(() => ScrollToAnswer(startIndex, count)));
+    }
+
+    private void ScrollToAnswer(int startIndex, int count)
+    {
+        double height = 0;
+        FrameworkElement? head = null;
+
+        for (int i = startIndex; i < startIndex + count; i++)
+        {
+            if (TalkLines.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement line)
+                continue;
+
+            head ??= line;
+            height += line.ActualHeight;
+        }
+
+        if (head is null || TalkScroll.ViewportHeight <= 0 || height <= TalkScroll.ViewportHeight)
+        {
+            TalkScroll.ScrollToEnd();
+            return;
+        }
+
+        double top = Math.Max(0, TalkScroll.VerticalOffset + head.TranslatePoint(new Point(0, 0), TalkScroll).Y);
+
+        _answerTop = Math.Min(top, TalkScroll.ScrollableHeight);
+        TalkScroll.ScrollToVerticalOffset(_answerTop.Value);
     }
 }
