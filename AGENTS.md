@@ -230,6 +230,7 @@ GrblPilot.App ──── GrblPilot.UI ──── GrblPilot.Core
 | **가드는 코드에 있다** | `MotionSafetyGuard` 가 X/Y/Z 만 · 1회 조그 ≤ 5 mm · 시작점 기준 ±5 mm · 영점(`MarkWorkZero`) 전 모션 거부 · 원시 모션 GCode(`G0/G1/G2/G3/G10/G28/G29/G30/G38/G53/G90/G91/$J=/$H`, 영점 `G10 L20` 블록만 예외) 거부를 강제한다. `GrblProtocol` 이 가드를 쥐고 있어 `RealMachineSession` 을 거치지 않아도 우회할 수 없다 |
 | **세션 표면은 작다** | `RealMachineSession` 에는 홈·리셋·언록·프로그램 스트리밍이 없다 — 필요한 시험은 손으로 돌린다. 접속은 `$I+` 식별 → `Idle` 확인 → `G54` + `G10 L20 P0 X0 Y0 Z0` 영점, 종료는 원위치 복귀·검증(`ReturnToleranceMm` 0.05 mm) → G54 복원 → 링크 종료 |
 | **공중 주행도 같은 조립** | 앱과 같은 `CommunicationService` + `GrblProtocol` + `GCodeStreamer` + `JobRunner` 하나로 보내고, 보내기 전에 `LatheAirRun.Refusals`(상자 밖 이동·다른 축·G53·G28/G30·G91·스핀들·쿨런트)로 거부한다. `$32` 는 원래 값으로 되돌린다 |
+| **공중 주행은 절삭이 아니다** | t4 는 공중 주행으로 종결됐다(2026-11-13, 실기 6/6). 이 컨트롤러는 `[AXS:4:XYZA]` 라우터라 선반 절삭이 성립하지 않는다 — 실제 절삭(소재 제거·치수·표면)과 선반 좌표계 전제는 **확인되지 않았고**, 공중 주행의 green 을 「실기 절삭 검증됨」으로 쓰지 않는다. 선반 구조 컨트롤러가 생기면 다시 연다 |
 | **운용자가 있어야 한다** | 소재·공구를 빼고, G54 X0/Z0 여유를 확인하고 비상정지 앞에 선다 — 실기 시험은 사용자 확인 없이 돌리지 않는다(1.17 안전) |
 
 **UI 시나리오 하네스(`GrblPilot.UITests`) — 실기 경로**
