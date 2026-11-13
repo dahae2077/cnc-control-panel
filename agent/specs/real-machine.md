@@ -51,6 +51,7 @@ dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~Motion
 ```
 
 - `GRBLPILOT_REAL_MACHINE=1` 이 없으면 `[RealMachineFact]` 가 `Skip` 사유와 함께 건너뛴다.
+- **테스트는 어셈블리 단위로 직렬화한다**(`Tests/GrblPilot.RealMachineTests/AssemblyInfo.cs` 의 `DisableTestParallelization`). 기계는 하나이고 가드 봉투는 세션 단위라, 두 세션이 동시에 조그하면 서로의 원점이 틀어진다(실측 2026-11-13: X 2.530 mm 이탈 보고, 실제 `MPos` 는 0.000).
 - 모션 테스트는 한 번에 한 축씩 1 mm 만 움직이고, 각 이동 뒤 원위치로 돌아온 뒤 다음 축으로 간다.
 - 기계가 `Idle` 이 아니거나 알람이면 테스트는 시작하지 않는다(운용자가 기계에서 정리한다).
 - 테스트가 끝나면 앱을 새로 띄우지 않는다 — 실기는 UI 없이 프로토콜 계층만 쓴다.
