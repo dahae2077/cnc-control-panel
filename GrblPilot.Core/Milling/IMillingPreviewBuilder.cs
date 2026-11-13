@@ -22,4 +22,9 @@ public interface IMillingPreviewBuilder
     /// <param name="parameters">The sizes, tool and feeds to cut it with, in millimetres.</param>
     /// <returns>The picture, or an invalid one when the parameters cannot be cut.</returns>
     MillingPreview Build(MillingOperation operation, MillingParameters parameters);
+
+    /// <summary>Builds the cumulative picture of a job: every operation's steps on one block.</summary>
+    /// <param name="job">The stock and its ordered operations.</param>
+    /// <returns>The picture, or an invalid one when any operation cannot be cut.</returns>
+    MillingPreview Build(MillingJob job);
 }

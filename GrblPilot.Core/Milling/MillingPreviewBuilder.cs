@@ -51,6 +51,65 @@ public sealed class MillingPreviewBuilder : IMillingPreviewBuilder
         };
     }
 
+    /// <inheritdoc />
+    public MillingPreview Build(MillingJob job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+
+        if (!job.Stock.IsValid || job.Operations.Count == 0)
+            return MillingPreview.Invalid();
+
+        var stages = new List<MillingStage>();
+        var features = new List<IReadOnlyList<MillingPoint>>();
+        var dimensions = new List<MillingDimension>();
+
+        double minX = double.PositiveInfinity;
+        double minY = double.PositiveInfinity;
+        double maxX = double.NegativeInfinity;
+        double maxY = double.NegativeInfinity;
+        double depth = 0;
+        double toolDiameter = 0;
+
+        foreach (MillingOperationSpec operation in job.Operations)
+        {
+            MillingPreview preview = Build(operation.Operation, operation.Parameters);
+
+            if (!preview.IsValid)
+                return MillingPreview.Invalid();
+
+            // One block at the start, then every operation's levels in order: the stock is drawn once
+            // and each operation adds its cuts on top of what the ones before it left.
+            if (stages.Count == 0)
+                stages.Add(preview.Stages[0]);
+
+            stages.AddRange(preview.Stages.Skip(1));
+            features.Add(preview.Feature);
+            dimensions.AddRange(preview.Dimensions);
+
+            minX = Math.Min(minX, preview.MinX);
+            minY = Math.Min(minY, preview.MinY);
+            maxX = Math.Max(maxX, preview.MaxX);
+            maxY = Math.Max(maxY, preview.MaxY);
+            depth = Math.Max(depth, preview.Depth);
+            toolDiameter = operation.Tool.Diameter;
+        }
+
+        return new MillingPreview
+        {
+            MinX = minX,
+            MinY = minY,
+            MaxX = maxX,
+            MaxY = maxY,
+            Depth = depth,
+            Feature = features[^1],
+            Features = features,
+            ToolDiameter = toolDiameter,
+            Stages = stages,
+            Dimensions = dimensions,
+            IsValid = true,
+        };
+    }
+
     // ── Facing ──────────────────────────────────────────
 
     /// <summary>Every facing level sweeps the whole area, so the plan shows the same raster at each depth.</summary>
@@ -279,7 +338,9 @@ public sealed class MillingPreviewBuilder : IMillingPreviewBuilder
         Depth = p.Depth,
         Feature = feature,
         ToolDiameter = p.ToolDiameter,
-        Stages = stages,
+        Stages = stages.Select(stage => stage.Kind == MillingStageKind.Stock
+            ? stage
+            : stage with { ToolDiameter = p.ToolDiameter }).ToList(),
         Dimensions = dimensions,
         IsValid = true,
     };

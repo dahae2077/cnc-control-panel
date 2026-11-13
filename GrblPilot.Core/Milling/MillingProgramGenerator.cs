@@ -58,6 +58,66 @@ public sealed class MillingProgramGenerator : IMillingProgramGenerator
         };
     }
 
+    /// <inheritdoc />
+    public MillingProgram Generate(MillingJob job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+
+        if (!job.Stock.IsValid || job.Operations.Count == 0)
+            return MillingProgram.Invalid(MillingError.InvalidDimensions);
+
+        var lines = new List<string>
+        {
+            $"(Milling job: {job.Operations.Count} operations, stock " +
+            $"{N(job.Stock.Width)}x{N(job.Stock.Height)}x{N(job.Stock.Thickness)})",
+        };
+
+        int passes = 0;
+        int toolChanges = 0;
+        double depth = 0;
+        MillingTool? previous = null;
+
+        foreach (MillingOperationSpec spec in job.Operations)
+        {
+            if (!spec.IsConsistent || !spec.Tool.IsValid)
+                return MillingProgram.Invalid(MillingError.InvalidDimensions);
+
+            // A manual spindle means the operator starts it: the job's policy wins over any rpm the
+            // advice left in the parameters, so a multi-operation program never emits M3/M5 by itself.
+            MillingParameters parameters = job.SpindleControl == MillingSpindleControl.Manual
+                ? spec.Parameters with { SpindleRpm = 0 }
+                : spec.Parameters;
+
+            MillingProgram operation = Generate(spec.Operation, parameters);
+
+            if (!operation.IsValid)
+                return operation;
+
+            if (previous is not null && !SameTool(previous, spec.Tool))
+            {
+                lines.Add($"M0 (tool change: {N(previous.Diameter)} -> {N(spec.Tool.Diameter)})");
+                toolChanges++;
+            }
+
+            // Each operation carries its own units, plane and spindle start; only the end-of-program
+            // M30 is dropped, so the blocks run one after another in the same program.
+            int end = operation.Lines.Count;
+
+            if (end > 0 && operation.Lines[end - 1] == "M30")
+                end--;
+
+            for (int i = 0; i < end; i++)
+                lines.Add(operation.Lines[i]);
+
+            passes += operation.Passes;
+            depth = Math.Max(depth, operation.Depth);
+            previous = spec.Tool;
+        }
+
+        lines.Add("M30");
+        return MillingProgram.Valid(lines, passes, depth, job.Operations.Count, toolChanges);
+    }
+
     /// <summary>
     /// Face a rectangular area: sweep X over the whole area, step over in Y, once per depth level.
     /// </summary>
@@ -343,4 +403,8 @@ public sealed class MillingProgramGenerator : IMillingProgramGenerator
     /// </summary>
     private static string N(double value) =>
         (value == 0 ? 0 : value).ToString(NumberFormat, CultureInfo.InvariantCulture);
+
+    /// <summary>Whether two cutters are the same for the purpose of a tool-change stop.</summary>
+    private static bool SameTool(MillingTool a, MillingTool b) =>
+        a.Kind == b.Kind && Math.Abs(a.Diameter - b.Diameter) <= MillingGeometry.Tolerance;
 }

@@ -22,4 +22,14 @@ public interface IMillingProgramGenerator
     /// <param name="parameters">The dimensions, tool and feeds to cut it with, in millimetres.</param>
     /// <returns>The program, or an invalid one carrying the reason it cannot be cut.</returns>
     MillingProgram Generate(MillingOperation operation, MillingParameters parameters);
+
+    /// <summary>
+    /// Builds one program for every operation of a job, in cutting order.
+    /// </summary>
+    /// <param name="job">The stock and its ordered operations.</param>
+    /// <returns>
+    /// The program, or the first operation's reason it cannot be cut. A change of cutter inserts a
+    /// program stop (<c>M0</c>) so the console can wait for "바꿨습니다".
+    /// </returns>
+    MillingProgram Generate(MillingJob job);
 }

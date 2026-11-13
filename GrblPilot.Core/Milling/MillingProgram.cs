@@ -26,6 +26,15 @@ public sealed record MillingProgram
     /// <summary>How deep it cuts below the stock's top, in millimetres.</summary>
     public double Depth { get; init; }
 
+    /// <summary>How many operations the program runs.</summary>
+    public int Operations { get; init; } = 1;
+
+    /// <summary>How many tool-change stops the program carries.</summary>
+    public int ToolChanges { get; init; }
+
+    /// <summary>How long the program should take, estimated from its own moves.</summary>
+    public TimeSpan EstimatedTime { get; init; }
+
     /// <summary>Why there is no program, or <see cref="MillingError.None"/> when there is one.</summary>
     public MillingError Error { get; init; }
 
@@ -33,9 +42,22 @@ public sealed record MillingProgram
     public bool IsValid => Error == MillingError.None;
 
     /// <summary>A program that could not be generated, and why.</summary>
-    public static MillingProgram Invalid(MillingError error) => new() { Lines = [], Error = error };
+    public static MillingProgram Invalid(MillingError error) => new()
+    {
+        Lines = [],
+        Error = error,
+        Operations = 0,
+    };
 
     /// <summary>A generated program.</summary>
-    public static MillingProgram Valid(IReadOnlyList<string> lines, int passes, double depth) =>
-        new() { Lines = lines, Passes = passes, Depth = depth };
+    public static MillingProgram Valid(IReadOnlyList<string> lines, int passes, double depth,
+                                       int operations = 1, int toolChanges = 0) => new()
+    {
+        Lines = lines,
+        Passes = passes,
+        Depth = depth,
+        Operations = operations,
+        ToolChanges = toolChanges,
+        EstimatedTime = MillingTimeEstimator.Estimate(lines),
+    };
 }

@@ -93,6 +93,9 @@ public sealed record MillingStage
 
     /// <summary>The depth this step cut to, in millimetres below the top.</summary>
     public double? Depth { get; init; }
+
+    /// <summary>Diameter of the cutter that takes this step, in millimetres; zero for the stock.</summary>
+    public double ToolDiameter { get; init; }
 }
 
 /// <summary>A dimension line's fact, the way a drawing carries it.</summary>
@@ -156,6 +159,9 @@ public sealed record MillingPreview
 
     /// <summary>The finished feature's outline in the plan, closed — what the cut is aiming at.</summary>
     public required IReadOnlyList<MillingPoint> Feature { get; init; }
+
+    /// <summary>The finished outline of every operation, in cutting order.</summary>
+    public IReadOnlyList<IReadOnlyList<MillingPoint>> Features { get; init; } = [];
 
     /// <summary>The cutter's diameter, so the drawing can show the tool at its own size.</summary>
     public required double ToolDiameter { get; init; }
