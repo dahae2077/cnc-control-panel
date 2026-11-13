@@ -110,6 +110,41 @@ public partial class MainViewModel : ObservableObject
         modalState.Changed += (_, _) => IsModalOpen = modalState.IsModalOpen;
 
         FollowTheMachineLine();
+        ShowTheLinkInTheTitle();
+    }
+
+    /// <summary>
+    /// Puts the link in the window title while a controller is connected — <c>COM3</c> for a serial
+    /// port, <c>host:port</c> for telnet / raw TCP, <c>ws://host:port</c> for a WebSocket — so the
+    /// operator can tell at a glance which machine the app is talking to. Disconnected, the title is
+    /// just the app name.
+    /// </summary>
+    /// <remarks>
+    /// The link is the connection ViewModel's one <c>ConnectionString</c>; the title is the shell's, so
+    /// the shell listens instead of the connection ViewModel reaching into the window chrome.
+    /// </remarks>
+    private void ShowTheLinkInTheTitle()
+    {
+        Connection.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ConnectionViewModel.IsConnected)
+                or nameof(ConnectionViewModel.ConnectionString))
+            {
+                WindowTitle = TitleFor(Connection);
+            }
+        };
+
+        WindowTitle = TitleFor(Connection);
+    }
+
+    /// <summary>The window title for a connection state: the app name, plus the link while it is open.</summary>
+    private static string TitleFor(ConnectionViewModel connection)
+    {
+        string link = connection.ConnectionString;
+
+        return connection.IsConnected && !string.IsNullOrWhiteSpace(link)
+            ? $"{AppName} — {link}"
+            : AppName;
     }
 
     /// <summary>
@@ -238,6 +273,9 @@ public partial class MainViewModel : ObservableObject
 
     // ── Window chrome ───────────────────────────────────
 
+    /// <summary>The product name the window title starts from.</summary>
+    private const string AppName = "GrblPilot";
+
     [ObservableProperty]
-    private string _windowTitle = "GrblPilot";
+    private string _windowTitle = AppName;
 }
