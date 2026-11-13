@@ -537,6 +537,30 @@
     <sys:String x:Key="Milling_LoadTip">Put the generated program into the job. Press Cycle Start on the main screen to run it</sys:String>
     <sys:String x:Key="Milling_LoadedFormat">'{0}' is loaded into the job. Press Cycle Start on the main screen to run it.</sys:String>
     <sys:String x:Key="Milling_StartNote">A rectangular pocket leaves its corners at the cutter's radius. Check the tool and the zero, and that Z clears the safe height, before you start.</sys:String>
+
+    <!-- Touch console: the operator's own screen (MillingConsoleView). -->
+    <sys:String x:Key="Milling_ConsoleTabConsole">Console</sys:String>
+    <sys:String x:Key="Milling_ConsoleTabCam">Build it myself</sys:String>
+    <sys:String x:Key="Milling_ConsoleTalk">Conversation</sys:String>
+    <sys:String x:Key="Milling_ConsolePicture">The picture</sys:String>
+    <sys:String x:Key="Milling_ConsoleAnswers">Answer</sys:String>
+    <sys:String x:Key="Milling_ConsoleKeypad">Numbers</sys:String>
+    <sys:String x:Key="Milling_ConsoleJog">Move</sys:String>
+    <sys:String x:Key="Milling_ConsoleUndo">Back</sys:String>
+    <sys:String x:Key="Milling_ConsoleUndoTip">Step back one question. Changing an earlier step means the air run is done again</sys:String>
+    <sys:String x:Key="Milling_ConsoleHelp">Help</sys:String>
+    <sys:String x:Key="Milling_ConsoleHelpText">① stock ② tool ③ zero ④ shape ⑤ depth and feeds ⑥ air run ⑦ cut ⑧ finish — the console asks one at a time. Press the big words, put numbers in with the keypad and press 'OK'.</sys:String>
+    <sys:String x:Key="Milling_ConsoleEmergency">Emergency stop</sys:String>
+    <sys:String x:Key="Milling_ConsoleEmergencyTip">Stops the program being sent and brings the machine to a stop</sys:String>
+    <sys:String x:Key="Milling_ConsoleKeyDot">.</sys:String>
+    <sys:String x:Key="Milling_ConsoleKeyClear">Clear</sys:String>
+    <sys:String x:Key="Milling_ConsoleKeyConfirm">OK</sys:String>
+    <sys:String x:Key="Milling_ConsoleNumbersInvalid">Check the numbers — each one has to be greater than zero.</sys:String>
+    <sys:String x:Key="Milling_ConsoleStateWaiting">Waiting</sys:String>
+    <sys:String x:Key="Milling_ConsoleStateAirRun">Air run</sys:String>
+    <sys:String x:Key="Milling_ConsoleStateCutting">Cutting</sys:String>
+    <sys:String x:Key="Milling_ConsoleStatePaused">Held</sys:String>
+    <sys:String x:Key="Milling_ConsoleStateError">Stopped</sys:String>
     <!-- The job's remaining time — estimated from the moves the program describes, and corrected by what the run measures. -->
     <sys:String x:Key="Job_RemainingTimeFormat">Left {0}</sys:String>
     <sys:String x:Key="Job_EtaPending">working it out…</sys:String>

@@ -184,10 +184,25 @@
                      CAM the operator works in while setting a job up (face an area, clear a pocket, bore
                      a hole), and what it produces is a program — which it hands to the job rather than
                      sending, so the listing, the toolpath and the main screen's cycle start are what run
-                     it. Its tab is an operating screen, not a setting, so it belongs on the rail. -->
+                     it. Its tab is an operating screen, not a setting, so it belongs on the rail.
+
+                     Two screens share the tab. The console leads, because the operator this app is for
+                     does not know a CAM: it asks the eight questions in their order and sends the two
+                     moves itself. The one-screen CAM (MillingWizardView) is the second tab, for the
+                     operator who wants the numbers and the drawing in front of them instead. -->
                 <TabItem Header="{DynamicResource Menu_MillingWizards}"
                          AutomationProperties.AutomationId="shell.tab.milling">
-                    <milling:MillingWizardView DataContext="{Binding Milling}" />
+                    <TabControl AutomationProperties.AutomationId="milling.tabs">
+                        <TabItem Header="{DynamicResource Milling_ConsoleTabConsole}"
+                                 AutomationProperties.AutomationId="milling.tab.console">
+                            <milling:MillingConsoleView DataContext="{Binding MillingConsole}" />
+                        </TabItem>
+
+                        <TabItem Header="{DynamicResource Milling_ConsoleTabCam}"
+                                 AutomationProperties.AutomationId="milling.tab.cam">
+                            <milling:MillingWizardView DataContext="{Binding Milling}" />
+                        </TabItem>
+                    </TabControl>
                 </TabItem>
 
                 <TabItem Header="{DynamicResource Menu_Offsets}"

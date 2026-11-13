@@ -93,6 +93,7 @@ public partial class MillingConsoleViewModel : ObservableObject
         _run.Changed += (_, _) => _dispatcher.Post(NotifyRun);
         _run.Finished += (_, outcome) => _dispatcher.Post(() => Ended(outcome));
 
+        Pad = new MillingConsolePadViewModel(this);
         Ask(MillingPrompt.Stock);
     }
 
@@ -170,6 +171,12 @@ public partial class MillingConsoleViewModel : ObservableObject
 
     /// <summary>The cut's progress, or the air run's, in one line.</summary>
     public string Progress => _run.Progress;
+
+    /// <summary>The numbers the operation being set up will be cut with — what the keypad starts from.</summary>
+    public MillingParameters? Parameters => _workflow.Parameters;
+
+    /// <summary>The keys the operator presses: answers, numbers, jog keys, the band and the stop.</summary>
+    public MillingConsolePadViewModel Pad { get; }
 
     // ── Pressing an answer ──────────────────────────────
 
@@ -310,6 +317,33 @@ public partial class MillingConsoleViewModel : ObservableObject
         {
             Say(ex.Message);
         }
+    }
+
+    /// <summary>Chooses how far the jog keys move: the 0.1 to 10mm keys beside ③.</summary>
+    /// <param name="millimetres">The distance in millimetres.</param>
+    public void SetJogStep(double millimetres)
+    {
+        if (millimetres <= 0)
+            return;
+
+        JogStep = millimetres;
+        Say(MillingConsoleSpeech.JogStepSay(millimetres));
+    }
+
+    /// <summary>
+    /// The big red key: the run stops where it stands whichever question is on screen. Nothing is
+    /// running most of the time, and then the console says so rather than pretending to have stopped.
+    /// </summary>
+    /// <param name="ct">Cancels the stop command.</param>
+    public async Task EmergencyStopAsync(CancellationToken ct = default)
+    {
+        if (!_run.IsRunning)
+        {
+            Say(MillingConsoleSpeech.NotRunning);
+            return;
+        }
+
+        await _run.StopAsync(ct).ConfigureAwait(true);
     }
 
     // ── ⑥ Air run ───────────────────────────────────────

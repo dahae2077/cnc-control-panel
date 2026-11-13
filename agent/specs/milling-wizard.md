@@ -3,7 +3,7 @@
 ## 1. 상태
 
 - 이 문서는 **설계(To-Be)** 다. 구현은 `.deck` 트랙이 지고 가고, 승인 전에는 코드를 고치지 않는다.
-- 현행(As-Is): `GrblPilot.Core/Milling/` — 6작업 생성기·누적 미리보기·추천(`MillingAdvisor`)·안전 게이트(`MillingSafety`)·대화 해설(`MillingNarrator`)·헛돌리기 프로그램(`MillingAirRun`). 콘솔의 UI 계층은 `GrblPilot.UI/Features/Milling/` — `MillingConsoleViewModel`(단계 상태 기계·질문·답·되돌리기), `MillingConsoleSetup`(①–⑤), `MillingConsoleRun`(⑥⑦·게이트·일시정지/정지), `MillingOriginViewModel`(③), `MillingWorkflow`(잡 조립), `MillingConsoleMenu`/`MillingConsoleSpeech`(답판·문구), `MillingConsoleMachine`(프로토콜·잡 러너). 터치 화면(`MillingConsoleView`)은 아직 없고, 지금 앱의 밀링 화면은 `GrblPilot.App/Features/Milling/MillingWizardView.xaml`(한 화면 CAM)이다.
+- 현행(As-Is): `GrblPilot.Core/Milling/` — 6작업 생성기·누적 미리보기·추천(`MillingAdvisor`)·안전 게이트(`MillingSafety`)·대화 해설(`MillingNarrator`)·헛돌리기 프로그램(`MillingAirRun`). 콘솔의 UI 계층은 `GrblPilot.UI/Features/Milling/` — `MillingConsoleViewModel`(단계 상태 기계·질문·답·되돌리기), `MillingConsoleSetup`(①–⑤), `MillingConsoleRun`(⑥⑦·게이트·일시정지/정지), `MillingOriginViewModel`(③), `MillingWorkflow`(잡 조립), `MillingConsoleMenu`/`MillingConsoleSpeech`(답판·문구), `MillingConsoleMachine`(프로토콜·잡 러너), `MillingConsolePadViewModel`(답판·숫자 키패드·조그 키·단계 띠·비상정지 — 화면이 누르는 것). 터치 화면은 `GrblPilot.App/Features/Milling/` — `MillingConsoleView`(단계 띠·대화·질문·답판·키패드·상태 띠·미리보기·비상정지), `MillingConsolePreviewPanel`(누적 미리보기: 작업별 `MillingPreview.Features` 형상과 단계별 `MillingStage.ToolDiameter` 공구), `MillingConsoleStyles`. 밀링 탭은 **콘솔이 앞 화면**이고 `MillingWizardView`(한 화면 CAM)가 그 둘째 서브 탭이다.
 - 실기 계약(주소·공중 주행·운용자 입회)은 [실기 grblHAL](./real-machine.md)을 따른다.
 - 구현이 끝난 항목은 이 문서에서 As-Is 로 바꿔 적는다. 구현하지 않은 것을 구현된 것처럼 쓰지 않는다.
 
@@ -131,9 +131,9 @@
 | 생성기·미리보기 | `Core/Milling/MillingProgramGenerator`(다중 작업·공구 교체 `M0`)·`MillingPreviewBuilder`(누적) | — |
 | 추천·안전·해설 | `MillingAdvisor`·`MillingSafety`·`MillingNarrator`·`MillingLibrary` | 설정 파일 `Milling:Feeds` 표(§7 잠정값) |
 | 헛돌리기 프로그램 | `Core/Milling/MillingAirRun` — 잡 프로그램의 모든 Z를 `depth + Milling:AirRunHeight` 만큼 들어올리고 스핀들 명령(`M3`/`M5`)은 넣지 않는다 | — |
-| 콘솔(UI 계층) | `UI/Features/Milling/` 위 파일들(§1). `AnswerAsync(key)` 가 답판의 키를 받고, 판에 없는 키는 무시한다 | 터치 화면(t4) |
-| 터치 화면 | — | `App/Features/Milling/MillingConsoleView.xaml` + `MillingDrawingPanel` 재사용 |
-| 한 화면 CAM | `MillingViewModel` + `MillingWizardView.xaml` | 콘솔로 대체할지는 t4 에서 판단 |
+| 콘솔(UI 계층) | `UI/Features/Milling/` 위 파일들(§1). `AnswerAsync(key)` 가 답판의 키를 받고, 판에 없는 키는 무시한다. 화면이 누르는 키는 `MillingConsolePadViewModel`(`AnswerCommand`·`Keypad`·`JogCommand`·`SetJogStepCommand`·`EmergencyCommand`)이 쥔다 | — |
+| 터치 화면 | `App/Features/Milling/MillingConsoleView.xaml` — 단계 띠(8칩)·대화·질문·답판(`milling.choice.<key>`)·숫자 키패드·조그 판(③)·상태 띠(색+낱말+아이콘)·미리보기·되돌리기/도움/비상정지. 미리보기는 `MillingConsolePreviewPanel`(누적, 작업별 형상·단계별 공구) | — |
+| 한 화면 CAM | `MillingViewModel` + `MillingWizardView.xaml` | 밀링 탭의 둘째 서브 탭(`milling.tab.cam`)으로 남는다 — 앞 화면은 콘솔(2026-11-14 t4 판단) |
 | 시험 | 단위(추천·안전·작업·해설·헛돌리기) + `Tests/GrblPilot.IntegrationTests/ViewModel/MillingConsoleViewModelTests`(실제 프로토콜·잡 러너로 8단계 완주·게이트·되돌리기·일시정지/정지·같은 작업 다시) | UI 시나리오(t5)·실기 헛돌리기(t6) |
 
 - 프로그램 전송 경로는 `IJobRunner.LoadProgram` 하나만 둔다. 콘솔이 직접 스트리밍하지 않는다.

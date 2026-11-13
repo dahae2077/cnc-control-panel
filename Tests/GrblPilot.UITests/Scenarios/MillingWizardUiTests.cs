@@ -62,6 +62,7 @@ public sealed class MillingWizardUiTests(ITestOutputHelper output) : UiTestBase(
         RunScenario("milling-panel", (session, artifacts) =>
         {
             session.Ui.SelectTab("shell.tab.milling");
+            session.Ui.SelectTab("milling.tab.cam");
 
             session.Main.MainTabIndex.Should().Be(2, "the wizard is the rail's third screen");
 
@@ -113,6 +114,7 @@ public sealed class MillingWizardUiTests(ITestOutputHelper output) : UiTestBase(
         RunScenario("milling-operation", (session, _) =>
         {
             session.Ui.SelectTab("shell.tab.milling");
+            session.Ui.SelectTab("milling.tab.cam");
 
             session.Ui.IsVisibleAndSized("milling.dim.width").Should().BeTrue();
             session.Ui.IsVisibleAndSized("milling.dim.diameter").Should().BeFalse(
@@ -137,6 +139,7 @@ public sealed class MillingWizardUiTests(ITestOutputHelper output) : UiTestBase(
         RunScenario("milling-commit", (session, _) =>
         {
             session.Ui.SelectTab("shell.tab.milling");
+            session.Ui.SelectTab("milling.tab.cam");
             string before = Program(session);
 
             session.Ui.SetValue("milling.dim.width", "100");
@@ -163,6 +166,7 @@ public sealed class MillingWizardUiTests(ITestOutputHelper output) : UiTestBase(
         RunScenario("milling-load", (session, _) =>
         {
             session.Ui.SelectTab("shell.tab.milling");
+            session.Ui.SelectTab("milling.tab.cam");
 
             session.Ui.SetValue("milling.dim.width", "20");
             session.Ui.Key("milling.dim.width", Key.Enter);
@@ -197,6 +201,7 @@ public sealed class MillingWizardUiTests(ITestOutputHelper output) : UiTestBase(
         RunScenario("milling-load-navigates", (session, _) =>
         {
             session.Ui.SelectTab("shell.tab.milling");
+            session.Ui.SelectTab("milling.tab.cam");
             session.Main.MainTabIndex.Should().Be(2, "the wizard was the screen in front");
 
             session.Ui.Invoke("milling.button.load");

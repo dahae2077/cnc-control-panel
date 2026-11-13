@@ -65,6 +65,9 @@ internal static class MillingConsoleSpeech
     public const string OriginZQuestion = "공구를 소재 윗면에 대고 'Z0'를 누르세요.";
     public const string JogCoarse = "10mm씩 움직이기";
     public const string JogFine = "1mm씩 움직이기";
+
+    /// <summary>The distance the jog keys will move by, said after the operator picks one.</summary>
+    public static string JogStepSay(double step) => $"이제 {N(step)}mm씩 움직입니다.";
     public const string OriginXyNeeded = "X0 Y0를 먼저 잡으세요. '여기를 X0 Y0로'를 누르면 됩니다.";
     public const string OriginXyDone =
         "X0 Y0 잡았습니다. 이제 소재 윗면에 공구를 대고 'Z0'를 누르세요.";

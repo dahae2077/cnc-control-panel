@@ -18,4 +18,8 @@ namespace GrblPilot.UI.Features.Milling;
 /// </remarks>
 /// <param name="Key">The console key this button sends.</param>
 /// <param name="Label">What the operator reads on the button.</param>
-public sealed record MillingChoice(string Key, string Label);
+public sealed record MillingChoice(string Key, string Label)
+{
+    /// <summary>The id the button carries, so a scenario presses it the way the operator does.</summary>
+    public string AutomationId => $"milling.choice.{Key}";
+}

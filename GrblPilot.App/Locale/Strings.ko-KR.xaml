@@ -538,6 +538,30 @@
     <sys:String x:Key="Milling_LoadTip">생성한 프로그램을 작업에 올립니다. 메인 화면의 사이클 시작으로 실행합니다</sys:String>
     <sys:String x:Key="Milling_LoadedFormat">'{0}' 프로그램을 작업에 불러왔습니다. 메인 화면에서 사이클 시작을 누르면 실행됩니다.</sys:String>
     <sys:String x:Key="Milling_StartNote">사각 포켓의 네 모서리는 공구 반경만큼 남습니다. 시작 전에 공구와 원점, 그리고 Z축이 안전 높이 위에 있는지 확인하십시오.</sys:String>
+
+    <!-- Touch console: the operator's own screen (MillingConsoleView). -->
+    <sys:String x:Key="Milling_ConsoleTabConsole">콘솔</sys:String>
+    <sys:String x:Key="Milling_ConsoleTabCam">직접 만들기</sys:String>
+    <sys:String x:Key="Milling_ConsoleTalk">대화</sys:String>
+    <sys:String x:Key="Milling_ConsolePicture">지금 그림</sys:String>
+    <sys:String x:Key="Milling_ConsoleAnswers">답</sys:String>
+    <sys:String x:Key="Milling_ConsoleKeypad">숫자</sys:String>
+    <sys:String x:Key="Milling_ConsoleJog">움직이기</sys:String>
+    <sys:String x:Key="Milling_ConsoleUndo">되돌리기</sys:String>
+    <sys:String x:Key="Milling_ConsoleUndoTip">한 단계 뒤로 돌아갑니다. 앞 단계를 바꾸면 헛돌리기부터 다시 해야 합니다</sys:String>
+    <sys:String x:Key="Milling_ConsoleHelp">도움</sys:String>
+    <sys:String x:Key="Milling_ConsoleHelpText">① 소재 ② 공구 ③ 원점 ④ 모양 ⑤ 깊이·이송 ⑥ 헛돌리기 ⑦ 절삭 ⑧ 마무리 — 콘솔이 한 번에 하나씩 묻습니다. 답은 큰 낱말 버튼으로 누르고, 숫자는 키패드로 넣은 뒤 '확인'을 누르세요.</sys:String>
+    <sys:String x:Key="Milling_ConsoleEmergency">비상정지</sys:String>
+    <sys:String x:Key="Milling_ConsoleEmergencyTip">지금 보내는 프로그램을 멈추고 기계를 세웁니다</sys:String>
+    <sys:String x:Key="Milling_ConsoleKeyDot">.</sys:String>
+    <sys:String x:Key="Milling_ConsoleKeyClear">지우기</sys:String>
+    <sys:String x:Key="Milling_ConsoleKeyConfirm">확인</sys:String>
+    <sys:String x:Key="Milling_ConsoleNumbersInvalid">숫자를 다시 확인하세요. 0보다 큰 값이어야 합니다.</sys:String>
+    <sys:String x:Key="Milling_ConsoleStateWaiting">대기</sys:String>
+    <sys:String x:Key="Milling_ConsoleStateAirRun">헛돌리기</sys:String>
+    <sys:String x:Key="Milling_ConsoleStateCutting">깎는 중</sys:String>
+    <sys:String x:Key="Milling_ConsoleStatePaused">일시정지</sys:String>
+    <sys:String x:Key="Milling_ConsoleStateError">멈춤</sys:String>
     <!-- 작업의 남은 시간 — 프로그램이 적어 둔 이동으로 추정한 값. 실행 중에는 실측 속도로 보정된다. -->
     <sys:String x:Key="Job_RemainingTimeFormat">남은 {0}</sys:String>
     <sys:String x:Key="Job_EtaPending">계산 중…</sys:String>

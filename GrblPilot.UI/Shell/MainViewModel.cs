@@ -91,6 +91,7 @@ public partial class MainViewModel : ObservableObject
         Probing = features.Require<ProbingViewModel>();
         Lathe = features.Require<LatheViewModel>();
         Milling = features.Require<MillingViewModel>();
+        MillingConsole = features.Require<MillingConsoleViewModel>();
 
         // Optional features: an absent one leaves its panel empty rather than failing the shell.
         Offsets = features.Optional<OffsetViewModel>();
@@ -243,6 +244,7 @@ public partial class MainViewModel : ObservableObject
     public ProbingViewModel Probing { get; }
     public LatheViewModel Lathe { get; }
     public MillingViewModel Milling { get; }
+    public MillingConsoleViewModel MillingConsole { get; }
     public OffsetViewModel? Offsets { get; }
     public ToolViewModel? Tools { get; }
     public AppConfigViewModel? AppConfig { get; }
