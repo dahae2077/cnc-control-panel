@@ -77,6 +77,41 @@ dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~Realti
   --logger "console;verbosity=detailed"
 ```
 
+## 링크 단절·재접속 — 실기 계약 (2026-11-14 실측)
+
+앱의 같은 조립(`CommunicationService` + `GrblProtocol` + `GCodeStreamer` + `JobRunner` +
+`LinkWatchdog`)을 실기에 붙이고, `Tests/GrblPilot.RealMachineTests/LinkBlackhole.cs` 의 TCP 릴레이로
+링크를 끊었다. 릴레이는 **업스트림(컨트롤러 쪽)만 닫고 송신자 소켓은 열어 둔 채 침묵**시킨다 —
+랜선을 뽑았을 때의 모양이다. 프로그램은 `$G` 세 줄이고 **끊은 뒤에** 쓰므로 컨트롤러는 아무것도 받지
+않는다(모션 없음, 영점·`$32` 불변).
+
+| 경로 | 10초 경고 | 작업 종료 | `LinkLost` | 왜 |
+|------|-----------|-----------|------------|-----|
+| 실행 중(Running) | 10.0 s (11초 침묵으로 보고) | 30.0 s `Error` | 0회 | `GCodeStreamer` 의 ack 타임아웃(30초)이 먼저 끝낸다 |
+| 홀드(Paused) | 11.0 s | 61.0 s `Error` | 1회 | 스트리머가 홀드 중에는 ack 타임아웃을 넘기므로(`keepWaitingWhenLate`) 60초 `LinkLost` 가 유일한 종료자 |
+
+- **60초 `LinkLost` 는 실행 중인 잡을 끝내지 않는다** — 30초 ack 타임아웃이 먼저 `Error` 를 낸다.
+  60초 문턱이 실제로 쓰이는 자리는 홀드·공구교체 대기다. 「실행 중에도 60초」를 원하면
+  `GCodeStreamer` 와 `LinkWatchdog` 의 시간 관계를 바꾸는 코드 변경이 필요하다.
+- **끊긴 TCP 는 계속 열려 있다** — `TelnetCommunicationStream.IsOpen` 은 `true` 다. 연결 상태로는
+  단절을 알 수 없고, 경고는 감시자만 낸다.
+- **자동 재접속은 없다** — 운용자가 다시 연결한다(`ConnectionViewModel.ConnectCommand` → 같은
+  `ConnectAsync`). 실기에서 단절 후 `CommunicationService.ConnectAsync(RealMachineEndpoint…)` →
+  `$I+` 식별 → `Idle` 를 확인했다.
+- **화면 문구는 이 시험이 재지 않는다** — 상태 표시줄 경고의 표시는 `LinkLossUiTests`(시뮬레이터)가
+  고정한다. 이 실기 시험은 10초 경고·종료 시각·재접속을 잰다.
+- 한계(코드 경로, 화면 실측 아님): `LinkWatchdog.Stop()` 은 `SilenceChanged(0)` 을 내지 않고,
+  `JobViewModel` 은 그 이벤트로만 경고를 지운다 — 작업이 `Error` 로 끝난 뒤·재접속 뒤에도 경고가
+  남을 수 있다.
+
+검증:
+
+```powershell
+$env:GRBLPILOT_REAL_MACHINE = "1"
+dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~LinkLossRealMachineTests" `
+  --logger "console;verbosity=detailed"
+```
+
 ## 공중 주행(air run) — 대화 시퀀스를 실기에서 확인
 
 이 컨트롤러는 카테시안 밀링(XYZA)이다. 선반 절삭(단면+외경)은 성립하지 않으므로, 대화로 쌓은
@@ -157,6 +192,9 @@ dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~Motion
 
 # 실시간 명령 — hold/resume, jog cancel, override, reset, ALARM:3 복구
 dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~Realtime"
+
+# 링크 단절·재접속 — 실행 중 30초 Error, 홀드 60초 LinkLost, 직접 재접속
+dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~LinkLossRealMachineTests"
 ```
 
 - `GRBLPILOT_REAL_MACHINE=1` 이 없으면 `[RealMachineFact]` 가 `Skip` 사유와 함께 건너뛴다.
