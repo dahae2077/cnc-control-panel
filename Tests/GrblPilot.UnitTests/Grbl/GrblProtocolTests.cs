@@ -123,6 +123,77 @@ public class GrblProtocolTests
         protocol.Dispose();
     }
 
+    /// <summary>
+    /// 설정 덤프는 `$id=value` 줄로 답한다. 그 사이에 `[…]` 가 보이면 그건 다른 쪽(상태 푸시)이 보낸
+    /// 것이므로 설정으로 읽으면 목록이 오염된다 — 설정 수집은 브래킷 줄을 버린다.
+    /// </summary>
+    [Fact]
+    public async Task LoadSettingsAsync_IgnoresABracketedPushBetweenAnswerLines()
+    {
+        var stream = CreateMockStream();
+        var esResponse = "0|0|Step pulse|us|5|###0.000|3|100\n1|0|Step idle|ms|5|###0|0|255\n";
+        var dollarDollarResponse = "$0=10.000\n$1=255\n";
+        var egResponse = "0|Motor control\nok\n";
+
+        int callCount = 0;
+        stream.When(x => x.WriteCommand(Arg.Any<string>()))
+              .Do(callInfo =>
+              {
+                  string response = callCount switch
+                  {
+                      0 => esResponse,
+                      1 => dollarDollarResponse,
+                      2 => egResponse,
+                      _ => string.Empty
+                  };
+                  callCount++;
+
+                  foreach (var line in response.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                      stream.DataReceived += Raise.Event<EventHandler<string>>(stream, line);
+
+                  // A push arriving mid-dump: it answers nothing, it is not a line of this answer.
+                  stream.DataReceived += Raise.Event<EventHandler<string>>(stream, "[MSG:Probe connected]");
+              });
+
+        var protocol = new GrblProtocol(stream);
+
+        var settings = await protocol.LoadSettingsAsync();
+
+        settings.Should().HaveCount(2, "a bracketed line is somebody else's push, not a setting");
+        settings[0].Value.Should().Be("10.000");
+        settings[1].Value.Should().Be("255");
+        protocol.Dispose();
+    }
+
+    /// <summary>
+    /// `includeBracketed` 는 그 줄을 답으로 볼지 정한다: 설정 덤프는 `$id=value` 로 답하므로 브래킷
+    /// 줄은 남의 푸시이고(`false`), `$I+` 핸드셰이크는 브래킷 줄로만 답한다(`true`).
+    /// </summary>
+    [Fact]
+    public async Task SendAndCollectAsync_KeepsBracketedLinesOnlyWhenAskedFor()
+    {
+        var stream = CreateMockStream();
+
+        stream.When(x => x.WriteCommand(Arg.Any<string>()))
+              .Do(callInfo =>
+              {
+                  stream.DataReceived += Raise.Event<EventHandler<string>>(stream, "[VER:1.1f.20230401:grblHAL]");
+                  stream.DataReceived += Raise.Event<EventHandler<string>>(stream, "[OPT:VL,IR]");
+                  stream.DataReceived += Raise.Event<EventHandler<string>>(stream, "ok");
+              });
+
+        var protocol = new GrblProtocol(stream);
+
+        IReadOnlyList<string> withoutBracketed = await protocol.SendAndCollectAsync("$ES", includeBracketed: false);
+        withoutBracketed.Should().BeEmpty("브래킷 줄은 이 명령의 답이 아니다");
+
+        IReadOnlyList<string> withBracketed = await protocol.SendAndCollectAsync("$I+", includeBracketed: true);
+        withBracketed.Should().HaveCount(2, "핸드셰이크는 브래킷 줄로 답한다");
+        withBracketed[0].Should().Contain("VER:");
+
+        protocol.Dispose();
+    }
+
     [Fact]
     public async Task ACommandThatWasAbandoned_DoesNotSwallowTheNextAnswer()
     {
