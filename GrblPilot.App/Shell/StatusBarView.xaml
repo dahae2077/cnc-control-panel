@@ -94,7 +94,8 @@
             <Grid Grid.Column="6" ColumnDefinitions="*,Auto" Margin="8,0">
                 <TextBlock Grid.Column="0" Text="{Binding Status.Message}"
                            TextTrimming="CharacterEllipsis" Margin="0,0,10,0"
-                           Foreground="#888" FontSize="14" />
+                           Foreground="#888" FontSize="14"
+                           AutomationProperties.AutomationId="status.text.message" />
                 <!-- The controller stopped answering. A slow or dead link has to be visibly ours, not
                      something the operator reads as an app that has stopped responding. -->
                 <TextBlock Grid.Column="1" Text="{Binding Job.ControllerSilenceText}"

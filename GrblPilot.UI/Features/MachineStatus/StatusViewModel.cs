@@ -95,6 +95,12 @@ public partial class StatusViewModel : ObservableObject
         IsControllerConnected = commService.ActiveStream?.IsOpen == true;
         commService.Connected += (_, _) => _dispatcher.Post(() => IsControllerConnected = true);
         commService.Disconnected += (_, _) => _dispatcher.Post(() => IsControllerConnected = false);
+
+        // The ALARM line is the only place the controller says *why* it locked itself. The state
+        // alone ("Alarm") tells an operator nothing they can act on, so the line is kept in the bar
+        // for as long as the alarm is in force — see ApplyStatusReport for when it goes away.
+        _controller.AlarmReceived += (_, code) =>
+            _dispatcher.Post(() => Message = _alarmMessage = $"ALARM:{code}");
     }
 
     /// <summary>
@@ -135,8 +141,20 @@ public partial class StatusViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsCheckMode))]
     private ControllerStatus _state = ControllerStatus.Unknown;
 
+    /// <summary>
+    /// The last thing the controller said that the operator has to see in the bar — today the
+    /// <c>ALARM:N</c> line. Empty otherwise.
+    /// </summary>
+    /// <remarks>
+    /// Only the alarm writes it, so <see cref="_alarmMessage"/> remembers what was written and a
+    /// state report that leaves the alarm clears exactly that. Anything else the bar may show later
+    /// (a controller message, say) is then not wiped by a routine status report.
+    /// </remarks>
     [ObservableProperty]
     private string _message = string.Empty;
+
+    /// <summary>The alarm line <see cref="Message"/> currently carries, or empty.</summary>
+    private string _alarmMessage = string.Empty;
 
     [ObservableProperty]
     private TimeSpan _elapsedTime;
@@ -358,6 +376,17 @@ public partial class StatusViewModel : ObservableObject
         State = report.State;
         Substate = report.Substate;
         HomedState = report.HomedState;
+
+        // The alarm line describes the alarm that is in force, not the last one that ever happened:
+        // unlocking the machine takes it away with the state. A report that still says Alarm keeps
+        // it — a reconnect into an alarm never saw the ALARM line, and there is still the state.
+        if (report.State != ControllerStatus.Alarm && _alarmMessage.Length > 0)
+        {
+            if (Message == _alarmMessage)
+                Message = string.Empty;
+
+            _alarmMessage = string.Empty;
+        }
 
         // Work position (individual axes for XAML)
         var wp = report.ComputedWorkPosition;

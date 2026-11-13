@@ -6,6 +6,7 @@
  * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
+using GrblPilot.Core.Communication;
 using GrblPilot.Core.Protocol;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Features.MachineStatus;
@@ -20,10 +21,58 @@ namespace GrblPilot.IntegrationTests.ViewModel;
 /// </summary>
 public sealed class StatusViewModelTests
 {
-    private static StatusViewModel CreateStatus() =>
-        new(Substitute.For<IControllerProtocol>(), Substitute.For<Core.Machine.IMachineState>(),
+    private static StatusViewModel CreateStatus(IControllerProtocol? controller = null) =>
+        new(controller ?? Substitute.For<IControllerProtocol>(),
+            Substitute.For<Core.Machine.IMachineState>(),
             new OverrideViewModel(Substitute.For<IControllerProtocol>()),
             Substitute.For<ICommunicationService>());
+
+    /// <summary>
+    /// 홈·언락·리셋은 컨트롤러에만 의미가 있다 — 링크가 없으면 눌러도 아무도 받지 못하는 명령이 되므로
+    /// 죽어 있어야 한다. 링크가 열린 채 만들어졌으면 살아 있다(링크가 없을 때의 기본값도 함께 고정한다:
+    /// 스트림이 없는 채로 "연결됐다"가 되면 누를 수 있는데 아무 일도 일어나지 않는다).
+    /// </summary>
+    [Fact]
+    public void ControllerControls_FollowTheLinkThatIsOpenAtConstruction()
+    {
+        CreateStatus().IsControllerConnected.Should().BeFalse("아직 아무 링크도 열리지 않았다");
+
+        var stream = Substitute.For<ICommunicationStream>();
+        stream.IsOpen.Returns(true);
+
+        var comms = Substitute.For<ICommunicationService>();
+        comms.ActiveStream.Returns(stream);
+
+        var linked = new StatusViewModel(Substitute.For<IControllerProtocol>(),
+                                         Substitute.For<Core.Machine.IMachineState>(),
+                                         new OverrideViewModel(Substitute.For<IControllerProtocol>()), comms);
+
+        linked.IsControllerConnected.Should().BeTrue("열린 링크가 있다");
+        linked.CanControl.Should().BeTrue("명령이 컨트롤러에 닿는다");
+    }
+
+    /// <summary>
+    /// 알람은 기계를 잠그고, 운용자는 왜 잠겼는지 알아야 한다. 상태 글자("Alarm")만으로는 할 수 있는
+    /// 일이 없으므로 컨트롤러가 보낸 <c>ALARM:N</c> 줄을 상태표시줄에 남긴다 — 알람이 풀리면($X 뒤의
+    /// 상태보고가 Alarm 이 아니면) 함께 사라진다. 보고가 계속 Alarm 이면 남는다: 재접속으로 알람에
+    /// 들어간 경우엔 ALARM 줄 자체를 못 봤을 수 있다.
+    /// </summary>
+    [Fact]
+    public void TheAlarmLineStaysInTheBarWhileTheAlarmIsInForce()
+    {
+        var controller = Substitute.For<IControllerProtocol>();
+        StatusViewModel status = CreateStatus(controller);
+
+        controller.AlarmReceived += Raise.Event<EventHandler<int>>(controller, 2);
+
+        status.Message.Should().Be("ALARM:2", "운용자는 무엇이 기계를 잠갔는지 화면에서 읽어야 한다");
+
+        status.OnStatusReportReceived(new ControllerState { State = ControllerStatus.Alarm });
+        status.Message.Should().Be("ALARM:2", "알람이 이어지는 동안에는 줄이 남아야 한다");
+
+        status.OnStatusReportReceived(new ControllerState { State = ControllerStatus.Idle });
+        status.Message.Should().BeEmpty("알람이 풀리면 원인 줄도 함께 사라진다");
+    }
 
     /// <summary>
     /// 드라이런 중 컨트롤러는 상태를 <c>Check</c> 로 보고한다. 체크 표시가 그 값을 따르므로, 리셋으로
