@@ -47,7 +47,8 @@ public class LatheAirRunRealMachineTests(ITestOutputHelper output)
     /// <summary>
     /// The numbers the console would have: a 20 mm bar, 1 mm off the face, then outside diameter
     /// down to 18 mm over 8 mm. The spindle speed is zero on purpose — that is what keeps M3/M5 out.
-    /// The feeds are half the wizard's defaults: an air run is watched by a person, not timed.
+    /// The feeds are set by hand (feed 150 against the wizard's 200) because an air run is watched
+    /// by a person, not timed; the plunge stays slow enough to watch as well.
     /// </summary>
     private static readonly LatheParameters Settings = new()
     {

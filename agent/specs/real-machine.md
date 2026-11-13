@@ -58,10 +58,10 @@
 | 게이트 | `GRBLPILOT_REAL_MACHINE=1` **그리고** `GRBLPILOT_REAL_AIRRUN=1` |
 | 프레임 | `$32=2`(선반 모드) → `G7` 응답에 `error` 가 없는지 확인(`RequireDiameterModeAsync`) → 프로그램의 `G21 G90 G18 G7` |
 | 영점 | 모션 **전에** 현재 위치를 G54 원점으로 잡는다 — `G21 G90 G54 G10 L20 P0 X0 Y0 Z0`(같은 `IJobRunner`). 이전 G54 오프셋을 읽어 두고 끝나면 되돌린다 |
-| 이송 | 래피드 오버라이드 25%, 절삭 피드는 기본값의 절반 — 사람이 지켜보는 주행이라 빠르게 갈 이유가 없다 |
-| 스핀들·쿨런트 | `M3/M4/M7/M8` 이 없어야 한다 — `SpindleRpm=0` 이 `M3/M5` 를 프로그램에서 뺀다 |
+| 이송 | 래피드 오버라이드 25%(`SlowRapidPercent`), 절삭 피드는 프로그램 값 그대로 — `FeedRate` 150 · `PlungeFeedRate` 75 mm/min(마법사 기본 200·50). 사람이 지켜보는 주행이라 빠르게 갈 이유가 없다 |
+| 스핀들·쿨런트·공구교체 | `M3/M4/M6/M7/M8` 이 없어야 한다 — `LatheAirRun.Refusals` 가 거부하고, `SpindleRpm=0` 이 `M3/M5` 를 프로그램에서 뺀다 |
 | 이동 상자 | `LatheAirRunEnvelope.Standard` — X −1..40(지름), Z −25..10 |
-| 사전 점검 | `LatheAirRun.Refusals` — 상자 밖 이동 · 다른 축(Y/A/B/C/U/V/W) · G53(기계좌표) · G28/G30(홈·저장 위치) · G91(증분)을 **보내기 전에** 거부 |
+| 사전 점검 | `LatheAirRun.Refusals` — `$`·`%` 명령 줄 · 상자 밖 이동 · 다른 축(Y/A/B/C/U/V/W) · G53(기계좌표) · G28/G30(홈·저장 위치) · G91(증분)을 **보내기 전에** 거부 |
 | 스트리밍 | `IJobRunner` 하나 — 대화 → `LatheTranspiler` → `LoadProgram`/`StartAsync` |
 | 복귀 | 프로그램 종료 뒤 `LatheAirRun.ReturnProgram` 이 `G8`(반지름) + `G0 X.. Z..` 로 시작 WPos 복귀, `ReturnToleranceMm`(0.05 mm) 이내 확인 |
 | 설정 원복 | `$32` 를 원래 값으로 되돌린다 — 실패하면 출력에 남기고 손으로 되돌린다 |
