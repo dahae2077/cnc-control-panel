@@ -15,6 +15,7 @@ Grbl/GrblHAL 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱 애
 | `GrblPilot.App` | WPF 뷰 + Generic Host (**단일 UI 헤드**) |
 | `GrblPilot.ViewerHarness` | 뷰어 단독 하네스 — G코드 주입·FPS 계기판 |
 | `Tests/GrblPilot.UnitTests` · `Tests/GrblPilot.IntegrationTests` · `Tests/GrblPilot.UITests` | 단위 · 순수 통합 · UI 시나리오 테스트 |
+| `Tests/GrblPilot.RealMachineTests` | 실기 grblHAL 시험 — `GRBLPILOT_REAL_MACHINE=1` 없이는 전부 Skip (`agent/specs/real-machine.md`) |
 | `GrblPilot.Simulator` (그 테스트는 `Tests/GrblPilot.Simulator.Tests`) | TCP 기반 가상 GrblHAL 컨트롤러 (UITests가 in-process로 띄운다) |
 
 벡터 수학은 외부 라이브러리 없이 BCL `System.Numerics`(`Vector3`·`Vector2`, float)로 씁니다.
@@ -48,6 +49,7 @@ dotnet test Tests/GrblPilot.UnitTests
 dotnet test Tests/GrblPilot.IntegrationTests
 dotnet test Tests/GrblPilot.UITests
 dotnet test Tests/GrblPilot.Simulator.Tests/GrblPilot.Simulator.Tests.csproj
+dotnet test Tests/GrblPilot.RealMachineTests   # 실기 — 기본 Skip
 ```
 
 `GrblPilot.UITests`는 실제 창(활성화하지 않음)을 렌더하고 실제 TCP로 시뮬레이터에 연결하는 실기 경로 시나리오입니다.

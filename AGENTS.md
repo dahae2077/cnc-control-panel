@@ -11,7 +11,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 
 - **특장점 — 선반 마법사**: 수동 선반을 CNC로 개조한 운용자가 **G코드를 직접 입력하는 대신 한글로 대화하며** 가공을 쌓아 가는 반자동 선반 콘솔(`GrblPilot.Core/Lathe` + `Features/Lathe`). 이 앱의 존재 이유이므로, 선반 화면의 흐름·문구·그림은 "G코드를 아는 사람"이 아니라 **현장 터너**를 기준으로 판단한다 (2026-10-17 사용자 지시)
 - **스택**: C# / .NET 10, **WPF 단일 UI 헤드**. FlaUI 기반 자동화는 채택하지 않았다
-- **솔루션**: `GrblPilot.slnx` (8개 프로젝트 — 제품 5개: Core · Infrastructure · UI · App · ViewerHarness / **`Tests/` 아래 3개**: UnitTests · IntegrationTests · UITests). `GrblPilot.Simulator` 와 그 테스트는 slnx 밖에 있고 테스트만 `Tests/GrblPilot.Simulator.Tests/` 에 있다
+- **솔루션**: `GrblPilot.slnx` (9개 프로젝트 — 제품 5개: Core · Infrastructure · UI · App · ViewerHarness / **`Tests/` 아래 4개**: UnitTests · IntegrationTests · RealMachineTests · UITests). `GrblPilot.Simulator` 와 그 테스트는 slnx 밖에 있고 테스트만 `Tests/GrblPilot.Simulator.Tests/` 에 있다
 - **테스트 스택**: xUnit + NSubstitute + FluentAssertions
 - **원본(upstream)**: https://github.com/terjeio/ioSender — BSD 3-clause 귀속. 이 저장소는 push 하지 않는 **로컬 프로젝트**이고 `origin`(`terjeio/ioSender`)은 upstream 참조용이다
 
@@ -36,6 +36,9 @@ dotnet test Tests/GrblPilot.UnitTests
 dotnet test Tests/GrblPilot.IntegrationTests
 dotnet test Tests/GrblPilot.UITests
 dotnet test Tests/GrblPilot.Simulator.Tests/GrblPilot.Simulator.Tests.csproj
+
+# 실기 grblHAL — 기본은 전부 Skip. GRBLPILOT_REAL_MACHINE=1 일 때만 실제로 움직인다 (1.9)
+dotnet test Tests/GrblPilot.RealMachineTests
 
 # 수동 디버깅 — 시뮬레이터 + 앱을 함께 띄우고 로그를 남긴다 (-Stop으로 정리)
 # 시뮬레이터는 기본이 라인 단위 동기(planner 버퍼 1): ack 가 앞선 이동이 끝난 뒤에 나가므로
@@ -101,17 +104,21 @@ Directory.Build.props               # 빌드 산출물을 루트 bin/<프로젝�
 ├── GrblPilot.Core/                 # 순수 비즈니스 로직 (net10.0)
 │   ├── GCode/                     # Enums, Data, Tokens(36종), Parsing, Program(실행 순서 전개)
 │   ├── Grbl/                      # 프로토콜, 설정, 상태파싱
+│   ├── Lathe/                     # 선반 대화·프로그램 생성·공중 주행 계약(LatheAirRun)
 │   ├── Expressions/               # NGCExpr 분할 구현
 │   ├── Communication/             # ICommunicationStream 인터페이스
 │   ├── Machine/                   # IMachineState + MachineState
 │   ├── Job/                       # IJobRunner
+│   ├── Protocol/                  # RealMachineEndpoint — 실기 주소 단일 출처
+│   ├── Safety/                    # IMotionSafetyGuard + MotionSafetyGuard — 실기 ±5 mm·영점 강제
 │   └── Diagnostics/               # IDiagnosticsService, IMessageBoxService
 ├── GrblPilot.Infrastructure/       # 통신 구현체 (net10.0)
 │   ├── SerialCommunicationStream.cs
 │   ├── TelnetCommunicationStream.cs
 │   ├── WebSocketCommunicationStream.cs
 │   ├── StreamFactory.cs
-│   └── CommunicationService.cs    # Comms.com 대체
+│   ├── CommunicationService.cs    # Comms.com 대체
+│   └── RealMachine/               # RealMachineSession — 실기 접속·영점·가드된 조그·원위치 복귀
 ├── GrblPilot.UI/                   # ViewModels + 서비스 계약 (net10.0, UI 프레임워크 무의존)
 │   ├── Features/                  # 기능 모듈: IFeatureModule, FeatureModules.cs
 │   │   └── <기능>/                 #   기능 폴더 = 네임스페이스 GrblPilot.UI.Features.<기능>
@@ -133,7 +140,7 @@ Directory.Build.props               # 빌드 산출물을 루트 bin/<프로젝�
 │   ├── AppThemes.cs               # 변환기·컨트롤 템플릿 리소스(단일 진입)
 │   ├── Extensions/                # AddGrblPilotApp() — 유일한 컴포지션 루트 (+ AddGrblPilotHost())
 │   ├── App.xaml(.cs)              # Generic Host 구성
-│   └── appsettings.json           # 배포됨 — Simulator/Logging 설정
+│   └── appsettings.json           # 배포됨 — App/Simulator/RealMachine/Logging 설정
 ├── GrblPilot.ViewerHarness/    # 뷰어 단독 하네스 (net10.0-windows) — FPS 계기판, --measure=줄수:초
 ├── GrblPilot.Simulator/                  # 가상 GrblHAL 컨트롤러 (작업 대상물, slnx 밖) — 그 테스트는 Tests/GrblPilot.Simulator.Tests/
 ├── Tests/                          # 테스트 (작업 대상물) — 제품 코드와 최상위에서 분리. 새 테스트도 여기에 만든다
@@ -141,10 +148,11 @@ Directory.Build.props               # 빌드 산출물을 루트 bin/<프로젝�
 │   ├── GrblPilot.IntegrationTests/ # 순수 통합 테스트 (UI 프레임워크 무의존) — ViewModel·서비스·조합
 │   ├── GrblPilot.UITests/          # UI 시나리오 — in-process GrblPilot.Simulator + 실제 TCP + 실제 창
 │   │   └── Support/                # UiPlatform(STA 소유)·UiSession·Ui(peer 패턴)·UiArtifacts(번들)
+│   ├── GrblPilot.RealMachineTests/ # 실기 grblHAL — 기본 Skip, GRBLPILOT_REAL_MACHINE=1 일 때만 움직인다
 │   └── GrblPilot.Simulator.Tests/        # 시뮬레이터 단위 테스트 — GrblPilot.Simulator 는 slnx 밖 독립 구성요소
 ├── agent/                          # 에이전트가 쓰거나 참고하는 것 전부 — 스크립트·명세·픽스처·스크래치
 │   ├── tools/                      # 빌드·실행·디버깅 스크립트
-│   ├── specs/                      # 프로토콜 명세 (grbl-protocol.md · grblhal-protocol.md · grblhal-gcode.md)
+│   ├── specs/                      # 명세 (grbl-protocol.md · grblhal-protocol.md · grblhal-gcode.md · real-machine.md)
 │   ├── assets/                     # GCode 샘플·픽스처 — test_gcode.nc · sample_face_100x100.nc (배포는 csproj Link)
 │   └── scratch/                    # 임시·스크래치 — 커밋 금지 (.gitignore)
 ├── docs/                           # 사용자 보고서 전용 — 에이전트는 읽지 않는다
@@ -160,6 +168,7 @@ Directory.Build.props               # 빌드 산출물을 루트 bin/<프로젝�
 | `GrblPilot.App` | `net10.0-windows` | WPF(.NET 10) + Generic Host (**단일 UI 헤드**) |
 | `GrblPilot.ViewerHarness` | `net10.0-windows` | WPF 뷰어 단독 하네스(`--measure`로 FPS 실측) |
 | `GrblPilot.UITests` (경로 `Tests/GrblPilot.UITests`) | `net10.0-windows` | WPF in-process 시나리오 하네스(실기 경로) |
+| `GrblPilot.RealMachineTests` (경로 `Tests/GrblPilot.RealMachineTests`) | `net10.0` | 실기 grblHAL 시험 — Core·Infrastructure 참조, 환경 변수로만 켜진다 |
 
 ```
 GrblPilot.App ──── GrblPilot.UI ──── GrblPilot.Core
@@ -178,7 +187,7 @@ GrblPilot.App ──── GrblPilot.UI ──── GrblPilot.Core
 ### 1.7 네이밍
 
 - **프로젝트 이름 = `GrblPilot.<계층>`** — `GrblPilot.Core` · `GrblPilot.Infrastructure` · `GrblPilot.UI` · `GrblPilot.App`(WPF 헤드 — `Wpf` 를 붙이지 않는다) · `GrblPilot.ViewerHarness` · `GrblPilot.Simulator`. **폴더 이름 = 어셈블리 이름 = 루트 네임스페이스**로 같은 이름을 쓴다(`GrblSimulator` 처럼 접두사 없는 이름을 만들지 않는다)
-- **테스트 프로젝트 이름** — 앱의 테스트는 종류로: `Tests/GrblPilot.UnitTests`(Core+Infrastructure 단위) · `Tests/GrblPilot.IntegrationTests` · `Tests/GrblPilot.UITests`. 부속 도구의 테스트는 대상으로: `Tests/GrblPilot.Simulator.Tests`. 전부 `Tests/` 아래
+- **테스트 프로젝트 이름** — 앱의 테스트는 종류로: `Tests/GrblPilot.UnitTests`(Core+Infrastructure 단위) · `Tests/GrblPilot.IntegrationTests` · `Tests/GrblPilot.UITests` · `Tests/GrblPilot.RealMachineTests`(물리 기계 — 기본 Skip). 부속 도구의 테스트는 대상으로: `Tests/GrblPilot.Simulator.Tests`. 전부 `Tests/` 아래
 - 네임스페이스: `GrblPilot.Core.GCode`, `GrblPilot.Infrastructure`, `GrblPilot.UI.Features.<기능>`, `GrblPilot.UI.Shell`, `GrblPilot.App.Features.<기능>`, `GrblPilot.App.Shell`, `GrblPilot.App.Controls`
 - **기능 폴더 = 네임스페이스**: ViewModel·모듈은 `GrblPilot.UI/Features/<기능>/`에, 그 기능의 패널 뷰는 `GrblPilot.App/Features/<기능>/`에 있고 네임스페이스도 각각 `…Features.<기능>`이다. 셸이 호스팅하는 뷰(MainWindow·GrblTabView·StatusBarView)는 `Shell/`
 - 인터페이스: `IXxx` (예: `IGCodeParser`, `IGrblProtocol`) / 구현체: `Xxx` (예: `GCodeParser`, `GrblProtocol`)
@@ -208,6 +217,20 @@ GrblPilot.App ──── GrblPilot.UI ──── GrblPilot.Core
 - **테스트 파일은 `Tests/` 하위에만 만든다** — `Tests/<프로젝트>/` 에 두고 `GrblPilot.slnx` 에도 `Tests/…` 경로로 등록한다. slnx 밖 구성요소(`GrblPilot.Simulator`)의 테스트도 `Tests/GrblPilot.Simulator.Tests/` 로 모은다.
 - **View 배선도 테스트로 고정한다** — "무반응 버튼" 같은 무음 실패는 `surface-wired` 감사가 활성 버튼 전수 검사로 막는다.
 - **돌릴 대상은 변경에 관련된 테스트뿐이다** — 프로젝트를 전부 도는 규칙은 없다(사용자 확인 2026-10-09). `dotnet test GrblPilot.slnx` 는 편의 명령일 뿐이고, 넓히는 것은 여러 계층에 걸친 변경이나 마무리 때만이다.
+
+**실기 테스트(`GrblPilot.RealMachineTests`) — 물리 기계 운용 계약**
+
+기계는 하나이고, 계약의 정본은 `agent/specs/real-machine.md` 다. 코드보다 먼저 알아야 하는 것만 여기 적는다.
+
+| 규칙 | 내용 |
+|------|------|
+| **주소는 코드가 유일한 출처** | `GrblPilot.Core/Protocol/RealMachineEndpoint.cs` 의 `Host`·`Port`·`ConnectionString`·`StreamType`. 환경 변수·인자·설정으로 바꾸는 경로를 만들지 않는다. `GrblPilot.App/appsettings.json` 의 `RealMachine` 절은 배포용 사본이며 `AppSettingsTests` 가 코드 상수와의 일치를 고정한다 |
+| **게이트 없이는 움직이지 않는다** | `[RealMachineFact]` 는 `GRBLPILOT_REAL_MACHINE=1` 이 없으면 Skip 사유와 함께 건너뛴다. 프로그램 전체를 흘리는 공중 주행은 `[RealMachineAirRunFact]` 로 `GRBLPILOT_REAL_AIRRUN=1` 까지 있어야 한다(두 번째 게이트) |
+| **한 번에 한 세션** | `Tests/GrblPilot.RealMachineTests/AssemblyInfo.cs` 가 어셈블리를 직렬화한다 — 두 세션이 동시에 조그하면 서로의 원점이 틀어진다(실측 2026-11-13: 가드는 X 2.530 mm 이탈을 보고했지만 실제 `MPos` 는 0.000) |
+| **가드는 코드에 있다** | `MotionSafetyGuard` 가 X/Y/Z 만 · 1회 조그 ≤ 5 mm · 시작점 기준 ±5 mm · 영점(`MarkWorkZero`) 전 모션 거부 · 원시 모션 GCode(`G0/G1/G2/G3/G10/G28/G29/G30/G38/G53/G90/G91/$J=/$H`, 영점 `G10 L20` 블록만 예외) 거부를 강제한다. `GrblProtocol` 이 가드를 쥐고 있어 `RealMachineSession` 을 거치지 않아도 우회할 수 없다 |
+| **세션 표면은 작다** | `RealMachineSession` 에는 홈·리셋·언록·프로그램 스트리밍이 없다 — 필요한 시험은 손으로 돌린다. 접속은 `$I+` 식별 → `Idle` 확인 → `G54` + `G10 L20 P0 X0 Y0 Z0` 영점, 종료는 원위치 복귀·검증(`ReturnToleranceMm` 0.05 mm) → G54 복원 → 링크 종료 |
+| **공중 주행도 같은 조립** | 앱과 같은 `CommunicationService` + `GrblProtocol` + `GCodeStreamer` + `JobRunner` 하나로 보내고, 보내기 전에 `LatheAirRun.Refusals`(상자 밖 이동·다른 축·G53·G28/G30·G91·스핀들·쿨런트)로 거부한다. `$32` 는 원래 값으로 되돌린다 |
+| **운용자가 있어야 한다** | 소재·공구를 빼고, G54 X0/Z0 여유를 확인하고 비상정지 앞에 선다 — 실기 시험은 사용자 확인 없이 돌리지 않는다(1.17 안전) |
 
 **UI 시나리오 하네스(`GrblPilot.UITests`) — 실기 경로**
 
@@ -362,6 +385,7 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 - `agent/specs/grbl-protocol.md` — Grbl/grblHAL 프로토콜 명세(GrblPilot 기준). `agent/tools/verify-grbl-protocol.ps1` 이 원문과 대조한다
 - `agent/specs/grblhal-protocol.md` — grblHAL 프로토콜 정본(송신기·시뮬레이터 공통)
 - `agent/specs/grblhal-gcode.md` — grblHAL 지원 G코드 목록과 드라이버·설정 조건
+- `agent/specs/real-machine.md` — 실기 grblHAL(`192.168.0.17:8887`)의 접속·모션 안전·공중 주행 계약. `RealMachineSession`·`MotionSafetyGuard`·`GrblPilot.RealMachineTests` 가 구현하고, 주소·게이트·심볼은 그 문서와 코드가 함께 움직인다
 - **이력·회고 문서는 두지 않는다** — 무엇을 왜 바꿨는지는 git 이력(커밋 메시지)에 있다
 
 ## 2. 공통규칙 (이하 절대 수정금지)

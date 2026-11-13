@@ -7,7 +7,7 @@
 | 호스트 | `192.168.0.17` | `GrblPilot.Core/Protocol/RealMachineEndpoint.cs` |
 | 포트 | `8887` (raw TCP) | 같은 파일 |
 | 연결 문자열 | `192.168.0.17:8887` | 같은 파일 |
-| 설정 사본 | `GrblPilot.App/appsettings.json` → `RealMachine` 절 | `RealMachineEndpointTests` 가 코드 상수와 일치하는지 고정한다 |
+| 설정 사본 | `GrblPilot.App/appsettings.json` → `RealMachine` 절 | `RealMachineEndpointTests`(UnitTests) 가 코드 상수를, `AppSettingsTests`(UITests) 가 사본과 코드의 일치를 고정한다 |
 
 주소를 환경 변수·인자·설정으로 바꾸는 경로는 없다. 실기 테스트가 엉뚱한 호스트로 흘러가는 것 자체가
 사고이므로, 주소는 코드가 유일한 출처다.
@@ -16,7 +16,7 @@
 
 이 컨트롤러는 `[AXS:4:XYZA]` 4축이고 `$32=0`(일반)이 기본이다. `NEWOPT` 에 `LATHE` 가 없지만 `$32=2` 로 선반 모드를 켜면 `G7`/`G8` 이 허용된다(2026-11-13 실측: `$32=0` 에서 `error:20`, `$32=2` 에서 `ok`). `G18` 은 선반 모드와 무관하게 `ok` 다.
 
-- 선반 GCode(`G21 G90 G18 G7 ...`)를 실행하려면 먼저 `$32=2` 를 보내고 `G7` 이 `ok` 인지 확인한다.
+- 선반 GCode(`G21 G90 G18 G7 ...`)를 실행하려면 먼저 `$32=2` 를 보내고 `G7` 응답에 `error` 가 없는지 확인한다.
 - `$32` 는 저장 설정이다. 라우터 용도로 되돌릴 때는 `$32=0` 을 보낸다.
 - `G7`/`G8` 은 X를 지름/반지름으로 해석하는 모드일 뿐, 축의 물리 의미를 바꾸지 않는다. 이 기계가 선반(X=크로스 슬라이드, Z=베드)인지와 G54 X0=중심·Z0=소재 오른쪽 끝은 **운용자가 확인해야 한다** — 확인 없이 선반 프로그램을 스트리밍하지 않는다.
 - **에러 지속 주의**: `G7` 이 낸 `error:20` 은 리셋·빈 줄·`$` 명령 전까지 이후 GCode에 계속 붙는다. 한 줄의 에러로 미지원을 단정하지 말고 `$G` 로 지운 뒤 다시 확인한다.
@@ -25,12 +25,12 @@
 
 `RealMachineSession.OpenAsync()` 가 순서대로 수행한다(`GrblPilot.Infrastructure/RealMachine/RealMachineSession.cs`).
 
-1. `ICommunicationService.ConnectAsync(Tcp, "192.168.0.17:8887")` — 소켓이 열리지 않으면 `LastError` 를 담아 실패한다.
-2. `$I+` 로 컨트롤러를 식별한다. 대답이 없으면 **모션 테스트를 시작하지 않는다**.
-3. `?` 상태를 받아 `Idle` 인지 확인한다. `Alarm` 이면 운용자가 기계에서 직접 해제해야 하고, 스위트는 `$X`(unlock)를 보내지 않는다.
+1. `ICommunicationService.ConnectAsync(RealMachineEndpoint.StreamType, RealMachineEndpoint.ConnectionString)` — 소켓이 열리지 않으면 `LastError` 를 담아 실패한다.
+2. `$I+` 로 컨트롤러를 식별한다(`GetIdentityAsync`). 대답이 없으면 **모션 테스트를 시작하지 않는다**.
+3. `?` 상태를 받아 `Idle` 인지 확인한다(`RequireIdle`). `Alarm` 이면 운용자가 기계에서 직접 해제해야 하고, 스위트는 `$X`(unlock)를 보내지 않는다.
 4. 그 자리에서 `MotionSafetyGuard.Arm(현재 위치)` — 이후 모든 이동은 이 위치 기준 ±5 mm 안에서만 허용된다.
 5. `G54` + `G10 L20 P0 X0 Y0 Z0` 로 **현재 위치를 작업 원점으로 잡는다**(`SetWorkZeroAsync`). 이동은 없다 — 오프셋만 바뀐다. 이전 G54 오프셋을 읽어 두고 세션을 닫을 때 되돌린다.
-6. 세션을 닫을 때(`DisposeAsync`) 원위치 복귀 → 검증(MPos 0.05 mm, WPos 영점 0.05 mm) → G54 오프셋 복원 → 링크 종료 순서로 되돌린다. 복귀에 실패하면 예외로 알린다(삼키지 않는다).
+6. 세션을 닫을 때(`DisposeAsync`) 원위치 복귀(`ReturnToOriginAsync`) → 검증(`VerifyAtOriginAsync`: `ReturnToleranceMm` 0.05 mm, WPos 영점 `WorkZeroToleranceMm` 0.05 mm) → G54 오프셋 복원 → 링크 종료 순서로 되돌린다. 복귀에 실패하면 예외로 알린다(삼키지 않는다).
 
 ## 모션 안전 계약
 
@@ -39,7 +39,7 @@
 | 테스트 이동은 **X/Y/Z 만** | `MotionSafetyGuard.EnsureAllowed` — 다른 축은 `MotionSafetyException` |
 | **한 번의 조그 ≤ 5 mm**, 시작점 기준 **누적 ≤ ±5 mm** | 같은 메서드. 투영 위치(`현재 + 거리`)가 원점 ±5 mm 를 벗어나면 거부 |
 | 5 mm 를 넘는 이동은 **전송 전에** 거부 | `GrblProtocol.JogAsync` 가 가드를 먼저 호출한다 — 호출자가 세션을 거치지 않고 프로토콜을 쥐어도 우회할 수 없다 |
-| 원시 모션 GCode 금지 | `GrblProtocol.SendLineAsync`/`SendAndWaitAsync`/`SendAndCollectAsync` 가 `G0·G1·G2·G3·G10·G28·G29·G30·G38·G53·G90·G91·$J=·$H` 를 거부 |
+| 원시 모션 GCode 금지 | `GrblProtocol.SendLineAsync`/`SendAndWaitAsync`/`SendAndCollectAsync` 가 `MotionSafetyGuard.EnsureSentLineAllowed` 로 `G0·G1·G2·G3·G10·G28·G29·G30·G38·G53·G90·G91·$J=·$H` 를 거부한다. 영점을 잡는 `G10 L20 Pn X0 Y0 Z0` 블록만 예외다 |
 | **영점 없이는 어떤 조그도 없다** | `MotionSafetyGuard.EnsureAllowed` 가 `IsWorkZeroSet` 을 먼저 본다 — `Arm` 만으로는 부족하고 `MarkWorkZero`(세션의 `SetWorkZeroAsync`) 뒤에만 이동이 허용된다. 프로토콜이 가드를 쥐고 있어도 우회할 수 없다 |
 | 위치가 봉투를 벗어나면 **즉시 실패** | `RecordPosition` 이 보고된 위치를 검사한다 — 가드를 우회한 이동이 있었다는 뜻이므로 테스트를 계속하지 않는다 |
 | 원위치 복귀는 **검증까지** | `ReturnToOriginAsync` 는 축별로 되돌린 뒤 `VerifyAtOriginAsync` 로 0.05 mm 이내인지 확인한다 |
@@ -56,14 +56,14 @@
 | 항목 | 값 |
 |------|-----|
 | 게이트 | `GRBLPILOT_REAL_MACHINE=1` **그리고** `GRBLPILOT_REAL_AIRRUN=1` |
-| 프레임 | `$32=2`(선반 모드) → `G7` 수용 확인 → 프로그램의 `G21 G90 G18 G7` |
+| 프레임 | `$32=2`(선반 모드) → `G7` 응답에 `error` 가 없는지 확인(`RequireDiameterModeAsync`) → 프로그램의 `G21 G90 G18 G7` |
 | 영점 | 모션 **전에** 현재 위치를 G54 원점으로 잡는다 — `G21 G90 G54 G10 L20 P0 X0 Y0 Z0`(같은 `IJobRunner`). 이전 G54 오프셋을 읽어 두고 끝나면 되돌린다 |
 | 이송 | 래피드 오버라이드 25%, 절삭 피드는 기본값의 절반 — 사람이 지켜보는 주행이라 빠르게 갈 이유가 없다 |
 | 스핀들·쿨런트 | `M3/M4/M7/M8` 이 없어야 한다 — `SpindleRpm=0` 이 `M3/M5` 를 프로그램에서 뺀다 |
 | 이동 상자 | `LatheAirRunEnvelope.Standard` — X −1..40(지름), Z −25..10 |
 | 사전 점검 | `LatheAirRun.Refusals` — 상자 밖 이동 · 다른 축(Y/A/B/C/U/V/W) · G53(기계좌표) · G28/G30(홈·저장 위치) · G91(증분)을 **보내기 전에** 거부 |
 | 스트리밍 | `IJobRunner` 하나 — 대화 → `LatheTranspiler` → `LoadProgram`/`StartAsync` |
-| 복귀 | 프로그램 종료 뒤 `G8`(반지름) + `G0 X.. Z..` 로 시작 WPos 복귀, 0.05 mm 이내 확인 |
+| 복귀 | 프로그램 종료 뒤 `LatheAirRun.ReturnProgram` 이 `G8`(반지름) + `G0 X.. Z..` 로 시작 WPos 복귀, `ReturnToleranceMm`(0.05 mm) 이내 확인 |
 | 설정 원복 | `$32` 를 원래 값으로 되돌린다 — 실패하면 출력에 남기고 손으로 되돌린다 |
 | 운용자 | 소재·공구 없음, G54 X0/Z0 여유 확인, 비상정지 앞에 선다 |
 
