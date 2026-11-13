@@ -109,6 +109,21 @@ public static class JogPanelInput
         return false;
     }
 
+    /// <summary>
+    /// Gives the panel the keyboard for a press that landed on <paramref name="pressed"/> — unless that
+    /// press belongs to a control which needs the keys itself (see <see cref="KeepsItsOwnKeyboard"/>).
+    /// </summary>
+    /// <remarks>
+    /// The jog buttons are not focusable, so without this a press on one would leave the keyboard where
+    /// it was — the panel would not light up and the arrow keys would not jog, even though the operator
+    /// has just tapped the pad.
+    /// </remarks>
+    internal static void TakeKeyboardFocus(Control panel, DependencyObject? pressed)
+    {
+        if (!KeepsItsOwnKeyboard(pressed))
+            panel.Focus();
+    }
+
     private static void OnTargetChanged(DependencyObject target, DependencyPropertyChangedEventArgs args)
     {
         if (target is not UIElement panel)
@@ -121,7 +136,7 @@ public static class JogPanelInput
 
         if (args.NewValue is JogViewModel)
         {
-            panel.AddHandler(UIElement.MouseLeftButtonDownEvent, MouseDownHandler);
+            panel.AddHandler(UIElement.MouseLeftButtonDownEvent, MouseDownHandler, handledEventsToo: true);
             panel.AddHandler(UIElement.KeyDownEvent, KeyDownHandler);
             panel.AddHandler(UIElement.KeyUpEvent, KeyUpHandler);
             panel.AddHandler(UIElement.LostFocusEvent, LostFocusHandler);
@@ -131,12 +146,13 @@ public static class JogPanelInput
     /// <summary>
     /// Taking focus on a press is what lets the operator switch back to keyboard jogging after using
     /// the panel's own controls — and clicking a jog button does the same, since those buttons never
-    /// take focus themselves.
+    /// take focus themselves. The handler also runs for presses a child has already handled (a button
+    /// marks its own mouse-down handled), which is the case that matters here.
     /// </summary>
     private static void OnMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (sender is Control panel && !KeepsItsOwnKeyboard(e.OriginalSource as DependencyObject))
-            panel.Focus();
+        if (sender is Control panel)
+            TakeKeyboardFocus(panel, e.OriginalSource as DependencyObject);
     }
 
     private static void OnKeyDown(object sender, KeyEventArgs e)
