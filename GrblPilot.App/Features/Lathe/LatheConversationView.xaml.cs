@@ -4,7 +4,7 @@
  * Tail-following auto-scroll. View-only concern, so it lives in code-behind (AGENTS.md allows it for
  * auto-scroll and drag&drop, and nothing else).
  *
- * v0.03 / 2026-11-14 / Io Engineering (Terje Io)
+ * v0.04 / 2026-11-14 / Io Engineering (Terje Io)
  */
 
 using System.Collections.Specialized;
@@ -148,8 +148,14 @@ public partial class LatheConversationView : UserControl
         }
 
         double top = Math.Max(0, TalkScroll.VerticalOffset + head.TranslatePoint(new Point(0, 0), TalkScroll).Y);
+        double target = Math.Min(top, TalkScroll.ScrollableHeight);
 
-        _answerTop = Math.Min(top, TalkScroll.ScrollableHeight);
-        TalkScroll.ScrollToVerticalOffset(_answerTop.Value);
+        // Already there — nothing moves, so no scroll event comes to clear the mark. Remembering an
+        // offset the operator did not move to would swallow their next scroll.
+        if (Math.Abs(target - TalkScroll.VerticalOffset) < 0.5)
+            return;
+
+        _answerTop = target;
+        TalkScroll.ScrollToVerticalOffset(target);
     }
 }

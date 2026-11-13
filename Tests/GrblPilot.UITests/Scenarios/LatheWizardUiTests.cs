@@ -533,6 +533,29 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             session.Ui.CaptureElement("lathe.conversation", help);
             Output.WriteLine($"lathe talk help: {help}");
 
+            // …and it holds when the talk above the answer is long, which is the case the operator
+            // actually hits: a few steps said after that first list, then "도움" again. The answer's
+            // head still comes to the top instead of the view trailing the "고치기" line.
+            for (int i = 0; i < 3; i++)
+            {
+                session.Ui.SetValue("lathe.field.command", "외경 " + (10 + i) + " 20");
+                session.Ui.Invoke("lathe.button.say");
+                session.Ui.Pump();
+            }
+
+            session.Ui.SetValue("lathe.field.command", "도움");
+            session.Ui.Invoke("lathe.button.say");
+            session.Ui.Pump();
+
+            LineTop(session, console.Conversation.Lines.Count - 1).Should().BeApproximately(0, 1.5,
+                "a tall answer starts at its first line however much talk sits above it");
+            TalkScroll(session).VerticalOffset.Should().BeGreaterThan(TalkScroll(session).ViewportHeight,
+                "reaching that line took more than one panel of list — the view was not trailing the end");
+
+            string longHelp = Path.Combine(artifacts.Root, "lathe-talk-help-long.png");
+            session.Ui.CaptureElement("lathe.conversation", longHelp);
+            Output.WriteLine($"lathe talk help (long talk): {longHelp}");
+
             session.Ui.Capture(artifacts.ScreenPath);
         });
 
