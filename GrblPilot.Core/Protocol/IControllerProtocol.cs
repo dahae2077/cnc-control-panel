@@ -88,6 +88,15 @@ public interface IControllerProtocol : IControllerSettings
     /// <inheritdoc cref="StepFeedOverrideAsync" />
     Task StepSpindleOverrideAsync(int deltaPercent, CancellationToken ct = default);
 
+    /// <summary>
+    /// Send the feed override back to 100% in one frame (Grbl's <c>0x90</c>). Walking it back with
+    /// negative steps is wrong whenever the current value is not known or not a multiple of 10.
+    /// </summary>
+    Task ResetFeedOverrideAsync(CancellationToken ct = default);
+
+    /// <summary>Send the spindle override back to 100% in one frame (Grbl's <c>0x99</c>).</summary>
+    Task ResetSpindleOverrideAsync(CancellationToken ct = default);
+
     /// <summary>Set the rapid override to a percentage the controller supports.</summary>
     Task SetRapidOverrideAsync(int percent, CancellationToken ct = default);
 

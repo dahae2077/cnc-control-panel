@@ -129,6 +129,36 @@ public class GrblProtocolTests
         protocol.Dispose();
     }
 
+    // The 100% reset is its own frame (0x90 / 0x99), not a run of -10% steps: the dial can be
+    // walked back with a single byte instead of up to ten.
+    [Fact]
+    public async Task ResetFeedOverrideAsync_SendsTheFeedResetByte()
+    {
+        var stream = CreateMockStream();
+        var protocol = new GrblProtocol(stream);
+
+        await protocol.ResetFeedOverrideAsync();
+
+        stream.Received(1).WriteByte(GrblConstants.CMD_OVERRIDE_FEED_RESET);
+        stream.DidNotReceive().WriteByte(GrblConstants.CMD_OVERRIDE_FEED_COARSE_MINUS);
+        stream.DidNotReceive().WriteByte(GrblConstants.CMD_OVERRIDE_FEED_FINE_MINUS);
+        protocol.Dispose();
+    }
+
+    [Fact]
+    public async Task ResetSpindleOverrideAsync_SendsTheSpindleResetByte()
+    {
+        var stream = CreateMockStream();
+        var protocol = new GrblProtocol(stream);
+
+        await protocol.ResetSpindleOverrideAsync();
+
+        stream.Received(1).WriteByte(GrblConstants.CMD_OVERRIDE_SPINDLE_RESET);
+        stream.DidNotReceive().WriteByte(GrblConstants.CMD_OVERRIDE_SPINDLE_COARSE_MINUS);
+        stream.DidNotReceive().WriteByte(GrblConstants.CMD_OVERRIDE_SPINDLE_FINE_MINUS);
+        protocol.Dispose();
+    }
+
     [Theory]
     [InlineData(25, GrblConstants.CMD_OVERRIDE_RAPID_LOW)]
     [InlineData(50, GrblConstants.CMD_OVERRIDE_RAPID_MEDIUM)]

@@ -267,6 +267,12 @@ public class GrblProtocol : IControllerProtocol, IDisposable
             GrblConstants.CMD_OVERRIDE_SPINDLE_COARSE_PLUS, GrblConstants.CMD_OVERRIDE_SPINDLE_COARSE_MINUS,
             GrblConstants.CMD_OVERRIDE_SPINDLE_FINE_PLUS, GrblConstants.CMD_OVERRIDE_SPINDLE_FINE_MINUS, ct);
 
+    public Task ResetFeedOverrideAsync(CancellationToken ct = default) =>
+        SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_FEED_RESET, ct);
+
+    public Task ResetSpindleOverrideAsync(CancellationToken ct = default) =>
+        SendRealTimeCommandAsync(GrblConstants.CMD_OVERRIDE_SPINDLE_RESET, ct);
+
     public Task SetRapidOverrideAsync(int percent, CancellationToken ct = default) =>
         SendRealTimeCommandAsync(percent switch
         {

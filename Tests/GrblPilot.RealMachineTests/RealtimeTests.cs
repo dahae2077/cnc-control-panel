@@ -250,13 +250,11 @@ public class RealtimeTests(ITestOutputHelper output)
         await session.ReturnToOriginAsync();
     }
 
-    /// <summary>Step every override back to 100% so one test cannot tint the next one.</summary>
+    /// <summary>Reset every override to 100% so one test cannot tint the next one.</summary>
     private static async Task NormalizeOverridesAsync(IControllerProtocol controller)
     {
-        ControllerState state = await ReadStateAsync(controller, RealtimeTimeout);
-
-        await controller.StepFeedOverrideAsync(100 - state.FeedOverride);
-        await controller.StepSpindleOverrideAsync(100 - state.SpindleOverride);
+        await controller.ResetFeedOverrideAsync();
+        await controller.ResetSpindleOverrideAsync();
         await controller.SetRapidOverrideAsync(100);
 
         await WaitForOverridesAsync(controller, 100, 100, 100);
