@@ -548,6 +548,20 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             session.Ui.CaptureElement("lathe.conversation", help);
             Output.WriteLine($"lathe talk help: {help}");
 
+            // …and the same answer taken to its last line: the head capture stops at "쓸 수 있는 말
+            // 전부" and the first examples, so where the examples end — only the 고치기 line under
+            // them, the known words not said a second time — is on screen only after the talk is
+            // scrolled there.
+            ScrollViewer helpScroll = TalkScroll(session);
+            helpScroll.ScrollToEnd();
+            session.Ui.Pump();
+            helpScroll.VerticalOffset.Should().BeApproximately(helpScroll.ScrollableHeight, 1,
+                "the second capture shows the end of the answer, not its first line again");
+
+            string helpTail = Path.Combine(artifacts.Root, "lathe-talk-help-tail.png");
+            session.Ui.CaptureElement("lathe.conversation", helpTail);
+            Output.WriteLine($"lathe talk help tail: {helpTail}");
+
             // …and it holds when the talk above the answer is long, which is the case the operator
             // actually hits: a few steps said after that first list, then "도움" again. The answer's
             // head still comes to the top instead of the view trailing the "고치기" line.
