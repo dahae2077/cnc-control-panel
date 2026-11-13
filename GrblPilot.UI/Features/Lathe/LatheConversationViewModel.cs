@@ -97,7 +97,7 @@ public partial class LatheConversationViewModel : ObservableObject
         _localization = localization;
 
         Answer(Text("Lathe_ChatGreeting",
-            "무엇을 깎을까요? 말로 하세요 — 콘솔이 단계로 바꿔 그대로 되읽어 드립니다. '도움'이면 예를 보여 드립니다."));
+            "무엇을 깎을까요? 말로 하세요 — 콘솔이 단계로 바꿔 그대로 되읽어 드립니다."));
     }
 
     /// <summary>What the operator typed, and has not sent yet.</summary>
@@ -111,19 +111,20 @@ public partial class LatheConversationViewModel : ObservableObject
     private bool HasLines => Lines.Count > 0;
 
     /// <summary>
-    /// The one line that says how to start — a few examples, not the bare vocabulary: a turner who has
-    /// never seen the console reads "외경 16 30" and knows what to type.
+    /// The one line that says how to start — a couple of examples, not the bare vocabulary: a turner
+    /// who has never seen the console reads "외경 16 30" and knows what to type. It is the way in,
+    /// not the list: "도움" hands back every word, so this line stays one line under the box.
     /// </summary>
     public string Help => Text("Lathe_ChatHint",
-        "예: 단면 0.5 · 외경 16 30 · 나사 M16 15 · 재질 알루미늄 — '도움'이면 전부.");
+        "예: 단면 0.5 · 외경 16 30 — '도움'이면 쓸 수 있는 말 전부.");
 
     /// <summary>
-    /// The whole vocabulary with an example of each, and the words that take a step back out. The
-    /// examples run one word to a line: fifteen samples in one wrapped paragraph is a block a turner
-    /// cannot find their word in.
+    /// The whole vocabulary with an example of each, and the words that take a step back out — the
+    /// answer to "도움", and the only place the full list is said. The examples run one word to a
+    /// line: fifteen samples in one wrapped paragraph is a block a turner cannot find their word in.
     /// </summary>
     public string Vocabulary =>
-        Text("Lathe_ChatHelpFormat", "이렇게 말해 보세요 —")
+        Text("Lathe_ChatHelpFormat", "쓸 수 있는 말 전부 —")
         + "\n" + string.Join("\n", Examples.Select(example => example.Sample))
         + "\n\n" + string.Format(CultureInfo.CurrentCulture,
             Text("Lathe_ChatHelpWordsFormat", "아는 말 — {0}"), string.Join(" · ", _parser.Keywords))

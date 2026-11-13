@@ -99,6 +99,33 @@ public class LocalizationResourceTests
         }
     }
 
+    /// <summary>
+    /// The lathe's first screen talks in three places, and each says one thing: the guide on an empty
+    /// console gives the order, the line under the box gives the way in, and "도움" gives the whole
+    /// list. When the samples creep back into the guide and the hint, the same words are said in
+    /// three places and the screen reads as noise — and an English sample in the guide promises
+    /// wording the Korean parser cannot read.
+    /// </summary>
+    [Fact]
+    public void The_Lathe_FirstRun_GivesEachOfTheThreeItsOwnJob()
+    {
+        string guide = ValueOf("ko-KR", "Lathe_Guide");
+
+        guide.Should().Contain("①").And.Contain("②").And.Contain("③", "the guide is the order");
+        guide.Should().NotContain("외경", "the samples belong to the hint and to 도움");
+
+        ValueOf("ko-KR", "Lathe_ChatHint").Should()
+            .Contain("외경 16 30", "the hint is the way in — a sample or two")
+            .And.Contain("도움", "…and it says where the rest is")
+            .And.NotContain("내경", "the whole list is 도움's");
+
+        ValueOf("ko-KR", "Lathe_ChatGreeting").Should()
+            .NotContain("도움", "the line under the box is the one place that points at 도움");
+
+        ValueOf("en-US", "Lathe_Guide").Should()
+            .NotContain("taper", "the console reads Korean words only — an English sample promises what it cannot take");
+    }
+
     [Fact]
     public void Views_Do_Not_Contain_Hardcoded_Hangul_Text()
     {
@@ -121,6 +148,18 @@ public class LocalizationResourceTests
     /// <summary>Removes XML comments so documentation inside XAML is not flagged.</summary>
     private static string StripComments(string xaml) =>
         Regex.Replace(xaml, @"<!--.*?-->", string.Empty, RegexOptions.Singleline);
+
+    /// <summary>The value of one localised string, as its dictionary spells it.</summary>
+    private static string ValueOf(string culture, string key)
+    {
+        string dictionary = File.ReadAllText(Path.Combine(LocaleDir, $"Strings.{culture}.xaml"));
+        Match match = Regex.Match(dictionary,
+            $@"x:Key=""{Regex.Escape(key)}""[^>]*>(.*?)</sys:String>", RegexOptions.Singleline);
+
+        match.Success.Should().BeTrue($"{key} must exist in Strings.{culture}.xaml");
+
+        return match.Groups[1].Value;
+    }
 
     private static HashSet<string> KeysOf(string path)
     {

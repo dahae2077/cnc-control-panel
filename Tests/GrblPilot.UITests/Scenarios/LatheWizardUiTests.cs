@@ -443,6 +443,10 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             session.Ui.IsVisibleAndSized("lathe.text.guide").Should().BeTrue(
                 "an empty console shows the three things a turner does in order");
 
+            session.Ui.Require<TextBlock>("lathe.text.guide").Text.Split('\n')
+                .Should().HaveCount(3, "each step is a line of its own, not one wrapped paragraph")
+                .And.OnlyContain(line => line.Length > 0, "an empty line would be a gap in the order");
+
             session.Ui.SetValue("lathe.field.command", "외경 16 30");
             session.Ui.Invoke("lathe.button.say");
             session.Ui.Pump();
@@ -496,6 +500,8 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             console.Conversation.Lines[^1].Text.Should().Contain("모두 지웠습니다");
             session.Ui.IsVisibleAndSized("lathe.text.guide").Should().BeTrue(
                 "an empty console shows the guide again");
+            session.Ui.IsVisibleAndSized("lathe.text.conversation").Should().BeTrue(
+                "the guide sits above the talk — the answers said so far stay on screen beside it");
             session.Ui.Require<Button>("lathe.button.undo").IsEnabled.Should().BeFalse(
                 "a dark key says there is nothing left to take back");
 

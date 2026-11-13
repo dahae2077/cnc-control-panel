@@ -72,15 +72,24 @@
                        AutomationProperties.AutomationId="lathe.text.help" />
         </StackPanel>
 
-        <!-- First run: the three things a turner does in order, in place of an empty list. -->
-        <Border Background="{StaticResource PanelFieldBrush}"
+        <!-- First run: the three things a turner does in order, above the talk rather than in place of
+             it. It is the order only — the words to say sit in the one-line hint under the box, and
+             the whole vocabulary behind "도움", so the same examples are not said three times. -->
+        <Border DockPanel.Dock="Top"
+                Background="{StaticResource PanelFieldBrush}"
                 BorderBrush="{StaticResource PanelCardBorderBrush}" BorderThickness="1"
                 CornerRadius="4" Padding="10" Margin="0,0,0,6"
                 VerticalAlignment="Top"
                 Visibility="{Binding ShowGuide, Converter={StaticResource BoolToVisibility}}">
-            <TextBlock Text="{DynamicResource Lathe_Guide}" TextWrapping="Wrap"
-                       Foreground="{StaticResource PanelTextSecondaryBrush}" FontSize="13"
-                       AutomationProperties.AutomationId="lathe.text.guide" />
+            <StackPanel>
+                <TextBlock Text="{DynamicResource Lathe_GuideTitle}" FontWeight="SemiBold"
+                           Foreground="{StaticResource PanelTextPrimaryBrush}" FontSize="13"
+                           Margin="0,0,0,4"
+                           AutomationProperties.AutomationId="lathe.text.guide.title" />
+                <TextBlock Text="{DynamicResource Lathe_Guide}" TextWrapping="Wrap"
+                           Foreground="{StaticResource PanelTextSecondaryBrush}" FontSize="13"
+                           AutomationProperties.AutomationId="lathe.text.guide" />
+            </StackPanel>
         </Border>
 
         <ScrollViewer x:Name="TalkScroll"
