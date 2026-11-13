@@ -32,6 +32,7 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 "grbl.tab", "dro.view",                  // readouts, bare in the right column
                 "dro.text.x", "dro.button.zero.x",       // their contents
                 "jog.view", "mdi.view",                  // always-on manual controls
+                "jog.combo.step", "jog.button.center",   // the step selector and the work-origin press
                 "grbl.button.home", "grbl.button.unlock", "grbl.button.reset",
                 "job.button.cycleStart", "job.button.feedHold", "job.button.stop",
                 "job.button.rewind", "job.progress",
@@ -55,6 +56,8 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 "Unlock needs a link");
             session.Ui.Require<Button>("grbl.button.reset").IsEnabled.Should().BeFalse(
                 "Reset needs a link");
+            session.Ui.Require<Button>("jog.button.center").IsEnabled.Should().BeFalse(
+                "the center press moves the machine, so it needs a link");
 
             // The MDI panel carried a second Cycle Start / Feed Hold pair. They sent the same realtime
             // bytes as this bar, with no job state behind them, so they were duplicates — gone.
@@ -392,6 +395,69 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 $"F belongs under the thumb (the feed box ends at {feedRight:F0} of {panel.ActualWidth:F0})");
 
             session.Ui.Capture(artifacts.ScreenPath);
+        });
+
+    /// <summary>
+    /// The step selector must open on a usable step and follow the operator's choice. A selector that
+    /// shows 10 mm while the ViewModel still holds 0.001 is the "dropdown does nothing" defect: the
+    /// machine then moves a thousandth of a millimetre per press.
+    /// </summary>
+    [Fact]
+    public void TheStepSelector_OpensOnAUsableStepAndFollowsTheOperator() =>
+        RunScenario("grbl-jog-step-selector-binding", (session, _) =>
+        {
+            var jog = session.Main.Jog;
+            var selector = session.Ui.Require<ComboBox>("jog.combo.step");
+
+            // The shell applies the configured jog default at startup; the selector's first preset
+            // (1) is the smallest fixed step and index 0 is continuous.
+            int configured = (session.Main.AppConfig!.DefaultJogStepIndex) + 1;
+
+            selector.Items.Count.Should().Be(7, "continuous, five presets, then the typed entry");
+            selector.SelectedIndex.Should().Be(configured,
+                "the panel opens on the configured step, not on continuous");
+            jog.JogStepIndex.Should().Be(configured, "the selector and the ViewModel are one value");
+            jog.CurrentStepDistance.Should().BeGreaterThan(0, "the opening step must be usable");
+
+            selector.SelectedIndex = 5;   // 10 mm
+            session.Ui.Pump();
+
+            selector.SelectedIndex.Should().Be(5);
+            jog.JogStepIndex.Should().Be(5, "picking a preset must reach the ViewModel");
+            jog.CurrentStepDistance.Should().Be(10.0);
+            jog.IsStepUsable.Should().BeTrue();
+
+            selector.SelectedIndex = 0;   // continuous
+            session.Ui.Pump();
+
+            jog.IsContinuous.Should().BeTrue("the first entry is continuous jogging");
+        });
+
+    /// <summary>
+    /// The application settings carry the jog defaults; changing them must reach the jog panel at
+    /// once, not after a restart. The dialog's index is 0-based over the five presets, while the
+    /// panel's is 1-based with continuous first — the mapping is part of the contract.
+    /// </summary>
+    [Fact]
+    public void TheAppConfigJogDefaults_ReachTheJogPanel() =>
+        RunScenario("grbl-appconfig-jog-defaults", (session, _) =>
+        {
+            var config = session.Main.AppConfig!;
+            var jog = session.Main.Jog;
+
+            config.DefaultJogStepIndex = 4;   // 10.0 mm in the dialog's list
+            config.DefaultJogFeedRate = 2500;
+            config.IsJogStepMode = true;
+            session.Ui.Pump();
+
+            jog.JogStepIndex.Should().Be(5, "dialog index 4 is the panel's 10 mm entry");
+            jog.CurrentStepDistance.Should().Be(10.0);
+            jog.JogFeedRate.Should().Be(2500);
+
+            config.IsJogStepMode = false;
+            session.Ui.Pump();
+
+            jog.IsContinuous.Should().BeTrue("the dialog's continuous mode is the panel's first entry");
         });
 
     /// <summary>

@@ -54,9 +54,20 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- Header -->
-            <TextBlock Grid.Row="0" Text="{DynamicResource Grbl_QuickJog}" FontWeight="Bold"
-                       FontSize="15" Margin="0,0,0,6" />
+            <!-- Header: the panel's name and the one press that returns X/Y to the work origin. The
+                 center press is a jog (two $J= moves), not a G0, so it stays on the same flow-control
+                 and stop path as the arrow keys. -->
+            <Grid Grid.Row="0" Margin="0,0,0,6">
+                <TextBlock Text="{DynamicResource Grbl_QuickJog}" FontWeight="Bold" FontSize="15"
+                           VerticalAlignment="Center" />
+                <Button HorizontalAlignment="Right" VerticalAlignment="Center"
+                        MinWidth="64" Height="30" Padding="10,0"
+                        Content="{DynamicResource Grbl_JogCenter}"
+                        Command="{Binding JogCenterCommand}"
+                        IsEnabled="{Binding IsCenterUsable}"
+                        ToolTip="{DynamicResource Grbl_JogCenterTip}"
+                        AutomationProperties.AutomationId="jog.button.center" />
+            </Grid>
 
             <!-- Step selection. The items are in step order: continuous first, then the presets that
                  match JogViewModel.JogSteps one for one, then the typed one — so the index is the item

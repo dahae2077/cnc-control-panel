@@ -49,6 +49,9 @@ public class JogViewModelTests : IDisposable
 
     private JogViewModel Jog => _services.GetRequiredService<JogViewModel>();
 
+    private UI.Features.MachineStatus.StatusViewModel Status =>
+        _services.GetRequiredService<UI.Features.MachineStatus.StatusViewModel>();
+
     private List<string> JogLines => Lines("$J=");
 
     private List<string> Lines(string fragment) =>
@@ -190,6 +193,68 @@ public class JogViewModelTests : IDisposable
         await vm.JogXPlusCommand.ExecuteAsync(null);
 
         _mockStream.SentCommands.Should().Contain(c => c.StartsWith("$J=G91 X") && c.Contains("0.100"));
+    }
+
+    /// <summary>
+    /// The configuration screen stores the default step as a 0-based index into its five presets,
+    /// while the jog selector is 1-based and puts continuous first. Applying the default must map
+    /// between the two, or picking 10 mm in the dialog would move 1 mm.
+    /// </summary>
+    [Fact]
+    public void JogViewModel_ApplyDefaults_MapsTheConfigIndexAndFeed()
+    {
+        var vm = Jog;
+
+        vm.ApplyDefaults(defaultStepIndex: 4, feedRate: 2500, stepMode: true);
+
+        vm.JogStepIndex.Should().Be(5, "config index 4 is the 10 mm preset");
+        vm.CurrentStepDistance.Should().Be(10.0);
+        vm.JogFeedRate.Should().Be(2500);
+        vm.IsContinuous.Should().BeFalse();
+
+        vm.ApplyDefaults(defaultStepIndex: 1, feedRate: 800, stepMode: false);
+
+        vm.IsContinuous.Should().BeTrue("the configuration's continuous mode is the selector's first entry");
+        vm.JogFeedRate.Should().Be(800);
+    }
+
+    /// <summary>
+    /// The center press is a jog to the work origin, not a G0: it sends the distance back to X0/Y0
+    /// through the same jog contract as the arrow keys, so the controller's jog handling and the
+    /// sender's one-command-at-a-time path both stay in force.
+    /// </summary>
+    [Fact]
+    public async Task JogViewModel_JogCenter_MovesBothAxesToWorkZero()
+    {
+        var vm = Jog;
+        var status = Status;
+
+        status.IsControllerConnected = true;
+        status.PosX = 2.5;
+        status.PosY = -1.0;
+        vm.JogFeedRate = 500;
+
+        await vm.JogCenterCommand.ExecuteAsync(null);
+
+        JogLines.Should().HaveCount(2, "X and Y each need their own jog move");
+        JogLines[0].Should().Contain("X-2.500").And.EndWith("F500");
+        JogLines[1].Should().Contain("Y1.000").And.EndWith("F500");
+        vm.IsJogging.Should().BeFalse("the center move is a fixed step, finished when it is sent");
+    }
+
+    [Fact]
+    public async Task JogViewModel_JogCenter_DoesNothingWhenAlreadyAtTheOrigin()
+    {
+        var vm = Jog;
+        var status = Status;
+
+        status.IsControllerConnected = true;
+        status.PosX = 0d;
+        status.PosY = 0d;
+
+        await vm.JogCenterCommand.ExecuteAsync(null);
+
+        JogLines.Should().BeEmpty("a zero-length jog would only make the controller reject the line");
     }
 
     /// <summary>Holding the button (or a repeating key) must not queue a second step.</summary>

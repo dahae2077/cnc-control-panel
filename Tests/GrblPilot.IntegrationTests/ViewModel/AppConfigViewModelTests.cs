@@ -127,6 +127,24 @@ public class AppConfigViewModelTests
         _config.Received(1).Save();
     }
 
+    /// <summary>
+    /// The dialog has no OK button, so closing it is the save. The host calls
+    /// <see cref="ISaveOnClose.Save"/>; this pins that the close hook writes the jog defaults.
+    /// </summary>
+    [Fact]
+    public void Save_ThroughTheCloseHook_PersistsTheJogDefaults()
+    {
+        var vm = Create();
+        vm.DefaultJogStepIndex = 4;
+        vm.DefaultJogFeedRate = 2500;
+
+        vm.Save();
+
+        _config.Received(1).SetInt("AppConfig", "DefaultJogStepIndex", 4);
+        _config.Received(1).SetInt("AppConfig", "DefaultJogFeedRate", 2500);
+        _config.Received(1).Save();
+    }
+
     [Fact]
     public void LoadConfig_RestoresPersistedSettings()
     {

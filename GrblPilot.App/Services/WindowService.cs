@@ -59,6 +59,12 @@ public sealed class WindowService : IWindowService
         if (!TryCreateWindow(viewModel, out var window))
             return Task.CompletedTask;
 
+        // A settings dialog has no OK button: the operator changes a field and closes the window.
+        // The host is the one place that sees the close, so it is where "the dialog is gone" becomes
+        // "the values are saved".
+        if (viewModel is ISaveOnClose saveOnClose)
+            window.Closed += (_, _) => saveOnClose.Save();
+
         Window? owner = GetMainWindow();
         if (owner is null || ReferenceEquals(owner, window))
         {

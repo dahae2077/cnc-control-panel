@@ -7,6 +7,7 @@
  * v0.02 / 2026-10-09 / Io Engineering (Terje Io)
  */
 
+using System.Windows.Controls;
 using System.Windows.Input;
 using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Features.Jog;
@@ -128,6 +129,10 @@ public sealed class InputUiTests(ITestOutputHelper output) : UiTestBase(output)
         {
             using var simulator = new SimulatorFixture(session.Log);
             Connect(session, simulator);
+
+            session.Main.Jog.IsCenterUsable.Should().BeTrue("the link is open");
+            session.Ui.Require<Button>("jog.button.center").IsEnabled.Should().BeTrue(
+                "the center press is live while a link can carry it");
 
             // The list itself: continuous first, a typed step last — the contract the panel and the
             // protocol both depend on.

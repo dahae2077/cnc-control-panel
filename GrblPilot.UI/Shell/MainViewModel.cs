@@ -110,8 +110,41 @@ public partial class MainViewModel : ObservableObject
         modalState.Changed += (_, _) => IsModalOpen = modalState.IsModalOpen;
 
         FollowTheMachineLine();
+        FollowJogDefaults();
         ShowTheLinkInTheTitle();
     }
+
+    /// <summary>
+    /// Applies the application settings' jog defaults to the jog panel and keeps them in step while
+    /// the settings dialog changes them. The settings screen is optional, so a shell without it keeps
+    /// the panel's own defaults.
+    /// </summary>
+    /// <remarks>
+    /// The mapping between the two indices lives in <see cref="JogViewModel.ApplyDefaults"/>: the
+    /// settings screen lists five presets from zero, while the panel lists continuous first. The shell
+    /// is the place that knows both features; neither ViewModel has to depend on the other.
+    /// </remarks>
+    private void FollowJogDefaults()
+    {
+        if (AppConfig is null)
+            return;
+
+        ApplyJogDefaults();
+
+        AppConfig.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(AppConfigViewModel.DefaultJogStepIndex)
+                or nameof(AppConfigViewModel.DefaultJogFeedRate)
+                or nameof(AppConfigViewModel.IsJogStepMode))
+            {
+                ApplyJogDefaults();
+            }
+        };
+    }
+
+    private void ApplyJogDefaults() =>
+        Jog.ApplyDefaults(AppConfig!.DefaultJogStepIndex, AppConfig.DefaultJogFeedRate,
+            AppConfig.IsJogStepMode);
 
     /// <summary>
     /// Puts the link in the window title while a controller is connected — <c>COM3</c> for a serial

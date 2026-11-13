@@ -91,6 +91,9 @@ public partial class JogViewModel : ObservableObject
     /// <summary>Axes held down right now (mouse button or key), named like "X+" or "Z-".</summary>
     private readonly HashSet<string> _heldAxes = [];
 
+    /// <summary>Distance under which the center press does not send a jog, in mm.</summary>
+    private const double CenterTolerance = 0.0005;
+
     /// <summary>
     /// The only constructor. <paramref name="controller"/> is the protocol service — the ViewModel
     /// never opens a stream itself, so tests can substitute the protocol.
@@ -106,12 +109,18 @@ public partial class JogViewModel : ObservableObject
         // it out of the handshake. Re-publish its changes so the A/B/C rows follow (AxisAVisible).
         status.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName != nameof(StatusViewModel.ReportedAxes))
-                return;
-
-            OnPropertyChanged(nameof(AxisAVisible));
-            OnPropertyChanged(nameof(AxisBVisible));
-            OnPropertyChanged(nameof(AxisCVisible));
+            switch (e.PropertyName)
+            {
+                case nameof(StatusViewModel.ReportedAxes):
+                    OnPropertyChanged(nameof(AxisAVisible));
+                    OnPropertyChanged(nameof(AxisBVisible));
+                    OnPropertyChanged(nameof(AxisCVisible));
+                    break;
+                case nameof(StatusViewModel.IsControllerConnected):
+                    // The center press moves the machine, so it reads dead while no link can carry it.
+                    OnPropertyChanged(nameof(IsCenterUsable));
+                    break;
+            }
         };
     }
 
@@ -144,6 +153,7 @@ public partial class JogViewModel : ObservableObject
     private double _jogFeedRate = 1000.0;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCenterUsable))]
     private bool _isJogging;
 
     [ObservableProperty]
@@ -176,6 +186,27 @@ public partial class JogViewModel : ObservableObject
     /// value. The jog buttons are disabled with it, so nothing is sent that would do nothing.
     /// </summary>
     public bool IsStepUsable => IsContinuous || CurrentStepDistance > 0;
+
+    /// <summary>
+    /// Whether the center press can move the machine: a link is open and no jog is already running.
+    /// The center move is a real move, so it must not look alive while nothing can carry it.
+    /// </summary>
+    public bool IsCenterUsable => _status.IsControllerConnected && !IsJogging;
+
+    /// <summary>
+    /// Applies the application settings' jog defaults. The settings screen indexes its five presets
+    /// from zero (0.001 … 10.0); this panel indexes the selector from one, with continuous first, so
+    /// the preset is shifted by one. A negative or out-of-range index clamps to a usable step.
+    /// </summary>
+    public void ApplyDefaults(int defaultStepIndex, double feedRate, bool stepMode)
+    {
+        if (feedRate > 0)
+            JogFeedRate = feedRate;
+
+        JogStepIndex = stepMode
+            ? Math.Clamp(defaultStepIndex, 0, JogSteps.Length - 1) + 1
+            : ContinuousIndex;
+    }
 
     // ── Which axes the machine has ──────────────────────
 
@@ -310,6 +341,45 @@ public partial class JogViewModel : ObservableObject
         JogAxis = string.Empty;
 
         await _controller.JogCancelAsync(ct);
+    }
+
+    /// <summary>
+    /// Move X and Y back to the work origin — the operator's "center". The move is two ordinary jog
+    /// commands, not a <c>G0</c>: the controller's jog handling, the sender's one-command-at-a-time
+    /// rule and the feed rate in the panel stay in force. A <c>G0</c> here would bypass all three.
+    /// </summary>
+    /// <remarks>
+    /// The distance is the work position the DRO shows, so the button returns to the origin the
+    /// operator zeroed. Z is left alone: moving it down to zero would plunge the tool into the work.
+    /// </remarks>
+    [RelayCommand]
+    private async Task JogCenterAsync(CancellationToken ct)
+    {
+        if (!IsCenterUsable)
+            return;
+
+        double x = _status.PosX;
+        double y = _status.PosY;
+
+        if (Math.Abs(x) < CenterTolerance && Math.Abs(y) < CenterTolerance)
+            return;
+
+        IsJogging = true;
+        JogAxis = "XY";
+
+        try
+        {
+            if (Math.Abs(x) >= CenterTolerance)
+                await _controller.JogAsync(new JogCommand('X', -x, JogFeedRate), ct);
+
+            if (Math.Abs(y) >= CenterTolerance)
+                await _controller.JogAsync(new JogCommand('Y', -y, JogFeedRate), ct);
+        }
+        finally
+        {
+            IsJogging = false;
+            JogAxis = string.Empty;
+        }
     }
 
     // ── Internal ────────────────────────────────────────

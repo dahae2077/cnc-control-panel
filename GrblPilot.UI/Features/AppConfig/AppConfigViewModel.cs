@@ -50,7 +50,7 @@ namespace GrblPilot.UI.Features.AppConfig;
 /// connection stream type.  Settings are persisted through
 /// <see cref="IAppConfigService"/>.
 /// </summary>
-public partial class AppConfigViewModel : ObservableObject
+public partial class AppConfigViewModel : ObservableObject, ISaveOnClose
 {
     private readonly IAppConfigService _config;
     private readonly IThemeService? _theme;
@@ -159,6 +159,9 @@ public partial class AppConfigViewModel : ObservableObject
         _config.SetBool("AppConfig", "IsJogStepMode", IsJogStepMode);
         _config.Save();
     }
+
+    /// <inheritdoc />
+    public void Save() => SaveConfig();
 
     // ── Internal load / change handlers ─────────────────
 
