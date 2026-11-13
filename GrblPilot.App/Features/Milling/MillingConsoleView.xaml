@@ -133,19 +133,26 @@
         </Grid>
 
         <!-- ── 3. The answers, and the keys that go with them ── -->
+        <!--
+          The keys card is fixed-width and only there while the question has keys beside it: the arrow
+          column is Auto, so a question answered with big words alone (⑥ to ⑧) gives the whole row to
+          the answers instead of leaving an empty card standing where the keypad was.
+        -->
         <Grid Grid.Row="2" Margin="0,6,0,0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="3*" MinWidth="320" />
-                <ColumnDefinition Width="2*" MinWidth="260" />
+                <ColumnDefinition Width="*" MinWidth="320" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Style="{StaticResource SectionCard}" Margin="0,0,8,0">
+            <Border Grid.Column="0" Style="{StaticResource SectionCard}" Margin="0,0,8,0"
+                    Visibility="{Binding ElementName=AnswerBoard, Path=HasItems,
+                                         Converter={StaticResource BoolToVisibility}}">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Milling_ConsoleAnswers}"
                                Style="{StaticResource SectionHeader}" />
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="230">
-                        <ItemsControl ItemsSource="{Binding Choices}"
+                        <ItemsControl x:Name="AnswerBoard" ItemsSource="{Binding Choices}"
                                       AutomationProperties.AutomationId="milling.answers">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -167,7 +174,8 @@
                 </DockPanel>
             </Border>
 
-            <Border Grid.Column="1" Style="{StaticResource SectionCard}">
+            <Border Grid.Column="1" Width="420" Style="{StaticResource SectionCard}"
+                    Visibility="{Binding Pad.KeysWanted, Converter={StaticResource BoolToVisibility}}">
                 <Grid>
                     <!-- The number keypad: on screen only while the question takes numbers. -->
                     <DockPanel Visibility="{Binding Pad.Keypad.IsOpen, Converter={StaticResource BoolToVisibility}}">

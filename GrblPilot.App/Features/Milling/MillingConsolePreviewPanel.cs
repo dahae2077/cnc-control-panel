@@ -48,6 +48,14 @@ public sealed class MillingConsolePreviewPanel : FrameworkElement
     /// <summary>The room the picture keeps off the panel's edge, in pixels.</summary>
     private const double Pad = 14;
 
+    /// <summary>Builds the panel blank; nothing is drawn until a job is given to it.</summary>
+    public MillingConsolePreviewPanel()
+    {
+        // The cutter is drawn at its own diameter, and a picture must stay inside its card: without
+        // this a tool at the end of a pass paints over the title and the state band above it.
+        ClipToBounds = true;
+    }
+
     /// <summary>A finished shape: dashed blue, the way the drawing on the wizard's page writes it.</summary>
     private static readonly Pen FeaturePen =
         Freeze(new Pen(new SolidColorBrush(Color.FromRgb(0x5F, 0xA8, 0xF0)), 1.6) { DashStyle = DashStyles.Dash });
@@ -164,6 +172,20 @@ public sealed class MillingConsolePreviewPanel : FrameworkElement
             maxX = Math.Max(maxX, stock.Width);
             maxY = Math.Max(maxY, stock.Height);
         }
+
+        // The cutter circle reaches a radius past the path it follows, so the frame has to hold the
+        // circle as well as the tool's centre line — a 6 mm cutter on a 12 mm block is a third of the
+        // picture's width, and drawn at the last pass's end it would leave the panel.
+        double toolRadius = preview is null
+            ? 0
+            : Math.Max(preview.ToolDiameter, preview.Stages.Count > 0
+                ? preview.Stages.Max(stage => stage.ToolDiameter)
+                : 0) / 2.0;
+
+        minX -= toolRadius;
+        minY -= toolRadius;
+        maxX += toolRadius;
+        maxY += toolRadius;
 
         double xSpan = maxX - minX;
         double ySpan = maxY - minY;

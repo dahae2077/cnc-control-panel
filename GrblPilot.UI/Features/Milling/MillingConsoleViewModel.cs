@@ -237,6 +237,7 @@ public partial class MillingConsoleViewModel : ObservableObject
         MillingPrompt? next = await _setup.TakeAsync(Prompt, key, ct).ConfigureAwait(true);
 
         ApplyInvalidation();
+        NotifyAnswered();
 
         if (next is not MillingPrompt prompt)
             return;
@@ -257,7 +258,10 @@ public partial class MillingConsoleViewModel : ObservableObject
             return;
 
         if (_setup.EnterStock(width, height, thickness) is MillingPrompt prompt)
+        {
+            NotifyAnswered();
             Ask(prompt);
+        }
     }
 
     /// <summary>Records a cutter the operator described with numbers (a diameter not on the palette).</summary>
@@ -268,7 +272,10 @@ public partial class MillingConsoleViewModel : ObservableObject
             return;
 
         if (_setup.EnterTool(diameter) is MillingPrompt prompt)
+        {
+            NotifyAnswered();
             Ask(prompt);
+        }
     }
 
     /// <summary>Sets the depth the operator entered, while the recommendation is on screen.</summary>
@@ -279,7 +286,10 @@ public partial class MillingConsoleViewModel : ObservableObject
             return;
 
         if (_setup.EnterDepth(depth) is MillingPrompt prompt)
+        {
+            NotifyAnswered();
             Ask(prompt);
+        }
     }
 
     /// <summary>Sets the cutting feed the operator entered, while the recommendation is on screen.</summary>
@@ -290,7 +300,10 @@ public partial class MillingConsoleViewModel : ObservableObject
             return;
 
         if (_setup.EnterFeed(feed) is MillingPrompt prompt)
+        {
+            NotifyAnswered();
             Ask(prompt);
+        }
     }
 
     /// <summary>Moves one axis by the step the operator chose — the pad beside ③.</summary>
@@ -370,6 +383,10 @@ public partial class MillingConsoleViewModel : ObservableObject
             case "spindle:on":
                 _spindleConfirmed = true;
                 Say(MillingConsoleSpeech.CutQuestion);
+
+                // The key that said it has been answered: it must leave the board, or the screen keeps
+                // asking a question the operator has already pressed.
+                OnPropertyChanged(nameof(Choices));
                 return;
 
             case "cut:cancel":
@@ -442,6 +459,7 @@ public partial class MillingConsoleViewModel : ObservableObject
                     return;
 
                 RefreshPreview();
+                NotifyAnswered();
                 Say(MillingConsoleSpeech.AgainSay);
                 Ask(MillingPrompt.AirRun);
                 return;
@@ -475,6 +493,7 @@ public partial class MillingConsoleViewModel : ObservableObject
         if (_setup.StepBack(Prompt) is MillingPrompt back)
         {
             ApplyInvalidation();
+            NotifyAnswered();
             Ask(back);
             return;
         }
@@ -540,8 +559,27 @@ public partial class MillingConsoleViewModel : ObservableObject
         UndoCommand.NotifyCanExecuteChanged();
     }
 
-    private void RefreshPreview() =>
+    /// <summary>Rebuilds the picture of the job as it stands, and tells the panel to draw it.</summary>
+    private void RefreshPreview()
+    {
         _preview = _workflow.Job.Operations.Count > 0 ? _previews.Build(_workflow.Job) : MillingPreview.Invalid();
+        OnPropertyChanged(nameof(Preview));
+    }
+
+    /// <summary>
+    /// The answers changed: everything the panels read from the setup is told. The stock, the cutter and
+    /// the zero are plain properties of the conversation, and the picture beside the talk is bound to
+    /// them — without this it kept drawing the stock the console opened with.
+    /// </summary>
+    private void NotifyAnswered()
+    {
+        OnPropertyChanged(nameof(Stock));
+        OnPropertyChanged(nameof(Tool));
+        OnPropertyChanged(nameof(Material));
+        OnPropertyChanged(nameof(Origin));
+        OnPropertyChanged(nameof(Job));
+        OnPropertyChanged(nameof(Parameters));
+    }
 
     /// <summary>Records a line the operator said — the label of the answer they pressed.</summary>
     private void Record(string text) =>

@@ -73,6 +73,8 @@
 ```
 
 - 대화 60%, 그림 40%. 그림은 값을 바꿀 때마다 즉시 다시 그린다.
+- 그림의 틀은 **공구 원까지** 담고(`MillingConsolePreviewPanel` 은 자기 카드 밖으로 칠하지 않는다 — `ClipToBounds`) — 공구는 지나간 길의 끝에 지름만큼의 원으로 그려지므로, 길만 맞추면 원이 카드 밖으로 나가 제목·상태 띠를 덮었다.
+- 키 카드는 **질문이 키를 가질 때만** 선다(①·②·⑤ 숫자 키패드, ③ 조그 키). ⑥–⑧처럼 큰 낱말만으로 답하는 질문에서는 키 카드가 사라지고 답판이 그 줄을 다 쓴다. 답이 하나도 없으면(⑧ `끝냈습니다`) 답판도 사라진다 — 빈 카드는 "패널이 로드되지 않았다"로 읽힌다.
 - 상태 띠: 대기(회색) / 헛돌리기(파랑) / 깎는 중(초록) / 일시정지(노랑) / 멈춤·오류(빨강). **색 + 낱말 + 아이콘** 셋을 함께 쓴다.
 - `비상정지`는 화면 어디서나 같은 자리(오른쪽 아래)에 있고, 누르면 즉시 보내기를 멈추고 피드 홀드(`!`)를 보낸다. 재개는 `계속`.
 - 키패드: 숫자·소수점·지우기·확인만. `0.1` `0.5` `1` `5` `10` 더하기·빼기 버튼. **음수 입력 없음** — 깊이는 양수로 받고 프로그램이 −로 만든다.
@@ -134,7 +136,7 @@
 | 콘솔(UI 계층) | `UI/Features/Milling/` 위 파일들(§1). `AnswerAsync(key)` 가 답판의 키를 받고, 판에 없는 키는 무시한다. 화면이 누르는 키는 `MillingConsolePadViewModel`(`AnswerCommand`·`Keypad`·`JogCommand`·`SetJogStepCommand`·`EmergencyCommand`)이 쥔다 | — |
 | 터치 화면 | `App/Features/Milling/MillingConsoleView.xaml` — 단계 띠(8칩)·대화·질문·답판(`milling.choice.<key>`)·숫자 키패드·조그 판(③)·상태 띠(색+낱말+아이콘)·미리보기·되돌리기/도움/비상정지. 미리보기는 `MillingConsolePreviewPanel`(누적, 작업별 형상·단계별 공구) | — |
 | 한 화면 CAM | `MillingViewModel` + `MillingWizardView.xaml` | 밀링 탭의 둘째 서브 탭(`milling.tab.cam`)으로 남는다 — 앞 화면은 콘솔(2026-11-14 t4 판단) |
-| 시험 | 단위(추천·안전·작업·해설·헛돌리기) + `Tests/GrblPilot.IntegrationTests/ViewModel/MillingConsoleViewModelTests`(실제 프로토콜·잡 러너로 8단계 완주·게이트·되돌리기·일시정지/정지·같은 작업 다시) | UI 시나리오(t5)·실기 헛돌리기(t6) |
+| 시험 | 단위(추천·안전·작업·해설·헛돌리기) + `Tests/GrblPilot.IntegrationTests/ViewModel/MillingConsoleViewModelTests`(실제 프로토콜·잡 러너로 8단계 완주·게이트·되돌리기·일시정지/정지·같은 작업 다시) + `Tests/GrblPilot.UITests/Scenarios/MillingConsoleJourneyUiTests`(처음 하는 사람의 전 구간: 말판·키패드·조그 키만으로 ①→⑧, 실제 TCP·시뮬레이터, 1280×800·1920×1080 캡처) | 실기 헛돌리기(t6) |
 
 - 프로그램 전송 경로는 `IJobRunner.LoadProgram` 하나만 둔다. 콘솔이 직접 스트리밍하지 않는다.
 - 대화의 순수 로직(질문 순서·되읽기·게이트 판정)은 Core 에 두고, `MillingConsoleViewModel` 은 말풍선·입력만 진다.

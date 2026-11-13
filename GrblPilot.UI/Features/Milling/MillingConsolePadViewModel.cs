@@ -84,11 +84,19 @@ public sealed partial class MillingConsolePadViewModel : ObservableObject
 
     /// <summary>Whether the question on screen takes numbers, so the keypad is on screen.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(KeysWanted))]
     private bool _numbersWanted;
 
     /// <summary>Whether the operator may move the machine now, so the jog keys are on screen.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(KeysWanted))]
     private bool _jogWanted;
+
+    /// <summary>
+    /// Whether the question on screen has keys beside it at all. ⑥ to ⑧ are answered with the big words
+    /// alone, and an empty card standing where the keypad was reads as a panel that failed to load.
+    /// </summary>
+    public bool KeysWanted => NumbersWanted || JogWanted;
 
     /// <summary>The distances the jog keys offer, in millimetres.</summary>
     public IReadOnlyList<double> JogSteps { get; } = [0.1, 0.5, 1, 5, 10];
