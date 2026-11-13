@@ -324,10 +324,20 @@ public class GCodeInterpreter
             // 지점으로 몰린다.
             (double X, double Y, double Z) planned = _planner.PlannedPosition;
 
+            // A program's words are in the work coordinate system (G54 unless the program says
+            // otherwise), so the controller adds the active origin before the move is planned — a
+            // G0 X0 is the work zero, not the machine's. An axis the block does not name stays where
+            // the program has already planned it: in absolute mode that is its machine coordinate, and
+            // in relative mode it is a zero increment.
+            (double x, double y, double z) target = _machine.IsAbsoluteMode
+                ? (targetX is double x ? x + _machine.WorkOffsetX + _machine.G92OffsetX : planned.X,
+                   targetY is double y ? y + _machine.WorkOffsetY + _machine.G92OffsetY : planned.Y,
+                   targetZ is double z ? z + _machine.WorkOffsetZ + _machine.G92OffsetZ
+                                         + _machine.ToolLengthOffset : planned.Z)
+                : (targetX ?? 0, targetY ?? 0, targetZ ?? 0);
+
             var resolved = _machine.ResolveTargetFrom(planned.X, planned.Y, planned.Z,
-                targetX ?? (_machine.IsAbsoluteMode ? _machine.WorkX + _machine.G92OffsetX : planned.X),
-                targetY ?? (_machine.IsAbsoluteMode ? _machine.WorkY + _machine.G92OffsetY : planned.Y),
-                targetZ ?? (_machine.IsAbsoluteMode ? _machine.WorkZ + _machine.G92OffsetZ : planned.Z));
+                target.x, target.y, target.z);
 
             double fr = feedRate ?? _machine.FeedRate;
             if (isRapid)

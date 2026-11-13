@@ -101,6 +101,41 @@ public class GCodeInterpreterTests
         Assert.Equal(10, _machine.WorkOffsets[3], 0.001);
     }
 
+    /// <summary>
+    /// 프로그램의 좌표는 工件좌표계다: 원점을 기계 +10 에 잡았으면 <c>G0 X0</c> 는 기계 X10 으로
+    /// 가야 하고, 블록이 이름을 대지 않은 축은 그대로 있어야 한다. 워크오프셋을 무시하면 0 을 잡은
+    /// 뒤의 모든 프로그램이 10mm 어긋난 곳에서 실행된다 — 헛돌리기가 소재를 파고들었다.
+    /// </summary>
+    [Fact]
+    public async Task AG90Move_IsInTheWorkCoordinateSystem()
+    {
+        await ExecuteAsync("G0 X10 Y10 Z10");
+        await ExecuteAsync("G10 L20 P0 X0 Y0 Z0");
+
+        await ExecuteAsync("G90");
+        await ExecuteAsync("G0 X1 Y2");   // Z 는 이름이 없으니 기계 Z 그대로다
+
+        Assert.Equal(11, _machine.X, 0.001);
+        Assert.Equal(12, _machine.Y, 0.001);
+        Assert.Equal(10, _machine.Z, 0.001);
+        Assert.Equal(1, _machine.WorkX, 0.001);
+        Assert.Equal(2, _machine.WorkY, 0.001);
+        Assert.Equal(0, _machine.WorkZ, 0.001);
+    }
+
+    [Fact]
+    public async Task ARelativeMove_IsNotShiftedByTheWorkOffset()
+    {
+        await ExecuteAsync("G0 X10 Y10");
+        await ExecuteAsync("G10 L20 P0 X0 Y0");
+
+        await ExecuteAsync("G91");
+        await ExecuteAsync("G1 X1 Y-1 F1000");
+
+        Assert.Equal(11, _machine.X, 0.001);
+        Assert.Equal(9, _machine.Y, 0.001);
+    }
+
     [Fact]
     public async Task G1_Linear_MovesCorrectly()
     {
