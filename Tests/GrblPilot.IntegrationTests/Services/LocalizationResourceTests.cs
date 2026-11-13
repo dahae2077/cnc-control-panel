@@ -109,7 +109,8 @@ public class LocalizationResourceTests
     [Fact]
     public void The_Lathe_FirstRun_GivesEachOfTheThreeItsOwnJob()
     {
-        string guide = ValueOf("ko-KR", "Lathe_Guide");
+        string guide = string.Join(" ", new[] { "Lathe_GuideStep1", "Lathe_GuideStep2", "Lathe_GuideStep3" }
+            .Select(key => ValueOf("ko-KR", key)));
 
         guide.Should().Contain("①").And.Contain("②").And.Contain("③", "the guide is the order");
         guide.Should().NotContain("외경", "the samples belong to the hint and to 도움");
@@ -122,7 +123,7 @@ public class LocalizationResourceTests
         ValueOf("ko-KR", "Lathe_ChatGreeting").Should()
             .NotContain("도움", "the line under the box is the one place that points at 도움");
 
-        ValueOf("en-US", "Lathe_Guide").Should()
+        ValueOf("en-US", "Lathe_GuideStep1").Should()
             .NotContain("taper", "the console reads Korean words only — an English sample promises what it cannot take");
     }
 

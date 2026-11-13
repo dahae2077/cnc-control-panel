@@ -81,14 +81,24 @@
                 CornerRadius="4" Padding="10" Margin="0,0,0,6"
                 VerticalAlignment="Top"
                 Visibility="{Binding ShowGuide, Converter={StaticResource BoolToVisibility}}">
-            <StackPanel>
+            <StackPanel AutomationProperties.AutomationId="lathe.text.guide">
                 <TextBlock Text="{DynamicResource Lathe_GuideTitle}" FontWeight="SemiBold"
                            Foreground="{StaticResource PanelTextPrimaryBrush}" FontSize="13"
                            Margin="0,0,0,4"
                            AutomationProperties.AutomationId="lathe.text.guide.title" />
-                <TextBlock Text="{DynamicResource Lathe_Guide}" TextWrapping="Wrap"
+                <!-- One block per step, a gap between them: a step that wraps must not run into the
+                     number below it — read as one paragraph, the order is lost. -->
+                <TextBlock Text="{DynamicResource Lathe_GuideStep1}" TextWrapping="Wrap"
                            Foreground="{StaticResource PanelTextSecondaryBrush}" FontSize="13"
-                           AutomationProperties.AutomationId="lathe.text.guide" />
+                           Margin="0,0,0,6"
+                           AutomationProperties.AutomationId="lathe.text.guide.step1" />
+                <TextBlock Text="{DynamicResource Lathe_GuideStep2}" TextWrapping="Wrap"
+                           Foreground="{StaticResource PanelTextSecondaryBrush}" FontSize="13"
+                           Margin="0,0,0,6"
+                           AutomationProperties.AutomationId="lathe.text.guide.step2" />
+                <TextBlock Text="{DynamicResource Lathe_GuideStep3}" TextWrapping="Wrap"
+                           Foreground="{StaticResource PanelTextSecondaryBrush}" FontSize="13"
+                           AutomationProperties.AutomationId="lathe.text.guide.step3" />
             </StackPanel>
         </Border>
 

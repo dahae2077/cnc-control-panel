@@ -419,7 +419,9 @@
     <sys:String x:Key="Lathe_Undo">되돌리기</sys:String>
     <sys:String x:Key="Lathe_UndoTip">마지막 단계를 지웁니다 — 말로 '지워'라고 한 것과 같습니다.</sys:String>
     <sys:String x:Key="Lathe_GuideTitle">처음이면 이 순서로</sys:String>
-    <sys:String x:Key="Lathe_Guide" xml:space="preserve">① 소재를 걸어 주세요 — 소재 지름과 길이를 넣고 '소재 추가'.&#10;② 무엇을 깎을지 말하세요 — 입력칸에 적고 '말하기'. 말해 볼 예는 입력칸 아래 한 줄에 있습니다.&#10;③ 그림과 문장을 확인하고 실행하세요 — 지금 실행 또는 전체 실행.</sys:String>
+    <sys:String x:Key="Lathe_GuideStep1">① 소재를 걸어 주세요 — 소재 지름과 길이를 넣고 '소재 추가'.</sys:String>
+    <sys:String x:Key="Lathe_GuideStep2">② 무엇을 깎을지 말하세요 — 입력칸에 적고 '말하기'. 말해 볼 예는 입력칸 아래 한 줄에 있습니다.</sys:String>
+    <sys:String x:Key="Lathe_GuideStep3">③ 그림과 문장을 확인하고 실행하세요 — 지금 실행 또는 전체 실행.</sys:String>
     <sys:String x:Key="Lathe_ChatGreeting">무엇을 깎을까요? 말로 하세요 — 콘솔이 단계로 바꿔 그대로 되읽어 드립니다.</sys:String>
     <sys:String x:Key="Lathe_ChatHint">예: 단면 0.5 · 외경 16 30 — '도움'이면 쓸 수 있는 말 전부.</sys:String>
     <sys:String x:Key="Lathe_ChatHelpFormat">쓸 수 있는 말 전부 —</sys:String>

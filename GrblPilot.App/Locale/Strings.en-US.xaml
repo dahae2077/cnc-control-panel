@@ -417,7 +417,9 @@
     <sys:String x:Key="Lathe_Undo">Undo</sys:String>
     <sys:String x:Key="Lathe_UndoTip">Takes the last step back out — the same as saying undo.</sys:String>
     <sys:String x:Key="Lathe_GuideTitle">Start here, in this order</sys:String>
-    <sys:String x:Key="Lathe_Guide" xml:space="preserve">1. Chuck a bar — set its diameter and length, then Add bar.&#10;2. Say what to cut — type it in the box and press Say. The words to try are on the line under the box.&#10;3. Check the drawing and the sentence, then run it.</sys:String>
+    <sys:String x:Key="Lathe_GuideStep1">1. Chuck a bar — set its diameter and length, then Add bar.</sys:String>
+    <sys:String x:Key="Lathe_GuideStep2">2. Say what to cut — type it in the box and press Say. The words to try are on the line under the box.</sys:String>
+    <sys:String x:Key="Lathe_GuideStep3">3. Check the drawing and the sentence, then run it.</sys:String>
     <sys:String x:Key="Lathe_ChatGreeting">What shall we cut? Say it in words — the console turns it into a step and reads it back.</sys:String>
     <sys:String x:Key="Lathe_ChatHint">Korean words — try: 단면 0.5 · 외경 16 30. Say help for every word.</sys:String>
     <sys:String x:Key="Lathe_ChatHelpFormat">All the words —</sys:String>

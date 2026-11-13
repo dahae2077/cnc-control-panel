@@ -443,9 +443,24 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
             session.Ui.IsVisibleAndSized("lathe.text.guide").Should().BeTrue(
                 "an empty console shows the three things a turner does in order");
 
-            session.Ui.Require<TextBlock>("lathe.text.guide").Text.Split('\n')
-                .Should().HaveCount(3, "each step is a line of its own, not one wrapped paragraph")
-                .And.OnlyContain(line => line.Length > 0, "an empty line would be a gap in the order");
+            TextBlock[] steps = new[] { "lathe.text.guide.step1", "lathe.text.guide.step2", "lathe.text.guide.step3" }
+                .Select(id => session.Ui.Require<TextBlock>(id))
+                .ToArray();
+
+            steps.Should().OnlyContain(step => step.Text.Length > 0 && step.IsVisible,
+                "each step is a line of its own, not one wrapped paragraph");
+
+            // The gap is measured on screen, not read off a margin: a step that wraps to two lines
+            // must still be apart from the number below it, or the three read as one block.
+            GapBetween(session, steps[0], steps[1]).Should().BeGreaterThan(4,
+                "① and ② are separate steps even when ② wraps");
+            GapBetween(session, steps[1], steps[2]).Should().BeGreaterThan(4,
+                "a wrapped ② must not run into ③");
+
+            // The guide at the width it really gets — ② wraps here, and the gap has to keep ③ apart.
+            string guide = Path.Combine(artifacts.Root, "lathe-guide.png");
+            session.Ui.CaptureElement("lathe.conversation", guide);
+            Output.WriteLine($"lathe guide panel: {guide}");
 
             session.Ui.SetValue("lathe.field.command", "외경 16 30");
             session.Ui.Invoke("lathe.button.say");
@@ -601,6 +616,18 @@ public sealed class LatheWizardUiTests(ITestOutputHelper output) : UiTestBase(ou
         ItemsControl talk = session.Ui.Require<ItemsControl>("lathe.text.conversation");
         var line = (FrameworkElement)talk.ItemContainerGenerator.ContainerFromIndex(index);
         return line.TranslatePoint(new Point(0, 0), TalkScroll(session)).Y;
+    }
+
+    /// <summary>
+    /// The blank pixels between the bottom of <paramref name="upper"/> and the top of
+    /// <paramref name="lower"/> — the gap the eye uses to tell one step from the next.
+    /// </summary>
+    private static double GapBetween(UiSession session, FrameworkElement upper, FrameworkElement lower)
+    {
+        var ancestor = (Visual)session.Window.Content;
+        double bottom = upper.TransformToAncestor(ancestor).Transform(new Point(0, upper.ActualHeight)).Y;
+        double top = lower.TransformToAncestor(ancestor).Transform(new Point(0, 0)).Y;
+        return top - bottom;
     }
 
     /// <summary>
