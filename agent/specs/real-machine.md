@@ -40,7 +40,7 @@
 | **한 번의 조그 ≤ 5 mm**, 시작점 기준 **누적 ≤ ±5 mm** | 같은 메서드. 투영 위치(`현재 + 거리`)가 원점 ±5 mm 를 벗어나면 거부 |
 | 5 mm 를 넘는 이동은 **전송 전에** 거부 | `GrblProtocol.JogAsync` 가 가드를 먼저 호출한다 — 호출자가 세션을 거치지 않고 프로토콜을 쥐어도 우회할 수 없다 |
 | 원시 모션 GCode 금지 | `GrblProtocol.SendLineAsync`/`SendAndWaitAsync`/`SendAndCollectAsync` 가 `MotionSafetyGuard.EnsureSentLineAllowed` 로 `G0·G1·G2·G3·G10·G28·G29·G30·G38·G53·G90·G91·$J=·$H` 를 거부한다. 영점을 잡는 `G10 L20 Pn X0 Y0 Z0` 블록만 예외다 |
-| **영점 없이는 어떤 조그도 없다** | `MotionSafetyGuard.EnsureAllowed` 가 `IsWorkZeroSet` 을 먼저 본다 — `Arm` 만으로는 부족하고 `MarkWorkZero`(세션의 `SetWorkZeroAsync`) 뒤에만 이동이 허용된다. 프로토콜이 가드를 쥐고 있어도 우회할 수 없다 |
+| **영점 없이는 어떤 조그도 없다 (실기 시험 세션 한정)** | `MotionSafetyGuard.EnsureAllowed` 가 `IsWorkZeroSet` 을 먼저 본다 — `Arm` 만으로는 부족하고 `MarkWorkZero`(세션의 `SetWorkZeroAsync`) 뒤에만 이동이 허용된다. 프로토콜이 가드를 쥐고 있어도 우회할 수 없다. **이 선행 조건은 시험 세션의 가드에만 있다** — 앱으로 사람이 조그할 때는 영점을 잡지 않아도 된다 |
 | 위치가 봉투를 벗어나면 **즉시 실패** | `RecordPosition` 이 보고된 위치를 검사한다 — 가드를 우회한 이동이 있었다는 뜻이므로 테스트를 계속하지 않는다 |
 | 원위치 복귀는 **검증까지** | `ReturnToOriginAsync` 는 축별로 되돌린 뒤 `VerifyAtOriginAsync` 로 0.05 mm 이내인지 확인한다 |
 | 실패해도 복귀 시도 | 테스트가 중간에 던져도 `await using` 의 `DisposeAsync` 가 복귀를 시도한다 |
@@ -105,7 +105,7 @@ dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~LatheA
 | 게이트 | `GRBLPILOT_REAL_MACHINE=1` (프로토콜 시험과 같은 변수, 두 번째 게이트 없음) |
 | 이동 | 축별 +1 mm → −1 mm 한 번씩. 보고 위치가 0.05 mm 이내로 돌아와야 통과 |
 | 프로그램 | 시작하지 않는다 — `Job.State` 가 `Idle` 인지 단언한다 |
-| 가드 | 앱 구성에는 `MotionSafetyGuard` 가 없다(unarmed). ±5 mm 봉투는 실기 시험 **세션**의 것이고, 앱 조그는 그 밖이다 |
+| 가드 | 앱 구성에는 `MotionSafetyGuard` 가 없다(unarmed). ±5 mm 봉투와 **영점 선행 조건**은 실기 시험 **세션**의 것이고, 앱의 일반 조그에는 두 제약이 모두 없다 |
 | 확인된 값(1회) | X 0.000 → 1.000 → 0.000, Y −177.322 → −176.322 → −177.322, Z 50.198 → 51.198 → 50.198 |
 
 ```powershell
