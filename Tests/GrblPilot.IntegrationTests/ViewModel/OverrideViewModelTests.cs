@@ -77,6 +77,26 @@ public sealed class OverrideViewModelTests
     }
 
     [Fact]
+    public async Task FeedOverride_DialledBackToFull_SendsTheResetInsteadOfStepping()
+    {
+        _vm.FeedOverride = 150;
+        _vm.FeedOverride = 100;
+
+        await _controller.Received(1).ResetFeedOverrideAsync(Arg.Any<CancellationToken>());
+        await _controller.Received(1).StepFeedOverrideAsync(50, Arg.Any<CancellationToken>());
+        await _controller.DidNotReceive().StepFeedOverrideAsync(-50, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task FeedOverride_DialledAnywhereElse_StillSteps()
+    {
+        _vm.FeedOverride = 130;
+
+        await _controller.Received(1).StepFeedOverrideAsync(30, Arg.Any<CancellationToken>());
+        await _controller.DidNotReceive().ResetFeedOverrideAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task FeedOverride_ADifferenceThatIsNotATen_IsStillOneDifference()
     {
         _vm.FeedOverride = 95;
@@ -145,6 +165,17 @@ public sealed class OverrideViewModelTests
         _vm.SpindleOverride = 120;
 
         await _controller.Received(1).StepSpindleOverrideAsync(20, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SpindleOverride_DialledBackToFull_SendsTheResetInsteadOfStepping()
+    {
+        _vm.SpindleOverride = 120;
+        _vm.SpindleOverride = 100;
+
+        await _controller.Received(1).ResetSpindleOverrideAsync(Arg.Any<CancellationToken>());
+        await _controller.Received(1).StepSpindleOverrideAsync(20, Arg.Any<CancellationToken>());
+        await _controller.DidNotReceive().StepSpindleOverrideAsync(-20, Arg.Any<CancellationToken>());
     }
 
     [Fact]

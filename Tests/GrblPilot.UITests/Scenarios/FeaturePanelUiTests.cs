@@ -213,6 +213,14 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
 
             overrides.FeedOverride.Should().Be(80, "dialling down goes the same way");
 
+            // 100% 로 되돌리는 것은 스텝을 쌓지 않고 컨트롤러의 리셋 한 바이트로 끝난다 —
+            // 시뮬레이터가 그 바이트를 받지 못하면 다음 보고가 80 으로 되돌린다.
+            overrides.FeedOverride = 100;
+            session.Ui.PumpFor(TimeSpan.FromSeconds(1.5));
+
+            overrides.FeedOverride.Should().Be(100,
+                "the reset byte must have reached the controller; otherwise the report puts the dial back to 80");
+
             session.Ui.Capture(artifacts.ScreenPath);
         });
 

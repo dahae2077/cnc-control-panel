@@ -19,8 +19,10 @@ namespace GrblPilot.UI.Features.MachineStatus;
 /// A controller has no "set the override to 150%" command; everything it takes is relative — reset
 /// to 100%, or step up/down. A dial therefore cannot state its value, it can only walk the
 /// controller to it — <see cref="IControllerProtocol.StepFeedOverrideAsync"/> sends the run of
-/// steps. Skipping that is what makes an override feel broken: the slider moves, nothing goes out,
-/// and the next status report puts the value straight back.
+/// steps, except at 100% where <see cref="IControllerProtocol.ResetFeedOverrideAsync"/> is one
+/// byte (the controller's own reset, not a walk back). Skipping that is what makes an override feel
+/// broken: the slider moves, nothing goes out, and the next status report puts the value straight
+/// back.
 /// </para>
 /// <para>
 /// The steps are worked out from the dial's <em>previous</em> value, not from the last report. Ours
@@ -43,6 +45,9 @@ public partial class OverrideViewModel : ObservableObject
 
     /// <summary>Highest override the controller takes for feed and spindle, in percent.</summary>
     private const int MaxPercent = 200;
+
+    /// <summary>The dial position that needs no stepping — the controller resets there in one byte.</summary>
+    private const int FullPercent = 100;
 
     /// <summary>The only rapid overrides there are: 25%, 50% and 100%.</summary>
     private static readonly int[] RapidStops = [25, 50, 100];
@@ -74,7 +79,9 @@ public partial class OverrideViewModel : ObservableObject
                 return;
 
             _feedPending.Request(dialled);
-            _ = SendAsync(() => _controller.StepFeedOverrideAsync(dialled - previous));
+            _ = SendAsync(() => dialled == FullPercent
+                ? _controller.ResetFeedOverrideAsync()
+                : _controller.StepFeedOverrideAsync(dialled - previous));
         }
     }
 
@@ -112,7 +119,9 @@ public partial class OverrideViewModel : ObservableObject
                 return;
 
             _spindlePending.Request(dialled);
-            _ = SendAsync(() => _controller.StepSpindleOverrideAsync(dialled - previous));
+            _ = SendAsync(() => dialled == FullPercent
+                ? _controller.ResetSpindleOverrideAsync()
+                : _controller.StepSpindleOverrideAsync(dialled - previous));
         }
     }
 
