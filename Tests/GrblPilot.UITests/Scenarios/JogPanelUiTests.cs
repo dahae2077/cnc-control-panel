@@ -41,6 +41,14 @@ public sealed class JogPanelUiTests(ITestOutputHelper output) : UiTestBase(outpu
             Color Brush() => ((SolidColorBrush)frame.BorderBrush).Color;
             Color idle = Brush();
 
+            // A press in the panel's empty padding must land on the panel. Without a Background the
+            // frame is not hit-testable, so the press falls through to the page behind it and the
+            // panel never takes the keyboard — the operator has to press a control first.
+            Point blank = new(5d, 5d);
+            HitTestResult? hit = VisualTreeHelper.HitTest(panel, blank);
+            hit.Should().NotBeNull("the panel's empty area must be clickable");
+            IsInside(hit!.VisualHit, panel).Should().BeTrue("the press must land in the jog panel");
+
             session.Ui.Capture(Path.Combine(artifacts.Root, "jog-idle.png"));
 
             panel.Focus();
@@ -76,6 +84,14 @@ public sealed class JogPanelUiTests(ITestOutputHelper output) : UiTestBase(outpu
             panel.IsKeyboardFocused.Should().BeFalse("a press in the box keeps the keys in the box");
             Brush().Should().Be(idle);
 
+            // An empty-space press (the frame's padding) arms the keys too: the operator clicks the
+            // pad's background, not necessarily one of its controls.
+            JogPanelInput.TakeKeyboardFocus(panel, hit.VisualHit as DependencyObject);
+            session.Ui.Pump();
+
+            panel.IsKeyboardFocused.Should().BeTrue("a press on the panel's own background focuses it");
+            Brush().Should().Be(Color.FromRgb(0x3E, 0x9B, 0xFF));
+
             // The keys the frame promises: press starts, release stops — the JogButtons' contract.
             var jog = session.Main.Jog;
             JogPanelInput.CommandForKey(jog, Key.Left).Should().BeSameAs(jog.JogXMinusCommand);
@@ -85,4 +101,16 @@ public sealed class JogPanelUiTests(ITestOutputHelper output) : UiTestBase(outpu
             JogPanelInput.CommandForKey(jog, Key.PageUp).Should().BeSameAs(jog.JogZPlusCommand);
             JogPanelInput.CommandForKey(jog, Key.PageDown).Should().BeSameAs(jog.JogZMinusCommand);
         });
+
+    /// <summary>True when <paramref name="element"/> is <paramref name="ancestor"/> or below it.</summary>
+    private static bool IsInside(DependencyObject? element, DependencyObject ancestor)
+    {
+        for (; element is not null; element = VisualTreeHelper.GetParent(element))
+        {
+            if (ReferenceEquals(element, ancestor))
+                return true;
+        }
+
+        return false;
+    }
 }

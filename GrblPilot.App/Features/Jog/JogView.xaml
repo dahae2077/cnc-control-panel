@@ -6,12 +6,18 @@
              controls:JogPanelInput.Target="{Binding}"
              Focusable="True"
              FocusVisualStyle="{x:Null}"
+             Background="Transparent"
              AutomationProperties.AutomationId="jog.view">
 
     <!-- Keyboard jogging only works while this panel has focus. Clicking its background takes focus
          and the frame colour reports that state (= the arrow keys jog). The Avalonia view used a
          "focused" style class; the WPF equivalent is a DataTrigger on the panel's focus
         . FocusAdorner does not exist in WPF — FocusVisualStyle does.
+
+         Background="Transparent" is what makes "its background" real: a panel or Border with a null
+         Background is not hit-testable, so a press between the controls fell through to the page
+         behind the panel and the operator had to press a control before the keys would jog. The
+         brush draws nothing — the column's own background shows through.
 
          Layout: X and Y are a cross — the direction an operator reaches for without reading — and Z
          is a vertical pair to its right, the axis the head moves along. The rotary axes A/B/C follow,
