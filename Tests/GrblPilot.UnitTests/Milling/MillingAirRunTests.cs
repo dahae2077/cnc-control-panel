@@ -5,6 +5,7 @@
  */
 
 using FluentAssertions;
+using GrblPilot.Core.GCode.Data;
 using GrblPilot.Core.Milling;
 
 namespace GrblPilot.UnitTests.Milling;
@@ -109,5 +110,63 @@ public class MillingAirRunTests
         Action lift = () => MillingAirRun.Program(FaceJob(), _generator, height: -1);
 
         lift.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void TheBox_IsTheJobsOwnEnvelope_LiftedByItsDepthAndTheClearance()
+    {
+        MillingEnvelope box = MillingAirRun.Box(FaceJob(), height: 10);
+
+        // A 100 × 50 face with a 6 mm cutter runs its centre 3 mm past every edge; the cut is 2 mm deep.
+        box.MinX.Should().BeApproximately(-3, 0.001);
+        box.MaxX.Should().BeApproximately(103, 0.001);
+        box.MinY.Should().BeApproximately(-3, 0.001);
+        box.MaxY.Should().BeApproximately(53, 0.001);
+        box.MinZ.Should().BeApproximately(10, 0.001, "the deepest pass is lifted exactly clear of the top");
+        box.MaxZ.Should().BeApproximately(17, 0.001, "the 5 mm retract is lifted by the same 12 mm");
+    }
+
+    [Fact]
+    public void TheAirRun_StaysInsideTheBoxItWasBuiltFrom()
+    {
+        MillingJob job = FaceJob();
+
+        MillingAirRun.Refusals(MillingAirRun.Program(job, _generator), MillingAirRun.Box(job))
+            .Should().BeEmpty("the traced program must pass the pre-flight it was measured by");
+    }
+
+    [Theory]
+    [InlineData("M3 S8000", "the spindle")]
+    [InlineData("M7", "coolant")]
+    [InlineData("M6 T1", "a tool change")]
+    [InlineData("G53 X0 Y0", "machine coordinates")]
+    [InlineData("G91 X1", "an incremental move")]
+    [InlineData("G7", "the lathe's diameter frame")]
+    [InlineData("G92 X0", "a coordinate offset")]
+    [InlineData("A10", "an axis the milling program does not use")]
+    [InlineData("X200", "a move outside the cleared box")]
+    [InlineData("Z-2", "a move below the cleared box")]
+    public void AProgramThatIsNotAnAirRun_IsRefusedBeforeItIsSent(string line, string because)
+    {
+        MillingJob job = FaceJob();
+        MillingProgram program = MillingProgram.Valid([line], passes: 0, depth: 0);
+
+        MillingAirRun.Refusals(program, MillingAirRun.Box(job))
+            .Should().ContainSingle(refusal => refusal.Contains("line 1"),
+                $"'{line}' is {because} and must be refused");
+    }
+
+    [Fact]
+    public void TheReturnProgram_PutsTheToolBackOverItsOwnSpot()
+    {
+        IReadOnlyList<string> lines = MillingAirRun.ReturnProgram(new Point6D { X = 0, Y = 0, Z = 0 });
+
+        lines.Should().Equal("G21", "G90", "G17", "G0 Z0", "G0 X0 Y0", "M30");
+    }
+
+    [Fact]
+    public void NoReturnProgram_IsBuiltWithoutAFiniteStart()
+    {
+        MillingAirRun.ReturnProgram(new Point6D { X = double.NaN }).Should().BeEmpty();
     }
 }

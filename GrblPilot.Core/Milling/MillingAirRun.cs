@@ -7,6 +7,8 @@
  */
 
 using System.Globalization;
+using System.Text.RegularExpressions;
+using GrblPilot.Core.GCode.Data;
 
 namespace GrblPilot.Core.Milling;
 
@@ -37,6 +39,39 @@ public static class MillingAirRun
 
     /// <summary>Digits kept when a lifted value is written out.</summary>
     private const string NumberFormat = "0.###";
+
+    /// <summary>One GCode word: a letter and its number, ignoring the spaces between them.</summary>
+    private static readonly Regex Word = new(
+        @"(?<letter>[A-Za-z])\s*(?<value>-?\d*\.?\d+)", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    /// <summary>A comment between brackets, or from a semicolon to the end of the line.</summary>
+    private static readonly Regex Comment = new(
+        @"\([^)]*\)|;.*$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    /// <summary>G codes that move the machine outside the program's own work coordinates.</summary>
+    private static readonly Dictionary<int, string> ForbiddenG = new()
+    {
+        [7] = "diameter mode is a lathe frame, not a milling one",
+        [8] = "radius mode is a lathe frame, not a milling one",
+        [10] = "writing a work offset mid-program moves the frame under the tool",
+        [18] = "the XZ plane is a lathe plane",
+        [19] = "the YZ plane is not part of a milling program",
+        [28] = "homing a machine is not part of an air run",
+        [30] = "returning through a stored position is not part of an air run",
+        [53] = "machine coordinates move outside the work envelope",
+        [91] = "an air run checks absolute moves only",
+        [92] = "a coordinate offset moves the frame under the tool",
+    };
+
+    /// <summary>M codes that switch something on that an air run must leave alone.</summary>
+    private static readonly Dictionary<int, string> ForbiddenM = new()
+    {
+        [3] = "the spindle would start",
+        [4] = "the spindle would start",
+        [6] = "changing tools is the operator's step, not the program's",
+        [7] = "coolant would start",
+        [8] = "coolant would start",
+    };
 
     /// <summary>
     /// Builds the job's air-run program: every operation in cutting order, every Z lifted so the deepest
@@ -113,4 +148,165 @@ public static class MillingAirRun
     /// <summary>A lifted value as the program writes numbers: invariant, and never "-0".</summary>
     private static string Value(double value) =>
         (value == 0 ? 0 : value).ToString(NumberFormat, CultureInfo.InvariantCulture);
+
+    /// <summary>The box the traced program may move in, in work coordinates.</summary>
+    /// <param name="job">The job whose operations are measured.</param>
+    /// <param name="height">Clearance above the stock's top, in millimetres.</param>
+    /// <remarks>
+    /// The job's own envelope (<see cref="MillingSafety.EnvelopeOf"/>) with every height lifted by the
+    /// same amount the program lifts its Z words — so the box is the one the air run actually travels,
+    /// not the cut's. The top is the highest safe height the operations retract to, lifted as well.
+    /// </remarks>
+    public static MillingEnvelope Box(MillingJob job, double height = DefaultHeight)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+
+        if (height < 0)
+            throw new ArgumentOutOfRangeException(nameof(height), height, "The air run cannot be below the stock.");
+
+        MillingEnvelope box = MillingSafety.EnvelopeOf(job);
+        double shift = job.MaxDepth + height;
+        double top = box.MaxZ;
+
+        foreach (MillingOperationSpec spec in job.Operations)
+            top = Math.Max(top, spec.Parameters.SafeZ);
+
+        return box with { MinZ = box.MinZ + shift, MaxZ = top + shift };
+    }
+
+    /// <summary>
+    /// Everything that keeps the program from being an air run, one sentence per problem; empty when it
+    /// may be sent.
+    /// </summary>
+    /// <param name="program">The traced program about to be streamed.</param>
+    /// <param name="box">The work-coordinate box the operator has cleared — <see cref="Box"/>.</param>
+    public static IReadOnlyList<string> Refusals(MillingProgram program, MillingEnvelope box)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        ArgumentNullException.ThrowIfNull(box);
+
+        var refusals = new List<string>();
+
+        for (int i = 0; i < program.Lines.Count; i++)
+        {
+            string line = Comment.Replace(program.Lines[i], string.Empty).Trim();
+
+            if (line.Length == 0)
+                continue;
+
+            string where = $"line {i + 1}";
+            var words = Words(line);
+
+            if (line.StartsWith('$') || line.Contains('%'))
+            {
+                refusals.Add($"{where}: '{line}' is a command, not a program block");
+                continue;
+            }
+
+            CheckForbiddenGs(words, where, refusals);
+            CheckForbiddenMs(words, where, refusals);
+            CheckOtherAxes(words, where, refusals);
+            CheckBox(words, box, where, refusals);
+        }
+
+        return refusals;
+    }
+
+    /// <summary>
+    /// The program that puts the tool back where the run started, or nothing when the start position is
+    /// not finite.
+    /// </summary>
+    /// <param name="startWork">The work position read before the run.</param>
+    /// <remarks>
+    /// Z is restored first and X/Y second, so the tool comes down over its own spot rather than sweeping
+    /// across the work at the height it stopped at. The plane is named (<c>G17</c>) because the air run
+    /// may have followed a program that set another one.
+    /// </remarks>
+    public static IReadOnlyList<string> ReturnProgram(Point6D startWork)
+    {
+        if (!double.IsFinite(startWork.X) || !double.IsFinite(startWork.Y) || !double.IsFinite(startWork.Z))
+            return [];
+
+        return
+        [
+            "G21",
+            "G90",
+            "G17",
+            FormattableString.Invariant($"G0 Z{startWork.Z:0.###}"),
+            FormattableString.Invariant($"G0 X{startWork.X:0.###} Y{startWork.Y:0.###}"),
+            "M30",
+        ];
+    }
+
+    /// <summary>Every word of one block, as letter/value pairs.</summary>
+    private static List<(char Letter, double Value)> Words(string line)
+    {
+        var words = new List<(char, double)>();
+
+        foreach (Match match in Word.Matches(line))
+        {
+            if (double.TryParse(match.Groups["value"].Value, NumberStyles.Float,
+                                CultureInfo.InvariantCulture, out double value))
+                words.Add((char.ToUpperInvariant(match.Groups["letter"].Value[0]), value));
+        }
+
+        return words;
+    }
+
+    private static void CheckForbiddenGs(List<(char Letter, double Value)> words, string where,
+                                         List<string> refusals)
+    {
+        foreach ((char letter, double value) in words)
+        {
+            if (letter == 'G' && ForbiddenG.TryGetValue((int)value, out string? why))
+                refusals.Add($"{where}: G{value:0} is outside an air run — {why}");
+        }
+    }
+
+    private static void CheckForbiddenMs(List<(char Letter, double Value)> words, string where,
+                                         List<string> refusals)
+    {
+        foreach ((char letter, double value) in words)
+        {
+            if (letter == 'M' && ForbiddenM.TryGetValue((int)value, out string? why))
+                refusals.Add($"{where}: M{value:0} is outside an air run — {why}");
+        }
+    }
+
+    private static void CheckOtherAxes(List<(char Letter, double Value)> words, string where,
+                                       List<string> refusals)
+    {
+        foreach ((char letter, _) in words)
+        {
+            if ("ABCUVW".Contains(letter))
+                refusals.Add($"{where}: {letter} moves an axis the milling program does not use");
+        }
+    }
+
+    private static void CheckBox(List<(char Letter, double Value)> words, MillingEnvelope box, string where,
+                                 List<string> refusals)
+    {
+        // Every axis word is checked, not only lines that name a G code: a block that carries an axis
+        // moves under the modal motion that is already in force.
+        foreach ((char letter, double value) in words)
+        {
+            switch (letter)
+            {
+                case 'X' when value < box.MinX || value > box.MaxX:
+                    refusals.Add($"{where}: X{value:0.###} leaves the cleared box " +
+                                 $"X{box.MinX:0.###}..{box.MaxX:0.###}");
+                    break;
+
+                case 'Y' when value < box.MinY || value > box.MaxY:
+                    refusals.Add($"{where}: Y{value:0.###} leaves the cleared box " +
+                                 $"Y{box.MinY:0.###}..{box.MaxY:0.###}");
+                    break;
+
+                case 'Z' when value < box.MinZ || value > box.MaxZ:
+                    refusals.Add($"{where}: Z{value:0.###} leaves the cleared box " +
+                                 $"Z{box.MinZ:0.###}..{box.MaxZ:0.###}");
+                    break;
+            }
+        }
+    }
 }

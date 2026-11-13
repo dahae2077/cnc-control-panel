@@ -119,21 +119,25 @@ internal static class AirRunSupport
     }
 
     /// <summary>Write the lathe-mode setting and answer the value it had before.</summary>
-    public static async Task<double> SetLatheModeAsync(GrblProtocol protocol, double value)
+    public static async Task<double> SetLatheModeAsync(GrblProtocol protocol, double value) =>
+        await SetSettingAsync(protocol, LatheModeSetting, value);
+
+    /// <summary>Write any controller setting and answer the value it had before.</summary>
+    public static async Task<double> SetSettingAsync(GrblProtocol protocol, int id, double value)
     {
         IReadOnlyList<ControllerSetting> settings = await protocol.LoadSettingsAsync();
-        ControllerSetting? latheMode = settings.FirstOrDefault(s => s.Id == LatheModeSetting);
+        ControllerSetting? setting = settings.FirstOrDefault(s => s.Id == id);
 
-        double previous = latheMode is null
+        double previous = setting is null
             ? 0
-            : double.Parse(latheMode.Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+            : double.Parse(setting.Value, NumberStyles.Float, CultureInfo.InvariantCulture);
 
-        await protocol.SaveSettingAsync(LatheModeSetting, value);
+        await protocol.SaveSettingAsync(id, value);
 
         IReadOnlyList<ControllerSetting> after = await protocol.LoadSettingsAsync();
-        double written = double.Parse(after.First(s => s.Id == LatheModeSetting).Value,
+        double written = double.Parse(after.First(s => s.Id == id).Value,
                                       NumberStyles.Float, CultureInfo.InvariantCulture);
-        written.Should().Be(value, $"the controller must take ${LatheModeSetting}={value:0}");
+        written.Should().Be(value, $"the controller must take ${id}={value:0}");
 
         return previous;
     }
@@ -155,7 +159,8 @@ internal static class AirRunSupport
     /// </summary>
     public static async Task RestoreAsync(ITestOutputHelper output, GrblProtocol protocol,
                                           ICommunicationService comms, JobRunner runner, TimeSpan timeout,
-                                          double originalLatheMode, Point6D? previousG54, Point6D? startWork)
+                                          double originalLatheMode, Point6D? previousG54, Point6D? startWork,
+                                          Func<Point6D, IReadOnlyList<string>>? returnProgram = null)
     {
         try
         {
@@ -163,8 +168,8 @@ internal static class AirRunSupport
             {
                 ControllerState state = await WaitForIdleAsync(protocol, TimeSpan.FromSeconds(10));
                 if (state.State == ControllerStatus.Idle)
-                    await RunProgramAsync(runner, LatheAirRun.ReturnProgram(start), "return to start (finally)",
-                                          timeout);
+                    await RunProgramAsync(runner, (returnProgram ?? LatheAirRun.ReturnProgram)(start),
+                                          "return to start (finally)", timeout);
             }
         }
         catch (Exception ex)
