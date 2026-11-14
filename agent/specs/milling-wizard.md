@@ -85,6 +85,7 @@
 
 - 조정 경로: ① `appsettings.json` 의 `Milling:Feeds` 표 ② 화면의 `더 천천히` ③ 재질·공구 추가.
   - `Milling:Feeds` 는 재질 한 줄씩(`Material`·`SpindleRpm`·`FeedRate`·`PlungeFeedRate`·`StepDown`·`StepOverPercent`·`ToolDiameter`)이고, `GrblPilot.App/Services/MillingFeeds.cs` 가 출고 표(`MillingLibrary.Shipped`) 위에 덮어쓴다 — 파일이 빠뜨린 재질은 출고 행 그대로, 0 이하 값은 무시, 옆 이동은 100% 로 당긴다. 화면이 모르는 재질 이름은 버린다.
+  - **앱 안에 표 편집 화면을 두지 않는다**(2026-11-14 사용자 결정) — `appsettings.json` 이 유일한 조정 자리이고, 그 배포·값은 `Tests/GrblPilot.UITests/Services/AppSettingsTests` 가 고정한다. 공통규칙 §10-4 의 ③(화면 옵션)은 이 값에 두지 않는다.
 - 스핀들: `Milling:SpindleControl` = `Manual`(기본) | `Program`.
   - `Manual` — 프로그램에 `M3/M5`를 넣지 않는다(`SpindleRpm = 0`). 회전수는 안내값이고, 화면은 "스핀들을 켜고 확인했습니다"를 받는다.
   - `Program` — `M3`/`M5`를 넣고 실행 전 회전 상태를 확인한다.
