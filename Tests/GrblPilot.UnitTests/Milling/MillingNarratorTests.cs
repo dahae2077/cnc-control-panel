@@ -30,7 +30,7 @@ public class MillingNarratorTests
             .And.Contain("이송 300")
             .And.Contain("회전 8,000")
             .And.Contain("손으로 켜세요")
-            .And.Contain("이대로 할까요?");
+            .And.Contain("약 1분입니다");
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public class MillingNarratorTests
     {
         _narrator.Explain(MillingSafetyIssue.Blocking(MillingSafetyGate.Origin,
                 MillingSafetyRemedy.SetOrigin, "X Y"))
-            .Should().Be("원점이 아직 없습니다 — X Y. '여기를 0으로'를 눌러 주세요.");
+            .Should().Be("원점이 아직 없습니다 — X Y. 메인 화면의 '0으로'로 원점을 잡으세요.");
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public class MillingNarratorTests
     {
         _narrator.Explain(MillingSafetyIssue.Blocking(MillingSafetyGate.AirRun,
                 MillingSafetyRemedy.RunAir))
-            .Should().Be("이 작업은 아직 헛돌리지 않았습니다. 헛돌리기를 먼저 하세요.");
+            .Should().Be("이 작업은 아직 공중 주행하지 않았습니다. 공중 주행을 먼저 하세요.");
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public class MillingNarratorTests
     {
         _narrator.Explain(MillingSafetyIssue.Blocking(MillingSafetyGate.ToolChange,
                 MillingSafetyRemedy.ChangeTool))
-            .Should().Be("공구를 바꾼 뒤 '바꿨습니다'를 누르세요.");
+            .Should().Be("지금 꽂힌 공구가 작업의 공구와 다릅니다. 공구를 맞추거나 화면의 지름을 고치세요.");
     }
 
     [Fact]
@@ -115,11 +115,11 @@ public class MillingNarratorTests
     {
         _narrator.Explain(MillingSafetyIssue.Blocking(MillingSafetyGate.Spindle,
                 MillingSafetyRemedy.ConfirmSpindle))
-            .Should().Be("스핀들을 켜고 '켰습니다'를 눌러 주세요.");
+            .Should().Be("스핀들을 켜고 '스핀들을 켜고 확인했습니다'에 표시하세요.");
 
         _narrator.Explain(MillingSafetyIssue.Warning(MillingSafetyGate.Spindle,
                 MillingSafetyRemedy.TurnOffSpindle))
-            .Should().Be("헛돌리기 전에 스핀들을 끄세요.");
+            .Should().Be("공중 주행 전에 스핀들을 끄세요.");
     }
 
     [Fact]

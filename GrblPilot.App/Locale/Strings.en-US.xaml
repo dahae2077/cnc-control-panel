@@ -538,29 +538,54 @@
     <sys:String x:Key="Milling_LoadedFormat">'{0}' is loaded into the job. Press Cycle Start on the main screen to run it.</sys:String>
     <sys:String x:Key="Milling_StartNote">A rectangular pocket leaves its corners at the cutter's radius. Check the tool and the zero, and that Z clears the safe height, before you start.</sys:String>
 
-    <!-- Touch console: the operator's own screen (MillingConsoleView). -->
-    <sys:String x:Key="Milling_ConsoleTabConsole">Console</sys:String>
-    <sys:String x:Key="Milling_ConsoleTabCam">Build it myself</sys:String>
-    <sys:String x:Key="Milling_ConsoleTalk">Conversation</sys:String>
-    <sys:String x:Key="Milling_ConsolePicture">The picture</sys:String>
-    <sys:String x:Key="Milling_ConsoleAnswers">Answer</sys:String>
-    <sys:String x:Key="Milling_ConsoleKeypad">Numbers</sys:String>
-    <sys:String x:Key="Milling_ConsoleJog">Move</sys:String>
-    <sys:String x:Key="Milling_ConsoleUndo">Back</sys:String>
-    <sys:String x:Key="Milling_ConsoleUndoTip">Step back one question. Changing an earlier step means the air run is done again</sys:String>
-    <sys:String x:Key="Milling_ConsoleHelp">Help</sys:String>
-    <sys:String x:Key="Milling_ConsoleHelpText">① stock ② tool ③ zero ④ shape ⑤ depth and feeds ⑥ air run ⑦ cut ⑧ finish — the console asks one at a time. Press the big words, put numbers in with the keypad and press 'OK'.</sys:String>
-    <sys:String x:Key="Milling_ConsoleEmergency">Emergency stop</sys:String>
-    <sys:String x:Key="Milling_ConsoleEmergencyTip">Stops the program being sent and brings the machine to a stop</sys:String>
-    <sys:String x:Key="Milling_ConsoleKeyDot">.</sys:String>
-    <sys:String x:Key="Milling_ConsoleKeyClear">Clear</sys:String>
-    <sys:String x:Key="Milling_ConsoleKeyConfirm">OK</sys:String>
-    <sys:String x:Key="Milling_ConsoleNumbersInvalid">Check the numbers — each one has to be greater than zero.</sys:String>
-    <sys:String x:Key="Milling_ConsoleStateWaiting">Waiting</sys:String>
-    <sys:String x:Key="Milling_ConsoleStateAirRun">Air run</sys:String>
-    <sys:String x:Key="Milling_ConsoleStateCutting">Cutting</sys:String>
-    <sys:String x:Key="Milling_ConsoleStatePaused">Held</sys:String>
-    <sys:String x:Key="Milling_ConsoleStateError">Stopped</sys:String>
+    <!-- The stock, the material and the cutter: decided before anything is drawn. -->
+    <sys:String x:Key="Milling_Stock">Stock</sys:String>
+    <sys:String x:Key="Milling_StockWidth">Width X (mm)</sys:String>
+    <sys:String x:Key="Milling_StockHeight">Height Y (mm)</sys:String>
+    <sys:String x:Key="Milling_StockThickness">Thickness Z (mm)</sys:String>
+    <sys:String x:Key="Milling_StockNote">X0 Y0 is the stock's left front corner and Z0 its top face. Changing the stock resets the working operation's starting sizes.</sys:String>
+    <sys:String x:Key="Milling_StockInvalid">The width, height and thickness have to be greater than zero.</sys:String>
+    <sys:String x:Key="Milling_Material">Material</sys:String>
+    <sys:String x:Key="Milling_MaterialAluminium">Aluminium</sys:String>
+    <sys:String x:Key="Milling_MaterialWood">Wood</sys:String>
+    <sys:String x:Key="Milling_MaterialMdf">MDF</sys:String>
+    <sys:String x:Key="Milling_MaterialAcrylic">Acrylic</sys:String>
+    <sys:String x:Key="Milling_MaterialBrass">Brass</sys:String>
+    <sys:String x:Key="Milling_ToolKind">Cutter type</sys:String>
+    <sys:String x:Key="Milling_ToolKindEndMill">End mill</sys:String>
+    <sys:String x:Key="Milling_ToolKindVBit">V-bit</sys:String>
+    <sys:String x:Key="Milling_ToolKindDrill">Drill</sys:String>
+
+    <!-- The recommendation: the speed, feed and step-down for this material and cutter. -->
+    <sys:String x:Key="Milling_Recommend">Recommend</sys:String>
+    <sys:String x:Key="Milling_RecommendTip">Fills the speed, feed and step-down in for this material and cutter</sys:String>
+    <sys:String x:Key="Milling_Slower">Slower</sys:String>
+    <sys:String x:Key="Milling_SlowerTip">Takes the step-down and the feeds down to 70%</sys:String>
+
+    <!-- The job: the operations added so far and the one picture of all of them. -->
+    <sys:String x:Key="Milling_Job">Operations</sys:String>
+    <sys:String x:Key="Milling_JobEmpty">No operation yet. Set the numbers and press 'Add operation'.</sys:String>
+    <sys:String x:Key="Milling_JobEntryFormat">Operation {0} — {1} mm {2}, {3}</sys:String>
+    <sys:String x:Key="Milling_EntryDepth">depth {0} mm</sys:String>
+    <sys:String x:Key="Milling_Add">Add operation</sys:String>
+    <sys:String x:Key="Milling_Repeat">Again</sys:String>
+    <sys:String x:Key="Milling_RepeatTip">Adds the operation added last a second time</sys:String>
+    <sys:String x:Key="Milling_ClearJob">Clear</sys:String>
+    <sys:String x:Key="Milling_Remove">Remove</sys:String>
+    <sys:String x:Key="Milling_RemoveTip">Takes this operation out of the list</sys:String>
+    <sys:String x:Key="Milling_AddedFormat">'{0}' was added to the job. {1} operation(s) now.</sys:String>
+
+    <!-- The run: the safety check and the air run above the stock. -->
+    <sys:String x:Key="Milling_Run">Run</sys:String>
+    <sys:String x:Key="Milling_Safety">Safety check</sys:String>
+    <sys:String x:Key="Milling_SafetyNoJob">Add an operation and it will be checked.</sys:String>
+    <sys:String x:Key="Milling_SafetyClear">Nothing blocks it — the air run may start.</sys:String>
+    <sys:String x:Key="Milling_AirRun">Air run</sys:String>
+    <sys:String x:Key="Milling_AirRunTip">Traces the job 10 mm above the stock, without touching it</sys:String>
+    <sys:String x:Key="Milling_Pause">Hold</sys:String>
+    <sys:String x:Key="Milling_Resume">Resume</sys:String>
+    <sys:String x:Key="Milling_Stop">Stop</sys:String>
+    <sys:String x:Key="Milling_SpindleConfirm">The spindle is on</sys:String>
     <!-- The job's remaining time — estimated from the moves the program describes, and corrected by what the run measures. -->
     <sys:String x:Key="Job_RemainingTimeFormat">Left {0}</sys:String>
     <sys:String x:Key="Job_EtaPending">working it out…</sys:String>

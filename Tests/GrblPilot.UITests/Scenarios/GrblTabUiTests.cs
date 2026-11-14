@@ -526,7 +526,7 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
         {
             var tabs = new[]
             {
-                ("shell.tab.milling", "milling.console"),
+                ("shell.tab.milling", "milling.view"),
                 ("shell.tab.offsets", "offset.view"),
                 ("shell.tab.tools", "tool.view"),
             };

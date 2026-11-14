@@ -70,7 +70,7 @@ public class FeatureModuleTests
             typeof(LatheParametersViewModel), typeof(LathePaletteViewModel), typeof(LatheMachineViewModel),
             typeof(LatheScriptViewModel), typeof(LatheRunViewModel),
         ],
-        ["Milling"] = [typeof(MillingViewModel), typeof(MillingConsoleViewModel)],
+        ["Milling"] = [typeof(MillingViewModel)],
         ["Settings"] = [typeof(SettingsViewModel)],
         ["AppConfig"] = [typeof(AppConfigViewModel), typeof(LanguageViewModel)],
         ["Viewer"] = [typeof(GCodeViewerViewModel), typeof(GCodeViewerConfigViewModel)],

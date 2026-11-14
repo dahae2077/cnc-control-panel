@@ -1,17 +1,19 @@
 /*
  * MillingViewModel.cs - part of ioSender UI library
  *
- * The milling wizard: the parameters of one operation, the picture and the program they add up to, and
- * the button that hands that program to the job.
+ * The milling screen: one page where the operator picks an operation, sees it drawn, adds it to the job,
+ * and traces the job above the stock before handing it to the run.
  *
- * v0.01 / 2026-10-07 / Io Engineering (Terje Io)
+ * v0.02 / 2026-11-14 / Io Engineering (Terje Io)
  */
 
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Job;
+using GrblPilot.Core.Machine;
 using GrblPilot.Core.Milling;
+using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.Milling;
@@ -30,30 +32,40 @@ public sealed record MillingStep(int Index, string Caption)
 }
 
 /// <summary>
-/// The milling wizard — a small CAM: an operation, the numbers to cut it with, the picture and the GCode
-/// they add up to, and one action that puts that GCode into the job.
+/// The milling screen — a small CAM in one page: an operation and its numbers, the job those numbers add
+/// up to, the picture of what will be cut, and the one run that traces it above the stock.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Both the picture and the program are rebuilt as the operator changes a number, because the wizard's
-/// promise is that what is on screen <em>is</em> what will run. The generator and the preview builder are
-/// both pure and share one pass and level schedule (<see cref="MillingGeometry"/>), so the two cannot
-/// disagree.
+/// There are no steps to walk through: everything the job is made of is on the page at once, and the
+/// operator fills it in whatever order suits the work. What used to be a conversation is now a panel —
+/// the recommendation fills the numbers in place, the safety gate lists what is wrong beside the run, and
+/// the job's operations accumulate in a list the operator can take apart.
 /// </para>
 /// <para>
-/// The wizard does not stream anything itself. Loading the program into <see cref="IJobRunner"/> makes it
-/// the app's loaded program: the listing and the toolpath show it, the progress follows it, and the main
-/// screen's cycle start runs it. The wizard then asks the shell for the main screen
-/// (<see cref="IShellNavigation"/>), so the operator lands where the program is run.
+/// Both the picture and the program are rebuilt as a number changes, because the screen's promise is that
+/// what is on screen <em>is</em> what will run. The generator and the preview builder are both pure and
+/// share one pass and level schedule (<see cref="MillingGeometry"/>), so the two cannot disagree.
+/// </para>
+/// <para>
+/// The screen does not cut: the air run is its own move, and the cut is handed to the one cycle-start
+/// control the shell has (<see cref="IJobRunner.LoadProgram"/>) after the operator has seen it in the
+/// listing — which is the screen the load hands them to.
 /// </para>
 /// </remarks>
 public partial class MillingViewModel : ObservableObject
 {
+    private readonly MillingSetup _setup;
+    private readonly MillingMachine _machine;
+    private readonly MillingRun _run;
+    private readonly MillingAdvisor _advisor;
     private readonly IMillingProgramGenerator _generator;
-    private readonly IMillingPreviewBuilder _previewBuilder;
+    private readonly IMillingPreviewBuilder _previews;
+    private readonly IMillingNarrator _narrator;
     private readonly IJobRunner _jobs;
     private readonly ILocalizationService? _localization;
     private readonly IShellNavigation? _navigation;
+    private readonly IUiDispatcher _dispatcher;
 
     /// <summary>
     /// The boxes the drawing carries, one per size it can edit. Built once: each box wraps the parameter
@@ -61,35 +73,75 @@ public partial class MillingViewModel : ObservableObject
     /// </summary>
     private readonly List<MillingFieldViewModel> _fields;
 
-    /// <summary>The program the current parameters generate, shared by the read-out and the load.</summary>
+    /// <summary>The program the screen shows: the job's when it has operations, the draft's otherwise.</summary>
     private MillingProgram _program = MillingProgram.Invalid(MillingError.InvalidDimensions);
 
-    /// <summary>The picture of the cut, built from the same parameters as the program.</summary>
+    /// <summary>The program the operation being edited makes — what "작업 추가" would put in the job.</summary>
+    private MillingProgram _draftProgram = MillingProgram.Invalid(MillingError.InvalidDimensions);
+
+    /// <summary>The picture of the operation being edited, built from the same numbers as its program.</summary>
     private MillingPreview _preview = MillingPreview.Invalid();
 
-    /// <summary>The steps of the cut, named for the operator.</summary>
+    /// <summary>The picture of the job as it stands — every operation on the one block.</summary>
+    private MillingPreview _jobPreview = MillingPreview.Invalid();
+
+    /// <summary>The steps of the operation being edited, named for the operator.</summary>
     private IReadOnlyList<MillingStep> _steps = [];
 
+    /// <summary>The operations that have joined the job, as the list shows them.</summary>
+    private IReadOnlyList<MillingJobEntry> _entries = [];
+
+    /// <summary>What stands between the job and the air run, in the operator's words.</summary>
+    private IReadOnlyList<string> _issues = [];
+
+    /// <summary>The recommendation on offer, or null once a number has been changed by hand.</summary>
+    private MillingAdvice? _advice;
+
+    /// <summary>Whether the numbers are being written by the recommendation rather than by the operator.</summary>
+    private bool _applying;
+
+    /// <summary>How many edits have been made — an air run only counts for the edits it was made on.</summary>
+    private int _edits;
+
+    /// <summary>The edit count the last finished air run was made on, or -1 when there is none.</summary>
+    private int _airRunAt = -1;
+
     /// <summary>
-    /// Builds the wizard. The generator and the preview builder come from Core (both are pure), the job
-    /// runner is what the generated program is handed to — the one thing in the app that streams lines to
-    /// a controller — and the navigation is how the wizard asks the shell for the main screen.
+    /// Builds the screen. The advisor, the CAM, the preview and the narrator are Core's; the job runner is
+    /// the one thing in the app that streams lines to a controller.
     /// </summary>
-    public MillingViewModel(IMillingProgramGenerator generator, IMillingPreviewBuilder previewBuilder,
-                            IJobRunner jobs, ILocalizationService? localization = null,
+    public MillingViewModel(MillingAdvisor advisor, IMillingProgramGenerator generator,
+                            IMillingPreviewBuilder previewBuilder, IMillingNarrator narrator,
+                            IJobRunner jobs, IMachineState machine, IAppConfigService? config = null,
+                            IUiDispatcher? dispatcher = null, ILocalizationService? localization = null,
                             IShellNavigation? navigation = null)
     {
+        _advisor = advisor ?? throw new ArgumentNullException(nameof(advisor));
         _generator = generator ?? throw new ArgumentNullException(nameof(generator));
-        _previewBuilder = previewBuilder ?? throw new ArgumentNullException(nameof(previewBuilder));
+        _previews = previewBuilder ?? throw new ArgumentNullException(nameof(previewBuilder));
+        _narrator = narrator ?? throw new ArgumentNullException(nameof(narrator));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
+        ArgumentNullException.ThrowIfNull(machine);
+
         _localization = localization;
         _navigation = navigation;
+        _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
         _fields = BuildFields();
+
+        _setup = new MillingSetup(SpindleControl(config));
+        _machine = new MillingMachine(machine, jobs);
+        _run = new MillingRun(_machine, generator, narrator,
+            Math.Max(0, config?.GetDouble("Milling", "AirRunHeight", MillingAirRun.DefaultHeight)
+                        ?? MillingAirRun.DefaultHeight), Context);
+
+        _run.Said += (_, text) => _dispatcher.Post(() => Status = text);
+        _run.Changed += (_, _) => _dispatcher.Post(NotifyRun);
+        _run.Finished += (_, _) => _dispatcher.Post(Ended);
 
         Rebuild();
     }
 
-    // ── The operation ───────────────────────────────────
+    // ── What is being cut ───────────────────────────────
 
     /// <summary>The pattern to cut. Facing by default: it is what a faced part starts with.</summary>
     [ObservableProperty]
@@ -127,24 +179,73 @@ public partial class MillingViewModel : ObservableObject
             Operation = parsed;
     }
 
-    /// <summary>
-    /// The operation's own name, for the program's title — what the job bar shows once it is loaded.
-    /// </summary>
-    public string OperationName => Operation switch
-    {
-        MillingOperation.Face => Text("Milling_OpFace", "Facing"),
-        MillingOperation.RectangularPocket => Text("Milling_OpRectPocket", "Rectangular pocket"),
-        MillingOperation.CircularPocket => Text("Milling_OpCircularPocket", "Round pocket"),
-        MillingOperation.Slot => Text("Milling_OpSlot", "Slot"),
-        MillingOperation.Contour => Text("Milling_OpContour", "Contour"),
-        _ => Text("Milling_OpDrill", "Drill"),
-    };
+    // ── The stock, the cutter and the material ──────────
 
-    // ── The numbers to cut with (millimetres) ───────────
+    /// <summary>Size of the block along X, in millimetres.</summary>
+    [ObservableProperty]
+    private double _stockWidth = 100;
 
-    /// <summary>Diameter of the cutter in the spindle.</summary>
+    /// <summary>Size of the block along Y, in millimetres.</summary>
+    [ObservableProperty]
+    private double _stockHeight = 50;
+
+    /// <summary>Thickness of the block, in millimetres.</summary>
+    [ObservableProperty]
+    private double _stockThickness = 20;
+
+    /// <summary>Diameter of the cutter in the spindle, in millimetres.</summary>
     [ObservableProperty]
     private double _toolDiameter = 6;
+
+    /// <summary>What kind of cutter is in the spindle.</summary>
+    [ObservableProperty]
+    private MillingToolKind _toolKind = MillingToolKind.EndMill;
+
+    /// <summary>Whether the cutter is an end mill.</summary>
+    public bool IsEndMill => ToolKind == MillingToolKind.EndMill;
+
+    /// <summary>Whether the cutter is a V-bit.</summary>
+    public bool IsVBit => ToolKind == MillingToolKind.VBit;
+
+    /// <summary>Whether the cutter is a drill.</summary>
+    public bool IsDrillTool => ToolKind == MillingToolKind.Drill;
+
+    /// <summary>Choose the cutter kind; the view's buttons carry one each.</summary>
+    [RelayCommand]
+    private void SelectToolKind(string? kind)
+    {
+        if (Enum.TryParse(kind, out MillingToolKind parsed) && Enum.IsDefined(parsed))
+            ToolKind = parsed;
+    }
+
+    /// <summary>The material the recommendation is worked out for.</summary>
+    [ObservableProperty]
+    private MillingMaterial _material = MillingMaterial.Aluminium;
+
+    /// <summary>Whether the material is aluminium.</summary>
+    public bool IsAluminium => Material == MillingMaterial.Aluminium;
+
+    /// <summary>Whether the material is wood.</summary>
+    public bool IsWood => Material == MillingMaterial.Wood;
+
+    /// <summary>Whether the material is MDF.</summary>
+    public bool IsMdf => Material == MillingMaterial.Mdf;
+
+    /// <summary>Whether the material is acrylic.</summary>
+    public bool IsAcrylic => Material == MillingMaterial.Acrylic;
+
+    /// <summary>Whether the material is brass.</summary>
+    public bool IsBrass => Material == MillingMaterial.Brass;
+
+    /// <summary>Choose the material; the view's buttons carry one each.</summary>
+    [RelayCommand]
+    private void SelectMaterial(string? material)
+    {
+        if (Enum.TryParse(material, out MillingMaterial parsed) && Enum.IsDefined(parsed))
+            Material = parsed;
+    }
+
+    // ── The numbers the operation is cut with ───────────
 
     /// <summary>Width of the area along X (facing, rectangular pocket) or of the part (contour).</summary>
     [ObservableProperty]
@@ -192,20 +293,29 @@ public partial class MillingViewModel : ObservableObject
 
     /// <summary>Spindle speed the program turns on, in rpm. Zero leaves the spindle alone.</summary>
     [ObservableProperty]
-    private double _spindleRpm = 1000;
+    private double _spindleRpm;
 
-    // ── What the parameters add up to ───────────────────
+    // ── What the numbers add up to ──────────────────────
 
-    /// <summary>
-    /// The picture of the cut: the block from above with the toolpaths on it, and the same block from the
-    /// front with the cut in it. The view draws it rather than the ViewModel turning it into pixels.
-    /// </summary>
+    /// <summary>The picture of the operation being edited — the one that carries the dimension boxes.</summary>
     public MillingPreview Preview => _preview;
 
-    /// <summary>
-    /// The steps of the cut as the operator reads them — the manual the drawing column lists beside the
-    /// drawing. Each step carries its own place in the sequence, so the drawing control can look it up.
-    /// </summary>
+    /// <summary>The picture of the job as it stands: every operation on the one block.</summary>
+    public MillingPreview JobPreview => _jobPreview;
+
+    /// <summary>Whether the job has an operation to trace or load.</summary>
+    public bool HasJob => _setup.Job.Operations.Count > 0;
+
+    /// <summary>The block the job is cut out of — what the job's picture draws around the paths.</summary>
+    public MillingStock Stock => _setup.Stock;
+
+    /// <summary>The operations that have joined the job, in cutting order.</summary>
+    public IReadOnlyList<MillingJobEntry> Entries => _entries;
+
+    /// <summary>What the job is, in one line: the stock, the operations and who turns the spindle.</summary>
+    public string PlanText => _narrator.Plan(_setup.Job);
+
+    /// <summary>The steps of the operation being edited, as the operator reads them.</summary>
     public IReadOnlyList<MillingStep> Steps => _steps;
 
     /// <summary>The step the finished work is drawn in, for the large view.</summary>
@@ -222,13 +332,8 @@ public partial class MillingViewModel : ObservableObject
         ? string.Join(Environment.NewLine, _program.Lines)
         : Text("Milling_PreviewEmpty", "Nothing to generate yet.");
 
-    /// <summary>What the program will do, in one line: how long it is, how deep it goes.</summary>
-    public string Summary => _program.IsValid
-        ? string.Format(CultureInfo.CurrentCulture,
-            Text("Milling_SummaryFormat", "{0} lines · {1} depth levels · down to {2} mm"),
-            _program.Lines.Count, _program.Passes,
-            _program.Depth.ToString("0.###", CultureInfo.InvariantCulture))
-        : string.Empty;
+    /// <summary>What the program will do, in one line: how many operations, how many levels, how long.</summary>
+    public string Summary => _narrator.Summary(_program);
 
     /// <summary>Why there is no program, or empty while there is one.</summary>
     public string Error => _program.Error switch
@@ -242,29 +347,160 @@ public partial class MillingViewModel : ObservableObject
         _ => string.Empty,
     };
 
-    /// <summary>Whether there is a program to load; an invalid one would clear the job for nothing.</summary>
-    public bool CanLoad => _program.IsValid;
+    /// <summary>The recommendation as the narrator said it, or empty until one has been asked for.</summary>
+    [ObservableProperty]
+    private string _adviceText = string.Empty;
 
-    /// <summary>What the wizard last did — the note that tells the operator where the program went.</summary>
+    /// <summary>Whether a recommendation is on offer — the "더 천천히" button reads it.</summary>
+    public bool HasAdvice => _advice is not null;
+
+    /// <summary>What stands between the job and the air run, in the operator's words.</summary>
+    public IReadOnlyList<string> SafetyIssues => _issues;
+
+    /// <summary>Whether the gate found nothing to say — the panel says so instead of leaving a blank.</summary>
+    public bool SafetyClear => HasJob && _issues.Count == 0;
+
+    // ── The run ─────────────────────────────────────────
+
+    /// <summary>What the air run is doing — the panel's colour and its buttons read it.</summary>
+    public MillingRunState RunState => _run.State;
+
+    /// <summary>Whether the sender is in the middle of the air run.</summary>
+    public bool IsRunning => _run.IsRunning;
+
+    /// <summary>The air run's progress, in the lifted program's own lines.</summary>
+    public string Progress => _run.Progress;
+
+    /// <summary>The air run in flight, for a scenario that waits for the machine to finish. Null when idle.</summary>
+    public Task? ActiveRun => _run.Active;
+
+    /// <summary>Whether the job has been traced above the stock since it was last changed.</summary>
+    public bool AirRunDone => _airRunAt >= 0 && _airRunAt == _edits;
+
+    /// <summary>Whether the job may be traced now.</summary>
+    public bool CanStartAirRun => _run.CanStartAirRun(_setup.Job);
+
+    /// <summary>Whether the job may be loaded; an invalid program, or a blocked gate, clears the job for nothing.</summary>
+    public bool CanLoad => HasJob && _program.IsValid && !_run.IsRunning && _run.Check(MillingSafetyPhase.Cut).CanStart;
+
+    /// <summary>What the screen last did — the note that tells the operator where the program went.</summary>
     [ObservableProperty]
     private string _status = string.Empty;
 
-    // ── Loading it into the job ─────────────────────────
+    /// <summary>Whether the operator says the spindle is running — the manual policy's confirmation.</summary>
+    [ObservableProperty]
+    private bool _spindleConfirmed;
+
+    // ── What the buttons do ─────────────────────────────
 
     /// <summary>
-    /// Put the generated program into the job, where it becomes the loaded program: the listing and the
-    /// toolpath show it and the main screen's cycle start runs it. The shell is then asked for that
-    /// screen, so the operator is shown where the program is run.
+    /// Fills the numbers with the recommendation for this material and cutter. The numbers on screen are
+    /// what will be cut, so the advice is written straight into them and read back in a sentence.
+    /// </summary>
+    [RelayCommand]
+    private void Recommend()
+    {
+        MillingAdvice advice = _advisor.Recommend(Operation, Material, _setup.Tool, Parameters);
+
+        Apply(advice);
+
+        MillingSafetyIssue? blocking = advice.Issues.FirstOrDefault(
+            issue => issue.Severity == MillingSafetySeverity.Blocking);
+
+        Status = blocking is null ? string.Empty : _narrator.Explain(blocking);
+    }
+
+    /// <summary>Recommends the same cut slower: a smaller step-down and the feeds in proportion.</summary>
+    [RelayCommand(CanExecute = nameof(HasAdvice))]
+    private void Slower()
+    {
+        if (_advice is MillingAdvice advice)
+            Apply(MillingSetup.Slower(advice, Parameters));
+    }
+
+    /// <summary>Puts the operation being edited into the job.</summary>
+    [RelayCommand(CanExecute = nameof(CanAddOperation))]
+    private void AddOperation()
+    {
+        _setup.Add(Operation, Parameters);
+
+        Status = string.Format(CultureInfo.CurrentCulture,
+            Text("Milling_AddedFormat", "'{0}' was added to the job. {1} operation(s) now."),
+            OperationName, _setup.Job.Operations.Count);
+
+        Rebuild();
+    }
+
+    /// <summary>Whether the operation being edited can join the job.</summary>
+    public bool CanAddOperation => _draftProgram.IsValid && !_run.IsRunning;
+
+    /// <summary>Puts the operation added last into the job a second time.</summary>
+    [RelayCommand(CanExecute = nameof(CanRepeatOperation))]
+    private void RepeatOperation()
+    {
+        if (!_setup.Repeat())
+            return;
+
+        Status = string.Empty;
+        Rebuild();
+    }
+
+    /// <summary>Whether there is an operation to repeat.</summary>
+    public bool CanRepeatOperation => _setup.Last is not null && !_run.IsRunning;
+
+    /// <summary>Takes one operation back out of the job.</summary>
+    /// <param name="index">The operation's place in the cutting order.</param>
+    [RelayCommand]
+    private void RemoveOperation(int index)
+    {
+        if (_setup.RemoveAt(index))
+        {
+            Status = string.Empty;
+            Rebuild();
+        }
+    }
+
+    /// <summary>Empties the job; the stock and the cutter stay as they are.</summary>
+    [RelayCommand]
+    private void ClearJob()
+    {
+        _setup.Clear();
+        Status = string.Empty;
+        Rebuild();
+    }
+
+    /// <summary>Traces the job above the stock — gate first, then the lifted program.</summary>
+    [RelayCommand(CanExecute = nameof(CanStartAirRun))]
+    private void StartAirRun()
+    {
+        Status = string.Empty;
+        _run.TryStartAirRun(_setup.Job, ProgramName(Text("Milling_AirRun", "Air run")));
+    }
+
+    /// <summary>Holds the air run where the machine stands.</summary>
+    [RelayCommand]
+    private Task PauseRunAsync(CancellationToken ct) => _run.PauseAsync(ct);
+
+    /// <summary>Carries on from a hold.</summary>
+    [RelayCommand]
+    private Task ResumeRunAsync(CancellationToken ct) => _run.ResumeAsync(ct);
+
+    /// <summary>Stops the air run.</summary>
+    [RelayCommand]
+    private Task StopRunAsync(CancellationToken ct) => _run.StopAsync(ct);
+
+    /// <summary>
+    /// Put the job's program into the job, where it becomes the loaded program: the listing and the
+    /// toolpath show it and the main screen's cycle start runs it. The shell is then asked for that screen.
     /// </summary>
     /// <remarks>
-    /// Loading rather than running: the machine must not start cutting because a number was changed and a
-    /// button pressed on this screen. The operator still starts the run from the one cycle-start control
-    /// the shell has, after seeing the program in the listing — which is the screen this hands them to.
+    /// Loading rather than running: the machine must not start cutting because a button was pressed on
+    /// this screen. The operator still starts the run from the one cycle-start control the shell has.
     /// </remarks>
     [RelayCommand(CanExecute = nameof(CanLoad))]
     private void LoadIntoJob()
     {
-        string name = ProgramName;
+        string name = ProgramName(null);
 
         _jobs.LoadProgram(_program.Lines, name);
 
@@ -275,60 +511,131 @@ public partial class MillingViewModel : ObservableObject
         _navigation?.ShowMainScreen();
     }
 
-    /// <summary>
-    /// What the loaded program is called: which wizard made it, and out of which operation. It travels as
-    /// the job's program name, so the job bar says "밀링 마법사 · 면치기" rather than nothing.
-    /// </summary>
-    private string ProgramName =>
-        $"{Text("Menu_MillingWizards", "Milling wizard")} · {OperationName}";
+    // ── The numbers ─────────────────────────────────────
 
-    // ── Regenerating ────────────────────────────────────
-
-    partial void OnOperationChanged(MillingOperation value)
+    /// <summary>The parameters the generator and the preview are given.</summary>
+    private MillingParameters Parameters => new()
     {
-        OnPropertyChanged(nameof(IsFace));
-        OnPropertyChanged(nameof(IsRectangularPocket));
-        OnPropertyChanged(nameof(IsCircularPocket));
-        OnPropertyChanged(nameof(IsSlot));
-        OnPropertyChanged(nameof(IsContour));
-        OnPropertyChanged(nameof(IsDrill));
-        OnPropertyChanged(nameof(NeedsStepOver));
-        OnPropertyChanged(nameof(NeedsPeck));
-        OnPropertyChanged(nameof(OperationName));
+        Width = Width,
+        Height = Height,
+        Diameter = Diameter,
+        SlotLength = SlotLength,
+        Depth = Depth,
+        PeckDepth = PeckDepth,
+        ToolDiameter = ToolDiameter,
+        StepDown = StepDown,
+        StepOverPercent = StepOverPercent,
+        FeedRate = Feed,
+        PlungeFeedRate = PlungeFeed,
+        SafeZ = SafeZ,
+        SpindleRpm = SpindleRpm,
+    };
+
+    /// <summary>The stock as the operator entered it, before it is recorded.</summary>
+    private MillingStock EnteredStock => new()
+    {
+        Width = StockWidth,
+        Height = StockHeight,
+        Thickness = StockThickness,
+    };
+
+    /// <summary>The operation being edited, as it would join the job.</summary>
+    private MillingOperationSpec Draft() => new()
+    {
+        Operation = Operation,
+        Parameters = Parameters,
+        Tool = _setup.Tool,
+    };
+
+    /// <summary>Writes a recommendation into the numbers and says it back.</summary>
+    private void Apply(MillingAdvice advice)
+    {
+        _applying = true;
+
+        try
+        {
+            StepDown = advice.StepDown;
+            Feed = advice.FeedRate;
+            PlungeFeed = advice.PlungeFeedRate;
+            StepOverPercent = advice.StepOverPercent;
+            PeckDepth = advice.PeckDepth;
+
+            if (_setup.SpindleControl == MillingSpindleControl.Program)
+                SpindleRpm = advice.SpindleRpm;
+        }
+        finally
+        {
+            _applying = false;
+        }
+
+        _advice = advice;
+        AdviceText = _narrator.ReadBack(Draft(), _setup.Material, advice,
+            _generator.Generate(Operation, advice.ApplyTo(Parameters, _setup.SpindleControl)),
+            _setup.SpindleControl);
+
         Rebuild();
     }
 
-    partial void OnToolDiameterChanged(double value) => Rebuild();
-    partial void OnWidthChanged(double value) => Rebuild();
-    partial void OnHeightChanged(double value) => Rebuild();
-    partial void OnDiameterChanged(double value) => Rebuild();
-    partial void OnSlotLengthChanged(double value) => Rebuild();
-    partial void OnDepthChanged(double value) => Rebuild();
-    partial void OnPeckDepthChanged(double value) => Rebuild();
-    partial void OnStepDownChanged(double value) => Rebuild();
-    partial void OnStepOverPercentChanged(double value) => Rebuild();
-    partial void OnFeedChanged(double value) => Rebuild();
-    partial void OnPlungeFeedChanged(double value) => Rebuild();
-    partial void OnSafeZChanged(double value) => Rebuild();
-    partial void OnSpindleRpmChanged(double value) => Rebuild();
+    /// <summary>
+    /// Takes the numbers the operator just set as the operation's own — a change made by hand retires the
+    /// recommendation, because the sentence on screen no longer describes what would be cut.
+    /// </summary>
+    private void Edited()
+    {
+        if (!_applying)
+        {
+            _advice = null;
+            AdviceText = string.Empty;
+        }
 
-    /// <summary>Rebuilds the program and the picture from the parameters, and tells the view.</summary>
+        Rebuild();
+    }
+
+    /// <summary>Puts the shape's starting sizes back on the drawing — a new operation starts somewhere.</summary>
+    private void ApplyDefaults()
+    {
+        MillingParameters defaults = _setup.Defaults(Operation);
+
+        _applying = true;
+
+        try
+        {
+            Width = defaults.Width;
+            Height = defaults.Height;
+            Diameter = defaults.Diameter;
+            SlotLength = defaults.SlotLength;
+            Depth = defaults.Depth;
+            SafeZ = defaults.SafeZ;
+        }
+        finally
+        {
+            _applying = false;
+        }
+
+        _advice = null;
+        AdviceText = string.Empty;
+        Rebuild();
+    }
+
+    /// <summary>Rebuilds the program and both pictures from the numbers, and tells the view.</summary>
     private void Rebuild()
     {
-        _program = _generator.Generate(Operation, Parameters);
-        _preview = _previewBuilder.Build(Operation, Parameters);
+        MillingParameters parameters = Parameters;
+
+        _preview = _previews.Build(Operation, parameters);
         _steps = BuildSteps(_preview);
         PlaceFields();
-        Status = string.Empty;
 
-        OnPropertyChanged(nameof(Program));
-        OnPropertyChanged(nameof(Preview));
-        OnPropertyChanged(nameof(Steps));
-        OnPropertyChanged(nameof(LastStepIndex));
-        OnPropertyChanged(nameof(Summary));
-        OnPropertyChanged(nameof(Error));
-        OnPropertyChanged(nameof(CanLoad));
-        LoadIntoJobCommand.NotifyCanExecuteChanged();
+        _jobPreview = HasJob ? _previews.Build(_setup.Job) : MillingPreview.Invalid();
+        _entries = BuildEntries();
+        _draftProgram = _generator.Generate(Operation, parameters);
+        _program = HasJob ? _generator.Generate(_setup.Job) : _draftProgram;
+
+        // Every edit makes an earlier trace stale: it was a trace of a job that is no longer this one.
+        _edits++;
+        RefreshGate();
+
+        NotifyAll();
     }
 
     /// <summary>Names each step of the cut, in the operator's language.</summary>
@@ -361,8 +668,32 @@ public partial class MillingViewModel : ObservableObject
             : template;
     }
 
+    /// <summary>The operations in the job, one row each: what it is, what cuts it, how deep.</summary>
+    private IReadOnlyList<MillingJobEntry> BuildEntries()
+    {
+        var entries = new List<MillingJobEntry>(_setup.Job.Operations.Count);
+
+        foreach (MillingOperationSpec spec in _setup.Job.Operations)
+        {
+            entries.Add(new MillingJobEntry
+            {
+                Index = entries.Count,
+                Text = string.Format(CultureInfo.CurrentCulture,
+                    Text("Milling_JobEntryFormat", "{0} · {1} mm {2} · {3}"),
+                    OperationNameOf(spec.Operation),
+                    spec.Tool.Diameter.ToString("0.###", CultureInfo.CurrentCulture),
+                    ToolKindName(spec.Tool.Kind),
+                    string.Format(CultureInfo.CurrentCulture,
+                        Text("Milling_EntryDepth", "depth {0} mm"),
+                        spec.Parameters.Depth.ToString("0.###", CultureInfo.CurrentCulture))),
+            });
+        }
+
+        return entries;
+    }
+
     /// <summary>
-    /// The boxes, each wrapping the parameter it edits. Built once: the wizard keeps them, so a box the
+    /// The boxes, each wrapping the parameter it edits. Built once: the screen keeps them, so a box the
     /// operator is typing in survives the operation being changed and the drawing being rebuilt.
     /// </summary>
     private List<MillingFieldViewModel> BuildFields() =>
@@ -397,28 +728,218 @@ public partial class MillingViewModel : ObservableObject
         }
     }
 
-    /// <summary>The parameters the generator and the preview are given.</summary>
-    private MillingParameters Parameters => new()
+    // ── The machine, the picture and the words ──────────
+
+    /// <summary>The setup and the machine at this moment — what the safety checks read.</summary>
+    private MillingSafetyContext Context() => new()
     {
-        Width = Width,
-        Height = Height,
-        Diameter = Diameter,
-        SlotLength = SlotLength,
-        Depth = Depth,
-        PeckDepth = PeckDepth,
-        ToolDiameter = ToolDiameter,
-        StepDown = StepDown,
-        StepOverPercent = StepOverPercent,
-        FeedRate = Feed,
-        PlungeFeedRate = PlungeFeed,
-        SafeZ = SafeZ,
-        SpindleRpm = SpindleRpm,
+        Job = _setup.Job,
+        Travel = _machine.Travel,
+        Origin = _machine.Origin,
+        WorkZero = _machine.WorkZero,
+        Current = _machine.Current,
+        AirRunDone = AirRunDone,
+        SpindleOn = SpindleConfirmed,
+        MountedTool = _setup.Tool,
+    };
+
+    /// <summary>The run ended: a finished trace counts for the job as it was, a stopped one does not.</summary>
+    private void Ended()
+    {
+        _airRunAt = _run.LastRunCompleted ? _edits : -1;
+        RefreshGate();
+
+        OnPropertyChanged(nameof(AirRunDone));
+        NotifyRun();
+    }
+
+    /// <summary>The run changed: the state, the progress and everything that depends on them.</summary>
+    private void NotifyRun()
+    {
+        OnPropertyChanged(nameof(RunState));
+        OnPropertyChanged(nameof(Progress));
+        OnPropertyChanged(nameof(IsRunning));
+        OnPropertyChanged(nameof(CanStartAirRun));
+        OnPropertyChanged(nameof(CanLoad));
+
+        StartAirRunCommand.NotifyCanExecuteChanged();
+        LoadIntoJobCommand.NotifyCanExecuteChanged();
+        AddOperationCommand.NotifyCanExecuteChanged();
+        RepeatOperationCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Everything the panels read from the numbers is told, after a rebuild.</summary>
+    private void NotifyAll()
+    {
+        OnPropertyChanged(nameof(Preview));
+        OnPropertyChanged(nameof(JobPreview));
+        OnPropertyChanged(nameof(HasJob));
+        OnPropertyChanged(nameof(Entries));
+        OnPropertyChanged(nameof(PlanText));
+        OnPropertyChanged(nameof(Steps));
+        OnPropertyChanged(nameof(LastStepIndex));
+        OnPropertyChanged(nameof(Program));
+        OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(Error));
+        OnPropertyChanged(nameof(HasAdvice));
+        OnPropertyChanged(nameof(AirRunDone));
+        OnPropertyChanged(nameof(SafetyIssues));
+        OnPropertyChanged(nameof(CanAddOperation));
+        OnPropertyChanged(nameof(CanStartAirRun));
+        OnPropertyChanged(nameof(CanLoad));
+
+        SlowerCommand.NotifyCanExecuteChanged();
+        AddOperationCommand.NotifyCanExecuteChanged();
+        RepeatOperationCommand.NotifyCanExecuteChanged();
+        ClearJobCommand.NotifyCanExecuteChanged();
+        StartAirRunCommand.NotifyCanExecuteChanged();
+        LoadIntoJobCommand.NotifyCanExecuteChanged();
+    }
+
+    // ── Keeping the setup in step ───────────────────────
+
+    partial void OnOperationChanged(MillingOperation value)
+    {
+        OnPropertyChanged(nameof(IsFace));
+        OnPropertyChanged(nameof(IsRectangularPocket));
+        OnPropertyChanged(nameof(IsCircularPocket));
+        OnPropertyChanged(nameof(IsSlot));
+        OnPropertyChanged(nameof(IsContour));
+        OnPropertyChanged(nameof(IsDrill));
+        OnPropertyChanged(nameof(NeedsStepOver));
+        OnPropertyChanged(nameof(NeedsPeck));
+        OnPropertyChanged(nameof(OperationName));
+
+        ApplyDefaults();
+    }
+
+    partial void OnToolKindChanged(MillingToolKind value)
+    {
+        OnPropertyChanged(nameof(IsEndMill));
+        OnPropertyChanged(nameof(IsVBit));
+        OnPropertyChanged(nameof(IsDrillTool));
+
+        _setup.SetTool(_setup.Tool with { Kind = value });
+        Edited();
+    }
+
+    partial void OnToolDiameterChanged(double value)
+    {
+        _setup.SetTool(_setup.Tool with { Diameter = value });
+        Edited();
+    }
+
+    partial void OnMaterialChanged(MillingMaterial value)
+    {
+        OnPropertyChanged(nameof(IsAluminium));
+        OnPropertyChanged(nameof(IsWood));
+        OnPropertyChanged(nameof(IsMdf));
+        OnPropertyChanged(nameof(IsAcrylic));
+        OnPropertyChanged(nameof(IsBrass));
+
+        _setup.SetMaterial(value);
+        Edited();
+    }
+
+    partial void OnStockWidthChanged(double value) => ApplyStock();
+    partial void OnStockHeightChanged(double value) => ApplyStock();
+    partial void OnStockThicknessChanged(double value) => ApplyStock();
+    partial void OnWidthChanged(double value) => Edited();
+    partial void OnHeightChanged(double value) => Edited();
+    partial void OnDiameterChanged(double value) => Edited();
+    partial void OnSlotLengthChanged(double value) => Edited();
+    partial void OnDepthChanged(double value) => Edited();
+    partial void OnPeckDepthChanged(double value) => Edited();
+    partial void OnStepDownChanged(double value) => Edited();
+    partial void OnStepOverPercentChanged(double value) => Edited();
+    partial void OnFeedChanged(double value) => Edited();
+    partial void OnPlungeFeedChanged(double value) => Edited();
+    partial void OnSafeZChanged(double value) => Edited();
+    partial void OnSpindleRpmChanged(double value) => Edited();
+    partial void OnSpindleConfirmedChanged(bool value) => RefreshGate();
+
+    /// <summary>
+    /// Re-reads the gate for the next move: what blocks the air run while it has not been made, and what
+    /// blocks the load once it has. The spindle confirmation neither changes what will be cut nor makes an
+    /// air run stale — it only clears the load, so it re-reads rather than rebuilding.
+    /// </summary>
+    private void RefreshGate()
+    {
+        _issues = !HasJob
+            ? []
+            : _run.Explain(AirRunDone ? MillingSafetyPhase.Cut : MillingSafetyPhase.AirRun);
+
+        OnPropertyChanged(nameof(SafetyIssues));
+        OnPropertyChanged(nameof(SafetyClear));
+        OnPropertyChanged(nameof(CanLoad));
+        LoadIntoJobCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Records the stock the operator measured, or says why it was not taken.</summary>
+    private void ApplyStock()
+    {
+        if (!_setup.SetStock(EnteredStock))
+        {
+            Status = Text("Milling_StockInvalid", "The width, height and thickness have to be greater than zero.");
+            return;
+        }
+
+        // The shape's starting sizes are the stock's own, so a new block means new starting sizes.
+        ApplyDefaults();
+    }
+
+    // ── Names ───────────────────────────────────────────
+
+    /// <summary>The operation's own name, in the operator's language.</summary>
+    public string OperationName => OperationNameOf(Operation);
+
+    /// <summary>
+    /// The loaded program's name: which wizard made it, and out of which operations. It travels as the
+    /// job's program name, so the job bar says "밀링 마법사 · 면치기 → 사각 포켓" rather than nothing.
+    /// </summary>
+    private string ProgramName(string? what)
+    {
+        string operations = HasJob
+            ? string.Join(" → ", _setup.Job.Operations.Select(spec => OperationNameOf(spec.Operation)))
+            : OperationName;
+
+        string wizard = Text("Menu_MillingWizards", "Milling");
+
+        return what is null ? $"{wizard} · {operations}" : $"{wizard} · {what}";
+    }
+
+    private string OperationNameOf(MillingOperation operation) => operation switch
+    {
+        MillingOperation.Face => Text("Milling_OpFace", "Facing"),
+        MillingOperation.RectangularPocket => Text("Milling_OpRectPocket", "Rectangular pocket"),
+        MillingOperation.CircularPocket => Text("Milling_OpCircularPocket", "Round pocket"),
+        MillingOperation.Slot => Text("Milling_OpSlot", "Slot"),
+        MillingOperation.Contour => Text("Milling_OpContour", "Contour"),
+        _ => Text("Milling_OpDrill", "Drill"),
+    };
+
+    private string ToolKindName(MillingToolKind kind) => kind switch
+    {
+        MillingToolKind.EndMill => Text("Milling_ToolKindEndMill", "end mill"),
+        MillingToolKind.VBit => Text("Milling_ToolKindVBit", "V-bit"),
+        _ => Text("Milling_ToolKindDrill", "drill"),
     };
 
     /// <summary>
-    /// A UI string in the operator's language. The wizard's own messages are built in code (they carry
+    /// A UI string in the operator's language. The screen's own messages are built in code (they carry
     /// numbers), so they are resolved through the same dictionaries the views use — and fall back to
     /// English where no UI framework registered a service (unit tests, headless composition).
     /// </summary>
     private string Text(string key, string fallback) => _localization?.GetString(key, fallback) ?? fallback;
+
+    /// <summary>Who starts the spindle: the operator unless the settings say the program may.</summary>
+    private static MillingSpindleControl SpindleControl(IAppConfigService? config)
+    {
+        string policy = config?.GetString("Milling", "SpindleControl", nameof(MillingSpindleControl.Manual))
+                        ?? nameof(MillingSpindleControl.Manual);
+
+        return Enum.TryParse(policy, ignoreCase: true, out MillingSpindleControl parsed)
+            ? parsed
+            : MillingSpindleControl.Manual;
+    }
 }

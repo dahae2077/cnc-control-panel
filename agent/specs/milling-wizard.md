@@ -1,106 +1,77 @@
-# 밀링 마법사 — 설계 계약
+# 밀링 — 설계 계약
 
 ## 1. 상태
 
-- 이 문서는 **설계(To-Be)** 다. 구현은 `.deck` 트랙이 지고 가고, 승인 전에는 코드를 고치지 않는다.
-- 현행(As-Is): `GrblPilot.Core/Milling/` — 6작업 생성기·누적 미리보기·추천(`MillingAdvisor`)·안전 게이트(`MillingSafety`)·대화 해설(`MillingNarrator`)·헛돌리기 프로그램(`MillingAirRun` — `Program`·`Box`·`Refusals`·`ReturnProgram`). 콘솔의 UI 계층은 `GrblPilot.UI/Features/Milling/` — `MillingConsoleViewModel`(단계 상태 기계·질문·답·되돌리기), `MillingConsoleSetup`(①–⑤), `MillingConsoleRun`(⑥⑦·게이트·일시정지/정지), `MillingOriginViewModel`(③), `MillingWorkflow`(잡 조립), `MillingConsoleMenu`/`MillingConsoleSpeech`(답판·문구), `MillingConsoleMachine`(프로토콜·잡 러너), `MillingConsolePadViewModel`(답판·숫자 키패드·조그 키·단계 띠·비상정지 — 화면이 누르는 것). 터치 화면은 `GrblPilot.App/Features/Milling/` — `MillingConsoleView`(단계 띠·대화·질문·답판·키패드·상태 띠·미리보기·비상정지), `MillingConsolePreviewPanel`(누적 미리보기: 작업별 `MillingPreview.Features` 형상과 단계별 `MillingStage.ToolDiameter` 공구), `MillingConsoleStyles`. 밀링 탭은 **콘솔이 앞 화면**이고 `MillingWizardView`(한 화면 CAM)가 그 둘째 서브 탭이다. 운용자용 한 장 절차는 [운용자 한 장 절차](../../docs/milling-operator-one-page.md).
+- **한 화면 CAM**이다. 8단계 대화 콘솔(단계 띠·질문·답판·키패드)은 폐기됐다 — 무엇을 왜 바꿨는지는 git 이력에 있다.
+- 현행(As-Is):
+  - Core `GrblPilot.Core/Milling/` — 6작업 생성기(`MillingProgramGenerator`, 다중 작업·공구 교체 `M0`), 누적 미리보기(`MillingPreviewBuilder`), 추천(`MillingAdvisor`·`MillingLibrary`), 안전 게이트(`MillingSafety`), 해설(`MillingNarrator`), 공중 주행 프로그램(`MillingAirRun` — `Program`·`Box`·`Refusals`·`ReturnProgram`), 잡 모델(`MillingJob`·`MillingOperationSpec`·`MillingParameters`).
+  - UI `GrblPilot.UI/Features/Milling/` — `MillingViewModel`(화면 상태·추천 적용·작업 목록·적재), `MillingSetup`(잡 조립: 소재·공구·재질·작업), `MillingRun`(게이트·공중 주행·일시정지/정지), `MillingMachine`(머신 어댑터: travel·작업 원점·잡 러너), `MillingSpeech`(주행 문구), `MillingJobEntry`(목록 한 줄), `MillingRunState`, `MillingFieldViewModel`(도면 치수 상자).
+  - App `GrblPilot.App/Features/Milling/` — `MillingWizardView`(한 장), `MillingDrawingPanel`(현재 작업 그림+치수 상자), `MillingJobPreviewPanel`(잡 누적 그림), `MillingProfileView`, `MillingRenderer`, `MillingIcons`.
+- 밀링 탭은 **한 화면**이다(`shell.tab.milling` → `milling.view`). 서브 탭은 없다.
+- 운용자용 한 장 절차는 [운용자 한 장 절차](../../docs/milling-operator-one-page.md).
 - 실기 계약(주소·공중 주행·운용자 입회)은 [실기 grblHAL](./real-machine.md)을 따른다.
-- 구현이 끝난 항목은 이 문서에서 As-Is 로 바꿔 적는다. 구현하지 않은 것을 구현된 것처럼 쓰지 않는다.
 
 ## 2. 운용자와 성공 조건
 
 | 항목 | 값 |
 |------|-----|
 | 운용자 | 70대, 수동 밀링 임가공, CNC 무경험 |
-| 조작 환경 | 산업용 터치 패널만 — 마우스·키보드를 전제하지 않는다 |
-| 교육 | 1회 10분: 전원·비상정지·원점·헛돌리기·첫 면치기 |
-| 성공 | 소재 물리기 → 원점 → 면 → 포켓 → 구멍 → 마무리를 **타이핑 없이** 혼자 마친다 |
+| 조작 환경 | 산업용 터치 패널 — 마우스·키보드를 전제하지 않는다(숫자는 도면 상자와 설정 상자에 넣는다) |
+| 교육 | 1회 10분: 전원·비상정지·원점·공중 주행·첫 면치기 |
+| 성공 | 소재 물리기 → 원점 → 면 → 포켓 → 구멍 → 적재를 **G코드 없이** 혼자 마친다 |
 | 실패로 보는 것 | 숫자를 몰라 멈춤 · 원점 없이 시작 · 공구·소재 충돌 · 화면이 G코드를 요구함 |
 
 ## 3. 원칙
 
-1. **대화가 화면이다** — 콘솔이 한 번에 한 가지를 묻고, 답을 되읽고, 다음으로 간다. 단계별 별도 화면을 두지 않는다. 단계 띠는 지금 어디인지만 보여 준다.
-2. **손가락으로 말한다** — 큰 낱말 버튼(말판)과 화면 숫자 키패드가 1차 입력이다. 자유 타이핑은 USB 키보드가 붙어 있을 때만 보조로 연다.
-3. **추천이 첫 버튼** — 모든 질문에 안전한 기본 답이 맨 앞에 있고, "잘 모르겠어요"도 그 답을 고른다.
-4. **움직이기 전에 되읽는다** — 시작·원점·공구 교체는 문장으로 확인한 뒤에만 보낸다.
-5. **CNC 말을 숨긴다** — 화면에는 원점·이송·회전수·깊이만. G코드·G54·WCS·오프셋은 '전문가 보기' 뒤.
-6. **되돌릴 수 있다** — 모든 답에 되돌리기. 앞 단계를 바꾸면 뒤 확인이 무효가 되고 콘솔이 그 사실을 말한다.
+1. **한 화면이 화면이다** — 소재·재질·공구·작업·숫자·그림·목록·실행이 한 장에 있고, 채우는 순서를 강제하지 않는다. 단계 띠·질문·답판을 두지 않는다.
+2. **추천은 버튼 하나** — `추천값`이 재질·공구에 맞는 회전·이송·한 번 깊이·줄 간격을 숫자에 바로 넣고, 그 근거를 운용자 문장으로 되읽는다(`MillingNarrator.ReadBack`). `더 천천히`는 70%로 줄인다.
+3. **움직이기 전에 막고 말한다** — 게이트(`MillingSafety`)가 막는 것을 화면의 `안전 점검`에 문장으로 세우고, 막힌 버튼은 눌리지 않는다.
+4. **공중 주행이 적재의 조건** — 소재 위에서 한 번 돈 작업만 `작업에 불러오기`가 열린다. 작업을 고치면 그 주행은 무효가 된다.
+5. **되돌리기는 목록에서** — 쌓인 작업은 목록에서 `빼기`, `비우기`로 되돌린다. 앞 단계를 고치면 그 뒤 확인(공중 주행)이 무효가 되고 화면이 그 사실을 말한다.
+6. **CNC 말을 숨긴다** — 화면에는 원점·이송·회전수·깊이만. G코드는 읽기 전용 상자에 있다.
+7. **적재가 실행이 아니다** — 프로그램은 `IJobRunner.LoadProgram`으로 작업에 올라가고, 실행은 메인 화면의 사이클 시작 하나뿐이다.
 
-## 4. 대화 흐름 — 8단계
-
-아래 문구는 화면에 그대로 쓰는 한국어다. 답 버튼의 첫 항목이 추천값이다.
-
-| 단계 | 콘솔이 묻는 말 | 답 버튼 | 콘솔이 되읽는 말 | 다음으로 가는 조건 |
-|------|----------------|---------|------------------|--------------------|
-| ① 소재 | "소재가 얼마나 됩니까? 가로·세로·두께를 눌러 주세요." | `100 × 50 × 20 (추천)` `지난번과 같게` `직접 넣기` | "가로 100, 세로 50, 두께 20mm. 소재 왼쪽 앞 모서리를 0으로 잡습니다." | 세 값 > 0, 기계 행정 안 |
-| ② 공구 | "어떤 날을 꽂았습니까? 날 지름을 눌러 주세요." | `6mm 엔드밀 (추천)` `4mm` `8mm` `V날` `드릴` | "6mm 엔드밀로 깎습니다. 날이 소재 위로 10mm 이상 나왔는지 눈으로 확인하세요." | 지름 > 0, 최대 깊이 < 날 길이, 확인 답 |
-| ③ 원점 | "X0 Y0를 잡겠습니다. 공구를 소재 왼쪽 앞 모서리에 대고 '여기를 0으로'를 누르세요." | `여기를 X0 Y0로` `10mm씩 움직이기` `1mm씩 움직이기` `Z0 잡기` | "X0 Y0 잡았습니다. 이제 소재 윗면에 공구를 대고 'Z0'를 누르세요." → "Z0 잡았습니다. 확인으로 10mm 올렸다가 1mm 내려오겠습니다." | X/Y/Z 영점 설정, 확인 이동 성공, Z0가 행정 안 |
-| ④ 모양 | "무엇을 깎을까요? 그림을 누르세요." | `면 다듬기` `네모 파기` `원 파기` `홈` `외곽 따내기` `구멍` | "면 다듬기. 가로 100, 세로 50 — 맞습니까? `맞아요` `고치기`" | 치수 > 0, 공구가 포켓에 들어감, 상자 안 |
-| ⑤ 깊이·이송 | "재질이 무엇입니까?" | `알루미늄` `목재` `MDF` `아크릴` `황동` | "6mm 엔드밀, 알루미늄, 깊이 2mm — 한 번에 0.5mm씩 4번, 이송 300, 회전 8,000. 약 6분입니다. 이대로 할까요? `이대로` `더 천천히` `직접 넣기`" | 깊이 > 0, 한 번 깊이 ≤ 공구 지름의 1/2, 이송·회전 > 0 |
-| ⑥ 헛돌리기 | "소재 위 10mm에서 한 번 돌려 보겠습니다. 소재에는 닿지 않습니다." | `헛돌리기 시작` | "헛돌리기 2/4 — 지금 X 42, Y 10." → 끝: "헛돌리기 끝. 소재에 닿지 않았습니다. 이제 깎아도 됩니다." | 이 작업의 프로그램 완주 |
-| ⑦ 절삭 | "이제 깎습니다. 소재 고정·공구 조임·비상정지 위치를 확인하셨습니까?" | `확인했습니다 — 시작` `취소` | "2단계 / 4단계 · 지금 Z −1.0 · 남은 3분" → 끝: "끝났습니다. Z를 10mm 올리고 공구를 세워 두었습니다." | 게이트 전부 통과 |
-| ⑧ 마무리 | "치수를 재 보세요. 다음은 무엇을 할까요?" | `이어서 깎기` `같은 작업 한 번 더` `끝내기` | "지금까지: 면 → 네모 파기. 원점은 그대로입니다." | 운용자 선택 |
-
-- **⑥은 새 작업마다 필수**다. 같은 작업을 그대로 다시 돌릴 때만 "지난번과 같습니다. 헛돌리기를 건너뛸까요? `건너뛰기` `헛돌리기`"로 묻는다.
-- **⑦ 중에는** `일시정지`·`정지`·피드 오버라이드(±10%)만 활성이다. 다른 답은 잠근다.
-- **다중 작업**은 ⑧에서 `이어서 깎기`를 고르면 ④로 돌아가고 ①–③은 유지한다. 공구가 다르면 ②를 다시 묻고 "6mm를 빼고 4mm를 꽂은 뒤 `바꿨습니다`"에서 멈춘다.
-- **고치기**는 "지워 · 아니 · 다시" 낱말 버튼과 `되돌리기` 버튼 둘 다 받는다. 앞 단계를 바꾸면 뒤 단계 확인이 무효가 되고 콘솔이 "원점을 다시 잡으면 헛돌리기부터 다시 해야 합니다."라고 말한다.
-
-## 5. 화면 — 산업용 터치 패널
-
-| 항목 | 값 |
-|------|-----|
-| 최소 해상도 | 1280 × 800, 기준 1920 × 1080 |
-| 본문 | 20px 이상, 줄 간격 넉넉히 |
-| 답 버튼 | 높이 56px 이상, 한 줄에 2~4개 |
-| 숫자 키패드 | 32px 이상 |
-| 금지 | 긴 누르기 · 끌기 · 두 번 누르기 · 작은 닫기(X)로 확인 |
+## 4. 화면 — 세 열
 
 ```
-┌───────────────────────────────────────────────────────────────┐
-│ ①소재 ②공구 ③원점 ④모양 ⑤깊이 ⑥헛돌리기 ⑦절삭 ⑧마무리  [도움] │
-├──────────────────────────────────┬────────────────────────────┤
-│ 대화 (스크롤, 최근 답이 아래)      │ 지금 그림                   │
-│ 콘솔: …                          │  소재 · 완성 형상 · 공구     │
-│ 나: …                            │  지나갈 길 · 지금 위치       │
-│                                  │                            │
-│ [ 질문 한 줄 ]                    │ 단계 2/4 · 남은 3분          │
-│ [답 버튼 — 56px]                  │                            │
-│ [숫자 키패드 — 필요할 때]          │                            │
-├──────────────────────────────────┴────────────────────────────┤
-│ [되돌리기] [도움]        [일시정지] [정지] [시작/계속]  [비상정지] │
-└───────────────────────────────────────────────────────────────┘
+┌ 작업 ┐ ┌───────────── 미리보기 ─────────────┐ ┌────────── 실행 ──────────┐
+│ 작업  │ │  도면(현재 작업)  +  가공 설정      │ │ 안전 점검(막는 문장)      │
+│ 소재  │ │  ─ 치수 상자       ─ 추천값/더 천천히│ │ [공중 주행][일시정지][계속]│
+│ 재질  │ │  ─ 작업 추가/한 번 더/비우기        │ │ [정지]  진행 · 스핀들 확인 │
+│ 공구  │ │  단계별 설명(깊이 레벨)             │ ├────────── G코드 ─────────┤
+│       │ ├───────────── 작업 목록 ───────────┤ │ 요약 · 프로그램(읽기 전용) │
+│       │ │  누적 그림 · 한 줄 요약 · 줄마다 빼기│ │ [작업에 불러오기] · 상태   │
+└───────┘ └────────────────────────────────────┘ └──────────────────────────┘
 ```
 
-- 대화 60%, 그림 40%. 그림은 값을 바꿀 때마다 즉시 다시 그린다.
-- 그림의 틀은 **공구 원까지** 담고(`MillingConsolePreviewPanel` 은 자기 카드 밖으로 칠하지 않는다 — `ClipToBounds`) — 공구는 지나간 길의 끝에 지름만큼의 원으로 그려지므로, 길만 맞추면 원이 카드 밖으로 나가 제목·상태 띠를 덮었다.
-- 키 카드는 **질문이 키를 가질 때만** 선다(①·②·⑤ 숫자 키패드, ③ 조그 키). ⑥–⑧처럼 큰 낱말만으로 답하는 질문에서는 키 카드가 사라지고 답판이 그 줄을 다 쓴다. 답이 하나도 없으면(⑧ `끝냈습니다`) 답판도 사라진다 — 빈 카드는 "패널이 로드되지 않았다"로 읽힌다.
-- 상태 띠: 대기(회색) / 헛돌리기(파랑) / 깎는 중(초록) / 일시정지(노랑) / 멈춤·오류(빨강). **색 + 낱말 + 아이콘** 셋을 함께 쓴다.
-- `비상정지`는 화면 어디서나 같은 자리(오른쪽 아래)에 있고, 누르면 즉시 보내기를 멈추고 피드 홀드(`!`)를 보낸다. 재개는 `계속`.
-- 키패드: 숫자·소수점·지우기·확인만. `0.1` `0.5` `1` `5` `10` 더하기·빼기 버튼. **음수 입력 없음** — 깊이는 양수로 받고 프로그램이 −로 만든다.
-- 실수 방지: 시작·원점·공구 교체는 한 번 더 큰 확인. 그 외 답은 즉시 반영.
+- 작업을 고르면 그 작업의 기본 치수가 소재에서 다시 잡힌다(`MillingSetup.Defaults`). 도면의 치수 상자는 Enter·포커스 이탈에서만 커밋한다(`CommitOnEnter`).
+- `작업 추가`는 지금 숫자로 만든 `MillingOperationSpec`을 잡에 넣는다. `한 번 더`는 마지막 작업을 한 번 더, `빼기`는 그 줄, `비우기`는 목록 전체.
+- 누적 그림(`MillingJobPreviewPanel`)은 잡의 모든 작업을 한 소재 위에 겹쳐 그린다 — 앞 작업 결과 위에 다음 작업이 얹힌다(`MillingPreview.Features`).
+- 안전 점검의 목록은 **다음 동작**의 것이다: 공중 주행 전에는 공중 주행 게이트, 주행 뒤에는 적재 게이트(스핀들 확인 포함).
+- 진행 표시는 공중 주행의 줄 수(`공중 주행 n/m`)이고, 문구는 `MillingSpeech`가 진다.
 
-## 6. 안전 게이트
+## 5. 안전 게이트
 
-모든 게이트는 Core(`MillingSafety`)가 판정하고, 막힌 동작은 보내지 않는다. 문구는 "무엇이 일어났는지 + 무엇을 하면 되는지"다.
+모든 게이트는 Core(`MillingSafety`)가 판정하고, 막힌 버튼은 보내지 않는다. 문구는 `MillingNarrator.Explain`(무엇이 일어났는지 + 무엇을 하면 되는지)이다.
 
-| 게이트 | 막는 조건 | 콘솔의 말 | 푸는 길 |
-|--------|-----------|-----------|---------|
-| G1 원점 | X/Y/Z 중 하나라도 미설정 | "아직 원점을 잡지 않았습니다. ③으로 돌아가 '여기를 0으로'를 눌러 주세요." | ③ 재실행 |
-| G2 행정 | 프로그램 상자 + 여유 5mm가 `$130`–`$132` 밖 | "X가 기계 끝에서 12mm 모자랍니다. 소재를 왼쪽으로 20mm 옮기거나 가로를 줄이세요." | 소재 이동·치수 수정 |
-| G3 공구 높이 | 시작 위치 Z가 소재 윗면보다 아래 | "공구가 소재보다 3mm 아래에 있습니다. Z를 10mm 올린 뒤 시작하세요." | Z 올리기 |
-| G4 헛돌리기 | 이 작업의 헛돌리기 미완료 | "이 작업은 아직 헛돌리지 않았습니다. ⑥을 먼저 하세요." | ⑥ |
-| G5 스핀들 | 수동 설정인데 '켰습니다' 미확인 / 프로그램 설정인데 회전 명령 없음 | "스핀들이 꺼져 있습니다. 손으로 켜고 '켰습니다'를 누르세요." | 확인 |
-| G6 공구 교체 | 다음 작업의 공구가 현재와 다름 | "공구를 6mm에서 4mm로 바꿉니다. 바꾼 뒤 '바꿨습니다'를 누르세요." | 교체 확인 |
-| G7 링크 | 10초 침묵 / ack 30초 초과 | "기계가 대답하지 않습니다. 보내기를 멈췄습니다." | 기존 감시 계약(상태줄·`Error`) |
-| G8 Z0 의심 | Z0가 행정 밖이거나 확인 이동 실패 | "Z0가 소재 윗면이 맞습니까? 기계 범위를 벗어납니다. 다시 잡아 주세요." | ③ |
+| 게이트 | 막는 조건 | 화면의 말(요지) | 푸는 길 |
+|--------|-----------|-----------------|---------|
+| G1 원점 | X/Y/Z 중 하나라도 미설정 | "원점이 아직 없습니다 — X. 메인 화면의 '0으로'로 원점을 잡으세요." | 메인 화면 DRO |
+| G2 행정 | 프로그램 상자 + 여유 5mm가 `$130`–`$132` 밖 | "X가 기계 행정을 12mm 넘습니다…" | 소재 이동·치수 수정 |
+| G3 공구 높이 | 시작 위치 Z가 소재 윗면보다 아래 | "공구가 소재보다 3mm 아래에 있습니다…" | Z 올리기 |
+| G4 공중 주행 | 이 작업의 공중 주행 미완료(적재 단계) | "이 작업은 아직 공중 주행하지 않았습니다…" | `공중 주행` |
+| G5 스핀들 | 수동 설정인데 확인 미표시 / 프로그램 설정인데 회전 명령 없음 | "스핀들을 켜고 …에 표시하세요." | 확인 체크 |
+| G6 공구 교체 | 화면의 공구와 잡의 첫 작업 공구가 다름 | "지금 꽂힌 공구가 작업의 공구와 다릅니다…" | 공구·지름 맞추기 |
+| G7 링크 | 10초 침묵 / ack 30초 초과 | 기존 감시 계약(상태줄·`Error`) | 재접속 |
+| G8 Z0 의심 | Z0가 행정 밖 | "Z0가 기계 범위를 …mm 벗어납니다…" | 원점 재설정 |
 
-- 앱의 일반 조그에는 실기 시험용 ±5mm 가드를 걸지 않는다. 대신 ③의 원점 잡기는 **느린 조그(기본 100 mm/min) + 1회 1/10mm 버튼**으로만 움직이고, G3을 통과해야 ⑦이 열린다.
-- G7은 기존 `ILinkWatchdog`·`GCodeStreamer` 계약을 그대로 쓴다. 새 대기 지점을 만들지 않는다.
+- **원점은 컨트롤러가 아는 값이다** — `MillingMachine.WorkZero` = `MPos − WPos`(Z는 크기). 화면은 버튼 기록을 따로 들지 않으므로 앱을 다시 켜도 같은 원점을 읽는다. 축 오프셋이 0이면 그 축은 미설정으로 본다.
+- 공중 주행은 `MillingAirRun.Program(job, generator, height)`(모든 Z를 `깊이 + Milling:AirRunHeight`만큼 들어올리고 `M3/M5` 없음)을 `IJobRunner`로 보낸다. 보내기 전 `MillingAirRun.Refusals`가 상자 밖 이동·다른 축·`G53`·`G28/G30`·`G91`·스핀들/쿨런트 명령을 거부한다.
+- 앱의 일반 조그에는 실기 시험용 ±5mm 가드를 걸지 않는다.
 
-## 7. 추천값 — 디팩토(잠정)
+## 6. 추천값 — 디팩토(잠정)
 
-재질·공구·작업 → 회전수·이송·내려꽂기·한 번 깊이·줄 간격. 책값의 60–70%로 보수적으로 시작한다.
+재질·공구 → 회전수·이송·내려꽂기·한 번 깊이·줄 간격. 책값의 60–70%로 보수적으로 시작한다.
 
 | 재질 | 6mm 엔드밀 회전 | 이송 (mm/min) | 내려꽂기 | 한 번 깊이 | 줄 간격 |
 |------|-----------------|---------------|----------|------------|---------|
@@ -110,61 +81,60 @@
 | 아크릴 | 10,000 | 500 | 150 | 0.8 mm | 40% |
 | 황동 | 6,000 | 200 | 80 | 0.3 mm | 40% |
 
-- 이 표는 **잠정값**이다. 조정 경로는 ① `appsettings.json` 의 `Milling:Feeds` 표 ② 화면의 "더 천천히 / 더 빠르게" ③ 재질·공구 추가. 값 하나를 바꾸는 데 소스 수정·재빌드를 요구하지 않는다.
+- 조정 경로: ① `appsettings.json` 의 `Milling:Feeds` 표 ② 화면의 `더 천천히` ③ 재질·공구 추가.
 - 스핀들: `Milling:SpindleControl` = `Manual`(기본) | `Program`.
-  - `Manual` — 프로그램에 `M3/M5`를 넣지 않는다(`SpindleRpm = 0`). 회전수는 안내값이고, 콘솔은 "스핀들을 켜고 `켰습니다`"를 받는다.
+  - `Manual` — 프로그램에 `M3/M5`를 넣지 않는다(`SpindleRpm = 0`). 회전수는 안내값이고, 화면은 "스핀들을 켜고 확인했습니다"를 받는다.
   - `Program` — `M3`/`M5`를 넣고 실행 전 회전 상태를 확인한다.
-- 헛돌리기: `Milling:AirRunHeight` 기본 10mm, 새 작업마다 필수(`Milling:AirRunRequired` 기본 `true`).
-- 좌표 약속은 현행 그대로: **X0 Y0 = 소재 왼쪽 앞 모서리, Z0 = 소재 윗면**, 모든 절삭은 −Z.
+- 공중 주행: `Milling:AirRunHeight` 기본 10mm.
+- 좌표 약속: **X0 Y0 = 소재 왼쪽 앞 모서리, Z0 = 소재 윗면**, 모든 절삭은 −Z.
 
-## 8. 한 셋업 다중 작업
+## 7. 한 셋업 다중 작업
 
-- `MillingJob` = 소재 + 원점 + 순서 있는 `MillingOperationSpec` 목록 + 작업별 공구.
-- 한 프로그램으로 만든다. 작업 사이에는 안전 높이로 물러나고, 공구가 바뀌면 정지해 `바꿨습니다`를 기다린 뒤 잇는다.
+- `MillingJob` = 소재 + 순서 있는 `MillingOperationSpec` 목록 + 작업별 공구 + `SafeZ`.
+- 한 프로그램으로 만든다. 작업 사이에는 안전 높이로 물러나고, 공구가 바뀌면 `M0`에서 서서 공구 교체를 기다린 뒤 잇는다.
 - 미리보기는 누적이다 — 앞 작업의 결과 위에 다음 작업이 얹히고, 지금 작업의 길만 강조한다.
 - 작업을 더할 때 검사한다: 같은 원점 · 공구가 들어감 · 행정 안 · 총 깊이 < 소재 두께 · 순서.
-- 프로그램 이름: `밀링 마법사 · 면 → 네모 파기 → 구멍`.
-- 지우기·순서 바꾸기는 콘솔이 목록을 되읽어 확인한다.
+- 프로그램 이름: `밀링 마법사 · 면치기 → 사각 포켓 → 드릴`.
 
-## 9. 코드 지도
+## 8. 코드 지도
 
 | 자리 | 지금 (As-Is) | 남은 것 |
 |------|--------------|---------|
 | 생성기·미리보기 | `Core/Milling/MillingProgramGenerator`(다중 작업·공구 교체 `M0`)·`MillingPreviewBuilder`(누적) | — |
-| 추천·안전·해설 | `MillingAdvisor`·`MillingSafety`·`MillingNarrator`·`MillingLibrary` | 설정 파일 `Milling:Feeds` 표(§7 잠정값) |
-| 헛돌리기 프로그램 | `Core/Milling/MillingAirRun` — 잡 프로그램의 모든 Z를 `depth + Milling:AirRunHeight` 만큼 들어올리고 스핀들 명령(`M3`/`M5`)은 넣지 않는다. `Box(job, height)` 가 오른 만큼 들어올린 상자(프로그램이 실제로 지나는 자리), `Refusals(program, box)` 가 보내기 전 점검(`$`/`%`·`G7/G8/G10/G18/G19/G28/G30/G53/G91/G92`·`M3/M4/M6/M7/M8`·`A/B/C/U/V/W`·상자 밖 `X/Y/Z`), `ReturnProgram(startWork)` 이 `G0 Z` → `G0 X Y` 로 시작 자리 복귀 | — |
-| 콘솔(UI 계층) | `UI/Features/Milling/` 위 파일들(§1). `AnswerAsync(key)` 가 답판의 키를 받고, 판에 없는 키는 무시한다. 화면이 누르는 키는 `MillingConsolePadViewModel`(`AnswerCommand`·`Keypad`·`JogCommand`·`SetJogStepCommand`·`EmergencyCommand`)이 쥔다 | — |
-| 터치 화면 | `App/Features/Milling/MillingConsoleView.xaml` — 단계 띠(8칩)·대화·질문·답판(`milling.choice.<key>`)·숫자 키패드·조그 판(③)·상태 띠(색+낱말+아이콘)·미리보기·되돌리기/도움/비상정지. 미리보기는 `MillingConsolePreviewPanel`(누적, 작업별 형상·단계별 공구) | — |
-| 한 화면 CAM | `MillingViewModel` + `MillingWizardView.xaml` | 밀링 탭의 둘째 서브 탭(`milling.tab.cam`)으로 남는다 — 앞 화면은 콘솔(2026-11-14 t4 판단) |
-| 시험 | 단위(추천·안전·작업·해설·헛돌리기) + `Tests/GrblPilot.IntegrationTests/ViewModel/MillingConsoleViewModelTests`(실제 프로토콜·잡 러너로 8단계 완주·게이트·되돌리기·일시정지/정지·같은 작업 다시) + `Tests/GrblPilot.UITests/Scenarios/MillingConsoleJourneyUiTests`(처음 하는 사람의 전 구간: 말판·키패드·조그 키만으로 ①→⑧, 실제 TCP·시뮬레이터, 1280×800·1920×1080 캡처) + `Tests/GrblPilot.RealMachineTests/MillingAirRunRealMachineTests`(실기 헛돌리기 — 두 번째 게이트) | — |
+| 추천·안전·해설 | `MillingAdvisor`·`MillingSafety`·`MillingNarrator`·`MillingLibrary` | 설정 파일 `Milling:Feeds` 표(§6 잠정값) |
+| 공중 주행 | `Core/Milling/MillingAirRun`(§5) | — |
+| 화면 상태 | `MillingViewModel` — `[RelayCommand]` `Recommend`/`Slower`/`AddOperation`/`RepeatOperation`/`RemoveOperation`/`ClearJob`/`StartAirRun`/`PauseRun`/`ResumeRun`/`StopRun`/`LoadIntoJob`. 추천을 적용한 뒤 숫자를 고치면 추천 문장이 retire 된다(`HasAdvice`) | — |
+| 잡 조립 | `MillingSetup` — `SetStock`/`SetTool`/`SetMaterial`/`Add`/`Repeat`/`RemoveAt`/`Clear`/`Defaults`/`Slower` | — |
+| 주행·게이트 | `MillingRun` — `Check(phase)`·`Explain(phase)`·`TryStartAirRun(job, name)`·`PauseAsync`/`ResumeAsync`/`StopAsync`·`Finished` | — |
+| 머신 어댑터 | `MillingMachine` — `Travel`·`Current`·`WorkZero`·`Origin`·`RunAsync`·`Pause`/`Resume`/`Stop`·`LineCompleted` | — |
+| 터치 화면 | `MillingWizardView.xaml` — 세 열(작업·미리보기/목록·실행/G코드). AutomationId 는 `milling.*` | — |
+| 시험 | 단위(추천·안전·작업·해설·공중 주행) + `Tests/GrblPilot.IntegrationTests/ViewModel/MillingViewModelTests`(실제 프로토콜·잡 러너로 잡 조립·게이트·공중 주행·적재·일시정지/정지) + `Tests/GrblPilot.UITests/Scenarios/MillingWizardUiTests`(화면 전수·조작·공중 주행 → 적재) + `Tests/GrblPilot.RealMachineTests/MillingAirRunRealMachineTests`(실기 공중 주행 — 두 번째 게이트) | — |
 
-- 프로그램 전송 경로는 `IJobRunner.LoadProgram` 하나만 둔다. 콘솔이 직접 스트리밍하지 않는다.
-- 대화의 순수 로직(질문 순서·되읽기·게이트 판정)은 Core 에 두고, `MillingConsoleViewModel` 은 말풍선·입력만 진다.
-- 지역화: 화면 문구는 `Strings.ko-KR.xaml`·`Strings.en-US.xaml` 같은 키로 넣는다. 대화 예시 낱말(파서 어휘)은 선반처럼 코드와 함께 간다.
+- 프로그램 전송 경로는 `IJobRunner.LoadProgram` 하나만 둔다. 화면이 직접 스트리밍하지 않는다.
+- 지역화: 화면 문구는 `Strings.ko-KR.xaml`·`Strings.en-US.xaml` 같은 키로 넣는다. 주행 문구(`MillingSpeech`)와 해설(`MillingNarrator`)은 코드와 함께 간다.
 
-## 10. 검증
+## 9. 검증
 
 ```powershell
 dotnet build GrblPilot.slnx
 dotnet test Tests/GrblPilot.UnitTests --filter "FullyQualifiedName~Milling"
 dotnet test Tests/GrblPilot.IntegrationTests --filter "FullyQualifiedName~Milling"
-dotnet test Tests/GrblPilot.UITests --filter "FullyQualifiedName~MillingConsole"
+dotnet test Tests/GrblPilot.UITests --filter "FullyQualifiedName~Milling"
 
-# 실기 헛돌리기 — 소재·공구를 빼고, 헤드를 +X/+Y/+Z 로 40mm 이상 남겨 두고, 운용자가 비상정지 앞에 선 뒤
+# 실기 공중 주행 — 소재·공구를 빼고, 헤드를 +X/+Y/+Z 로 40mm 이상 남겨 두고, 운용자가 비상정지 앞에 선 뒤
 $env:GRBLPILOT_REAL_MACHINE = "1"
 $env:GRBLPILOT_REAL_AIRRUN = "1"
 dotnet test Tests/GrblPilot.RealMachineTests --filter "FullyQualifiedName~MillingAirRun" `
   --logger "console;verbosity=detailed"
 ```
 
-- UI: in-process 시뮬레이터에서 **말판·키패드만으로** ①→⑧을 완주하고, 1280×800·1920×1080 캡처를 비전 모델로 읽는다. 바인딩 경고 0, `AutomationId` 전수, ko/en 키 동일.
-- 실기: 헛돌리기만. `GRBLPILOT_REAL_MACHINE=1` **그리고** `GRBLPILOT_REAL_AIRRUN=1`, 소재·공구 없이, 운용자 입회. 절삭 검증은 이 트랙의 완료 조건이 아니다. 운용자용 절차는 [운용자 한 장 절차](../../docs/milling-operator-one-page.md).
-- 실기 공중 주행도 사전 점검을 쓴다 — 상자 밖 이동·다른 축·`G53`·`G28/G30`·`G91`·스핀들/쿨런트 명령은 보내기 전에 거부한다(`MillingAirRun.Refusals`, 상자는 `MillingAirRun.Box(job, height)` — 잡 상자를 프로그램과 같은 만큼 들어올린 것).
+- UI: in-process 시뮬레이터에서 원점을 잡고 → 작업을 추가 → 공중 주행 → 스핀들 확인 → 적재까지 완주하고, `milling-screen.png` 캡처를 비전 모델로 읽는다. 바인딩 경고 0, `AutomationId` 전수, ko/en 키 동일.
+- 실기: 공중 주행만. `GRBLPILOT_REAL_MACHINE=1` **그리고** `GRBLPILOT_REAL_AIRRUN=1`, 소재·공구 없이, 운용자 입회. 절삭 검증은 이 계약의 완료 조건이 아니다.
 
-## 11. 비목표
+## 10. 비목표
 
 - 3D 서피싱 · V각인 글자 · 나선/탭 · 자동 공구 교환(ATC).
 - 자동 측정 · 카메라 정렬 · 자동 프로빙.
 - 선반 좌표계 · 선반 절삭.
 - G코드 편집기 · 실기 절삭 검증.
-- 자유 문장 전체를 읽는 한국어 파서 — 낱말 버튼이 1차, 자유 한 줄은 보조.
+- 단계별 대화·질문 화면(폐기됨).

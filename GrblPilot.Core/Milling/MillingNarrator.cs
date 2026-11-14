@@ -46,7 +46,7 @@ public sealed class MillingNarrator : IMillingNarrator
 
         return $"{Tool(advice.Tool)}, {Material(material)}, 깊이 {N(operation.Parameters.Depth)}mm — "
              + $"{passes}, 이송 {N(advice.FeedRate)}, {spindleText}. "
-             + $"약 {Minutes(program)}분입니다. 이대로 할까요?";
+             + $"약 {Minutes(program)}분입니다.";
     }
 
     /// <inheritdoc />
@@ -87,7 +87,7 @@ public sealed class MillingNarrator : IMillingNarrator
         return issue.Gate switch
         {
             MillingSafetyGate.Origin =>
-                $"{WithAxis("원점이 아직 없습니다", issue.Axis)} '여기를 0으로'를 눌러 주세요.",
+                $"{WithAxis("원점이 아직 없습니다", issue.Axis)} 메인 화면의 '0으로'로 원점을 잡으세요.",
 
             MillingSafetyGate.Envelope => Envelope(issue),
 
@@ -98,14 +98,14 @@ public sealed class MillingNarrator : IMillingNarrator
                 $"{issue.Axis}0가 기계 범위를 {N(issue.AmountMm)}mm 벗어납니다. 원점을 다시 잡아 주세요.",
 
             MillingSafetyGate.AirRun =>
-                "이 작업은 아직 헛돌리지 않았습니다. 헛돌리기를 먼저 하세요.",
+                "이 작업은 아직 공중 주행하지 않았습니다. 공중 주행을 먼저 하세요.",
 
             MillingSafetyGate.Spindle => issue.Remedy == MillingSafetyRemedy.TurnOffSpindle
-                ? "헛돌리기 전에 스핀들을 끄세요."
-                : "스핀들을 켜고 '켰습니다'를 눌러 주세요.",
+                ? "공중 주행 전에 스핀들을 끄세요."
+                : "스핀들을 켜고 '스핀들을 켜고 확인했습니다'에 표시하세요.",
 
             MillingSafetyGate.ToolChange =>
-                "공구를 바꾼 뒤 '바꿨습니다'를 누르세요.",
+                "지금 꽂힌 공구가 작업의 공구와 다릅니다. 공구를 맞추거나 화면의 지름을 고치세요.",
 
             _ => Job(issue),
         };
