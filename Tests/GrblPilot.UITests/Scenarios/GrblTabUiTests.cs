@@ -502,13 +502,22 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 $"the right column must fit without a scrollbar " +
                 $"(extent {column.ExtentHeight:F0}, viewport {column.ViewportHeight:F0})");
 
-            // The widget column keeps what is set up between moves: probing leads, the macros close.
-            foreach (string id in new[] { "probing.view", "macro.view" })
+            // The widget column keeps what is set up between moves, and the program listing leads it:
+            // the listing used to share the main screen's centre with the toolpath, which left the
+            // shape the smaller half of the screen. The macros close the column.
+            foreach (string id in new[] { "gcode.list", "macro.view" })
                 session.Ui.IsVisibleAndSized(id).Should().BeTrue(
                     $"'{id}' must be in the widget column, visible without switching to it");
 
-            TopOf("probing.view").Should().BeLessThan(TopOf("macro.view"),
-                "probing leads the widget column and the macros close it");
+            TopOf("gcode.list").Should().BeLessThan(TopOf("macro.view"),
+                "the listing leads the widget column and the macros close it");
+
+            // The listing takes the height the widgets below it do not need: an unchosen program must
+            // still be a full panel, not a strip of rows with a hole under it.
+            var listing = session.Ui.Require<FrameworkElement>("gcode.list");
+            (TopOf("gcode.list") + listing.ActualHeight).Should()
+                .BeApproximately(TopOf("macro.view"), 8d,
+                    "the listing fills the column down to the macros");
 
             // 기계 좌표 위젯은 DRO 가 축마다 M 값을 보여 주므로 없어졌다.
             session.Ui.Find("machinePos.view").Should().BeNull(
@@ -518,6 +527,37 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
             // 활성 좌표계·공구와 어긋나 제거했다 — 좌표계·공구는 오프셋 탭과 Job 흐름이 담당한다.
             session.Ui.Find("work.view").Should().BeNull(
                 "the work parameters widget was folded into the offsets tab");
+        });
+
+    /// <summary>
+    /// The program tab is the toolpath, edge to edge. The listing that used to share it moved to the
+    /// widget column (2026-11-14): the shape is what the operator watches while the machine moves, and
+    /// at half the centre it was the smaller of the two panes.
+    /// </summary>
+    [Fact]
+    public void TheProgramTab_IsTheToolpathAlone() =>
+        RunScenario("grbl-program-tab", (session, _) =>
+        {
+            session.Ui.SelectTab("grbl.subtab.program");
+
+            var tab = session.Ui.Require<TabItem>("grbl.subtab.program");
+            var content = (FrameworkElement)tab.Content;
+            var pane = session.Ui.Require<FrameworkElement>("viewer.view");
+
+            pane.ActualWidth.Should().BeGreaterThan(content.ActualWidth * 0.95,
+                $"the toolpath must take the tab's width (pane {pane.ActualWidth:F0}, " +
+                $"tab {content.ActualWidth:F0})");
+            pane.ActualHeight.Should().BeGreaterThan(content.ActualHeight * 0.95,
+                $"and its height (pane {pane.ActualHeight:F0}, tab {content.ActualHeight:F0})");
+
+            // The listing is not in this tab any more — it is in the column right of the viewer.
+            var root = session.Ui.Require<FrameworkElement>("grbl.tab");
+            Point viewerOrigin = pane.TransformToAncestor(root).Transform(new Point(0, 0));
+            var listing = session.Ui.Require<FrameworkElement>("gcode.list.view");
+            Point listingOrigin = listing.TransformToAncestor(root).Transform(new Point(0, 0));
+
+            listingOrigin.X.Should().BeGreaterThanOrEqualTo(viewerOrigin.X + pane.ActualWidth,
+                "the listing sits beside the toolpath, in the widget column, not over it");
         });
 
     [Fact]

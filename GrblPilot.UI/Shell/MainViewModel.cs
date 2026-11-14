@@ -103,6 +103,11 @@ public partial class MainViewModel : ObservableObject
         GCodeViewer = features.Optional<GCodeViewerViewModel>();
         ToolWindows = features.Optional<ToolWindowsViewModel>();
 
+        // The jog panel's probing button asks the shell for the probing dialog: the button is the jog
+        // feature's, the dialog is the probing feature's, and this is where the two are joined. With no
+        // tool windows the button is a no-op rather than a dead binding.
+        Jog.ProbingRequested = () => ToolWindows?.OpenProbingCommand.Execute(null);
+
         // The main window dims itself while a modal is up — the "why did the panel stop answering"
         // cue. The state lives in a framework-agnostic service, so the shell mirrors it into a
         // bindable flag instead of asking a window.
@@ -260,11 +265,11 @@ public partial class MainViewModel : ObservableObject
     // Auxiliary windows (About / errors / connection settings / language)
     public ToolWindowsViewModel? ToolWindows { get; }
 
-    // ── GCode area sub-tabs (program / 3D view / console) ────────
+    // ── GCode area sub-tabs (program / console) ────────
 
     /// <summary>
-    /// Selected sub-tab of the GCode area. The listing and the 3D view share one tab — they are a
-    /// split pane, so both are on screen at once — which leaves 0 = program, 1 = console.
+    /// Selected sub-tab of the GCode area. The program tab is the toolpath alone (the listing is in the
+    /// widgets column), which leaves 0 = program, 1 = console.
     /// </summary>
     [ObservableProperty]
     private int _gcodeAreaTabIndex;
@@ -276,11 +281,11 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void OpenConsole() => GcodeAreaTabIndex = ConsoleAreaTabIndex;
 
-    /// <summary>Select the GCode program listing sub-tab.</summary>
+    /// <summary>Select the GCode program (toolpath) sub-tab.</summary>
     [RelayCommand]
     private void OpenProgram() => GcodeAreaTabIndex = 0;
 
-    // ── Main tab selection (Main / Probing / Lathe / Offsets / Tools) ──
+    // ── Main tab selection (Main / Lathe / Milling / Offsets / Tools) ──
 
     /// <summary>Index of the shell's main operating screen — the rail's first tab (job, DRO, program).</summary>
     private const int MainScreenTabIndex = 0;

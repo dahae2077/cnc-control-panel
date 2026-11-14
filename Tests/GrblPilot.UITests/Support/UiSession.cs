@@ -65,6 +65,19 @@ public sealed class UiSession : IDisposable
     /// <summary>The jog panel's step, feed and commands.</summary>
     public JogViewModel Jog => Main.Jog;
 
+    /// <summary>
+    /// Opens the probing dialog — the one the jog panel's own button opens — and looks at it while it
+    /// is up.
+    /// </summary>
+    /// <remarks>
+    /// Probing is a modal since 2026-11-14, so a scenario that wants its panel on screen has to open
+    /// the dialog rather than find the panel in the shell. <paramref name="inspect"/> runs on the
+    /// dialog's own frame, where pumping (a capture, a wait) is safe.
+    /// </remarks>
+    public Window? OpenProbing(Action<Ui>? inspect = null) =>
+        Ui.RunModal(() => Main.ToolWindows!.OpenProbingCommand.Execute(null),
+                    window => inspect?.Invoke(new Ui(window)));
+
     /// <summary>The manual data input box.</summary>
     public MDIViewModel MDI => Main.MDI;
 

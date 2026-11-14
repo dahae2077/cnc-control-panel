@@ -2,32 +2,33 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:jog="clr-namespace:GrblPilot.App.Features.Jog"
+             xmlns:job="clr-namespace:GrblPilot.App.Features.Job"
              xmlns:machineStatus="clr-namespace:GrblPilot.App.Features.MachineStatus"
              xmlns:macros="clr-namespace:GrblPilot.App.Features.Macros"
              xmlns:mdi="clr-namespace:GrblPilot.App.Features.Mdi"
-             xmlns:probing="clr-namespace:GrblPilot.App.Features.Probing"
              AutomationProperties.AutomationId="shell.machinePanels">
 
     <!--
       The operator's columns, to the right of a screen's own content: the readouts and controls used
       *while the machine moves* — the DRO they watch, the coolant/spindle/override widgets they adjust
       mid-cut, the jog they hold, the MDI they type into — and, one column further left, what is set up
-      between moves (probing, THC, macros), with a rule between the two.
+      between moves (the program listing, THC, macros), with a rule between the two.
 
-      It is one view because two screens share it: the main screen, whose centre is the loaded program,
-      and the lathe console, whose centre is the console. Declaring order is placement in a DockPanel:
+      It is one view because two screens share it: the main screen, whose centre is the toolpath, and
+      the lathe console, whose centre is the console. Declaring order is placement in a DockPanel:
       the first Right child takes the rightmost strip and the second sits to the left of it.
 
       Both columns are 320 wide (2026-10-07). They were 420, which the DRO and the widgets do not need
-      — the width was going to the program/viewer in the middle. What sets the floor is the two
-      direction pads, one in each column: measured, a pad asks for 4×(key + 2×2 margin) + 8 (the gap
-      before Z) + its own padding, so the 68px keys (76 before) put both columns at 310 — 320 leaves
-      each pad room and keeps every finger target well past the ~44px one needs. The widgets that
-      asked for more were trimmed to fit rather than the column being left to them: the coolant's
-      labels moved above their toggles and then (2026-10-07) inside them — one two-row button per
-      coolant, filled to its half of the row — the MDI hint wraps, and the THC readout stopped fixing
-      its own width. (Measured at 420, before the trim: coolant 194.5 where its half column is 157
-      now, MDI 365.6, THC 338.)
+      — the width was going to the program/viewer in the middle. What sets the floor is the jog
+      direction pad: measured, a pad asks for 4×(key + 2×2 margin) + 8 (the gap before Z) + its own
+      padding, so the 68px keys (76 before) put the column at 310 — 320 leaves the pad room and keeps
+      every finger target well past the ~44px one needs. (The probing pad used to be the second such
+      floor; it is a modal dialog now, laid out there at its natural width.) The widgets that asked
+      for more were trimmed to fit rather than the column being left to them: the coolant's labels
+      moved above their toggles and then (2026-10-07) inside them — one two-row button per coolant,
+      filled to its half of the row — the MDI hint wraps, and the THC readout stopped fixing its own
+      width. (Measured at 420, before the trim: coolant 194.5 where its half column is 157 now,
+      MDI 365.6, THC 338.)
     -->
     <DockPanel>
         <DockPanel DockPanel.Dock="Right" Width="320" Margin="6,0,0,0">
@@ -66,19 +67,29 @@
         <!-- These used to be switchable panels behind a quick-tab rail — one at a time, and only the
              space left under the jog. They are all worth a glance, and the column now has the window's
              height, so the rail is gone and they are simply stacked. The rule on the left separates this
-             column from the machine controls. -->
+             column from the machine controls.
+
+             The program listing leads the column (2026-11-14): it used to share the main screen's centre
+             with the toolpath, where the two split the room and the shape — what the operator watches
+             while the machine moves — had the smaller half. The listing is read between moves, and the
+             widget column is where the between-moves work happens. Probing left this column for the jog
+             panel's own button: it is one modal action, not something to keep on screen. -->
         <Border DockPanel.Dock="Right" Width="320" Margin="6,0,0,0"
                 BorderBrush="#444" BorderThickness="1,0,0,0">
-            <ScrollViewer AutomationProperties.AutomationId="grbl.column.widgets">
-                <StackPanel Margin="4">
-                    <!-- One panel view per feature, each taking its own ViewModel as DataContext.
-                         Probing leads: it was a rail tab, and a job is probed before it is cut. The THC
-                         monitor is conditional (plasma only) and the macro list closes the column. -->
-                    <probing:ProbingPanelView DataContext="{Binding Probing}" />
-                    <machineStatus:THCMonitorView DataContext="{Binding THCMonitor}" Margin="0,4,0,0" />
-                    <macros:MacroExecuteView DataContext="{Binding MacroExecute}" Margin="0,4,0,0" />
-                </StackPanel>
-            </ScrollViewer>
+            <Grid Margin="4">
+                <Grid.RowDefinitions>
+                    <!-- The listing takes the height the two widgets below do not need. -->
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <job:GCodeListView Grid.Row="0" DataContext="{Binding GCodeList}" />
+                <machineStatus:THCMonitorView Grid.Row="1" DataContext="{Binding THCMonitor}"
+                                              Margin="0,4,0,0" />
+                <macros:MacroExecuteView Grid.Row="2" DataContext="{Binding MacroExecute}"
+                                         Margin="0,4,0,0" />
+            </Grid>
         </Border>
     </DockPanel>
 </UserControl>

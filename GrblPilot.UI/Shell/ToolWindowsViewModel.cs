@@ -11,6 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 
 using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Features.Connection;
+using GrblPilot.UI.Features.Probing;
 using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.ToolWindows;
 using GrblPilot.UI.Services;
@@ -87,6 +88,17 @@ public partial class ToolWindowsViewModel : ObservableObject
     [RelayCommand]
     private Task OpenStepperCalibrationAsync() =>
         _windows.ShowDialogAsync(_features.Require<StepperCalibrationViewModel>());
+
+    /// <summary>Open the probing dialog — the machine action the jog panel's own button reaches for.</summary>
+    /// <remarks>
+    /// Probing is one modal action (one line down the link, its result, the work zero it sets), not a
+    /// widget the operator watches while the machine moves. The jog panel carries the button; the
+    /// dialog belongs to the probing feature, so the shell is what opens it — neither the jog feature
+    /// nor this one has to know the other.
+    /// </remarks>
+    [RelayCommand]
+    private Task OpenProbingAsync() =>
+        _windows.ShowDialogAsync(_features.Require<ProbingViewModel>());
 
     /// <summary>Open the project wiki in the default browser.</summary>
     [RelayCommand]

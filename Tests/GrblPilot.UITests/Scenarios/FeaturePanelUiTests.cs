@@ -39,48 +39,54 @@ namespace GrblPilot.UITests.Scenarios;
 public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
     [Fact]
-    public void TheProbingWidget_ShowsTheProbingPanel() =>
+    public void TheProbingDialog_ShowsTheProbingPanel() =>
         RunScenario("panel-probing", (session, _) =>
         {
-            // Probing is a widget on the main screen now (it was a rail tab), so it is on screen the
-            // moment the main tab is — no tab to select first.
-            session.Ui.Require<ProbingPanelView>("probing.view");
+            // Probing is a modal since 2026-11-14: the jog panel's button opens it, and it is not in
+            // the shell's tree until it does.
+            session.Ui.Find("probing.view").Should().BeNull(
+                "the panel lives in its dialog now, not in a column of the shell");
 
-            foreach (string id in new[] { "probing.button.z.minus", "probing.button.z.plus",
-                                          "probing.button.x.minus", "probing.button.x.plus",
-                                          "probing.button.y.minus", "probing.button.y.plus",
-                                          "probing.text.direction",
-                                          "probing.field.feedRate", "probing.field.maxDistance",
-                                          "probing.field.offset",
-                                          "probing.radio.toward", "probing.radio.away",
-                                          "probing.button.start", "probing.button.cancel",
-                                          "probing.button.setZero" })
+            session.OpenProbing(ui =>
             {
-                session.Ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
-            }
+                ui.Require<ProbingPanelView>("probing.view");
 
-            // The result line belongs to a probe: there is nothing to say until one has run.
-            session.Ui.Require<TextBlock>("probing.text.result").IsVisible.Should().BeFalse(
-                "the panel must not claim a result it does not have");
+                foreach (string id in new[] { "probing.button.z.minus", "probing.button.z.plus",
+                                              "probing.button.x.minus", "probing.button.x.plus",
+                                              "probing.button.y.minus", "probing.button.y.plus",
+                                              "probing.text.direction",
+                                              "probing.field.feedRate", "probing.field.maxDistance",
+                                              "probing.field.offset",
+                                              "probing.radio.toward", "probing.radio.away",
+                                              "probing.button.start", "probing.button.cancel",
+                                              "probing.button.setZero", "probing.button.close" })
+                {
+                    ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
+                }
 
-            // The pad's shape is the contract: X and Y are fixed squares (a fingertip lands on them
-            // without aiming) and Z keeps that width stretched down the pad's height, because Z is the
-            // axis the head travels along.
-            foreach (string id in new[] { "probing.button.x.minus", "probing.button.x.plus",
-                                          "probing.button.y.minus", "probing.button.y.plus" })
-            {
-                var square = session.Ui.Require<Button>(id);
-                square.ActualWidth.Should().BeApproximately(square.ActualHeight, 0.5,
-                    $"'{id}' must be square ({square.ActualWidth:F0}x{square.ActualHeight:F0})");
-            }
+                // The result line belongs to a probe: there is nothing to say until one has run.
+                ui.Require<TextBlock>("probing.text.result").IsVisible.Should().BeFalse(
+                    "the panel must not claim a result it does not have");
 
-            foreach (string id in new[] { "probing.button.z.minus", "probing.button.z.plus" })
-            {
-                var vertical = session.Ui.Require<Button>(id);
-                vertical.ActualHeight.Should().BeGreaterThan(vertical.ActualWidth,
-                    $"'{id}' must be stretched vertically " +
-                    $"({vertical.ActualWidth:F0}x{vertical.ActualHeight:F0})");
-            }
+                // The pad's shape is the contract: X and Y are fixed squares (a fingertip lands on them
+                // without aiming) and Z keeps that width stretched down the pad's height, because Z is the
+                // axis the head travels along.
+                foreach (string id in new[] { "probing.button.x.minus", "probing.button.x.plus",
+                                              "probing.button.y.minus", "probing.button.y.plus" })
+                {
+                    var square = ui.Require<Button>(id);
+                    square.ActualWidth.Should().BeApproximately(square.ActualHeight, 0.5,
+                        $"'{id}' must be square ({square.ActualWidth:F0}x{square.ActualHeight:F0})");
+                }
+
+                foreach (string id in new[] { "probing.button.z.minus", "probing.button.z.plus" })
+                {
+                    var vertical = ui.Require<Button>(id);
+                    vertical.ActualHeight.Should().BeGreaterThan(vertical.ActualWidth,
+                        $"'{id}' must be stretched vertically " +
+                        $"({vertical.ActualWidth:F0}x{vertical.ActualHeight:F0})");
+                }
+            }).Should().NotBeNull("the jog panel's probing button must open the dialog");
         });
 
     /// <summary>
@@ -94,17 +100,21 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
         {
             session.Main.Probing.Direction.Should().Be("-Z",
                 "a probe is set up on Z first, so it starts pointing down");
-            session.Ui.Text("probing.text.direction").Should().Be("-Z",
-                "and the pad's readout shows it");
 
-            session.Ui.Invoke("probing.button.x.plus");
-            session.Main.Probing.Direction.Should().Be("+X");
-            session.Ui.Text("probing.text.direction").Should().Be("+X",
-                "the readout follows the button that was pressed");
+            session.OpenProbing(ui =>
+            {
+                ui.Text("probing.text.direction").Should().Be("-Z",
+                    "and the pad's readout shows it");
 
-            session.Ui.Invoke("probing.button.y.minus");
-            session.Main.Probing.Direction.Should().Be("-Y");
-            session.Ui.Text("probing.text.direction").Should().Be("-Y");
+                ui.Invoke("probing.button.x.plus");
+                session.Main.Probing.Direction.Should().Be("+X");
+                ui.Text("probing.text.direction").Should().Be("+X",
+                    "the readout follows the button that was pressed");
+
+                ui.Invoke("probing.button.y.minus");
+                session.Main.Probing.Direction.Should().Be("-Y");
+                ui.Text("probing.text.direction").Should().Be("-Y");
+            });
         });
 
     [Fact]

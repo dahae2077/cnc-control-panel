@@ -61,8 +61,17 @@
             BorderBrush="#555" BorderThickness="1" CornerRadius="3"
             Background="#2D2D2D">
         <StackPanel>
-            <TextBlock Text="{DynamicResource Menu_Probing}" FontWeight="Bold" FontSize="15"
-                       Foreground="#E8E8E8" Margin="0,0,0,6" />
+            <Grid Margin="0,0,0,6">
+                <TextBlock Text="{DynamicResource Menu_Probing}" FontWeight="Bold" FontSize="15"
+                           Foreground="#E8E8E8" VerticalAlignment="Center" />
+                <!-- The panel is a modal now, so it carries its own way out — the title bar's X is not
+                     a fingertip target. -->
+                <Button HorizontalAlignment="Right" VerticalAlignment="Center"
+                        MinWidth="72" Height="32" Padding="10,0"
+                        Content="{DynamicResource Common_Close}"
+                        Command="{Binding CloseCommand}"
+                        AutomationProperties.AutomationId="probing.button.close" />
+            </Grid>
 
             <!-- The direction pad: X/Y cross on the left, the Z pair beside it — the jog pad's layout,
                  with the buttons as fixed squares (Z the same width, stretched down the pad's height). -->
@@ -128,7 +137,7 @@
             <Grid Margin="0,0,0,6">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="80" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <RadioButton Grid.Column="0" GroupName="probeKind" Style="{StaticResource TouchRadio}"
                              Content="{DynamicResource Probing_KindToward}"

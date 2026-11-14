@@ -21,9 +21,9 @@
       bottom. Nothing else takes vertical space away from the tabs.
 
       The rail carries the screens an operator drives the machine with — Main (run/DRO/jog/program/
-      console), Lathe wizards, Milling wizards, Offsets, Tools. Probing is not here: it is a widget on
-      the main screen (GrblTabView's widget column, between the overrides and the macros), because it
-      is a machine action an operator reaches for while setting a job up rather than a screen of its
+      console), Lathe wizards, Milling wizards, Offsets, Tools. Probing is not here either: it is a
+      modal dialog opened from the jog panel's own button (jog.button.probing, 2026-11-14), because it
+      is one machine action an operator reaches for while setting a job up rather than a screen of its
       own. The settings screens are not tabs either: they are configuration the operator edits between
       jobs, not something to reach for mid-cut, so they open as modal dialogs from the "설정" menu and
       the main window dims while one is up (shell.modalOverlay, raised by MainViewModel.IsModalOpen).

@@ -11,6 +11,7 @@ using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Features.Connection;
 using GrblPilot.UI.Features.Job;
 using GrblPilot.UI.Features.Macros;
+using GrblPilot.UI.Features.Probing;
 using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.ToolWindows;
 using GrblPilot.UI.Services;
@@ -18,6 +19,7 @@ using GrblPilot.App.Features.AppConfig;
 using GrblPilot.App.Features.Connection;
 using GrblPilot.App.Features.Job;
 using GrblPilot.App.Features.Macros;
+using GrblPilot.App.Features.Probing;
 using GrblPilot.App.Features.Settings;
 using GrblPilot.App.Features.ToolWindows;
 
@@ -160,6 +162,13 @@ public sealed class WindowService : IWindowService
                 // right, and the buttons that add, remove and save underneath.
                 window = Host(new MacroManagerView(), "dialog.macroEditor",
                     Text("Window_MacroEditor", "Macro editor"), 780, 560);
+                break;
+            case ProbingViewModel:
+                // The probing panel is one modal action, opened from the jog panel's own button. It
+                // keeps the panel's natural width (the 320px widget column it used to live in) and
+                // the room its direction pad, three fields and result line need.
+                window = Host(new ProbingPanelView(), "dialog.probing",
+                    Text("Menu_Probing", "Probing"), 360, 720);
                 break;
             default:
                 window = null!;

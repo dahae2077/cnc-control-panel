@@ -43,39 +43,45 @@ public sealed class ProbingUiTests(ITestOutputHelper output) : UiTestBase(output
             probing.MaxDistance = 10;
             probing.ProbeOffset = PlateThickness;
 
-            probing.StartProbeCommand.Execute(null);
+            // The panel is a modal (the jog panel's button opens it), so the operator's view of the
+            // result is the dialog's.
+            session.OpenProbing(ui =>
+            {
+                probing.StartProbeCommand.Execute(null);
 
-            session.Ui.WaitFor(() => probing.IsSuccess, TimeSpan.FromSeconds(15))
-                .Should().BeTrue($"the probe must touch the surface and say so\n{session.DumpState()}");
+                session.Ui.WaitFor(() => probing.IsSuccess, TimeSpan.FromSeconds(15))
+                    .Should().BeTrue($"the probe must touch the surface and say so\n{session.DumpState()}");
 
-            // ① The panel says where it touched — the rendered text, not just the view model.
-            TextBlock result = session.Ui.Require<TextBlock>("probing.text.result");
-            result.Text.Should().Be(probing.ResultText);
-            result.IsVisible.Should().BeTrue($"the result must be on screen\n{session.DumpState()}");
-            result.Text.Should().Contain("45.000",
-                "the probe stopped on the surface, not at the end of its 10 mm travel");
+                // ① The panel says where it touched — the rendered text, not just the view model.
+                TextBlock result = ui.Require<TextBlock>("probing.text.result");
+                result.Text.Should().Be(probing.ResultText);
+                result.IsVisible.Should().BeTrue($"the result must be on screen\n{session.DumpState()}");
+                result.Text.Should().Contain("45.000",
+                    "the probe stopped on the surface, not at the end of its 10 mm travel");
 
-            session.Ui.Capture(artifacts.ScreenPath);
+                // A modal window is not drawn by a RenderTargetBitmap, so the panel is what is captured.
+                ui.CaptureElement("probing.view", artifacts.ScreenPath);
 
-            // ② The zero is only offered now, and pressing it really writes it: the controller's own status
-            //    report brings Z back reading the plate's thickness.
-            Button zero = session.Ui.Require<Button>("probing.button.setZero");
+                // ② The zero is only offered now, and pressing it really writes it: the controller's own status
+                //    report brings Z back reading the plate's thickness.
+                Button zero = ui.Require<Button>("probing.button.setZero");
 
-            zero.IsEnabled.Should().BeTrue(
-                $"a probe that touched can be turned into a work zero " +
-                $"(vm: canSetZero={probing.CanSetZero}, success={probing.IsSuccess}, " +
-                $"canExecute={probing.SetZeroCommand.CanExecute(null)}, " +
-                $"bound={ReferenceEquals(zero.DataContext, probing)}, command={zero.Command is not null})");
+                zero.IsEnabled.Should().BeTrue(
+                    $"a probe that touched can be turned into a work zero " +
+                    $"(vm: canSetZero={probing.CanSetZero}, success={probing.IsSuccess}, " +
+                    $"canExecute={probing.SetZeroCommand.CanExecute(null)}, " +
+                    $"bound={ReferenceEquals(zero.DataContext, probing)}, command={zero.Command is not null})");
 
-            probing.SetZeroCommand.Execute(null);
+                probing.SetZeroCommand.Execute(null);
 
-            session.Ui.WaitFor(() => Math.Abs(session.Main.Status.PosZ - PlateThickness) < 0.001,
-                    TimeSpan.FromSeconds(5))
-                .Should().BeTrue($"the probed point must read as the plate's thickness\n{session.DumpState()}");
+                session.Ui.WaitFor(() => Math.Abs(session.Main.Status.PosZ - PlateThickness) < 0.001,
+                        TimeSpan.FromSeconds(5))
+                    .Should().BeTrue($"the probed point must read as the plate's thickness\n{session.DumpState()}");
 
-            session.Ui.Text("dro.text.z").Should().Be("10.000", "the DRO draws the new work zero");
+                session.Ui.Text("dro.text.z").Should().Be("10.000", "the DRO draws the new work zero");
 
-            Output.WriteLine($"probe result: {result.Text}");
+                Output.WriteLine($"probe result: {result.Text}");
+            }).Should().NotBeNull("the probing dialog must open");
         });
 
     [Fact]
@@ -92,25 +98,29 @@ public sealed class ProbingUiTests(ITestOutputHelper output) : UiTestBase(output
             probing.FeedRate = 2000;
             probing.MaxDistance = 10;
 
-            probing.StartProbeCommand.Execute(null);
+            session.OpenProbing(ui =>
+            {
+                probing.StartProbeCommand.Execute(null);
 
-            session.Ui.WaitFor(() => !probing.IsProbing && probing.HasResult && !probing.IsSuccess,
-                    TimeSpan.FromSeconds(15))
-                .Should().BeTrue($"a probe that finds nothing must say so\n{session.DumpState()}");
+                session.Ui.WaitFor(() => !probing.IsProbing && probing.HasResult && !probing.IsSuccess,
+                        TimeSpan.FromSeconds(15))
+                    .Should().BeTrue($"a probe that finds nothing must say so\n{session.DumpState()}");
 
-            TextBlock result = session.Ui.Require<TextBlock>("probing.text.result");
-            result.IsVisible.Should().BeTrue();
-            result.Text.Should().Be(probing.ResultText);
+                TextBlock result = ui.Require<TextBlock>("probing.text.result");
+                result.IsVisible.Should().BeTrue();
+                result.Text.Should().Be(probing.ResultText);
 
-            session.Ui.Capture(artifacts.ScreenPath);
+                ui.CaptureElement("probing.view", artifacts.ScreenPath);
 
-            // There is nothing to set a zero from, and the controller is locked out the way grbl locks out
-            // a failed probe (ALARM:5) — the operator has to unlock it before anything else will run.
-            session.Ui.Require<Button>("probing.button.setZero").IsEnabled.Should().BeFalse();
-            session.Ui.WaitFor(() => session.Main.Status.State == ControllerStatus.Alarm, TimeSpan.FromSeconds(5))
-                .Should().BeTrue($"a failed probe is an alarm on the controller\n{session.DumpState()}");
+                // There is nothing to set a zero from, and the controller is locked out the way grbl locks out
+                // a failed probe (ALARM:5) — the operator has to unlock it before anything else will run.
+                ui.Require<Button>("probing.button.setZero").IsEnabled.Should().BeFalse();
+                session.Ui.WaitFor(() => session.Main.Status.State == ControllerStatus.Alarm,
+                        TimeSpan.FromSeconds(5))
+                    .Should().BeTrue($"a failed probe is an alarm on the controller\n{session.DumpState()}");
 
-            Output.WriteLine($"probe result: {result.Text}");
+                Output.WriteLine($"probe result: {result.Text}");
+            }).Should().NotBeNull("the probing dialog must open");
         });
 
     /// <summary>

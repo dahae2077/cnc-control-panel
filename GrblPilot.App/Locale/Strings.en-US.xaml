@@ -264,6 +264,7 @@
     <sys:String x:Key="Grbl_JogContinuous">Cont.</sys:String>
     <sys:String x:Key="Grbl_JogCenter">Center</sys:String>
     <sys:String x:Key="Grbl_JogCenterTip">Jog to the work origin (X0 Y0)</sys:String>
+    <sys:String x:Key="Grbl_ProbingTip">Open the probing dialog — probe a point and set the work zero from it</sys:String>
     <sys:String x:Key="Grbl_JogStepCustom">Custom</sys:String>
     <sys:String x:Key="Grbl_JogStepCustomTip">Step you type in, in mm. Must be greater than zero</sys:String>
     <sys:String x:Key="Grbl_JogFocusTip">Click the panel to give it keyboard focus — arrow keys jog X/Y, PageUp/PageDown jog Z</sys:String>

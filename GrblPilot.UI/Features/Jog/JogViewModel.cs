@@ -208,6 +208,20 @@ public partial class JogViewModel : ObservableObject
             : ContinuousIndex;
     }
 
+    // ── Probing dialog ──────────────────────────────────
+
+    /// <summary>
+    /// Opens the probing dialog. The shell assigns it (<see cref="GrblPilot.UI.Shell.MainViewModel"/>):
+    /// the dialog belongs to the probing feature and the button belongs to this panel, so the shell is
+    /// what joins the two — the same place every other feature-to-feature request is joined. Null
+    /// (a panel hosted on its own) makes the button a no-op rather than a broken binding.
+    /// </summary>
+    public Action? ProbingRequested { get; set; }
+
+    /// <summary>The jog panel's probing button — one modal action beside the jog keys.</summary>
+    [RelayCommand]
+    private void OpenProbing() => ProbingRequested?.Invoke();
+
     // ── Which axes the machine has ──────────────────────
 
     /// <remarks>

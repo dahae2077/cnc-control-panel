@@ -43,7 +43,7 @@ namespace GrblPilot.UI.Features.Probing;
 /// radius.
 /// </para>
 /// </remarks>
-public partial class ProbingViewModel : ObservableObject
+public partial class ProbingViewModel : ObservableObject, IClosableDialog
 {
     /// <summary>Probe feed in mm/min. Slow: the tool is being driven into the work by itself.</summary>
     private const double DefaultFeedRate = 50d;
@@ -69,6 +69,16 @@ public partial class ProbingViewModel : ObservableObject
         _controller = controller;
         _localization = localization;
     }
+
+    /// <summary>
+    /// Closes the dialog this panel is hosted in. Assigned by <see cref="IWindowService"/>; a panel
+    /// hosted outside a dialog (a view test) keeps it null and the close button does nothing.
+    /// </summary>
+    public Action? OnClose { get; set; }
+
+    /// <summary>Close the probing dialog — the panel is a modal now, so it needs its own way out.</summary>
+    [RelayCommand]
+    private void Close() => OnClose?.Invoke();
 
     // ── Direction pad ───────────────────────────────────
 

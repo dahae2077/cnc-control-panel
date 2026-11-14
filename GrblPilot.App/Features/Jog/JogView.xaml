@@ -54,19 +54,31 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- Header: the panel's name and the one press that returns X/Y to the work origin. The
-                 center press is a jog (two $J= moves), not a G0, so it stays on the same flow-control
-                 and stop path as the arrow keys. -->
+            <!-- Header: the panel's name, the way into the probing dialog, and the one press that
+                 returns X/Y to the work origin. The center press is a jog (two $J= moves), not a G0,
+                 so it stays on the same flow-control and stop path as the arrow keys. -->
             <Grid Grid.Row="0" Margin="0,0,0,6">
                 <TextBlock Text="{DynamicResource Grbl_QuickJog}" FontWeight="Bold" FontSize="15"
                            VerticalAlignment="Center" />
-                <Button HorizontalAlignment="Right" VerticalAlignment="Center"
-                        MinWidth="64" Height="30" Padding="10,0"
-                        Content="{DynamicResource Grbl_JogCenter}"
-                        Command="{Binding JogCenterCommand}"
-                        IsEnabled="{Binding IsCenterUsable}"
-                        ToolTip="{DynamicResource Grbl_JogCenterTip}"
-                        AutomationProperties.AutomationId="jog.button.center" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <!-- The way into probing, which is now a modal (2026-11-14): probing is a machine
+                         action reached for while the job is set up, like a jog, so its button lives
+                         here rather than taking a column of its own. The command asks the shell
+                         (JogViewModel.ProbingRequested → ToolWindowsViewModel.OpenProbingCommand) —
+                         the dialog belongs to the probing feature, and neither feature knows the
+                         other's view. -->
+                    <Button MinWidth="64" Height="30" Padding="10,0" Margin="0,0,6,0"
+                            Content="{DynamicResource Menu_Probing}"
+                            Command="{Binding OpenProbingCommand}"
+                            ToolTip="{DynamicResource Grbl_ProbingTip}"
+                            AutomationProperties.AutomationId="jog.button.probing" />
+                    <Button MinWidth="64" Height="30" Padding="10,0"
+                            Content="{DynamicResource Grbl_JogCenter}"
+                            Command="{Binding JogCenterCommand}"
+                            IsEnabled="{Binding IsCenterUsable}"
+                            ToolTip="{DynamicResource Grbl_JogCenterTip}"
+                            AutomationProperties.AutomationId="jog.button.center" />
+                </StackPanel>
             </Grid>
 
             <!-- Step selection. The items are in step order: continuous first, then the presets that
