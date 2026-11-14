@@ -1,5 +1,5 @@
 /*
- * MillingConsolePreviewPanel.cs - part of ioSender App (WPF)
+ * MillingJobPreviewPanel.cs - part of ioSender App (WPF)
  *
  * The console's picture, seen from above: the block the operator set up, every shape the job has
  * already been told to cut, the paths it will travel, and the cutter at each step's own diameter.
@@ -31,17 +31,17 @@ namespace GrblPilot.App.Features.Milling;
 /// <c>Z</c> in millimetres while the cut runs.
 /// </para>
 /// </remarks>
-public sealed class MillingConsolePreviewPanel : FrameworkElement
+public sealed class MillingJobPreviewPanel : FrameworkElement
 {
     /// <summary>The job as it stands; invalid until the first operation is accepted.</summary>
     public static readonly DependencyProperty PreviewProperty = DependencyProperty.Register(
-        nameof(Preview), typeof(MillingPreview), typeof(MillingConsolePreviewPanel),
+        nameof(Preview), typeof(MillingPreview), typeof(MillingJobPreviewPanel),
         new FrameworkPropertyMetadata(null,
             FrameworkPropertyMetadataOptions.AffectsRender | FrameworkPropertyMetadataOptions.AffectsArrange));
 
     /// <summary>The block the operator set up — drawn at the operator's own zero, X0 Y0 at its left front.</summary>
     public static readonly DependencyProperty StockProperty = DependencyProperty.Register(
-        nameof(Stock), typeof(MillingStock), typeof(MillingConsolePreviewPanel),
+        nameof(Stock), typeof(MillingStock), typeof(MillingJobPreviewPanel),
         new FrameworkPropertyMetadata(null,
             FrameworkPropertyMetadataOptions.AffectsRender | FrameworkPropertyMetadataOptions.AffectsArrange));
 
@@ -49,7 +49,7 @@ public sealed class MillingConsolePreviewPanel : FrameworkElement
     private const double Pad = 14;
 
     /// <summary>Builds the panel blank; nothing is drawn until a job is given to it.</summary>
-    public MillingConsolePreviewPanel()
+    public MillingJobPreviewPanel()
     {
         // The cutter is drawn at its own diameter, and a picture must stay inside its card: without
         // this a tool at the end of a pass paints over the title and the state band above it.

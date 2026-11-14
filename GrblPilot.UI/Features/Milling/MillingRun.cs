@@ -1,9 +1,9 @@
 /*
- * MillingConsoleRun.cs - part of ioSender UI library
+ * MillingRun.cs - part of ioSender UI library
  *
- * ⑥ and ⑦: the job traced above the stock, then cut — through the one job runner the app has.
+ * The air run: the job checked, lifted above the stock, and traced through the one job runner the app has.
  *
- * v0.01 / 2026-11-14 / Io Engineering (Terje Io)
+ * v0.02 / 2026-11-14 / Io Engineering (Terje Io)
  */
 
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -13,49 +13,43 @@ using GrblPilot.Core.Milling;
 namespace GrblPilot.UI.Features.Milling;
 
 /// <summary>
-/// The console's two moves: the air run and the cut, with the gate in front of each and the hold and the
-/// stop behind them.
+/// The screen's one move before the cut: the job run ten millimetres above the stock, with the gate in
+/// front of it and the hold and the stop behind it.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Nothing is streamed here either: both programs are handed to <see cref="IJobRunner"/> by
-/// <see cref="MillingConsoleMachine"/>, so the sender's flow control, progress and stop are the ones the
-/// rest of the app uses. What this class owns is the sequence the console needs — check, load, run, say
-/// how it ended — and the one thing that differs between the two: the air run is the program lifted above
-/// the stock and the cut is the program itself.
+/// Nothing is streamed here: the lifted program is handed to <see cref="IJobRunner"/> by
+/// <see cref="MillingMachine"/>, so the sender's flow control, progress and stop are the ones the rest of
+/// the app uses. What this class owns is the sequence the screen needs — check, lift, load, run, say how
+/// it ended.
 /// </para>
 /// <para>
-/// The safety context is a delegate rather than a snapshot: the zero, the tool's place and the spindle
-/// state are the console's, and the gate has to read them at the moment of the press, not when this was
-/// constructed.
+/// The safety context is a delegate rather than a snapshot: the zero, the tool's place and the job are the
+/// screen's, and the gate has to read them at the moment of the press, not when this was constructed.
 /// </para>
 /// </remarks>
-public sealed class MillingConsoleRun : ObservableObject
+public sealed class MillingRun : ObservableObject
 {
-    private readonly MillingConsoleMachine _machine;
+    private readonly MillingMachine _machine;
     private readonly IMillingProgramGenerator _generator;
     private readonly IMillingNarrator _narrator;
     private readonly double _airRunHeight;
     private readonly Func<MillingSafetyContext> _context;
 
-    /// <summary>The program in flight, for the progress line.</summary>
+    /// <summary>The lifted program in flight, for the progress line.</summary>
     private MillingProgram? _program;
 
     /// <summary>Whether the operator stopped the run; the run's own ending must not overwrite that.</summary>
     private bool _stopped;
 
-    /// <summary>Which of the two moves is in flight.</summary>
-    private MillingSafetyPhase _phase = MillingSafetyPhase.AirRun;
-
-    /// <summary>Builds the two moves on the machine, the CAM and the words.</summary>
-    /// <param name="machine">The console's door to the machine.</param>
+    /// <summary>Builds the run on the machine, the CAM and the words.</summary>
+    /// <param name="machine">The screen's door to the machine.</param>
     /// <param name="generator">The CAM the job's own program comes from.</param>
     /// <param name="narrator">The sentences a refusal is said with.</param>
-    /// <param name="airRunHeight">How far above the stock the air run is made, in millimetres.</param>
+    /// <param name="airRunHeight">How far above the stock the run is made, in millimetres.</param>
     /// <param name="context">The setup and machine state the safety checks read, at the press.</param>
-    public MillingConsoleRun(MillingConsoleMachine machine, IMillingProgramGenerator generator,
-                             IMillingNarrator narrator, double airRunHeight,
-                             Func<MillingSafetyContext> context)
+    public MillingRun(MillingMachine machine, IMillingProgramGenerator generator, IMillingNarrator narrator,
+                      double airRunHeight, Func<MillingSafetyContext> context)
     {
         _machine = machine ?? throw new ArgumentNullException(nameof(machine));
         _generator = generator ?? throw new ArgumentNullException(nameof(generator));
@@ -66,17 +60,17 @@ public sealed class MillingConsoleRun : ObservableObject
         _machine.LineCompleted += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Raised with a line the console should say (what started, how it ended, why it was refused).</summary>
+    /// <summary>Raised with a line the screen should say (what started, how it ended, why it was refused).</summary>
     public event EventHandler<string>? Said;
-
-    /// <summary>Raised once when a run ends, with what to ask next.</summary>
-    public event EventHandler<MillingRunOutcome>? Finished;
 
     /// <summary>Raised when the state or the progress changed — possibly off the UI thread.</summary>
     public event EventHandler? Changed;
 
-    /// <summary>What the machine is doing: running, held, ended, or refused.</summary>
-    public MillingConsoleState State { get; private set; } = MillingConsoleState.Waiting;
+    /// <summary>Raised once when a run ends; the screen decides what a finished trace means to it.</summary>
+    public event EventHandler? Finished;
+
+    /// <summary>What the machine is doing: waiting, tracing, held, or refused.</summary>
+    public MillingRunState State { get; private set; } = MillingRunState.Waiting;
 
     /// <summary>The run in flight, for a scenario that waits for the machine to finish.</summary>
     public Task? Active { get; private set; }
@@ -84,7 +78,10 @@ public sealed class MillingConsoleRun : ObservableObject
     /// <summary>Whether the sender is in the middle of a program.</summary>
     public bool IsRunning => _machine.IsRunning;
 
-    /// <summary>The cut's progress, or the air run's, in one line.</summary>
+    /// <summary>How far above the stock the run is made, in millimetres.</summary>
+    public double AirRunHeight => _airRunHeight;
+
+    /// <summary>The run's progress, in the lifted program's own lines.</summary>
     public string Progress
     {
         get
@@ -92,71 +89,54 @@ public sealed class MillingConsoleRun : ObservableObject
             if (_program is null)
                 return string.Empty;
 
-            int total = _machine.TotalLines;
-            int line = _machine.CurrentLine;
-
-            if (_phase == MillingSafetyPhase.AirRun)
-                return MillingConsoleSpeech.AirRunProgress(line, total);
-
-            double fraction = total > 0 ? Math.Clamp((double)line / total, 0, 1) : 0;
-            int passes = Math.Max(1, _program.Passes);
-            int pass = Math.Clamp((int)Math.Ceiling(fraction * passes), 1, passes);
-            int minutes = Math.Max(0, (int)Math.Ceiling(_program.EstimatedTime.TotalMinutes * (1 - fraction)));
-
-            return MillingConsoleSpeech.CutProgress(pass, passes, _machine.Current.Z, minutes);
+            return MillingSpeech.AirRunProgress(_machine.CurrentLine, _machine.TotalLines);
         }
     }
+
+    /// <summary>Whether the machine finished the last run — the screen's "공중 주행 끝".</summary>
+    public bool LastRunCompleted => _machine.State == JobState.Completed;
+
+    /// <summary>The checks for a phase, as they stand at this moment.</summary>
+    /// <param name="phase">Whether the coming move is the air run or the cut.</param>
+    public MillingSafetyReport Check(MillingSafetyPhase phase) => MillingSafety.Evaluate(_context(), phase);
+
+    /// <summary>The findings for a phase, in the operator's words; nothing when the move may go ahead.</summary>
+    /// <param name="phase">Whether the coming move is the air run or the cut.</param>
+    public IReadOnlyList<string> Explain(MillingSafetyPhase phase) =>
+        Check(phase).Issues.Select(_narrator.Explain).ToList();
+
+    /// <summary>Whether the job may be traced now: the gate is clear and nothing is running.</summary>
+    /// <param name="job">The job about to be traced.</param>
+    public bool CanStartAirRun(MillingJob job) =>
+        !IsRunning && job.Operations.Count > 0 && Check(MillingSafetyPhase.AirRun).CanStart;
 
     /// <summary>
     /// Traces the job above the stock: gate first, then the lifted program, then the run.
     /// </summary>
     /// <param name="job">The job whose paths are traced.</param>
+    /// <param name="name">The name the program is loaded under, for the job bar.</param>
     /// <returns>Whether the run was started; a refusal has been said.</returns>
-    public bool TryStartAirRun(MillingJob job)
+    public bool TryStartAirRun(MillingJob job, string name)
     {
-        if (!Gate(MillingSafetyPhase.AirRun))
+        ArgumentNullException.ThrowIfNull(job);
+
+        if (IsRunning || !Gate(MillingSafetyPhase.AirRun))
             return false;
 
         MillingProgram program = MillingAirRun.Program(job, _generator, _airRunHeight);
 
         if (!program.IsValid)
         {
-            Say(MillingConsoleSpeech.NoProgram);
+            SetState(MillingRunState.Error);
+            Say(MillingSpeech.NoProgram);
             return false;
         }
 
-        _phase = MillingSafetyPhase.AirRun;
         _stopped = false;
         _program = program;
-        SetState(MillingConsoleState.AirRun);
-        Say(MillingConsoleSpeech.AirRunParked);
-        Active = RunAirRunAsync(job, program);
-        return true;
-    }
-
-    /// <summary>Cuts the job: gate first, then the job's own program, then the run.</summary>
-    /// <param name="job">The job to cut.</param>
-    /// <param name="name">The name the program is loaded under, for the job bar.</param>
-    /// <returns>Whether the run was started; a refusal has been said.</returns>
-    public bool TryStartCut(MillingJob job, string name)
-    {
-        if (!Gate(MillingSafetyPhase.Cut))
-            return false;
-
-        MillingProgram program = _generator.Generate(job);
-
-        if (!program.IsValid)
-        {
-            Say(MillingConsoleSpeech.NoProgram);
-            return false;
-        }
-
-        _phase = MillingSafetyPhase.Cut;
-        _stopped = false;
-        _program = program;
-        SetState(MillingConsoleState.Cutting);
-        Say(MillingConsoleSpeech.Cutting);
-        Active = RunCutAsync(program, name);
+        SetState(MillingRunState.AirRun);
+        Say(MillingSpeech.AirRunParked);
+        Active = RunAsync(program, name);
         return true;
     }
 
@@ -175,8 +155,8 @@ public sealed class MillingConsoleRun : ObservableObject
 
         if (_machine.State == JobState.Paused)
         {
-            SetState(MillingConsoleState.Paused);
-            Say(MillingConsoleSpeech.Paused);
+            SetState(MillingRunState.Paused);
+            Say(MillingSpeech.Paused);
         }
     }
 
@@ -186,8 +166,8 @@ public sealed class MillingConsoleRun : ObservableObject
     /// </summary>
     public Task ResumeAsync(CancellationToken ct = default)
     {
-        SetState(_phase == MillingSafetyPhase.AirRun ? MillingConsoleState.AirRun : MillingConsoleState.Cutting);
-        Say(MillingConsoleSpeech.Resumed);
+        SetState(MillingRunState.AirRun);
+        Say(MillingSpeech.Resumed);
         _ = ResumeInBackgroundAsync(ct);
         return Task.CompletedTask;
     }
@@ -195,6 +175,12 @@ public sealed class MillingConsoleRun : ObservableObject
     /// <summary>Stops the run where it stands and says how it ended.</summary>
     public async Task StopAsync(CancellationToken ct = default)
     {
+        if (!IsRunning)
+        {
+            Say(MillingSpeech.NotRunning);
+            return;
+        }
+
         _stopped = true;
 
         try
@@ -206,71 +192,19 @@ public sealed class MillingConsoleRun : ObservableObject
             Say(ex.Message);
         }
 
-        SetState(MillingConsoleState.Waiting);
-        Say(MillingConsoleSpeech.Stopped);
-        Finished?.Invoke(this, _phase == MillingSafetyPhase.AirRun
-            ? MillingRunOutcome.AirRunStopped
-            : MillingRunOutcome.CutStopped);
+        SetState(MillingRunState.Waiting);
+        Say(MillingSpeech.Stopped);
+        Finished?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Forgets a refusal, so the band goes back to waiting on the operator.</summary>
+    /// <summary>Forgets a refusal, so the state goes back to waiting on the operator.</summary>
     public void ClearError()
     {
-        if (State == MillingConsoleState.Error)
-            SetState(MillingConsoleState.Waiting);
+        if (State == MillingRunState.Error)
+            SetState(MillingRunState.Waiting);
     }
 
-    // ── The runs ────────────────────────────────────────
-
-    private async Task RunAirRunAsync(MillingJob job, MillingProgram program)
-    {
-        await RunAsync(program, ProgramName("헛돌리기")).ConfigureAwait(false);
-
-        if (_stopped)
-            return;
-
-        if (_machine.State == JobState.Completed)
-        {
-            SetState(MillingConsoleState.Waiting);
-            Say(MillingConsoleSpeech.AirRunDone);
-            Finished?.Invoke(this, MillingRunOutcome.AirRunDone);
-            return;
-        }
-
-        SetState(MillingConsoleState.Error);
-        Say(MillingConsoleSpeech.AirRunFailed);
-        Finished?.Invoke(this, MillingRunOutcome.AirRunFailed);
-    }
-
-    private async Task RunCutAsync(MillingProgram program, string name)
-    {
-        await RunAsync(program, name).ConfigureAwait(false);
-
-        if (_stopped)
-            return;
-
-        if (_machine.State != JobState.Completed)
-        {
-            SetState(MillingConsoleState.Error);
-            Say(MillingConsoleSpeech.CutFailed);
-            Finished?.Invoke(this, MillingRunOutcome.CutFailed);
-            return;
-        }
-
-        // Off the work before saying so: the operator reaches for the part, not for a turning cutter.
-        try
-        {
-            await _machine.JogAsync('Z', 10).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            Say(ex.Message);
-        }
-
-        SetState(MillingConsoleState.Waiting);
-        Say(MillingConsoleSpeech.CutDone);
-        Finished?.Invoke(this, MillingRunOutcome.CutDone);
-    }
+    // ── The run ─────────────────────────────────────────
 
     private async Task RunAsync(MillingProgram program, string name)
     {
@@ -282,6 +216,22 @@ public sealed class MillingConsoleRun : ObservableObject
         {
             Say(ex.Message);
         }
+
+        if (_stopped)
+            return;
+
+        if (_machine.State == JobState.Completed)
+        {
+            SetState(MillingRunState.Waiting);
+            Say(MillingSpeech.AirRunDone);
+        }
+        else
+        {
+            SetState(MillingRunState.Error);
+            Say(MillingSpeech.AirRunFailed);
+        }
+
+        Finished?.Invoke(this, EventArgs.Empty);
     }
 
     private async Task ResumeInBackgroundAsync(CancellationToken ct)
@@ -298,15 +248,15 @@ public sealed class MillingConsoleRun : ObservableObject
 
     // ── The gate ────────────────────────────────────────
 
-    /// <summary>Runs the checks for a phase and says the refusals. False means no program was loaded.</summary>
+    /// <summary>Runs the checks for a phase and says the refusals. False means nothing was sent.</summary>
     private bool Gate(MillingSafetyPhase phase)
     {
-        MillingSafetyReport report = MillingSafety.Evaluate(_context(), phase);
+        MillingSafetyReport report = Check(phase);
 
         if (report.CanStart)
             return true;
 
-        SetState(MillingConsoleState.Error);
+        SetState(MillingRunState.Error);
 
         foreach (MillingSafetyIssue issue in report.Blocking.Take(3))
             Say(_narrator.Explain(issue));
@@ -314,14 +264,11 @@ public sealed class MillingConsoleRun : ObservableObject
         return false;
     }
 
-    private void SetState(MillingConsoleState state)
+    private void SetState(MillingRunState state)
     {
         State = state;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
     private void Say(string text) => Said?.Invoke(this, text);
-
-    /// <summary>The loaded program's name, so the job bar says what the console sent.</summary>
-    private static string ProgramName(string what) => $"밀링 콘솔 · {what}";
 }

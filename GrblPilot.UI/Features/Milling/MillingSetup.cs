@@ -1,10 +1,10 @@
 /*
- * MillingWorkflow.cs - part of ioSender UI library
+ * MillingSetup.cs - part of ioSender UI library
  *
- * The job as the console builds it: the stock, the cutter, one operation at a time, and the numbers
- * the advisor recommends for it.
+ * The job as the milling screen builds it: the stock, the cutter, the material, and the operations
+ * added so far.
  *
- * v0.01 / 2026-11-14 / Io Engineering (Terje Io)
+ * v0.02 / 2026-11-14 / Io Engineering (Terje Io)
  */
 
 using GrblPilot.Core.Milling;
@@ -12,71 +12,51 @@ using GrblPilot.Core.Milling;
 namespace GrblPilot.UI.Features.Milling;
 
 /// <summary>
-/// The console's job under construction: what has been answered so far, and what the answers add up to.
+/// The setup the milling screen is building: what is on the table, what cuts it, and the operations
+/// that have joined the job.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The conversation asks one question at a time; this is the answer to all of them so far. Keeping it
-/// out of the ViewModel means the numbers can be read and asserted without a conversation around them —
-/// the stock is the stock, the accepted operation is in <see cref="Job"/>, and a step taken back takes
-/// exactly one operation out.
+/// The advisor is asked, never obeyed: the screen asks <see cref="MillingAdvisor"/> for a recommendation,
+/// shows it, and writes it into the numbers only when the operator presses the button. The spindle policy
+/// is the job's (<see cref="MillingSpindleControl.Manual"/> by default), so a recommendation leaves the
+/// spindle to the operator.
 /// </para>
 /// <para>
-/// The advisor is asked, never obeyed: <see cref="Advise"/> returns the recommendation for the
-/// operator to read, and only <see cref="Accept"/> writes it into the parameters and the job. The
-/// spindle policy is the job's (<see cref="MillingSpindleControl.Manual"/> by default), so applying a
-/// recommendation leaves the spindle to the operator.
+/// Kept out of the ViewModel so the job can be read and asserted without a screen around it — the stock is
+/// the stock, an added operation is in <see cref="Job"/>, and a repeat puts the same spec in twice. The job
+/// is immutable: every change replaces it.
 /// </para>
 /// </remarks>
-public sealed class MillingWorkflow
+public sealed class MillingSetup
 {
-    private readonly MillingAdvisor _advisor;
-    private readonly IMillingProgramGenerator _generator;
     private readonly MillingSpindleControl _spindle;
 
-    /// <summary>Builds the workflow on the advisor that recommends and the CAM that turns the job into GCode.</summary>
-    /// <param name="advisor">The recommendation for a material and a cutter.</param>
-    /// <param name="generator">The CAM the job's own program comes from.</param>
+    /// <summary>Builds the setup empty, on the shipped 100 × 50 × 20 block and a 6 mm end mill.</summary>
     /// <param name="spindle">Who starts the spindle — the job carries this into every program.</param>
-    public MillingWorkflow(MillingAdvisor advisor, IMillingProgramGenerator generator,
-                           MillingSpindleControl spindle = MillingSpindleControl.Manual)
+    public MillingSetup(MillingSpindleControl spindle = MillingSpindleControl.Manual)
     {
-        _advisor = advisor ?? throw new ArgumentNullException(nameof(advisor));
-        _generator = generator ?? throw new ArgumentNullException(nameof(generator));
         _spindle = spindle;
-
         Job = new MillingJob { Stock = Stock, SpindleControl = spindle };
     }
 
     /// <summary>The block on the table; 100 × 50 × 20 until the operator says otherwise.</summary>
     public MillingStock Stock { get; private set; } = new() { Width = 100, Height = 50, Thickness = 20 };
 
-    /// <summary>The stock answered last time, for "지난번과 같게".</summary>
+    /// <summary>The stock answered last time, kept for a screen that offers "지난번과 같게".</summary>
     public MillingStock? LastStock { get; private set; }
 
     /// <summary>The cutter in the spindle; a 6 mm end mill to start with.</summary>
     public MillingTool Tool { get; private set; } = new() { Kind = MillingToolKind.EndMill, Diameter = 6 };
 
-    /// <summary>The material the last recommendation was made for.</summary>
+    /// <summary>The material the recommendation is worked out for.</summary>
     public MillingMaterial Material { get; private set; } = MillingMaterial.Aluminium;
 
-    /// <summary>The shape being set up, or null before ④ is answered.</summary>
-    public MillingOperation? Shape { get; private set; }
-
-    /// <summary>The numbers the shape is being cut with — the operator's until the advice is accepted.</summary>
-    public MillingParameters? Parameters { get; private set; }
-
-    /// <summary>The recommendation for the shape and the material, or null before ⑤ is answered.</summary>
-    public MillingAdvice? Advice { get; private set; }
-
-    /// <summary>The setup: the stock and the operations accepted so far, in cutting order.</summary>
+    /// <summary>The operations added so far, in cutting order, with the stock they are cut out of.</summary>
     public MillingJob Job { get; private set; }
 
-    /// <summary>The operation accepted last, so "같은 작업 한 번 더" has something to repeat.</summary>
+    /// <summary>The operation added last, so "같은 작업 한 번 더" has something to repeat.</summary>
     public MillingOperationSpec? Last { get; private set; }
-
-    /// <summary>Whether the operation being set up has already joined the job.</summary>
-    public bool Accepted { get; private set; }
 
     /// <summary>Who starts the spindle.</summary>
     public MillingSpindleControl SpindleControl => _spindle;
@@ -96,7 +76,7 @@ public sealed class MillingWorkflow
         return true;
     }
 
-    /// <summary>Records the cutter; its diameter is also what the parameters are generated with.</summary>
+    /// <summary>Records the cutter; a cutter without a diameter leaves the old one in place.</summary>
     public void SetTool(MillingTool tool)
     {
         ArgumentNullException.ThrowIfNull(tool);
@@ -105,98 +85,33 @@ public sealed class MillingWorkflow
             return;
 
         Tool = tool;
-
-        if (Parameters is MillingParameters parameters)
-            Parameters = parameters with { ToolDiameter = tool.Diameter };
     }
+
+    /// <summary>Records the material the next recommendation is asked for.</summary>
+    public void SetMaterial(MillingMaterial material) => Material = material;
 
     /// <summary>
-    /// Starts a new operation on the stock: the shape, and the sizes it is cut with to begin with.
+    /// Adds one operation to the job — the screen's "작업 추가".
     /// </summary>
-    /// <param name="shape">The pattern to cut.</param>
-    public void Start(MillingOperation shape)
-    {
-        Shape = shape;
-        Parameters = Defaults(shape);
-        Advice = null;
-        Accepted = false;
-    }
-
-    /// <summary>
-    /// Works out the recommendation for a material and keeps it, without touching the numbers yet.
-    /// </summary>
-    /// <param name="material">The material the operator named.</param>
-    public MillingAdvice Advise(MillingMaterial material)
-    {
-        if (Shape is not MillingOperation shape || Parameters is not MillingParameters parameters)
-            throw new InvalidOperationException("A recommendation needs a shape and its sizes.");
-
-        Material = material;
-        Advice = _advisor.Recommend(shape, material, Tool, parameters);
-        return Advice;
-    }
-
-    /// <summary>
-    /// Recommends the same cut slower — the console's "더 천천히": a smaller step-down and the feeds in
-    /// proportion, with the pass count worked out again.
-    /// </summary>
-    public MillingAdvice Slower()
-    {
-        if (Advice is not MillingAdvice advice || Parameters is not MillingParameters parameters)
-            throw new InvalidOperationException("There is no recommendation to slow down.");
-
-        double stepDown = Math.Max(0.1, Math.Round(advice.StepDown * 0.7, 3));
-
-        Advice = advice with
-        {
-            StepDown = stepDown,
-            FeedRate = Math.Max(30, Math.Round(advice.FeedRate * 0.7, 0)),
-            PlungeFeedRate = Math.Max(20, Math.Round(advice.PlungeFeedRate * 0.7, 0)),
-            Passes = parameters.Depth > 0 ? (int)Math.Ceiling(parameters.Depth / stepDown) : 0,
-        };
-
-        return Advice;
-    }
-
-    /// <summary>Sets the depth the operator entered on the keypad, in millimetres below the top.</summary>
-    public void SetDepth(double depth)
-    {
-        if (Parameters is MillingParameters parameters && depth > 0)
-            Parameters = parameters with { Depth = depth };
-    }
-
-    /// <summary>Sets the cutting feed the operator entered, in millimetres per minute.</summary>
-    public void SetFeed(double feed)
-    {
-        if (Parameters is MillingParameters parameters && feed > 0)
-            Parameters = parameters with { FeedRate = feed };
-    }
-
-    /// <summary>
-    /// Takes the advice: writes it into the numbers, builds the operation and puts it into the job.
-    /// </summary>
+    /// <param name="operation">The pattern to cut.</param>
+    /// <param name="parameters">The numbers it is cut with.</param>
     /// <returns>The operation that joined the job.</returns>
-    public MillingOperationSpec Accept()
+    public MillingOperationSpec Add(MillingOperation operation, MillingParameters parameters)
     {
-        if (Shape is not MillingOperation shape
-            || Parameters is not MillingParameters parameters
-            || Advice is not MillingAdvice advice)
-        {
-            throw new InvalidOperationException("There is no operation to accept.");
-        }
+        ArgumentNullException.ThrowIfNull(parameters);
 
-        MillingParameters applied = advice.ApplyTo(parameters, _spindle);
-        MillingOperationSpec spec = new() { Operation = shape, Parameters = applied, Tool = Tool };
+        var spec = new MillingOperationSpec { Operation = operation, Parameters = parameters, Tool = Tool };
 
-        Job = Job.Add(spec);
-        Parameters = applied;
+        // The safe height travels with the job: the multi-operation program uses it between operations,
+        // and the operator set it on the operation they were just editing.
+        Job = Job.Add(spec) with { SafeZ = parameters.SafeZ };
         Last = spec;
-        Accepted = true;
 
         return spec;
     }
 
-    /// <summary>Puts the last accepted operation into the job a second time: "같은 작업 한 번 더".</summary>
+    /// <summary>Puts the last added operation into the job a second time: "같은 작업 한 번 더".</summary>
+    /// <returns>Whether there was an operation to repeat.</returns>
     public bool Repeat()
     {
         if (Last is not MillingOperationSpec spec)
@@ -206,46 +121,31 @@ public sealed class MillingWorkflow
         return true;
     }
 
-    /// <summary>Takes the last operation back out — the console walking a step back out of ⑥.</summary>
-    public void Unwind()
+    /// <summary>Takes one operation back out of the job.</summary>
+    /// <returns>Whether there was an operation at that place.</returns>
+    public bool RemoveAt(int index)
     {
-        if (!Accepted || Job.Operations.Count == 0)
-            return;
+        if (index < 0 || index >= Job.Operations.Count)
+            return false;
 
-        Job = Job.RemoveAt(Job.Operations.Count - 1);
-        Accepted = false;
+        Job = Job.RemoveAt(index);
+        Last = Job.Operations.Count > 0 ? Job.Operations[^1] : null;
+        return true;
     }
 
-    /// <summary>The operation being set up, before it joins the job — what the read-back describes.</summary>
-    public MillingOperationSpec? Draft() =>
-        Shape is MillingOperation shape && Parameters is MillingParameters parameters
-            ? new MillingOperationSpec { Operation = shape, Parameters = parameters, Tool = Tool }
-            : null;
-
-    /// <summary>The program for the whole job as it stands, or the generator's refusal.</summary>
-    public MillingProgram Program() => _generator.Generate(Job);
-
-    /// <summary>
-    /// The program the read-back is timed from: the operation being set up with the advice as written —
-    /// what the operator is about to get, not what the job holds yet.
-    /// </summary>
-    public MillingProgram ReadBack()
+    /// <summary>Empties the job — the stock and the cutter stay as they are.</summary>
+    public void Clear()
     {
-        if (Shape is not MillingOperation shape
-            || Parameters is not MillingParameters parameters
-            || Advice is not MillingAdvice advice)
-        {
-            return MillingProgram.Invalid(MillingError.InvalidDimensions);
-        }
-
-        return _generator.Generate(shape, advice.ApplyTo(parameters, _spindle));
+        Job = Job with { Operations = [] };
+        Last = null;
     }
 
     /// <summary>
     /// The sizes a shape starts at: the stock's own for a facing or a contour, half of it for a pocket,
-    /// so the first read-back is a cut the block can actually take.
+    /// so the first program is a cut the block can actually take.
     /// </summary>
-    private MillingParameters Defaults(MillingOperation shape)
+    /// <param name="shape">The pattern the numbers are for.</param>
+    public MillingParameters Defaults(MillingOperation shape)
     {
         // Two millimetres is what a first cut is taken at; a thin block is not cut through in one go.
         double depth = Math.Max(0.1, Math.Min(2, Stock.Thickness / 2));
@@ -274,6 +174,28 @@ public sealed class MillingWorkflow
             },
 
             _ => parameters,
+        };
+    }
+
+    /// <summary>
+    /// Recommends the same cut slower — "더 천천히": a smaller step-down and the feeds in proportion,
+    /// with the pass count worked out again.
+    /// </summary>
+    /// <param name="advice">The recommendation being slowed down.</param>
+    /// <param name="parameters">The operation's numbers, for the depth the passes are counted over.</param>
+    public static MillingAdvice Slower(MillingAdvice advice, MillingParameters parameters)
+    {
+        ArgumentNullException.ThrowIfNull(advice);
+        ArgumentNullException.ThrowIfNull(parameters);
+
+        double stepDown = Math.Max(0.1, Math.Round(advice.StepDown * 0.7, 3));
+
+        return advice with
+        {
+            StepDown = stepDown,
+            FeedRate = Math.Max(30, Math.Round(advice.FeedRate * 0.7, 0)),
+            PlungeFeedRate = Math.Max(20, Math.Round(advice.PlungeFeedRate * 0.7, 0)),
+            Passes = parameters.Depth > 0 ? (int)Math.Ceiling(parameters.Depth / stepDown) : 0,
         };
     }
 }
