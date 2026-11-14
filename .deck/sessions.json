@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "sessions": [
+    {
+      "sessionId": "759db137-8837-42c6-832f-f1b457688106",
+      "project": "C:\\Work\\GrblPilot",
+      "state": "idle",
+      "writing": false,
+      "reason": "",
+      "heartbeat": "2026-11-14T11:00:38.1142290+00:00",
+      "topic": "NC뷰어를 프로빙 열로 옮기고 프로빙은 팝업으로",
+      "paths": [
+        "GrblPilot.App\\Services\\WindowService.cs",
+        "Tests\\GrblPilot.UITests\\Scenarios\\GrblTabUiTests.cs",
+        "GrblPilot.App\\Features\\Probing\\ProbingPanelView.xaml",
+        "GrblPilot.App\\Features\\Job\\GCodeListView.xaml",
+        "GrblPilot.UI\\Shell\\MainViewModel.cs",
+        "GrblPilot.App\\Features\\Jog\\JogView.xaml",
+        "GrblPilot.UI\\Features\\Jog\\JogViewModel.cs",
+        "Tests\\GrblPilot.UITests\\Scenarios\\ProbingUiTests.cs"
+      ]
+    }
+  ]
+}
