@@ -122,6 +122,37 @@ public sealed class MillingWizardUiTests(ITestOutputHelper output) : UiTestBase(
         });
 
     /// <summary>
+    /// The setup column is read at a glance: on a 1920×1080 screen the material and the cutter are on
+    /// screen without scrolling — the column says what is cut out of what, and a scroll hides half of it.
+    /// </summary>
+    [Fact]
+    public void TheSetupColumn_FitsWithoutAScroll_At1920x1080() =>
+        RunScenario("milling-setup-fit", (session, artifacts) =>
+        {
+            session.Window.Width = 1920;
+            session.Window.Height = 1080;
+            session.Ui.Pump();
+            session.Ui.SelectTab("shell.tab.milling");
+            session.Ui.Pump();
+
+            var column = session.Ui.Require<ScrollViewer>("milling.setup.scroll");
+
+            column.ScrollableHeight.Should().Be(0,
+                $"the material and the cutter must be reachable without a scroll at 1920×1080 " +
+                $"(viewport {column.ViewportHeight:F0}, content {column.ExtentHeight:F0})");
+
+            session.Ui.IsVisibleAndSized("milling.material.brass").Should().BeTrue(
+                "the last material is on screen");
+            session.Ui.IsVisibleAndSized("milling.tool.drill").Should().BeTrue(
+                "the cutter's kind is the column's last row");
+
+            // A page shot of its own, so the column can be looked at rather than only measured.
+            string page = Path.Combine(artifacts.Root, "milling-setup.png");
+            session.Ui.CaptureElement("milling.view", page);
+            Output.WriteLine($"milling screen page: {page}");
+        });
+
+    /// <summary>
     /// The operation decides which measurements the drawing asks for: a round pocket is measured by its
     /// diameter, and the area's width goes off the drawing rather than sitting there meaning nothing.
     /// </summary>
@@ -233,6 +264,73 @@ public sealed class MillingWizardUiTests(ITestOutputHelper output) : UiTestBase(
                 "the gate has not passed");
             session.Ui.Require<Button>("milling.button.load").IsEnabled.Should().BeFalse(
                 "nothing may be loaded before the job has been traced");
+        });
+
+    /// <summary>
+    /// The list is the operator's: a row moves one place with the arrows, a row comes back to the
+    /// drawing with "고치기" and is saved over itself, and a row's own numbers are changed in the list.
+    /// </summary>
+    [Fact]
+    public void TheJobList_ReordersReopensAndRetunesItsRows() =>
+        RunScenario("milling-list-edit", (session, artifacts) =>
+        {
+            session.Ui.SelectTab("shell.tab.milling");
+
+            session.Ui.SetValue("milling.dim.width", "20");
+            session.Ui.Key("milling.dim.width", Key.Enter);
+            session.Ui.Invoke("milling.button.add");
+
+            session.Ui.Invoke("milling.radio.round");
+            session.Ui.Invoke("milling.button.add");
+
+            session.Main.Milling.Entries.Should().HaveCount(2);
+            session.Main.Milling.Entries[0].Text.Should().Contain("면치기");
+
+            // The ends say so: the first row cannot go up, the last cannot go down.
+            session.Ui.Require<Button>("milling.job.up.0").IsEnabled.Should().BeFalse();
+            session.Ui.Require<Button>("milling.job.down.1").IsEnabled.Should().BeFalse();
+
+            session.Ui.Invoke("milling.job.down.0");
+
+            session.Main.Milling.Entries[0].Text.Should().Contain("원형 포켓",
+                "the arrow took the row to the place below it, and nothing re-sorted the list");
+
+            // "고치기" puts the operation back on the drawing; the same button then saves over it.
+            session.Ui.Invoke("milling.job.open.0");
+            session.Main.Milling.IsEditing.Should().BeTrue();
+            session.Ui.IsVisibleAndSized("milling.text.editing").Should().BeTrue(
+                "the row being changed is said on the drawing's card");
+            session.Ui.Require<Button>("milling.button.add").Content.ToString()
+                .Should().Contain("고친 것 저장");
+
+            session.Ui.SetValue("milling.dim.depth", "7");
+            session.Ui.Key("milling.dim.depth", Key.Enter);
+            session.Ui.Invoke("milling.button.add");
+
+            session.Main.Milling.IsEditing.Should().BeFalse("the change was saved");
+            session.Main.Milling.Entries.Should().HaveCount(2, "a change saves over its row");
+            session.Main.Milling.Entries[0].Text.Should().Contain("깊이 7");
+
+            // A depth that was simply mistyped is changed in the list itself.
+            session.Ui.Invoke("milling.job.inline.0");
+            session.Main.Milling.IsInlineEditing.Should().BeTrue();
+            session.Ui.SetValue("milling.job.inlineFeed.0", "500");
+            session.Ui.Key("milling.job.inlineFeed.0", Key.Enter);
+            session.Ui.Invoke("milling.job.inlineApply.0");
+
+            session.Main.Milling.IsInlineEditing.Should().BeFalse("the numbers were applied");
+            Program(session).Should().Contain("F500", "the job is cut at the row's new feed");
+
+            // The list with a row open, so the buttons and the inline boxes can be looked at.
+            session.Ui.Invoke("milling.job.inline.0");
+            session.Ui.Pump();
+
+            session.Ui.Require<ScrollViewer>("milling.center.scroll").ScrollToEnd();
+            session.Ui.Pump();
+
+            string page = Path.Combine(artifacts.Root, "milling-list.png");
+            session.Ui.CaptureElement("milling.job.list", page);
+            Output.WriteLine($"milling job list: {page}");
         });
 
     /// <summary>

@@ -59,6 +59,27 @@ public sealed record MillingJob
         return this with { Operations = remaining };
     }
 
+    /// <summary>Returns the job with one operation moved to another place in the cutting order.</summary>
+    /// <param name="from">The operation's place now.</param>
+    /// <param name="to">The place it takes — the row it swaps with, not a slot beside it.</param>
+    public MillingJob Move(int from, int to)
+    {
+        if (from == to)
+            return this;
+
+        if (from < 0 || from >= Operations.Count)
+            throw new ArgumentOutOfRangeException(nameof(from), from, "No operation at that place.");
+
+        if (to < 0 || to >= Operations.Count)
+            throw new ArgumentOutOfRangeException(nameof(to), to, "No operation at that place.");
+
+        var moved = Operations.ToList();
+        MillingOperationSpec operation = moved[from];
+        moved.RemoveAt(from);
+        moved.Insert(to, operation);
+        return this with { Operations = moved };
+    }
+
     /// <summary>Returns the job with one operation replaced in place.</summary>
     /// <param name="index">The operation's place in the cutting order.</param>
     /// <param name="operation">The operation that takes its place.</param>

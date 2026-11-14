@@ -133,6 +133,68 @@ public sealed class MillingSetup
         return true;
     }
 
+    /// <summary>
+    /// Moves one operation to another place in the cutting order — the list's up and down arrows. The
+    /// operator chose the order, so nothing else may sort it.
+    /// </summary>
+    /// <param name="from">The operation's place now.</param>
+    /// <param name="to">The place it takes.</param>
+    /// <returns>Whether there were operations at both places.</returns>
+    public bool Move(int from, int to)
+    {
+        if (from == to)
+            return false;
+
+        if (from < 0 || from >= Job.Operations.Count || to < 0 || to >= Job.Operations.Count)
+            return false;
+
+        Job = Job.Move(from, to);
+        return true;
+    }
+
+    /// <summary>
+    /// Puts the operation being edited back in the place it came from — the list's "고치기". The cutter
+    /// is the one on the screen, so a job whose cutter was changed is edited as a whole, not patched.
+    /// </summary>
+    /// <param name="index">The operation's place in the cutting order.</param>
+    /// <param name="operation">The pattern to cut.</param>
+    /// <param name="parameters">The numbers it is cut with.</param>
+    /// <returns>Whether there was an operation at that place.</returns>
+    public bool ReplaceAt(int index, MillingOperation operation, MillingParameters parameters)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+
+        if (index < 0 || index >= Job.Operations.Count)
+            return false;
+
+        var spec = new MillingOperationSpec { Operation = operation, Parameters = parameters, Tool = Tool };
+
+        Job = Job.Replace(index, spec) with { SafeZ = parameters.SafeZ };
+        Last = Job.Operations[^1];
+        return true;
+    }
+
+    /// <summary>
+    /// Changes one operation's numbers in place, keeping its pattern and its cutter — the row's own
+    /// inline edit, for a depth or a feed that was simply mistyped.
+    /// </summary>
+    /// <param name="index">The operation's place in the cutting order.</param>
+    /// <param name="parameters">The numbers that take the old ones' place.</param>
+    /// <returns>Whether there was an operation at that place.</returns>
+    public bool Retune(int index, MillingParameters parameters)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+
+        if (index < 0 || index >= Job.Operations.Count)
+            return false;
+
+        MillingOperationSpec spec = Job.Operations[index] with { Parameters = parameters };
+
+        Job = Job.Replace(index, spec) with { SafeZ = parameters.SafeZ };
+        Last = Job.Operations[^1];
+        return true;
+    }
+
     /// <summary>Empties the job — the stock and the cutter stay as they are.</summary>
     public void Clear()
     {

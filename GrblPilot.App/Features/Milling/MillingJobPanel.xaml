@@ -1,0 +1,209 @@
+<!--
+  MillingJobPanel.xaml - part of ioSender App (WPF)
+
+  The milling page's job card: every operation on the one block, and the list of them with the buttons
+  that reorder, reopen, retune and take them back out. The order is the operator's; nothing sorts it.
+-->
+
+<UserControl x:Class="GrblPilot.App.Features.Milling.MillingJobPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:milling="clr-namespace:GrblPilot.App.Features.Milling"
+             xmlns:controls="clr-namespace:GrblPilot.App.Controls">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/GrblPilot.App;component/Features/Milling/MillingStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Border Style="{StaticResource SectionCard}">
+        <StackPanel>
+            <TextBlock Text="{DynamicResource Milling_Job}"
+                       Style="{StaticResource SectionHeader}" />
+
+            <TextBlock Text="{Binding PlanText}" Style="{StaticResource HintText}"
+                       TextWrapping="Wrap" Margin="0,0,0,8"
+                       Visibility="{Binding HasJob, Converter={StaticResource BoolToVisibility}}"
+                       AutomationProperties.AutomationId="milling.text.plan" />
+
+            <!-- The block from above with every operation on it: the face's area with the pocket in it,
+                 not two pictures the operator has to add up. -->
+            <Border Height="200" Background="{StaticResource PanelFieldBrush}"
+                    BorderBrush="{StaticResource PanelCardBorderBrush}" BorderThickness="1"
+                    CornerRadius="4">
+                <milling:MillingJobPreviewPanel Preview="{Binding JobPreview}"
+                                                Stock="{Binding Stock}"
+                                                AutomationProperties.AutomationId="milling.job.preview" />
+            </Border>
+
+            <TextBlock Text="{DynamicResource Milling_JobEmpty}"
+                       Style="{StaticResource HintText}" TextWrapping="Wrap"
+                       Margin="0,8,0,0"
+                       Visibility="{Binding HasJob,
+                                    Converter={StaticResource InverseBoolToVisibility}}"
+                       AutomationProperties.AutomationId="milling.text.jobEmpty" />
+
+            <ItemsControl ItemsSource="{Binding Entries}" Margin="0,8,0,0"
+                          AutomationProperties.AutomationId="milling.job.list">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border BorderThickness="1" CornerRadius="4"
+                                Margin="0,0,0,6" Padding="8,6">
+                            <Border.Style>
+                                <!-- The row the drawing is holding, and the row whose numbers are open,
+                                     both say so on the row itself. -->
+                                <Style TargetType="Border">
+                                    <Setter Property="Background"
+                                            Value="{StaticResource PanelFieldBrush}" />
+                                    <Setter Property="BorderBrush"
+                                            Value="{StaticResource PanelCardBorderBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                            <Setter Property="Background"
+                                                    Value="{StaticResource PanelRowChangedBrush}" />
+                                            <Setter Property="BorderBrush"
+                                                    Value="{StaticResource PanelFieldBorderBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsInlineEditing}" Value="True">
+                                            <Setter Property="Background"
+                                                    Value="{StaticResource PanelRowChangedBrush}" />
+                                            <Setter Property="BorderBrush"
+                                                    Value="{StaticResource PanelFieldBorderBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <Grid Grid.Row="0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Grid.Column="0" Text="{Binding Number}"
+                                               Width="22" FontSize="14" FontWeight="Bold"
+                                               VerticalAlignment="Center"
+                                               Foreground="{StaticResource PanelTextMutedBrush}" />
+
+                                    <TextBlock Grid.Column="1" Text="{Binding Text}"
+                                               FontSize="14" TextWrapping="Wrap"
+                                               VerticalAlignment="Center"
+                                               Foreground="{StaticResource PanelTextPrimaryBrush}" />
+
+                                    <!-- The order is the operator's: the arrows swap this row with its
+                                         neighbour, and nothing sorts the list. -->
+                                    <WrapPanel Grid.Column="2" Orientation="Horizontal"
+                                               Margin="8,0,0,0" VerticalAlignment="Center">
+                                        <Button Content="↑" Width="30" Padding="0"
+                                                Style="{StaticResource TouchButtonCompact}"
+                                                Margin="0,0,4,0"
+                                                Command="{Binding DataContext.MoveOperationUpCommand,
+                                                          RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding Index}"
+                                                IsEnabled="{Binding CanMoveUp}"
+                                                ToolTip="{DynamicResource Milling_MoveUpTip}"
+                                                AutomationProperties.AutomationId="{Binding UpId}" />
+                                        <Button Content="↓" Width="30" Padding="0"
+                                                Style="{StaticResource TouchButtonCompact}"
+                                                Margin="0,0,4,0"
+                                                Command="{Binding DataContext.MoveOperationDownCommand,
+                                                          RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding Index}"
+                                                IsEnabled="{Binding CanMoveDown}"
+                                                ToolTip="{DynamicResource Milling_MoveDownTip}"
+                                                AutomationProperties.AutomationId="{Binding DownId}" />
+                                        <Button Content="{DynamicResource Milling_Open}"
+                                                Style="{StaticResource TouchButtonCompact}"
+                                                Margin="0,0,4,0"
+                                                Command="{Binding DataContext.EditOperationCommand,
+                                                          RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding Index}"
+                                                ToolTip="{DynamicResource Milling_OpenTip}"
+                                                AutomationProperties.AutomationId="{Binding OpenId}" />
+                                        <Button Content="{DynamicResource Milling_Inline}"
+                                                Style="{StaticResource TouchButtonCompact}"
+                                                Margin="0,0,4,0"
+                                                Command="{Binding DataContext.EditRowCommand,
+                                                          RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding Index}"
+                                                ToolTip="{DynamicResource Milling_InlineTip}"
+                                                AutomationProperties.AutomationId="{Binding InlineId}" />
+                                        <Button Content="{DynamicResource Milling_Remove}"
+                                                Style="{StaticResource TouchButtonCompact}"
+                                                Command="{Binding DataContext.RemoveOperationCommand,
+                                                          RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding Index}"
+                                                ToolTip="{DynamicResource Milling_RemoveTip}"
+                                                AutomationProperties.AutomationId="{Binding RemoveId}" />
+                                    </WrapPanel>
+                                </Grid>
+
+                                <!-- The row's own numbers: a depth or a feed that was simply mistyped,
+                                     changed without putting the operation back on the drawing. -->
+                                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="22,6,0,0"
+                                            Visibility="{Binding IsInlineEditing,
+                                                         Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel Margin="0,0,6,0">
+                                        <TextBlock Text="{DynamicResource Milling_InlineDepth}"
+                                                   Style="{StaticResource FieldCaption}" />
+                                        <TextBox Width="72"
+                                                 Text="{Binding DataContext.InlineDepth,
+                                                        RelativeSource={RelativeSource AncestorType=ItemsControl},
+                                                        UpdateSourceTrigger=LostFocus}"
+                                                 Style="{StaticResource TouchFieldCompact}"
+                                                 controls:CommitOnEnter.Enabled="True"
+                                                 AutomationProperties.AutomationId="{Binding InlineDepthId}" />
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,6,0">
+                                        <TextBlock Text="{DynamicResource Milling_InlineStepDown}"
+                                                   Style="{StaticResource FieldCaption}" />
+                                        <TextBox Width="72"
+                                                 Text="{Binding DataContext.InlineStepDown,
+                                                        RelativeSource={RelativeSource AncestorType=ItemsControl},
+                                                        UpdateSourceTrigger=LostFocus}"
+                                                 Style="{StaticResource TouchFieldCompact}"
+                                                 controls:CommitOnEnter.Enabled="True"
+                                                 AutomationProperties.AutomationId="{Binding InlineStepDownId}" />
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,8,0">
+                                        <TextBlock Text="{DynamicResource Milling_InlineFeed}"
+                                                   Style="{StaticResource FieldCaption}" />
+                                        <TextBox Width="84"
+                                                 Text="{Binding DataContext.InlineFeed,
+                                                        RelativeSource={RelativeSource AncestorType=ItemsControl},
+                                                        UpdateSourceTrigger=LostFocus}"
+                                                 Style="{StaticResource TouchFieldCompact}"
+                                                 controls:CommitOnEnter.Enabled="True"
+                                                 AutomationProperties.AutomationId="{Binding InlineFeedId}" />
+                                    </StackPanel>
+                                    <Button Content="{DynamicResource Milling_InlineApply}"
+                                            Style="{StaticResource TouchButtonCompact}"
+                                            Margin="0,0,4,0" VerticalAlignment="Bottom"
+                                            Command="{Binding DataContext.ApplyInlineCommand,
+                                                      RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            AutomationProperties.AutomationId="{Binding InlineApplyId}" />
+                                    <Button Content="{DynamicResource Milling_InlineCancel}"
+                                            Style="{StaticResource TouchButtonCompact}"
+                                            VerticalAlignment="Bottom"
+                                            Command="{Binding DataContext.CancelInlineCommand,
+                                                      RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            AutomationProperties.AutomationId="{Binding InlineCancelId}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </Border>
+</UserControl>

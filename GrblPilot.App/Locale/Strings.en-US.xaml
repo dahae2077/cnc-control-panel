@@ -543,6 +543,9 @@
     <sys:String x:Key="Milling_StockWidth">Width X (mm)</sys:String>
     <sys:String x:Key="Milling_StockHeight">Height Y (mm)</sys:String>
     <sys:String x:Key="Milling_StockThickness">Thickness Z (mm)</sys:String>
+    <sys:String x:Key="Milling_StockWidthShort">Width X</sys:String>
+    <sys:String x:Key="Milling_StockHeightShort">Height Y</sys:String>
+    <sys:String x:Key="Milling_StockThicknessShort">Thickness Z</sys:String>
     <sys:String x:Key="Milling_StockNote">X0 Y0 is the stock's left front corner and Z0 its top face. Changing the stock resets the working operation's starting sizes.</sys:String>
     <sys:String x:Key="Milling_StockInvalid">The width, height and thickness have to be greater than zero.</sys:String>
     <sys:String x:Key="Milling_Material">Material</sys:String>
@@ -574,6 +577,23 @@
     <sys:String x:Key="Milling_Remove">Remove</sys:String>
     <sys:String x:Key="Milling_RemoveTip">Takes this operation out of the list</sys:String>
     <sys:String x:Key="Milling_AddedFormat">'{0}' was added to the job. {1} operation(s) now.</sys:String>
+    <sys:String x:Key="Milling_SaveChange">Save change</sys:String>
+    <sys:String x:Key="Milling_CancelEdit">Let it go</sys:String>
+    <sys:String x:Key="Milling_EditingFormat">Operation {0} is on the drawing. Change what is wrong, then press 'Save change'.</sys:String>
+    <sys:String x:Key="Milling_ChangedFormat">Operation {0} was changed. {1} operation(s) in the job.</sys:String>
+    <sys:String x:Key="Milling_InlineFormat">Changing the numbers of operation {0} in the list.</sys:String>
+    <sys:String x:Key="Milling_RetunedFormat">Operation {0}'s numbers were changed.</sys:String>
+    <sys:String x:Key="Milling_MoveUpTip">Moves this operation one place earlier</sys:String>
+    <sys:String x:Key="Milling_MoveDownTip">Moves this operation one place later</sys:String>
+    <sys:String x:Key="Milling_Open">Change</sys:String>
+    <sys:String x:Key="Milling_OpenTip">Puts this operation back on the drawing, for a change of pattern or size</sys:String>
+    <sys:String x:Key="Milling_Inline">Numbers</sys:String>
+    <sys:String x:Key="Milling_InlineTip">Changes depth, step-down and feed in the list itself</sys:String>
+    <sys:String x:Key="Milling_InlineDepth">Depth (mm)</sys:String>
+    <sys:String x:Key="Milling_InlineStepDown">Step-down (mm)</sys:String>
+    <sys:String x:Key="Milling_InlineFeed">Feed (mm/min)</sys:String>
+    <sys:String x:Key="Milling_InlineApply">Apply</sys:String>
+    <sys:String x:Key="Milling_InlineCancel">Cancel</sys:String>
 
     <!-- The run: the safety check and the air run above the stock. -->
     <sys:String x:Key="Milling_Run">Run</sys:String>

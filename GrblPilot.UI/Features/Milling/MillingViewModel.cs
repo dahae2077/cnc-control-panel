@@ -107,6 +107,20 @@ public partial class MillingViewModel : ObservableObject
     private int _airRunAt = -1;
 
     /// <summary>
+    /// The row the drawing is holding for a change, or -1 while the screen is drafting the next operation.
+    /// </summary>
+    private int _editingIndex = -1;
+
+    /// <summary>The row whose numbers are open for an edit in place, or -1 when none is.</summary>
+    private int _inlineIndex = -1;
+
+    /// <summary>
+    /// Whether the screen itself is writing the numbers — recalling an operation. It silences the rebuild
+    /// each box would otherwise start, because a recall is one change, not fifteen.
+    /// </summary>
+    private bool _loading;
+
+    /// <summary>
     /// Builds the screen. The advisor, the CAM, the preview and the narrator are Core's; the job runner is
     /// the one thing in the app that streams lines to a controller.
     /// </summary>
@@ -418,15 +432,35 @@ public partial class MillingViewModel : ObservableObject
             Apply(MillingSetup.Slower(advice, Parameters));
     }
 
-    /// <summary>Puts the operation being edited into the job.</summary>
+    /// <summary>
+    /// Puts the operation being edited into the job — or, when the drawing is holding one of the job's
+    /// own, puts it back where it came from. One button for both, because the numbers on screen are what
+    /// will be cut either way.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(CanAddOperation))]
     private void AddOperation()
     {
-        _setup.Add(Operation, Parameters);
+        if (IsEditing)
+        {
+            int index = _editingIndex;
 
-        Status = string.Format(CultureInfo.CurrentCulture,
-            Text("Milling_AddedFormat", "'{0}' was added to the job. {1} operation(s) now."),
-            OperationName, _setup.Job.Operations.Count);
+            if (!_setup.ReplaceAt(index, Operation, Parameters))
+                return;
+
+            _editingIndex = -1;
+
+            Status = string.Format(CultureInfo.CurrentCulture,
+                Text("Milling_ChangedFormat", "Operation {0} was changed. {1} operation(s) in the job."),
+                index + 1, _setup.Job.Operations.Count);
+        }
+        else
+        {
+            _setup.Add(Operation, Parameters);
+
+            Status = string.Format(CultureInfo.CurrentCulture,
+                Text("Milling_AddedFormat", "'{0}' was added to the job. {1} operation(s) now."),
+                OperationName, _setup.Job.Operations.Count);
+        }
 
         Rebuild();
     }
@@ -448,16 +482,198 @@ public partial class MillingViewModel : ObservableObject
     /// <summary>Whether there is an operation to repeat.</summary>
     public bool CanRepeatOperation => _setup.Last is not null && !_run.IsRunning;
 
+    // ── The job list, row by row ────────────────────────
+
+    /// <summary>Whether the drawing is holding one of the job's operations — "고치기", not "추가".</summary>
+    public bool IsEditing => _editingIndex >= 0;
+
+    /// <summary>Which operation the drawing is holding, in the operator's words. Empty while drafting.</summary>
+    public string EditingText => IsEditing
+        ? string.Format(CultureInfo.CurrentCulture,
+            Text("Milling_EditingFormat", "Operation {0} is on the drawing. Change what is wrong, then press 'Save change'."),
+            _editingIndex + 1)
+        : string.Empty;
+
+    /// <summary>Whether one row's numbers are open for an edit in place.</summary>
+    public bool IsInlineEditing => _inlineIndex >= 0;
+
+    /// <summary>The depth the open row is being changed to.</summary>
+    [ObservableProperty]
+    private double _inlineDepth;
+
+    /// <summary>The one-pass depth the open row is being changed to.</summary>
+    [ObservableProperty]
+    private double _inlineStepDown;
+
+    /// <summary>The feed the open row is being changed to.</summary>
+    [ObservableProperty]
+    private double _inlineFeed;
+
+    /// <summary>Whether the open row's numbers are numbers a cut can be made from.</summary>
+    public bool CanApplyInline => IsInlineEditing && InlineDepth > 0 && InlineStepDown > 0 && InlineFeed > 0;
+
+    /// <summary>
+    /// Puts one of the job's operations back on the drawing, with the cutter it was cut with, so the
+    /// operator can change the pattern or a size and save it over the row it came from.
+    /// </summary>
+    /// <param name="index">The operation's place in the cutting order.</param>
+    [RelayCommand]
+    private void EditOperation(int index)
+    {
+        if (index < 0 || index >= _setup.Job.Operations.Count)
+            return;
+
+        MillingOperationSpec spec = _setup.Job.Operations[index];
+
+        _editingIndex = index;
+        _inlineIndex = -1;
+        _advice = null;
+        AdviceText = string.Empty;
+
+        _loading = true;
+
+        try
+        {
+            Operation = spec.Operation;
+            ToolKind = spec.Tool.Kind;
+            ToolDiameter = spec.Tool.Diameter;
+
+            MillingParameters p = spec.Parameters;
+
+            Width = p.Width;
+            Height = p.Height;
+            Diameter = p.Diameter;
+            SlotLength = p.SlotLength;
+            Depth = p.Depth;
+            PeckDepth = p.PeckDepth;
+            StepDown = p.StepDown;
+            StepOverPercent = p.StepOverPercent;
+            Feed = p.FeedRate;
+            PlungeFeed = p.PlungeFeedRate;
+            SafeZ = p.SafeZ;
+            SpindleRpm = p.SpindleRpm;
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        Status = EditingText;
+        Rebuild(touched: false);
+    }
+
+    /// <summary>Lets the operation on the drawing go and leaves the job as it was.</summary>
+    [RelayCommand(CanExecute = nameof(IsEditing))]
+    private void CancelEdit()
+    {
+        _editingIndex = -1;
+        Status = string.Empty;
+        Rebuild(touched: false);
+    }
+
+    /// <summary>Moves an operation one place earlier in the cutting order.</summary>
+    /// <param name="index">The operation's place now.</param>
+    [RelayCommand]
+    private void MoveOperationUp(int index) => MoveOperation(index, -1);
+
+    /// <summary>Moves an operation one place later in the cutting order.</summary>
+    /// <param name="index">The operation's place now.</param>
+    [RelayCommand]
+    private void MoveOperationDown(int index) => MoveOperation(index, 1);
+
+    /// <summary>Swaps one operation with its neighbour; the row being edited moves with it.</summary>
+    private void MoveOperation(int index, int delta)
+    {
+        int to = index + delta;
+
+        if (!_setup.Move(index, to))
+            return;
+
+        _editingIndex = Follow(index, to, _editingIndex);
+        _inlineIndex = Follow(index, to, _inlineIndex);
+
+        Status = string.Empty;
+        Rebuild();
+    }
+
+    /// <summary>Where a row's index lands once two neighbouring rows have swapped.</summary>
+    private static int Follow(int from, int to, int index) =>
+        index == from ? to : index == to ? from : index;
+
+    /// <summary>
+    /// Opens one row's numbers for an edit in place — a depth or a feed that was simply mistyped, without
+    /// rebuilding the operation on the drawing.
+    /// </summary>
+    /// <param name="index">The operation's place in the cutting order.</param>
+    [RelayCommand]
+    private void EditRow(int index)
+    {
+        if (index < 0 || index >= _setup.Job.Operations.Count)
+            return;
+
+        MillingParameters p = _setup.Job.Operations[index].Parameters;
+
+        _editingIndex = -1;
+        _inlineIndex = index;
+        InlineDepth = p.Depth;
+        InlineStepDown = p.StepDown;
+        InlineFeed = p.FeedRate;
+
+        Status = string.Format(CultureInfo.CurrentCulture,
+            Text("Milling_InlineFormat", "Changing the numbers of operation {0} in the list."), index + 1);
+
+        Rebuild(touched: false);
+    }
+
+    /// <summary>Takes the open row's numbers into the job, keeping its pattern and its cutter.</summary>
+    [RelayCommand(CanExecute = nameof(CanApplyInline))]
+    private void ApplyInline()
+    {
+        if (_inlineIndex < 0)
+            return;
+
+        int index = _inlineIndex;
+
+        MillingParameters parameters = _setup.Job.Operations[index].Parameters with
+        {
+            Depth = InlineDepth,
+            StepDown = InlineStepDown,
+            FeedRate = InlineFeed,
+        };
+
+        if (!_setup.Retune(index, parameters))
+            return;
+
+        _inlineIndex = -1;
+
+        Status = string.Format(CultureInfo.CurrentCulture,
+            Text("Milling_RetunedFormat", "Operation {0} was changed."), index + 1);
+
+        Rebuild();
+    }
+
+    /// <summary>Throws the open row's numbers away and leaves the job as it was.</summary>
+    [RelayCommand]
+    private void CancelInline()
+    {
+        _inlineIndex = -1;
+        Status = string.Empty;
+        Rebuild(touched: false);
+    }
+
     /// <summary>Takes one operation back out of the job.</summary>
     /// <param name="index">The operation's place in the cutting order.</param>
     [RelayCommand]
     private void RemoveOperation(int index)
     {
-        if (_setup.RemoveAt(index))
-        {
-            Status = string.Empty;
-            Rebuild();
-        }
+        if (!_setup.RemoveAt(index))
+            return;
+
+        _editingIndex = _editingIndex == index ? -1 : _editingIndex > index ? _editingIndex - 1 : _editingIndex;
+        _inlineIndex = _inlineIndex == index ? -1 : _inlineIndex > index ? _inlineIndex - 1 : _inlineIndex;
+
+        Status = string.Empty;
+        Rebuild();
     }
 
     /// <summary>Empties the job; the stock and the cutter stay as they are.</summary>
@@ -465,6 +681,8 @@ public partial class MillingViewModel : ObservableObject
     private void ClearJob()
     {
         _setup.Clear();
+        _editingIndex = -1;
+        _inlineIndex = -1;
         Status = string.Empty;
         Rebuild();
     }
@@ -580,8 +798,16 @@ public partial class MillingViewModel : ObservableObject
     /// Takes the numbers the operator just set as the operation's own — a change made by hand retires the
     /// recommendation, because the sentence on screen no longer describes what would be cut.
     /// </summary>
+    /// <remarks>
+    /// A recall writes a dozen numbers at once through the same setters; while it does, the screen is
+    /// assembling one answer and rebuilds once at the end rather than once per box
+    /// (<see cref="EditOperation"/>).
+    /// </remarks>
     private void Edited()
     {
+        if (_loading)
+            return;
+
         if (!_applying)
         {
             _advice = null;
@@ -614,11 +840,19 @@ public partial class MillingViewModel : ObservableObject
 
         _advice = null;
         AdviceText = string.Empty;
-        Rebuild();
+
+        if (!_loading)
+            Rebuild();
     }
 
-    /// <summary>Rebuilds the program and both pictures from the numbers, and tells the view.</summary>
-    private void Rebuild()
+    /// <summary>
+    /// Rebuilds the program and both pictures from the numbers, and tells the view.
+    /// </summary>
+    /// <param name="touched">
+    /// Whether what will be cut has changed. Opening or closing a row's editor changes no number, so it
+    /// must not make a finished air run stale — the trace still belongs to this job.
+    /// </param>
+    private void Rebuild(bool touched = true)
     {
         MillingParameters parameters = Parameters;
 
@@ -632,7 +866,9 @@ public partial class MillingViewModel : ObservableObject
         _program = HasJob ? _generator.Generate(_setup.Job) : _draftProgram;
 
         // Every edit makes an earlier trace stale: it was a trace of a job that is no longer this one.
-        _edits++;
+        if (touched)
+            _edits++;
+
         RefreshGate();
 
         NotifyAll();
@@ -678,6 +914,10 @@ public partial class MillingViewModel : ObservableObject
             entries.Add(new MillingJobEntry
             {
                 Index = entries.Count,
+                IsEditing = entries.Count == _editingIndex,
+                IsInlineEditing = entries.Count == _inlineIndex,
+                CanMoveUp = entries.Count > 0,
+                CanMoveDown = entries.Count < _setup.Job.Operations.Count - 1,
                 Text = string.Format(CultureInfo.CurrentCulture,
                     Text("Milling_JobEntryFormat", "{0} · {1} mm {2} · {3}"),
                     OperationNameOf(spec.Operation),
@@ -787,6 +1027,10 @@ public partial class MillingViewModel : ObservableObject
         OnPropertyChanged(nameof(CanAddOperation));
         OnPropertyChanged(nameof(CanStartAirRun));
         OnPropertyChanged(nameof(CanLoad));
+        OnPropertyChanged(nameof(IsEditing));
+        OnPropertyChanged(nameof(EditingText));
+        OnPropertyChanged(nameof(IsInlineEditing));
+        OnPropertyChanged(nameof(CanApplyInline));
 
         SlowerCommand.NotifyCanExecuteChanged();
         AddOperationCommand.NotifyCanExecuteChanged();
@@ -794,6 +1038,8 @@ public partial class MillingViewModel : ObservableObject
         ClearJobCommand.NotifyCanExecuteChanged();
         StartAirRunCommand.NotifyCanExecuteChanged();
         LoadIntoJobCommand.NotifyCanExecuteChanged();
+        CancelEditCommand.NotifyCanExecuteChanged();
+        ApplyInlineCommand.NotifyCanExecuteChanged();
     }
 
     // ── Keeping the setup in step ───────────────────────
@@ -857,6 +1103,18 @@ public partial class MillingViewModel : ObservableObject
     partial void OnSafeZChanged(double value) => Edited();
     partial void OnSpindleRpmChanged(double value) => Edited();
     partial void OnSpindleConfirmedChanged(bool value) => RefreshGate();
+
+    // A row's own numbers are taken in by its "apply" button, so that button has to know whether what
+    // was typed is a number a cut can be made from — no rebuild, the job has not changed yet.
+    partial void OnInlineDepthChanged(double value) => NotifyInline();
+    partial void OnInlineStepDownChanged(double value) => NotifyInline();
+    partial void OnInlineFeedChanged(double value) => NotifyInline();
+
+    private void NotifyInline()
+    {
+        OnPropertyChanged(nameof(CanApplyInline));
+        ApplyInlineCommand.NotifyCanExecuteChanged();
+    }
 
     /// <summary>
     /// Re-reads the gate for the next move: what blocks the air run while it has not been made, and what

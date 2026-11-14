@@ -1,0 +1,244 @@
+<!--
+  MillingSetupPanel.xaml - part of ioSender App (WPF)
+
+  The milling page's left column: what is cut out of what — the operation, the stock, the material and
+  the cutter. Everything is here so a 1920×1080 screen shows the material and the cutter without a
+  scroll: the operation tiles sit two to a row, and the stock's three sizes one beside another.
+-->
+
+<UserControl x:Class="GrblPilot.App.Features.Milling.MillingSetupPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GrblPilot.App.Controls"
+             AutomationProperties.AutomationId="milling.setup">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/GrblPilot.App;component/Features/Milling/MillingStyles.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/GrblPilot.App;component/Features/Milling/MillingIcons.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <!-- 1. The operation: a tile each, two to a row. -->
+        <Border Style="{StaticResource SectionCard}" Margin="0,0,0,8">
+            <StackPanel>
+                <TextBlock Text="{DynamicResource Milling_Operation}"
+                           Style="{StaticResource SectionHeader}" />
+
+                <UniformGrid Columns="2">
+                    <RadioButton GroupName="millingOperation" Style="{StaticResource MillingTile}"
+                                 Command="{Binding SelectOperationCommand}" CommandParameter="Face"
+                                 IsChecked="{Binding IsFace, Mode=OneWay}"
+                                 ToolTip="{DynamicResource Milling_OpFaceDesc}"
+                                 AutomationProperties.AutomationId="milling.radio.face">
+                        <StackPanel Orientation="Horizontal" Margin="0,3">
+                            <Image Source="{StaticResource Milling_IconFace}" Width="26" Height="26"
+                                   Margin="0,0,6,0"
+                                   AutomationProperties.AutomationId="milling.icon.face" />
+                            <TextBlock Text="{DynamicResource Milling_OpFace}" FontSize="13"
+                                       FontWeight="SemiBold" VerticalAlignment="Center"
+                                       TextWrapping="Wrap" MaxWidth="86"
+                                       Foreground="{StaticResource PanelTextPrimaryBrush}" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton GroupName="millingOperation" Style="{StaticResource MillingTile}"
+                                 Command="{Binding SelectOperationCommand}"
+                                 CommandParameter="RectangularPocket"
+                                 IsChecked="{Binding IsRectangularPocket, Mode=OneWay}"
+                                 ToolTip="{DynamicResource Milling_OpRectPocketDesc}"
+                                 AutomationProperties.AutomationId="milling.radio.rect">
+                        <StackPanel Orientation="Horizontal" Margin="0,3">
+                            <Image Source="{StaticResource Milling_IconRectangularPocket}"
+                                   Width="26" Height="26" Margin="0,0,6,0"
+                                   AutomationProperties.AutomationId="milling.icon.rect" />
+                            <TextBlock Text="{DynamicResource Milling_OpRectPocket}" FontSize="13"
+                                       FontWeight="SemiBold" VerticalAlignment="Center"
+                                       TextWrapping="Wrap" MaxWidth="86"
+                                       Foreground="{StaticResource PanelTextPrimaryBrush}" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton GroupName="millingOperation" Style="{StaticResource MillingTile}"
+                                 Command="{Binding SelectOperationCommand}"
+                                 CommandParameter="CircularPocket"
+                                 IsChecked="{Binding IsCircularPocket, Mode=OneWay}"
+                                 ToolTip="{DynamicResource Milling_OpCircularPocketDesc}"
+                                 AutomationProperties.AutomationId="milling.radio.round">
+                        <StackPanel Orientation="Horizontal" Margin="0,3">
+                            <Image Source="{StaticResource Milling_IconCircularPocket}"
+                                   Width="26" Height="26" Margin="0,0,6,0"
+                                   AutomationProperties.AutomationId="milling.icon.round" />
+                            <TextBlock Text="{DynamicResource Milling_OpCircularPocket}" FontSize="13"
+                                       FontWeight="SemiBold" VerticalAlignment="Center"
+                                       TextWrapping="Wrap" MaxWidth="86"
+                                       Foreground="{StaticResource PanelTextPrimaryBrush}" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton GroupName="millingOperation" Style="{StaticResource MillingTile}"
+                                 Command="{Binding SelectOperationCommand}" CommandParameter="Slot"
+                                 IsChecked="{Binding IsSlot, Mode=OneWay}"
+                                 ToolTip="{DynamicResource Milling_OpSlotDesc}"
+                                 AutomationProperties.AutomationId="milling.radio.slot">
+                        <StackPanel Orientation="Horizontal" Margin="0,3">
+                            <Image Source="{StaticResource Milling_IconSlot}" Width="26" Height="26"
+                                   Margin="0,0,6,0"
+                                   AutomationProperties.AutomationId="milling.icon.slot" />
+                            <TextBlock Text="{DynamicResource Milling_OpSlot}" FontSize="13"
+                                       FontWeight="SemiBold" VerticalAlignment="Center"
+                                       TextWrapping="Wrap" MaxWidth="86"
+                                       Foreground="{StaticResource PanelTextPrimaryBrush}" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton GroupName="millingOperation" Style="{StaticResource MillingTile}"
+                                 Command="{Binding SelectOperationCommand}" CommandParameter="Contour"
+                                 IsChecked="{Binding IsContour, Mode=OneWay}"
+                                 ToolTip="{DynamicResource Milling_OpContourDesc}"
+                                 AutomationProperties.AutomationId="milling.radio.contour">
+                        <StackPanel Orientation="Horizontal" Margin="0,3">
+                            <Image Source="{StaticResource Milling_IconContour}" Width="26" Height="26"
+                                   Margin="0,0,6,0"
+                                   AutomationProperties.AutomationId="milling.icon.contour" />
+                            <TextBlock Text="{DynamicResource Milling_OpContour}" FontSize="13"
+                                       FontWeight="SemiBold" VerticalAlignment="Center"
+                                       TextWrapping="Wrap" MaxWidth="86"
+                                       Foreground="{StaticResource PanelTextPrimaryBrush}" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton GroupName="millingOperation" Style="{StaticResource MillingTile}"
+                                 Command="{Binding SelectOperationCommand}" CommandParameter="Drill"
+                                 IsChecked="{Binding IsDrill, Mode=OneWay}"
+                                 ToolTip="{DynamicResource Milling_OpDrillDesc}"
+                                 AutomationProperties.AutomationId="milling.radio.drill">
+                        <StackPanel Orientation="Horizontal" Margin="0,3">
+                            <Image Source="{StaticResource Milling_IconDrill}" Width="26" Height="26"
+                                   Margin="0,0,6,0"
+                                   AutomationProperties.AutomationId="milling.icon.drill" />
+                            <TextBlock Text="{DynamicResource Milling_OpDrill}" FontSize="13"
+                                       FontWeight="SemiBold" VerticalAlignment="Center"
+                                       TextWrapping="Wrap" MaxWidth="86"
+                                       Foreground="{StaticResource PanelTextPrimaryBrush}" />
+                        </StackPanel>
+                    </RadioButton>
+                </UniformGrid>
+            </StackPanel>
+        </Border>
+
+        <!-- 2. The stock: three sizes on one line, because each is one number. -->
+        <Border Style="{StaticResource SectionCard}" Margin="0,0,0,8">
+            <StackPanel>
+                <TextBlock Text="{DynamicResource Milling_Stock}"
+                           Style="{StaticResource SectionHeader}" />
+
+                <UniformGrid Columns="3">
+                    <StackPanel Margin="0,0,6,0">
+                        <TextBlock Text="{DynamicResource Milling_StockWidthShort}"
+                                   Style="{StaticResource FieldCaption}" />
+                        <TextBox Text="{Binding StockWidth, UpdateSourceTrigger=LostFocus}"
+                                 Style="{StaticResource TouchFieldCompact}"
+                                 controls:CommitOnEnter.Enabled="True"
+                                 AutomationProperties.AutomationId="milling.field.stockWidth" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,6,0">
+                        <TextBlock Text="{DynamicResource Milling_StockHeightShort}"
+                                   Style="{StaticResource FieldCaption}" />
+                        <TextBox Text="{Binding StockHeight, UpdateSourceTrigger=LostFocus}"
+                                 Style="{StaticResource TouchFieldCompact}"
+                                 controls:CommitOnEnter.Enabled="True"
+                                 AutomationProperties.AutomationId="milling.field.stockHeight" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource Milling_StockThicknessShort}"
+                                   Style="{StaticResource FieldCaption}" />
+                        <TextBox Text="{Binding StockThickness, UpdateSourceTrigger=LostFocus}"
+                                 Style="{StaticResource TouchFieldCompact}"
+                                 controls:CommitOnEnter.Enabled="True"
+                                 AutomationProperties.AutomationId="milling.field.stockThickness" />
+                    </StackPanel>
+                </UniformGrid>
+
+                <TextBlock Text="{DynamicResource Milling_StockNote}"
+                           Style="{StaticResource HintText}" TextWrapping="Wrap"
+                           FontSize="12" Margin="0,6,0,0" />
+            </StackPanel>
+        </Border>
+
+        <!-- 3. The material: the table the recommendation is read from. -->
+        <Border Style="{StaticResource SectionCard}" Margin="0,0,0,8">
+            <StackPanel>
+                <TextBlock Text="{DynamicResource Milling_Material}"
+                           Style="{StaticResource SectionHeader}" />
+
+                <WrapPanel>
+                    <RadioButton GroupName="millingMaterial" Style="{StaticResource MillingChip}"
+                                 Content="{DynamicResource Milling_MaterialAluminium}"
+                                 Command="{Binding SelectMaterialCommand}" CommandParameter="Aluminium"
+                                 IsChecked="{Binding IsAluminium, Mode=OneWay}"
+                                 AutomationProperties.AutomationId="milling.material.aluminium" />
+                    <RadioButton GroupName="millingMaterial" Style="{StaticResource MillingChip}"
+                                 Content="{DynamicResource Milling_MaterialWood}"
+                                 Command="{Binding SelectMaterialCommand}" CommandParameter="Wood"
+                                 IsChecked="{Binding IsWood, Mode=OneWay}"
+                                 AutomationProperties.AutomationId="milling.material.wood" />
+                    <RadioButton GroupName="millingMaterial" Style="{StaticResource MillingChip}"
+                                 Content="{DynamicResource Milling_MaterialMdf}"
+                                 Command="{Binding SelectMaterialCommand}" CommandParameter="Mdf"
+                                 IsChecked="{Binding IsMdf, Mode=OneWay}"
+                                 AutomationProperties.AutomationId="milling.material.mdf" />
+                    <RadioButton GroupName="millingMaterial" Style="{StaticResource MillingChip}"
+                                 Content="{DynamicResource Milling_MaterialAcrylic}"
+                                 Command="{Binding SelectMaterialCommand}" CommandParameter="Acrylic"
+                                 IsChecked="{Binding IsAcrylic, Mode=OneWay}"
+                                 AutomationProperties.AutomationId="milling.material.acrylic" />
+                    <RadioButton GroupName="millingMaterial" Style="{StaticResource MillingChip}"
+                                 Content="{DynamicResource Milling_MaterialBrass}"
+                                 Command="{Binding SelectMaterialCommand}" CommandParameter="Brass"
+                                 IsChecked="{Binding IsBrass, Mode=OneWay}"
+                                 AutomationProperties.AutomationId="milling.material.brass" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- 4. The cutter: its size and its kind, then what the origin means. -->
+        <Border Style="{StaticResource SectionCard}">
+            <StackPanel>
+                <TextBlock Text="{DynamicResource Milling_Tool}"
+                           Style="{StaticResource SectionHeader}" />
+                <TextBox Text="{Binding ToolDiameter, UpdateSourceTrigger=LostFocus}"
+                         Style="{StaticResource TouchFieldCompact}"
+                         controls:CommitOnEnter.Enabled="True"
+                         AutomationProperties.AutomationId="milling.field.toolDiameter" />
+
+                <TextBlock Text="{DynamicResource Milling_ToolKind}"
+                           Style="{StaticResource FieldCaption}" Margin="0,6,0,0" />
+                <WrapPanel>
+                    <RadioButton GroupName="millingToolKind" Style="{StaticResource MillingChip}"
+                                 Content="{DynamicResource Milling_ToolKindEndMill}"
+                                 Command="{Binding SelectToolKindCommand}" CommandParameter="EndMill"
+                                 IsChecked="{Binding IsEndMill, Mode=OneWay}"
+                                 AutomationProperties.AutomationId="milling.tool.endmill" />
+                    <RadioButton GroupName="millingToolKind" Style="{StaticResource MillingChip}"
+                                 Content="{DynamicResource Milling_ToolKindVBit}"
+                                 Command="{Binding SelectToolKindCommand}" CommandParameter="VBit"
+                                 IsChecked="{Binding IsVBit, Mode=OneWay}"
+                                 AutomationProperties.AutomationId="milling.tool.vbit" />
+                    <RadioButton GroupName="millingToolKind" Style="{StaticResource MillingChip}"
+                                 Content="{DynamicResource Milling_ToolKindDrill}"
+                                 Command="{Binding SelectToolKindCommand}" CommandParameter="Drill"
+                                 IsChecked="{Binding IsDrillTool, Mode=OneWay}"
+                                 AutomationProperties.AutomationId="milling.tool.drill" />
+                </WrapPanel>
+
+                <TextBlock Text="{DynamicResource Milling_OriginNote}"
+                           Style="{StaticResource HintText}" TextWrapping="Wrap"
+                           FontSize="12" Margin="0,6,0,0" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

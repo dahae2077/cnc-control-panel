@@ -1,0 +1,236 @@
+<!--
+  MillingCutPanel.xaml - part of ioSender App (WPF)
+
+  The milling page's drawing card: the block from above with an editable box on every size, the same
+  block from the front with the depth box on it, the settings no dimension line carries — with the
+  recommendation beside them — and the cut's levels underneath.
+-->
+
+<UserControl x:Class="GrblPilot.App.Features.Milling.MillingCutPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:milling="clr-namespace:GrblPilot.App.Features.Milling"
+             xmlns:controls="clr-namespace:GrblPilot.App.Controls">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/GrblPilot.App;component/Features/Milling/MillingStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Border Style="{StaticResource SectionCard}" Margin="0,0,0,10">
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Milling_Preview}"
+                       Style="{StaticResource SectionHeader}" />
+
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="260" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- The block from above and from the front, with a box on each size. -->
+                    <Border Grid.Column="0" Height="380"
+                            Background="{StaticResource PanelFieldBrush}"
+                            BorderBrush="{StaticResource PanelCardBorderBrush}" BorderThickness="1"
+                            CornerRadius="4">
+                        <milling:MillingDrawingPanel Preview="{Binding Preview}"
+                                                     StageIndex="{Binding LastStepIndex}"
+                                                     Fields="{Binding DimensionFields}"
+                                                     FieldStyle="{StaticResource MillingDimField}"
+                                                     AutomationProperties.AutomationId="milling.preview" />
+                    </Border>
+
+                    <!-- What the cut is made with: the settings no dimension line carries. -->
+                    <Border Grid.Column="1" Width="316" VerticalAlignment="Top" Margin="12,0,0,0"
+                            Background="{StaticResource PanelCardBrush}"
+                            BorderBrush="{StaticResource PanelCardBorderBrush}" BorderThickness="1"
+                            CornerRadius="6" Padding="12">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Milling_Settings}"
+                                       Style="{StaticResource SectionHeader}" Margin="0,0,0,8" />
+
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <Button Content="{DynamicResource Milling_Recommend}"
+                                        Command="{Binding RecommendCommand}"
+                                        Style="{StaticResource TouchButton}"
+                                        ToolTip="{DynamicResource Milling_RecommendTip}"
+                                        AutomationProperties.AutomationId="milling.button.recommend" />
+                                <Button Content="{DynamicResource Milling_Slower}"
+                                        Command="{Binding SlowerCommand}"
+                                        Style="{StaticResource TouchButton}" Margin="8,0,0,0"
+                                        ToolTip="{DynamicResource Milling_SlowerTip}"
+                                        AutomationProperties.AutomationId="milling.button.slower" />
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding AdviceText}" Style="{StaticResource HintText}"
+                                       TextWrapping="Wrap" Margin="0,0,0,8"
+                                       AutomationProperties.AutomationId="milling.text.advice" />
+
+                            <UniformGrid Columns="2">
+                                <StackPanel Margin="0,0,8,8">
+                                    <TextBlock Text="{DynamicResource Milling_StepDown}"
+                                               Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                    <TextBox Text="{Binding StepDown, UpdateSourceTrigger=LostFocus}"
+                                             Style="{StaticResource TouchFieldCompact}"
+                                             controls:CommitOnEnter.Enabled="True"
+                                             AutomationProperties.AutomationId="milling.field.stepDown" />
+                                </StackPanel>
+
+                                <StackPanel Margin="0,0,8,8"
+                                            Visibility="{Binding NeedsStepOver,
+                                                         Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Text="{DynamicResource Milling_StepOver}"
+                                               Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                    <TextBox Text="{Binding StepOverPercent, UpdateSourceTrigger=LostFocus}"
+                                             Style="{StaticResource TouchFieldCompact}"
+                                             controls:CommitOnEnter.Enabled="True"
+                                             AutomationProperties.AutomationId="milling.field.stepOver" />
+                                </StackPanel>
+
+                                <StackPanel Margin="0,0,8,8"
+                                            Visibility="{Binding NeedsPeck,
+                                                         Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Text="{DynamicResource Milling_PeckDepth}"
+                                               Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                    <TextBox Text="{Binding PeckDepth, UpdateSourceTrigger=LostFocus}"
+                                             Style="{StaticResource TouchFieldCompact}"
+                                             controls:CommitOnEnter.Enabled="True"
+                                             AutomationProperties.AutomationId="milling.field.peckDepth" />
+                                </StackPanel>
+
+                                <StackPanel Margin="0,0,8,8">
+                                    <TextBlock Text="{DynamicResource Milling_Feed}"
+                                               Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                    <TextBox Text="{Binding Feed, UpdateSourceTrigger=LostFocus}"
+                                             Style="{StaticResource TouchFieldCompact}"
+                                             controls:CommitOnEnter.Enabled="True"
+                                             AutomationProperties.AutomationId="milling.field.feed" />
+                                </StackPanel>
+
+                                <StackPanel Margin="0,0,8,8">
+                                    <TextBlock Text="{DynamicResource Milling_PlungeFeed}"
+                                               Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                    <TextBox Text="{Binding PlungeFeed, UpdateSourceTrigger=LostFocus}"
+                                             Style="{StaticResource TouchFieldCompact}"
+                                             controls:CommitOnEnter.Enabled="True"
+                                             AutomationProperties.AutomationId="milling.field.plungeFeed" />
+                                </StackPanel>
+
+                                <StackPanel Margin="0,0,8,8">
+                                    <TextBlock Text="{DynamicResource Milling_SafeZ}"
+                                               Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                    <TextBox Text="{Binding SafeZ, UpdateSourceTrigger=LostFocus}"
+                                             Style="{StaticResource TouchFieldCompact}"
+                                             controls:CommitOnEnter.Enabled="True"
+                                             AutomationProperties.AutomationId="milling.field.safeZ" />
+                                </StackPanel>
+
+                                <StackPanel Margin="0,0,8,8">
+                                    <TextBlock Text="{DynamicResource Milling_Spindle}"
+                                               Style="{StaticResource FieldLabel}" Margin="0,0,0,2" />
+                                    <TextBox Text="{Binding SpindleRpm, UpdateSourceTrigger=LostFocus}"
+                                             Style="{StaticResource TouchFieldCompact}"
+                                             controls:CommitOnEnter.Enabled="True"
+                                             AutomationProperties.AutomationId="milling.field.spindleRpm" />
+                                </StackPanel>
+                            </UniformGrid>
+
+                            <!-- What the drawing is holding, when it is holding one of the job's own:
+                                 the same button then saves over that row. -->
+                            <TextBlock Text="{Binding EditingText}" TextWrapping="Wrap"
+                                       FontSize="13" Margin="0,4,0,4"
+                                       Foreground="{StaticResource PanelTextPrimaryBrush}"
+                                       Visibility="{Binding IsEditing,
+                                                    Converter={StaticResource BoolToVisibility}}"
+                                       AutomationProperties.AutomationId="milling.text.editing" />
+
+                            <!-- The action that follows the numbers: what the operator is looking at is
+                                 what joins the job. -->
+                            <WrapPanel Margin="0,4,0,0">
+                                <Button Command="{Binding AddOperationCommand}"
+                                        Margin="0,0,8,8"
+                                        AutomationProperties.AutomationId="milling.button.add">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource TouchButton}">
+                                            <Setter Property="Content"
+                                                    Value="{DynamicResource Milling_Add}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                                    <Setter Property="Content"
+                                                            Value="{DynamicResource Milling_SaveChange}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button Content="{DynamicResource Milling_CancelEdit}"
+                                        Command="{Binding CancelEditCommand}"
+                                        Style="{StaticResource TouchButton}"
+                                        Margin="0,0,8,8"
+                                        Visibility="{Binding IsEditing,
+                                                     Converter={StaticResource BoolToVisibility}}"
+                                        AutomationProperties.AutomationId="milling.button.cancelEdit" />
+                                <Button Content="{DynamicResource Milling_Repeat}"
+                                        Command="{Binding RepeatOperationCommand}"
+                                        Style="{StaticResource TouchButton}" Margin="0,0,8,8"
+                                        ToolTip="{DynamicResource Milling_RepeatTip}"
+                                        AutomationProperties.AutomationId="milling.button.repeat" />
+                                <Button Content="{DynamicResource Milling_ClearJob}"
+                                        Command="{Binding ClearJobCommand}"
+                                        Style="{StaticResource TouchButton}" Margin="0,0,8,8"
+                                        AutomationProperties.AutomationId="milling.button.clear" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <TextBlock Text="{DynamicResource Milling_PreviewSteps}"
+                           Style="{StaticResource SectionHeader}" Margin="0,12,0,8" />
+
+                <!-- The cut one level at a time: the manual the operator reads the drawing by. -->
+                <ItemsControl ItemsSource="{Binding Steps}"
+                              AutomationProperties.AutomationId="milling.preview.steps">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{StaticResource PanelFieldBrush}"
+                                    BorderBrush="{StaticResource PanelCardBorderBrush}"
+                                    BorderThickness="1" CornerRadius="4"
+                                    Margin="0,0,0,6" Padding="8,6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Grid.Column="0" Text="{Binding Number}"
+                                               Width="22" FontSize="14" FontWeight="Bold"
+                                               VerticalAlignment="Top" Margin="0,1,0,0"
+                                               Foreground="{StaticResource PanelTextMutedBrush}" />
+
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding Caption}" FontSize="13"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{StaticResource PanelTextPrimaryBrush}" />
+                                        <!-- Stretched: a step card is a strip, and keeping the block's
+                                             proportions would leave it a speck. Tall enough for both
+                                             views, because the front one is what differs from one level
+                                             to the next. -->
+                                        <milling:MillingProfileView Height="112" Margin="0,4,0,0"
+                                            Stretch="True"
+                                            StageIndex="{Binding Index}"
+                                            Preview="{Binding DataContext.Preview,
+                                                      RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</UserControl>

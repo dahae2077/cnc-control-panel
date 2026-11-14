@@ -544,6 +544,9 @@
     <sys:String x:Key="Milling_StockWidth">가로 X (mm)</sys:String>
     <sys:String x:Key="Milling_StockHeight">세로 Y (mm)</sys:String>
     <sys:String x:Key="Milling_StockThickness">두께 Z (mm)</sys:String>
+    <sys:String x:Key="Milling_StockWidthShort">가로 X</sys:String>
+    <sys:String x:Key="Milling_StockHeightShort">세로 Y</sys:String>
+    <sys:String x:Key="Milling_StockThicknessShort">두께 Z</sys:String>
     <sys:String x:Key="Milling_StockNote">X0 Y0 는 소재 왼쪽 앞 모서리, Z0 는 윗면입니다. 소재를 바꾸면 지금 작업의 기본 치수가 다시 잡힙니다.</sys:String>
     <sys:String x:Key="Milling_StockInvalid">가로·세로·두께는 0보다 커야 합니다.</sys:String>
     <sys:String x:Key="Milling_Material">재질</sys:String>
@@ -575,6 +578,23 @@
     <sys:String x:Key="Milling_Remove">빼기</sys:String>
     <sys:String x:Key="Milling_RemoveTip">이 작업을 목록에서 뺍니다</sys:String>
     <sys:String x:Key="Milling_AddedFormat">'{0}' 작업을 넣었습니다. 이제 작업 {1}개입니다.</sys:String>
+    <sys:String x:Key="Milling_SaveChange">고친 것 저장</sys:String>
+    <sys:String x:Key="Milling_CancelEdit">그만두기</sys:String>
+    <sys:String x:Key="Milling_EditingFormat">작업 {0}을(를) 도면에 올렸습니다. 고칠 것을 고친 뒤 '고친 것 저장'을 누르세요.</sys:String>
+    <sys:String x:Key="Milling_ChangedFormat">작업 {0}을(를) 고쳤습니다. 작업 {1}개입니다.</sys:String>
+    <sys:String x:Key="Milling_InlineFormat">작업 {0}의 숫자를 목록에서 고칩니다.</sys:String>
+    <sys:String x:Key="Milling_RetunedFormat">작업 {0}의 숫자를 고쳤습니다.</sys:String>
+    <sys:String x:Key="Milling_MoveUpTip">이 작업을 한 칸 앞으로 옮깁니다</sys:String>
+    <sys:String x:Key="Milling_MoveDownTip">이 작업을 한 칸 뒤로 옮깁니다</sys:String>
+    <sys:String x:Key="Milling_Open">고치기</sys:String>
+    <sys:String x:Key="Milling_OpenTip">이 작업을 도면에 다시 올려 패턴·크기를 고칩니다</sys:String>
+    <sys:String x:Key="Milling_Inline">숫자</sys:String>
+    <sys:String x:Key="Milling_InlineTip">깊이·한 번 절입·이송을 목록에서 바로 고칩니다</sys:String>
+    <sys:String x:Key="Milling_InlineDepth">깊이 (mm)</sys:String>
+    <sys:String x:Key="Milling_InlineStepDown">한 번 절입 (mm)</sys:String>
+    <sys:String x:Key="Milling_InlineFeed">이송 (mm/min)</sys:String>
+    <sys:String x:Key="Milling_InlineApply">적용</sys:String>
+    <sys:String x:Key="Milling_InlineCancel">취소</sys:String>
 
     <!-- 실행: 안전 점검과 공중 주행. -->
     <sys:String x:Key="Milling_Run">실행</sys:String>

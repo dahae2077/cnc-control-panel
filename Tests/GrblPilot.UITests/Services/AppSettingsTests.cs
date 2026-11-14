@@ -1,4 +1,5 @@
 using GrblPilot.App.Services;
+using GrblPilot.Core.Milling;
 using GrblPilot.Core.Protocol;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +31,48 @@ public class AppSettingsTests
         config.GetValue<string>("RealMachine:Host").Should().Be(RealMachineEndpoint.Host,
             "the fixed real-machine address lives in code; the deployed setting must not drift from it");
         config.GetValue<int>("RealMachine:Port").Should().Be(RealMachineEndpoint.Port);
+    }
+
+    [Fact]
+    public void MillingFeeds_Are_Deployed_For_Every_Material()
+    {
+        using var host = Host.CreateDefaultBuilder([]).Build();
+        IConfiguration config = host.Services.GetRequiredService<IConfiguration>();
+
+        string[] materials = config.GetSection(MillingFeeds.Section)
+            .GetChildren()
+            .Select(row => row["Material"] ?? string.Empty)
+            .ToArray();
+
+        materials.Should().HaveCount(MillingLibrary.Shipped.Count,
+            "the deployed table is the screen's five materials, so an operator can change every one of them");
+        foreach (MillingFeedPreset shipped in MillingLibrary.Shipped)
+            materials.Should().Contain(shipped.Material.ToString());
+    }
+
+    [Fact]
+    public void A_Feeds_Row_Overrides_Only_Its_Own_Material()
+    {
+        IConfiguration config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Milling:Feeds:0:Material"] = "Brass",
+                ["Milling:Feeds:0:FeedRate"] = "123",
+                ["Milling:Feeds:0:StepOverPercent"] = "400",
+                ["Milling:Feeds:1:Material"] = "Unobtanium",
+                ["Milling:Feeds:1:FeedRate"] = "999",
+            })
+            .Build();
+
+        IReadOnlyList<MillingFeedPreset> table = MillingFeeds.Read(config);
+
+        table.Should().HaveCount(MillingLibrary.Shipped.Count,
+            "a material the file leaves out keeps its shipped row");
+        table.First(p => p.Material == MillingMaterial.Brass).FeedRate.Should().Be(123);
+        table.First(p => p.Material == MillingMaterial.Brass).StepOverPercent.Should().Be(100,
+            "a stepover wider than the tool is brought back to the tool");
+        table.Should().NotContain(p => p.FeedRate == 999,
+            "a material the screen does not offer has no row to put the number in");
     }
 
     [Fact]

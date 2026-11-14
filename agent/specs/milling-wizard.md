@@ -6,7 +6,7 @@
 - 현행(As-Is):
   - Core `GrblPilot.Core/Milling/` — 6작업 생성기(`MillingProgramGenerator`, 다중 작업·공구 교체 `M0`), 누적 미리보기(`MillingPreviewBuilder`), 추천(`MillingAdvisor`·`MillingLibrary`), 안전 게이트(`MillingSafety`), 해설(`MillingNarrator`), 공중 주행 프로그램(`MillingAirRun` — `Program`·`Box`·`Refusals`·`ReturnProgram`), 잡 모델(`MillingJob`·`MillingOperationSpec`·`MillingParameters`).
   - UI `GrblPilot.UI/Features/Milling/` — `MillingViewModel`(화면 상태·추천 적용·작업 목록·적재), `MillingSetup`(잡 조립: 소재·공구·재질·작업), `MillingRun`(게이트·공중 주행·일시정지/정지), `MillingMachine`(머신 어댑터: travel·작업 원점·잡 러너), `MillingSpeech`(주행 문구), `MillingJobEntry`(목록 한 줄), `MillingRunState`, `MillingFieldViewModel`(도면 치수 상자).
-  - App `GrblPilot.App/Features/Milling/` — `MillingWizardView`(한 장), `MillingDrawingPanel`(현재 작업 그림+치수 상자), `MillingJobPreviewPanel`(잡 누적 그림), `MillingProfileView`, `MillingRenderer`, `MillingIcons`.
+  - App `GrblPilot.App/Features/Milling/` — `MillingWizardView`(한 장: 머리말 + 세 열 배치), 그 열을 채우는 `MillingSetupPanel`(작업·소재·재질·공구)·`MillingCutPanel`(도면·가공 설정·단계별 설명)·`MillingJobPanel`(누적 그림·작업 목록)·`MillingRunPanel`(안전 점검·실행·G코드), 공용 양식 `MillingStyles.xaml`, 그림 `MillingDrawingPanel`·`MillingJobPreviewPanel`·`MillingProfileView`·`MillingRenderer`·`MillingIcons`. `GrblPilot.App/Services/MillingFeeds.cs` 가 `Milling:Feeds` 를 읽는다.
 - 밀링 탭은 **한 화면**이다(`shell.tab.milling` → `milling.view`). 서브 탭은 없다.
 - 운용자용 한 장 절차는 [운용자 한 장 절차](../../docs/milling-operator-one-page.md).
 - 실기 계약(주소·공중 주행·운용자 입회)은 [실기 grblHAL](./real-machine.md)을 따른다.
@@ -27,7 +27,7 @@
 2. **추천은 버튼 하나** — `추천값`이 재질·공구에 맞는 회전·이송·한 번 깊이·줄 간격을 숫자에 바로 넣고, 그 근거를 운용자 문장으로 되읽는다(`MillingNarrator.ReadBack`). `더 천천히`는 70%로 줄인다.
 3. **움직이기 전에 막고 말한다** — 게이트(`MillingSafety`)가 막는 것을 화면의 `안전 점검`에 문장으로 세우고, 막힌 버튼은 눌리지 않는다.
 4. **공중 주행이 적재의 조건** — 소재 위에서 한 번 돈 작업만 `작업에 불러오기`가 열린다. 작업을 고치면 그 주행은 무효가 된다.
-5. **되돌리기는 목록에서** — 쌓인 작업은 목록에서 `빼기`, `비우기`로 되돌린다. 앞 단계를 고치면 그 뒤 확인(공중 주행)이 무효가 되고 화면이 그 사실을 말한다.
+5. **되돌리기와 고치기는 목록에서** — 쌓인 작업은 줄마다 `빼기`, 목록 전체는 `비우기`로 되돌린다. 순서는 `↑`/`↓`로 운용자가 정하고(화면이 정렬하지 않는다), `고치기`는 그 작업을 도면으로 되불러 같은 버튼(`고친 것 저장`)으로 제자리에 덮어쓰며, `숫자`는 깊이·한 번 절입·이송을 목록 안에서 고친다. 앞 단계를 고치면 그 뒤 확인(공중 주행)이 무효가 되고 화면이 그 사실을 말한다.
 6. **CNC 말을 숨긴다** — 화면에는 원점·이송·회전수·깊이만. G코드는 읽기 전용 상자에 있다.
 7. **적재가 실행이 아니다** — 프로그램은 `IJobRunner.LoadProgram`으로 작업에 올라가고, 실행은 메인 화면의 사이클 시작 하나뿐이다.
 
@@ -45,7 +45,9 @@
 ```
 
 - 작업을 고르면 그 작업의 기본 치수가 소재에서 다시 잡힌다(`MillingSetup.Defaults`). 도면의 치수 상자는 Enter·포커스 이탈에서만 커밋한다(`CommitOnEnter`).
-- `작업 추가`는 지금 숫자로 만든 `MillingOperationSpec`을 잡에 넣는다. `한 번 더`는 마지막 작업을 한 번 더, `빼기`는 그 줄, `비우기`는 목록 전체.
+- `작업 추가`는 지금 숫자로 만든 `MillingOperationSpec`을 잡에 넣는다. `한 번 더`는 마지막 작업을 한 번 더, `비우기`는 목록 전체.
+- 목록 한 줄은 `↑`/`↓`(한 칸 앞·뒤로) · `고치기`(도면으로 되불러 수정 — 그동안 `작업 추가` 자리가 `고친 것 저장`이 되고 `그만두기`가 선다) · `숫자`(깊이·한 번 절입·이송을 줄 안에서) · `빼기` 다섯 버튼을 진다. 첫 줄의 `↑`, 마지막 줄의 `↓`는 죽어 있다.
+- 왼쪽 열은 1920×1080 에서 재질·공구까지 스크롤 없이 들어간다(작업 타일 2열·소재 세 칸 한 줄·재질/공구 칩) — `TheSetupColumn_FitsWithoutAScroll_At1920x1080` 이 고정한다.
 - 누적 그림(`MillingJobPreviewPanel`)은 잡의 모든 작업을 한 소재 위에 겹쳐 그린다 — 앞 작업 결과 위에 다음 작업이 얹힌다(`MillingPreview.Features`).
 - 안전 점검의 목록은 **다음 동작**의 것이다: 공중 주행 전에는 공중 주행 게이트, 주행 뒤에는 적재 게이트(스핀들 확인 포함).
 - 진행 표시는 공중 주행의 줄 수(`공중 주행 n/m`)이고, 문구는 `MillingSpeech`가 진다.
@@ -82,6 +84,7 @@
 | 황동 | 6,000 | 200 | 80 | 0.3 mm | 40% |
 
 - 조정 경로: ① `appsettings.json` 의 `Milling:Feeds` 표 ② 화면의 `더 천천히` ③ 재질·공구 추가.
+  - `Milling:Feeds` 는 재질 한 줄씩(`Material`·`SpindleRpm`·`FeedRate`·`PlungeFeedRate`·`StepDown`·`StepOverPercent`·`ToolDiameter`)이고, `GrblPilot.App/Services/MillingFeeds.cs` 가 출고 표(`MillingLibrary.Shipped`) 위에 덮어쓴다 — 파일이 빠뜨린 재질은 출고 행 그대로, 0 이하 값은 무시, 옆 이동은 100% 로 당긴다. 화면이 모르는 재질 이름은 버린다.
 - 스핀들: `Milling:SpindleControl` = `Manual`(기본) | `Program`.
   - `Manual` — 프로그램에 `M3/M5`를 넣지 않는다(`SpindleRpm = 0`). 회전수는 안내값이고, 화면은 "스핀들을 켜고 확인했습니다"를 받는다.
   - `Program` — `M3`/`M5`를 넣고 실행 전 회전 상태를 확인한다.
@@ -103,11 +106,11 @@
 | 생성기·미리보기 | `Core/Milling/MillingProgramGenerator`(다중 작업·공구 교체 `M0`)·`MillingPreviewBuilder`(누적) | — |
 | 추천·안전·해설 | `MillingAdvisor`·`MillingSafety`·`MillingNarrator`·`MillingLibrary` | 설정 파일 `Milling:Feeds` 표(§6 잠정값) |
 | 공중 주행 | `Core/Milling/MillingAirRun`(§5) | — |
-| 화면 상태 | `MillingViewModel` — `[RelayCommand]` `Recommend`/`Slower`/`AddOperation`/`RepeatOperation`/`RemoveOperation`/`ClearJob`/`StartAirRun`/`PauseRun`/`ResumeRun`/`StopRun`/`LoadIntoJob`. 추천을 적용한 뒤 숫자를 고치면 추천 문장이 retire 된다(`HasAdvice`) | — |
-| 잡 조립 | `MillingSetup` — `SetStock`/`SetTool`/`SetMaterial`/`Add`/`Repeat`/`RemoveAt`/`Clear`/`Defaults`/`Slower` | — |
+| 화면 상태 | `MillingViewModel` — `[RelayCommand]` `Recommend`/`Slower`/`AddOperation`(도면의 것이 하나면 덮어쓴다)/`CancelEdit`/`RepeatOperation`/`MoveOperationUp`/`MoveOperationDown`/`EditOperation`(도면으로 되부름)/`EditRow`/`ApplyInline`/`CancelInline`/`RemoveOperation`/`ClearJob`/`StartAirRun`/`PauseRun`/`ResumeRun`/`StopRun`/`LoadIntoJob`. 추천을 적용한 뒤 숫자를 고치면 추천 문장이 retire 된다(`HasAdvice`) | — |
+| 잡 조립 | `MillingSetup` — `SetStock`/`SetTool`/`SetMaterial`/`Add`/`Repeat`/`Move`/`ReplaceAt`/`Retune`/`RemoveAt`/`Clear`/`Defaults`/`Slower` | — |
 | 주행·게이트 | `MillingRun` — `Check(phase)`·`Explain(phase)`·`TryStartAirRun(job, name)`·`PauseAsync`/`ResumeAsync`/`StopAsync`·`Finished` | — |
 | 머신 어댑터 | `MillingMachine` — `Travel`·`Current`·`WorkZero`·`Origin`·`RunAsync`·`Pause`/`Resume`/`Stop`·`LineCompleted` | — |
-| 터치 화면 | `MillingWizardView.xaml` — 세 열(작업·미리보기/목록·실행/G코드). AutomationId 는 `milling.*` | — |
+| 터치 화면 | `MillingWizardView.xaml`(머리말 + 세 열 배치 — `milling.setup.scroll`·`milling.center.scroll`) + `MillingSetupPanel`·`MillingCutPanel`·`MillingJobPanel`·`MillingRunPanel`·`MillingStyles`. AutomationId 는 `milling.*` | — |
 | 시험 | 단위(추천·안전·작업·해설·공중 주행) + `Tests/GrblPilot.IntegrationTests/ViewModel/MillingViewModelTests`(실제 프로토콜·잡 러너로 잡 조립·게이트·공중 주행·적재·일시정지/정지) + `Tests/GrblPilot.UITests/Scenarios/MillingWizardUiTests`(화면 전수·조작·공중 주행 → 적재) + `Tests/GrblPilot.RealMachineTests/MillingAirRunRealMachineTests`(실기 공중 주행 — 두 번째 게이트) | — |
 
 - 프로그램 전송 경로는 `IJobRunner.LoadProgram` 하나만 둔다. 화면이 직접 스트리밍하지 않는다.

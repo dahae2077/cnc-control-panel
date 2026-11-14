@@ -47,6 +47,33 @@ public class MillingJobTests
     }
 
     [Fact]
+    public void Move_TakesThePlaceItIsGiven()
+    {
+        MillingJob job = Empty().Add(Face(depth: 2)).Add(Pocket(depth: 3)).Move(1, 0);
+
+        job.Operations[0].Operation.Should().Be(MillingOperation.RectangularPocket);
+        job.Operations[1].Operation.Should().Be(MillingOperation.Face);
+    }
+
+    [Fact]
+    public void Move_ToItsOwnPlace_ChangesNothing()
+    {
+        MillingJob job = Empty().Add(Face()).Add(Pocket());
+
+        MillingJob moved = job.Move(1, 1);
+
+        moved.Operations.Should().ContainInOrder(job.Operations);
+    }
+
+    [Fact]
+    public void Move_UnknownIndex_Throws()
+    {
+        Action move = () => Empty().Add(Face()).Move(0, 3);
+
+        move.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
     public void RemoveAt_UnknownIndex_Throws()
     {
         Action remove = () => Empty().RemoveAt(0);

@@ -1,0 +1,84 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+      The milling page's own field look, shared by its four panels. It lives in one dictionary because a
+      StaticResource is resolved while a panel's own file is parsed — a panel cannot borrow a key from the
+      page that hosts it, so every panel merges this one.
+    -->
+
+    <!--
+      This page's own field label: the shell's FieldLabel, wrapping, and tall enough for the two lines a
+      long one takes. The cut settings sit two-up, where a single line ("플런지 이송 (mm/min)") was cut off —
+      and where a label that wrapped pushed its own field below the one beside it, leaving the rows out of
+      line. Shadowing the key here keeps both fixes on this page: the probing widget on the main screen
+      sizes itself to its labels, so a global change would move that column.
+    -->
+    <Style x:Key="FieldLabel" TargetType="{x:Type TextBlock}">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="Foreground" Value="{StaticResource PanelTextSecondaryBrush}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="0,0,10,0" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="MinHeight" Value="42" />
+    </Style>
+
+    <!-- A label that sits over a box rather than beside it, so the box can be narrow. -->
+    <Style x:Key="FieldCaption" TargetType="{x:Type TextBlock}">
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Foreground" Value="{StaticResource PanelTextSecondaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0,0,0,2" />
+    </Style>
+
+    <!-- A compact field: 28px, no clear button, no focus chrome. -->
+    <Style x:Key="TouchFieldCompact" TargetType="{x:Type TextBox}"
+           BasedOn="{StaticResource {x:Type TextBox}}">
+        <Setter Property="Height" Value="28" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="TextAlignment" Value="Right" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template" Value="{StaticResource FieldBox}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    </Style>
+
+    <!--
+      A dimension box on the drawing. FieldBox (the shell's own field template) is what it wears: the
+      theme's TextBox template puts a clear button inside the field and restyles it on focus, which in a
+      box this narrow takes room from the number and moves it. Its size is fixed for the same reason —
+      the panel places a box from its measured size.
+    -->
+    <Style x:Key="MillingDimField" TargetType="{x:Type TextBox}"
+           BasedOn="{StaticResource {x:Type TextBox}}">
+        <Setter Property="Width" Value="56" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="TextAlignment" Value="Right" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template" Value="{StaticResource FieldBox}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    </Style>
+
+    <!--
+      A chip: a radio that fits in the setup column, where six operations and five materials have to be
+      on screen at once. The shell's TouchRadio is a fingertip tall (44px) — right for a full-width list,
+      too tall for a column of them.
+    -->
+    <Style x:Key="MillingChip" TargetType="{x:Type RadioButton}"
+           BasedOn="{StaticResource {x:Type RadioButton}}">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="Margin" Value="0,0,6,4" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <!-- A chip with a picture: still a fingertip target, but two of them fit in the column. -->
+    <Style x:Key="MillingTile" TargetType="{x:Type RadioButton}"
+           BasedOn="{StaticResource TouchRadio}">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Margin" Value="0,0,6,2" />
+    </Style>
+
+</ResourceDictionary>

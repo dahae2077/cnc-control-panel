@@ -15,12 +15,13 @@ namespace GrblPilot.Core.Milling;
 /// <para>
 /// The numbers are <em>provisional defaults</em> for a 6 mm end mill, about 60–70% of a handbook. They
 /// are here to give a first-time operator a safe starting point, not to be right for every machine: the
-/// adjustment path is the settings file (<c>Milling:Feeds</c>), then the console's "slower / faster"
-/// buttons, not a source change.
+/// adjustment path is the settings file (<c>Milling:Feeds</c>, read by the head that owns the file), then
+/// the console's "slower / faster" buttons, not a source change.
 /// </para>
 /// <para>
 /// The tables are immutable and hold no machine state; the app registers one as
-/// <see cref="IMillingLibrary"/> so a test can substitute another.
+/// <see cref="IMillingLibrary"/> so a test can substitute another. <see cref="Shipped"/> is the table
+/// the settings file is read over — a row the file leaves out keeps its shipped numbers.
 /// </para>
 /// </remarks>
 public sealed class MillingLibrary : IMillingLibrary
@@ -83,8 +84,35 @@ public sealed class MillingLibrary : IMillingLibrary
         new() { Kind = MillingToolKind.Drill, Diameter = 6, FluteLength = 30 },
     ];
 
+    /// <summary>
+    /// The rows shipped with the application, by material: the table a settings file is read over.
+    /// </summary>
+    public static IReadOnlyList<MillingFeedPreset> Shipped => Table;
+
+    private readonly IReadOnlyList<MillingFeedPreset> _presets;
+
+    /// <summary>The shipped table.</summary>
+    public MillingLibrary()
+        : this(Table)
+    {
+    }
+
+    /// <summary>
+    /// A table of the caller's own — the shipped rows with whatever the settings file changed.
+    /// </summary>
+    /// <param name="presets">One row per material, each with the numbers a cut starts from.</param>
+    public MillingLibrary(IEnumerable<MillingFeedPreset> presets)
+    {
+        ArgumentNullException.ThrowIfNull(presets);
+
+        _presets = presets.ToArray();
+
+        if (_presets.Count == 0)
+            throw new ArgumentException("The milling library needs at least one feed row.", nameof(presets));
+    }
+
     /// <inheritdoc />
-    public IReadOnlyList<MillingFeedPreset> Presets => Table;
+    public IReadOnlyList<MillingFeedPreset> Presets => _presets;
 
     /// <inheritdoc />
     public IReadOnlyList<MillingTool> Tools => ToolTable;
@@ -92,7 +120,7 @@ public sealed class MillingLibrary : IMillingLibrary
     /// <inheritdoc />
     public MillingFeedPreset For(MillingMaterial material)
     {
-        foreach (MillingFeedPreset preset in Table)
+        foreach (MillingFeedPreset preset in _presets)
         {
             if (preset.Material == material)
                 return preset;

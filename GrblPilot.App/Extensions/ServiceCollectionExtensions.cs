@@ -46,6 +46,15 @@ public static class ServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddGrblPilotHost(this IServiceCollection services)
     {
+        // The recommendation's speed table: the shipped rows with the settings file's own overrides
+        // (Milling:Feeds). Registered here, in the head that owns appsettings, so the feature module's
+        // shipped table stays the default for a host without a settings file.
+        services.AddSingleton<Core.Milling.IMillingLibrary>(provider =>
+            new Core.Milling.MillingLibrary(
+                provider.GetService<Microsoft.Extensions.Configuration.IConfiguration>() is { } configuration
+                    ? MillingFeeds.Read(configuration)
+                    : Core.Milling.MillingLibrary.Shipped));
+
         // App-layer implementations of the shared contracts.
         services.AddSingleton<IAppConfigService, AppConfigService>();
         services.AddSingleton<IMessageBoxService, MessageBoxService>();
