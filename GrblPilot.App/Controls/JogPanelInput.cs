@@ -30,6 +30,22 @@ public static class JogPanelInput
         DependencyProperty.RegisterAttached("Target", typeof(JogViewModel), typeof(JogPanelInput),
             new PropertyMetadata(null, OnTargetChanged));
 
+    /// <summary>
+    /// Marks a jog panel that is <b>inside another one</b> — the probing dialog carries the panel so
+    /// the operator can move between probes. The probing entry is hidden there: it would open a
+    /// second probing dialog on top of the one it was pressed in.
+    /// </summary>
+    public static readonly DependencyProperty EmbeddedProperty =
+        DependencyProperty.RegisterAttached("Embedded", typeof(bool), typeof(JogPanelInput),
+            new PropertyMetadata(false));
+
+    /// <summary>Whether the panel is hosted inside another surface rather than standing alone.</summary>
+    public static bool GetEmbedded(DependencyObject panel) => (bool)panel.GetValue(EmbeddedProperty);
+
+    /// <summary>Marks (or unmarks) a jog panel as embedded — see <see cref="EmbeddedProperty"/>.</summary>
+    public static void SetEmbedded(DependencyObject panel, bool value) =>
+        panel.SetValue(EmbeddedProperty, value);
+
     private static readonly Dictionary<Key, Func<JogViewModel, ICommand>> JogKeys = new()
     {
         [Key.Left] = jog => jog.JogXMinusCommand,

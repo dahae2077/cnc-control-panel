@@ -124,6 +124,55 @@ public sealed class ProbingUiTests(ITestOutputHelper output) : UiTestBase(output
         });
 
     /// <summary>
+    /// The dialog carries the jog panel: a modal blocks the shell's own keypad, and positioning the
+    /// head before a probe is the same setup step — closing and reopening the dialog between probes is
+    /// what the field flow cannot afford.
+    /// </summary>
+    [Fact]
+    public void TheProbingDialog_CarriesTheJogPanel() =>
+        RunScenario("probing-jog-panel", (session, artifacts) =>
+        {
+            using var simulator = new SimulatorFixture(session.Log);
+            Connect(session, simulator);
+
+            session.OpenProbing(ui =>
+            {
+                // The keys are the dialog's own — the shell's copy is behind the modal.
+                foreach (string id in new[] { "jog.button.x.minus", "jog.button.x.plus",
+                                              "jog.button.y.minus", "jog.button.y.plus",
+                                              "jog.button.z.minus", "jog.button.z.plus",
+                                              "jog.button.center", "jog.combo.step", "jog.box.feed" })
+                {
+                    ui.IsVisibleAndSized(id).Should().BeTrue(
+                        $"'{id}' must be on screen in the probing dialog\n{session.DumpState()}");
+                }
+
+                // The panel's own way into probing is left out here: pressing it would open a second
+                // dialog on top of the one it was pressed in.
+                ui.Require<Button>("jog.button.probing").IsVisible.Should().BeFalse();
+
+                // A key really moves the head: the 1.0 mm step is the selector's fifth entry
+                // (continuous first, then the presets in JogViewModel.JogSteps order).
+                session.Main.Jog.JogStepIndex = 4;
+
+                ui.Require<Button>("jog.button.x.plus").IsEnabled.Should().BeTrue(
+                    $"the jog key must be live while the dialog is up\n{session.DumpState()}");
+
+                session.Main.Jog.JogXPlusCommand.Execute(null);
+
+                session.Ui.WaitFor(() => Math.Abs(session.Main.Status.MposX - 1.0) < 0.01,
+                        TimeSpan.FromSeconds(10))
+                    .Should().BeTrue($"the jog key must move the machine one step\n{session.DumpState()}");
+
+                // A modal window is not drawn by a RenderTargetBitmap and the dialog has no background
+                // of its own, so what comes back is the panels over transparency — the artifact is the
+                // two columns side by side, which is the claim.
+                ui.Capture(artifacts.ScreenPath);
+                Output.WriteLine($"X after one jog: {session.Main.Status.MposX:F3}");
+            }).Should().NotBeNull("the jog panel's probing button must open the dialog");
+        });
+
+    /// <summary>
     /// Stands the machine where a downward probe has somewhere to go. A real machine homes to the top of
     /// its travel and works below it; the simulator starts at its origin, which is the bottom, so a
     /// <c>-Z</c> probe from there would have nowhere to move.

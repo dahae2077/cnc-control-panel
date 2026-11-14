@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:GrblPilot.App.Controls"
+             xmlns:jog="clr-namespace:GrblPilot.App.Features.Jog"
              xmlns:vm="clr-namespace:GrblPilot.UI.Features.Probing;assembly=GrblPilot.UI"
              AutomationProperties.AutomationId="probing.view">
 
@@ -9,9 +10,10 @@
       Probing widget — which way the probe moves, what it is looking for, the feed / distance the move
       uses, and the work zero its result sets.
 
-      It used to be a rail tab; it is a widget on the main screen now (GrblTabView's widget column,
-      between the overrides and the macros), because probing is a machine action an operator reaches
-      for while setting a job up rather than a screen of its own.
+      It used to be a rail tab; it is a modal now, opened from the jog panel's button, and it carries
+      the jog panel beside the probe: a modal blocks the shell's own jog panel, and positioning the
+      head before a probe is the same setup step as the probe itself. The direction pad below is the
+      probing one — which way the probe travels — not a jog key.
 
       The direction was a drop-down. On a touch panel that is tap-open-tap-item for a choice the
       operator makes between probes, so it is a pad of buttons laid out exactly like the jog pad
@@ -57,10 +59,16 @@
         </Style>
     </UserControl.Resources>
 
-    <Border Padding="5" Margin="0,0,0,4"
-            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
-            Background="#2D2D2D">
-        <StackPanel>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" Padding="5" Margin="0,0,0,4"
+                BorderBrush="#555" BorderThickness="1" CornerRadius="3"
+                Background="#2D2D2D">
+            <StackPanel>
             <Grid Margin="0,0,0,6">
                 <TextBlock Text="{DynamicResource Menu_Probing}" FontWeight="Bold" FontSize="15"
                            Foreground="#E8E8E8" VerticalAlignment="Center" />
@@ -212,6 +220,18 @@
                     Content="{DynamicResource Probing_SetZero}"
                     Command="{Binding SetZeroCommand}"
                     AutomationProperties.AutomationId="probing.button.setZero" />
-        </StackPanel>
-    </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- The jog panel, because the dialog blocks the shell's own one: the operator positions the
+             head, probes, nudges, probes again — one setup step, so it must not mean closing the
+             dialog between probes. It is the same JogViewModel the shell's panel drives, so the step
+             and feed carry over. Embedded="True" drops the panel's own probing entry, which would
+             open a second dialog over this one. -->
+        <Border Grid.Column="1" Padding="0" Margin="6,0,0,4" VerticalAlignment="Top"
+                Visibility="{Binding HasJog, Converter={StaticResource BoolToVisibility}}">
+            <jog:JogView DataContext="{Binding Jog}"
+                         controls:JogPanelInput.Embedded="True" />
+        </Border>
+    </Grid>
 </UserControl>

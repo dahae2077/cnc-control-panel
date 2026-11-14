@@ -165,10 +165,11 @@ public sealed class WindowService : IWindowService
                 break;
             case ProbingViewModel:
                 // The probing panel is one modal action, opened from the jog panel's own button. It
-                // keeps the panel's natural width (the 320px widget column it used to live in) and
-                // the room its direction pad, three fields and result line need.
+                // carries the jog panel beside the probe — the modal blocks the shell's one, and
+                // positioning the head is part of the same setup step — so it is two widget columns
+                // wide and as tall as the probing panel's pad, fields and result line.
                 window = Host(new ProbingPanelView(), "dialog.probing",
-                    Text("Menu_Probing", "Probing"), 360, 720);
+                    Text("Menu_Probing", "Probing"), 680, 720);
                 break;
             default:
                 window = null!;

@@ -13,6 +13,7 @@ using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.Probing;
 using GrblPilot.Core.Protocol;
+using GrblPilot.UI.Features.Jog;
 using GrblPilot.UI.Services;
 
 using GrblPilot.Core.GCode.Data;
@@ -79,6 +80,32 @@ public partial class ProbingViewModel : ObservableObject, IClosableDialog
     /// <summary>Close the probing dialog — the panel is a modal now, so it needs its own way out.</summary>
     [RelayCommand]
     private void Close() => OnClose?.Invoke();
+
+    // ── The jog panel the dialog carries ────────────────
+
+    /// <summary>The jog panel's ViewModel; assigned by the shell — see <see cref="Jog"/>.</summary>
+    private JogViewModel? _jog;
+
+    /// <summary>
+    /// The jog panel's ViewModel, shown beside the probe so the operator can move the head between
+    /// probes: the modal blocks the shell's own jog panel, and positioning before a probe is part of
+    /// the same setup step. The shell assigns it (a feature never reaches into another feature's
+    /// ViewModel) — the same join as <see cref="GrblPilot.UI.Features.Jog.JogViewModel.ProbingRequested"/>,
+    /// in the other direction. Null (a panel hosted on its own, as some tests do) leaves the column
+    /// out rather than showing dead keys.
+    /// </summary>
+    public JogViewModel? Jog
+    {
+        get => _jog;
+        set
+        {
+            if (SetProperty(ref _jog, value))
+                OnPropertyChanged(nameof(HasJog));
+        }
+    }
+
+    /// <summary>Whether the dialog has a jog panel to show.</summary>
+    public bool HasJog => _jog is not null;
 
     // ── Direction pad ───────────────────────────────────
 

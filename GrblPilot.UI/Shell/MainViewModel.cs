@@ -108,6 +108,10 @@ public partial class MainViewModel : ObservableObject
         // tool windows the button is a no-op rather than a dead binding.
         Jog.ProbingRequested = () => ToolWindows?.OpenProbingCommand.Execute(null);
 
+        // ... and the other way round: the dialog carries the jog panel, because a modal blocks the
+        // shell's one and positioning before a probe is the same setup step. Same join, same reason.
+        Probing.Jog = Jog;
+
         // The main window dims itself while a modal is up — the "why did the panel stop answering"
         // cue. The state lives in a framework-agnostic service, so the shell mirrors it into a
         // bindable flag instead of asking a window.
