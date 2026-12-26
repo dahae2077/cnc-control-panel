@@ -16,63 +16,95 @@
       {DynamicResource SystemControlBackgroundChromeMediumBrush}, an Avalonia theme key that does not
       exist in WPF, which is why this panel used to paint itself with the system control colour.
     -->
-    <StackPanel Margin="16">
-
-        <TextBlock Text="{DynamicResource Connection_StreamType}"
-                   FontWeight="SemiBold" Margin="0,0,0,4" />
-        <ComboBox ItemsSource="{Binding StreamTypes}"
-                  SelectedItem="{Binding StreamType}"
-                  IsEnabled="{Binding IsNotConnected}"
-                  MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
-                  AutomationProperties.AutomationId="connection.combo.streamType" />
-
-        <!-- Serial: port name and baud rate -->
-        <StackPanel Visibility="{Binding IsSerial, Converter={StaticResource BoolToVisibility}}">
-            <TextBlock Text="{DynamicResource App_Port}"
-                       FontWeight="SemiBold" Margin="0,0,0,4" />
-            <TextBox Text="{Binding PortName, UpdateSourceTrigger=PropertyChanged}"
-                     IsEnabled="{Binding IsNotConnected}"
-                     MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
-                     AutomationProperties.AutomationId="connection.box.portName" />
-
-            <TextBlock Text="{DynamicResource App_Baud}"
-                       FontWeight="SemiBold" Margin="0,0,0,4" />
-            <ComboBox ItemsSource="{Binding BaudRates}"
-                      SelectedItem="{Binding BaudRate}"
-                      IsEnabled="{Binding IsNotConnected}"
-                      MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
-                      AutomationProperties.AutomationId="connection.combo.baud" />
-        </StackPanel>
-
-        <!-- Network: host / IP and port (telnet, raw TCP, WebSocket) -->
-        <StackPanel Visibility="{Binding IsNetwork, Converter={StaticResource BoolToVisibility}}">
-            <TextBlock Text="{DynamicResource Connection_Host}"
-                       FontWeight="SemiBold" Margin="0,0,0,4" />
-            <TextBox Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}"
-                     IsEnabled="{Binding IsNotConnected}"
-                     MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
-                     AutomationProperties.AutomationId="connection.box.host" />
-
-            <TextBlock Text="{DynamicResource App_Port}"
-                       FontWeight="SemiBold" Margin="0,0,0,4" />
-            <TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}"
-                     IsEnabled="{Binding IsNotConnected}"
-                     MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
-                     AutomationProperties.AutomationId="connection.box.port" />
-        </StackPanel>
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="16">
 
         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-            <Button Content="{DynamicResource Connection_ConnectButton}" MinWidth="90" Margin="0,0,8,0"
+            <Button Content="{DynamicResource Connection_DiscoverButton}" MinWidth="100" Margin="0,0,8,0"
+                    Command="{Binding DiscoverCommand}"
+                    IsEnabled="{Binding CanDiscover}"
+                    AutomationProperties.AutomationId="connection.button.discover" />
+            <TextBlock Text="{Binding DiscoveryStatus}" VerticalAlignment="Center"
+                       AutomationProperties.AutomationId="connection.text.discoveryStatus" />
+        </StackPanel>
+
+        <Grid MinHeight="180" Height="180" Margin="0,0,0,12">
+            <ListBox ItemsSource="{Binding DiscoveredControllers}"
+                     SelectedItem="{Binding SelectedDiscoveredController}"
+                     DisplayMemberPath="DisplayName"
+                     IsEnabled="{Binding IsNotConnected}"
+                     MinWidth="240"
+                     MouseDoubleClick="DiscoveredControllers_MouseDoubleClick"
+                     AutomationProperties.AutomationId="connection.list.discovered" />
+
+            <TextBlock Text="{DynamicResource Connection_Discovering}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       IsHitTestVisible="False"
+                       Visibility="{Binding IsInitialDiscovering, Converter={StaticResource BoolToVisibility}}"
+                       AutomationProperties.AutomationId="connection.text.discovering" />
+        </Grid>
+
+        <Expander Header="{DynamicResource Connection_Advanced}"
+                  IsExpanded="False"
+                  Margin="0,0,0,12"
+                  AutomationProperties.AutomationId="connection.expander.advanced">
+            <StackPanel Margin="0,8,0,0">
+                <TextBlock Text="{DynamicResource Connection_StreamType}"
+                           FontWeight="SemiBold" Margin="0,0,0,4" />
+                <ComboBox ItemsSource="{Binding StreamTypes}"
+                          SelectedItem="{Binding StreamType}"
+                          IsEnabled="{Binding IsNotConnected}"
+                          MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                          AutomationProperties.AutomationId="connection.combo.streamType" />
+
+                <!-- Serial: port name and baud rate -->
+                <StackPanel Visibility="{Binding IsSerial, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="{DynamicResource App_Port}"
+                               FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <TextBox Text="{Binding PortName, UpdateSourceTrigger=PropertyChanged}"
+                             IsEnabled="{Binding IsNotConnected}"
+                             MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                             AutomationProperties.AutomationId="connection.box.portName" />
+
+                    <TextBlock Text="{DynamicResource App_Baud}"
+                               FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <ComboBox ItemsSource="{Binding BaudRates}"
+                              SelectedItem="{Binding BaudRate}"
+                              IsEnabled="{Binding IsNotConnected}"
+                              MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                              AutomationProperties.AutomationId="connection.combo.baud" />
+                </StackPanel>
+
+                <!-- Network: host / IP and port (telnet, raw TCP, WebSocket) -->
+                <StackPanel Visibility="{Binding IsNetwork, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="{DynamicResource Connection_Host}"
+                               FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <TextBox Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}"
+                             IsEnabled="{Binding IsNotConnected}"
+                             MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                             AutomationProperties.AutomationId="connection.box.host" />
+
+                    <TextBlock Text="{DynamicResource App_Port}"
+                               FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}"
+                             IsEnabled="{Binding IsNotConnected}"
+                             MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                             AutomationProperties.AutomationId="connection.box.port" />
+                </StackPanel>
+            </StackPanel>
+        </Expander>
+
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <Button Content="{DynamicResource Connection_ConnectButton}" MinWidth="90"
                     Command="{Binding ConnectCommand}"
                     IsEnabled="{Binding IsNotConnected}"
                     AutomationProperties.AutomationId="connection.button.connect" />
-            <Button Content="{DynamicResource Connection_DisconnectButton}" MinWidth="90"
-                    Command="{Binding DisconnectCommand}"
-                    IsEnabled="{Binding IsConnected}"
-                    AutomationProperties.AutomationId="connection.button.disconnect" />
         </StackPanel>
 
-        <TextBlock Text="{Binding LastError}" Foreground="Red" TextWrapping="Wrap"
-                   AutomationProperties.AutomationId="connection.text.error" />
-    </StackPanel>
+            <TextBlock Text="{Binding LastError}" Foreground="Red" TextWrapping="Wrap"
+                       AutomationProperties.AutomationId="connection.text.error" />
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>

@@ -36,10 +36,12 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Communication;
 using GrblPilot.Infrastructure;
+using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.Connection;
 
@@ -54,12 +56,23 @@ namespace GrblPilot.UI.Features.Connection;
 /// over that one string so the connection dialog can offer an IP and a port as separate fields without
 /// a second source of truth that could drift from it.
 /// </remarks>
-public partial class ConnectionViewModel : ObservableObject
+public partial class ConnectionViewModel : ObservableObject, IClosableDialog
 {
+    /// <summary>Default interval between background discovery polls while the dialog is open.</summary>
+    public static readonly TimeSpan DefaultPollInterval = TimeSpan.FromSeconds(3);
+
     /// <summary>Host offered when a network connection is first selected.</summary>
     private const string DefaultHost = "192.168.1.1";
 
     private readonly ICommunicationService _commService;
+    private readonly IGrblHalDiscoveryService? _discoveryService;
+    private CancellationTokenSource? _pollingCts;
+    private Task? _pollingTask;
+    private bool _hasCompletedInitialDiscovery;
+    private bool _hasAttemptedSingleAutoConnect;
+
+    /// <inheritdoc />
+    public Action? OnClose { get; set; }
 
     /// <summary>
     /// Baud rates offered by the connection settings dialog. Items are integers so the
@@ -68,17 +81,17 @@ public partial class ConnectionViewModel : ObservableObject
     public IReadOnlyList<int> BaudRates { get; } = [9600, 38400, 115200, 230400];
 
     /// <summary>
-    /// Stream types offered by the connection settings dialog: a serial port, telnet, raw TCP or a
-    /// WebSocket — the four ways a controller is reached over a cable or the network. Items are the
-    /// enum values themselves so the combo box can bind the selection straight to
-    /// <see cref="StreamType"/>.
+    /// Stream types offered by the connection settings dialog: Serial and Ethernet (Raw TCP).
     /// </summary>
     public IReadOnlyList<StreamType> StreamTypes { get; } =
-        [StreamType.Serial, StreamType.Telnet, StreamType.Tcp, StreamType.WebSocket];
+        [StreamType.Serial, StreamType.Tcp];
 
-    public ConnectionViewModel(ICommunicationService commService)
+    public ConnectionViewModel(
+        ICommunicationService commService,
+        IGrblHalDiscoveryService? discoveryService = null)
     {
         _commService = commService;
+        _discoveryService = discoveryService;
 
         // The service is the source of truth for the link: it raises Connected when a stream opens
         // and Disconnected when one fails to or the operator closes it. Everything that only means
@@ -88,8 +101,25 @@ public partial class ConnectionViewModel : ObservableObject
         commService.Disconnected += (_, _) => IsConnected = false;
     }
 
+    /// <summary>Controllers found by the most recent UDP discovery scan.</summary>
+    public ObservableCollection<DiscoveredController> DiscoveredControllers { get; } = [];
+
+    [ObservableProperty]
+    private DiscoveredController? _selectedDiscoveredController;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanDiscover))]
+    private bool _isDiscovering;
+
+    [ObservableProperty]
+    private bool _isInitialDiscovering;
+
+    [ObservableProperty]
+    private string _discoveryStatus = string.Empty;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNotConnected))]
+    [NotifyPropertyChangedFor(nameof(CanDiscover))]
     private bool _isConnected;
 
     [ObservableProperty]
@@ -112,6 +142,9 @@ public partial class ConnectionViewModel : ObservableObject
     /// <summary>Inverse of IsConnected for UI bindings that need a "can connect" guard.</summary>
     public bool IsNotConnected => !IsConnected;
 
+    /// <summary>True when a UDP controller scan can be started.</summary>
+    public bool CanDiscover => IsNotConnected && !IsDiscovering && _discoveryService is not null;
+
     /// <summary>True when the selected stream is a serial port (the dialog shows port name + baud).</summary>
     public bool IsSerial => StreamType == StreamType.Serial;
 
@@ -129,7 +162,7 @@ public partial class ConnectionViewModel : ObservableObject
 
     /// <summary>
     /// TCP port of the network link, read and written through <see cref="ConnectionString"/>. Falls back
-    /// to the stream type's default port (23 / 5000 / 81) when the string carries none.
+    /// to the stream type's default port (23 / 8887 / 81) when the string carries none.
     /// </summary>
     public int Port
     {
@@ -139,6 +172,263 @@ public partial class ConnectionViewModel : ObservableObject
             return port > 0 ? port : DefaultPort(StreamType);
         }
         set => ConnectionString = ComposeEndpoint(StreamType, Host, value);
+    }
+
+    /// <summary>
+    /// Starts asynchronous background discovery polling while the connection dialog is open.
+    /// Shows the initial centered indicator (<see cref="IsInitialDiscovering"/>) only for the
+    /// first scan; subsequent polls update the list silently.
+    /// </summary>
+    public void StartDiscoveryPolling(TimeSpan? pollInterval = null)
+    {
+        StopDiscoveryPolling();
+
+        if (_discoveryService is null || IsConnected)
+            return;
+
+        _hasCompletedInitialDiscovery = false;
+        _hasAttemptedSingleAutoConnect = false;
+        _pollingCts = new CancellationTokenSource();
+        CancellationToken ct = _pollingCts.Token;
+        TimeSpan interval = pollInterval is { } p && p >= TimeSpan.Zero ? p : DefaultPollInterval;
+
+        _pollingTask = PollDiscoveryLoopAsync(interval, ct);
+    }
+
+    /// <summary>
+    /// Stops background discovery polling when the connection dialog closes.
+    /// </summary>
+    public void StopDiscoveryPolling()
+    {
+        CancellationTokenSource? cts = _pollingCts;
+        _pollingCts = null;
+        _pollingTask = null;
+        IsInitialDiscovering = false;
+
+        if (cts is not null)
+        {
+            cts.Cancel();
+            cts.Dispose();
+        }
+    }
+
+    private async Task PollDiscoveryLoopAsync(TimeSpan interval, CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested && IsNotConnected)
+            {
+                await RunDiscoveryAsync(isPoll: true, ct);
+
+                if (ct.IsCancellationRequested || IsConnected)
+                    break;
+
+                if (interval > TimeSpan.Zero)
+                    await Task.Delay(interval, ct);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Dialog closed or polling restarted.
+        }
+        finally
+        {
+            IsInitialDiscovering = false;
+        }
+    }
+
+    /// <summary>
+    /// Broadcasts a GrblHAL UDP discovery probe and populates <see cref="DiscoveredControllers"/>.
+    /// </summary>
+    [RelayCommand]
+    private async Task DiscoverAsync(CancellationToken ct)
+    {
+        await RunDiscoveryAsync(isPoll: false, ct);
+    }
+
+    private async Task RunDiscoveryAsync(bool isPoll, CancellationToken ct)
+    {
+        if (_discoveryService is null)
+        {
+            DiscoveryStatus = "Discovery service unavailable.";
+            return;
+        }
+
+        bool showInitialOverlay = !_hasCompletedInitialDiscovery;
+        IsDiscovering = true;
+        if (showInitialOverlay)
+            IsInitialDiscovering = true;
+
+        if (!isPoll)
+        {
+            LastError = string.Empty;
+            DiscoveryStatus = "Scanning...";
+        }
+
+        try
+        {
+            IReadOnlyList<DiscoveredController> found = await _discoveryService
+                .DiscoverAsync(ct: ct);
+
+            ApplyDiscoveredControllers(found, preserveSelection: isPoll);
+            _hasCompletedInitialDiscovery = true;
+
+            if (ShouldAutoConnectSingle(found, isPoll))
+            {
+                if (isPoll)
+                    _hasAttemptedSingleAutoConnect = true;
+
+                DiscoveredController single = found[0];
+                SelectedDiscoveredController = single;
+                if (TryApplyEndpoint(single))
+                    await ConnectAsync(ct);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            if (!isPoll)
+                DiscoveryStatus = "Scan canceled.";
+        }
+        catch (Exception ex)
+        {
+            _hasCompletedInitialDiscovery = true;
+            if (!isPoll)
+            {
+                DiscoveryStatus = string.Empty;
+                LastError = ex.Message;
+            }
+        }
+        finally
+        {
+            if (showInitialOverlay)
+                IsInitialDiscovering = false;
+            IsDiscovering = false;
+        }
+    }
+
+    private bool ShouldAutoConnectSingle(IReadOnlyList<DiscoveredController> found, bool isPoll) =>
+        IsNotConnected
+        && found.Count == 1
+        && found[0].HasConnectablePort
+        && (!isPoll || !_hasAttemptedSingleAutoConnect);
+
+    /// <summary>
+    /// Scans the local network for a GrblHAL controller and opens a Raw TCP connection to the first
+    /// connectable one.
+    /// </summary>
+    public async Task<bool> TryAutoConnectDiscoveredAsync(
+        TimeSpan? timeout = null,
+        int port = GrblHalDiscoveryProtocol.DefaultPort,
+        CancellationToken ct = default)
+    {
+        if (_discoveryService is null || IsConnected)
+            return false;
+
+        IsDiscovering = true;
+        try
+        {
+            IReadOnlyList<DiscoveredController> found = await _discoveryService
+                .DiscoverAsync(timeout, port, ct);
+
+            ApplyDiscoveredControllers(found, preserveSelection: false);
+
+            DiscoveredController? target = found.FirstOrDefault(c => c.HasConnectablePort);
+            if (target is null)
+                return false;
+
+            SelectedDiscoveredController = target;
+            if (!TryApplyEndpoint(target))
+                return false;
+
+            await ConnectAsync(ct);
+            return IsConnected;
+        }
+        finally
+        {
+            IsDiscovering = false;
+        }
+    }
+
+    private void ApplyDiscoveredControllers(IReadOnlyList<DiscoveredController> found, bool preserveSelection)
+    {
+        if (preserveSelection)
+        {
+            SyncDiscoveredControllers(found);
+            DiscoveryStatus = found.Count == 0
+                ? "No GrblHAL controllers found."
+                : $"{found.Count} controller(s) found.";
+            return;
+        }
+
+        DiscoveredControllers.Clear();
+        foreach (DiscoveredController controller in found)
+            DiscoveredControllers.Add(controller);
+
+        if (found.Count == 0)
+        {
+            SelectedDiscoveredController = null;
+            DiscoveryStatus = "No GrblHAL controllers found.";
+            return;
+        }
+
+        DiscoveryStatus = $"{found.Count} controller(s) found.";
+        DiscoveredController preferred = found.FirstOrDefault(c => c.HasConnectablePort) ?? found[0];
+        SelectedDiscoveredController = preferred;
+        TryApplyEndpoint(preferred);
+    }
+
+    private void SyncDiscoveredControllers(IReadOnlyList<DiscoveredController> found)
+    {
+        DiscoveredController? previous = SelectedDiscoveredController;
+
+        for (int i = DiscoveredControllers.Count - 1; i >= 0; i--)
+        {
+            if (!found.Contains(DiscoveredControllers[i]))
+                DiscoveredControllers.RemoveAt(i);
+        }
+
+        for (int i = 0; i < found.Count; i++)
+        {
+            DiscoveredController item = found[i];
+            int existingIndex = DiscoveredControllers.IndexOf(item);
+            if (existingIndex < 0)
+                DiscoveredControllers.Insert(i, item);
+            else if (existingIndex != i)
+                DiscoveredControllers.Move(existingIndex, i);
+        }
+
+        if (previous is not null && !DiscoveredControllers.Contains(previous))
+            SelectedDiscoveredController = null;
+    }
+
+    /// <summary>
+    /// Connects to the specified discovered controller (e.g. on list double-click) and closes the
+    /// connection dialog if the connection succeeds.
+    /// </summary>
+    [RelayCommand]
+    private async Task ConnectControllerAsync(DiscoveredController? controller, CancellationToken ct)
+    {
+        if (controller is null || IsConnected)
+            return;
+
+        SelectedDiscoveredController = controller;
+        await ConnectAsync(ct);
+    }
+
+    private bool TryApplyEndpoint(DiscoveredController controller)
+    {
+        if (!controller.TryGetPreferredEndpoint(out StreamType type, out string endpoint, out _))
+            return false;
+
+        StreamType = type;
+        ConnectionString = endpoint;
+        return true;
+    }
+
+    partial void OnSelectedDiscoveredControllerChanged(DiscoveredController? value)
+    {
+        if (value is not null)
+            TryApplyEndpoint(value);
     }
 
     /// <summary>
@@ -153,7 +443,7 @@ public partial class ConnectionViewModel : ObservableObject
         {
             await _commService.ConnectAsync(StreamType, ConnectionString, ct);
 
-            if (_commService.LastError != null)
+            if (!string.IsNullOrEmpty(_commService.LastError))
             {
                 LastError = _commService.LastError;
             }
@@ -162,6 +452,10 @@ public partial class ConnectionViewModel : ObservableObject
                 // IsConnected comes from the service's own Connected/Disconnected events, so a
                 // stream that never opened has already reported it.
                 LastError = "Connection failed — stream not open.";
+            }
+            else
+            {
+                OnClose?.Invoke();
             }
         }
         catch (Exception ex)
@@ -227,7 +521,7 @@ public partial class ConnectionViewModel : ObservableObject
     private static int DefaultPort(StreamType type) => type switch
     {
         StreamType.Telnet => 23,
-        StreamType.Tcp => 5000,
+        StreamType.Tcp => 8887,
         StreamType.WebSocket => 81,
         _ => 0,
     };
