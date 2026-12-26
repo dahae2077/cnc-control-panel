@@ -91,12 +91,14 @@ public partial class SettingsViewModel : ObservableObject
 
     public SettingsViewModel(IControllerSettings settings, ICommunicationService commService,
                              IFileDialogService? fileDialog = null,
-                             ILocalizationService? localization = null)
+                             ILocalizationService? localization = null,
+                             StepperCalibrationViewModel? stepperCalibration = null)
     {
         _settings = settings;
         _commService = commService;
         _fileDialog = fileDialog;
         _localization = localization;
+        StepperCalibration = stepperCalibration;
         _syncContext = SynchronizationContext.Current;
 
         // Auto-load settings when connection is established
@@ -108,6 +110,11 @@ public partial class SettingsViewModel : ObservableObject
         if (commService.ActiveStream?.IsOpen == true)
             OnConnected(this, EventArgs.Empty);
     }
+
+    // ── Embedded sub-panels ─────────────────────────────
+
+    /// <summary>Stepper steps/mm calibration wizard hosted inside the controller settings dialog.</summary>
+    public StepperCalibrationViewModel? StepperCalibration { get; }
 
     // ── Grouped settings for the list ───────────────────
 

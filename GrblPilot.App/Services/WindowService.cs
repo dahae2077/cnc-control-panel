@@ -138,10 +138,6 @@ public sealed class WindowService : IWindowService
                 window = Host(new LanguageView(), "dialog.language",
                     Text("Window_LanguageSettings", "Language settings"), 420, 200);
                 break;
-            case StepperCalibrationViewModel:
-                window = Host(new StepperCalibrationView(), "dialog.stepperCalibration",
-                    Text("Window_StepperCalibration", "Stepper calibration"), 460, 420);
-                break;
             case SettingsViewModel:
                 // The controller's $$ settings: a wide list, so the dialog is wide enough for the
                 // id / name / value / unit columns and the description beside them.

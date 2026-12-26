@@ -132,27 +132,6 @@ public sealed class DialogUiTests(ITestOutputHelper output) : UiTestBase(output)
             Ui.RequireView<ErrorsAndAlarmsView>(dialog!).Should().BeOfType<ErrorsAndAlarmsView>();
         });
 
-    [Fact]
-    public void OpeningTheStepperWizard_ShowsItsControls() =>
-        RunScenario("dialog-stepper", (session, _) =>
-        {
-            Window? dialog = session.Ui.RunModal(
-                () => session.Main.ToolWindows!.OpenStepperCalibrationCommand.Execute(null),
-                window =>
-                {
-                    var ui = new Ui(window);
-                    foreach (string id in new[] { "stepper.combo.axis", "stepper.button.read",
-                                                  "stepper.button.goPlus", "stepper.button.goMinus",
-                                                  "stepper.button.save" })
-                    {
-                        ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
-                    }
-                });
-
-            dialog.Should().NotBeNull();
-            Ui.RequireView<StepperCalibrationView>(dialog!).Should().BeOfType<StepperCalibrationView>();
-        });
-
     /// <summary>
     /// Selects <paramref name="type"/> on the connection ViewModel, opens the settings dialog and runs
     /// <paramref name="inspect"/> against its controls while it is up.

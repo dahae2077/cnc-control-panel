@@ -77,6 +77,32 @@ public sealed class SettingsUiTests(ITestOutputHelper output) : UiTestBase(outpu
             session.Ui.Capture(artifacts.ScreenPath);
         });
 
+    [Fact]
+    public void TheSettingsDialog_HostsTheStepperCalibrationTab() =>
+        RunScenario("settings-stepper-tab", (session, artifacts) =>
+        {
+            session.Ui.RunModal(
+                () => session.Main.ToolWindows!.OpenSettingsCommand.Execute(null),
+                window =>
+                {
+                    var ui = new Ui(window);
+
+                    ui.IsVisibleAndSized("settings.tabs").Should().BeTrue();
+                    ui.SelectTab("settings.tab.stepperCalibration");
+                    ui.Pump();
+
+                    foreach (string id in new[] { "stepper.combo.axis", "stepper.button.read",
+                                                  "stepper.box.distance", "stepper.button.goPlus",
+                                                  "stepper.button.goMinus", "stepper.box.measured",
+                                                  "stepper.button.save" })
+                    {
+                        ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
+                    }
+
+                    ui.CaptureElement("settings.view", Path.Combine(artifacts.Root, "settings-stepper.png"));
+                });
+        });
+
     /// <summary>Lines the controller received that contain <paramref name="needle"/>.</summary>
     private static List<string> SentLines(UiSession session, string needle) =>
         session.Log.Lines.Where(line => line.Contains(needle)).ToList();

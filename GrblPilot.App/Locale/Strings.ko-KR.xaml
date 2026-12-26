@@ -115,6 +115,8 @@
     <!-- Settings windows: menu → modal dialog, not a rail tab (a configuration screen is not
          something an operator reaches for mid-cut). "..." marks a menu item that opens a window. -->
     <sys:String x:Key="Settings_Title">컨트롤러 설정</sys:String>
+    <sys:String x:Key="Settings_TabParameters">파라미터 ($)</sys:String>
+    <sys:String x:Key="Settings_TabStepperCalibration">스테퍼 보정</sys:String>
     <sys:String x:Key="Menu_Settings">설정(_S)</sys:String>
     <sys:String x:Key="Menu_SettingsController">컨트롤러...(_C)</sys:String>
     <sys:String x:Key="Menu_SettingsApp">앱...(_A)</sys:String>
@@ -122,9 +124,6 @@
     <sys:String x:Key="Stepper_CurrentStepsPerMm">현재 steps/mm</sys:String>
     <sys:String x:Key="Stepper_CorrectedStepsPerMm">보정 steps/mm</sys:String>
     <sys:String x:Key="Stepper_Read">읽기</sys:String>
-    <sys:String x:Key="Menu_Tuning">튜닝(_T)</sys:String>
-    <sys:String x:Key="Menu_StepperCalibration">스테퍼 보정...(_C)</sys:String>
-    <sys:String x:Key="Window_StepperCalibration">스테퍼 보정</sys:String>
     <sys:String x:Key="Console_FilterRealtime">실시간 응답 필터</sys:String>
     <sys:String x:Key="Job_StopTip">실행 정지</sys:String>
     <sys:String x:Key="Errors_Alarms">알람</sys:String>

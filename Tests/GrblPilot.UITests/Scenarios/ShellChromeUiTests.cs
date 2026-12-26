@@ -42,7 +42,7 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
             {
                 // Menu bar (the top-level items themselves are always there)
                 "shell.menu", "shell.menu.file", "shell.menu.connect", "shell.menu.camera",
-                "shell.menu.tuning", "shell.menu.settings", "shell.menu.help", "shell.menu.language",
+                "shell.menu.settings", "shell.menu.help", "shell.menu.language",
             };
 
             foreach (string id in ids)
@@ -58,7 +58,6 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
                 "shell.menu.connect.settings");
             AssertMenu(session, "shell.menu.camera",
                 "shell.menu.camera.open", "shell.menu.camera.capture");
-            AssertMenu(session, "shell.menu.tuning", "shell.menu.tuning.stepperCalibration");
             AssertMenu(session, "shell.menu.settings",
                 "shell.menu.settings.controller", "shell.menu.settings.app");
             AssertMenu(session, "shell.menu.help",
@@ -155,23 +154,6 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
 
             dialog.Should().NotBeNull("Help → About must open the About dialog");
             Ui.RequireView<AboutView>(dialog!).Should().BeOfType<AboutView>();
-        });
-
-    [Fact]
-    public void TheTuningMenu_OpensTheStepperCalibrationWizard() =>
-        RunScenario("shell-menu-stepper", (session, _) =>
-        {
-            Window? dialog = session.Ui.RunModal(
-                () =>
-                {
-                    session.Ui.Invoke("shell.menu.tuning");
-                    session.Ui.Invoke("shell.menu.tuning.stepperCalibration");
-                },
-                window => new Ui(window).IsVisibleAndSized("stepper.button.read")
-                    .Should().BeTrue("the wizard must be laid out"));
-
-            dialog.Should().NotBeNull();
-            Ui.RequireView<StepperCalibrationView>(dialog!).Should().BeOfType<StepperCalibrationView>();
         });
 
     [Fact]

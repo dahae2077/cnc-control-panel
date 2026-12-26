@@ -1,5 +1,5 @@
 using GrblPilot.Core.Protocol;
-using GrblPilot.UI.Features.ToolWindows;
+using GrblPilot.UI.Features.Settings;
 
 namespace GrblPilot.IntegrationTests.ViewModel;
 

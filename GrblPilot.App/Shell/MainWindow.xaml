@@ -108,12 +108,6 @@
                     <MenuItem Header="{DynamicResource Menu_Capture}" IsEnabled="False"
                               AutomationProperties.AutomationId="shell.menu.camera.capture" />
                 </MenuItem>
-                <MenuItem Header="{DynamicResource Menu_Tuning}"
-                          AutomationProperties.AutomationId="shell.menu.tuning">
-                    <MenuItem Header="{DynamicResource Menu_StepperCalibration}"
-                              Command="{Binding ToolWindows.OpenStepperCalibrationCommand}"
-                              AutomationProperties.AutomationId="shell.menu.tuning.stepperCalibration" />
-                </MenuItem>
                 <!-- The settings screens: configuration, so they open as modal dialogs rather than
                      taking a rail tab from the operating screens. -->
                 <MenuItem Header="{DynamicResource Menu_Settings}"

@@ -1,15 +1,15 @@
 /*
  * StepperCalibrationView.xaml.cs - part of ioSender App (WPF)
  *
- * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
+ * v0.02 / 2026-12-26 / Io Engineering (Terje Io)
  */
 
 using System.Windows.Controls;
 
-namespace GrblPilot.App.Features.ToolWindows;
+namespace GrblPilot.App.Features.Settings;
 
 /// <summary>
-/// Steps/mm calibration wizard, hosted in a dialog by <c>WindowService</c>.
+/// Steps/mm calibration wizard, hosted inside the controller settings dialog.
 /// </summary>
 public partial class StepperCalibrationView : UserControl
 {

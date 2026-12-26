@@ -4,7 +4,7 @@
  * Stepper steps/mm calibration wizard: jog the axis a known distance, measure how far it
  * actually moved, and write the corrected setting back to the controller.
  *
- * v0.03 / 2026-10-09 / Io Engineering (Terje Io)
+ * v0.04 / 2026-12-26 / Io Engineering (Terje Io)
  */
 
 /*
@@ -28,7 +28,7 @@ specific prior written permission.
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
 ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
 WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
 ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
 (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
 LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
@@ -42,7 +42,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Protocol;
 
-namespace GrblPilot.UI.Features.ToolWindows;
+namespace GrblPilot.UI.Features.Settings;
 
 /// <summary>
 /// Stepper calibration wizard. The operator jogs an axis by a known distance, measures how far

@@ -71,13 +71,13 @@ public class FeatureModuleTests
             typeof(LatheScriptViewModel), typeof(LatheRunViewModel),
         ],
         ["Milling"] = [typeof(MillingViewModel)],
-        ["Settings"] = [typeof(SettingsViewModel)],
+        ["Settings"] = [typeof(SettingsViewModel), typeof(StepperCalibrationViewModel)],
         ["AppConfig"] = [typeof(AppConfigViewModel), typeof(LanguageViewModel)],
         ["Viewer"] = [typeof(GCodeViewerViewModel), typeof(GCodeViewerConfigViewModel)],
         ["ToolWindows"] =
         [
             typeof(AboutViewModel), typeof(ErrorsAndAlarmsViewModel),
-            typeof(StepperCalibrationViewModel), typeof(PortDialogViewModel),
+            typeof(PortDialogViewModel),
         ],
     };
 

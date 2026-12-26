@@ -111,6 +111,8 @@
          applies to their titles (see Controls/TouchTabs.xaml). "..." marks a menu item that opens a
          window. -->
     <sys:String x:Key="Settings_Title">Controller settings</sys:String>
+    <sys:String x:Key="Settings_TabParameters">Parameters ($)</sys:String>
+    <sys:String x:Key="Settings_TabStepperCalibration">Stepper calibration</sys:String>
     <sys:String x:Key="Menu_Settings">_Settings</sys:String>
     <sys:String x:Key="Menu_SettingsController">_Controller...</sys:String>
     <sys:String x:Key="Menu_SettingsApp">_App...</sys:String>
@@ -118,9 +120,6 @@
     <sys:String x:Key="Stepper_CurrentStepsPerMm">Current steps/mm</sys:String>
     <sys:String x:Key="Stepper_CorrectedStepsPerMm">Corrected steps/mm</sys:String>
     <sys:String x:Key="Stepper_Read">Read</sys:String>
-    <sys:String x:Key="Menu_Tuning">_Tuning</sys:String>
-    <sys:String x:Key="Menu_StepperCalibration">_Stepper calibration…</sys:String>
-    <sys:String x:Key="Window_StepperCalibration">Stepper calibration</sys:String>
     <sys:String x:Key="Console_FilterRealtime">Filter real-time responses</sys:String>
     <sys:String x:Key="Job_StopTip">Stop the job</sys:String>
     <sys:String x:Key="Errors_Alarms">Alarms</sys:String>

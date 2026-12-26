@@ -17,6 +17,7 @@ public sealed class SettingsFeature : IFeatureModule
 
     public void Register(IServiceCollection services)
     {
+        services.AddSingleton<StepperCalibrationViewModel>();
         services.AddSingleton<SettingsViewModel>();
     }
 }

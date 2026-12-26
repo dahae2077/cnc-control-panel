@@ -84,11 +84,6 @@ public partial class ToolWindowsViewModel : ObservableObject
     private Task OpenErrorsAndAlarmsAsync() =>
         _windows.ShowDialogAsync(_features.Require<ErrorsAndAlarmsViewModel>());
 
-    /// <summary>Open the steps/mm stepper calibration wizard.</summary>
-    [RelayCommand]
-    private Task OpenStepperCalibrationAsync() =>
-        _windows.ShowDialogAsync(_features.Require<StepperCalibrationViewModel>());
-
     /// <summary>Open the probing dialog — the machine action the jog panel's own button reaches for.</summary>
     /// <remarks>
     /// Probing is one modal action (one line down the link, its result, the work zero it sets), not a
