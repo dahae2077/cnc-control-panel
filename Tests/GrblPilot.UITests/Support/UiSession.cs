@@ -104,6 +104,7 @@ public sealed class UiSession : IDisposable
             {
                 services.AddGrblPilotApp();
                 configure?.Invoke(services);
+                SimulatorOnlyNetwork.Apply(services); // last: no scenario may reach a real controller
             })
             .ConfigureLogging(logging =>
             {
