@@ -261,6 +261,23 @@ public partial class MainViewModel : ObservableObject
     public MacroExecuteViewModel? MacroExecute { get; }
     public THCMonitorViewModel? THCMonitor { get; }
 
+    // ── Macro flyout drawer (right edge of the main tab body) ──
+
+    /// <summary>
+    /// Whether the collapsible macro flyout on the right edge of the main tab body is open.
+    /// Defaults to false so the macro panel does not consume a permanent column.
+    /// </summary>
+    [ObservableProperty]
+    private bool _isMacrosOpen;
+
+    /// <summary>Toggle the macro flyout open or closed.</summary>
+    [RelayCommand]
+    private void ToggleMacros() => IsMacrosOpen = !IsMacrosOpen;
+
+    /// <summary>Close the macro flyout.</summary>
+    [RelayCommand]
+    private void CloseMacros() => IsMacrosOpen = false;
+
     public LanguageViewModel? Language { get; }
 
     // GCode Viewer

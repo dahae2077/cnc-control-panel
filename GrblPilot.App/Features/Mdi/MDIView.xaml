@@ -5,20 +5,21 @@
              xmlns:controls="clr-namespace:GrblPilot.App.Controls"
              AutomationProperties.AutomationId="mdi.view">
 
-    <Border Padding="6" Margin="2" BorderBrush="Gray" BorderThickness="1">
+    <Border Padding="6,4" Margin="2" BorderBrush="Gray" BorderThickness="1">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- MDI input. Tab takes the completion hint and ↑/↓ walk the command history, both handled
-                 by the MdiInput behaviour — the box itself owns no shortcuts.
+            <!-- MDI input. Enter sends, Shift+Enter inserts a new line, Tab takes the completion hint
+                 and ↑/↓ walk the command history, all handled by the MdiInput behaviour — the box itself
+                 owns no shortcuts.
                  Avalonia's Watermark has no WPF counterpart: the hint is a TextBlock on top
                  of the box that shows while its text is empty. It wraps (measured: the sentence is
                  295.6 wide, so unwrapped it set the whole panel's minimum width and pushed the column
                  wider than the jog needs). -->
-            <Grid Grid.Row="0" Margin="0,0,0,6">
+            <Grid Grid.Row="0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -28,7 +29,7 @@
                              controls:MdiInput.Target="{Binding}"
                              Text="{Binding MdiText, UpdateSourceTrigger=PropertyChanged}"
                              AcceptsReturn="True"
-                             MinHeight="52" MaxHeight="92"
+                             MinHeight="44" MaxHeight="84"
                              IsEnabled="{Binding IsSending, Converter={StaticResource InvertBoolConverter}}"
                              AutomationProperties.AutomationId="mdi.box.command" />
                     <TextBlock Text="{DynamicResource MDI_InputWatermark}"
@@ -47,11 +48,11 @@
             </Grid>
 
             <!-- Completion hint: exactly what Tab would put in the box -->
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,6"
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,4,0,0"
                         Visibility="{Binding HasSuggestion, Converter={StaticResource BoolToVisibility}}">
                 <TextBlock Text="{DynamicResource MDI_AutoCompleteHint}"
-                           FontSize="12" Foreground="#8A8A8A" />
-                <TextBlock Text="{Binding Suggestion}" FontSize="12" Foreground="#C8C8C8"
+                           FontSize="12" Foreground="{DynamicResource AppTextDimBrush}" />
+                <TextBlock Text="{Binding Suggestion}" FontSize="12" Foreground="{DynamicResource AppTextSecondaryBrush}"
                            AutomationProperties.AutomationId="mdi.text.suggestion" />
             </StackPanel>
         </Grid>

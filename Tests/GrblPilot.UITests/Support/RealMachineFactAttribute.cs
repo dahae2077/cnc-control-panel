@@ -25,7 +25,7 @@ public sealed class RealMachineFactAttribute : FactAttribute
         if (!IsOptedIn)
         {
             Skip = $"Real-hardware UI scenario: set {EnvironmentVariable}=1 to run it against " +
-                   "192.168.0.17:8887 (operator at the emergency stop, no stock or tool fitted).";
+                   "192.168.0.30:8887 (operator at the emergency stop, no stock or tool fitted).";
         }
     }
 

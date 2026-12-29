@@ -38,7 +38,7 @@
                         <!-- Running line number. It does not shift when old lines fall off the tail of
                              the capped log, so a line stays referable. -->
                         <TextBlock Grid.Column="0" Text="{Binding Number}" MinWidth="34"
-                                   TextAlignment="Right" Margin="0,0,8,0" Foreground="#6E6E6E" />
+                                   TextAlignment="Right" Margin="0,0,8,0" Foreground="{DynamicResource AppTextSubtleBrush}" />
                         <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" />
                     </Grid>
                 </DataTemplate>

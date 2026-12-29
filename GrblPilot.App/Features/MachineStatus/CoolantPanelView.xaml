@@ -28,12 +28,12 @@
          The Avalonia view styled the toggles with `Style Selector="ToggleButton:checked"`; the WPF
          equivalent is a Style with a Trigger. BasedOn is REQUIRED here: a custom Style replaces the
          Fluent implicit style, and the control would silently fall back to the Aero2 look. -->
-    <Border Padding="5,3" Margin="0,0,0,3"
-            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
-            Background="#2D2D2D">
+    <Border Padding="5,3"
+            BorderBrush="{DynamicResource AppBorderStrongBrush}" BorderThickness="1" CornerRadius="3"
+            Background="{DynamicResource AppPanelBrush}">
         <StackPanel>
             <TextBlock Text="{DynamicResource Grbl_CoolantSection}" FontWeight="Bold" FontSize="14"
-                       Foreground="#E8E8E8" Margin="0,0,0,2" />
+                       Foreground="{DynamicResource AppTextPrimaryBrush}" Margin="0,0,0,2" />
 
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -43,11 +43,11 @@
 
                 <ToggleButton Grid.Column="0" IsChecked="{Binding IsFlood}"
                               Command="{Binding CoolantFloodToggleCommand}"
-                              HorizontalAlignment="Stretch" MinHeight="52" Margin="0,0,2,0" Padding="2,4"
+                              HorizontalAlignment="Stretch" MinHeight="48" Margin="0,0,2,0" Padding="2,3"
                               AutomationProperties.AutomationId="coolant.toggle.flood">
                     <StackPanel>
                         <TextBlock Text="{DynamicResource Grbl_CoolantFlood}"
-                                   FontSize="12" Foreground="#DDDDDD" HorizontalAlignment="Center" />
+                                   FontSize="12" Foreground="{DynamicResource AppTextPrimaryBrush}" HorizontalAlignment="Center" />
                         <TextBlock FontSize="14" FontWeight="Bold" HorizontalAlignment="Center">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
@@ -65,8 +65,8 @@
                     <ToggleButton.Style>
                         <Style TargetType="ToggleButton"
                                BasedOn="{StaticResource {x:Type ToggleButton}}">
-                            <Setter Property="Background" Value="#444" />
-                            <Setter Property="Foreground" Value="#AAA" />
+                            <Setter Property="Background" Value="{DynamicResource ToggleOffBackgroundBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource ToggleOffForegroundBrush}" />
                             <Style.Triggers>
                                 <Trigger Property="IsChecked" Value="True">
                                     <Setter Property="Background" Value="#4CAF50" />
@@ -79,11 +79,11 @@
 
                 <ToggleButton Grid.Column="1" IsChecked="{Binding IsMist}"
                               Command="{Binding CoolantMistToggleCommand}"
-                              HorizontalAlignment="Stretch" MinHeight="52" Margin="2,0,0,0" Padding="2,4"
+                              HorizontalAlignment="Stretch" MinHeight="48" Margin="2,0,0,0" Padding="2,3"
                               AutomationProperties.AutomationId="coolant.toggle.mist">
                     <StackPanel>
                         <TextBlock Text="{DynamicResource Grbl_CoolantMist}"
-                                   FontSize="12" Foreground="#DDDDDD" HorizontalAlignment="Center" />
+                                   FontSize="12" Foreground="{DynamicResource AppTextPrimaryBrush}" HorizontalAlignment="Center" />
                         <TextBlock FontSize="14" FontWeight="Bold" HorizontalAlignment="Center">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
@@ -101,8 +101,8 @@
                     <ToggleButton.Style>
                         <Style TargetType="ToggleButton"
                                BasedOn="{StaticResource {x:Type ToggleButton}}">
-                            <Setter Property="Background" Value="#444" />
-                            <Setter Property="Foreground" Value="#AAA" />
+                            <Setter Property="Background" Value="{DynamicResource ToggleOffBackgroundBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource ToggleOffForegroundBrush}" />
                             <Style.Triggers>
                                 <Trigger Property="IsChecked" Value="True">
                                     <Setter Property="Background" Value="#2196F3" />

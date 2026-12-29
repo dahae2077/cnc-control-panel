@@ -24,7 +24,7 @@ public sealed class RealMachineAirRunFactAttribute : FactAttribute
         if (!RealMachineFactAttribute.IsOptedIn)
         {
             Skip = $"Real-hardware test: set {RealMachineFactAttribute.EnvironmentVariable}=1 " +
-                   $"and {EnvironmentVariable}=1 to run it against 192.168.0.17:8887.";
+                   $"and {EnvironmentVariable}=1 to run it against 192.168.0.30:8887.";
             return;
         }
 

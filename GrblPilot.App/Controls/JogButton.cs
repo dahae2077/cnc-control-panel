@@ -48,6 +48,11 @@ public class JogButton : Button
         // Never take focus: the arrow keys stay with the window so keyboard jogging keeps working
         // while the mouse is on the panel.
         Focusable = false;
+        IsEnabledChanged += (_, e) =>
+        {
+            if (e.NewValue is false)
+                Release();
+        };
     }
 
     /// <summary>Command run when the button goes down.</summary>

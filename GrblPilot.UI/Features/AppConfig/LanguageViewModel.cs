@@ -36,6 +36,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.UI.Services;
@@ -43,8 +44,37 @@ using GrblPilot.UI.Services;
 namespace GrblPilot.UI.Features.AppConfig;
 
 /// <summary>
+/// Menu entry for one selectable UI language, carrying its own command and active state so a
+/// submenu popup can bind directly without walking back up the visual tree.
+/// </summary>
+public sealed partial class LanguageMenuItem : ObservableObject
+{
+    public LanguageMenuItem(LanguageOption option, ICommand selectCommand)
+    {
+        Option = option;
+        SelectCommand = selectCommand;
+    }
+
+    public LanguageOption Option { get; }
+
+    public string Code => Option.Code;
+
+    public string Name => Option.Name;
+
+    public string AutomationId => $"shell.menu.settings.language.{Option.Code}";
+
+    public ICommand SelectCommand { get; }
+
+    [ObservableProperty]
+    private bool _isActive;
+
+    /// <summary>Re-raises <see cref="IsActive"/> so a checkable MenuItem cannot drop its mark.</summary>
+    internal void RefreshActiveState() => OnPropertyChanged(nameof(IsActive));
+}
+
+/// <summary>
 /// ViewModel for language selection. The list is driven by
-/// <see cref="ILocalizationService.SupportedCultures"/>, so the dialog can only offer
+/// <see cref="ILocalizationService.SupportedCultures"/>, so the dialog and menu can only offer
 /// languages the UI can actually display, and selecting one switches immediately.
 /// </summary>
 public partial class LanguageViewModel : ObservableObject
@@ -56,8 +86,17 @@ public partial class LanguageViewModel : ObservableObject
         _localization = localization;
 
         Languages = LanguageOption.FromCultures(localization?.SupportedCultures ?? DefaultCultures);
-        _selectedLanguage = Languages.FirstOrDefault();
-        _currentCulture = localization?.CurrentCulture ?? _selectedLanguage?.Code ?? DefaultCulture;
+        string initialCulture = localization?.CurrentCulture ?? Languages.FirstOrDefault()?.Code ?? DefaultCulture;
+        _selectedLanguage = FindByCulture(initialCulture) ?? Languages.FirstOrDefault();
+        _currentCulture = initialCulture;
+
+        MenuItems = Languages
+            .Select(lang => new LanguageMenuItem(lang, ChangeLanguageCommand))
+            .ToList();
+        UpdateActiveMenuItems();
+
+        if (_localization is not null)
+            _localization.CultureChanged += OnCultureChanged;
     }
 
     /// <summary>Cultures used when no localisation service is available.</summary>
@@ -67,6 +106,9 @@ public partial class LanguageViewModel : ObservableObject
 
     /// <summary>Available languages, in the order the localisation service supports them.</summary>
     public IReadOnlyList<LanguageOption> Languages { get; }
+
+    /// <summary>Menu entries for the settings language submenu.</summary>
+    public IReadOnlyList<LanguageMenuItem> MenuItems { get; }
 
     [ObservableProperty]
     private LanguageOption? _selectedLanguage;
@@ -83,9 +125,12 @@ public partial class LanguageViewModel : ObservableObject
         if (lang is null)
             return;
 
-        SelectedLanguage = lang;
+        bool changed = !string.Equals(CurrentCulture, lang.Code, StringComparison.OrdinalIgnoreCase);
         CurrentCulture = lang.Code;
-        _localization?.Apply(lang.Code);
+        SelectedLanguage = lang;
+        UpdateActiveMenuItems(notifyAll: true);
+        if (changed)
+            _localization?.Apply(lang.Code);
     }
 
     /// <summary>Applies the culture when the selection changes (dialog use).</summary>
@@ -95,6 +140,31 @@ public partial class LanguageViewModel : ObservableObject
             return;
 
         CurrentCulture = value.Code;
+        UpdateActiveMenuItems();
         _localization?.Apply(value.Code);
+    }
+
+    private void OnCultureChanged(object? sender, string culture)
+    {
+        CurrentCulture = culture;
+        var match = FindByCulture(culture);
+        if (match is not null)
+            SelectedLanguage = match;
+        UpdateActiveMenuItems();
+    }
+
+    private LanguageOption? FindByCulture(string culture) =>
+        Languages.FirstOrDefault(l => string.Equals(l.Code, culture, StringComparison.OrdinalIgnoreCase));
+
+    private void UpdateActiveMenuItems(bool notifyAll = false)
+    {
+        foreach (var item in MenuItems)
+        {
+            bool active = string.Equals(item.Code, CurrentCulture, StringComparison.OrdinalIgnoreCase);
+            if (item.IsActive != active)
+                item.IsActive = active;
+            else if (notifyAll)
+                item.RefreshActiveState();
+        }
     }
 }

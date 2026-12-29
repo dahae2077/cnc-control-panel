@@ -45,6 +45,7 @@ public sealed class MacroUiTests(ITestOutputHelper output) : UiTestBase(output)
         RunScenario("macro-panel-list", (session, artifacts) =>
         {
             Panel(session);
+            session.Ui.Invoke("macro.button.toggle");
 
             Store(session).Save([
                 new Macro { Name = "홈으로", Code = "G28", ConfirmOnExecute = false },
@@ -145,6 +146,9 @@ public sealed class MacroUiTests(ITestOutputHelper output) : UiTestBase(output)
             session.Ui.WaitFor(() => Panel(session).Macros.Count == 1, TimeSpan.FromSeconds(5))
                    .Should().BeTrue("what the editor saved must be on the panel\n" + session.DumpState());
 
+            session.Ui.Invoke("macro.button.toggle");
+            session.Ui.Pump();
+
             session.Ui.IsVisibleAndSized("macro.button.1").Should().BeTrue(
                 $"the saved macro must be a button\n{session.Ui.Describe("macro.button.1")}");
             session.Ui.Find("macro.button.1").Should().BeOfType<Button>()
@@ -170,6 +174,7 @@ public sealed class MacroUiTests(ITestOutputHelper output) : UiTestBase(output)
                 new Macro { Name = "두 줄", Code = "G0 X12.345\nG0 Y67.890", ConfirmOnExecute = false },
             ]);
             Panel(session).Reload();
+            session.Ui.Invoke("macro.button.toggle");
             session.Ui.Pump();
 
             session.Ui.IsVisibleAndSized("macro.button.1").Should().BeTrue(

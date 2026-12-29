@@ -10,7 +10,7 @@
       It is one view because two screens share it: the main screen, which runs a loaded file, and the
       lathe console, which exports a program to it. Both drive the same job, so both need the same bar.
     -->
-    <Border Padding="6,5" BorderBrush="#555" BorderThickness="0,1,0,0" Background="#252525">
+    <Border Padding="6,5" BorderBrush="{DynamicResource AppBorderStrongBrush}" BorderThickness="0,1,0,0" Background="{DynamicResource AppBackgroundBrush}">
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
@@ -20,16 +20,16 @@
             <StackPanel Grid.Column="0" Orientation="Horizontal">
                 <Button Content="{DynamicResource Grbl_Home}" Width="90" Height="34"
                         FontWeight="Bold" FontSize="15"
-                        Background="#444" Foreground="#E8E8E8"
-                        BorderBrush="#999" Margin="0,0,4,0"
+                        Background="{DynamicResource AppButtonSurfaceBrush}" Foreground="{DynamicResource AppTextPrimaryBrush}"
+                        BorderBrush="{DynamicResource AppButtonBorderBrush}" Margin="0,0,4,0"
                         Command="{Binding Status.HomeCommand}"
                         IsEnabled="{Binding Status.CanControl}"
                         ToolTip="{DynamicResource Grbl_HomeTip}"
                         AutomationProperties.AutomationId="grbl.button.home" />
                 <Button Content="{DynamicResource Grbl_Unlock}" Width="80" Height="34"
                         FontWeight="Bold" FontSize="15"
-                        Background="#444" Foreground="#E8E8E8"
-                        BorderBrush="#999" Margin="0,0,4,0"
+                        Background="{DynamicResource AppButtonSurfaceBrush}" Foreground="{DynamicResource AppTextPrimaryBrush}"
+                        BorderBrush="{DynamicResource AppButtonBorderBrush}" Margin="0,0,4,0"
                         Command="{Binding Status.UnlockCommand}"
                         IsEnabled="{Binding Status.CanControl}"
                         ToolTip="{DynamicResource Grbl_UnlockTip}"
@@ -93,26 +93,26 @@
                 <TextBlock Text="{Binding ProgressPercent, StringFormat={}{0:F0}%}"
                            Margin="6,0,0,0" MinWidth="36"
                            VerticalAlignment="Center" FontSize="14"
-                           Foreground="#BBBBBB" />
+                           Foreground="{DynamicResource AppTextSecondaryBrush}" />
                 <!-- Avalonia's StringFormat escaped the braces ("\{0\}"); WPF only needs the {}
                      prefix when the format starts with a brace. -->
                 <TextBlock Text="{Binding CurrentLine, StringFormat='  {0}'}"
                            VerticalAlignment="Center" FontSize="14"
-                           Foreground="#888"
+                           Foreground="{DynamicResource AppTextDimBrush}"
                            AutomationProperties.AutomationId="job.text.currentLine" />
                 <TextBlock Text="{Binding TotalLines, StringFormat='/{0}'}"
                            Margin="0,0,8,0"
                            VerticalAlignment="Center" FontSize="14"
-                           Foreground="#888" />
+                           Foreground="{DynamicResource AppTextDimBrush}" />
                 <TextBlock Text="{Binding FileName}"
                            VerticalAlignment="Center" FontSize="14"
                            MaxWidth="180" TextTrimming="CharacterEllipsis"
                            ToolTip="{DynamicResource Job_CurrentFile}"
-                           Foreground="#BBB"
+                           Foreground="{DynamicResource AppTextSecondaryBrush}"
                            AutomationProperties.AutomationId="job.text.file" />
                 <TextBlock Text="{Binding ToolIndex, StringFormat='  T{0}'}"
                            VerticalAlignment="Center" FontSize="14"
-                           Foreground="#888" />
+                           Foreground="{DynamicResource AppTextDimBrush}" />
                 <!-- Manual tool change: the controller is holding the program until the operator
                      confirms the change with cycle start. -->
                 <TextBlock Text="{DynamicResource Job_ToolChangePrompt}"

@@ -56,6 +56,8 @@ public class DiagnosticsService : IDiagnosticsService
 
     private const int MaxEntries = 500;
 
+    public event EventHandler<string>? EntryAdded;
+
     public DiagnosticsService(
         ILogger<DiagnosticsService> logger,
         IMessageBoxService? messageBox = null,
@@ -105,6 +107,15 @@ public class DiagnosticsService : IDiagnosticsService
         }
     }
 
+    /// <inheritdoc />
+    public void ClearEntries()
+    {
+        lock (_lock)
+        {
+            _entries.Clear();
+        }
+    }
+
     // ── Health Checks ──────────────────────────────────────────────
 
     /// <summary>
@@ -145,11 +156,14 @@ public class DiagnosticsService : IDiagnosticsService
 
     private void AddEntry(string entry)
     {
+        string stamped = $"[{DateTime.Now:HH:mm:ss.fff}] {entry}";
         lock (_lock)
         {
             if (_entries.Count >= MaxEntries)
                 _entries.RemoveAt(0);
-            _entries.Add(entry);
+            _entries.Add(stamped);
         }
+
+        EntryAdded?.Invoke(this, stamped);
     }
 }

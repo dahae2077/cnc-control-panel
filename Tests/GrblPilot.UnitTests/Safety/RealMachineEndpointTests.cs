@@ -16,9 +16,9 @@ public class RealMachineEndpointTests
     [Fact]
     public void The_address_is_the_fixed_one()
     {
-        RealMachineEndpoint.Host.Should().Be("192.168.0.17");
+        RealMachineEndpoint.Host.Should().Be("192.168.0.30");
         RealMachineEndpoint.Port.Should().Be(8887);
-        RealMachineEndpoint.ConnectionString.Should().Be("192.168.0.17:8887");
+        RealMachineEndpoint.ConnectionString.Should().Be("192.168.0.30:8887");
         RealMachineEndpoint.StreamType.Should().Be(StreamType.Tcp);
     }
 }

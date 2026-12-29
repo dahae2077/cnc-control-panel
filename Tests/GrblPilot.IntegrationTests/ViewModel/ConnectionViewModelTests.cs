@@ -23,10 +23,9 @@ public class ConnectionViewModelTests
     private static ConnectionViewModel Create() => new(Substitute.For<ICommunicationService>());
 
     [Fact]
-    public void Offers_AllFourTransports()
+    public void Offers_OnlySerialAndTcp()
     {
-        Create().StreamTypes.Should().Equal(
-            StreamType.Serial, StreamType.Telnet, StreamType.Tcp, StreamType.WebSocket);
+        Create().StreamTypes.Should().Equal(StreamType.Serial, StreamType.Tcp);
     }
 
     [Fact]
@@ -42,7 +41,7 @@ public class ConnectionViewModelTests
 
     [Theory]
     [InlineData(StreamType.Telnet, 23)]
-    [InlineData(StreamType.Tcp, 5000)]
+    [InlineData(StreamType.Tcp, 8887)]
     [InlineData(StreamType.WebSocket, 81)]
     public void SwitchingToANetworkTransport_DefaultsThePort(StreamType type, int expectedPort)
     {
@@ -96,7 +95,7 @@ public class ConnectionViewModelTests
         // The path the debug auto-connect and the UI scenarios take: assign the string directly, as
         // SimulatorFixture.ConnectionString does ("host:port").
         var vm = Create();
-        vm.StreamType = StreamType.Telnet;
+        vm.StreamType = StreamType.Tcp;
 
         vm.ConnectionString = "192.168.9.9:2323";
 
@@ -136,6 +135,52 @@ public class ConnectionViewModelTests
         vm.ConnectionString = "192.168.1.50";
 
         vm.Host.Should().Be("192.168.1.50");
-        vm.Port.Should().Be(5000);
+        vm.Port.Should().Be(8887);
+    }
+
+    [Fact]
+    public void DisconnectCommand_CanExecuteOnlyWhenConnected()
+    {
+        var commService = Substitute.For<ICommunicationService>();
+        var vm = new ConnectionViewModel(commService);
+        int canExecuteChanges = 0;
+        vm.DisconnectCommand.CanExecuteChanged += (_, _) => canExecuteChanges++;
+
+        vm.DisconnectCommand.CanExecute(null).Should().BeFalse();
+
+        commService.Connected += Raise.Event();
+        vm.DisconnectCommand.CanExecute(null).Should().BeTrue();
+        canExecuteChanges.Should().Be(1);
+
+        commService.Disconnected += Raise.Event();
+        vm.DisconnectCommand.CanExecute(null).Should().BeFalse();
+        canExecuteChanges.Should().Be(2);
+    }
+
+    [Fact]
+    public void ConnectedAndDisconnected_PostThroughDispatcher()
+    {
+        var commService = Substitute.For<ICommunicationService>();
+        var queued = new List<Action>();
+        var dispatcher = Substitute.For<GrblPilot.UI.Services.IUiDispatcher>();
+        dispatcher.When(d => d.Post(Arg.Any<Action>())).Do(call => queued.Add(call.Arg<Action>()));
+
+        var vm = new ConnectionViewModel(commService, dispatcher: dispatcher);
+
+        commService.Connected += Raise.Event();
+        queued.Should().HaveCount(1);
+        vm.IsConnected.Should().BeFalse("must wait for the UI dispatcher");
+
+        queued[0]();
+        vm.IsConnected.Should().BeTrue();
+        vm.DisconnectCommand.CanExecute(null).Should().BeTrue();
+
+        commService.Disconnected += Raise.Event();
+        queued.Should().HaveCount(2);
+        vm.IsConnected.Should().BeTrue();
+
+        queued[1]();
+        vm.IsConnected.Should().BeFalse();
+        vm.DisconnectCommand.CanExecute(null).Should().BeFalse();
     }
 }

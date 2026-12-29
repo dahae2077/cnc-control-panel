@@ -35,6 +35,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Macros;
 using GrblPilot.Infrastructure.Macros;
@@ -60,11 +61,13 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IStreamConnector>(provider => new TelnetStreamConnector(
             provider.GetRequiredService<IStreamFactory>(), StreamType.Telnet, 23));
         services.AddSingleton<IStreamConnector>(provider => new TelnetStreamConnector(
-            provider.GetRequiredService<IStreamFactory>(), StreamType.Tcp, 5000));
+            provider.GetRequiredService<IStreamFactory>(), StreamType.Tcp, 8887));
         services.AddSingleton<IStreamConnector>(provider => new WebSocketStreamConnector(
             provider.GetRequiredService<IStreamFactory>()));
 
         services.AddSingleton<ICommunicationService, CommunicationService>();
+        services.AddSingleton<IGrblHalDiscoveryService>(provider =>
+            new GrblHalDiscoveryService(provider.GetService<ILogger<GrblHalDiscoveryService>>()));
 
         // The operator's macros live in their own file, written where the app keeps its settings. The
         // UI layer's default keeps them in memory, so a headless composition still has a working

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -8,6 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>GrblPilot.App</RootNamespace>
     <AssemblyName>GrblPilot.App</AssemblyName>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!--
       ThemeMode is [Experimental("WPF0001")] even in .NET 10, and the diagnostic is reported as an
@@ -33,6 +34,10 @@
     <ProjectReference Include="..\GrblPilot.Core\GrblPilot.Core.csproj" />
     <ProjectReference Include="..\GrblPilot.Infrastructure\GrblPilot.Infrastructure.csproj" />
     <ProjectReference Include="..\GrblPilot.UI\GrblPilot.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
   </ItemGroup>
 
   <ItemGroup>

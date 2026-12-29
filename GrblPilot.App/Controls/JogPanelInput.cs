@@ -83,13 +83,24 @@ public static class JogPanelInput
     /// Avalonia's <c>NumericUpDown</c> is not in this list because WPF has no such control; the shared
     /// <c>NumericField</c> belongs here when it arrives.
     /// </remarks>
+    private static DependencyObject? VisualOrLogicalParent(DependencyObject element)
+    {
+        // A ComboBox dropdown lives in a separate PopupRoot visual tree, so VisualTreeHelper.GetParent
+        // stops before reaching the owning ComboBox. Falling back to the logical parent crosses that
+        // boundary (and also handles non-Visual content elements such as Run).
+        DependencyObject? parent = element is Visual or System.Windows.Media.Media3D.Visual3D
+            ? VisualTreeHelper.GetParent(element)
+            : null;
+        return parent ?? LogicalTreeHelper.GetParent(element);
+    }
+
     private static bool FocusedControlOwnsArrowKeys(DependencyObject? focused, DependencyObject? boundary = null)
     {
         for (DependencyObject? element = focused;
              element is not null && !ReferenceEquals(element, boundary);
-             element = VisualTreeHelper.GetParent(element))
+             element = VisualOrLogicalParent(element))
         {
-            if (element is TextBox or ComboBox or DataGrid
+            if (element is TextBox or ComboBox or ComboBoxItem or DataGrid
                 or ListBox or TreeView or Slider or ScrollViewer)
                 return true;
         }
@@ -116,9 +127,9 @@ public static class JogPanelInput
     private static bool KeepsItsOwnKeyboard(DependencyObject? pressed)
     {
         for (DependencyObject? element = pressed; element is not null;
-             element = VisualTreeHelper.GetParent(element))
+             element = VisualOrLogicalParent(element))
         {
-            if (element is TextBox or ComboBox)
+            if (element is TextBox or ComboBox or ComboBoxItem)
                 return true;
         }
 

@@ -107,7 +107,7 @@ public sealed class GrblSettingsReader
             }
         }
 
-        // 3. Group names ($EG)
+        // 3. Group names ($EG) — accepts both "id|name" and "[SETTINGGROUP:id|parentId|name]"
         var groupNames = new Dictionary<int, string>();
         foreach (string line in await _collect(GrblConstants.CMD_GETSETTINGSGROUPS, ct).ConfigureAwait(false))
         {
@@ -115,9 +115,20 @@ public sealed class GrblSettingsReader
             if (trimmed == "ok" || trimmed.Length == 0)
                 continue;
 
-            string[] parts = trimmed.Split('|');
-            if (parts.Length >= 2 && int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int gid))
-                groupNames[gid] = parts[1];
+            bool bracketed = trimmed.StartsWith("[SETTINGGROUP:", StringComparison.OrdinalIgnoreCase) &&
+                             trimmed.EndsWith(']');
+            string body = bracketed
+                ? trimmed.Substring("[SETTINGGROUP:".Length, trimmed.Length - "[SETTINGGROUP:".Length - 1)
+                : trimmed;
+
+            string[] parts = body.Split('|');
+            if (parts.Length < 2 || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int gid))
+                continue;
+
+            // Bracketed grblHAL format is "id|parentId|name"; plain format is "id|name".
+            string groupName = bracketed && parts.Length >= 3 ? parts[2] : parts[1];
+            if (!string.IsNullOrWhiteSpace(groupName))
+                groupNames[gid] = groupName;
         }
 
         // 4. Assign group names, then take what the controller said as the baseline

@@ -119,7 +119,7 @@ if ($Stop) {
     return
 }
 
-Push-Location $repo
+Push-Location -LiteralPath $repo
 try {
     Write-Host "Building GrblPilot.slnx ($Configuration)..."
 
@@ -138,7 +138,7 @@ if ($NoStart) {
     return
 }
 
-if (-not (Test-Path $appExe)) {
+if (-not (Test-Path -LiteralPath $appExe)) {
     throw "No application at $appExe — check that $Configuration builds GrblPilot.App."
 }
 
@@ -154,13 +154,9 @@ function Start-App {
     # ends — measured: the app appeared, was answering, and was gone by the next command, with no
     # crash in the event log. Win32_Process.Create (through cmd, so the diagnostics have somewhere to
     # go) leaves it running for whoever asked for it.
-    New-Item -ItemType Directory -Force -Path $logDir | Out-Null
-
-    $log = Join-Path $logDir 'app.log'
-    $inner = "`"$appExe`" > `"$log`" 2>&1"
 
     $created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
-        CommandLine      = "cmd.exe /c `"$inner`""
+        CommandLine      = "`"$appExe`""
 
         # The app must start in its own folder: the host reads appsettings.json from its content
         # root, which is the working directory, so launched from anywhere else it comes up without
@@ -173,7 +169,6 @@ function Start-App {
         throw "Could not start $appExe (Win32_Process.Create returned $($created.ReturnValue))."
     }
 
-    Write-Host "  app log: $log"
 }
 
 Start-App

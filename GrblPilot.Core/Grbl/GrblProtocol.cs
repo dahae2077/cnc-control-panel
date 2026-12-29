@@ -442,12 +442,18 @@ public class GrblProtocol : IControllerProtocol, IDisposable
         // The write is what has to be exclusive, not the wait for the answer that follows it.
         using (await _arbiter.AcquireAsync(ct).ConfigureAwait(false))
         {
-            CommandSent?.Invoke(this, $"> {line}");
+            bool sent = false;
             lock (_lock)
             {
                 if (_stream.IsOpen)
+                {
                     _stream.WriteCommand(line);
+                    sent = true;
+                }
             }
+
+            if (sent)
+                CommandSent?.Invoke(this, $"> {line}");
         }
     }
 
@@ -519,13 +525,17 @@ public class GrblProtocol : IControllerProtocol, IDisposable
         using var lease = await _arbiter.AcquireAsync(ct).ConfigureAwait(false);
 
         var results = new List<string>();
+        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         void handler(object? s, string data)
         {
             string trimmed = data.Trim();
 
-            if (trimmed == "ok")
+            if (trimmed == "ok" || trimmed.StartsWith("error:", StringComparison.OrdinalIgnoreCase))
+            {
+                completed.TrySetResult();
                 return;
+            }
 
             // A status report is never this command's answer, and counting it would hold the
             // collection open for as long as the poller ran.
@@ -536,7 +546,8 @@ public class GrblProtocol : IControllerProtocol, IDisposable
             if (!includeBracketed && trimmed.StartsWith('['))
                 return;
 
-            results.Add(data);
+            lock (results)
+                results.Add(data);
         }
 
         ResponseReceived += handler;
@@ -549,17 +560,27 @@ public class GrblProtocol : IControllerProtocol, IDisposable
                     _stream.WriteCommand(command);
             }
 
-            // Wait for idle: no new lines for 200 ms, or 3 s at the outside.
+            // Wait for "ok"/"error:" (immediate release of the arbiter) or fall back to idle:
+            // no new lines for 200 ms, or 3 s at the outside.
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(TimeSpan.FromSeconds(3));
 
             int lastCount = -1;
-            while (!cts.IsCancellationRequested)
+            while (!cts.IsCancellationRequested && !completed.Task.IsCompleted)
             {
-                await Task.Delay(200, cts.Token).ConfigureAwait(false);
-                if (results.Count == lastCount)
+                Task delay = Task.Delay(200, cts.Token);
+                await Task.WhenAny(completed.Task, delay).ConfigureAwait(false);
+                if (completed.Task.IsCompleted)
+                    break;
+                cts.Token.ThrowIfCancellationRequested();
+
+                int currentCount;
+                lock (results)
+                    currentCount = results.Count;
+
+                if (currentCount == lastCount)
                     break; // idle — no new data in 200ms
-                lastCount = results.Count;
+                lastCount = currentCount;
             }
         }
         catch (OperationCanceledException) { }
@@ -568,19 +589,27 @@ public class GrblProtocol : IControllerProtocol, IDisposable
             ResponseReceived -= handler;
         }
 
-        return results.AsReadOnly();
+        lock (results)
+            return results.ToList().AsReadOnly();
     }
 
     /// <summary>Send one real-time byte. Grbl's own channel; not on the neutral contract.</summary>
     public Task SendRealTimeCommandAsync(byte command, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        CommandSent?.Invoke(this, $"[RT:0x{command:X2}]");
+        bool sent = false;
         lock (_lock)
         {
             if (_stream.IsOpen)
+            {
                 _stream.WriteByte(command);
+                sent = true;
+            }
         }
+
+        if (sent)
+            CommandSent?.Invoke(this, $"[RT:0x{command:X2}]");
+
         return Task.CompletedTask;
     }
 

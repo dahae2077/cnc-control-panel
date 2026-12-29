@@ -65,13 +65,63 @@ public sealed class StatusViewModelTests
 
         controller.AlarmReceived += Raise.Event<EventHandler<int>>(controller, 2);
 
-        status.Message.Should().Be("ALARM:2", "운용자는 무엇이 기계를 잠갔는지 화면에서 읽어야 한다");
+        status.Message.Should().Be("Soft limit triggered", "운용자는 코드 번호가 아니라 무엇이 기계를 잠갔는지 읽어야 한다");
+        status.Message.Should().NotContain("ALARM:", "코드 번호는 개발자 관심사다");
 
         status.OnStatusReportReceived(new ControllerState { State = ControllerStatus.Alarm });
-        status.Message.Should().Be("ALARM:2", "알람이 이어지는 동안에는 줄이 남아야 한다");
+        status.Message.Should().Be("Soft limit triggered", "알람이 이어지는 동안에는 내용이 남아야 한다");
 
         status.OnStatusReportReceived(new ControllerState { State = ControllerStatus.Idle });
         status.Message.Should().BeEmpty("알람이 풀리면 원인 줄도 함께 사라진다");
+    }
+
+    [Fact]
+    public void TheAlarmLineUsesLocalizationAndRefreshesOnCultureChange()
+    {
+        var controller = Substitute.For<IControllerProtocol>();
+        var localization = Substitute.For<UI.Services.ILocalizationService>();
+        localization.GetString("Alarm_2", "Soft limit triggered")
+            .Returns("소프트 리미트 감지", "Soft limit triggered");
+
+        var status = new StatusViewModel(
+            controller,
+            Substitute.For<Core.Machine.IMachineState>(),
+            new OverrideViewModel(controller),
+            Substitute.For<ICommunicationService>(),
+            localization: localization);
+
+        controller.AlarmReceived += Raise.Event<EventHandler<int>>(controller, 2);
+        status.Message.Should().Be("소프트 리미트 감지");
+
+        localization.CultureChanged += Raise.Event<EventHandler<string>>(localization, "en-US");
+        status.Message.Should().Be("Soft limit triggered");
+    }
+
+    [Fact]
+    public void AlarmStatusReportWithSubstatePopulatesAndClearsMessageWithoutAlarmLine()
+    {
+        StatusViewModel status = CreateStatus();
+
+        status.OnStatusReportReceived(new ControllerState { State = ControllerStatus.Alarm, Substate = 11 });
+        status.Message.Should().Be("Homing required", "재접속 등으로 ALARM 줄을 받지 못해도 상태보고의 하위 코드로 원인을 보여줘야 한다");
+
+        status.OnStatusReportReceived(new ControllerState { State = ControllerStatus.Alarm, Substate = 0 });
+        status.Message.Should().Be("Homing required", "하위 코드가 없는 후속 보고가 기존 알람 설명을 지우면 안 된다");
+
+        status.OnStatusReportReceived(new ControllerState { State = ControllerStatus.Idle });
+        status.Message.Should().BeEmpty("알람이 풀리면 메시지도 함께 사라진다");
+    }
+
+    [Fact]
+    public void AlarmStatusReportWithoutSubstateShowsFallbackAndUpgradesWhenCodeArrives()
+    {
+        StatusViewModel status = CreateStatus();
+
+        status.OnStatusReportReceived(new ControllerState { State = ControllerStatus.Alarm, Substate = 0 });
+        status.Message.Should().Be("Machine alarm occurred", "알람 코드가 없어도 Alarm 상태라는 사실 외에 알람 안내가 표시되어야 한다");
+
+        status.OnStatusReportReceived(new ControllerState { State = ControllerStatus.Alarm, Substate = 2 });
+        status.Message.Should().Be("Soft limit triggered", "이후 하위 코드가 오면 구체적인 알람 설명으로 갱신되어야 한다");
     }
 
     /// <summary>

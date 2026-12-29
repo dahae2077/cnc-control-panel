@@ -42,7 +42,7 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
             {
                 // Menu bar (the top-level items themselves are always there)
                 "shell.menu", "shell.menu.file", "shell.menu.connect", "shell.menu.camera",
-                "shell.menu.settings", "shell.menu.help", "shell.menu.language",
+                "shell.menu.settings", "shell.menu.help",
             };
 
             foreach (string id in ids)
@@ -52,17 +52,33 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
             // again — the way an operator finds out what is in it.
             AssertMenu(session, "shell.menu.file",
                 "shell.menu.file.open", "shell.menu.file.close", "shell.menu.file.dryRun",
-                "shell.menu.file.console", "shell.menu.file.exit");
+                "shell.menu.file.exit");
             AssertMenu(session, "shell.menu.connect",
-                "shell.menu.connect.connect", "shell.menu.connect.disconnect",
-                "shell.menu.connect.settings");
+                "shell.menu.connect.connect", "shell.menu.connect.disconnect");
             AssertMenu(session, "shell.menu.camera",
                 "shell.menu.camera.open", "shell.menu.camera.capture");
             AssertMenu(session, "shell.menu.settings",
-                "shell.menu.settings.controller", "shell.menu.settings.app");
+                "shell.menu.settings.controller", "shell.menu.settings.app", "shell.menu.settings.language");
             AssertMenu(session, "shell.menu.help",
-                "shell.menu.help.wiki", "shell.menu.help.errors", "shell.menu.help.about");
-            AssertMenu(session, "shell.menu.language", "shell.menu.language.settings");
+                "shell.menu.help.wiki", "shell.menu.help.about");
+
+            // The language submenu lives under Settings and marks the active culture.
+            session.Ui.Invoke("shell.menu.settings");
+            session.Ui.Invoke("shell.menu.settings.language");
+            session.Ui.IsVisibleAndSized("shell.menu.settings.language.ko-KR").Should().BeTrue();
+            session.Ui.IsVisibleAndSized("shell.menu.settings.language.en-US").Should().BeTrue();
+            session.Ui.Require<MenuItem>("shell.menu.settings.language.ko-KR").IsChecked.Should().BeTrue();
+            session.Ui.Require<MenuItem>("shell.menu.settings.language.en-US").IsChecked.Should().BeFalse();
+
+            // Switching language moves the checkmark.
+            session.Ui.Invoke("shell.menu.settings.language.en-US");
+            session.Ui.Invoke("shell.menu.settings");
+            session.Ui.Invoke("shell.menu.settings.language");
+            session.Ui.Require<MenuItem>("shell.menu.settings.language.ko-KR").IsChecked.Should().BeFalse();
+            session.Ui.Require<MenuItem>("shell.menu.settings.language.en-US").IsChecked.Should().BeTrue();
+
+            // Restore default language before capturing the chrome.
+            session.Ui.Invoke("shell.menu.settings.language.ko-KR");
 
             // The chrome itself, for the vision pass: what is left above the tabs. Captured before the
             // menu items are opened — opening and closing one leaves it highlighted, which is a harness
@@ -164,7 +180,7 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
                 () =>
                 {
                     session.Ui.Invoke("shell.menu.connect");
-                    session.Ui.Invoke("shell.menu.connect.settings");
+                    session.Ui.Invoke("shell.menu.connect.connect");
                 },
                 window => new Ui(window).IsVisibleAndSized("connection.button.connect")
                     .Should().BeTrue("the connection bar must be laid out"));
@@ -174,5 +190,36 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
                 .BeOfType<App.Features.Connection.ConnectionView>();
 
             Output.WriteLine($"connection dialog title='{dialog!.Title}'");
+        });
+
+    [Fact]
+    public void TheConnectionMenu_TogglesEnabledStateWithConnection() =>
+        RunScenario("shell-menu-connection-enabled", (session, _) =>
+        {
+            // Disconnected: Connect is enabled, Disconnect is disabled.
+            session.Ui.Invoke("shell.menu.connect");
+            session.Ui.Require<MenuItem>("shell.menu.connect.connect").IsEnabled.Should().BeTrue();
+            session.Ui.Require<MenuItem>("shell.menu.connect.disconnect").IsEnabled.Should().BeFalse();
+            session.Ui.Require<MenuItem>("shell.menu.connect").IsSubmenuOpen = false;
+            session.Ui.Pump();
+
+            // Connected: Connect is disabled, Disconnect is enabled.
+            session.Main.Connection.IsConnected = true;
+            session.Ui.Pump();
+
+            session.Ui.Invoke("shell.menu.connect");
+            session.Ui.Require<MenuItem>("shell.menu.connect.connect").IsEnabled.Should().BeFalse();
+            session.Ui.Require<MenuItem>("shell.menu.connect.disconnect").IsEnabled.Should().BeTrue();
+            session.Ui.Require<MenuItem>("shell.menu.connect").IsSubmenuOpen = false;
+            session.Ui.Pump();
+
+            // Disconnected again: reverts cleanly.
+            session.Main.Connection.IsConnected = false;
+            session.Ui.Pump();
+
+            session.Ui.Invoke("shell.menu.connect");
+            session.Ui.Require<MenuItem>("shell.menu.connect.connect").IsEnabled.Should().BeTrue();
+            session.Ui.Require<MenuItem>("shell.menu.connect.disconnect").IsEnabled.Should().BeFalse();
+            session.Ui.Require<MenuItem>("shell.menu.connect").IsSubmenuOpen = false;
         });
 }

@@ -33,7 +33,7 @@
         <Setter Property="Margin" Value="0,0,0,4" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="Foreground" Value="#E6E6E6" />
+        <Setter Property="Foreground" Value="{DynamicResource TabBlockForegroundBrush}" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Stretch" />
         <Setter Property="Template">
@@ -42,8 +42,8 @@
                     <!-- Square corners throughout: a bookmark is a plain strip, and the rounding only
                          made the selected block read as a button. -->
                     <Border x:Name="Block"
-                            Background="#333333"
-                            BorderBrush="#4C4C4C"
+                            Background="{DynamicResource TabBlockBackgroundBrush}"
+                            BorderBrush="{DynamicResource TabBlockBorderBrush}"
                             BorderThickness="2"
                             SnapsToDevicePixels="True">
                         <Grid>
@@ -67,16 +67,16 @@
                     <ControlTemplate.Triggers>
                         <!-- Hover first: the selected rule below must win when both are true. -->
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Block" Property="Background" Value="#3E3E3E" />
+                            <Setter TargetName="Block" Property="Background" Value="{DynamicResource TabBlockHoverBrush}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Block" Property="Background" Value="#2F6FB5" />
-                            <Setter TargetName="Block" Property="BorderBrush" Value="#5FA8F0" />
-                            <Setter TargetName="Accent" Property="Background" Value="#8ECBFF" />
+                            <Setter TargetName="Block" Property="Background" Value="{DynamicResource TabBlockSelectedBackgroundBrush}" />
+                            <Setter TargetName="Block" Property="BorderBrush" Value="{DynamicResource TabBlockSelectedBorderBrush}" />
+                            <Setter TargetName="Accent" Property="Background" Value="{DynamicResource TabBlockSelectedAccentBrush}" />
                             <Setter Property="Foreground" Value="White" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter Property="Foreground" Value="#8A8A8A" />
+                            <Setter Property="Foreground" Value="{DynamicResource TabBlockDisabledForegroundBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

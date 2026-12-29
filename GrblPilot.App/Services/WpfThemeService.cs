@@ -36,7 +36,10 @@ public sealed class WpfThemeService : IThemeService
     public void Apply(bool isDark)
     {
         if (Application.Current is { } app)
+        {
             app.ThemeMode = isDark ? ThemeMode.Dark : ThemeMode.Light;
+            AppThemes.ApplyPalette(app, isDark);
+        }
 
         if (IsDark == isDark)
             return;

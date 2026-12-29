@@ -292,6 +292,16 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void TogglePlayback() => _playback.TogglePlay();
 
+    /// <summary>Start the preview — or stop and reset it, when it is already running.</summary>
+    [RelayCommand]
+    private void TogglePlayStop()
+    {
+        if (_playback.IsPlaying)
+            _playback.Stop();
+        else
+            _playback.Play();
+    }
+
     /// <summary>Put the preview back to the start and take it down.</summary>
     [RelayCommand]
     private void StopPlayback() => _playback.Stop();

@@ -5,161 +5,396 @@
              xmlns:controls="clr-namespace:GrblPilot.App.Controls"
              AutomationProperties.AutomationId="viewer.view">
 
+    <UserControl.Resources>
+        <!-- Compact flat icon button for viewer toolbar actions -->
+        <Style x:Key="ViewerIconButton" TargetType="Button">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,2,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppButtonHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppButtonPressedBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Compact flat icon toggle for viewer layer/tool options -->
+        <Style x:Key="ViewerIconToggle" TargetType="ToggleButton">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,2,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppButtonHoverBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppAccentSubtleBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AppAccentBorderBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppButtonPressedBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Compact flat icon radio button for mutually exclusive viewer modes -->
+        <Style x:Key="ViewerIconRadio" TargetType="RadioButton">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,2,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppButtonHoverBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppAccentSubtleBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AppAccentBorderBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppButtonPressedBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Single-stroke 24x24 vector icon -->
+        <Style x:Key="ViewerGlyph" TargetType="Path">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Control}}" />
+            <Setter Property="StrokeThickness" Value="1.8" />
+            <Setter Property="StrokeStartLineCap" Value="Round" />
+            <Setter Property="StrokeEndLineCap" Value="Round" />
+            <Setter Property="StrokeLineJoin" Value="Round" />
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="SnapsToDevicePixels" Value="False" />
+        </Style>
+
+        <!-- Filled 24x24 vector icon -->
+        <Style x:Key="ViewerGlyphFilled" TargetType="Path">
+            <Setter Property="Width" Value="14" />
+            <Setter Property="Height" Value="14" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="Fill" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Control}}" />
+            <Setter Property="Stroke" Value="Transparent" />
+        </Style>
+
+        <Style x:Key="ViewerDivider" TargetType="Border">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource AppBorderBrush}" />
+            <Setter Property="Margin" Value="5,0,7,0" />
+        </Style>
+    </UserControl.Resources>
+
     <DockPanel>
         <!-- ── Viewer toolbar ── -->
-        <Border DockPanel.Dock="Top" Padding="4,3" Background="#252525"
-                BorderBrush="#484848" BorderThickness="0,0,0,1">
-            <StackPanel Orientation="Horizontal">
-                <Button Content="{DynamicResource Viewer_Fit}" Height="28" Padding="8,0" Margin="0,0,4,0"
+        <Border DockPanel.Dock="Top" Padding="4,3" Background="{DynamicResource AppBackgroundBrush}"
+                BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,0,0,1">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- Fit to view -->
+                <Button Style="{StaticResource ViewerIconButton}"
                         Command="{Binding FitToViewCommand}"
                         ToolTip="{DynamicResource Viewer_FitTip}"
-                        AutomationProperties.AutomationId="viewer.button.fit" />
-                <Button Content="{DynamicResource Viewer_Save}" Height="28" Padding="8,0" Margin="0,0,4,0"
-                        Command="{Binding SaveViewCommand}"
-                        ToolTip="{DynamicResource Viewer_SaveTip}"
-                        AutomationProperties.AutomationId="viewer.button.save" />
-                <Button Content="{DynamicResource Viewer_Restore}" Height="28" Padding="8,0" Margin="0,0,4,0"
-                        IsEnabled="{Binding CanRestoreView}"
-                        Command="{Binding RestoreViewCommand}"
-                        ToolTip="{DynamicResource Viewer_RestoreTip}"
-                        AutomationProperties.AutomationId="viewer.button.restore" />
+                        AutomationProperties.Name="{DynamicResource Viewer_Fit}"
+                        AutomationProperties.AutomationId="viewer.button.fit">
+                    <Path Style="{StaticResource ViewerGlyph}"
+                          Data="M4,9 V4 H9 M15,4 H20 V9 M20,15 V20 H15 M9,20 H4 V15 M9,9 H15 V15 H9 Z" />
+                </Button>
 
-                <!-- Avalonia's Separator draws a horizontal rule in WPF; a one-pixel Border is the
-                     divider here. -->
-                <Border Width="1" Background="#484848" Margin="4,2" />
+                <Border Style="{StaticResource ViewerDivider}" />
 
-                <Button Content="3D" Height="28" Width="38" Margin="0,0,4,0"
+                <!-- Camera preset views -->
+                <Button Style="{StaticResource ViewerIconButton}"
                         Command="{Binding SetView3DCommand}"
                         ToolTip="{DynamicResource Viewer_View3DTip}"
-                        AutomationProperties.AutomationId="viewer.button.view.3d" />
-                <Button Content="XY" Height="28" Width="38" Margin="0,0,4,0"
+                        AutomationProperties.Name="3D"
+                        AutomationProperties.AutomationId="viewer.button.view.3d">
+                    <Path Style="{StaticResource ViewerGlyph}"
+                          Data="M12,3 L20,7.5 V16.5 L12,21 L4,16.5 V7.5 Z M4,7.5 L12,12 L20,7.5 M12,12 V21" />
+                </Button>
+                <Button Style="{StaticResource ViewerIconButton}" Width="30"
                         Command="{Binding SetViewXYCommand}"
                         ToolTip="{DynamicResource Viewer_ViewXYTip}"
-                        AutomationProperties.AutomationId="viewer.button.view.xy" />
-                <Button Content="XZ" Height="28" Width="38" Margin="0,0,4,0"
+                        AutomationProperties.Name="XY"
+                        AutomationProperties.AutomationId="viewer.button.view.xy">
+                    <TextBlock Text="XY" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                </Button>
+                <Button Style="{StaticResource ViewerIconButton}" Width="30"
                         Command="{Binding SetViewXZCommand}"
                         ToolTip="{DynamicResource Viewer_ViewXZTip}"
-                        AutomationProperties.AutomationId="viewer.button.view.xz" />
-                <Button Content="YZ" Height="28" Width="38" Margin="0,0,4,0"
+                        AutomationProperties.Name="XZ"
+                        AutomationProperties.AutomationId="viewer.button.view.xz">
+                    <TextBlock Text="XZ" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                </Button>
+                <Button Style="{StaticResource ViewerIconButton}" Width="30"
                         Command="{Binding SetViewYZCommand}"
                         ToolTip="{DynamicResource Viewer_ViewYZTip}"
-                        AutomationProperties.AutomationId="viewer.button.view.yz" />
+                        AutomationProperties.Name="YZ"
+                        AutomationProperties.AutomationId="viewer.button.view.yz">
+                    <TextBlock Text="YZ" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                </Button>
 
-                <Border Width="1" Background="#484848" Margin="4,2" />
+                <Border Style="{StaticResource ViewerDivider}" />
 
-                <CheckBox Content="{DynamicResource Viewer_Grid}" IsChecked="{Binding Config.ShowGrid}"
-                          VerticalAlignment="Center" Margin="0,0,8,0"
-                          AutomationProperties.AutomationId="viewer.check.grid" />
-                <CheckBox Content="{DynamicResource Viewer_Axes}" IsChecked="{Binding Config.ShowAxes}"
-                          VerticalAlignment="Center" Margin="0,0,8,0"
-                          AutomationProperties.AutomationId="viewer.check.axes" />
-                <CheckBox Content="{DynamicResource Viewer_Bounds}"
-                          IsChecked="{Binding Config.ShowBoundingBox}"
-                          VerticalAlignment="Center" Margin="0,0,8,0"
-                          AutomationProperties.AutomationId="viewer.check.bounds" />
-                <CheckBox Content="{DynamicResource Viewer_Envelope}"
-                          IsChecked="{Binding Config.ShowWorkEnvelope}"
-                          VerticalAlignment="Center" Margin="0,0,8,0"
-                          AutomationProperties.AutomationId="viewer.check.envelope" />
-                <CheckBox Content="{DynamicResource Viewer_Tool}"
-                          IsChecked="{Binding ShowToolCone}" VerticalAlignment="Center" Margin="0,0,8,0"
-                          AutomationProperties.AutomationId="viewer.check.tool" />
-                <CheckBox Content="{DynamicResource Viewer_Executed}"
-                          IsChecked="{Binding Config.RenderExecuted}"
-                          VerticalAlignment="Center" Margin="0,0,8,0"
-                          AutomationProperties.AutomationId="viewer.check.executed" />
-                <CheckBox Content="{DynamicResource Viewer_Overlay}"
-                          IsChecked="{Binding Config.ShowTextOverlay}"
-                          VerticalAlignment="Center" Margin="0,0,8,0"
-                          AutomationProperties.AutomationId="viewer.check.overlay" />
-                <CheckBox Content="{DynamicResource Viewer_Measure}"
-                          IsChecked="{Binding Config.ShowMeasurement}"
-                          VerticalAlignment="Center" Margin="8,0,8,0"
-                          ToolTip="{DynamicResource Viewer_MeasureTip}"
-                          AutomationProperties.AutomationId="viewer.check.measure" />
+                <!-- Display layer toggles -->
+                <ToggleButton Style="{StaticResource ViewerIconToggle}"
+                              IsChecked="{Binding Config.ShowGrid}"
+                              ToolTip="{DynamicResource Viewer_Grid}"
+                              AutomationProperties.Name="{DynamicResource Viewer_Grid}"
+                              AutomationProperties.AutomationId="viewer.check.grid">
+                    <Path Style="{StaticResource ViewerGlyph}"
+                          Data="M4,4 H20 V20 H4 Z M4,9.33 H20 M4,14.67 H20 M9.33,4 V20 M14.67,4 V20" />
+                </ToggleButton>
+                <ToggleButton Style="{StaticResource ViewerIconToggle}"
+                              IsChecked="{Binding Config.ShowAxes}"
+                              ToolTip="{DynamicResource Viewer_Axes}"
+                              AutomationProperties.Name="{DynamicResource Viewer_Axes}"
+                              AutomationProperties.AutomationId="viewer.check.axes">
+                    <Path Style="{StaticResource ViewerGlyph}"
+                          Data="M12,12 V4 M12,12 L19,16 M12,12 L5,16 M9.5,6.5 L12,4 L14.5,6.5" />
+                </ToggleButton>
+                <ToggleButton Style="{StaticResource ViewerIconToggle}"
+                              IsChecked="{Binding Config.ShowBoundingBox}"
+                              ToolTip="{DynamicResource Viewer_Bounds}"
+                              AutomationProperties.Name="{DynamicResource Viewer_Bounds}"
+                              AutomationProperties.AutomationId="viewer.check.bounds">
+                    <Path Style="{StaticResource ViewerGlyph}"
+                          Data="M3,7 V3 H7 M17,3 H21 V7 M21,17 V21 H17 M7,21 H3 V17 M7,7 H17 V17 H7 Z" />
+                </ToggleButton>
+                <ToggleButton Style="{StaticResource ViewerIconToggle}"
+                              IsChecked="{Binding Config.ShowWorkEnvelope}"
+                              ToolTip="{DynamicResource Viewer_Envelope}"
+                              AutomationProperties.Name="{DynamicResource Viewer_Envelope}"
+                              AutomationProperties.AutomationId="viewer.check.envelope">
+                    <Path Style="{StaticResource ViewerGlyph}" StrokeDashArray="2 2"
+                          Data="M4,8 L12,4 L20,8 V16 L12,20 L4,16 Z M4,8 L12,12 L20,8 M12,12 V20" />
+                </ToggleButton>
+                <ToggleButton Style="{StaticResource ViewerIconToggle}"
+                              IsChecked="{Binding ShowToolCone}"
+                              ToolTip="{DynamicResource Viewer_Tool}"
+                              AutomationProperties.Name="{DynamicResource Viewer_Tool}"
+                              AutomationProperties.AutomationId="viewer.check.tool">
+                    <Path Style="{StaticResource ViewerGlyph}"
+                          Data="M9,3 H15 V13 L12,21 L9,13 Z M9,8 H15" />
+                </ToggleButton>
+                <ToggleButton Style="{StaticResource ViewerIconToggle}"
+                              IsChecked="{Binding Config.RenderExecuted}"
+                              ToolTip="{DynamicResource Viewer_Executed}"
+                              AutomationProperties.Name="{DynamicResource Viewer_Executed}"
+                              AutomationProperties.AutomationId="viewer.check.executed">
+                    <Path Style="{StaticResource ViewerGlyph}"
+                          Data="M4,18 L9,12 L14,15 L20,6 M16,6 H20 V10" />
+                </ToggleButton>
+                <ToggleButton Style="{StaticResource ViewerIconToggle}"
+                              IsChecked="{Binding Config.ShowTextOverlay}"
+                              ToolTip="{DynamicResource Viewer_Overlay}"
+                              AutomationProperties.Name="{DynamicResource Viewer_Overlay}"
+                              AutomationProperties.AutomationId="viewer.check.overlay">
+                    <Path Style="{StaticResource ViewerGlyph}"
+                          Data="M4,5 H20 V19 H4 Z M7,10 H12 M7,14 H17 M15,10 H17" />
+                </ToggleButton>
+
+                <Border Style="{StaticResource ViewerDivider}" />
+
+                <!-- Measurement controls -->
+                <ToggleButton Style="{StaticResource ViewerIconToggle}"
+                              IsChecked="{Binding Config.ShowMeasurement}"
+                              ToolTip="{DynamicResource Viewer_MeasureTip}"
+                              AutomationProperties.Name="{DynamicResource Viewer_Measure}"
+                              AutomationProperties.AutomationId="viewer.check.measure">
+                    <Path Style="{StaticResource ViewerGlyph}"
+                          Data="M3,15 L15,3 L21,9 L9,21 Z M7,11 L9,13 M10,8 L12,10 M13,5 L15,7" />
+                </ToggleButton>
 
                 <!-- What the measurement tool takes. Display plus a command (defect D1): WPF's
                      radio-group housekeeping travels back through a two-way IsChecked and would move the
                      mode on its own, so what is checked follows the view model one way and the click is
                      what changes it. -->
-                <RadioButton Content="{DynamicResource Viewer_MeasureDistance}"
+                <RadioButton Style="{StaticResource ViewerIconRadio}"
                              GroupName="ViewerMeasureMode"
                              IsChecked="{Binding Measure.IsMeasureDistance, Mode=OneWay}"
                              Command="{Binding Measure.SetMeasureDistanceCommand}"
-                             VerticalAlignment="Center" Margin="0,0,8,0"
-                             AutomationProperties.AutomationId="viewer.measure.distance" />
-                <RadioButton Content="{DynamicResource Viewer_MeasureAngle}"
+                             ToolTip="{DynamicResource Viewer_MeasureDistance}"
+                             AutomationProperties.Name="{DynamicResource Viewer_MeasureDistance}"
+                             AutomationProperties.AutomationId="viewer.measure.distance">
+                    <Path Style="{StaticResource ViewerGlyph}"
+                          Data="M4,6 V18 M20,6 V18 M5,12 H19 M8,9 L5,12 L8,15 M16,9 L19,12 L16,15" />
+                </RadioButton>
+                <RadioButton Style="{StaticResource ViewerIconRadio}"
                              GroupName="ViewerMeasureMode"
                              IsChecked="{Binding Measure.IsMeasureAngle, Mode=OneWay}"
                              Command="{Binding Measure.SetMeasureAngleCommand}"
-                             VerticalAlignment="Center" Margin="0,0,8,0"
-                             AutomationProperties.AutomationId="viewer.measure.angle" />
+                             ToolTip="{DynamicResource Viewer_MeasureAngle}"
+                             AutomationProperties.Name="{DynamicResource Viewer_MeasureAngle}"
+                             AutomationProperties.AutomationId="viewer.measure.angle">
+                    <Path Style="{StaticResource ViewerGlyph}"
+                          Data="M5,19 H19 M5,19 L17,6 M11,19 A6,6 0 0 0 9.1,14.6" />
+                </RadioButton>
 
-                <Border Width="1" Background="#484848" Margin="4,2" />
+                <Border Style="{StaticResource ViewerDivider}" />
 
-                <CheckBox Content="{DynamicResource Viewer_Slice}"
-                          IsChecked="{Binding Slice.SliceEnabled}"
-                          VerticalAlignment="Center"
-                          ToolTip="{DynamicResource Viewer_SliceTip}"
-                          AutomationProperties.AutomationId="viewer.slice.enabled" />
-            </StackPanel>
+                <!-- Section slice toggle -->
+                <ToggleButton Style="{StaticResource ViewerIconToggle}"
+                              IsChecked="{Binding Slice.SliceEnabled}"
+                              ToolTip="{DynamicResource Viewer_SliceTip}"
+                              AutomationProperties.Name="{DynamicResource Viewer_Slice}"
+                              AutomationProperties.AutomationId="viewer.slice.enabled">
+                    <Path Style="{StaticResource ViewerGlyph}"
+                          Data="M3,12 H21 M6,5 H18 V9.5 H6 Z M6,14.5 H18 V19 H6 Z" />
+                </ToggleButton>
+            </WrapPanel>
         </Border>
 
         <!-- ── Playing the program through ── -->
         <!-- The preview runs on the path's own times (see ViewerPlayback): the clock is the program's
              expected run time, and the slider is a place in it that the operator can drag to. -->
-        <Border DockPanel.Dock="Top" Padding="4,3" Background="#242424"
-                BorderBrush="#484848" BorderThickness="0,1,0,0">
-            <WrapPanel Orientation="Horizontal">
-                <Button Content="{Binding PlaybackButtonText}" Height="28" MinWidth="64" Padding="8,0"
-                        Margin="0,0,4,0"
+        <Border DockPanel.Dock="Top" Padding="4,3" Background="{DynamicResource AppSurfaceAltBrush}"
+                BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,1,0,0">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Width="32" Height="28" Margin="0,0,8,0"
                         IsEnabled="{Binding CanPlay}"
-                        Command="{Binding TogglePlaybackCommand}"
-                        ToolTip="{DynamicResource Viewer_PlaybackTip}"
-                        AutomationProperties.AutomationId="viewer.playback.play" />
-                <Button Content="{DynamicResource Viewer_PlaybackStop}" Height="28" Padding="8,0"
-                        Margin="0,0,12,0"
-                        IsEnabled="{Binding CanPlay}"
-                        Command="{Binding StopPlaybackCommand}"
-                        ToolTip="{DynamicResource Viewer_PlaybackStopTip}"
-                        AutomationProperties.AutomationId="viewer.playback.stop" />
+                        Command="{Binding TogglePlayStopCommand}"
+                        AutomationProperties.Name="{Binding PlaybackButtonText}"
+                        AutomationProperties.AutomationId="viewer.playback.play">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource ViewerIconButton}">
+                            <Setter Property="ToolTip" Value="{DynamicResource Viewer_PlaybackTip}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                    <Setter Property="ToolTip" Value="{DynamicResource Viewer_PlaybackStopTip}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}" />
+                                    <Setter Property="Background" Value="{DynamicResource AppAccentSubtleBrush}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBorderBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <Path>
+                        <Path.Style>
+                            <Style TargetType="Path" BasedOn="{StaticResource ViewerGlyphFilled}">
+                                <Setter Property="Data" Value="M7,5 L19,12 L7,19 Z" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                        <Setter Property="Data" Value="M6,6 H18 V18 H6 Z" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Path.Style>
+                    </Path>
+                </Button>
 
-                <!-- Wrapping, not a straight row: the bar carries six controls, and a narrow pane must
-                     give the ones that do not fit a second line rather than clip them off the edge. -->
                 <Slider Width="220" Height="28" VerticalAlignment="Center" Margin="0,0,8,0"
                         Minimum="0" Maximum="1"
                         Value="{Binding PlaybackProgress}"
                         SmallChange="0.01" LargeChange="0.1"
                         AutomationProperties.AutomationId="viewer.playback.position" />
 
-                <TextBlock Text="{Binding PlaybackClock}" FontFamily="Consolas" Foreground="#E8E8E8"
-                           FontSize="15" MinWidth="96" VerticalAlignment="Center" Margin="0,0,14,0"
+                <TextBlock Text="{Binding PlaybackClock}" FontFamily="Consolas" Foreground="{DynamicResource AppTextPrimaryBrush}"
+                           FontSize="14" MinWidth="96" VerticalAlignment="Center" Margin="0,0,14,0"
                            AutomationProperties.AutomationId="viewer.playback.clock" />
 
-                <TextBlock Text="{DynamicResource Viewer_PlaybackSpeed}" Foreground="#B4B4B4"
-                           FontSize="15" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBlock Text="{DynamicResource Viewer_PlaybackSpeed}" Foreground="{DynamicResource AppTextSecondaryBrush}"
+                           FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0" />
 
-                <Slider Width="110" Height="28" VerticalAlignment="Center" Margin="0,0,8,0"
-                        Minimum="0.1" Maximum="20"
-                        Value="{Binding PlaybackSpeed}"
-                        SmallChange="0.1" LargeChange="1"
-                        AutomationProperties.AutomationId="viewer.playback.speed" />
+                <controls:NumericField Width="74" Height="26" VerticalAlignment="Center"
+                                       Minimum="0.1" Maximum="20" Increment="0.5" DecimalPlaces="1"
+                                       Value="{Binding PlaybackSpeed}"
+                                       AutomationProperties.AutomationId="viewer.playback.speed" />
 
-                <TextBlock Text="{Binding PlaybackSpeed, StringFormat={}×{0:0.#}}"
-                           FontFamily="Consolas" Foreground="#E8E8E8" FontSize="15" MinWidth="48"
-                           VerticalAlignment="Center"
-                           AutomationProperties.AutomationId="viewer.playback.speed.text" />
+                <TextBlock Text="×" FontFamily="Consolas" Foreground="{DynamicResource AppTextSecondaryBrush}"
+                           FontSize="13" VerticalAlignment="Center" Margin="4,0,0,0" />
             </WrapPanel>
         </Border>
 
         <!-- ── Cutting the path with a plane ── -->
         <!-- The plane is driven against the part that is loaded, so its range comes from the view model
              (the part's own bounds on the axis it cuts) and the slider simply moves inside it. -->
-        <Border DockPanel.Dock="Top" Padding="4,3" Background="#252525"
-                BorderBrush="#484848" BorderThickness="0,1,0,0"
+        <Border DockPanel.Dock="Top" Padding="4,3" Background="{DynamicResource AppBackgroundBrush}"
+                BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,1,0,0"
                 Visibility="{Binding Slice.SliceEnabled, Converter={StaticResource BoolToVisibility}}">
             <WrapPanel Orientation="Horizontal">
-                <TextBlock Text="{DynamicResource Viewer_SliceAxis}" Foreground="#B4B4B4" FontSize="15"
+                <TextBlock Text="{DynamicResource Viewer_SliceAxis}" Foreground="{DynamicResource AppTextSecondaryBrush}" FontSize="15"
                            VerticalAlignment="Center" Margin="0,0,6,0" />
 
                 <ComboBox Width="72" Height="28" SelectedIndex="{Binding Slice.SliceAxis}"
@@ -178,7 +413,7 @@
                         AutomationProperties.AutomationId="viewer.slice.position" />
 
                 <TextBlock Text="{Binding Slice.SlicePosition, StringFormat={}{0:F2}}" FontFamily="Consolas"
-                           Foreground="#E8E8E8" FontSize="15" MinWidth="64"
+                           Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="15" MinWidth="64"
                            VerticalAlignment="Center" Margin="0,0,12,0" />
 
                 <CheckBox Content="{DynamicResource Viewer_SliceKeepAbove}"
@@ -191,8 +426,8 @@
         <!-- ── Measurements taken ── -->
         <!-- One line per measurement, drawn over nothing: it is here only while there is something to
              read, so the viewport keeps the whole pane until the operator measures something. -->
-        <Border DockPanel.Dock="Bottom" Padding="4,3" Background="#252525"
-                BorderBrush="#484848" BorderThickness="0,1,0,0"
+        <Border DockPanel.Dock="Bottom" Padding="4,3" Background="{DynamicResource AppBackgroundBrush}"
+                BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,1,0,0"
                 Visibility="{Binding Measure.HasMeasurement, Converter={StaticResource BoolToVisibility}}">
             <StackPanel Orientation="Horizontal">
                 <ItemsControl ItemsSource="{Binding Measure.MeasurementRows}"
@@ -205,14 +440,14 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Background="#2A2A2A" BorderBrush="#3C3C3C" BorderThickness="1"
+                            <Border Background="{DynamicResource AppCardBrush}" BorderBrush="{DynamicResource AppCardBorderBrush}" BorderThickness="1"
                                     CornerRadius="3" Padding="6,1" Margin="0,0,6,0">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{Binding Number, StringFormat='#{0}'}"
-                                               Foreground="#969696" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource AppTextMutedBrush}" VerticalAlignment="Center"
                                                Margin="0,0,6,0" />
                                     <TextBlock Text="{Binding Text}" FontFamily="Consolas"
-                                               Foreground="#E8E8E8" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource AppTextPrimaryBrush}" VerticalAlignment="Center"
                                                Margin="0,0,6,0" />
                                     <Button Content="{DynamicResource Viewer_Copy}" Height="24"
                                             Padding="6,0" Margin="0,0,4,0"

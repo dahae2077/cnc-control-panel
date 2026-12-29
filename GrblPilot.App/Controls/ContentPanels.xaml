@@ -28,21 +28,21 @@
     <!-- ── Surfaces ── -->
     <!-- A card is a shade above the tab area's #1E1E1E, so the panel reads as a panel on the page
          rather than a floating box on a black field. -->
-    <SolidColorBrush x:Key="PanelCardBrush" Color="#2A2A2A" />
-    <SolidColorBrush x:Key="PanelCardBorderBrush" Color="#3C3C3C" />
+
+
     <!-- Fields match NumericField.xaml's own box (#2D2D2D / #505050). -->
-    <SolidColorBrush x:Key="PanelFieldBrush" Color="#2D2D2D" />
-    <SolidColorBrush x:Key="PanelFieldBorderBrush" Color="#505050" />
-    <SolidColorBrush x:Key="PanelTextPrimaryBrush" Color="#E8E8E8" />
-    <SolidColorBrush x:Key="PanelTextSecondaryBrush" Color="#B4B4B4" />
-    <SolidColorBrush x:Key="PanelTextMutedBrush" Color="#969696" />
+
+
+
+
+
     <!-- A settings row. The ported view used SystemColors.ControlLightBrushKey, which is an OS
          palette brush and does not follow the dark theme: measured on the Grbl settings tab, the
          list painted ~400px of light rows (from y=180 down) in an otherwise #252525 window. -->
-    <SolidColorBrush x:Key="PanelRowBrush" Color="#2E2E2E" />
+
     <!-- A row the operator has moved away from what the controller reported. The settings dialog
          writes back exactly the changed rows, so which ones they are has to read at a glance. -->
-    <SolidColorBrush x:Key="PanelRowChangedBrush" Color="#3E3A25" />
+
 
     <!-- ── Page furniture ── -->
 
@@ -50,13 +50,13 @@
     <Style x:Key="PageTitle" TargetType="{x:Type TextBlock}">
         <Setter Property="FontSize" Value="20" />
         <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="Foreground" Value="{StaticResource PanelTextPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextPrimaryBrush}" />
         <Setter Property="Margin" Value="0,0,0,14" />
     </Style>
 
     <Style x:Key="SectionCard" TargetType="{x:Type Border}">
-        <Setter Property="Background" Value="{StaticResource PanelCardBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource PanelCardBorderBrush}" />
+        <Setter Property="Background" Value="{DynamicResource PanelCardBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PanelCardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="Padding" Value="16" />
@@ -66,20 +66,20 @@
     <Style x:Key="SectionHeader" TargetType="{x:Type TextBlock}">
         <Setter Property="FontSize" Value="16" />
         <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="Foreground" Value="{StaticResource PanelTextPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextPrimaryBrush}" />
         <Setter Property="Margin" Value="0,0,0,12" />
     </Style>
 
     <Style x:Key="FieldLabel" TargetType="{x:Type TextBlock}">
         <Setter Property="FontSize" Value="15" />
-        <Setter Property="Foreground" Value="{StaticResource PanelTextSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextSecondaryBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,10,0" />
     </Style>
 
     <Style x:Key="HintText" TargetType="{x:Type TextBlock}">
         <Setter Property="FontSize" Value="13" />
-        <Setter Property="Foreground" Value="{StaticResource PanelTextMutedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextMutedBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
@@ -87,7 +87,7 @@
     <Style x:Key="ReadoutLabel" TargetType="{x:Type TextBlock}">
         <Setter Property="FontSize" Value="17" />
         <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="Foreground" Value="{StaticResource PanelTextSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextSecondaryBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,10,0" />
     </Style>
@@ -95,7 +95,7 @@
     <Style x:Key="ReadoutValue" TargetType="{x:Type TextBlock}">
         <Setter Property="FontSize" Value="18" />
         <Setter Property="FontFamily" Value="Consolas" />
-        <Setter Property="Foreground" Value="{StaticResource PanelTextPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextPrimaryBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
@@ -103,7 +103,7 @@
     <Style x:Key="TableHeader" TargetType="{x:Type TextBlock}">
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{StaticResource PanelTextMutedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextMutedBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="8,0" />
     </Style>

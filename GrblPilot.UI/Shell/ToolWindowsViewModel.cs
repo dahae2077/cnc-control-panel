@@ -20,8 +20,7 @@ namespace GrblPilot.UI.Shell;
 
 /// <summary>
 /// The application menu: the commands that open the auxiliary windows (connection settings,
-/// language, the controller and application settings, about, error/alarm reference), the project
-/// link, and exit.
+/// language, the controller and application settings, about), the project link, and exit.
 /// <para>
 /// It lives in the shell rather than in a feature because it opens dialogs that belong to
 /// different features — it is the place that is allowed to know them all, and it asks for them
@@ -79,10 +78,10 @@ public partial class ToolWindowsViewModel : ObservableObject
     private Task OpenAboutAsync() =>
         _windows.ShowDialogAsync(_features.Require<AboutViewModel>());
 
-    /// <summary>Open the Grbl error / alarm code reference dialog.</summary>
+    /// <summary>Open the modeless debug log window (unhandled exceptions, binding errors, diagnostics).</summary>
     [RelayCommand]
-    private Task OpenErrorsAndAlarmsAsync() =>
-        _windows.ShowDialogAsync(_features.Require<ErrorsAndAlarmsViewModel>());
+    private void OpenDebugWindow() =>
+        _windows.Show(_features.Require<DebugWindowViewModel>());
 
     /// <summary>Open the probing dialog — the machine action the jog panel's own button reaches for.</summary>
     /// <remarks>

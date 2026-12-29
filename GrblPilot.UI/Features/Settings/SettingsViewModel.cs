@@ -43,6 +43,7 @@ using System.Globalization;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Protocol;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Services;
@@ -73,36 +74,47 @@ namespace GrblPilot.UI.Features.Settings;
 /// filter hides is still written — the filter is a way to find a setting, not a way to lose one.
 /// </para>
 /// </remarks>
-public partial class SettingsViewModel : ObservableObject
+public partial class SettingsViewModel : ObservableObject, IConfirmClose
 {
     /// <summary>The group a setting lands in when the controller named none for it.</summary>
     private const string UngroupedName = "General";
+
+    /// <summary>IP assignment mode setting ID (0=Static, 1=DHCP, 2=AutoIP).</summary>
+    private const int IpModeSettingId = 301;
+
+    /// <summary>Static IPv4 configuration settings disabled when IP mode is DHCP or AutoIP.</summary>
+    private static readonly int[] StaticIpSettingIds = [302, 303, 304];
+
+    /// <summary>Homing cycle phase bitmask settings ($44 phase 1 .. $49 phase 6).</summary>
+    private static readonly int[] HomingPhaseSettingIds = [44, 45, 46, 47, 48, 49];
+
+    private static readonly string[] AxisLetters = ["X", "Y", "Z", "A", "B", "C"];
 
     private readonly IControllerSettings _settings;
     private readonly ICommunicationService _commService;
     private readonly IFileDialogService? _fileDialog;
     private readonly ILocalizationService? _localization;
-
-    /// <summary>
-    /// Captured at construction so the load a connection starts runs on the thread the panel lives on:
-    /// the link's own events arrive on whatever thread the connect ran on.
-    /// </summary>
-    private readonly SynchronizationContext? _syncContext;
+    private readonly IUiDispatcher _dispatcher;
 
     public SettingsViewModel(IControllerSettings settings, ICommunicationService commService,
                              IFileDialogService? fileDialog = null,
                              ILocalizationService? localization = null,
-                             StepperCalibrationViewModel? stepperCalibration = null)
+                             StepperCalibrationViewModel? stepperCalibration = null,
+                             IUiDispatcher? dispatcher = null)
     {
         _settings = settings;
         _commService = commService;
         _fileDialog = fileDialog;
         _localization = localization;
         StepperCalibration = stepperCalibration;
-        _syncContext = SynchronizationContext.Current;
+        _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
+        MotionProfile = new AxisMotionProfileViewModel(Text);
 
         // Auto-load settings when connection is established
         _commService.Connected += OnConnected;
+
+        if (_localization != null)
+            _localization.CultureChanged += OnCultureChanged;
 
         // The panel is built when the operator first opens the dialog, which is usually after the
         // link is already up — Connected has been and gone by then, so a panel that only waited for
@@ -116,13 +128,58 @@ public partial class SettingsViewModel : ObservableObject
     /// <summary>Stepper steps/mm calibration wizard hosted inside the controller settings dialog.</summary>
     public StepperCalibrationViewModel? StepperCalibration { get; }
 
+    /// <summary>Theoretical velocity/acceleration graph and animation for the active axis tab.</summary>
+    public AxisMotionProfileViewModel MotionProfile { get; }
+
+    /// <summary>Top axis tabs (X, Y, Z, A, B, C) shown when the unified Axes &amp; Motors category is active.</summary>
+    public ObservableCollection<AxisTabItemViewModel> AxisTabs { get; } = new();
+
+    /// <summary>Currently active axis tab when <see cref="IsAxisTabMode"/> is true.</summary>
+    [ObservableProperty]
+    private AxisTabItemViewModel? _selectedAxisTab;
+
+    /// <summary>True when showing the unified Axes &amp; Motors category without a search filter.</summary>
+    [ObservableProperty]
+    private bool _isAxisTabMode;
+
+    /// <summary>True when at least one axis tab is present in <see cref="AxisTabs"/>.</summary>
+    [ObservableProperty]
+    private bool _hasAxisTabs;
+
+    private int _selectedAxisIndex;
+
     // ── Grouped settings for the list ───────────────────
+
+    /// <summary>Two-level category tree shown in the left navigation pane.</summary>
+    public ObservableCollection<SettingCategoryNode> CategoryTree { get; } = new();
 
     /// <summary>Settings grouped by the controller's own group names, for the dialog's list.</summary>
     public ObservableCollection<ControllerSettingGroup> SettingGroups { get; } = new();
 
     /// <summary>Every setting, in the order the controller listed them. What save and export walk.</summary>
     public ObservableCollection<ControllerSetting> Settings { get; } = new();
+
+    /// <summary>Per-row editor ViewModels indexed by setting ID (CheckBox / Bitmask / Radio / Text).</summary>
+    private readonly Dictionary<int, ControllerSettingRowViewModel> _rowViewModels = new();
+
+    /// <summary>
+    /// Projected single-axis boolean rows for Stepper axis-bitmask settings (<c>$2/$3/$4/$8/$37/$742–$745</c>),
+    /// keyed by <c>(settingId, axisIndex)</c>.
+    /// </summary>
+    private readonly Dictionary<(int Id, int AxisIndex), ControllerSettingRowViewModel> _axisBitRowViewModels = new();
+
+    /// <summary>Currently selected node in <see cref="CategoryTree"/>.</summary>
+    [ObservableProperty]
+    private SettingCategoryNode? _selectedCategory;
+
+    /// <summary>Breadcrumb heading shown above the settings list in the right pane.</summary>
+    [ObservableProperty]
+    private string _selectedCategoryTitle = string.Empty;
+
+    /// <summary>Tracks per-row catalog group keys so category filtering works cleanly in any language.</summary>
+    private readonly Dictionary<int, string> _settingGroupKeys = new();
+
+    private string _selectedCategoryKey = string.Empty;
 
     [ObservableProperty]
     private bool _isLoading;
@@ -166,13 +223,8 @@ public partial class SettingsViewModel : ObservableObject
 
     // ── Load (auto-triggered on connect) ────────────────
 
-    private void OnConnected(object? sender, EventArgs e)
-    {
-        if (_syncContext != null)
-            _syncContext.Post(_ => LoadSettingsCommand.Execute(null), null);
-        else
-            LoadSettingsCommand.Execute(null);
-    }
+    private void OnConnected(object? sender, EventArgs e) =>
+        _dispatcher.Post(() => LoadSettingsCommand.Execute(null));
 
     /// <summary>
     /// Read the controller's settings and put them in the panel, discarding what was edited here.
@@ -183,7 +235,7 @@ public partial class SettingsViewModel : ObservableObject
     private async Task LoadSettingsAsync(CancellationToken ct)
     {
         IsLoading = true;
-        StatusMessage = "Loading settings...";
+        StatusMessage = Text("Settings_Status_Loading", "Loading settings...");
 
         try
         {
@@ -192,11 +244,15 @@ public partial class SettingsViewModel : ObservableObject
             IReadOnlyList<ControllerSetting> loaded = await _settings.LoadSettingsAsync(ct);
             Replace(loaded);
 
-            StatusMessage = $"Loaded {Settings.Count} settings in {SettingGroups.Count} groups.";
+            StatusMessage = Format("Settings_Status_Loaded",
+                "Loaded {0} settings in {1} groups.",
+                Settings.Count, SettingGroups.Count);
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Load failed: {ex.Message}";
+            StatusMessage = Format("Settings_Status_LoadFailed",
+                "Load failed: {0}",
+                ex.Message);
         }
         finally
         {
@@ -212,12 +268,24 @@ public partial class SettingsViewModel : ObservableObject
     {
         foreach (ControllerSetting row in Settings)
             row.PropertyChanged -= OnSettingChanged;
+        foreach (ControllerSettingRowViewModel bitVm in _axisBitRowViewModels.Values)
+            bitVm.Detach();
 
         Settings.Clear();
+        _rowViewModels.Clear();
+        _axisBitRowViewModels.Clear();
+        _settingGroupKeys.Clear();
 
         foreach (ControllerSetting source in loaded.OrderBy(setting => setting.Id))
-            AddRow(source.Clone());
+        {
+            ControllerSetting copy = source.Clone();
+            LocalizeRow(copy);
+            AddRow(copy);
+        }
 
+        RebuildAxisTabs();
+        RebuildCategoryTree();
+        UpdateDependentRowStates();
         ApplyView();
         HasUnsavedChanges = false;
     }
@@ -231,23 +299,437 @@ public partial class SettingsViewModel : ObservableObject
     {
         row.PropertyChanged += OnSettingChanged;
         Settings.Add(row);
+        _rowViewModels[row.Id] = new ControllerSettingRowViewModel(row, Text);
     }
 
     /// <summary>
-    /// Rebuild the list the dialog shows: every row of the table the search is looking for, grouped
-    /// by the controller's own group names.
+    /// Rebuild the list the dialog shows: when a search filter is active, search across every
+    /// setting; otherwise show the settings belonging to <see cref="SelectedCategory"/>.
     /// </summary>
     private void ApplyView()
     {
         SettingGroups.Clear();
 
+        bool hasFilter = !string.IsNullOrWhiteSpace(Filter);
+        bool showAxisTabs = !hasFilter &&
+                            string.Equals(SelectedCategory?.Key, "Axes", StringComparison.OrdinalIgnoreCase);
+        IsAxisTabMode = showAxisTabs;
+
+        if (!showAxisTabs && MotionProfile.IsPlaying)
+            MotionProfile.IsPlaying = false;
+
+        var visible = new List<ControllerSetting>();
+        var activeAxisBitmaskSettings = new List<ControllerSetting>();
+
         foreach (ControllerSetting row in Settings)
         {
-            if (Matches(row))
-                GroupFor(row.GroupName).Settings.Add(row);
+            if (GrblSettingCatalog.IsHidden(row.Id))
+                continue;
+
+            if (hasFilter)
+            {
+                if (Matches(row))
+                    visible.Add(row);
+            }
+            else if (showAxisTabs)
+            {
+                if (!InSelectedCategory(row) || !Matches(row))
+                    continue;
+
+                if (IsAxisSetting(row.Id) &&
+                    GrblSettingCatalog.TryGetAxisGroup(row.Id, out int axisIndex, out _, out _))
+                {
+                    if (SelectedAxisTab is null || axisIndex == SelectedAxisTab.AxisIndex)
+                        visible.Add(row);
+                }
+                else if (SelectedAxisTab is not null && IsStepperAxisBitmask(row.Id))
+                {
+                    // Decompose shared Stepper axis-bitmask settings ($2/$3/$4/$8/$37/$742–$745)
+                    // into individual On/Off toggles inside the selected axis tab.
+                    activeAxisBitmaskSettings.Add(row);
+                }
+                else
+                {
+                    // Truly common scalar motor/stepper timing settings ($0/$1/$29/$680) appear underneath.
+                    visible.Add(row);
+                }
+            }
+            else if (InSelectedCategory(row) && Matches(row))
+            {
+                visible.Add(row);
+            }
+        }
+
+        // In unified Axes & Motors tab mode, place the selected axis's settings first,
+        // followed by common motor/stepper timing settings. Otherwise keep general settings
+        // first and order axis settings by axis (X -> Y -> Z -> A -> B -> C).
+        var ordered = visible.OrderBy(row =>
+        {
+            bool isAxis = IsAxisSetting(row.Id) &&
+                          GrblSettingCatalog.TryGetAxisGroup(row.Id, out int idx, out _, out _);
+            int axisIndex = isAxis ? row.Id % 10 : 0;
+
+            if (showAxisTabs)
+                return (Bucket: isAxis ? 0 : 1, Axis: axisIndex, row.Id);
+
+            return (Bucket: isAxis ? 1 : 0, Axis: axisIndex, row.Id);
+        });
+
+        foreach (ControllerSetting row in ordered)
+            AddToGroup(row, commonStepperLabel: showAxisTabs);
+
+        // Append decomposed single-axis Stepper bitmask rows to the active axis group.
+        if (showAxisTabs && SelectedAxisTab is not null && activeAxisBitmaskSettings.Count > 0)
+        {
+            int activeAxis = SelectedAxisTab.AxisIndex;
+            string axisLetter = AxisLetters[activeAxis];
+            string axisGroupName = Text($"Setting_AxisGroup_{axisLetter}", $"{axisLetter} Axis");
+            ControllerSettingGroup axisGroup = GroupFor(axisGroupName);
+
+            foreach (ControllerSetting bitSetting in activeAxisBitmaskSettings.OrderBy(s => s.Id))
+            {
+                axisGroup.Settings.Add(bitSetting);
+                axisGroup.Rows.Add(GetOrCreateAxisBitRow(bitSetting, activeAxis));
+            }
+
+            // Ensure the active axis group appears before the common Stepper & Timing group
+            // even on machines with only Stepper bitmasks and no $100-$199 rows for that axis.
+            int groupIndex = SettingGroups.IndexOf(axisGroup);
+            if (groupIndex > 0)
+                SettingGroups.Move(groupIndex, 0);
         }
 
         HasMatches = SettingGroups.Count > 0;
+        if (showAxisTabs)
+            RefreshMotionProfile(resetDistanceToAxis: false);
+        UpdateCategoryHeader();
+    }
+
+    [RelayCommand]
+    private void SelectAxisTab(AxisTabItemViewModel? tab)
+    {
+        if (tab is null || tab == SelectedAxisTab)
+            return;
+
+        if (SelectedAxisTab is not null)
+            SelectedAxisTab.IsSelected = false;
+
+        tab.IsSelected = true;
+        SelectedAxisTab = tab;
+        _selectedAxisIndex = tab.AxisIndex;
+
+        ApplyView();
+        RefreshMotionProfile(resetDistanceToAxis: true);
+    }
+
+    private void RebuildAxisTabs()
+    {
+        int previousIndex = _selectedAxisIndex;
+        AxisTabs.Clear();
+
+        var presentAxes = new SortedSet<int>();
+        foreach (ControllerSetting setting in Settings)
+        {
+            if (IsAxisSetting(setting.Id) &&
+                GrblSettingCatalog.TryGetAxisGroup(setting.Id, out int axisIndex, out _, out _))
+            {
+                presentAxes.Add(axisIndex);
+            }
+        }
+
+        AxisTabItemViewModel? restored = null;
+        foreach (int index in presentAxes)
+        {
+            var tab = new AxisTabItemViewModel(index, AxisLetters[index]);
+            AxisTabs.Add(tab);
+            if (index == previousIndex)
+                restored = tab;
+        }
+
+        HasAxisTabs = AxisTabs.Count > 0;
+        SelectedAxisTab = restored ?? AxisTabs.FirstOrDefault();
+        if (SelectedAxisTab is not null)
+        {
+            SelectedAxisTab.IsSelected = true;
+            _selectedAxisIndex = SelectedAxisTab.AxisIndex;
+        }
+
+        RefreshAxisTabDirtyFlags();
+        RefreshMotionProfile(resetDistanceToAxis: true);
+    }
+
+    private void RefreshAxisTabDirtyFlags()
+    {
+        foreach (AxisTabItemViewModel tab in AxisTabs)
+        {
+            int mask = 1 << tab.AxisIndex;
+            bool hasAxisDirty = Settings.Any(s =>
+                s.IsDirty &&
+                IsAxisSetting(s.Id) &&
+                GrblSettingCatalog.TryGetAxisGroup(s.Id, out int axisIndex, out _, out _) &&
+                axisIndex == tab.AxisIndex);
+
+            bool hasBitDirty = Settings.Any(s =>
+                s.IsDirty &&
+                IsStepperAxisBitmask(s.Id) &&
+                ((ParseSettingInt(s.Value) & mask) != 0) != ((ParseSettingInt(s.LoadedValue) & mask) != 0));
+
+            tab.HasDirty = hasAxisDirty || hasBitDirty;
+        }
+    }
+
+    private static int ParseSettingInt(string? text)
+    {
+        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
+            return (int)Math.Round(value);
+
+        return 0;
+    }
+
+    private void RefreshMotionProfile(bool resetDistanceToAxis)
+    {
+        if (SelectedAxisTab is null)
+        {
+            MotionProfile.UpdateFromAxisSettings(0, "X", 0, 0, 0, 0, 0, 0, resetDistanceToAxis);
+            return;
+        }
+
+        int i = SelectedAxisTab.AxisIndex;
+        MotionProfile.UpdateFromAxisSettings(
+            i,
+            SelectedAxisTab.Letter,
+            GetSettingNumber(100 + i),
+            GetSettingNumber(110 + i),
+            GetSettingNumber(120 + i),
+            GetSettingNumber(130 + i),
+            GetSettingNumber(140 + i),
+            GetSettingNumber(150 + i),
+            resetDistanceToAxis);
+    }
+
+    private double GetSettingNumber(int id)
+    {
+        ControllerSetting? setting = Settings.FirstOrDefault(s => s.Id == id);
+        if (setting is not null &&
+            double.TryParse(setting.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
+        {
+            return value;
+        }
+
+        return 0;
+    }
+
+    private bool IsAxisSetting(int id) =>
+        _settingGroupKeys.TryGetValue(id, out string? key) &&
+        string.Equals(key, "Axes", StringComparison.OrdinalIgnoreCase);
+
+    private bool IsStepperAxisBitmask(int id) =>
+        _settingGroupKeys.TryGetValue(id, out string? key) &&
+        string.Equals(key, "Stepper", StringComparison.OrdinalIgnoreCase) &&
+        GrblSettingCatalog.IsAxisBitmaskSetting(id);
+
+    private ControllerSettingRowViewModel GetOrCreateAxisBitRow(ControllerSetting setting, int axisIndex)
+    {
+        var key = (setting.Id, axisIndex);
+        if (!_axisBitRowViewModels.TryGetValue(key, out ControllerSettingRowViewModel? vm))
+        {
+            vm = new ControllerSettingRowViewModel(setting, Text, axisBitIndex: axisIndex);
+            _axisBitRowViewModels[key] = vm;
+        }
+
+        return vm;
+    }
+
+    private void AddToGroup(ControllerSetting row, bool commonStepperLabel = false)
+    {
+        string displayGroup = row.GroupName;
+        if (IsAxisSetting(row.Id) &&
+            GrblSettingCatalog.TryGetAxisGroup(row.Id, out _, out string axisKey, out string axisFallback))
+        {
+            displayGroup = Text(axisKey, axisFallback);
+        }
+        else if (commonStepperLabel &&
+                 _settingGroupKeys.TryGetValue(row.Id, out string? groupKey) &&
+                 string.Equals(groupKey, "Stepper", StringComparison.OrdinalIgnoreCase))
+        {
+            displayGroup = Text("Setting_Group_StepperCommon", "Common — All Axes (Motor Timing)");
+        }
+
+        ControllerSettingGroup group = GroupFor(displayGroup);
+        group.Settings.Add(row);
+        if (_rowViewModels.TryGetValue(row.Id, out ControllerSettingRowViewModel? rowVm))
+            group.Rows.Add(rowVm);
+    }
+
+    private bool InSelectedCategory(ControllerSetting setting)
+    {
+        if (SelectedCategory is null || SelectedCategory.IncludedGroupKeys.Count == 0)
+            return true;
+
+        string groupKey = _settingGroupKeys.TryGetValue(setting.Id, out string? key)
+            ? key
+            : GrblSettingCatalog.DefaultGroupKey;
+
+        return SelectedCategory.IncludedGroupKeys.Contains(groupKey);
+    }
+
+    private void OnCategoryNodeSelected(SettingCategoryNode node)
+    {
+        if (node.IsTopLevel)
+            return;
+
+        if (_selectedCategoryKey == node.Key && SelectedCategory == node)
+            return;
+
+        _selectedCategoryKey = node.Key;
+        SelectedCategory = node;
+        ApplyView();
+    }
+
+    private void UpdateCategoryHeader()
+    {
+        if (!string.IsNullOrWhiteSpace(Filter))
+        {
+            int count = SettingGroups.Sum(g => g.Settings.Count);
+            SelectedCategoryTitle = Format("Settings_SearchResultFormat",
+                "Search results ({0})", count);
+        }
+        else if (SelectedCategory is not null)
+        {
+            SelectedCategoryTitle = SelectedCategory.Breadcrumb;
+        }
+        else
+        {
+            SelectedCategoryTitle = Text(
+                GrblSettingCatalog.GetCategoryResourceKey(GrblSettingCatalog.AllCategoryKey),
+                GrblSettingCatalog.GetCategoryFallback(GrblSettingCatalog.AllCategoryKey));
+        }
+    }
+
+    private void RebuildCategoryTree()
+    {
+        string previousKey = _selectedCategoryKey;
+        var expandedByKey = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        foreach (SettingCategoryNode existing in CategoryTree)
+            expandedByKey[existing.Key] = existing.IsExpanded;
+
+        CategoryTree.Clear();
+
+        SettingCategoryNode? restoredSelection = null;
+
+        foreach (GrblSettingCategoryDefinition category in GrblSettingCatalog.Categories)
+        {
+            string categoryTitle = Text(
+                GrblSettingCatalog.GetCategoryResourceKey(category.Key),
+                GrblSettingCatalog.GetCategoryFallback(category.Key));
+
+            var parentGroupKeys = category.GroupKeys
+                .SelectMany(GrblSettingCatalog.GetSubcategoryGroupKeys)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            var parentNode = new SettingCategoryNode(
+                category.Key,
+                isTopLevel: true,
+                includedGroupKeys: parentGroupKeys,
+                OnCategoryNodeSelected)
+            {
+                Title = categoryTitle,
+                IsExpanded = expandedByKey.TryGetValue(category.Key, out bool wasExpanded)
+                    ? wasExpanded
+                    : true,
+            };
+
+            int parentCount = 0;
+            bool parentDirty = false;
+
+            foreach (string groupKey in category.GroupKeys)
+            {
+                IReadOnlyList<string> includedKeys = GrblSettingCatalog.GetSubcategoryGroupKeys(groupKey);
+                var matching = Settings.Where(s =>
+                {
+                    if (GrblSettingCatalog.IsHidden(s.Id))
+                        return false;
+
+                    string key = _settingGroupKeys.TryGetValue(s.Id, out string? k)
+                        ? k
+                        : GrblSettingCatalog.DefaultGroupKey;
+                    return includedKeys.Any(ik => string.Equals(key, ik, StringComparison.OrdinalIgnoreCase));
+                }).ToList();
+
+                // Hide empty subcategories when settings are loaded so the tree stays compact.
+                if (Settings.Count > 0 && matching.Count == 0)
+                    continue;
+
+                bool childDirty = matching.Any(s => s.IsDirty);
+                var childNode = new SettingCategoryNode(
+                    groupKey,
+                    isTopLevel: false,
+                    includedGroupKeys: includedKeys,
+                    OnCategoryNodeSelected)
+                {
+                    Title = Text(
+                        GrblSettingCatalog.GetGroupResourceKey(groupKey),
+                        GrblSettingCatalog.GetGroupFallback(groupKey)),
+                    ParentTitle = categoryTitle,
+                    Count = matching.Count,
+                    HasDirty = childDirty,
+                };
+
+                parentNode.Children.Add(childNode);
+                parentCount += matching.Count;
+                parentDirty |= childDirty;
+
+                if (previousKey == childNode.Key)
+                    restoredSelection = childNode;
+            }
+
+            if (Settings.Count == 0 || parentCount > 0)
+            {
+                parentNode.Count = parentCount;
+                parentNode.HasDirty = parentDirty;
+                CategoryTree.Add(parentNode);
+            }
+        }
+
+        SettingCategoryNode? target = restoredSelection ??
+                                      CategoryTree.SelectMany(c => c.Children).FirstOrDefault();
+        if (target is not null)
+        {
+            _selectedCategoryKey = target.Key;
+            SelectedCategory = target;
+            target.IsSelected = true;
+        }
+        else
+        {
+            _selectedCategoryKey = string.Empty;
+            SelectedCategory = null;
+        }
+    }
+
+    private void RefreshCategoryDirtyFlags()
+    {
+        foreach (SettingCategoryNode root in CategoryTree)
+        {
+            if (root.IncludedGroupKeys.Count == 0)
+            {
+                root.HasDirty = Settings.Any(s => s.IsDirty);
+                root.Count = Settings.Count;
+                continue;
+            }
+
+            bool anyDirty = false;
+            foreach (SettingCategoryNode child in root.Children)
+            {
+                child.HasDirty = Settings.Any(s =>
+                    s.IsDirty &&
+                    _settingGroupKeys.TryGetValue(s.Id, out string? key) &&
+                    child.IncludedGroupKeys.Contains(key));
+                anyDirty |= child.HasDirty;
+            }
+
+            root.HasDirty = anyDirty;
+        }
     }
 
     /// <summary>Whether the search is looking for <paramref name="setting"/>.</summary>
@@ -258,16 +740,29 @@ public partial class SettingsViewModel : ObservableObject
         if (filter.Length == 0)
             return true;
 
-        return setting.Id.ToString(CultureInfo.InvariantCulture)
-                   .Contains(filter, StringComparison.OrdinalIgnoreCase)
+        bool exactId = filter.StartsWith('$');
+        string numericFilter = exactId ? filter[1..] : filter;
+
+        bool idMatch = exactId
+            ? numericFilter.Length > 0 &&
+              setting.Id.ToString(CultureInfo.InvariantCulture)
+                  .Equals(numericFilter, StringComparison.OrdinalIgnoreCase)
+            : setting.Id.ToString(CultureInfo.InvariantCulture)
+                  .Contains(numericFilter, StringComparison.OrdinalIgnoreCase);
+
+        return idMatch
             || setting.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
+            || setting.EnglishName.Contains(filter, StringComparison.OrdinalIgnoreCase)
+            || setting.Description.Contains(filter, StringComparison.OrdinalIgnoreCase)
             || setting.GroupName.Contains(filter, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>The group a row belongs in, made when the panel has not seen that name yet.</summary>
     private ControllerSettingGroup GroupFor(string? groupName)
     {
-        string name = string.IsNullOrEmpty(groupName) ? UngroupedName : groupName;
+        string name = string.IsNullOrEmpty(groupName)
+            ? Text(GrblSettingCatalog.GetGroupResourceKey(GrblSettingCatalog.DefaultGroupKey), UngroupedName)
+            : groupName;
 
         ControllerSettingGroup? group = SettingGroups.FirstOrDefault(g => g.GroupName == name);
 
@@ -280,14 +775,148 @@ public partial class SettingsViewModel : ObservableObject
         return group;
     }
 
+    private void OnCultureChanged(object? sender, string culture)
+    {
+        void Refresh()
+        {
+            foreach (ControllerSetting row in Settings)
+            {
+                LocalizeRow(row);
+                if (_rowViewModels.TryGetValue(row.Id, out ControllerSettingRowViewModel? rowVm))
+                    rowVm.RefreshLocalization();
+            }
+            foreach (ControllerSettingRowViewModel bitVm in _axisBitRowViewModels.Values)
+                bitVm.RefreshLocalization();
+            RebuildCategoryTree();
+            UpdateDependentRowStates();
+            MotionProfile.RefreshLocalization();
+            ApplyView();
+            if (Settings.Count > 0)
+            {
+                StatusMessage = Format("Settings_Status_Loaded",
+                    "Loaded {0} settings in {1} groups.",
+                    Settings.Count, SettingGroups.Count);
+            }
+        }
+
+        _dispatcher.Post(Refresh);
+    }
+
+    /// <summary>
+    /// Applies localized name, description, group name, and default unit from
+    /// <see cref="GrblSettingCatalog"/> while preserving any controller-reported metadata when
+    /// the catalog does not know the setting.
+    /// </summary>
+    private void LocalizeRow(ControllerSetting row)
+    {
+        bool hasCatalog = GrblSettingCatalog.TryGet(row.Id, out GrblSettingMetadata? meta);
+
+        if (hasCatalog && meta is not null)
+        {
+            if (string.IsNullOrWhiteSpace(row.EnglishName))
+                row.EnglishName = meta.EnglishName;
+
+            string fallbackName = !string.IsNullOrWhiteSpace(row.EnglishName)
+                ? row.EnglishName
+                : meta.EnglishName;
+            row.Name = Text(GrblSettingCatalog.GetNameResourceKey(row.Id), fallbackName);
+
+            string fallbackDesc = !string.IsNullOrWhiteSpace(meta.EnglishDescription)
+                ? meta.EnglishDescription
+                : row.Description;
+            row.Description = Text(GrblSettingCatalog.GetDescriptionResourceKey(row.Id), fallbackDesc);
+
+            if (string.IsNullOrWhiteSpace(row.Unit) && !string.IsNullOrEmpty(meta.DefaultUnit))
+                row.Unit = meta.DefaultUnit;
+        }
+
+        string groupKey = GrblSettingCatalog.ResolveGroupKey(row.Id, hasCatalog ? null : row.GroupName);
+        _settingGroupKeys[row.Id] = groupKey;
+        if (hasCatalog || string.IsNullOrWhiteSpace(row.GroupName))
+        {
+            row.GroupName = Text(
+                GrblSettingCatalog.GetGroupResourceKey(groupKey),
+                GrblSettingCatalog.GetGroupFallback(groupKey));
+        }
+    }
+
     /// <summary>A row changed: the Save button follows whether any of them is still a change.</summary>
     private void OnSettingChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ControllerSetting.Value) &&
+            sender is ControllerSetting { Id: IpModeSettingId })
+        {
+            UpdateDependentRowStates();
+        }
+
+        if (e.PropertyName == nameof(ControllerSetting.Value) &&
+            sender is ControllerSetting { Id: >= 44 and <= 49 })
+        {
+            UpdateDependentRowStates(clearHomingConflicts: true);
+        }
+
+        if (e.PropertyName == nameof(ControllerSetting.Value) &&
+            sender is ControllerSetting changedAxisSetting &&
+            IsAxisTabMode &&
+            SelectedAxisTab is not null &&
+            GrblSettingCatalog.TryGetAxisGroup(changedAxisSetting.Id, out int changedAxisIndex, out _, out _) &&
+            changedAxisIndex == SelectedAxisTab.AxisIndex)
+        {
+            RefreshMotionProfile(resetDistanceToAxis: false);
+        }
+
         if (e.PropertyName is nameof(ControllerSetting.Value) or nameof(ControllerSetting.IsDirty))
             RefreshChangedState();
     }
 
-    private void RefreshChangedState() => HasUnsavedChanges = Settings.Any(setting => setting.IsDirty);
+    private void UpdateDependentRowStates(bool clearHomingConflicts = false)
+    {
+        bool staticIpEditable = true;
+        ControllerSetting? ipModeSetting = Settings.FirstOrDefault(s => s.Id == IpModeSettingId);
+        if (ipModeSetting is not null &&
+            double.TryParse(ipModeSetting.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double modeValue))
+        {
+            int ipMode = (int)Math.Round(modeValue);
+            // Disable static IP, gateway, and netmask when using DHCP (1) or AutoIP (2).
+            staticIpEditable = ipMode == 0;
+        }
+
+        foreach (int id in StaticIpSettingIds)
+        {
+            if (_rowViewModels.TryGetValue(id, out ControllerSettingRowViewModel? rowVm))
+                rowVm.IsEnabled = staticIpEditable;
+        }
+
+        // Homing cycle phases ($44-$49): any axis checked in phase 1..N-1 is disabled in phase N..6.
+        int claimedAxesMask = 0;
+        foreach (int phaseId in HomingPhaseSettingIds)
+        {
+            if (!_rowViewModels.TryGetValue(phaseId, out ControllerSettingRowViewModel? phaseRow) ||
+                phaseRow.Bitmask is null)
+            {
+                continue;
+            }
+
+            phaseRow.Bitmask.SetDisabledMask(claimedAxesMask);
+
+            int phaseMask = ParseSettingInt(phaseRow.Setting.Value);
+            if (clearHomingConflicts && (phaseMask & claimedAxesMask) != 0)
+            {
+                int cleaned = phaseMask & ~claimedAxesMask;
+                phaseRow.Setting.Value = cleaned.ToString(CultureInfo.InvariantCulture);
+                phaseMask = cleaned;
+            }
+
+            claimedAxesMask |= phaseMask;
+        }
+    }
+
+    private void RefreshChangedState()
+    {
+        HasUnsavedChanges = Settings.Any(setting => setting.IsDirty);
+        RefreshCategoryDirtyFlags();
+        RefreshAxisTabDirtyFlags();
+    }
 
     // ── Save ────────────────────────────────────────────
 
@@ -303,7 +932,7 @@ public partial class SettingsViewModel : ObservableObject
 
         if (changed.Count == 0)
         {
-            StatusMessage = "No changes to save.";
+            StatusMessage = Text("Settings_Status_NoChanges", "No changes to save.");
             return;
         }
 
@@ -335,8 +964,9 @@ public partial class SettingsViewModel : ObservableObject
         RefreshChangedState();
 
         StatusMessage = refused.Count == 0
-            ? $"Saved {saved} setting(s) to the controller."
-            : $"Saved {saved} of {changed.Count}; not written: {string.Join(", ", refused)}.";
+            ? Format("Settings_Status_Saved", "Saved {0} setting(s) to the controller.", saved)
+            : Format("Settings_Status_SavedPartial", "Saved {0} of {1}; not written: {2}.",
+                saved, changed.Count, string.Join(", ", refused));
     }
 
     /// <summary>
@@ -347,25 +977,37 @@ public partial class SettingsViewModel : ObservableObject
     /// <see cref="double.NaN"/> and is not range-checked, where reading a missing range as zero would
     /// refuse every value.
     /// </remarks>
-    private static bool TryValue(ControllerSetting setting, out double value, out string why)
+    private bool TryValue(ControllerSetting setting, out double value, out string why)
     {
         why = string.Empty;
 
         if (!double.TryParse(setting.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
         {
-            why = "is not a number";
+            why = Text("Settings_Error_NotANumber", "is not a number");
+            return false;
+        }
+
+        GrblSettingValueKind kind = GrblSettingCatalog.GetValueKind(setting.Id, setting.DataType);
+        if (kind == GrblSettingValueKind.Integer &&
+            Math.Abs(value - Math.Truncate(value)) > 1e-9)
+        {
+            why = Text("Settings_Error_NotAnInteger", "must be an integer");
             return false;
         }
 
         if (!double.IsNaN(setting.Min) && value < setting.Min)
         {
-            why = $"is below the controller's minimum of {setting.Min.ToString(CultureInfo.InvariantCulture)}";
+            why = Format("Settings_Error_BelowMin",
+                "is below the controller's minimum of {0}",
+                setting.Min.ToString(CultureInfo.InvariantCulture));
             return false;
         }
 
         if (!double.IsNaN(setting.Max) && value > setting.Max)
         {
-            why = $"is above the controller's maximum of {setting.Max.ToString(CultureInfo.InvariantCulture)}";
+            why = Format("Settings_Error_AboveMax",
+                "is above the controller's maximum of {0}",
+                setting.Max.ToString(CultureInfo.InvariantCulture));
             return false;
         }
 
@@ -379,7 +1021,39 @@ public partial class SettingsViewModel : ObservableObject
     private async Task RestoreAsync(CancellationToken ct)
     {
         await LoadSettingsAsync(ct);
-        StatusMessage = "Settings restored from controller.";
+        StatusMessage = Text("Settings_Status_Restored", "Settings restored from controller.");
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> SaveBeforeCloseAsync()
+    {
+        await SaveAllAsync(CancellationToken.None);
+        return !HasUnsavedChanges;
+    }
+
+    /// <inheritdoc />
+    public void DiscardChanges()
+    {
+        foreach (ControllerSettingRowViewModel rowVm in _rowViewModels.Values)
+            rowVm.Revert();
+
+        // In case a setting was added via import without a baseline value, drop those pending rows.
+        for (int i = Settings.Count - 1; i >= 0; i--)
+        {
+            ControllerSetting setting = Settings[i];
+            if (setting.IsDirty)
+            {
+                setting.PropertyChanged -= OnSettingChanged;
+                _rowViewModels.Remove(setting.Id);
+                Settings.RemoveAt(i);
+            }
+        }
+
+        RefreshChangedState();
+        RebuildAxisTabs();
+        RebuildCategoryTree();
+        UpdateDependentRowStates();
+        ApplyView();
     }
 
     // ── Export / Import ─────────────────────────────────
@@ -400,18 +1074,20 @@ public partial class SettingsViewModel : ObservableObject
 
         if (string.IsNullOrEmpty(path))
         {
-            StatusMessage = "Export cancelled.";
+            StatusMessage = Text("Settings_Status_ExportCancelled", "Export cancelled.");
             return;
         }
 
         try
         {
             File.WriteAllText(path, text);
-            StatusMessage = $"Exported {Settings.Count} settings to {Path.GetFileName(path)}.";
+            StatusMessage = Format("Settings_Status_Exported",
+                "Exported {0} settings to {1}.",
+                Settings.Count, Path.GetFileName(path));
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Export failed: {ex.Message}";
+            StatusMessage = Format("Settings_Status_ExportFailed", "Export failed: {0}", ex.Message);
         }
     }
 
@@ -428,7 +1104,7 @@ public partial class SettingsViewModel : ObservableObject
 
         if (string.IsNullOrEmpty(path))
         {
-            StatusMessage = "Import cancelled.";
+            StatusMessage = Text("Settings_Status_ImportCancelled", "Import cancelled.");
             return;
         }
 
@@ -440,7 +1116,7 @@ public partial class SettingsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Import failed: {ex.Message}";
+            StatusMessage = Format("Settings_Status_ImportFailed", "Import failed: {0}", ex.Message);
             return;
         }
 
@@ -458,7 +1134,7 @@ public partial class SettingsViewModel : ObservableObject
 
         if (imported.Count == 0)
         {
-            StatusMessage = $"{source} held no settings.";
+            StatusMessage = Format("Settings_Status_ImportEmpty", "{0} held no settings.", source);
             return;
         }
 
@@ -471,6 +1147,7 @@ public partial class SettingsViewModel : ObservableObject
             if (row is null)
             {
                 row = incoming.Clone();
+                LocalizeRow(row);
                 row.MarkForWrite();
                 AddRow(row);
                 added++;
@@ -481,12 +1158,18 @@ public partial class SettingsViewModel : ObservableObject
             }
         }
 
+        RebuildAxisTabs();
+        RebuildCategoryTree();
+        UpdateDependentRowStates();
         ApplyView();
         RefreshChangedState();
 
         StatusMessage = added == 0
-            ? $"Imported {imported.Count} settings from {source}. Save to apply."
-            : $"Imported {imported.Count} settings from {source} ({added} the controller did not list). Save to apply.";
+            ? Format("Settings_Status_Imported", "Imported {0} settings from {1}. Save to apply.",
+                imported.Count, source)
+            : Format("Settings_Status_ImportedAdded",
+                "Imported {0} settings from {1} ({2} the controller did not list). Save to apply.",
+                imported.Count, source, added);
     }
 
     /// <summary>The file filter the head's dialog shows, in the framework's own syntax.</summary>
@@ -495,4 +1178,7 @@ public partial class SettingsViewModel : ObservableObject
 
     private string Text(string key, string fallback) =>
         _localization?.GetString(key, fallback) ?? fallback;
+
+    private string Format(string key, string fallbackFormat, params object[] args) =>
+        string.Format(CultureInfo.CurrentUICulture, Text(key, fallbackFormat), args);
 }

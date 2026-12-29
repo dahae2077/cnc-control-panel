@@ -52,7 +52,7 @@ public sealed class ViewerPlaybackUiTests(ITestOutputHelper output) : UiTestBase
                 // The bar is there the moment a program is, and every control in it is live.
                 foreach (string id in new[]
                          {
-                             "viewer.playback.play", "viewer.playback.stop", "viewer.playback.position",
+                             "viewer.playback.play", "viewer.playback.position",
                              "viewer.playback.clock", "viewer.playback.speed",
                          })
                 {
@@ -76,9 +76,12 @@ public sealed class ViewerPlaybackUiTests(ITestOutputHelper output) : UiTestBase
                 (viewModel.ToolMarker.X != 0d || viewModel.ToolMarker.Y != 0d || viewModel.ToolMarker.Z != 0d)
                     .Should().BeTrue("the preview is drawing the tool somewhere on the path");
 
-                // The same button holds it again.
+                // The same button stops it and resets back to the machine marker.
                 ui.Invoke("viewer.playback.play");
-                viewModel.IsPlaying.Should().BeFalse("the button toggles between play and pause");
+                ui.Pump();
+                viewModel.IsPlaying.Should().BeFalse("the button toggles between play and stop");
+                viewModel.IsPlaybackActive.Should().BeFalse("stop puts the preview away");
+                viewModel.PlaybackElapsed.Should().Be(0d);
 
                 // The timeline slider scrubs the run, and the clock reads where it is.
                 ui.Require<Slider>("viewer.playback.position").Value = 0.5d;
@@ -87,13 +90,6 @@ public sealed class ViewerPlaybackUiTests(ITestOutputHelper output) : UiTestBase
                 viewModel.PlaybackProgress.Should().BeApproximately(0.5d, 1e-3);
                 viewModel.PlaybackElapsed.Should().BeGreaterThan(0d);
                 ui.Text("viewer.playback.clock").Should().NotBeNullOrEmpty();
-
-                // Stop: the preview is taken down and the machine's own marker is what is drawn again.
-                ui.Invoke("viewer.playback.stop");
-                ui.Pump();
-
-                viewModel.IsPlaybackActive.Should().BeFalse("stop puts the preview away");
-                viewModel.PlaybackElapsed.Should().Be(0d);
 
                 ui.Capture(artifacts.ScreenPath);
                 Output.WriteLine($"viewer playback: total={viewModel.PlaybackTotal:F1}s");

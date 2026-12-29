@@ -13,12 +13,12 @@ namespace GrblPilot.App.Controls;
 
 /// <summary>
 /// Gives the MDI box its command line manners: ↑ and ↓ walk back and forward through the commands
-/// sent from there, Tab takes the completion hint into the box, and a second Enter — on the empty line
-/// the first one opened — sends what has been typed.
+/// sent from there, Tab takes the completion hint into the box, Enter sends what has been typed,
+/// and Shift+Enter inserts a new line.
 /// <para>
 /// The keys are taken on the way down (the preview route in WPF), so neither the text box's own key
-/// handling nor focus navigation can consume them first. Anything with a modifier is left alone —
-/// Shift+Tab still walks focus backwards.
+/// handling nor focus navigation can consume them first. Anything with a modifier other than
+/// Shift+Enter is left alone — Shift+Tab still walks focus backwards.
 /// </para>
 /// </summary>
 public static class MdiInput
@@ -50,22 +50,6 @@ public static class MdiInput
     public static ICommand? CommandForKey(MDIViewModel mdi, Key key) =>
         Keys.TryGetValue(key, out var select) ? select(mdi) : null;
 
-    /// <summary>
-    /// True when Enter means "send" rather than "new line": the caret sits on an empty line and there
-    /// is something to send. The operator types a command, presses Enter to open a new line, and the
-    /// second Enter on that empty line sends the lot. An empty box has nothing to send, so Enter there
-    /// just opens the line.
-    /// </summary>
-    private static bool EnterSends(string text, int caretIndex) =>
-        !string.IsNullOrWhiteSpace(text) && IsOnAnEmptyLine(text, caretIndex);
-
-    /// <summary>True when the line the caret is on holds nothing at all.</summary>
-    private static bool IsOnAnEmptyLine(string text, int caretIndex)
-    {
-        (int start, int end) = LineAround(text, caretIndex);
-        return string.IsNullOrWhiteSpace(text[start..end]);
-    }
-
     /// <summary>True when the caret is on the first line — where ↑ belongs to the history.</summary>
     private static bool IsOnFirstLine(string text, int caretIndex) =>
         !text[..Caret(text, caretIndex)].Contains('\n');
@@ -76,14 +60,17 @@ public static class MdiInput
 
     private static int Caret(string text, int caretIndex) => Math.Clamp(caretIndex, 0, text.Length);
 
-    /// <summary>The bounds of the line the caret sits on.</summary>
-    private static (int Start, int End) LineAround(string text, int caretIndex)
+    /// <summary>Inserts a new line at the caret (replacing any selection) and places the caret after it.</summary>
+    private static void InsertNewLine(TextBox input)
     {
-        int caret = Caret(text, caretIndex);
-        int start = caret == 0 ? 0 : text.LastIndexOf('\n', caret - 1) + 1;
-        int end = text.IndexOf('\n', caret);
+        if (input.IsReadOnly)
+            return;
 
-        return (start, end < 0 ? text.Length : end);
+        int start = input.SelectionStart;
+        string nl = Environment.NewLine;
+        input.SelectedText = nl;
+        input.SelectionStart = start + nl.Length;
+        input.SelectionLength = 0;
     }
 
     private static void OnTargetChanged(DependencyObject target, DependencyPropertyChangedEventArgs args)
@@ -99,21 +86,38 @@ public static class MdiInput
 
     private static void OnKeyDown(object sender, KeyEventArgs e)
     {
-        if (sender is not TextBox input || e.Handled || Keyboard.Modifiers != ModifierKeys.None)
+        if (sender is not TextBox input || e.Handled)
             return;
 
         if (GetTarget(input) is not { } mdi)
             return;
 
-        string text = input.Text ?? string.Empty;
+        ModifierKeys modifiers = Keyboard.Modifiers;
 
-        // A second Enter on the empty line the first one opened is the operator saying "go".
-        if (e.Key == Key.Enter && EnterSends(text, input.CaretIndex))
+        if (e.Key == Key.Enter)
         {
-            e.Handled = true;
-            mdi.SendMDICommand.Execute(null);
+            if (modifiers == ModifierKeys.Shift)
+            {
+                e.Handled = true;
+                InsertNewLine(input);
+                return;
+            }
+
+            if (modifiers == ModifierKeys.None)
+            {
+                e.Handled = true;
+                if (!string.IsNullOrWhiteSpace(input.Text))
+                    mdi.SendMDICommand.Execute(null);
+                return;
+            }
+
             return;
         }
+
+        if (modifiers != ModifierKeys.None)
+            return;
+
+        string text = input.Text ?? string.Empty;
 
         // ↑/↓ belong to the caret while a multi-line command is being written: only at the ends of the
         // text do they walk the command history.

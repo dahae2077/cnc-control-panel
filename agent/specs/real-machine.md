@@ -4,9 +4,9 @@
 
 | 항목 | 값 | 정의 위치 |
 |------|-----|-----------|
-| 호스트 | `192.168.0.17` | `GrblPilot.Core/Protocol/RealMachineEndpoint.cs` |
+| 호스트 | `192.168.0.30` | `GrblPilot.Core/Protocol/RealMachineEndpoint.cs` |
 | 포트 | `8887` (raw TCP) | 같은 파일 |
-| 연결 문자열 | `192.168.0.17:8887` | 같은 파일 |
+| 연결 문자열 | `192.168.0.30:8887` | 같은 파일 |
 | 설정 사본 | `GrblPilot.App/appsettings.json` → `RealMachine` 절 | `RealMachineEndpointTests`(UnitTests) 가 코드 상수를, `AppSettingsTests`(UITests) 가 사본과 코드의 일치를 고정한다 |
 
 주소를 환경 변수·인자·설정으로 바꾸는 경로는 없다. 실기 테스트가 엉뚱한 호스트로 흘러가는 것 자체가

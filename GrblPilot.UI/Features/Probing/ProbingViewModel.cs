@@ -11,6 +11,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.GCode;
+using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Probing;
 using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Features.Jog;
@@ -295,8 +296,16 @@ public partial class ProbingViewModel : ObservableObject, IClosableDialog
     private static string Position(Point6D point) => string.Create(CultureInfo.InvariantCulture,
         $"X {point.X:0.000}  Y {point.Y:0.000}  Z {point.Z:0.000}");
 
-    private static string Detail(ProbeResult result) =>
-        string.IsNullOrEmpty(result.Detail) ? string.Empty : $" ({result.Detail})";
+    private string Detail(ProbeResult result)
+    {
+        if (string.IsNullOrEmpty(result.Detail))
+            return string.Empty;
+
+        if (GrblMessageCatalog.TryDescribeProtocolLine(result.Detail, out string key, out string fallback))
+            return $" ({Text(key, fallback)})";
+
+        return $" ({result.Detail})";
+    }
 
     private void ShowResult(string text, bool success)
     {

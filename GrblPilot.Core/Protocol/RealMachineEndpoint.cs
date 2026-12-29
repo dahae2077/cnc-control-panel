@@ -20,9 +20,9 @@ namespace GrblPilot.Core.Protocol;
 public static class RealMachineEndpoint
 {
     /// <summary>Fixed IPv4 address of the machine.</summary>
-    public const string Host = "192.168.0.17";
+    public const string Host = "192.168.0.30";
 
-    /// <summary>Fixed TCP port the controller listens on (a grblHAL Ethernet/telnet bridge).</summary>
+    /// <summary>Fixed TCP port the controller listens on (raw TCP Ethernet).</summary>
     public const int Port = 8887;
 
     /// <summary><c>host:port</c>, the form <c>ICommunicationService.ConnectAsync</c> takes.</summary>

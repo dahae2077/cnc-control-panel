@@ -59,6 +59,7 @@ public partial class JobViewModel : ObservableObject, IDisposable
     private readonly IUiDispatcher _dispatcher;
     private readonly ILocalizationService? _localization;
     private readonly IWindowService _windowService;
+    private readonly IFileDialogService _fileDialogs;
     private readonly ToolChangePromptViewModel _toolChangePrompt;
     private readonly Stopwatch _elapsed = new();
     private bool _disposed;
@@ -68,7 +69,8 @@ public partial class JobViewModel : ObservableObject, IDisposable
                         ILocalizationService? localization = null,
                         IWindowService? windowService = null,
                         ToolChangePromptViewModel? toolChangePrompt = null,
-                        JobEtaViewModel? eta = null)
+                        JobEtaViewModel? eta = null,
+                        IFileDialogService? fileDialogs = null)
     {
         _runner = runner;
         _controller = controller;
@@ -78,6 +80,7 @@ public partial class JobViewModel : ObservableObject, IDisposable
         // Applied straight away where no UI framework registered a host (unit tests, headless
         // services): the prompt is skipped, and the job bar still says what is happening.
         _windowService = windowService ?? new NullWindowService();
+        _fileDialogs = fileDialogs ?? new NullFileDialogService();
         _toolChangePrompt = toolChangePrompt ?? new ToolChangePromptViewModel(localization);
 
         // With no estimator registered there is nothing to predict from, and the read-out stays quiet —
@@ -261,7 +264,16 @@ public partial class JobViewModel : ObservableObject, IDisposable
     private async Task LoadFileAsync(string? filePath, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(filePath))
-            return;
+        {
+            filePath = _fileDialogs.OpenFile(
+                _localization?.GetString("Job_OpenFileTitle", "Open G-code file") ?? "Open G-code file",
+                _localization?.GetString("Job_OpenFileFilter",
+                    "G-code files (*.nc;*.gcode;*.ngc;*.tap;*.txt)|*.nc;*.gcode;*.ngc;*.tap;*.txt|All files (*.*)|*.*")
+                ?? "G-code files (*.nc;*.gcode;*.ngc;*.tap;*.txt)|*.nc;*.gcode;*.ngc;*.tap;*.txt|All files (*.*)|*.*");
+
+            if (string.IsNullOrWhiteSpace(filePath))
+                return;
+        }
 
         FilePath = filePath;
         FileName = System.IO.Path.GetFileName(filePath);

@@ -20,9 +20,9 @@
         <Setter Property="FontSize" Value="7" />
         <Setter Property="Width" Value="18" />
         <Setter Property="Focusable" Value="False" />
-        <Setter Property="Background" Value="#3C3C3C" />
-        <Setter Property="Foreground" Value="#E0E0E0" />
-        <Setter Property="BorderBrush" Value="#505050" />
+        <Setter Property="Background" Value="{DynamicResource NumericFieldSpinnerBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource NumericFieldForegroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource NumericFieldBorderBrush}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type RepeatButton}">
@@ -36,21 +36,23 @@
         </Setter>
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#505050" />
+                <Setter Property="Background" Value="{DynamicResource NumericFieldSpinnerHoverBrush}" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-                <Setter Property="Foreground" Value="#707070" />
+                <Setter Property="Foreground" Value="{DynamicResource NumericFieldSpinnerDisabledFgBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
 
     <Style TargetType="{x:Type controls:NumericField}">
-        <Setter Property="Foreground" Value="#E0E0E0" />
+        <Setter Property="Foreground" Value="{DynamicResource NumericFieldForegroundBrush}" />
         <Setter Property="Height" Value="24" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type controls:NumericField}">
-                    <Border Background="#2D2D2D" BorderBrush="#505050" BorderThickness="1">
+                    <Border Background="{DynamicResource NumericFieldBackgroundBrush}"
+                            BorderBrush="{DynamicResource NumericFieldBorderBrush}"
+                            BorderThickness="1">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />

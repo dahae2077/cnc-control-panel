@@ -11,8 +11,10 @@ namespace GrblPilot.Core.Diagnostics;
 /// </summary>
 public interface IDiagnosticsService
 {
+    event EventHandler<string>? EntryAdded;
     void LogTrace(string message);
     void LogWarning(string message);
     void FatalError(string title, Exception? ex, string message);
     IReadOnlyList<string> GetEntries();
+    void ClearEntries();
 }

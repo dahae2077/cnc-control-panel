@@ -84,6 +84,21 @@ public sealed class JogPanelUiTests(ITestOutputHelper output) : UiTestBase(outpu
             panel.IsKeyboardFocused.Should().BeFalse("a press in the box keeps the keys in the box");
             Brush().Should().Be(idle);
 
+            // A press on a step ComboBox item (which lives in a separate Popup visual tree) must
+            // not steal focus back to the panel — doing so closes the dropdown and cancels selection.
+            ComboBox stepCombo = session.Ui.Require<ComboBox>("jog.combo.step");
+            stepCombo.Focus();
+            stepCombo.IsDropDownOpen = true;
+            session.Ui.Pump();
+            var item = (ComboBoxItem)stepCombo.Items[3]; // 0.1
+            JogPanelInput.TakeKeyboardFocus(panel, item);
+            session.Ui.Pump();
+
+            panel.IsKeyboardFocused.Should().BeFalse("a press inside the step dropdown must not steal focus");
+            stepCombo.IsDropDownOpen.Should().BeTrue("the dropdown must stay open long enough to pick an item");
+            stepCombo.IsDropDownOpen = false;
+            session.Ui.Pump();
+
             // An empty-space press (the frame's padding) arms the keys too: the operator clicks the
             // pad's background, not necessarily one of its controls.
             JogPanelInput.TakeKeyboardFocus(panel, hit.VisualHit as DependencyObject);

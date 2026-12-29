@@ -91,6 +91,13 @@ public partial class JogViewModel : ObservableObject
     /// <summary>Axes held down right now (mouse button or key), named like "X+" or "Z-".</summary>
     private readonly HashSet<string> _heldAxes = [];
 
+    /// <summary>
+    /// Incremented whenever a continuous jog starts or is stopped/cancelled, so a stop arriving
+    /// while <see cref="IControllerProtocol.JogAsync"/> is still awaiting the arbiter still cancels
+    /// the jog once it actually leaves the wire.
+    /// </summary>
+    private int _continuousJogGeneration;
+
     /// <summary>Distance under which the center press does not send a jog, in mm.</summary>
     private const double CenterTolerance = 0.0005;
 
@@ -150,6 +157,7 @@ public partial class JogViewModel : ObservableObject
     private string _customStepText = "0.5";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStepUsable))]
     private double _jogFeedRate = 1000.0;
 
     [ObservableProperty]
@@ -182,10 +190,11 @@ public partial class JogViewModel : ObservableObject
             : 0.0;
 
     /// <summary>
-    /// False while the selected step cannot move the machine — an empty or non-positive custom
-    /// value. The jog buttons are disabled with it, so nothing is sent that would do nothing.
+    /// False while the selected step or feed rate cannot move the machine — an empty or non-positive
+    /// custom value, or a non-positive feed rate. The jog buttons are disabled with it, so nothing
+    /// is sent that would do nothing or be rejected by the controller.
     /// </summary>
-    public bool IsStepUsable => IsContinuous || CurrentStepDistance > 0;
+    public bool IsStepUsable => JogFeedRate > 0 && (IsContinuous || CurrentStepDistance > 0);
 
     /// <summary>
     /// Whether the center press can move the machine: a link is open and no jog is already running.
@@ -240,13 +249,13 @@ public partial class JogViewModel : ObservableObject
 
     // ── X axis ──────────────────────────────────────────
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task JogXPlusAsync(CancellationToken ct)
     {
         await PressJogAsync("X", positive: true, ct);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task JogXMinusAsync(CancellationToken ct)
     {
         await PressJogAsync("X", positive: false, ct);
@@ -254,13 +263,13 @@ public partial class JogViewModel : ObservableObject
 
     // ── Y axis ──────────────────────────────────────────
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task JogYPlusAsync(CancellationToken ct)
     {
         await PressJogAsync("Y", positive: true, ct);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task JogYMinusAsync(CancellationToken ct)
     {
         await PressJogAsync("Y", positive: false, ct);
@@ -268,13 +277,13 @@ public partial class JogViewModel : ObservableObject
 
     // ── Z axis ──────────────────────────────────────────
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task JogZPlusAsync(CancellationToken ct)
     {
         await PressJogAsync("Z", positive: true, ct);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task JogZMinusAsync(CancellationToken ct)
     {
         await PressJogAsync("Z", positive: false, ct);
@@ -282,13 +291,13 @@ public partial class JogViewModel : ObservableObject
 
     // ── A axis (rotary) ─────────────────────────────────
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task JogAPlusAsync(CancellationToken ct)
     {
         await PressJogAsync("A", positive: true, ct);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task JogAMinusAsync(CancellationToken ct)
     {
         await PressJogAsync("A", positive: false, ct);
@@ -296,13 +305,13 @@ public partial class JogViewModel : ObservableObject
 
     // ── B axis (rotary) ─────────────────────────────────
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task JogBPlusAsync(CancellationToken ct)
     {
         await PressJogAsync("B", positive: true, ct);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task JogBMinusAsync(CancellationToken ct)
     {
         await PressJogAsync("B", positive: false, ct);
@@ -310,13 +319,13 @@ public partial class JogViewModel : ObservableObject
 
     // ── C axis (rotary) ─────────────────────────────────
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task JogCPlusAsync(CancellationToken ct)
     {
         await PressJogAsync("C", positive: true, ct);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task JogCMinusAsync(CancellationToken ct)
     {
         await PressJogAsync("C", positive: false, ct);
@@ -329,7 +338,7 @@ public partial class JogViewModel : ObservableObject
     /// stop the machine. Only a continuous jog needs the stop command: a fixed step already
     /// moved on press, and cancelling it here would cut that step short.
     /// </summary>
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task JogStopAsync(CancellationToken ct)
     {
         // Nothing of ours is down: never cancel a move this panel did not start.
@@ -338,6 +347,7 @@ public partial class JogViewModel : ObservableObject
 
         bool stopContinuous = IsJogging && IsContinuous;
 
+        _continuousJogGeneration++;
         _heldAxes.Clear();
         IsJogging = false;
         JogAxis = string.Empty;
@@ -347,9 +357,10 @@ public partial class JogViewModel : ObservableObject
     }
 
     /// <summary>Cancel button — stops jogging whatever is held, and also clears a stuck axis.</summary>
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task JogCancelAsync(CancellationToken ct)
     {
+        _continuousJogGeneration++;
         _heldAxes.Clear();
         IsJogging = false;
         JogAxis = string.Empty;
@@ -408,20 +419,23 @@ public partial class JogViewModel : ObservableObject
         if (!IsStepUsable)
             return;
 
-        if (!_heldAxes.Add(positive ? $"{axis}+" : $"{axis}-"))
+        string key = positive ? $"{axis}+" : $"{axis}-";
+        if (!_heldAxes.Add(key))
             return;
 
-        await SendJogAsync(axis, positive, ct);
+        await SendJogAsync(axis, positive, key, ct);
     }
 
     /// <summary>
     /// Build and send a jog move. A fixed step travels <see cref="CurrentStepDistance"/>; a
     /// continuous one travels further than any axis so it only ends on the release.
     /// </summary>
-    private async Task SendJogAsync(string axis, bool positive, CancellationToken ct)
+    private async Task SendJogAsync(string axis, bool positive, string key, CancellationToken ct)
     {
-        double distance = IsContinuous ? ContinuousJogDistance : CurrentStepDistance;
+        bool continuous = IsContinuous;
+        double distance = continuous ? ContinuousJogDistance : CurrentStepDistance;
         var command = new JogCommand(axis[0], positive ? distance : -distance, JogFeedRate);
+        int generation = continuous ? ++_continuousJogGeneration : _continuousJogGeneration;
 
         JogAxis = axis;
         IsJogging = true;
@@ -435,11 +449,26 @@ public partial class JogViewModel : ObservableObject
             // (ICommandArbiter), so the send can legitimately wait a moment behind another
             // conversation - and losing the move while it waits is exactly the bug this avoids.
             await _controller.JogAsync(command, CancellationToken.None);
+
+            // If the operator released (or cancelled) while this continuous jog was waiting for
+            // the arbiter, cancel it right now so it cannot keep moving after release.
+            if (continuous && generation != _continuousJogGeneration)
+            {
+                await _controller.JogCancelAsync(CancellationToken.None);
+            }
+        }
+        catch
+        {
+            // Never leave an axis stuck in _heldAxes after a failed send.
+            _heldAxes.Remove(key);
+            throw;
         }
         finally
         {
-            // A continuous jog is still running: its end is the release, not the send.
-            if (!IsContinuous)
+            // A step jog is finished as soon as it is sent, but keep its held slot until release
+            // so a held key repeating at the OS rate still moves only once per press. A continuous
+            // jog stays active until released or cancelled.
+            if (!continuous || generation != _continuousJogGeneration)
             {
                 IsJogging = false;
                 JogAxis = string.Empty;

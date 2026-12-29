@@ -19,9 +19,17 @@ namespace GrblPilot.Core.Grbl;
 public static class GrblSettingParser
 {
     /// <summary>Parse one <c>$ES</c> line. Malformed fields are read leniently.</summary>
+    /// <remarks>
+    /// Real grblHAL wraps each line as <c>[SETTING:id|groupId|name|unit|...]</c>, while the
+    /// simulator and some legacy dumps omit the bracket wrapper. Both forms are accepted.
+    /// </remarks>
     public static ControllerSetting ParseEsLine(string data)
     {
-        string[] values = data.Split('|');
+        string body = data.Trim();
+        if (body.StartsWith("[SETTING:", StringComparison.OrdinalIgnoreCase) && body.EndsWith(']'))
+            body = body.Substring("[SETTING:".Length, body.Length - "[SETTING:".Length - 1);
+
+        string[] values = body.Split('|');
 
         // $ES contents come from the controller: a malformed field must not abort
         // the whole settings load, so every numeric field is parsed leniently.

@@ -39,6 +39,7 @@ public sealed class WindowService : IWindowService
     private readonly IDiagnosticsService? _diagnostics;
     private readonly ILocalizationService? _localization;
     private readonly IModalState? _modalState;
+    private Window? _debugWindow;
 
     public WindowService(
         IDiagnosticsService? diagnostics = null,
@@ -90,8 +91,22 @@ public sealed class WindowService : IWindowService
     /// <summary>Show the view in a modeless window.</summary>
     public void Show(object viewModel)
     {
+        if (viewModel is DebugWindowViewModel && _debugWindow is not null)
+        {
+            if (_debugWindow.WindowState == WindowState.Minimized)
+                _debugWindow.WindowState = WindowState.Normal;
+            _debugWindow.Activate();
+            return;
+        }
+
         if (!TryCreateWindow(viewModel, out var window))
             return;
+
+        if (viewModel is DebugWindowViewModel)
+        {
+            _debugWindow = window;
+            window.Closed += (_, _) => _debugWindow = null;
+        }
 
         Window? owner = GetMainWindow();
         if (owner is not null && !ReferenceEquals(owner, window))
@@ -127,22 +142,39 @@ public sealed class WindowService : IWindowService
             case AboutViewModel:
                 window = new AboutView();
                 break;
-            case ErrorsAndAlarmsViewModel:
-                window = new ErrorsAndAlarmsView();
+            case DebugWindowViewModel debugVm:
+                debugVm.CopyRequested = text =>
+                {
+                    try { Clipboard.SetText(text); }
+                    catch (Exception ex) { _diagnostics?.LogWarning($"Clipboard copy failed: {ex.Message}"); }
+                };
+                window = Host(new DebugWindowView(), "dialog.debug",
+                    Text("Window_DebugWindow", "Debug Window"), 900, 560);
+                window.MinWidth = 600;
+                window.MinHeight = 360;
                 break;
-            case ConnectionViewModel:
+            case ConnectionViewModel connectionVm:
                 window = Host(new ConnectionView(), "dialog.connection",
-                    Text("Window_ConnectionSettings", "Connection settings"), 460, 360);
+                    Text("Window_ConnectionSettings", "Connection settings"), 460, 480);
+                window.SizeToContent = SizeToContent.Height;
+                window.MinHeight = 360;
+                window.MaxHeight = SystemParameters.WorkArea.Height * 0.9;
+                window.Loaded += (_, _) => connectionVm.StartDiscoveryPolling();
+                window.Closed += (_, _) => connectionVm.StopDiscoveryPolling();
                 break;
             case LanguageViewModel:
                 window = Host(new LanguageView(), "dialog.language",
                     Text("Window_LanguageSettings", "Language settings"), 420, 200);
                 break;
             case SettingsViewModel:
-                // The controller's $$ settings: a wide list, so the dialog is wide enough for the
-                // id / name / value / unit columns and the description beside them.
+                // The controller's $$ settings: a two-pane layout (2-level category tree on the
+                // left + id / name / value / unit / description table on the right).
+                double settingsWidth = Math.Min(1280, SystemParameters.WorkArea.Width * 0.92);
+                double settingsHeight = Math.Min(820, SystemParameters.WorkArea.Height * 0.90);
                 window = Host(new SettingsView(), "dialog.settings",
-                    Text("Settings_Title", "Controller settings"), 1000, 720);
+                    Text("Settings_Title", "Controller settings"), settingsWidth, settingsHeight);
+                window.MinWidth = 960;
+                window.MinHeight = 640;
                 break;
             case AppConfigViewModel:
                 window = Host(new AppConfigView(), "dialog.appConfig",
@@ -180,8 +212,147 @@ public sealed class WindowService : IWindowService
             closable.OnClose = () => dialogWindow.Close();
         }
 
+        if (viewModel is IConfirmClose confirmClose)
+            AttachUnsavedChangesPrompt(window, confirmClose);
+
         window.DataContext = viewModel;
         return true;
+    }
+
+    private void AttachUnsavedChangesPrompt(Window window, IConfirmClose confirmClose)
+    {
+        bool allowCloseWithoutPrompt = false;
+        bool savingInProgress = false;
+
+        window.Closing += async (_, args) =>
+        {
+            if (allowCloseWithoutPrompt || !confirmClose.HasUnsavedChanges)
+                return;
+
+            if (savingInProgress)
+            {
+                args.Cancel = true;
+                return;
+            }
+
+            string title = Text("Settings_Unsaved_Title", "Unsaved changes");
+            string message = Text("Settings_Unsaved_Message",
+                "You have unsaved changes. Save them before closing?");
+            string saveText = Text("Settings_Unsaved_Save", "Save");
+            string discardText = Text("Settings_Unsaved_Discard", "Don't Save");
+            string cancelText = Text("Common_Cancel", "Cancel");
+
+            MessageBoxResult choice = ShowThreeButtonPrompt(window, title, message,
+                saveText, discardText, cancelText);
+
+            if (choice == MessageBoxResult.Cancel)
+            {
+                args.Cancel = true;
+                return;
+            }
+
+            if (choice == MessageBoxResult.No)
+            {
+                confirmClose.DiscardChanges();
+                allowCloseWithoutPrompt = true;
+                return;
+            }
+
+            // Yes: cancel synchronous close while saving asynchronously, then close on success.
+            args.Cancel = true;
+            savingInProgress = true;
+            try
+            {
+                bool saved = await confirmClose.SaveBeforeCloseAsync();
+                if (saved)
+                {
+                    allowCloseWithoutPrompt = true;
+                    window.Close();
+                }
+            }
+            finally
+            {
+                savingInProgress = false;
+            }
+        };
+    }
+
+    private static MessageBoxResult ShowThreeButtonPrompt(
+        Window owner,
+        string title,
+        string message,
+        string saveText,
+        string discardText,
+        string cancelText)
+    {
+        MessageBoxResult result = MessageBoxResult.Cancel;
+
+        var dialog = new Window
+        {
+            Owner = owner,
+            Title = title,
+            Width = 460,
+            SizeToContent = SizeToContent.Height,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = false,
+            Background = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(0x25, 0x25, 0x25)),
+        };
+
+        var root = new System.Windows.Controls.StackPanel { Margin = new Thickness(20) };
+        root.Children.Add(new System.Windows.Controls.TextBlock
+        {
+            Text = message,
+            FontSize = 14,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(0xE8, 0xE8, 0xE8)),
+            Margin = new Thickness(0, 0, 0, 20),
+        });
+
+        var buttons = new System.Windows.Controls.StackPanel
+        {
+            Orientation = System.Windows.Controls.Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+
+        var saveButton = new System.Windows.Controls.Button
+        {
+            Content = saveText,
+            MinWidth = 96,
+            Height = 36,
+            Margin = new Thickness(0, 0, 8, 0),
+            IsDefault = true,
+        };
+        saveButton.Click += (_, _) => { result = MessageBoxResult.Yes; dialog.Close(); };
+
+        var discardButton = new System.Windows.Controls.Button
+        {
+            Content = discardText,
+            MinWidth = 104,
+            Height = 36,
+            Margin = new Thickness(0, 0, 8, 0),
+        };
+        discardButton.Click += (_, _) => { result = MessageBoxResult.No; dialog.Close(); };
+
+        var cancelButton = new System.Windows.Controls.Button
+        {
+            Content = cancelText,
+            MinWidth = 84,
+            Height = 36,
+            IsCancel = true,
+        };
+        cancelButton.Click += (_, _) => { result = MessageBoxResult.Cancel; dialog.Close(); };
+
+        buttons.Children.Add(saveButton);
+        buttons.Children.Add(discardButton);
+        buttons.Children.Add(cancelButton);
+        root.Children.Add(buttons);
+        dialog.Content = root;
+
+        _ = dialog.ShowDialog();
+        return result;
     }
 
     /// <summary>

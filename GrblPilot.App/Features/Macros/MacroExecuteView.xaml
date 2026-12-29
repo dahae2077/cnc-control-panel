@@ -16,8 +16,8 @@
          scenario can name the button it means without depending on its label.
 
          The list keeps a fixed height because a vertical WrapPanel needs one to wrap into columns. -->
-    <Border BorderBrush="#555" BorderThickness="1" CornerRadius="3"
-            Background="#2D2D2D" Height="220" Margin="0,0,0,4" Padding="6">
+    <Border BorderBrush="{DynamicResource AppBorderStrongBrush}" BorderThickness="1" CornerRadius="3"
+            Background="{DynamicResource AppPanelBrush}" Height="220" Margin="0,0,0,4" Padding="6">
         <DockPanel>
             <!-- The way in and out of the macro set. What the editor saves is on the buttons above
                  it by the time this is pressed again. -->

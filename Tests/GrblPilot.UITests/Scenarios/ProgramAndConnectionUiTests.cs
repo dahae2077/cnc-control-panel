@@ -69,8 +69,13 @@ public sealed class ProgramAndConnectionUiTests(ITestOutputHelper output) : UiTe
             session.Main.Connection.ConnectionString = simulator.ConnectionString;
             session.Ui.Pump();
 
-            session.Ui.Invoke("shell.menu.connect");
-            session.Ui.Invoke("shell.menu.connect.connect");
+            session.Ui.RunModal(
+                () =>
+                {
+                    session.Ui.Invoke("shell.menu.connect");
+                    session.Ui.Invoke("shell.menu.connect.connect");
+                },
+                window => new Ui(window).Invoke("connection.button.connect"));
 
             session.Ui.WaitFor(() => session.Main.Connection.IsConnected, TimeSpan.FromSeconds(5))
                 .Should().BeTrue($"the Connect menu must open the connection\n" + session.DumpState());

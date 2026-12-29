@@ -18,26 +18,54 @@
       jog buttons, and a second readout of the same value in the bar earned nothing.
     -->
     <Border Padding="6,3"
-            BorderBrush="#484848" BorderThickness="0,1,0,0"
-            Background="#252525">
-        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto">
-            <!-- Machine state: the lamp makes it readable at a glance, the name says which state it is. -->
-            <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,4,0">
-                <Border x:Name="StateLamp" Width="14" Height="14" CornerRadius="3"
-                        Margin="0,0,6,0" VerticalAlignment="Center"
-                        Background="{Binding Status.State,
-                            Converter={StaticResource ControllerStatusToLedConverter}}"
-                        AutomationProperties.AutomationId="status.lamp.state" />
-                <TextBlock Text="{DynamicResource Common_State}" FontWeight="Bold"
-                           Foreground="#999" Margin="0,0,4,0" FontSize="14" />
-                <TextBlock Text="{Binding Status.State}"
-                           Foreground="#DDDDDD" MinWidth="64" FontSize="14"
-                           AutomationProperties.AutomationId="status.text.state" />
-            </StackPanel>
-            <Border Grid.Column="1" Width="1" Background="#484848" Margin="4,2" />
+            BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,1,0,0"
+            Background="{DynamicResource AppBackgroundBrush}">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+            <!-- Machine state and active status/alarm message stay together so the operator sees
+                 why the machine stopped right next to the state word. -->
+            <Grid Grid.Column="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,4,0">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border x:Name="StateLamp" Width="14" Height="14" CornerRadius="3"
+                            Margin="0,0,6,0" VerticalAlignment="Center"
+                            Background="{Binding Status.State,
+                                Converter={StaticResource ControllerStatusToLedConverter}}"
+                            AutomationProperties.AutomationId="status.lamp.state" />
+                    <TextBlock Text="{DynamicResource Common_State}" FontWeight="Bold"
+                               Foreground="{DynamicResource AppTextMutedBrush}" Margin="0,0,4,0" FontSize="14" />
+                    <TextBlock Text="{Binding Status.State}"
+                               Foreground="{DynamicResource AppTextPrimaryBrush}" MinWidth="48" FontSize="14"
+                               AutomationProperties.AutomationId="status.text.state" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding Status.Message}"
+                           TextTrimming="CharacterEllipsis" Margin="10,0,10,0"
+                           FontSize="14" VerticalAlignment="Center"
+                           ToolTip="{Binding Status.Message}"
+                           AutomationProperties.AutomationId="status.text.message">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource AppTextDimBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Status.State}" Value="Alarm">
+                                    <Setter Property="Foreground" Value="{DynamicResource AppErrorTextBrush}" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <!-- The controller stopped answering. A slow or dead link has to be visibly ours, not
+                     something the operator reads as an app that has stopped responding. -->
+                <TextBlock Grid.Column="2" Text="{Binding Job.ControllerSilenceText}"
+                           Foreground="{DynamicResource AppWarningTextBrush}" FontWeight="Bold" FontSize="14"
+                           Margin="0,0,6,0" VerticalAlignment="Center"
+                           Visibility="{Binding Job.IsControllerSilent,
+                               Converter={StaticResource BoolToVisibility}}"
+                           AutomationProperties.AutomationId="status.text.controllerSilence" />
+            </Grid>
+            <Border Grid.Column="1" Width="1" Background="{DynamicResource AppBorderBrush}" Margin="4,2" />
             <!-- Axis limits: the axis letter keeps its DRO colour, so X is still the red one. -->
             <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="6,0">
-                <TextBlock Text="Lim:" FontWeight="Bold" Foreground="#999"
+                <TextBlock Text="Lim:" FontWeight="Bold" Foreground="{DynamicResource AppTextMutedBrush}"
                            Margin="0,0,4,0" FontSize="13" VerticalAlignment="Center" />
                 <TextBlock Text="X" FontWeight="Bold" Foreground="#D32F2F" FontSize="12"
                            Margin="0,0,2,0" VerticalAlignment="Center" />
@@ -58,26 +86,26 @@
                         ToolTip="{DynamicResource Signals_LimitTip}"
                         AutomationProperties.AutomationId="status.lamp.limitZ" />
             </StackPanel>
-            <Border Grid.Column="3" Width="1" Background="#484848" Margin="4,2" />
+            <Border Grid.Column="3" Width="1" Background="{DynamicResource AppBorderBrush}" Margin="4,2" />
             <!-- Control signals. A letter each, with the meaning in the tooltip: the bar has no room for
                  "Cycle start", and H/S/P/E alone would not say what they are to an operator who has
                  not met the four yet. -->
             <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="6,0">
-                <TextBlock Text="Sig:" FontWeight="Bold" Foreground="#999"
+                <TextBlock Text="Sig:" FontWeight="Bold" Foreground="{DynamicResource AppTextMutedBrush}"
                            Margin="0,0,4,0" FontSize="13" VerticalAlignment="Center" />
-                <TextBlock Text="H" FontWeight="Bold" Foreground="#999" FontSize="12"
+                <TextBlock Text="H" FontWeight="Bold" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="12"
                            Margin="0,0,2,0" VerticalAlignment="Center" />
                 <Border Width="14" Height="14" CornerRadius="3" Margin="0,0,6,0" VerticalAlignment="Center"
                         Background="{Binding Status.IsHold, Converter={StaticResource BoolToLedConverter}}"
                         ToolTip="{DynamicResource Signals_HoldTip}"
                         AutomationProperties.AutomationId="status.lamp.hold" />
-                <TextBlock Text="S" FontWeight="Bold" Foreground="#999" FontSize="12"
+                <TextBlock Text="S" FontWeight="Bold" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="12"
                            Margin="0,0,2,0" VerticalAlignment="Center" />
                 <Border Width="14" Height="14" CornerRadius="3" Margin="0,0,6,0" VerticalAlignment="Center"
                         Background="{Binding Status.IsCycleStart, Converter={StaticResource BoolToLedConverter}}"
                         ToolTip="{DynamicResource Signals_CycleStartTip}"
                         AutomationProperties.AutomationId="status.lamp.cycleStart" />
-                <TextBlock Text="P" FontWeight="Bold" Foreground="#999" FontSize="12"
+                <TextBlock Text="P" FontWeight="Bold" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="12"
                            Margin="0,0,2,0" VerticalAlignment="Center" />
                 <Border Width="14" Height="14" CornerRadius="3" Margin="0,0,6,0" VerticalAlignment="Center"
                         Background="{Binding Status.IsProbe, Converter={StaticResource BoolToLedConverter}}"
@@ -90,64 +118,50 @@
                         ToolTip="{DynamicResource Signals_EStopTip}"
                         AutomationProperties.AutomationId="status.lamp.eStop" />
             </StackPanel>
-            <Border Grid.Column="5" Width="1" Background="#484848" Margin="4,2" />
-            <Grid Grid.Column="6" ColumnDefinitions="*,Auto" Margin="8,0">
-                <TextBlock Grid.Column="0" Text="{Binding Status.Message}"
-                           TextTrimming="CharacterEllipsis" Margin="0,0,10,0"
-                           Foreground="#888" FontSize="14"
-                           AutomationProperties.AutomationId="status.text.message" />
-                <!-- The controller stopped answering. A slow or dead link has to be visibly ours, not
-                     something the operator reads as an app that has stopped responding. -->
-                <TextBlock Grid.Column="1" Text="{Binding Job.ControllerSilenceText}"
-                           Foreground="#E0A030" FontWeight="Bold" FontSize="14"
-                           Visibility="{Binding Job.IsControllerSilent,
-                               Converter={StaticResource BoolToVisibility}}"
-                           AutomationProperties.AutomationId="status.text.controllerSilence" />
-            </Grid>
-            <Border Grid.Column="7" Width="1" Background="#484848" Margin="4,2" />
-            <StackPanel Grid.Column="8" Orientation="Horizontal" Margin="4,0">
+            <Border Grid.Column="5" Width="1" Background="{DynamicResource AppBorderBrush}" Margin="4,2" />
+            <StackPanel Grid.Column="6" Orientation="Horizontal" Margin="4,0">
                 <TextBlock Text="{DynamicResource Common_ElapsedTime}" FontWeight="Bold"
-                           Foreground="#999" Margin="0,0,4,0" FontSize="14" />
+                           Foreground="{DynamicResource AppTextMutedBrush}" Margin="0,0,4,0" FontSize="14" />
                 <TextBlock Text="{Binding Job.ElapsedTime, StringFormat='{}{0:hh\\:mm\\:ss}'}"
-                           Foreground="#888" FontSize="14"
+                           Foreground="{DynamicResource AppTextDimBrush}" FontSize="14"
                            AutomationProperties.AutomationId="status.text.elapsed" />
                 <!-- What is left of the program, and what the whole of it is expected to take. Both are the
                      job's own read-out: the estimate is made when a program is loaded and is refreshed with
                      what the run measures. The remaining-time text carries its own label and its "no
                      prediction yet" wording (JobEtaViewModel), so a stopped job leaves nothing behind. -->
                 <TextBlock Text="{Binding Job.Eta.RemainingText}"
-                           Foreground="#888" FontSize="14" Margin="10,0,0,0"
+                           Foreground="{DynamicResource AppTextDimBrush}" FontSize="14" Margin="10,0,0,0"
                            ToolTip="{DynamicResource Job_EtaTip}"
                            AutomationProperties.AutomationId="status.text.remaining" />
                 <TextBlock Text="{DynamicResource Job_EstimatedTotal}" FontWeight="Bold"
-                           Foreground="#999" Margin="10,0,4,0" FontSize="14"
+                           Foreground="{DynamicResource AppTextMutedBrush}" Margin="10,0,4,0" FontSize="14"
                            ToolTip="{DynamicResource Job_EtaTip}"
                            Visibility="{Binding Job.Eta.HasEstimatedTotalTime,
                                Converter={StaticResource BoolToVisibility}}" />
                 <TextBlock Text="{Binding Job.Eta.EstimatedTotalTime, StringFormat='{}{0:hh\\:mm\\:ss}'}"
-                           Foreground="#888" FontSize="14"
+                           Foreground="{DynamicResource AppTextDimBrush}" FontSize="14"
                            Visibility="{Binding Job.Eta.HasEstimatedTotalTime,
                                Converter={StaticResource BoolToVisibility}}"
                            AutomationProperties.AutomationId="status.text.estimatedTotal" />
             </StackPanel>
-            <Border Grid.Column="9" Width="1" Background="#484848" Margin="4,2" />
-            <StackPanel Grid.Column="10" Orientation="Horizontal" Margin="4,0">
-                <TextBlock Text="Rx:" FontWeight="Bold" Foreground="#888"
+            <Border Grid.Column="7" Width="1" Background="{DynamicResource AppBorderBrush}" Margin="4,2" />
+            <StackPanel Grid.Column="8" Orientation="Horizontal" Margin="4,0">
+                <TextBlock Text="Rx:" FontWeight="Bold" Foreground="{DynamicResource AppTextDimBrush}"
                            Margin="0,0,2,0" FontSize="14" />
-                <TextBlock Text="{Binding Status.RxBufferAvailable}" Foreground="#888"
+                <TextBlock Text="{Binding Status.RxBufferAvailable}" Foreground="{DynamicResource AppTextDimBrush}"
                            Margin="0,0,8,0" FontSize="14"
                            AutomationProperties.AutomationId="status.text.rxBuffer" />
-                <TextBlock Text="Plan:" FontWeight="Bold" Foreground="#888"
+                <TextBlock Text="Plan:" FontWeight="Bold" Foreground="{DynamicResource AppTextDimBrush}"
                            Margin="0,0,2,0" FontSize="14" />
-                <TextBlock Text="{Binding Status.PlanBufferAvailable}" Foreground="#888"
+                <TextBlock Text="{Binding Status.PlanBufferAvailable}" Foreground="{DynamicResource AppTextDimBrush}"
                            FontSize="14"
                            AutomationProperties.AutomationId="status.text.planBuffer" />
             </StackPanel>
-            <Border Grid.Column="11" Width="1" Background="#484848" Margin="4,2" />
-            <StackPanel Grid.Column="12" Orientation="Horizontal" Margin="4,0">
-                <TextBlock Text="WCS:" FontWeight="Bold" Foreground="#888"
+            <Border Grid.Column="9" Width="1" Background="{DynamicResource AppBorderBrush}" Margin="4,2" />
+            <StackPanel Grid.Column="10" Orientation="Horizontal" Margin="4,0">
+                <TextBlock Text="WCS:" FontWeight="Bold" Foreground="{DynamicResource AppTextDimBrush}"
                            Margin="0,0,2,0" FontSize="14" />
-                <TextBlock Text="{Binding Status.WorkCoordinateSystem}" Foreground="#888"
+                <TextBlock Text="{Binding Status.WorkCoordinateSystem}" Foreground="{DynamicResource AppTextDimBrush}"
                            FontSize="14"
                            AutomationProperties.AutomationId="status.text.wcs" />
             </StackPanel>

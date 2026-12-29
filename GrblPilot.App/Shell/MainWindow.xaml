@@ -9,10 +9,12 @@
         xmlns:controls="clr-namespace:GrblPilot.App.Controls"
         xmlns:vm="clr-namespace:GrblPilot.UI.Shell;assembly=GrblPilot.UI"
         Title="{Binding WindowTitle}"
+        Icon="pack://application:,,,/GrblPilot.App;component/Assets/app.ico"
         Width="1920" Height="1080"
         MinWidth="1050" MinHeight="650"
+        WindowState="Maximized"
         WindowStartupLocation="CenterScreen"
-        Background="#252525"
+        Background="{DynamicResource AppBackgroundBrush}"
         controls:WindowFitting.FitToWorkArea="True"
         AutomationProperties.AutomationId="shell.window">
 
@@ -80,10 +82,6 @@
                               Command="{Binding Status.CheckModeToggleCommand}"
                               AutomationProperties.AutomationId="shell.menu.file.dryRun" />
                     <Separator />
-                    <MenuItem Header="{DynamicResource Menu_OpenConsole}"
-                              Command="{Binding OpenConsoleCommand}"
-                              AutomationProperties.AutomationId="shell.menu.file.console" />
-                    <Separator />
                     <MenuItem Header="{DynamicResource Menu_Exit}"
                               Command="{Binding ToolWindows.ExitCommand}"
                               AutomationProperties.AutomationId="shell.menu.file.exit" />
@@ -91,15 +89,12 @@
                 <MenuItem Header="{DynamicResource Menu_Connect}"
                           AutomationProperties.AutomationId="shell.menu.connect">
                     <MenuItem Header="{DynamicResource Menu_Connect}"
-                              Command="{Binding Connection.ConnectCommand}"
+                              Command="{Binding ToolWindows.OpenConnectionSettingsCommand}"
+                              IsEnabled="{Binding Connection.IsNotConnected}"
                               AutomationProperties.AutomationId="shell.menu.connect.connect" />
                     <MenuItem Header="{DynamicResource Menu_Disconnect}"
                               Command="{Binding Connection.DisconnectCommand}"
                               AutomationProperties.AutomationId="shell.menu.connect.disconnect" />
-                    <Separator />
-                    <MenuItem Header="{DynamicResource Menu_ConnectionSettings}"
-                              Command="{Binding ToolWindows.OpenConnectionSettingsCommand}"
-                              AutomationProperties.AutomationId="shell.menu.connect.settings" />
                 </MenuItem>
                 <MenuItem Header="{DynamicResource Menu_CameraMenu}"
                           AutomationProperties.AutomationId="shell.menu.camera">
@@ -115,28 +110,47 @@
                     <MenuItem Header="{DynamicResource Menu_SettingsController}"
                               Command="{Binding ToolWindows.OpenSettingsCommand}"
                               AutomationProperties.AutomationId="shell.menu.settings.controller" />
-                    <MenuItem Header="{DynamicResource Menu_SettingsApp}"
-                              Command="{Binding ToolWindows.OpenAppConfigCommand}"
-                              AutomationProperties.AutomationId="shell.menu.settings.app" />
+                    <Separator />
+                    <MenuItem Header="{DynamicResource Menu_Theme}"
+                              AutomationProperties.AutomationId="shell.menu.settings.theme">
+                        <MenuItem Header="{DynamicResource App_ThemeLight}"
+                                  IsCheckable="True"
+                                  IsChecked="{Binding AppConfig.IsLightTheme, Mode=OneWay}"
+                                  Command="{Binding AppConfig.UseLightThemeCommand}"
+                                  AutomationProperties.AutomationId="shell.menu.settings.theme.light" />
+                        <MenuItem Header="{DynamicResource App_ThemeDark}"
+                                  IsCheckable="True"
+                                  IsChecked="{Binding AppConfig.IsDarkTheme, Mode=OneWay}"
+                                  Command="{Binding AppConfig.UseDarkThemeCommand}"
+                                  AutomationProperties.AutomationId="shell.menu.settings.theme.dark" />
+                    </MenuItem>
+                    <MenuItem Header="{DynamicResource Menu_Language}"
+                              ItemsSource="{Binding Language.MenuItems}"
+                              AutomationProperties.AutomationId="shell.menu.settings.language">
+                        <MenuItem.ItemContainerStyle>
+                            <Style TargetType="MenuItem">
+                                <Setter Property="Header" Value="{Binding Name}" />
+                                <Setter Property="IsCheckable" Value="True" />
+                                <Setter Property="IsChecked" Value="{Binding IsActive, Mode=OneWay}" />
+                                <Setter Property="Command" Value="{Binding SelectCommand}" />
+                                <Setter Property="CommandParameter" Value="{Binding Option}" />
+                                <Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId}" />
+                            </Style>
+                        </MenuItem.ItemContainerStyle>
+                    </MenuItem>
                 </MenuItem>
                 <MenuItem Header="{DynamicResource Menu_Help}"
                           AutomationProperties.AutomationId="shell.menu.help">
                     <MenuItem Header="{DynamicResource Menu_Wiki}"
                               Command="{Binding ToolWindows.OpenWikiCommand}"
                               AutomationProperties.AutomationId="shell.menu.help.wiki" />
-                    <MenuItem Header="{DynamicResource Menu_ErrorReference}"
-                              Command="{Binding ToolWindows.OpenErrorsAndAlarmsCommand}"
-                              AutomationProperties.AutomationId="shell.menu.help.errors" />
+                    <MenuItem Header="{DynamicResource Menu_DebugWindow}"
+                              Command="{Binding ToolWindows.OpenDebugWindowCommand}"
+                              AutomationProperties.AutomationId="shell.menu.help.debug" />
                     <Separator />
                     <MenuItem Header="{DynamicResource Menu_About}"
                               Command="{Binding ToolWindows.OpenAboutCommand}"
                               AutomationProperties.AutomationId="shell.menu.help.about" />
-                </MenuItem>
-                <MenuItem Header="{DynamicResource Menu_Language}"
-                          AutomationProperties.AutomationId="shell.menu.language">
-                    <MenuItem Header="{DynamicResource Menu_LanguageSettings}"
-                              Command="{Binding ToolWindows.OpenLanguageCommand}"
-                              AutomationProperties.AutomationId="shell.menu.language.settings" />
                 </MenuItem>
             </Menu>
 
@@ -149,7 +163,7 @@
                  label. Same TabControl, same item order and same AutomationIds — only the placement and
                  the header size change, so MainViewModel's index contract is untouched. -->
             <TabControl TabStripPlacement="Left"
-                        Background="#1E1E1E"
+                        Background="{DynamicResource AppSurfaceBrush}"
                         ItemContainerStyle="{StaticResource ShellMainTab}"
                         SelectedIndex="{Binding MainTabIndex}"
                         AutomationProperties.AutomationId="shell.tabs.main">
@@ -206,7 +220,7 @@
              rail, status bar) and is driven by ModalState through MainViewModel.IsModalOpen — every
              dialog and the message box enters it (IModalState). -->
         <Border AutomationProperties.AutomationId="shell.modalOverlay"
-                Background="#99A0A0A0"
+                Background="{DynamicResource AppModalOverlayBrush}"
                 Visibility="{Binding IsModalOpen, Converter={StaticResource BoolToVisibility}}" />
     </Grid>
 </Window>

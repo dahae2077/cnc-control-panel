@@ -43,7 +43,7 @@
                     AutomationProperties.AutomationId="offset.button.g59" />
             <!-- Avalonia's Separator draws a horizontal rule in WPF; a one-pixel Border is the divider
                  between button groups here. -->
-            <Border Width="1" Background="#484848" Margin="4,6" />
+            <Border Width="1" Background="{DynamicResource AppBorderBrush}" Margin="4,6" />
             <Button Style="{StaticResource TouchButtonCompact}" Content="G92"
                     Command="{Binding SelectOffsetCommand}" CommandParameter="G92"
                     AutomationProperties.AutomationId="offset.button.g92" />
@@ -53,7 +53,7 @@
             <Button Style="{StaticResource TouchButtonCompact}" Content="G30"
                     Command="{Binding SelectOffsetCommand}" CommandParameter="G30"
                     AutomationProperties.AutomationId="offset.button.g30" />
-            <Border Width="1" Background="#484848" Margin="4,6" />
+            <Border Width="1" Background="{DynamicResource AppBorderBrush}" Margin="4,6" />
             <Button Style="{StaticResource TouchButton}" Content="{DynamicResource Common_Save}"
                     Command="{Binding SaveOffsetCommand}"
                     AutomationProperties.AutomationId="offset.button.save" />

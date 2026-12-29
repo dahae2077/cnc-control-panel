@@ -20,5 +20,7 @@
     <converters:EmptyStringToVisibilityConverter x:Key="EmptyStringToVisibility" />
     <!-- The jog step row: the selector takes all of it until a step is typed beside it. -->
     <converters:StepSelectorTrackConverter x:Key="StepSelectorTrack" />
+    <!-- Parses invariant-culture point strings from framework-independent graph ViewModels. -->
+    <converters:StringToPointCollectionConverter x:Key="StringToPoints" />
 
 </ResourceDictionary>

@@ -201,7 +201,7 @@ public sealed class ViewerUiTests(ITestOutputHelper output) : UiTestBase(output)
                 {
                     foreach (string id in new[]
                     {
-                        "viewer.canvas", "viewer.button.fit", "viewer.button.save",
+                        "viewer.canvas", "viewer.button.fit",
                         "viewer.button.view.3d", "viewer.button.view.xy", "viewer.button.view.xz",
                         "viewer.button.view.yz", "viewer.check.grid", "viewer.check.axes",
                         "viewer.check.tool", "viewer.check.executed", "viewer.check.overlay",

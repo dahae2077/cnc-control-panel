@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Real-hardware tests against the fixed grblHAL machine at 192.168.0.17:8887. They are skipped
+    Real-hardware tests against the fixed grblHAL machine at 192.168.0.30:8887. They are skipped
     unless GRBLPILOT_REAL_MACHINE=1, because every one of them talks to a physical machine. The
     motion envelope (±5 mm, X/Y/Z only, return to origin) is enforced in code by
     GrblPilot.Core.Safety.MotionSafetyGuard — not by test discipline.

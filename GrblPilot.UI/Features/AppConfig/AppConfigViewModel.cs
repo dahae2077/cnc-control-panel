@@ -214,11 +214,19 @@ public partial class AppConfigViewModel : ObservableObject, ISaveOnClose
     /// so a view being realised could switch the theme (and the jog-mode pair had the same shape).
     /// </remarks>
     [RelayCommand]
-    private void UseDarkTheme() => IsDarkTheme = true;
+    private void UseDarkTheme()
+    {
+        IsDarkTheme = true;
+        SaveConfig();
+    }
 
     /// <summary>Applies the light theme (see <see cref="UseDarkTheme"/>).</summary>
     [RelayCommand]
-    private void UseLightTheme() => IsDarkTheme = false;
+    private void UseLightTheme()
+    {
+        IsDarkTheme = false;
+        SaveConfig();
+    }
 
     /// <summary>Applies the step jog mode (see <see cref="UseDarkTheme"/>).</summary>
     [RelayCommand]

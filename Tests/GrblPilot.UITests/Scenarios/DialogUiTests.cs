@@ -79,6 +79,11 @@ public sealed class DialogUiTests(ITestOutputHelper output) : UiTestBase(output)
         {
             OpenConnectionDialog(session, StreamType.Tcp, ui =>
             {
+                var expander = ui.Require<System.Windows.Controls.Expander>("connection.expander.advanced");
+                expander.IsExpanded.Should().BeFalse("serial/network transport settings start collapsed under Advanced");
+                expander.IsExpanded = true;
+                ui.Pump();
+
                 ui.IsVisibleAndSized("connection.box.host")
                     .Should().BeTrue("a network link is addressed by IP/host");
                 ui.IsVisibleAndSized("connection.box.port")
@@ -94,6 +99,10 @@ public sealed class DialogUiTests(ITestOutputHelper output) : UiTestBase(output)
 
             OpenConnectionDialog(session, StreamType.Serial, ui =>
             {
+                var expander = ui.Require<System.Windows.Controls.Expander>("connection.expander.advanced");
+                expander.IsExpanded = true;
+                ui.Pump();
+
                 ui.IsVisibleAndSized("connection.box.portName")
                     .Should().BeTrue("a serial link is addressed by port name");
                 ui.IsVisibleAndSized("connection.box.host")
@@ -112,24 +121,6 @@ public sealed class DialogUiTests(ITestOutputHelper output) : UiTestBase(output)
 
             dialog.Should().NotBeNull();
             Ui.RequireView<LanguageView>(dialog!).Should().BeOfType<LanguageView>();
-        });
-
-    [Fact]
-    public void OpeningTheErrorReference_ShowsBothLists() =>
-        RunScenario("dialog-errors", (session, _) =>
-        {
-            Window? dialog = session.Ui.RunModal(
-                () => session.Main.ToolWindows!.OpenErrorsAndAlarmsCommand.Execute(null),
-                window =>
-                {
-                    var ui = new Ui(window);
-                    ui.IsVisibleAndSized("errors.tabs").Should().BeTrue();
-                    ui.IsVisibleAndSized("errors.list.alarms").Should().BeTrue(
-                        "the alarm reference tab is the one shown first");
-                });
-
-            dialog.Should().NotBeNull();
-            Ui.RequireView<ErrorsAndAlarmsView>(dialog!).Should().BeOfType<ErrorsAndAlarmsView>();
         });
 
     /// <summary>

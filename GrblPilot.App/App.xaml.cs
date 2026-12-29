@@ -44,6 +44,7 @@ public partial class App : Application
             AppThemes.Install(this);
 
             _host = BuildHost(e.Args);
+            BindingTraceListener.Install(Diagnostics);
             _hostStartup = StartHostAsync(_host);
 
             // Default language first: creating the ViewModels applies the user's persisted
@@ -51,6 +52,8 @@ public partial class App : Application
             ApplyConfiguredCulture();
             ShowMainWindow();
             ScheduleDebugAutoConnect();
+            ScheduleControllerAutoConnect();
+            ShowConnectionDialogOnStartup();
         }
         catch (Exception ex)
         {
@@ -74,6 +77,29 @@ public partial class App : Application
     }
 
     /// <summary>
+    /// Opens the connection settings dialog right after the main window has rendered so the
+    /// operator can pick or confirm a controller connection on startup.
+    /// </summary>
+    private void ShowConnectionDialogOnStartup()
+    {
+        if (_host is null)
+            return;
+
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if (_host is null)
+                return;
+
+            var mainVm = _host.Services.GetRequiredService<MainViewModel>();
+            if (mainVm.Connection.IsConnected)
+                return;
+
+            var windows = _host.Services.GetRequiredService<IWindowService>();
+            _ = windows.ShowDialogAsync(mainVm.Connection);
+        });
+    }
+
+    /// <summary>
     /// Debug builds only: attaches to the simulator configured in appsettings (and loads the test
     /// fixture) so the UI can be exercised without a controller. No-op in Release builds.
     /// </summary>
@@ -83,6 +109,22 @@ public partial class App : Application
             return;
 
         DebugAutoConnect.Schedule(
+            _host.Services.GetRequiredService<IConfiguration>(),
+            _host.Services.GetRequiredService<MainViewModel>(),
+            _host.Services,
+            _host.Services.GetRequiredService<IDiagnosticsService>());
+    }
+
+    /// <summary>
+    /// Schedules UDP broadcast discovery to auto-connect to a GrblHAL Ethernet controller when
+    /// configured in appsettings (<c>Discovery</c> section).
+    /// </summary>
+    private void ScheduleControllerAutoConnect()
+    {
+        if (_host is null)
+            return;
+
+        ControllerAutoConnect.Schedule(
             _host.Services.GetRequiredService<IConfiguration>(),
             _host.Services.GetRequiredService<MainViewModel>(),
             _host.Services,

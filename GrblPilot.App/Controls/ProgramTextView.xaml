@@ -16,7 +16,7 @@
              IsReadOnly="{Binding IsReadOnly, ElementName=Root}"
              AcceptsReturn="True" TextWrapping="NoWrap"
              FontFamily="Consolas" FontSize="13"
-             Background="#1B1B1B" Foreground="#D8D8D8"
+             Background="{DynamicResource AppSurfaceDeepBrush}" Foreground="{DynamicResource AppTextPrimaryBrush}"
              BorderBrush="{StaticResource PanelFieldBorderBrush}" BorderThickness="1"
              Padding="8"
              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"

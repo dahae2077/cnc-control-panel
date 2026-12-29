@@ -48,6 +48,9 @@ public interface ILocalizationService
     /// <summary>Culture code currently applied.</summary>
     string CurrentCulture { get; }
 
+    /// <summary>Raised after the active culture changes.</summary>
+    event EventHandler<string>? CultureChanged;
+
     /// <summary>
     /// Applies a culture immediately. Unknown cultures fall back to the default, so a
     /// stale setting can never leave the UI without strings.

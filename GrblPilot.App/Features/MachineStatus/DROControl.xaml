@@ -16,13 +16,13 @@
       machine without the axis gets no row and reserves no room for one — they are Collapsed, and an
       unanswered handshake has no axes to show.
     -->
-    <Border Padding="8" BorderBrush="LightGray" BorderThickness="1" CornerRadius="3">
+    <Border Padding="6,5" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="3">
         <StackPanel>
             <TextBlock Text="{DynamicResource DRO_Title}" FontWeight="Bold" FontSize="14"
-                       Foreground="#E8E8E8" Margin="0,0,0,6" />
+                       Foreground="{DynamicResource AppTextPrimaryBrush}" Margin="0,0,0,2" />
 
             <!-- ── X ── -->
-            <Grid Margin="0,4">
+            <Grid Margin="0,2">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -35,28 +35,28 @@
 
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="X" FontSize="26" FontWeight="Bold"
                            Foreground="#D32F2F" VerticalAlignment="Center" />
-                <Border Grid.Row="0" Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
+                <Border Grid.Row="0" Grid.Column="1" BorderBrush="{DynamicResource AppFieldBorderBrush}" BorderThickness="1"
                         CornerRadius="2" Padding="6,2" Margin="4,0">
                     <TextBlock Text="{Binding Dro.PosX, StringFormat={}{0:F3}}"
                                FontFamily="Consolas" FontSize="26"
                                TextAlignment="Right" VerticalAlignment="Center"
                                AutomationProperties.AutomationId="dro.text.x" />
                 </Border>
-                <Button Grid.Row="0" Grid.Column="2" Content="0" Width="46" Height="46"
+                <Button Grid.Row="0" Grid.Column="2" Content="0" Width="44" Height="44"
                         Margin="2,0,0,0" FontWeight="Bold" FontSize="16"
-                        Background="#444" BorderBrush="#555"
+                        Background="{DynamicResource AppButtonSurfaceBrush}" BorderBrush="{DynamicResource AppBorderStrongBrush}"
                         Command="{Binding ZeroXCommand}"
                         ToolTip="{DynamicResource DRO_ZeroX}"
                         AutomationProperties.AutomationId="dro.button.zero.x" />
 
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposX, StringFormat='M  {0:F3}'}"
-                           FontFamily="Consolas" FontSize="12" Foreground="#8A8A8A"
-                           TextAlignment="Right" Margin="4,1,4,0"
+                           FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource AppTextDimBrush}"
+                           TextAlignment="Right" Margin="4,0,4,0"
                            AutomationProperties.AutomationId="dro.text.mpos.x" />
             </Grid>
 
             <!-- ── Y ── -->
-            <Grid Margin="0,4">
+            <Grid Margin="0,2">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -69,28 +69,28 @@
 
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Y" FontSize="26" FontWeight="Bold"
                            Foreground="#388E3C" VerticalAlignment="Center" />
-                <Border Grid.Row="0" Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
+                <Border Grid.Row="0" Grid.Column="1" BorderBrush="{DynamicResource AppFieldBorderBrush}" BorderThickness="1"
                         CornerRadius="2" Padding="6,2" Margin="4,0">
                     <TextBlock Text="{Binding Dro.PosY, StringFormat={}{0:F3}}"
                                FontFamily="Consolas" FontSize="26"
                                TextAlignment="Right" VerticalAlignment="Center"
                                AutomationProperties.AutomationId="dro.text.y" />
                 </Border>
-                <Button Grid.Row="0" Grid.Column="2" Content="0" Width="46" Height="46"
+                <Button Grid.Row="0" Grid.Column="2" Content="0" Width="44" Height="44"
                         Margin="2,0,0,0" FontWeight="Bold" FontSize="16"
-                        Background="#444" BorderBrush="#555"
+                        Background="{DynamicResource AppButtonSurfaceBrush}" BorderBrush="{DynamicResource AppBorderStrongBrush}"
                         Command="{Binding ZeroYCommand}"
                         ToolTip="{DynamicResource DRO_ZeroY}"
                         AutomationProperties.AutomationId="dro.button.zero.y" />
 
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposY, StringFormat='M  {0:F3}'}"
-                           FontFamily="Consolas" FontSize="12" Foreground="#8A8A8A"
-                           TextAlignment="Right" Margin="4,1,4,0"
+                           FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource AppTextDimBrush}"
+                           TextAlignment="Right" Margin="4,0,4,0"
                            AutomationProperties.AutomationId="dro.text.mpos.y" />
             </Grid>
 
             <!-- ── Z ── -->
-            <Grid Margin="0,4">
+            <Grid Margin="0,2">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -103,23 +103,23 @@
 
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Z" FontSize="26" FontWeight="Bold"
                            Foreground="#1976D2" VerticalAlignment="Center" />
-                <Border Grid.Row="0" Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
+                <Border Grid.Row="0" Grid.Column="1" BorderBrush="{DynamicResource AppFieldBorderBrush}" BorderThickness="1"
                         CornerRadius="2" Padding="6,2" Margin="4,0">
                     <TextBlock Text="{Binding Dro.PosZ, StringFormat={}{0:F3}}"
                                FontFamily="Consolas" FontSize="26"
                                TextAlignment="Right" VerticalAlignment="Center"
                                AutomationProperties.AutomationId="dro.text.z" />
                 </Border>
-                <Button Grid.Row="0" Grid.Column="2" Content="0" Width="46" Height="46"
+                <Button Grid.Row="0" Grid.Column="2" Content="0" Width="44" Height="44"
                         Margin="2,0,0,0" FontWeight="Bold" FontSize="16"
-                        Background="#444" BorderBrush="#555"
+                        Background="{DynamicResource AppButtonSurfaceBrush}" BorderBrush="{DynamicResource AppBorderStrongBrush}"
                         Command="{Binding ZeroZCommand}"
                         ToolTip="{DynamicResource DRO_ZeroZ}"
                         AutomationProperties.AutomationId="dro.button.zero.z" />
 
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposZ, StringFormat='M  {0:F3}'}"
-                           FontFamily="Consolas" FontSize="12" Foreground="#8A8A8A"
-                           TextAlignment="Right" Margin="4,1,4,0"
+                           FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource AppTextDimBrush}"
+                           TextAlignment="Right" Margin="4,0,4,0"
                            AutomationProperties.AutomationId="dro.text.mpos.z" />
             </Grid>
 
@@ -138,7 +138,7 @@
 
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="A" FontSize="26" FontWeight="Bold"
                            Foreground="#B8860B" VerticalAlignment="Center" />
-                <Border Grid.Row="0" Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
+                <Border Grid.Row="0" Grid.Column="1" BorderBrush="{DynamicResource AppFieldBorderBrush}" BorderThickness="1"
                         CornerRadius="2" Padding="6,2" Margin="4,0">
                     <TextBlock Text="{Binding Dro.PosA, StringFormat={}{0:F3}}"
                                FontFamily="Consolas" FontSize="26"
@@ -147,13 +147,13 @@
                 </Border>
                 <Button Grid.Row="0" Grid.Column="2" Content="0" Width="46" Height="46"
                         Margin="2,0,0,0" FontWeight="Bold" FontSize="16"
-                        Background="#444" BorderBrush="#555"
+                        Background="{DynamicResource AppButtonSurfaceBrush}" BorderBrush="{DynamicResource AppBorderStrongBrush}"
                         Command="{Binding ZeroACommand}"
                         ToolTip="{DynamicResource DRO_ZeroA}"
                         AutomationProperties.AutomationId="dro.button.zero.a" />
 
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposA, StringFormat='M  {0:F3}'}"
-                           FontFamily="Consolas" FontSize="12" Foreground="#8A8A8A"
+                           FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource AppTextDimBrush}"
                            TextAlignment="Right" Margin="4,1,4,0"
                            AutomationProperties.AutomationId="dro.text.mpos.a" />
             </Grid>
@@ -173,7 +173,7 @@
 
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="B" FontSize="26" FontWeight="Bold"
                            Foreground="#7B1FA2" VerticalAlignment="Center" />
-                <Border Grid.Row="0" Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
+                <Border Grid.Row="0" Grid.Column="1" BorderBrush="{DynamicResource AppFieldBorderBrush}" BorderThickness="1"
                         CornerRadius="2" Padding="6,2" Margin="4,0">
                     <TextBlock Text="{Binding Dro.PosB, StringFormat={}{0:F3}}"
                                FontFamily="Consolas" FontSize="26"
@@ -182,13 +182,13 @@
                 </Border>
                 <Button Grid.Row="0" Grid.Column="2" Content="0" Width="46" Height="46"
                         Margin="2,0,0,0" FontWeight="Bold" FontSize="16"
-                        Background="#444" BorderBrush="#555"
+                        Background="{DynamicResource AppButtonSurfaceBrush}" BorderBrush="{DynamicResource AppBorderStrongBrush}"
                         Command="{Binding ZeroBCommand}"
                         ToolTip="{DynamicResource DRO_ZeroB}"
                         AutomationProperties.AutomationId="dro.button.zero.b" />
 
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposB, StringFormat='M  {0:F3}'}"
-                           FontFamily="Consolas" FontSize="12" Foreground="#8A8A8A"
+                           FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource AppTextDimBrush}"
                            TextAlignment="Right" Margin="4,1,4,0"
                            AutomationProperties.AutomationId="dro.text.mpos.b" />
             </Grid>
@@ -208,7 +208,7 @@
 
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="C" FontSize="26" FontWeight="Bold"
                            Foreground="#00838F" VerticalAlignment="Center" />
-                <Border Grid.Row="0" Grid.Column="1" BorderBrush="#505050" BorderThickness="1"
+                <Border Grid.Row="0" Grid.Column="1" BorderBrush="{DynamicResource AppFieldBorderBrush}" BorderThickness="1"
                         CornerRadius="2" Padding="6,2" Margin="4,0">
                     <TextBlock Text="{Binding Dro.PosC, StringFormat={}{0:F3}}"
                                FontFamily="Consolas" FontSize="26"
@@ -217,13 +217,13 @@
                 </Border>
                 <Button Grid.Row="0" Grid.Column="2" Content="0" Width="46" Height="46"
                         Margin="2,0,0,0" FontWeight="Bold" FontSize="16"
-                        Background="#444" BorderBrush="#555"
+                        Background="{DynamicResource AppButtonSurfaceBrush}" BorderBrush="{DynamicResource AppBorderStrongBrush}"
                         Command="{Binding ZeroCCommand}"
                         ToolTip="{DynamicResource DRO_ZeroC}"
                         AutomationProperties.AutomationId="dro.button.zero.c" />
 
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposC, StringFormat='M  {0:F3}'}"
-                           FontFamily="Consolas" FontSize="12" Foreground="#8A8A8A"
+                           FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource AppTextDimBrush}"
                            TextAlignment="Right" Margin="4,1,4,0"
                            AutomationProperties.AutomationId="dro.text.mpos.c" />
             </Grid>

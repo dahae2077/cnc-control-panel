@@ -48,7 +48,9 @@ public class TelnetCommunicationStream : ICommunicationStream
     private NetworkStream? _networkStream;
     private readonly byte[] _buffer = new byte[512];
     private readonly StringBuilder _input = new(1024);
+    private readonly object _writeLock = new();
     private volatile CommandState _state = CommandState.ACK;
+    private volatile bool _closed;
     private CancellationTokenSource? _readCts;
     private Task? _readTask;
 
@@ -64,7 +66,7 @@ public class TelnetCommunicationStream : ICommunicationStream
     public int Port { get; }
     public string? LastError { get; private set; }
 
-    public bool IsOpen => _tcpClient?.Connected == true;
+    public bool IsOpen => !_closed && _tcpClient?.Connected == true;
     public int OutCount => 0;
     public StreamType Type { get; set; } = StreamType.Telnet;
     public CommandState State { get => _state; set => _state = value; }
@@ -82,12 +84,32 @@ public class TelnetCommunicationStream : ICommunicationStream
 
     public void WriteByte(byte data)
     {
-        try { _networkStream?.WriteByte(data); } catch { }
+        lock (_writeLock)
+        {
+            if (_closed || _networkStream is null)
+                return;
+            try { _networkStream.WriteByte(data); }
+            catch (Exception ex)
+            {
+                LastError = ex.Message;
+                _closed = true;
+            }
+        }
     }
 
     public void WriteBytes(byte[] bytes, int length)
     {
-        try { _networkStream?.Write(bytes, 0, length); } catch { }
+        lock (_writeLock)
+        {
+            if (_closed || _networkStream is null)
+                return;
+            try { _networkStream.Write(bytes, 0, length); }
+            catch (Exception ex)
+            {
+                LastError = ex.Message;
+                _closed = true;
+            }
+        }
     }
 
     public void WriteCommand(string command)
@@ -98,7 +120,17 @@ public class TelnetCommunicationStream : ICommunicationStream
         else
         {
             byte[] bytes = Encoding.UTF8.GetBytes(command + "\r\n");
-            try { _networkStream?.Write(bytes, 0, bytes.Length); } catch { }
+            lock (_writeLock)
+            {
+                if (_closed || _networkStream is null)
+                    return;
+                try { _networkStream.Write(bytes, 0, bytes.Length); }
+                catch (Exception ex)
+                {
+                    LastError = ex.Message;
+                    _closed = true;
+                }
+            }
         }
     }
 
@@ -120,6 +152,7 @@ public class TelnetCommunicationStream : ICommunicationStream
             await _tcpClient.ConnectAsync(Host, Port, timeoutCts.Token);
             _tcpClient.NoDelay = true;
             _networkStream = _tcpClient.GetStream();
+            _closed = false;
             _readCts = new CancellationTokenSource();
             _readTask = Task.Run(() => ReadLoopAsync(_readCts.Token));
         }
@@ -139,6 +172,7 @@ public class TelnetCommunicationStream : ICommunicationStream
 
     public void Close()
     {
+        _closed = true;
         _readCts?.Cancel();
         try { _readTask?.Wait(TimeSpan.FromSeconds(2)); } catch { }
         if (_networkStream != null)
@@ -172,8 +206,18 @@ public class TelnetCommunicationStream : ICommunicationStream
         {
             int bytesRead;
             try { bytesRead = await _networkStream.ReadAsync(_buffer, 0, _buffer.Length, ct); }
-            catch { break; }
-            if (bytesRead == 0) break;
+            catch (Exception ex)
+            {
+                if (!ct.IsCancellationRequested)
+                    LastError = ex.Message;
+                _closed = true;
+                break;
+            }
+            if (bytesRead == 0)
+            {
+                _closed = true;
+                break;
+            }
 
             // Take the complete lines out under the lock, then raise them outside of it: every
             // subscriber (protocol parsing, the status views, the job's acknowledgements) runs on

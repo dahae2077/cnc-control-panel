@@ -39,7 +39,15 @@ public static class AppThemes
     private const string ContentPanelsUri =
         "pack://application:,,,/GrblPilot.App;component/Controls/ContentPanels.xaml";
 
+    /// <summary>Colour palettes swapped at runtime by <c>WpfThemeService</c>.</summary>
+    private const string DarkPaletteUri =
+        "pack://application:,,,/GrblPilot.App;component/Themes/Dark.xaml";
+
+    private const string LightPaletteUri =
+        "pack://application:,,,/GrblPilot.App;component/Themes/Light.xaml";
+
     private static bool _installed;
+    private static ResourceDictionary? _activePalette;
 
     /// <summary>
     /// Adds the shared dictionaries to <paramref name="app"/>. Idempotent: the application is
@@ -53,11 +61,39 @@ public static class AppThemes
         if (_installed)
             return;
 
+        _activePalette = Include(DarkPaletteUri);
+        app.Resources.MergedDictionaries.Add(_activePalette);
         app.Resources.MergedDictionaries.Add(Include(ConvertersUri));
         app.Resources.MergedDictionaries.Add(Include(ControlsUri));
         app.Resources.MergedDictionaries.Add(Include(TouchTabsUri));
         app.Resources.MergedDictionaries.Add(Include(ContentPanelsUri));
         _installed = true;
+    }
+
+    /// <summary>
+    /// Swaps the active colour palette dictionary so every <c>{DynamicResource}</c> brush updates
+    /// in place when the theme variant changes.
+    /// </summary>
+    public static void ApplyPalette(Application app, bool isDark)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        var next = Include(isDark ? DarkPaletteUri : LightPaletteUri);
+        var dicts = app.Resources.MergedDictionaries;
+        if (_activePalette is not null)
+        {
+            var idx = dicts.IndexOf(_activePalette);
+            if (idx >= 0)
+                dicts[idx] = next;
+            else
+                dicts.Insert(0, next);
+        }
+        else
+        {
+            dicts.Insert(0, next);
+        }
+
+        _activePalette = next;
     }
 
     private static ResourceDictionary Include(string uri) =>

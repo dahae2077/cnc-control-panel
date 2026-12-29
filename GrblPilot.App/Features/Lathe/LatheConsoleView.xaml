@@ -254,7 +254,7 @@
                                        Visibility="{Binding Sequence.IsEmpty,
                                                     Converter={StaticResource InverseBoolToVisibility}}"
                                        AutomationProperties.AutomationId="lathe.text.words" />
-                            <TextBlock Text="{Binding Error}" Foreground="#FF9A9A" FontSize="14"
+                            <TextBlock Text="{Binding Error}" Foreground="{DynamicResource AppErrorSoftTextBrush}" FontSize="14"
                                        TextWrapping="Wrap" Margin="0,4,0,0"
                                        AutomationProperties.AutomationId="lathe.text.error" />
 
@@ -326,16 +326,16 @@
                  it and the one after the next — dragging the 미리보기|시퀀스 handle moved the 동작
                  column instead of the preview. Current is the column the handle belongs to. -->
             <GridSplitter Grid.Column="0" Width="6" HorizontalAlignment="Right"
-                          Background="#484848" ResizeDirection="Columns"
+                          Background="{DynamicResource AppBorderBrush}" ResizeDirection="Columns"
                           ResizeBehavior="CurrentAndNext" />
             <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Right"
-                          Background="#484848" ResizeDirection="Columns"
+                          Background="{DynamicResource AppBorderBrush}" ResizeDirection="Columns"
                           ResizeBehavior="CurrentAndNext" />
         </Grid>
 
         <!-- The boundary between the working row and the program strip below it (same rule sideways). -->
         <GridSplitter Grid.Row="0" Height="6" VerticalAlignment="Bottom"
-                      HorizontalAlignment="Stretch" Background="#484848"
+                      HorizontalAlignment="Stretch" Background="{DynamicResource AppBorderBrush}"
                       ResizeDirection="Rows" ResizeBehavior="CurrentAndNext" />
 
         <!-- ── 4. The program: the Korean script on the left, the GCode on the right ── -->
@@ -362,7 +362,7 @@
                     <lathe:LatheConversationView Grid.Column="0" DataContext="{Binding}" />
 
                     <GridSplitter Grid.Column="1" ResizeDirection="Columns"
-                                  Background="#484848"
+                                  Background="{DynamicResource AppBorderBrush}"
                                   HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
 
                     <DockPanel Grid.Column="2">
@@ -403,7 +403,7 @@
                     </DockPanel>
 
                     <GridSplitter Grid.Column="3" ResizeDirection="Columns"
-                                  Background="#484848"
+                                  Background="{DynamicResource AppBorderBrush}"
                                   HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
 
                     <DockPanel Grid.Column="4">

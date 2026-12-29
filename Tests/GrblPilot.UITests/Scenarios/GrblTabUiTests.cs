@@ -502,22 +502,17 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 $"the right column must fit without a scrollbar " +
                 $"(extent {column.ExtentHeight:F0}, viewport {column.ViewportHeight:F0})");
 
-            // The widget column keeps what is set up between moves, and the program listing leads it:
-            // the listing used to share the main screen's centre with the toolpath, which left the
-            // shape the smaller half of the screen. The macros close the column.
-            foreach (string id in new[] { "gcode.list", "macro.view" })
-                session.Ui.IsVisibleAndSized(id).Should().BeTrue(
-                    $"'{id}' must be in the widget column, visible without switching to it");
+            // Macros are stowed in the right-edge flyout: closed by default, reachable via the small
+            // toggle button on the bottom-right edge of the main tab body.
+            session.Ui.IsVisibleAndSized("macro.button.toggle").Should().BeTrue(
+                "'macro.button.toggle' must be visible to open the macro flyout");
+            session.Ui.IsVisibleAndSized("macro.flyout").Should().BeFalse(
+                "'macro.flyout' should start collapsed so it does not consume a permanent column");
 
-            TopOf("gcode.list").Should().BeLessThan(TopOf("macro.view"),
-                "the listing leads the widget column and the macros close it");
-
-            // The listing takes the height the widgets below it do not need: an unchosen program must
-            // still be a full panel, not a strip of rows with a hole under it.
-            var listing = session.Ui.Require<FrameworkElement>("gcode.list");
-            (TopOf("gcode.list") + listing.ActualHeight).Should()
-                .BeApproximately(TopOf("macro.view"), 8d,
-                    "the listing fills the column down to the macros");
+            session.Ui.Invoke("macro.button.toggle");
+            session.Ui.Pump();
+            session.Ui.IsVisibleAndSized("macro.view").Should().BeTrue(
+                "'macro.view' must be visible when the macro flyout is opened");
 
             // 기계 좌표 위젯은 DRO 가 축마다 M 값을 보여 주므로 없어졌다.
             session.Ui.Find("machinePos.view").Should().BeNull(
@@ -530,12 +525,11 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
         });
 
     /// <summary>
-    /// The program tab is the toolpath, edge to edge. The listing that used to share it moved to the
-    /// widget column (2026-11-14): the shape is what the operator watches while the machine moves, and
-    /// at half the centre it was the smaller of the two panes.
+    /// The program tab is split evenly in two: the toolpath on the left and the NC code listing on
+    /// the right, with a column splitter between them.
     /// </summary>
     [Fact]
-    public void TheProgramTab_IsTheToolpathAlone() =>
+    public void TheProgramTab_SplitsToolpathAndListingSideBySide() =>
         RunScenario("grbl-program-tab", (session, _) =>
         {
             session.Ui.SelectTab("grbl.subtab.program");
@@ -543,21 +537,23 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
             var tab = session.Ui.Require<TabItem>("grbl.subtab.program");
             var content = (FrameworkElement)tab.Content;
             var pane = session.Ui.Require<FrameworkElement>("viewer.view");
-
-            pane.ActualWidth.Should().BeGreaterThan(content.ActualWidth * 0.95,
-                $"the toolpath must take the tab's width (pane {pane.ActualWidth:F0}, " +
-                $"tab {content.ActualWidth:F0})");
-            pane.ActualHeight.Should().BeGreaterThan(content.ActualHeight * 0.95,
-                $"and its height (pane {pane.ActualHeight:F0}, tab {content.ActualHeight:F0})");
-
-            // The listing is not in this tab any more — it is in the column right of the viewer.
-            var root = session.Ui.Require<FrameworkElement>("grbl.tab");
-            Point viewerOrigin = pane.TransformToAncestor(root).Transform(new Point(0, 0));
             var listing = session.Ui.Require<FrameworkElement>("gcode.list.view");
-            Point listingOrigin = listing.TransformToAncestor(root).Transform(new Point(0, 0));
+
+            pane.ActualWidth.Should().BeApproximately(listing.ActualWidth, 8d,
+                $"the program tab must split evenly (viewer {pane.ActualWidth:F0}, " +
+                $"listing {listing.ActualWidth:F0})");
+            pane.ActualHeight.Should().BeGreaterThan(content.ActualHeight * 0.95,
+                $"the toolpath must take the tab's height (pane {pane.ActualHeight:F0}, " +
+                $"tab {content.ActualHeight:F0})");
+            listing.ActualHeight.Should().BeGreaterThan(content.ActualHeight * 0.95,
+                $"the listing must take the tab's height (listing {listing.ActualHeight:F0}, " +
+                $"tab {content.ActualHeight:F0})");
+
+            Point viewerOrigin = pane.TransformToAncestor(content).Transform(new Point(0, 0));
+            Point listingOrigin = listing.TransformToAncestor(content).Transform(new Point(0, 0));
 
             listingOrigin.X.Should().BeGreaterThanOrEqualTo(viewerOrigin.X + pane.ActualWidth,
-                "the listing sits beside the toolpath, in the widget column, not over it");
+                "the NC code listing sits to the right of the toolpath inside the program tab");
         });
 
     [Fact]

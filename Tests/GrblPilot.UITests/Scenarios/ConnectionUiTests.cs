@@ -92,8 +92,7 @@ public sealed class ConnectionUiTests(ITestOutputHelper output) : UiTestBase(out
             session.Ui.WaitFor(() => session.Main.Connection.IsConnected, TimeSpan.FromSeconds(5))
                 .Should().BeTrue();
 
-            // The bar must now disable Connect and enable Disconnect — the state the user sees, not
-            // just the view model's.
+            // The dialog must disable Connect while connected and must not render a Disconnect button.
             session.Ui.RunModal(
                 () => session.Main.ToolWindows!.OpenConnectionSettingsCommand.Execute(null),
                 window =>
@@ -101,8 +100,8 @@ public sealed class ConnectionUiTests(ITestOutputHelper output) : UiTestBase(out
                     var ui = new Ui(window);
                     ui.Require<System.Windows.Controls.Button>("connection.button.connect")
                         .IsEnabled.Should().BeFalse("a second connect makes no sense while connected");
-                    ui.Require<System.Windows.Controls.Button>("connection.button.disconnect")
-                        .IsEnabled.Should().BeTrue("disconnect must become available");
+                    ui.Find("connection.button.disconnect")
+                        .Should().BeNull("the connection dialog does not include a Disconnect button");
                 });
 
             session.Main.Connection.DisconnectCommand.Execute(null);

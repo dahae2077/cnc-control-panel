@@ -32,6 +32,9 @@ public sealed class LocalizationService : ILocalizationService
     public string CurrentCulture { get; private set; } = DefaultCulture;
 
     /// <inheritdoc />
+    public event EventHandler<string>? CultureChanged;
+
+    /// <inheritdoc />
     public void Apply(string culture) => Install(Application.Current, culture, this);
 
     /// <inheritdoc />
@@ -64,7 +67,12 @@ public sealed class LocalizationService : ILocalizationService
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(normalized);
 
         if (service is not null)
+        {
+            bool changed = !string.Equals(service.CurrentCulture, normalized, StringComparison.OrdinalIgnoreCase);
             service.CurrentCulture = normalized;
+            if (changed)
+                service.CultureChanged?.Invoke(service, normalized);
+        }
     }
 
     /// <summary>Pack URI of the dictionary for a culture (also used by the resource tests).</summary>

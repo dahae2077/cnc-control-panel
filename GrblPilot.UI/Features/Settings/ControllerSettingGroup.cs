@@ -56,4 +56,7 @@ public class ControllerSettingGroup
 
     /// <summary>The settings in the group, in the order the controller listed them.</summary>
     public ObservableCollection<ControllerSetting> Settings { get; } = new();
+
+    /// <summary>View-ready row wrappers carrying typed editors (CheckBox, Bitmask, Radio, Text).</summary>
+    public ObservableCollection<ControllerSettingRowViewModel> Rows { get; } = new();
 }

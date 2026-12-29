@@ -23,7 +23,6 @@ public class ToolWindowsViewModelTests
     private readonly SettingsViewModel _settings;
     private readonly AppConfigViewModel _appConfig;
     private readonly AboutViewModel _about;
-    private readonly ErrorsAndAlarmsViewModel _errors;
     private readonly IShellFeatures _features;
     private readonly ToolWindowsViewModel _vm;
 
@@ -35,7 +34,6 @@ public class ToolWindowsViewModelTests
             Substitute.For<ICommunicationService>());
         _appConfig = new AppConfigViewModel(Substitute.For<IAppConfigService>());
         _about = new AboutViewModel();
-        _errors = new ErrorsAndAlarmsViewModel();
 
         var services = new ServiceCollection();
         services.AddSingleton(_connection);
@@ -43,7 +41,6 @@ public class ToolWindowsViewModelTests
         services.AddSingleton(_settings);
         services.AddSingleton(_appConfig);
         services.AddSingleton(_about);
-        services.AddSingleton(_errors);
         _features = new ShellFeatures(services.BuildServiceProvider());
 
         _vm = new ToolWindowsViewModel(_windows, _features);
@@ -87,14 +84,6 @@ public class ToolWindowsViewModelTests
         await _vm.OpenAboutCommand.ExecuteAsync(null);
 
         await _windows.Received(1).ShowDialogAsync(_about);
-    }
-
-    [Fact]
-    public async Task OpenErrorsAndAlarmsCommand_ShowsErrorsDialog()
-    {
-        await _vm.OpenErrorsAndAlarmsCommand.ExecuteAsync(null);
-
-        await _windows.Received(1).ShowDialogAsync(_errors);
     }
 
     [Fact]
@@ -149,18 +138,6 @@ public class ToolWindowsViewModelTests
         ((IClosableDialog)about).OnClose = () => closed = true;
 
         about.CloseCommand.Execute(null);
-
-        closed.Should().BeTrue();
-    }
-
-    [Fact]
-    public void ErrorsAndAlarmsViewModel_IsClosableDialog_AndRaisesOnClose()
-    {
-        var errors = new ErrorsAndAlarmsViewModel();
-        bool closed = false;
-        ((IClosableDialog)errors).OnClose = () => closed = true;
-
-        errors.CloseCommand.Execute(null);
 
         closed.Should().BeTrue();
     }

@@ -473,6 +473,51 @@ public class JobViewModelTests : IDisposable
         await windows.Received(1).ShowDialogAsync(Arg.Any<object>());
     }
 
+    [Fact]
+    public async Task JobViewModel_LoadFile_WithoutPath_OpensDialogAndLoadsSelectedFile()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var files = Substitute.For<IFileDialogService>();
+        files.OpenFile(Arg.Any<string>(), Arg.Any<string>()).Returns(@"C:\gcode\part.nc");
+        var vm = new JobViewModel(runner, Substitute.For<IControllerProtocol>(), fileDialogs: files);
+
+        await vm.LoadFileCommand.ExecuteAsync(null);
+
+        files.Received(1).OpenFile(Arg.Any<string>(), Arg.Any<string>());
+        await runner.Received(1).LoadFileAsync(@"C:\gcode\part.nc", Arg.Any<CancellationToken>());
+        vm.FilePath.Should().Be(@"C:\gcode\part.nc");
+        vm.FileName.Should().Be("part.nc");
+    }
+
+    [Fact]
+    public async Task JobViewModel_LoadFile_WithoutPath_DoesNothingWhenDialogCancelled()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var files = Substitute.For<IFileDialogService>();
+        files.OpenFile(Arg.Any<string>(), Arg.Any<string>()).Returns((string?)null);
+        var vm = new JobViewModel(runner, Substitute.For<IControllerProtocol>(), fileDialogs: files);
+
+        await vm.LoadFileCommand.ExecuteAsync(null);
+
+        files.Received(1).OpenFile(Arg.Any<string>(), Arg.Any<string>());
+        await runner.DidNotReceive().LoadFileAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        vm.FilePath.Should().BeEmpty();
+        vm.FileName.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task JobViewModel_LoadFile_WithPath_SkipsDialog()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var files = Substitute.For<IFileDialogService>();
+        var vm = new JobViewModel(runner, Substitute.For<IControllerProtocol>(), fileDialogs: files);
+
+        await vm.LoadFileCommand.ExecuteAsync("/tmp/part.nc");
+
+        files.DidNotReceive().OpenFile(Arg.Any<string>(), Arg.Any<string>());
+        await runner.Received(1).LoadFileAsync("/tmp/part.nc", Arg.Any<CancellationToken>());
+    }
+
     public void Dispose()
     {
         _services.Dispose();

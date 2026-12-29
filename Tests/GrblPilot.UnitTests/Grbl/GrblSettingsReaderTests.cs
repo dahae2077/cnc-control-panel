@@ -82,4 +82,65 @@ public class GrblSettingsReaderTests
         settings.Where(setting => setting.IsDirty).Should().ContainSingle()
             .Which.Id.Should().Be(110);
     }
+
+    [Fact]
+    public async Task Load_ParsesBracketedGrblHalEsAndEgLines()
+    {
+        string[] bracketedDetails =
+        [
+            "[SETTING:0|1|Step pulse time|us|6|#0.0|2.0|50.0]",
+            "[SETTING:4|1|Invert step enable|mask|4|#|0|63]",
+            "[SETTING:110|2|X max rate|mm/min|6|0.000|1|5000]",
+            "ok",
+        ];
+        string[] bracketedValues =
+        [
+            "$0=5.0",
+            "$4=63",
+            "$110=1200.000",
+            "ok",
+        ];
+        string[] bracketedGroups =
+        [
+            "[SETTINGGROUP:1|0|Stepper]",
+            "[SETTINGGROUP:2|0|Axes]",
+            "ok",
+        ];
+
+        var reader = new GrblSettingsReader((command, _) => Task.FromResult<IReadOnlyList<string>>(
+            command switch
+            {
+                GrblConstants.CMD_GETSETTINGSDETAILS => bracketedDetails,
+                GrblConstants.CMD_GETSETTINGS => bracketedValues,
+                GrblConstants.CMD_GETSETTINGSGROUPS => bracketedGroups,
+                _ => [],
+            }));
+
+        IReadOnlyList<ControllerSetting> settings = await reader.LoadAsync(link: new object());
+
+        settings.Should().HaveCount(3);
+        settings[0].Id.Should().Be(0);
+        settings[0].Name.Should().Be("Step pulse time");
+        settings[0].GroupName.Should().Be("Stepper");
+        settings[1].Id.Should().Be(4);
+        settings[1].Value.Should().Be("63");
+        settings[1].GroupName.Should().Be("Stepper");
+        settings[2].Id.Should().Be(110);
+        settings[2].GroupName.Should().Be("Axes");
+    }
+
+    [Fact]
+    public void Catalog_ProvidesMetadataForCommonSettings()
+    {
+        GrblSettingCatalog.TryGet(0, out GrblSettingMetadata? s0).Should().BeTrue();
+        s0!.EnglishName.Should().Be("Step pulse time");
+        s0.DefaultUnit.Should().Be("µs");
+        s0.EnglishDescription.Should().NotBeNullOrWhiteSpace();
+
+        GrblSettingCatalog.TryGet(4, out GrblSettingMetadata? s4).Should().BeTrue();
+        s4!.GroupKey.Should().Be("Stepper");
+
+        GrblSettingCatalog.TryGet(110, out GrblSettingMetadata? s110).Should().BeTrue();
+        s110!.EnglishName.Should().Be("X max rate");
+    }
 }

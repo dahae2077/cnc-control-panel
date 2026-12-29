@@ -24,12 +24,12 @@
       Compact: the title, the speed and the direction are one line each. Avalonia's Button.CornerRadius
       has no WPF counterpart; the Fluent theme supplies the rounding.
     -->
-    <Border Padding="5,3" Margin="0,0,0,3"
-            BorderBrush="#555" BorderThickness="1" CornerRadius="3"
-            Background="#2D2D2D">
+    <Border Padding="5,3"
+            BorderBrush="{DynamicResource AppBorderStrongBrush}" BorderThickness="1" CornerRadius="3"
+            Background="{DynamicResource AppPanelBrush}">
         <StackPanel>
             <TextBlock Text="{DynamicResource Grbl_SpindleSection}" FontWeight="Bold" FontSize="14"
-                       Foreground="#E8E8E8" Margin="0,0,0,2" />
+                       Foreground="{DynamicResource AppTextPrimaryBrush}" Margin="0,0,0,2" />
 
             <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,2">
                 <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_RpmLabel}" Width="30"
@@ -55,9 +55,9 @@
                         AutomationProperties.AutomationId="spindle.button.ccw">
                     <Button.Style>
                         <Style TargetType="Button">
-                            <Setter Property="Background" Value="#444" />
-                            <Setter Property="Foreground" Value="#BBBBBB" />
-                            <Setter Property="BorderBrush" Value="#666" />
+                            <Setter Property="Background" Value="{DynamicResource ToggleOffBackgroundBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource ToggleOffForegroundBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource ToggleOffBorderBrush}" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsSpindleCCW}" Value="True">
                                     <Setter Property="Background" Value="#26C6DA" />
@@ -75,14 +75,14 @@
                         AutomationProperties.AutomationId="spindle.button.off">
                     <Button.Style>
                         <Style TargetType="Button">
-                            <Setter Property="Background" Value="#444" />
-                            <Setter Property="Foreground" Value="#BBBBBB" />
-                            <Setter Property="BorderBrush" Value="#666" />
+                            <Setter Property="Background" Value="{DynamicResource ToggleOffBackgroundBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource ToggleOffForegroundBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource ToggleOffBorderBrush}" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsSpindleOff}" Value="True">
-                                    <Setter Property="Background" Value="#6E6E6E" />
-                                    <Setter Property="Foreground" Value="#F0F0F0" />
-                                    <Setter Property="BorderBrush" Value="#9A9A9A" />
+                                    <Setter Property="Background" Value="{DynamicResource ToggleNeutralOnBackgroundBrush}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource ToggleNeutralOnForegroundBrush}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource ToggleNeutralOnBorderBrush}" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -94,9 +94,9 @@
                         AutomationProperties.AutomationId="spindle.button.cw">
                     <Button.Style>
                         <Style TargetType="Button">
-                            <Setter Property="Background" Value="#444" />
-                            <Setter Property="Foreground" Value="#BBBBBB" />
-                            <Setter Property="BorderBrush" Value="#666" />
+                            <Setter Property="Background" Value="{DynamicResource ToggleOffBackgroundBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource ToggleOffForegroundBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource ToggleOffBorderBrush}" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsSpindleCW}" Value="True">
                                     <Setter Property="Background" Value="#26C6DA" />

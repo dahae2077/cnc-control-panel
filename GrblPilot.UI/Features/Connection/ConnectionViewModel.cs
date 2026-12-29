@@ -66,6 +66,7 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
 
     private readonly ICommunicationService _commService;
     private readonly IGrblHalDiscoveryService? _discoveryService;
+    private readonly IUiDispatcher _dispatcher;
     private CancellationTokenSource? _pollingCts;
     private Task? _pollingTask;
     private bool _hasCompletedInitialDiscovery;
@@ -88,17 +89,21 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
 
     public ConnectionViewModel(
         ICommunicationService commService,
-        IGrblHalDiscoveryService? discoveryService = null)
+        IGrblHalDiscoveryService? discoveryService = null,
+        IUiDispatcher? dispatcher = null)
     {
         _commService = commService;
         _discoveryService = discoveryService;
+        _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
 
         // The service is the source of truth for the link: it raises Connected when a stream opens
         // and Disconnected when one fails to or the operator closes it. Everything that only means
         // something at the controller (Home, Unlock, Reset, Cycle Start, Feed Hold) keys off this.
+        // Marshal onto the UI thread because CanExecuteChanged (e.g. DisconnectCommand on a MenuItem)
+        // is not auto-marshaled by WPF.
         IsConnected = commService.ActiveStream?.IsOpen == true;
-        commService.Connected += (_, _) => IsConnected = true;
-        commService.Disconnected += (_, _) => IsConnected = false;
+        commService.Connected += (_, _) => _dispatcher.Post(() => IsConnected = true);
+        commService.Disconnected += (_, _) => _dispatcher.Post(() => IsConnected = false);
     }
 
     /// <summary>Controllers found by the most recent UDP discovery scan.</summary>
@@ -120,6 +125,7 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNotConnected))]
     [NotifyPropertyChangedFor(nameof(CanDiscover))]
+    [NotifyCanExecuteChangedFor(nameof(DisconnectCommand))]
     private bool _isConnected;
 
     [ObservableProperty]
@@ -447,28 +453,32 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
             {
                 LastError = _commService.LastError;
             }
-            else if (!IsConnected)
+            else if (!IsConnected && _commService.ActiveStream?.IsOpen != true)
             {
-                // IsConnected comes from the service's own Connected/Disconnected events, so a
-                // stream that never opened has already reported it.
+                // IsConnected comes from the service's own Connected/Disconnected events, which may
+                // still be queued on the UI dispatcher when ConnectAsync returns.
                 LastError = "Connection failed — stream not open.";
             }
             else
             {
-                OnClose?.Invoke();
+                _dispatcher.Post(() =>
+                {
+                    IsConnected = true;
+                    OnClose?.Invoke();
+                });
             }
         }
         catch (Exception ex)
         {
             LastError = ex.Message;
-            IsConnected = false;
+            _dispatcher.Post(() => IsConnected = false);
         }
     }
 
     /// <summary>
     /// Close the active communication stream.
     /// </summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsConnected))]
     private async Task DisconnectAsync()
     {
         try

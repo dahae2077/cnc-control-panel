@@ -38,6 +38,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Machine;
 using GrblPilot.Core.Protocol;
 using GrblPilot.Infrastructure;
@@ -67,13 +68,20 @@ public partial class StatusViewModel : ObservableObject
     /// </summary>
     private readonly IUiDispatcher _dispatcher;
 
+    /// <summary>Localizes alarm descriptions so operators see plain messages rather than code numbers.</summary>
+    private readonly ILocalizationService? _localization;
+
+    /// <summary>Active alarm code while the controller remains alarmed, for live language refreshes.</summary>
+    private int? _activeAlarmCode;
+
     public StatusViewModel(IControllerProtocol controller, IMachineState machine, OverrideViewModel overrides,
                            ICommunicationService commService, IUiDispatcher? dispatcher = null,
-                           DroViewModel? dro = null)
+                           DroViewModel? dro = null, ILocalizationService? localization = null)
     {
         _controller = controller;
         _machine = machine;
         Overrides = overrides;
+        _localization = localization;
 
         // Applied straight away when no UI framework registered one (unit tests, headless services).
         _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
@@ -97,10 +105,21 @@ public partial class StatusViewModel : ObservableObject
         commService.Disconnected += (_, _) => _dispatcher.Post(() => IsControllerConnected = false);
 
         // The ALARM line is the only place the controller says *why* it locked itself. The state
-        // alone ("Alarm") tells an operator nothing they can act on, so the line is kept in the bar
-        // for as long as the alarm is in force — see ApplyStatusReport for when it goes away.
+        // alone ("Alarm") tells an operator nothing they can act on, so the human-readable alarm
+        // description is kept in the bar for as long as the alarm is in force — see
+        // ApplyStatusReport for when it goes away.
         _controller.AlarmReceived += (_, code) =>
-            _dispatcher.Post(() => Message = _alarmMessage = $"ALARM:{code}");
+            _dispatcher.Post(() => SetAlarmMessage(code));
+
+        if (_localization is not null)
+        {
+            _localization.CultureChanged += (_, _) =>
+                _dispatcher.Post(() =>
+                {
+                    if (_activeAlarmCode is int code && Message == _alarmMessage)
+                        SetAlarmMessage(code);
+                });
+        }
     }
 
     /// <summary>
@@ -143,7 +162,7 @@ public partial class StatusViewModel : ObservableObject
 
     /// <summary>
     /// The last thing the controller said that the operator has to see in the bar — today the
-    /// <c>ALARM:N</c> line. Empty otherwise.
+    /// active alarm's description. Empty otherwise.
     /// </summary>
     /// <remarks>
     /// Only the alarm writes it, so <see cref="_alarmMessage"/> remembers what was written and a
@@ -378,14 +397,27 @@ public partial class StatusViewModel : ObservableObject
         HomedState = report.HomedState;
 
         // The alarm line describes the alarm that is in force, not the last one that ever happened:
-        // unlocking the machine takes it away with the state. A report that still says Alarm keeps
-        // it — a reconnect into an alarm never saw the ALARM line, and there is still the state.
-        if (report.State != ControllerStatus.Alarm && _alarmMessage.Length > 0)
+        // unlocking the machine takes it away with the state. A reconnect into an alarm never saw
+        // the ALARM line, so fall back to the state report's substate code (or generic alarm text
+        // when the controller omits the code).
+        if (report.State == ControllerStatus.Alarm)
+        {
+            if (report.Substate > 0 && (_activeAlarmCode != report.Substate || _alarmMessage.Length == 0))
+            {
+                SetAlarmMessage(report.Substate);
+            }
+            else if (_alarmMessage.Length == 0)
+            {
+                SetAlarmMessage(0);
+            }
+        }
+        else if (_alarmMessage.Length > 0)
         {
             if (Message == _alarmMessage)
                 Message = string.Empty;
 
             _alarmMessage = string.Empty;
+            _activeAlarmCode = null;
         }
 
         // Work position (individual axes for XAML)
@@ -586,6 +618,19 @@ public partial class StatusViewModel : ObservableObject
     }
 
     // ── Spindle direction computed properties ──────────
+
+    private void SetAlarmMessage(int code)
+    {
+        _activeAlarmCode = code;
+        Message = _alarmMessage = DescribeAlarm(code);
+    }
+
+    private string DescribeAlarm(int code)
+    {
+        string key = GrblMessageCatalog.GetAlarmResourceKey(code);
+        string fallback = GrblMessageCatalog.GetAlarmFallback(code);
+        return _localization?.GetString(key, fallback) ?? fallback;
+    }
 
     /// <summary>스핀들이 정지 상태인가?</summary>
     public bool IsSpindleOff => SpindleDirection == ' ';

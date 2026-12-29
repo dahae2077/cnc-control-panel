@@ -128,3 +128,34 @@ public sealed class StepSelectorTrackConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => DependencyProperty.UnsetValue;
 }
+
+/// <summary>
+/// Parses an invariant-culture point list string (e.g. <c>"0,10 50,0 100,10"</c>) into a frozen
+/// WPF <see cref="PointCollection"/> so graph ViewModels stay UI-framework independent.
+/// </summary>
+public sealed class StringToPointCollectionConverter : IValueConverter
+{
+    private static readonly PointCollection Empty = new();
+
+    /// <inheritdoc />
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is not string text || string.IsNullOrWhiteSpace(text))
+            return Empty;
+
+        try
+        {
+            PointCollection parsed = PointCollection.Parse(text);
+            parsed.Freeze();
+            return parsed;
+        }
+        catch (FormatException)
+        {
+            return Empty;
+        }
+    }
+
+    /// <inheritdoc />
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => DependencyProperty.UnsetValue;
+}

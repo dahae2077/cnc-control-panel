@@ -47,7 +47,7 @@
              they wanted, so it is green. The wording is the ViewModel's (it knows which of the four
              endings it got). -->
         <Style x:Key="ProbeResultText" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#FF9A9A" />
+            <Setter Property="Foreground" Value="{DynamicResource AppErrorSoftTextBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="FontSize" Value="13" />
             <Setter Property="Margin" Value="2,4,0,0" />
@@ -66,12 +66,12 @@
         </Grid.ColumnDefinitions>
 
         <Border Grid.Column="0" Padding="5" Margin="0,0,0,4"
-                BorderBrush="#555" BorderThickness="1" CornerRadius="3"
-                Background="#2D2D2D">
+                BorderBrush="{DynamicResource AppBorderStrongBrush}" BorderThickness="1" CornerRadius="3"
+                Background="{DynamicResource AppPanelBrush}">
             <StackPanel>
             <Grid Margin="0,0,0,6">
                 <TextBlock Text="{DynamicResource Menu_Probing}" FontWeight="Bold" FontSize="15"
-                           Foreground="#E8E8E8" VerticalAlignment="Center" />
+                           Foreground="{DynamicResource AppTextPrimaryBrush}" VerticalAlignment="Center" />
                 <!-- The panel is a modal now, so it carries its own way out — the title bar's X is not
                      a fingertip target. -->
                 <Button HorizontalAlignment="Right" VerticalAlignment="Center"

@@ -27,22 +27,7 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource SectionCard}"
-                        VerticalAlignment="Top">
-                    <StackPanel>
-                        <TextBlock Style="{StaticResource SectionHeader}"
-                                   Text="{DynamicResource App_Language}" />
-                        <!-- The options come from the ViewModel (SupportedCultures), never a hardcoded list:
-                             the first item must apply the default culture. -->
-                        <ComboBox Style="{StaticResource TouchCombo}" MinWidth="260"
-                                  HorizontalAlignment="Left"
-                                  ItemsSource="{Binding Languages}"
-                                  SelectedIndex="{Binding SelectedLanguageIndex}"
-                                  AutomationProperties.AutomationId="appconfig.combo.language" />
-                    </StackPanel>
-                </Border>
-
-                <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource SectionCard}"
+                <Border Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource SectionCard}"
                         VerticalAlignment="Top">
                     <StackPanel>
                         <TextBlock Style="{StaticResource SectionHeader}"
@@ -66,39 +51,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource SectionCard}"
-                        VerticalAlignment="Top">
-                    <StackPanel>
-                        <TextBlock Style="{StaticResource SectionHeader}"
-                                   Text="{DynamicResource App_DefaultConnection}" />
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource FieldLabel}"
-                                       Text="{DynamicResource App_Port}" Margin="0,0,12,12" />
-                            <!-- Read when a connection is opened, without the box losing focus. -->
-                            <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource TouchField}"
-                                     Margin="0,0,0,12" HorizontalAlignment="Left" MinWidth="200"
-                                     Text="{Binding DefaultPort, UpdateSourceTrigger=PropertyChanged}"
-                                     AutomationProperties.AutomationId="appconfig.box.port" />
-                            <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource FieldLabel}"
-                                       Text="{DynamicResource App_Baud}" Margin="0,0,12,0" />
-                            <ComboBox Grid.Row="1" Grid.Column="1" Style="{StaticResource TouchCombo}"
-                                      MinWidth="200" HorizontalAlignment="Left"
-                                      ItemsSource="{Binding AvailableBaudRates}"
-                                      SelectedItem="{Binding DefaultBaudRate}"
-                                      AutomationProperties.AutomationId="appconfig.combo.baud" />
-                        </Grid>
-                    </StackPanel>
-                </Border>
-
-                <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource SectionCard}"
+                <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource SectionCard}"
                         VerticalAlignment="Top">
                     <StackPanel>
                         <TextBlock Style="{StaticResource SectionHeader}"
