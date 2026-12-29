@@ -70,6 +70,7 @@ public class CommunicationService : ICommunicationService, IDisposable
     private readonly IReadOnlyList<IStreamConnector> _connectors;
     private readonly IControllerProtocol _controller;
     private readonly object _lock = new();
+    private readonly SemaphoreSlim _connectGate = new(1, 1);
     private ICommunicationStream? _activeStream;
 
     public event EventHandler? Connected;
@@ -91,37 +92,58 @@ public class CommunicationService : ICommunicationService, IDisposable
 
     public async Task ConnectAsync(StreamType type, string connectionString, CancellationToken ct = default)
     {
-        await DisconnectAsync();
-        LastError = null;
-
-        IStreamConnector? connector = _connectors.FirstOrDefault(c => c.Type == type);
-        if (connector is null)
+        await _connectGate.WaitAsync(ct).ConfigureAwait(false);
+        try
         {
-            LastError = $"No connector is registered for {type}.";
-            Disconnected?.Invoke(this, EventArgs.Empty);
-            return;
+            DisconnectCore();
+            LastError = null;
+
+            IStreamConnector? connector = _connectors.FirstOrDefault(c => c.Type == type);
+            if (connector is null)
+            {
+                LastError = $"No connector is registered for {type}.";
+                Disconnected?.Invoke(this, EventArgs.Empty);
+                return;
+            }
+
+            StreamConnection result = await connector
+                .ConnectAsync(connectionString, stream => _controller.SetStream(stream), ct)
+                .ConfigureAwait(false);
+
+            ActiveStream = result.Stream;
+            LastError = result.Error;
+
+            if (LastError != null || ActiveStream?.IsOpen != true)
+            {
+                ActiveStream?.Dispose();
+                ActiveStream = null;
+                Disconnected?.Invoke(this, EventArgs.Empty);
+            }
+            else if (ActiveStream != null)
+            {
+                Connected?.Invoke(this, EventArgs.Empty);
+            }
         }
-
-        StreamConnection result = await connector
-            .ConnectAsync(connectionString, stream => _controller.SetStream(stream), ct)
-            .ConfigureAwait(false);
-
-        ActiveStream = result.Stream;
-        LastError = result.Error;
-
-        if (LastError != null || ActiveStream?.IsOpen != true)
+        finally
         {
-            ActiveStream?.Dispose();
-            ActiveStream = null;
-            Disconnected?.Invoke(this, EventArgs.Empty);
-        }
-        else if (ActiveStream != null)
-        {
-            Connected?.Invoke(this, EventArgs.Empty);
+            _connectGate.Release();
         }
     }
 
-    public Task DisconnectAsync()
+    public async Task DisconnectAsync()
+    {
+        await _connectGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            DisconnectCore();
+        }
+        finally
+        {
+            _connectGate.Release();
+        }
+    }
+
+    private void DisconnectCore()
     {
         lock (_lock)
         {
@@ -130,7 +152,6 @@ public class CommunicationService : ICommunicationService, IDisposable
         }
 
         Disconnected?.Invoke(this, EventArgs.Empty);
-        return Task.CompletedTask;
     }
 
     public void WriteCommand(string command)
@@ -150,6 +171,7 @@ public class CommunicationService : ICommunicationService, IDisposable
     public void Dispose()
     {
         lock (_lock) { _activeStream?.Dispose(); _activeStream = null; }
+        _connectGate.Dispose();
         GC.SuppressFinalize(this);
     }
 }

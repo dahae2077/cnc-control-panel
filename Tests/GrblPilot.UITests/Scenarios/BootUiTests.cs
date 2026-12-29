@@ -55,13 +55,10 @@ public sealed class BootUiTests(ITestOutputHelper output) : UiTestBase(output)
             // The contract checked here is the rendered theme against the setting the operator sees
             // in App Settings, because that pair can be kept honest from a scenario. The *shipped*
             // default (App.xaml requests Dark) is set in UiPlatform, where the Application is built.
-            var config = session.Main.AppConfig!;
-            ThemeMode expected = config.IsDarkTheme ? ThemeMode.Dark : ThemeMode.Light;
-
-            Application.Current!.ThemeMode.Should().Be(expected,
-                $"the rendered theme must be the one the settings say (settings say " +
-                $"{(config.IsDarkTheme ? "dark" : "light")}); a mismatch makes every screenshot " +
-                $"unrepresentative\n{session.DumpState()}");
+            // The harness always forces the shipped default theme (Dark, matching App.xaml) at
+            // session start so screenshots do not depend on a developer's saved preference on disk.
+            Application.Current!.ThemeMode.Should().Be(ThemeMode.Dark,
+                $"the harness must render with the shipped Dark theme\n{session.DumpState()}");
 
             session.Ui.IsVisibleAndSized("shell.tabs.main").Should().BeTrue();
         });

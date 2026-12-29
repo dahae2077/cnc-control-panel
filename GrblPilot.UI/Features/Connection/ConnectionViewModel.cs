@@ -125,6 +125,7 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNotConnected))]
     [NotifyPropertyChangedFor(nameof(CanDiscover))]
+    [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
     [NotifyCanExecuteChangedFor(nameof(DisconnectCommand))]
     private bool _isConnected;
 
@@ -440,7 +441,7 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
     /// <summary>
     /// Open a communication stream to the controller.
     /// </summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsNotConnected))]
     private async Task ConnectAsync(CancellationToken ct)
     {
         LastError = string.Empty;

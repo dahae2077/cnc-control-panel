@@ -39,6 +39,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using GrblPilot.Core.Diagnostics;
 using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Features.Connection;
 using GrblPilot.UI.Features.Console;
@@ -69,11 +70,25 @@ public partial class MainViewModel : ObservableObject
     /// (see <c>IFeatureModule</c>), so the shell asks for the ones it needs instead of enumerating
     /// twenty constructor parameters — see <see cref="IShellFeatures"/>.
     /// </summary>
-    public MainViewModel(IShellFeatures features, IModalState modalState, IShellNavigation navigation)
+    public MainViewModel(
+        IShellFeatures features,
+        IModalState modalState,
+        IShellNavigation navigation,
+        IDiagnosticsService? diagnostics = null,
+        IUiDispatcher? dispatcher = null)
     {
         ArgumentNullException.ThrowIfNull(features);
         ArgumentNullException.ThrowIfNull(modalState);
         ArgumentNullException.ThrowIfNull(navigation);
+
+        _diagnostics = diagnostics;
+        _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
+
+        if (_diagnostics is not null)
+        {
+            SyncDiagnosticsCounts();
+            _diagnostics.CountsChanged += (_, _) => _dispatcher.Post(SyncDiagnosticsCounts);
+        }
 
         // A feature that hands the operator something to run — a wizard that just loaded a program —
         // asks for the main screen, and the shell is what answers. The request is the feature's, the
@@ -329,6 +344,40 @@ public partial class MainViewModel : ObservableObject
     /// </summary>
     [ObservableProperty]
     private bool _isModalOpen;
+
+    // ── Diagnostics badge (surfaces silent binding/resource/runtime warnings) ──
+
+    private readonly IDiagnosticsService? _diagnostics;
+    private readonly IUiDispatcher _dispatcher;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DiagnosticIssueCount))]
+    [NotifyPropertyChangedFor(nameof(HasDiagnosticIssues))]
+    [NotifyPropertyChangedFor(nameof(DiagnosticBadgeText))]
+    private int _diagnosticWarningCount;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DiagnosticIssueCount))]
+    [NotifyPropertyChangedFor(nameof(HasDiagnosticIssues))]
+    [NotifyPropertyChangedFor(nameof(HasDiagnosticErrors))]
+    [NotifyPropertyChangedFor(nameof(DiagnosticBadgeText))]
+    private int _diagnosticErrorCount;
+
+    public int DiagnosticIssueCount => DiagnosticWarningCount + DiagnosticErrorCount;
+    public bool HasDiagnosticIssues => DiagnosticIssueCount > 0;
+    public bool HasDiagnosticErrors => DiagnosticErrorCount > 0;
+    public string DiagnosticBadgeText => HasDiagnosticErrors
+        ? $"✖ {DiagnosticErrorCount} / ⚠ {DiagnosticWarningCount}"
+        : $"⚠ {DiagnosticWarningCount}";
+
+    private void SyncDiagnosticsCounts()
+    {
+        if (_diagnostics is null)
+            return;
+
+        DiagnosticWarningCount = _diagnostics.WarningCount;
+        DiagnosticErrorCount = _diagnostics.ErrorCount;
+    }
 
     // ── Window chrome ───────────────────────────────────
 

@@ -33,6 +33,7 @@ public class GrblSession : IDisposable
 
     /// <summary>`M6` 줄의 `ok` 를 보류하고 있는 동안 켜진다. 사이클 시작이 풀어 준다(§8).</summary>
     private TaskCompletionSource<bool>? _toolChangeRelease;
+    private long _resetGeneration;
 
     private Task? _readTask;
     private Task? _executorTask;
@@ -188,6 +189,10 @@ public class GrblSession : IDisposable
     /// </remarks>
     private void AbortToolChange()
     {
+        Interlocked.Increment(ref _resetGeneration);
+        lock (_lineGate)
+            _pendingLines.Clear();
+
         if (!_machine.ToolChangePending)
             return;
 
@@ -243,8 +248,18 @@ public class GrblSession : IDisposable
         // GCode line
         try
         {
+            long generation = Volatile.Read(ref _resetGeneration);
             long requestedAt = Environment.TickCount64;
             var (response, delayMs) = await _interpreter.ExecuteLineAsync(line, ct);
+
+            // A reset or stop arrived while this line was executing: the line went with the
+            // aborted program, so do not acknowledge it (sending "ok" after a reset makes the
+            // sender stream the next line into a reset controller).
+            if (generation != Volatile.Read(ref _resetGeneration))
+            {
+                _logger.Log("  → (line dropped — reset/stop arrived mid-execution)");
+                return;
+            }
 
             // A manual tool change withholds the acknowledgement: the operator acknowledges with
             // 0xA3, and the program resumes on **cycle start** (agent/specs/grbl-protocol.md §8).

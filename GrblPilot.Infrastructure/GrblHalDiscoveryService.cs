@@ -75,7 +75,7 @@ public sealed class GrblHalDiscoveryService : IGrblHalDiscoveryService
         }
 
         IReadOnlyList<LocalLanInterface> lanInterfaces = GetLocalLanInterfaces();
-        _logger?.LogTrace("[Discovery] LAN interfaces: {Count} ({List})",
+        _logger?.LogInformation("[DISC] LAN interfaces: {Count} ({List})",
             lanInterfaces.Count,
             string.Join(", ", lanInterfaces.Select(n => $"{n.Address}/{n.Mask}")));
 
@@ -102,7 +102,7 @@ public sealed class GrblHalDiscoveryService : IGrblHalDiscoveryService
             combined.AddRange(list);
 
         IReadOnlyList<DiscoveredController> deduplicated = GrblHalDiscoveryProtocol.DeduplicateAndSort(combined);
-        _logger?.LogTrace("[Discovery] UDP found {Count} controller(s).", deduplicated.Count);
+        _logger?.LogInformation("[DISC] UDP found {Count} controller(s).", deduplicated.Count);
         if (deduplicated.Count > 0)
             return deduplicated;
 
@@ -111,7 +111,7 @@ public sealed class GrblHalDiscoveryService : IGrblHalDiscoveryService
         // outbound TCP probing on the local LAN subnet, which works without firewall exceptions.
         IReadOnlyList<DiscoveredController> tcpFound = await DiscoverViaTcpFallbackAsync(lanInterfaces, ct)
             .ConfigureAwait(false);
-        _logger?.LogTrace("[Discovery] TCP fallback found {Count} controller(s).", tcpFound.Count);
+        _logger?.LogInformation("[DISC] TCP fallback (port {Port}) found {Count} controller(s).", DefaultRawTcpPort, tcpFound.Count);
         return GrblHalDiscoveryProtocol.DeduplicateAndSort(tcpFound);
     }
 

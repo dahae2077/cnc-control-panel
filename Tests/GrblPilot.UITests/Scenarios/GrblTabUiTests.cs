@@ -579,27 +579,13 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 }
             }
 
-            // The application settings are a modal dialog now (menu → 설정 → 앱), not a rail tab.
-            session.Ui.RunModal(
-                    () =>
-                    {
-                        session.Ui.Invoke("shell.menu.settings");
-                        session.Ui.Invoke("shell.menu.settings.app");
-                    },
-                    window =>
-                    {
-                        var ui = new Ui(window);
-                        ui.IsVisibleAndSized("appconfig.view").Should().BeTrue(
-                            "the application settings dialog must be laid out");
-
-                        // The language combo lists the cultures the app can actually display (not a
-                        // hardcoded set) and the theme choice is what the shell applies.
-                        var languages = ui.Require<ComboBox>("appconfig.combo.language");
-                        languages.Items.Count.Should().Be(session.Main.AppConfig!.Languages.Count);
-                        languages.Items.Count.Should().BeGreaterThan(1,
-                            "the app ships more than one culture");
-                    })
-                .Should().NotBeNull("설정 → 앱 must open the application settings dialog");
+            // The application settings dialog is intentionally omitted from the Settings menu;
+            // language switching lives directly under Settings → Language.
+            session.Ui.Invoke("shell.menu.settings");
+            session.Ui.Invoke("shell.menu.settings.language");
+            session.Ui.IsVisibleAndSized("shell.menu.settings.language.ko-KR").Should().BeTrue();
+            session.Ui.IsVisibleAndSized("shell.menu.settings.language.en-US").Should().BeTrue();
+            session.Ui.Invoke("shell.menu.settings");
         });
 
     [Fact]

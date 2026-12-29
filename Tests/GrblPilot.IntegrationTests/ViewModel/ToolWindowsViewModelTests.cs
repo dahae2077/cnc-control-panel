@@ -47,6 +47,26 @@ public class ToolWindowsViewModelTests
     }
 
     [Fact]
+    public void OpenConnectionSettingsCommand_CanExecuteTracksConnectionState()
+    {
+        int notifications = 0;
+        _vm.OpenConnectionSettingsCommand.CanExecuteChanged += (_, _) => notifications++;
+
+        _vm.OpenConnectionSettingsCommand.CanExecute(null).Should().BeTrue();
+
+        _connection.IsConnected = true;
+        _vm.OpenConnectionSettingsCommand.CanExecute(null).Should().BeFalse();
+        _connection.DisconnectCommand.CanExecute(null).Should().BeTrue();
+        _connection.ConnectCommand.CanExecute(null).Should().BeFalse();
+        notifications.Should().BeGreaterThan(0);
+
+        _connection.IsConnected = false;
+        _vm.OpenConnectionSettingsCommand.CanExecute(null).Should().BeTrue();
+        _connection.DisconnectCommand.CanExecute(null).Should().BeFalse();
+        _connection.ConnectCommand.CanExecute(null).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task OpenConnectionSettingsCommand_ShowsConnectionDialog()
     {
         await _vm.OpenConnectionSettingsCommand.ExecuteAsync(null);

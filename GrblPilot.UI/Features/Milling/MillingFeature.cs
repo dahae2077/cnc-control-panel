@@ -29,7 +29,7 @@ public sealed class MillingFeature : IFeatureModule
     {
         // The tables a recommendation is worked out from — the shipped provisional rows until a settings
         // screen can replace them (Milling:Feeds).
-        services.AddSingleton<IMillingLibrary, MillingLibrary>();
+        services.AddSingleton<IMillingLibrary>(_ => new MillingLibrary(MillingLibrary.Shipped));
 
         // The recommendation and the words a refusal is said with: both pure, both testable without a
         // screen.

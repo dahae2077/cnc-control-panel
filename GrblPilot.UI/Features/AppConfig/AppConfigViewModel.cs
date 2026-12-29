@@ -217,6 +217,7 @@ public partial class AppConfigViewModel : ObservableObject, ISaveOnClose
     private void UseDarkTheme()
     {
         IsDarkTheme = true;
+        _theme?.Apply(true);
         SaveConfig();
     }
 
@@ -225,6 +226,7 @@ public partial class AppConfigViewModel : ObservableObject, ISaveOnClose
     private void UseLightTheme()
     {
         IsDarkTheme = false;
+        _theme?.Apply(false);
         SaveConfig();
     }
 

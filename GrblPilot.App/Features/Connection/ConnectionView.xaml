@@ -99,7 +99,6 @@
         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
             <Button Content="{DynamicResource Connection_ConnectButton}" MinWidth="90"
                     Command="{Binding ConnectCommand}"
-                    IsEnabled="{Binding IsNotConnected}"
                     AutomationProperties.AutomationId="connection.button.connect" />
         </StackPanel>
 

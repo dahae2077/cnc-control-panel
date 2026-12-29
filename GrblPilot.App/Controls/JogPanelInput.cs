@@ -156,14 +156,17 @@ public static class JogPanelInput
         if (target is not UIElement panel)
             return;
 
-        panel.RemoveHandler(UIElement.MouseLeftButtonDownEvent, MouseDownHandler);
+        panel.RemoveHandler(UIElement.PreviewMouseLeftButtonDownEvent, MouseDownHandler);
         panel.RemoveHandler(UIElement.KeyDownEvent, KeyDownHandler);
         panel.RemoveHandler(UIElement.KeyUpEvent, KeyUpHandler);
         panel.RemoveHandler(UIElement.LostFocusEvent, LostFocusHandler);
 
         if (args.NewValue is JogViewModel)
         {
-            panel.AddHandler(UIElement.MouseLeftButtonDownEvent, MouseDownHandler, handledEventsToo: true);
+            // Tunnel (Preview) rather than bubble so focus moves to the panel *before* a JogButton
+            // captures the mouse and calls Press() — otherwise a focus bounce during mouse-down can
+            // trigger LostFocus/LostMouseCapture and immediately cancel the jog right after start.
+            panel.AddHandler(UIElement.PreviewMouseLeftButtonDownEvent, MouseDownHandler, handledEventsToo: true);
             panel.AddHandler(UIElement.KeyDownEvent, KeyDownHandler);
             panel.AddHandler(UIElement.KeyUpEvent, KeyUpHandler);
             panel.AddHandler(UIElement.LostFocusEvent, LostFocusHandler);

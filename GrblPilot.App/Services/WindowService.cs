@@ -148,6 +148,42 @@ public sealed class WindowService : IWindowService
                     try { Clipboard.SetText(text); }
                     catch (Exception ex) { _diagnostics?.LogWarning($"Clipboard copy failed: {ex.Message}"); }
                 };
+                debugVm.OpenLogFolderRequested = () =>
+                {
+                    try
+                    {
+                        string dir = System.IO.Path.Combine(AppContext.BaseDirectory, "logs");
+                        System.IO.Directory.CreateDirectory(dir);
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                        {
+                            FileName = dir,
+                            UseShellExecute = true,
+                        });
+                    }
+                    catch (Exception ex) { _diagnostics?.LogWarning($"Open log folder failed: {ex.Message}"); }
+                };
+                debugVm.SaveLogRequested = text =>
+                {
+                    try
+                    {
+                        var dialog = new Microsoft.Win32.SaveFileDialog
+                        {
+                            Filter = "Log files (*.log;*.txt)|*.log;*.txt|All files (*.*)|*.*",
+                            FileName = $"grblpilot-diagnostics-{DateTime.Now:yyyyMMdd-HHmmss}.log",
+                            InitialDirectory = System.IO.Path.Combine(AppContext.BaseDirectory, "logs"),
+                        };
+                        if (dialog.ShowDialog() != true)
+                            return false;
+
+                        System.IO.File.WriteAllText(dialog.FileName, text, System.Text.Encoding.UTF8);
+                        return true;
+                    }
+                    catch (Exception ex)
+                    {
+                        _diagnostics?.LogWarning($"Save log failed: {ex.Message}");
+                        return false;
+                    }
+                };
                 window = Host(new DebugWindowView(), "dialog.debug",
                     Text("Window_DebugWindow", "Debug Window"), 900, 560);
                 window.MinWidth = 600;
@@ -200,10 +236,16 @@ public sealed class WindowService : IWindowService
                     Text("Menu_Probing", "Probing"), 680, 720);
                 break;
             default:
+            {
+                string message = $"WindowService: no view is registered for '{viewModel.GetType().Name}'.";
+#if DEBUG
+                throw new InvalidOperationException(message);
+#else
                 window = null!;
-                _diagnostics?.LogWarning(
-                    $"WindowService: no view is registered for '{viewModel.GetType().Name}'.");
+                _diagnostics?.FatalError("Missing view registration", null, message);
                 return false;
+#endif
+            }
         }
 
         if (viewModel is IClosableDialog closable)

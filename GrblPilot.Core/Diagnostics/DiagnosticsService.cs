@@ -53,10 +53,16 @@ public class DiagnosticsService : IDiagnosticsService
     private readonly IEnumerable<IHealthCheck>? _healthChecks;
     private readonly List<string> _entries = new();
     private readonly object _lock = new();
+    private int _warningCount;
+    private int _errorCount;
 
     private const int MaxEntries = 500;
 
     public event EventHandler<string>? EntryAdded;
+    public event EventHandler? CountsChanged;
+
+    public int WarningCount => Volatile.Read(ref _warningCount);
+    public int ErrorCount => Volatile.Read(ref _errorCount);
 
     public DiagnosticsService(
         ILogger<DiagnosticsService> logger,
@@ -82,6 +88,8 @@ public class DiagnosticsService : IDiagnosticsService
     {
         _logger.LogWarning("{Message}", message);
         AddEntry($"[WARN]  {message}");
+        Interlocked.Increment(ref _warningCount);
+        CountsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <inheritdoc />
@@ -94,6 +102,9 @@ public class DiagnosticsService : IDiagnosticsService
         {
             AddEntry($"[FATAL] Exception: {ex}");
         }
+
+        Interlocked.Increment(ref _errorCount);
+        CountsChanged?.Invoke(this, EventArgs.Empty);
 
         _messageBox?.ShowError(title, message);
     }
@@ -114,6 +125,10 @@ public class DiagnosticsService : IDiagnosticsService
         {
             _entries.Clear();
         }
+
+        Interlocked.Exchange(ref _warningCount, 0);
+        Interlocked.Exchange(ref _errorCount, 0);
+        CountsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // ── Health Checks ──────────────────────────────────────────────
@@ -138,6 +153,11 @@ public class DiagnosticsService : IDiagnosticsService
                 AddEntry(result.IsHealthy
                     ? $"[HEALTH] PASS: {result.Name}"
                     : $"[HEALTH] FAIL: {result.Name} — {result.Message}");
+                if (!result.IsHealthy)
+                {
+                    Interlocked.Increment(ref _errorCount);
+                    CountsChanged?.Invoke(this, EventArgs.Empty);
+                }
             }
             catch (OperationCanceledException)
             {
@@ -147,6 +167,8 @@ public class DiagnosticsService : IDiagnosticsService
             {
                 results.Add(new HealthCheckResult(check.Name, false, ex.Message));
                 AddEntry($"[HEALTH] FAIL: {check.Name} — {ex.Message}");
+                Interlocked.Increment(ref _errorCount);
+                CountsChanged?.Invoke(this, EventArgs.Empty);
             }
         }
         return results;

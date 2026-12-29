@@ -39,16 +39,32 @@ public partial class ToolWindowsViewModel : ObservableObject
     private readonly IWindowService _windows;
     private readonly IShellFeatures _features;
     private readonly IUrlService? _urls;
+    private readonly ConnectionViewModel? _connection;
 
     public ToolWindowsViewModel(IWindowService windows, IShellFeatures features, IUrlService? urls = null)
     {
         _windows = windows;
         _features = features;
         _urls = urls;
+        _connection = features.Optional<ConnectionViewModel>();
+
+        if (_connection is not null)
+        {
+            _connection.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(ConnectionViewModel.IsConnected)
+                    or nameof(ConnectionViewModel.IsNotConnected))
+                {
+                    OpenConnectionSettingsCommand.NotifyCanExecuteChanged();
+                }
+            };
+        }
     }
 
+    private bool CanOpenConnectionSettings() => _connection?.IsNotConnected ?? true;
+
     /// <summary>Open the connection settings dialog.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanOpenConnectionSettings))]
     private Task OpenConnectionSettingsAsync() =>
         _windows.ShowDialogAsync(_features.Require<ConnectionViewModel>());
 

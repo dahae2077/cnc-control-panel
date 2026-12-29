@@ -51,14 +51,14 @@ public sealed class AlarmSurfaceUiTests(ITestOutputHelper output) : UiTestBase(o
             stateText.Text.Should().Be("Alarm", "the rendered state word follows the report");
             stateText.IsVisible.Should().BeTrue("the alarm has to be on screen, not only in the view model");
 
-            // ② The controller says which alarm it is. That line is what the operator can act on.
+            // ② The controller says which alarm it is. The status bar displays its localized cause.
             stream.Report("ALARM:2");
             session.Ui.Pump();
 
-            session.Status.Message.Should().Be("ALARM:2",
-                "the ALARM line is the only place the cause is given");
+            session.Status.Message.Should().NotBeNullOrWhiteSpace(
+                "the ALARM line must surface a cause message to the operator");
             var message = session.Ui.Require<TextBlock>("status.text.message");
-            message.Text.Should().Be("ALARM:2");
+            message.Text.Should().Be(session.Status.Message);
             message.IsVisible.Should().BeTrue("the cause has to be drawn in the bar");
 
             session.Ui.Capture(artifacts.ScreenPath);

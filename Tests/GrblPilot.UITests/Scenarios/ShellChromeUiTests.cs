@@ -58,7 +58,7 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
             AssertMenu(session, "shell.menu.camera",
                 "shell.menu.camera.open", "shell.menu.camera.capture");
             AssertMenu(session, "shell.menu.settings",
-                "shell.menu.settings.controller", "shell.menu.settings.app", "shell.menu.settings.language");
+                "shell.menu.settings.controller", "shell.menu.settings.theme", "shell.menu.settings.language");
             AssertMenu(session, "shell.menu.help",
                 "shell.menu.help.wiki", "shell.menu.help.about");
 

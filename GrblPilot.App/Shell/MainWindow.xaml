@@ -90,7 +90,6 @@
                           AutomationProperties.AutomationId="shell.menu.connect">
                     <MenuItem Header="{DynamicResource Menu_Connect}"
                               Command="{Binding ToolWindows.OpenConnectionSettingsCommand}"
-                              IsEnabled="{Binding Connection.IsNotConnected}"
                               AutomationProperties.AutomationId="shell.menu.connect.connect" />
                     <MenuItem Header="{DynamicResource Menu_Disconnect}"
                               Command="{Binding Connection.DisconnectCommand}"

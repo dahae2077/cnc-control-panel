@@ -32,6 +32,7 @@ public partial class App : Application
 {
     private IHost? _host;
     private Task? _hostStartup;
+    private PortableFileLog? _fileLog;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -44,6 +45,8 @@ public partial class App : Application
             AppThemes.Install(this);
 
             _host = BuildHost(e.Args);
+            ProductionServiceGuard.Verify(_host.Services);
+            _fileLog = PortableFileLog.Attach(_host.Services.GetRequiredService<IDiagnosticsService>());
             BindingTraceListener.Install(Diagnostics);
             _hostStartup = StartHostAsync(_host);
 
@@ -134,10 +137,14 @@ public partial class App : Application
     /// <summary>
     /// Composition root shared with the UI tests, so both run against the exact same container.
     /// </summary>
-    private static IHost BuildHost(string[] args) =>
+    private IHost BuildHost(string[] args) =>
         Host.CreateDefaultBuilder(args)
             .ConfigureServices((_, services) => services.AddGrblPilotApp())
-            .ConfigureLogging(logging => logging.AddDebug())
+            .ConfigureLogging(logging =>
+            {
+                logging.AddDebug();
+                logging.AddProvider(new DiagnosticsLoggerProvider(Diagnostics));
+            })
             .Build();
 
     /// <summary>
@@ -191,6 +198,8 @@ public partial class App : Application
             }
             finally
             {
+                _fileLog?.Dispose();
+                _fileLog = null;
                 _host.Dispose();
             }
         }

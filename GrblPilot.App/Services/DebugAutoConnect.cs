@@ -78,21 +78,30 @@ internal static class DebugAutoConnect
         string fixture)
     {
         var connection = mainVm.Connection;
-        connection.StreamType = StreamType.Tcp;
-        connection.ConnectionString = $"{host}:{port}";
-
-        diagnostics.LogTrace($"[DEBUG] Auto-connecting to {connection.ConnectionString}...");
-
         var comms = services.GetRequiredService<ICommunicationService>();
-        await comms.ConnectAsync(connection.StreamType, connection.ConnectionString, CancellationToken.None);
+
+        // Do not tear down an active connection (e.g. from UDP discovery or the startup dialog).
+        if (connection.IsConnected || comms.ActiveStream?.IsOpen == true)
+        {
+            diagnostics.LogTrace("[DEBUG] Already connected; skipping simulator auto-connect.");
+            return;
+        }
+
+        string endpoint = $"{host}:{port}";
+        diagnostics.LogTrace($"[DEBUG] Auto-connecting to {endpoint}...");
+
+        await comms.ConnectAsync(StreamType.Tcp, endpoint, CancellationToken.None);
 
         // IsConnected follows the service's own Connected/Disconnected events (the view model
         // subscribes to them), so nothing has to be copied across here.
-        if (!connection.IsConnected)
+        if (comms.ActiveStream?.IsOpen != true)
         {
             diagnostics.LogWarning("[DEBUG] GrblPilot.Simulator is not listening; skipping auto-connect.");
             return;
         }
+
+        connection.StreamType = StreamType.Tcp;
+        connection.ConnectionString = endpoint;
 
         var controller = services.GetRequiredService<IControllerProtocol>();
         await controller.StatusReportAsync(CancellationToken.None);

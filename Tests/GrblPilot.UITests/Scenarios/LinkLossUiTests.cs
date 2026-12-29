@@ -26,10 +26,10 @@ public sealed class LinkLossUiTests(ITestOutputHelper output) : UiTestBase(outpu
     private static readonly string[] Program =
     [
         "G21",
-        "G1 X1 F100",
-        "G1 X2",
-        "G1 X3",
-        "G1 X4",
+        "G1 X10 F60",
+        "G1 X20",
+        "G1 X30",
+        "G1 X40",
         "M2",
     ];
 

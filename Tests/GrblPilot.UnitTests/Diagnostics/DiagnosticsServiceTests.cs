@@ -28,7 +28,7 @@ public class DiagnosticsServiceTests
 
         var entries = svc.GetEntries();
         entries.Should().ContainSingle()
-            .Which.Should().Be("[TRACE] hello");
+            .Which.Should().EndWith("[TRACE] hello");
     }
 
     [Fact]
@@ -59,7 +59,8 @@ public class DiagnosticsServiceTests
 
         var entries = svc.GetEntries();
         entries.Should().ContainSingle()
-            .Which.Should().Be("[WARN]  disk full");
+            .Which.Should().EndWith("[WARN]  disk full");
+        svc.WarningCount.Should().Be(1);
     }
 
     [Fact]
@@ -91,8 +92,9 @@ public class DiagnosticsServiceTests
 
         var entries = svc.GetEntries();
         entries.Should().HaveCount(2);
-        entries[0].Should().Be("[FATAL] Crash: Something went wrong");
+        entries[0].Should().EndWith("[FATAL] Crash: Something went wrong");
         entries[1].Should().Contain("[FATAL] Exception: System.InvalidOperationException: boom");
+        svc.ErrorCount.Should().Be(1);
 
         logger.Received(1).Log(
             LogLevel.Critical,
@@ -112,7 +114,7 @@ public class DiagnosticsServiceTests
 
         var entries = svc.GetEntries();
         entries.Should().ContainSingle()
-            .Which.Should().Be("[FATAL] Title: message");
+            .Which.Should().EndWith("[FATAL] Title: message");
 
         logger.Received(1).Log(
             LogLevel.Critical,
@@ -166,10 +168,10 @@ public class DiagnosticsServiceTests
         svc.LogTrace("third");
 
         var entries = svc.GetEntries();
-        entries.Should().Equal(
-            "[TRACE] first",
-            "[WARN]  second",
-            "[TRACE] third");
+        entries.Should().HaveCount(3);
+        entries[0].Should().EndWith("[TRACE] first");
+        entries[1].Should().EndWith("[WARN]  second");
+        entries[2].Should().EndWith("[TRACE] third");
     }
 
     // ── Ring buffer overflow ──────────────────────────────────────
@@ -185,8 +187,8 @@ public class DiagnosticsServiceTests
 
         var entries = svc.GetEntries();
         entries.Should().HaveCount(500);
-        entries[0].Should().Be("[TRACE] msg100");
-        entries[^1].Should().Be("[TRACE] msg599");
+        entries[0].Should().EndWith("[TRACE] msg100");
+        entries[^1].Should().EndWith("[TRACE] msg599");
     }
 
     // ── Constructor validation ────────────────────────────────────
@@ -284,7 +286,7 @@ public class DiagnosticsServiceTests
 
         var entries = svc.GetEntries();
         entries.Should().ContainSingle()
-            .Which.Should().Be("[HEALTH] PASS: memory");
+            .Which.Should().EndWith("[HEALTH] PASS: memory");
     }
 
     // ── Thread safety ─────────────────────────────────────────────
@@ -305,5 +307,21 @@ public class DiagnosticsServiceTests
 
         var entries = svc.GetEntries();
         entries.Should().HaveCount(500);
+    }
+
+    [Fact]
+    public void ClearEntries_ResetsWarningAndErrorCounts()
+    {
+        var svc = new DiagnosticsService(CreateLogger());
+        svc.LogWarning("w1");
+        svc.FatalError("e1", null, "boom");
+        svc.WarningCount.Should().Be(1);
+        svc.ErrorCount.Should().Be(1);
+
+        svc.ClearEntries();
+
+        svc.WarningCount.Should().Be(0);
+        svc.ErrorCount.Should().Be(0);
+        svc.GetEntries().Should().BeEmpty();
     }
 }

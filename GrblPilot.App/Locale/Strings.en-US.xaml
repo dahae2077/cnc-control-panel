@@ -7,6 +7,7 @@
     this dictionary at runtime, so no restart is needed.
     -->
     <sys:String x:Key="Job_Rewind">⏮ Rewind</sys:String>
+    <sys:String x:Key="Status_DiagnosticsTip">Open diagnostics log / warnings</sys:String>
 
     <!-- 3D viewer -->
     <sys:String x:Key="Viewer_Fit">Fit</sys:String>
@@ -154,7 +155,10 @@
     <sys:String x:Key="Menu_DebugWindow">_Debug Window</sys:String>
     <sys:String x:Key="Window_DebugWindow">Debug Window</sys:String>
     <sys:String x:Key="Debug_ErrorsOnly">Errors/Warnings Only</sys:String>
+    <sys:String x:Key="Debug_Filter">Filter</sys:String>
     <sys:String x:Key="Debug_Refresh">Refresh</sys:String>
+    <sys:String x:Key="Debug_OpenFolder">Log Folder</sys:String>
+    <sys:String x:Key="Debug_Save">Save</sys:String>
     <sys:String x:Key="Debug_CopyAll">Copy All</sys:String>
     <sys:String x:Key="Debug_Clear">Clear</sys:String>
     <sys:String x:Key="Macro_EmptyList">No macros defined. Use 'Edit macros…' to add some.</sys:String>

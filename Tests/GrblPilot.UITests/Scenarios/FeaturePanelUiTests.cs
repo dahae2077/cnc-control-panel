@@ -367,7 +367,7 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
     public void TheSettingsList_LaysOutOnItsOwn() =>
         RunScenario("panel-settings", (session, _) =>
             AssertViewLaysOut<SettingsView, SettingsViewModel>(session, "settings.view",
-                "settings.list", "settings.button.export", "settings.button.import",
+                "settings.tabs", "settings.tree", "settings.button.export", "settings.button.import",
                 "settings.button.save", "settings.button.restore"));
 
     /// <summary>

@@ -5,6 +5,7 @@
     <Grid Margin="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -14,27 +15,45 @@
                 <CheckBox Content="{DynamicResource Debug_ErrorsOnly}"
                           IsChecked="{Binding ErrorsAndWarningsOnly}"
                           VerticalAlignment="Center"
-                          Margin="0,0,12,0"
+                          Margin="0,0,10,0"
                           AutomationProperties.AutomationId="debug.check.errorsOnly" />
                 <Button Content="{DynamicResource Debug_Refresh}"
                         Command="{Binding RefreshCommand}"
-                        MinWidth="72" Height="32" Margin="0,0,6,0"
+                        MinWidth="68" Height="32" Margin="0,0,6,0"
                         AutomationProperties.AutomationId="debug.button.refresh" />
+                <Button Content="{DynamicResource Debug_OpenFolder}"
+                        Command="{Binding OpenLogFolderCommand}"
+                        MinWidth="76" Height="32" Margin="0,0,6,0"
+                        AutomationProperties.AutomationId="debug.button.openFolder" />
+                <Button Content="{DynamicResource Debug_Save}"
+                        Command="{Binding SaveLogCommand}"
+                        MinWidth="64" Height="32" Margin="0,0,6,0"
+                        AutomationProperties.AutomationId="debug.button.save" />
                 <Button Content="{DynamicResource Debug_CopyAll}"
                         Command="{Binding CopyAllCommand}"
-                        MinWidth="84" Height="32" Margin="0,0,6,0"
+                        MinWidth="76" Height="32" Margin="0,0,6,0"
                         AutomationProperties.AutomationId="debug.button.copyAll" />
                 <Button Content="{DynamicResource Debug_Clear}"
                         Command="{Binding ClearCommand}"
-                        MinWidth="72" Height="32"
+                        MinWidth="64" Height="32"
                         AutomationProperties.AutomationId="debug.button.clear" />
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="{Binding EntryCount, StringFormat={}{0}건}"
+                <TextBlock Text="{Binding EntryCount}"
                            FontWeight="Bold"
-                           Margin="0,0,12,0"
+                           Margin="0,0,10,0"
+                           VerticalAlignment="Center"
                            AutomationProperties.AutomationId="debug.text.count" />
+                <TextBlock Text="{DynamicResource Debug_Filter}"
+                           Foreground="{DynamicResource AppTextMutedBrush}"
+                           Margin="0,0,6,0"
+                           VerticalAlignment="Center" />
+                <TextBox Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}"
+                         Width="170" Height="28" Padding="6,2"
+                         VerticalContentAlignment="Center"
+                         Margin="0,0,10,0"
+                         AutomationProperties.AutomationId="debug.box.filter" />
                 <TextBlock Text="{Binding StatusMessage}"
                            Foreground="{DynamicResource AppTextDimBrush}"
                            VerticalAlignment="Center"
@@ -42,8 +61,29 @@
             </StackPanel>
         </DockPanel>
 
+        <!-- Auto-generated category checkboxes (BIND, RES, DISC, FATAL, ...) -->
+        <ItemsControl Grid.Row="1"
+                      ItemsSource="{Binding Categories}"
+                      Margin="0,0,0,6"
+                      AutomationProperties.AutomationId="debug.list.categories">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <CheckBox Content="{Binding Header}"
+                              IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                              Margin="0,0,12,4"
+                              VerticalAlignment="Center"
+                              FontSize="12" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
         <!-- Log Output (read-only selectable monospace TextBox for easy Ctrl+C copy) -->
-        <TextBox Grid.Row="1"
+        <TextBox Grid.Row="2"
                  Text="{Binding LogText, Mode=OneWay}"
                  IsReadOnly="True"
                  IsReadOnlyCaretVisible="True"
