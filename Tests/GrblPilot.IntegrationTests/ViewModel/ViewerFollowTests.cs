@@ -166,6 +166,24 @@ public class ViewerFollowTests
             "the marker arrives at the position the controller reported");
     }
 
+    /// <summary>
+    /// The last report of a move can arrive before the marker has finished travelling to the one before
+    /// it. Nothing newer follows — a standing machine repeats itself — so that report must not be lost.
+    /// </summary>
+    [Fact]
+    public void AReportThatArrivesMidTravel_IsWhereTheMarkerEndsUp()
+    {
+        ViewerFollow follow = Create(out _, out IControllerProtocol controller);
+
+        Report(controller, 29d);
+        follow.IsToolMoving.Should().BeTrue("the second report has to land while the marker is travelling");
+        Report(controller, 30d);
+        Report(controller, 30d);
+
+        WaitFor(() => !follow.IsToolMoving).Should().BeTrue("the marker comes to rest");
+        follow.ToolMarker.X.Should().Be(30d, "the machine stopped at the last position it reported");
+    }
+
     [Fact]
     public void WithoutAPath_TheMarkerStillFollowsTheMachine()
     {
