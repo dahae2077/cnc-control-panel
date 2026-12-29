@@ -4,6 +4,11 @@
 >
 > This project is built upon the foundation of [**ioSender**](https://github.com/terjeio/ioSender), created by **Terje Io (Io Engineering)**.
 > I hold the deepest respect and gratitude for Terje Io's dedication, craftsmanship, and generosity in creating and sharing `ioSender` and `grblHAL` with the open-source CNC community. Without his remarkable work, this project would not have been possible.
+>
+> **감사의 말씀**
+>
+> 이 프로젝트는 **Terje Io (Io Engineering)**가 만든 [**ioSender**](https://github.com/terjeio/ioSender)를 기반으로 합니다.
+> `ioSender`와 `grblHAL`을 오픈소스로 꾸준히 만들어 공유해 주신 Terje Io께 진심으로 감사드립니다.
 
 ---
 

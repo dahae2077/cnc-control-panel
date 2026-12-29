@@ -345,10 +345,11 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 |------|------|
 | **커밋 시점** | 빌드·테스트가 통과하고 diff 검토를 마친 뒤 자동으로 커밋한다(허락을 묻지 않는다). 파일이 실제로 바뀌지 않았거나(공백·주석만) 의미 있는 변화가 없으면 커밋하지 않는다 |
 | **단위** | 하나의 논리적 변경 = 하나의 커밋. 서로 무관한 수정을 섞지 않는다 |
-| **메시지** | Conventional Commits + **영문**: `type(scope): concise English summary` — 파일별 수정사항·커밋 본문도 영문으로 작성한다 (`readme.md`·`docs/`·명세 등 문서류 본문은 한국어 허용) |
+| **메시지** | **한글** 작성 원칙: 커밋 제목·본문·파일별 수정사항을 모두 한글로 작성한다 (`type(scope): 한글 요약` 형식) |
+| **릴리즈·이력** | 릴리즈 노트·태그 메시지·변경 내역(체인지로그)·PR 제목/본문 등 모든 이력·배포 문구도 **한글**로 작성한다. **릴리즈할 때는 에이전트가 변경 사항을 정리해 릴리즈 내역을 한글로 자동 작성한다** (2026-12-30 사용자 지시) |
 | **타입** | `feat` · `fix` · `refactor` · `test` · `docs` · `build` · `chore` · `perf` · `style` |
 | **scope** | `core` · `infra` · `ui` · `app` · `simulator` · `tests` · `docs` |
-| **예시** | `fix(ui): wire SD card button command handler` · `fix(app): resolve context menu ElementName in program list popup` · `test(ui): lock zero binding warnings with regression test` |
+| **예시** | `fix(ui): SD 카드 버튼 명령 핸들러 연결` · `fix(app): 프로그램 목록 팝업 컨텍스트 메뉴 ElementName 오류 수정` · `test(ui): 바인딩 경고 0건 회귀 테스트 추가` |
 | **push** | `origin`(`dahae2077/cnc-control-panel`, `master`)으로 push 한다. **`upstream`(`terjeio/ioSender`)에는 절대 push 하지 않는다** |
 
 **커밋 금지 대상** (미추적 상태로 남긴다)
