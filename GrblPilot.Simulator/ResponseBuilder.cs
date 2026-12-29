@@ -9,11 +9,13 @@ public class ResponseBuilder
 {
     private readonly VirtualMachine _machine;
     private readonly SimulatorConfig _config;
+    private readonly OtaSimulator? _ota;
 
-    public ResponseBuilder(VirtualMachine machine, SimulatorConfig config)
+    public ResponseBuilder(VirtualMachine machine, SimulatorConfig config, OtaSimulator? ota = null)
     {
         _machine = machine;
         _config = config;
+        _ota = ota;
     }
 
     /// <summary>Welcome message sent on connect / reset.</summary>
@@ -72,15 +74,24 @@ public class ResponseBuilder
     public string InfoLegacy => $"[$I:{_config.Identity} {_config.FirmwareBuild} ['$' for help]]";
 
     /// <summary>$I+ response lines.</summary>
-    public string[] InfoExtended => new[]
+    public string[] InfoExtended
     {
-        $"[VER:{_config.FirmwareVersion}.{_config.FirmwareBuild}:{_config.Identity}]",
-        $"[AXS:{_config.Axes}:XYZ]",
-        $"[OPT:VZ,{_config.PlanBufferSize},{_config.RxBufferSize},{_config.Axes}]",
-        $"[NEWOPT:ENUMS,EXPR,TC,ES,RT-,HOME]",
-        $"[FIRMWARE:{_config.Identity}]",
-        "ok"
-    };
+        get
+        {
+            var lines = new List<string>
+            {
+                $"[VER:{_config.FirmwareVersion}.{_config.FirmwareBuild}:{_config.Identity}]",
+                $"[AXS:{_config.Axes}:XYZ]",
+                $"[OPT:VZ,{_config.PlanBufferSize},{_config.RxBufferSize},{_config.Axes}]",
+                "[NEWOPT:ENUMS,EXPR,TC,ES,RT-,HOME]",
+                $"[FIRMWARE:{_config.Identity}]"
+            };
+            if (_ota is not null)
+                lines.Add(_ota.BuildIdentityLine());
+            lines.Add("ok");
+            return lines.ToArray();
+        }
+    }
 
     /// <summary>$$ settings response.</summary>
     public string[] GetSettings()

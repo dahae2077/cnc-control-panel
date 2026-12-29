@@ -50,8 +50,9 @@ public class GrblSession : IDisposable
         _machine = new VirtualMachine(config);
         _planner = new MovePlanner(_machine, config);
         _interpreter = new GCodeInterpreter(_machine, _planner);
-        _responses = new ResponseBuilder(_machine, config);
-        _systemCommands = new SystemCommands(_machine, _responses, SendLine, HomeAsync, ProcessJogCommandAsync);
+        var ota = new OtaSimulator(config, _machine, SendLine);
+        _responses = new ResponseBuilder(_machine, config, ota);
+        _systemCommands = new SystemCommands(_machine, _responses, SendLine, HomeAsync, ProcessJogCommandAsync, ota);
         _commands = new RealTimeCommandHandler(_machine, _planner, _responses, logger, SendLine,
                                                HandleCycleStart, AbortToolChange, StartAutoReporting, _cts.Token);
     }

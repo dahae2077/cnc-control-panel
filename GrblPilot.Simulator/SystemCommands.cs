@@ -18,20 +18,23 @@ internal sealed class SystemCommands
     private readonly Action<string> _sendLine;
     private readonly Func<Task> _home;
     private readonly Func<string, Task> _jog;
+    private readonly OtaSimulator? _ota;
 
     /// <param name="machine">The machine the answers are about.</param>
     /// <param name="responses">Builds the report bodies.</param>
     /// <param name="sendLine">Puts one line on the client's wire.</param>
     /// <param name="home">Runs a homing cycle.</param>
     /// <param name="jog">Runs the arguments of a <c>$J=</c> jog.</param>
+    /// <param name="ota">Optional OTA bootloader simulator for <c>$OTA:*</c> commands.</param>
     public SystemCommands(VirtualMachine machine, ResponseBuilder responses, Action<string> sendLine,
-                          Func<Task> home, Func<string, Task> jog)
+                          Func<Task> home, Func<string, Task> jog, OtaSimulator? ota = null)
     {
         _machine = machine;
         _responses = responses;
         _sendLine = sendLine;
         _home = home;
         _jog = jog;
+        _ota = ota;
     }
 
     /// <summary>Run one line that starts with <c>$</c>.</summary>
@@ -121,6 +124,13 @@ internal sealed class SystemCommands
                 break;
 
             default:
+                // OTA bootloader commands: $OTA:*
+                if (cmd.StartsWith("$OTA:", StringComparison.OrdinalIgnoreCase) && _ota is not null)
+                {
+                    _ota.Handle(cmd);
+                    return;
+                }
+
                 // Jog command: $J=G91 <axis><distance> F<rate>
                 if (cmd.StartsWith("$J="))
                 {

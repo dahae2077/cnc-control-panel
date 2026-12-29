@@ -36,6 +36,7 @@
     <ProjectReference Include="..\..\GrblPilot.Core\GrblPilot.Core.csproj" />
     <ProjectReference Include="..\..\GrblPilot.Infrastructure\GrblPilot.Infrastructure.csproj" />
     <ProjectReference Include="..\..\GrblPilot.UI\GrblPilot.UI.csproj" />
+    <ProjectReference Include="..\..\GrblPilot.Simulator\GrblPilot.Simulator.csproj" />
   </ItemGroup>
 
   <ItemGroup>

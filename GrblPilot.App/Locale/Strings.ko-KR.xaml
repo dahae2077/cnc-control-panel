@@ -1191,4 +1191,17 @@
     <sys:String x:Key="Updates_Apply">업데이트 적용 (백업 후 재시작)</sys:String>
     <sys:String x:Key="Updates_Rollback">이전 버전으로 롤백</sys:String>
     <sys:String x:Key="Updates_RestoreSettings">설정(appsettings.json)도 함께 복원</sys:String>
+
+    <!-- 펌웨어 업데이트 (Fail-Safe OTA) -->
+    <sys:String x:Key="FirmwareUpdates_Header">컨트롤러 펌웨어 업데이트 (Fail-Safe OTA)</sys:String>
+    <sys:String x:Key="FirmwareUpdates_Board">보드</sys:String>
+    <sys:String x:Key="FirmwareUpdates_RefreshStatus">상태 조회</sys:String>
+    <sys:String x:Key="FirmwareUpdates_Check">최신 펌웨어 확인</sys:String>
+    <sys:String x:Key="FirmwareUpdates_Download">다운로드 및 검증</sys:String>
+    <sys:String x:Key="FirmwareUpdates_BackupNvs">NVS 백업만 실행</sys:String>
+    <sys:String x:Key="FirmwareUpdates_Flash">펌웨어 업데이트 적용</sys:String>
+    <sys:String x:Key="FirmwareUpdates_Rollback">직전 펌웨어+설정으로 롤백</sys:String>
+    <sys:String x:Key="FirmwareUpdates_OpenBackupFolder">PC 설정 백업 폴더 열기</sys:String>
+    <sys:String x:Key="FirmwareUpdates_RestoreNvs">PC 백업에서 선택 복원</sys:String>
+    <sys:String x:Key="FirmwareUpdates_PowerWarning">전송·적용 중 전원을 절대 차단하지 마세요.</sys:String>
 </ResourceDictionary>

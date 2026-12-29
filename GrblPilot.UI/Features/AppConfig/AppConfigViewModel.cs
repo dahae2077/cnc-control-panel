@@ -60,8 +60,14 @@ public partial class AppConfigViewModel : ObservableObject, ISaveOnClose
     /// <summary>Portable GitHub updater and rollback ViewModel, when registered.</summary>
     public UpdatesViewModel? Updates { get; }
 
+    /// <summary>Fail-safe STM32H743 firmware OTA updater ViewModel, when registered.</summary>
+    public FirmwareUpdatesViewModel? FirmwareUpdates { get; }
+
     /// <summary>True when the updates module is registered.</summary>
     public bool HasUpdates => Updates is not null;
+
+    /// <summary>True when the firmware updates module is registered.</summary>
+    public bool HasFirmwareUpdates => FirmwareUpdates is not null;
 
     /// <summary>Cultures used when no localisation service is available.</summary>
     private static readonly string[] DefaultCultures = ["ko-KR", "en-US"];
@@ -80,12 +86,14 @@ public partial class AppConfigViewModel : ObservableObject, ISaveOnClose
         IAppConfigService config,
         IThemeService? theme = null,
         ILocalizationService? localization = null,
-        UpdatesViewModel? updates = null)
+        UpdatesViewModel? updates = null,
+        FirmwareUpdatesViewModel? firmwareUpdates = null)
     {
         _config = config;
         _theme = theme;
         _localization = localization;
         Updates = updates;
+        FirmwareUpdates = firmwareUpdates;
 
         // Built before LoadConfig so the restored language index can be applied.
         _languages = LanguageOption.FromCultures(localization?.SupportedCultures ?? DefaultCultures);

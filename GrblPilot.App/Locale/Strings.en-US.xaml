@@ -1190,4 +1190,17 @@
     <sys:String x:Key="Updates_Apply">Apply update (backup &amp; restart)</sys:String>
     <sys:String x:Key="Updates_Rollback">Rollback to previous version</sys:String>
     <sys:String x:Key="Updates_RestoreSettings">Also restore settings (appsettings.json)</sys:String>
+
+    <!-- Firmware OTA updates (Fail-Safe) -->
+    <sys:String x:Key="FirmwareUpdates_Header">Controller Firmware Update (Fail-Safe OTA)</sys:String>
+    <sys:String x:Key="FirmwareUpdates_Board">Board</sys:String>
+    <sys:String x:Key="FirmwareUpdates_RefreshStatus">Refresh status</sys:String>
+    <sys:String x:Key="FirmwareUpdates_Check">Check for firmware</sys:String>
+    <sys:String x:Key="FirmwareUpdates_Download">Download &amp; verify</sys:String>
+    <sys:String x:Key="FirmwareUpdates_BackupNvs">Backup NVS only</sys:String>
+    <sys:String x:Key="FirmwareUpdates_Flash">Flash firmware update</sys:String>
+    <sys:String x:Key="FirmwareUpdates_Rollback">Rollback to previous firmware</sys:String>
+    <sys:String x:Key="FirmwareUpdates_OpenBackupFolder">Open PC backup folder</sys:String>
+    <sys:String x:Key="FirmwareUpdates_RestoreNvs">Restore selected from PC backup</sys:String>
+    <sys:String x:Key="FirmwareUpdates_PowerWarning">Do NOT disconnect power during firmware transfer/apply.</sys:String>
 </ResourceDictionary>

@@ -20,6 +20,13 @@ public class SimulatorConfig
     public string FirmwareVersion { get; set; } = "1.1f";
     public string FirmwareBuild { get; set; } = "20230401";
     public string Identity { get; set; } = "grblHAL";
+    public string OtaBoardId { get; set; } = "cnc-controller-6x";
+    public string OtaMcu { get; set; } = "stm32h743";
+    public int OtaHwRevision { get; set; } = 1;
+    public int OtaControlProtocolVersion { get; set; } = 1;
+    public int OtaProtocolVersion { get; set; } = 1;
+    public string OtaFirmwareVersion { get; set; } = "1.0.0";
+    public string? OtaBackupVersion { get; set; } = "0.9.5";
     public int AutoReportIntervalMs { get; set; } = 200;
     public bool EnableAutoReporting { get; set; } = false;
 

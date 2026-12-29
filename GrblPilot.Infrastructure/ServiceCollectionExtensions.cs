@@ -86,6 +86,18 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<IUpdateGuard>(),
             provider.GetRequiredService<IUpdateVersionProvider>()));
 
+        // Fail-safe STM32H743 firmware OTA updater (dual NVS backup, TRIAL_BOOT gate, rollback).
+        services.AddSingleton(_ => new FirmwareUpdaterOptions());
+        services.AddSingleton<IFirmwareNvsBackupStore>(_ => new FirmwareNvsBackupStore());
+        services.AddSingleton<IFirmwareOtaTransport, StreamOtaFirmwareTransport>();
+        services.AddSingleton<FirmwareUpdateGuard>();
+        services.AddSingleton<IFirmwareUpdateService>(provider => new GitHubFirmwareUpdateService(
+            provider.GetRequiredService<FirmwareUpdaterOptions>(),
+            provider.GetRequiredService<IFirmwareNvsBackupStore>(),
+            provider.GetRequiredService<IFirmwareOtaTransport>(),
+            provider.GetRequiredService<FirmwareUpdateGuard>(),
+            provider.GetRequiredService<IUpdateVersionProvider>()));
+
         return services;
     }
 }

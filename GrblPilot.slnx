@@ -7,6 +7,7 @@
   <Project Path="GrblPilot.ViewerHarness/GrblPilot.ViewerHarness.csproj" />
   <Project Path="Tests/GrblPilot.UnitTests/GrblPilot.UnitTests.csproj" />
   <Project Path="Tests/GrblPilot.IntegrationTests/GrblPilot.IntegrationTests.csproj" />
+  <Project Path="Tests/GrblPilot.FirmwareIntegrationTests/GrblPilot.FirmwareIntegrationTests.csproj" />
   <Project Path="Tests/GrblPilot.RealMachineTests/GrblPilot.RealMachineTests.csproj" />
   <Project Path="Tests/GrblPilot.UITests/GrblPilot.UITests.csproj" />
 </Solution>

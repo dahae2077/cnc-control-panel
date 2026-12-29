@@ -16,5 +16,6 @@ public sealed class UpdatesFeature : IFeatureModule
     public void Register(IServiceCollection services)
     {
         services.AddSingleton<UpdatesViewModel>();
+        services.AddSingleton<FirmwareUpdatesViewModel>();
     }
 }

@@ -64,6 +64,14 @@ public static class ServiceCollectionExtensions
                 Microsoft.Extensions.Configuration.ConfigurationBinder.Bind(configuration.GetSection("Updates"), options);
             return options;
         });
+        services.AddSingleton(provider =>
+        {
+            var options = new Core.Updates.FirmwareUpdaterOptions();
+            var configuration = provider.GetService<Microsoft.Extensions.Configuration.IConfiguration>();
+            if (configuration is not null)
+                Microsoft.Extensions.Configuration.ConfigurationBinder.Bind(configuration.GetSection("FirmwareUpdates"), options);
+            return options;
+        });
         services.AddSingleton<IAppConfigService, AppConfigService>();
         services.AddSingleton<IMessageBoxService, MessageBoxService>();
         services.AddSingleton<IThemeService, WpfThemeService>();
