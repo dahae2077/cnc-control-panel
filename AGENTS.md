@@ -211,6 +211,7 @@ GrblPilot.App ──── GrblPilot.UI ──── GrblPilot.Core
 | **패널은 자기 `AutomationId` 접두사를 가진 별도 뷰** | 셸 XAML에 마크업을 인라인하지 않는다 (`GrblTabView`의 냉각수·스핀들·피드 패널을 분해한 이유) |
 | **셸은 `IShellFeatures`로 기능을 합성** (`Require<T>`/`Optional<T>`) | `MainViewModel` 생성자에 기능 ViewModel을 나열하지 않는다 — 없는 기능은 빈 패널이 아니라 이름을 대는 실패가 되게 |
 | **테마/리소스는 `AppThemes.Install()` 한 곳에서만** | 누락 시 컨트롤(예: DataGrid)이 아무것도 그리지 않음 |
+| **FHD (1920×1080) · 터치모니터 최적화** | 제품 UI는 FHD 해상도와 터치모니터 운용을 기준으로 설계한다(터치 타깃 최소 높이 44px 이상, `Touch*` 공용 스타일 우선 사용, 마우스 전용 작은 버튼·글리프 지양). 2K 등 고해상도 개발 모니터에서 왜곡 없이 확인하기 위해 앱 기본 시작 상태는 `Normal`(1920×1080, 작업 영역 초과 시 `WindowFitting`으로 축소)로 두고, 현장 최대화 실행은 앱 설정의 `시작 시 최대화`(`StartMaximized`) 옵션으로 전환한다 |
 | **기능이 만든 프로그램은 잡 러너에 적재한다** (`IJobRunner.LoadProgram`) | **전송(스트리밍) 경로는 앱에 하나만** 둔다 — 마법사·생성기가 자기 방식으로 라인을 보내면 흐름제어·진행률·뷰어·정지가 전부 우회된다. 실행은 메인 화면의 사이클 시작 (밀링 마법사가 그 예) |
 
 ### 1.9 테스트
@@ -344,10 +345,10 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 |------|------|
 | **커밋 시점** | 빌드·테스트가 통과하고 diff 검토를 마친 뒤 자동으로 커밋한다(허락을 묻지 않는다). 파일이 실제로 바뀌지 않았거나(공백·주석만) 의미 있는 변화가 없으면 커밋하지 않는다 |
 | **단위** | 하나의 논리적 변경 = 하나의 커밋. 서로 무관한 수정을 섞지 않는다 |
-| **메시지** | Conventional Commits + 한국어: `type(scope): 설명` |
+| **메시지** | Conventional Commits + **영문**: `type(scope): concise English summary` — 파일별 수정사항·커밋 본문도 영문으로 작성한다 (`readme.md`·`docs/`·명세 등 문서류 본문은 한국어 허용) |
 | **타입** | `feat` · `fix` · `refactor` · `test` · `docs` · `build` · `chore` · `perf` · `style` |
 | **scope** | `core` · `infra` · `ui` · `app` · `simulator` · `tests` · `docs` |
-| **예시** | `fix(ui): SD 카드 버튼이 눌려도 아무 동작도 하지 않던 문제` · `fix(wpf): 프로그램 목록의 우클릭 메뉴가 죽어 있던 문제(팝업이 ElementName을 해석하지 못함)` · `test(ui): 바인딩 경고 0건을 회귀 테스트로 고정` |
+| **예시** | `fix(ui): wire SD card button command handler` · `fix(app): resolve context menu ElementName in program list popup` · `test(ui): lock zero binding warnings with regression test` |
 | **push** | `origin`(`dahae2077/cnc-control-panel`, `master`)으로 push 한다. **`upstream`(`terjeio/ioSender`)에는 절대 push 하지 않는다** |
 
 **커밋 금지 대상** (미추적 상태로 남긴다)
