@@ -32,21 +32,20 @@ public sealed class JogDroUiTests(ITestOutputHelper output) : UiTestBase(output)
                 session.Ui.SelectTab("shell.tab.grbl");
             session.Ui.Pump();
 
-            session.Ui.IsVisibleAndSized("dro.text.x").Should().BeTrue("DRO X must be rendered on the main window");
-            session.Ui.IsVisibleAndSized("jog.button.x.plus").Should().BeTrue("Jog +X button must be rendered");
+            session.Ui.IsVisibleAndSized("jogdro.strip.text.x").Should().BeTrue("DRO X must be rendered on the main window");
+            session.Ui.IsVisibleAndSized("jogdro.strip.x.plus").Should().BeTrue("Jog +X button must be rendered");
 
-            // Select 1.0 mm step through the real ComboBox (index 4: Continuous=0, 0.001=1, 0.01=2, 0.1=3, 1.0=4).
-            var stepCombo = session.Ui.Require<ComboBox>("jog.combo.step");
-            stepCombo.SelectedIndex = Array.IndexOf(JogViewModel.JogSteps, 1.0) + 1;
+            // Select 1.0 mm step through the real dropdown.
+            session.Ui.Require<ComboBox>("jogdro.strip.combo.step").SelectedIndex = 4;
             session.Ui.Pump();
             session.Main.Jog.CurrentStepDistance.Should().Be(1.0);
 
-            AssertAxisJogUpdatesDro(session, "X", "jog.button.x.plus", "jog.button.x.minus",
-                "dro.text.x", "dro.text.mpos.x", () => session.Status.PosX, () => session.Status.MposX);
-            AssertAxisJogUpdatesDro(session, "Y", "jog.button.y.plus", "jog.button.y.minus",
-                "dro.text.y", "dro.text.mpos.y", () => session.Status.PosY, () => session.Status.MposY);
-            AssertAxisJogUpdatesDro(session, "Z", "jog.button.z.plus", "jog.button.z.minus",
-                "dro.text.z", "dro.text.mpos.z", () => session.Status.PosZ, () => session.Status.MposZ);
+            AssertAxisJogUpdatesDro(session, "X", "jogdro.strip.x.plus", "jogdro.strip.x.minus",
+                "jogdro.strip.text.x", "jogdro.strip.mpos.x", () => session.Status.PosX, () => session.Status.MposX);
+            AssertAxisJogUpdatesDro(session, "Y", "jogdro.strip.y.plus", "jogdro.strip.y.minus",
+                "jogdro.strip.text.y", "jogdro.strip.mpos.y", () => session.Status.PosY, () => session.Status.MposY);
+            AssertAxisJogUpdatesDro(session, "Z", "jogdro.strip.z.plus", "jogdro.strip.z.minus",
+                "jogdro.strip.text.z", "jogdro.strip.mpos.z", () => session.Status.PosZ, () => session.Status.MposZ);
 
             session.Log.Lines.Where(l => l.Contains("$J=G91")).Should().HaveCount(6,
                 "every + and - press across X/Y/Z must send a real $J=G91 command to the firmware");
@@ -69,12 +68,12 @@ public sealed class JogDroUiTests(ITestOutputHelper output) : UiTestBase(output)
             session.Status.OnStatusReportReceived(report1);
             session.Ui.Pump();
 
-            AssertDroText(session, "dro.text.mpos.x", 12.345);
-            AssertDroText(session, "dro.text.mpos.y", -6.789);
-            AssertDroText(session, "dro.text.mpos.z", 3.210);
-            AssertDroText(session, "dro.text.x", 10.345);
-            AssertDroText(session, "dro.text.y", -5.789);
-            AssertDroText(session, "dro.text.z", 2.710);
+            AssertDroText(session, "jogdro.strip.mpos.x", 12.345);
+            AssertDroText(session, "jogdro.strip.mpos.y", -6.789);
+            AssertDroText(session, "jogdro.strip.mpos.z", 3.210);
+            AssertDroText(session, "jogdro.strip.text.x", 10.345);
+            AssertDroText(session, "jogdro.strip.text.y", -5.789);
+            AssertDroText(session, "jogdro.strip.text.z", 2.710);
 
             // A second firmware report must replace the displayed DRO values verbatim.
             ControllerState report2 = GrblStateParser.ParseStatus(
@@ -82,21 +81,21 @@ public sealed class JogDroUiTests(ITestOutputHelper output) : UiTestBase(output)
             session.Status.OnStatusReportReceived(report2);
             session.Ui.Pump();
 
-            AssertDroText(session, "dro.text.mpos.x", 0.0);
-            AssertDroText(session, "dro.text.mpos.y", 0.0);
-            AssertDroText(session, "dro.text.mpos.z", 0.0);
-            AssertDroText(session, "dro.text.x", 0.0);
-            AssertDroText(session, "dro.text.y", 0.0);
-            AssertDroText(session, "dro.text.z", 0.0);
+            AssertDroText(session, "jogdro.strip.mpos.x", 0.0);
+            AssertDroText(session, "jogdro.strip.mpos.y", 0.0);
+            AssertDroText(session, "jogdro.strip.mpos.z", 0.0);
+            AssertDroText(session, "jogdro.strip.text.x", 0.0);
+            AssertDroText(session, "jogdro.strip.text.y", 0.0);
+            AssertDroText(session, "jogdro.strip.text.z", 0.0);
 
             // Pressing a jog button while disconnected (no firmware report arrives) must NOT alter DRO.
-            var plusX = session.Ui.Require<JogButton>("jog.button.x.plus");
+            var plusX = session.Ui.Require<JogButton>("jogdro.strip.x.plus");
             plusX.Press();
             plusX.Release();
             session.Ui.Pump();
 
-            AssertDroText(session, "dro.text.mpos.x", 0.0);
-            AssertDroText(session, "dro.text.x", 0.0);
+            AssertDroText(session, "jogdro.strip.mpos.x", 0.0);
+            AssertDroText(session, "jogdro.strip.text.x", 0.0);
         });
 
     [Fact]
@@ -110,8 +109,7 @@ public sealed class JogDroUiTests(ITestOutputHelper output) : UiTestBase(output)
                 session.Ui.SelectTab("shell.tab.grbl");
             session.Ui.Pump();
 
-            var stepCombo = session.Ui.Require<ComboBox>("jog.combo.step");
-            stepCombo.SelectedIndex = Array.IndexOf(JogViewModel.JogSteps, 1.0) + 1;
+            session.Ui.Require<ComboBox>("jogdro.strip.combo.step").SelectedIndex = 4;
             session.Ui.Pump();
 
             double startMpos = session.Status.MposX;
@@ -119,7 +117,7 @@ public sealed class JogDroUiTests(ITestOutputHelper output) : UiTestBase(output)
 
             for (int i = 0; i < clicks; i++)
             {
-                PressJogButton(session, "jog.button.x.plus");
+                PressJogButton(session, "jogdro.strip.x.plus");
             }
 
             session.Ui.WaitFor(
@@ -135,13 +133,13 @@ public sealed class JogDroUiTests(ITestOutputHelper output) : UiTestBase(output)
             session.Ui.WaitFor(
                 () => session.Status.State == ControllerStatus.Idle
                       && session.Status.MposX > startMpos
-                      && Math.Abs(ParseDro(session, "dro.text.mpos.x") - session.Status.MposX) < 0.01,
+                      && Math.Abs(ParseDro(session, "jogdro.strip.mpos.x") - session.Status.MposX) < 0.01,
                 TimeSpan.FromSeconds(10))
                 .Should().BeTrue(
                     $"DRO must follow firmware after {clicks} rapid clicks " +
-                    $"(VM={session.Status.MposX:F3}, UI='{session.Ui.Text("dro.text.mpos.x")}')");
+                    $"(VM={session.Status.MposX:F3}, UI='{session.Ui.Text("jogdro.strip.mpos.x")}')");
 
-            Output.WriteLine($"rapid {clicks}x +X: {startMpos:F3} -> {session.Status.MposX:F3} (UI='{session.Ui.Text("dro.text.mpos.x")}')");
+            Output.WriteLine($"rapid {clicks}x +X: {startMpos:F3} -> {session.Status.MposX:F3} (UI='{session.Ui.Text("jogdro.strip.mpos.x")}')");
         });
 
     [Fact]
@@ -155,8 +153,7 @@ public sealed class JogDroUiTests(ITestOutputHelper output) : UiTestBase(output)
                 session.Ui.SelectTab("shell.tab.grbl");
             session.Ui.Pump();
 
-            var stepCombo = session.Ui.Require<ComboBox>("jog.combo.step");
-            stepCombo.SelectedIndex = Array.IndexOf(JogViewModel.JogSteps, 1.0) + 1;
+            session.Ui.Require<ComboBox>("jogdro.strip.combo.step").SelectedIndex = 4;
             session.Ui.Pump();
 
             double expected = session.Status.MposX;
@@ -165,21 +162,21 @@ public sealed class JogDroUiTests(ITestOutputHelper output) : UiTestBase(output)
             for (int i = 1; i <= clicks; i++)
             {
                 expected += 1.0;
-                PressJogButton(session, "jog.button.x.plus");
+                PressJogButton(session, "jogdro.strip.x.plus");
 
                 session.Ui.WaitFor(
                     () => session.Status.State == ControllerStatus.Idle
                           && Math.Abs(session.Status.MposX - expected) < 0.05
-                          && Math.Abs(ParseDro(session, "dro.text.mpos.x") - session.Status.MposX) < 0.01
-                          && Math.Abs(ParseDro(session, "dro.text.x") - session.Status.PosX) < 0.01,
+                          && Math.Abs(ParseDro(session, "jogdro.strip.mpos.x") - session.Status.MposX) < 0.01
+                          && Math.Abs(ParseDro(session, "jogdro.strip.text.x") - session.Status.PosX) < 0.01,
                     TimeSpan.FromSeconds(5))
                     .Should().BeTrue(
                         $"click #{i}/{clicks} must reach {expected:F3} mm and match DRO " +
-                        $"(VM MPos={session.Status.MposX:F3}, UI MPos='{session.Ui.Text("dro.text.mpos.x")}')");
+                        $"(VM MPos={session.Status.MposX:F3}, UI MPos='{session.Ui.Text("jogdro.strip.mpos.x")}')");
             }
 
             session.Log.Lines.Count(l => l.Contains("$J=G91 X1.000")).Should().Be(clicks);
-            Output.WriteLine($"sequential {clicks}x +X: final MPos={session.Status.MposX:F3}, UI='{session.Ui.Text("dro.text.mpos.x")}'");
+            Output.WriteLine($"sequential {clicks}x +X: final MPos={session.Status.MposX:F3}, UI='{session.Ui.Text("jogdro.strip.mpos.x")}'");
         });
 
     private void AssertAxisJogUpdatesDro(

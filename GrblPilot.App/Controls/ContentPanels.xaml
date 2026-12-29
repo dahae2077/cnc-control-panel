@@ -48,7 +48,7 @@
 
     <!-- The page's own title. The rail already names the page, so it is a heading, not a tab. -->
     <Style x:Key="PageTitle" TargetType="{x:Type TextBlock}">
-        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontSize" Value="23" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="{DynamicResource PanelTextPrimaryBrush}" />
         <Setter Property="Margin" Value="0,0,0,14" />
@@ -58,34 +58,34 @@
         <Setter Property="Background" Value="{DynamicResource PanelCardBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource PanelCardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Padding" Value="16" />
         <Setter Property="Margin" Value="0,0,0,14" />
     </Style>
 
     <Style x:Key="SectionHeader" TargetType="{x:Type TextBlock}">
-        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontSize" Value="19" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="{DynamicResource PanelTextPrimaryBrush}" />
         <Setter Property="Margin" Value="0,0,0,12" />
     </Style>
 
     <Style x:Key="FieldLabel" TargetType="{x:Type TextBlock}">
-        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontSize" Value="18" />
         <Setter Property="Foreground" Value="{DynamicResource PanelTextSecondaryBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,10,0" />
     </Style>
 
     <Style x:Key="HintText" TargetType="{x:Type TextBlock}">
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="16" />
         <Setter Property="Foreground" Value="{DynamicResource PanelTextMutedBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
     <!-- A readout: the machine's numbers, monospaced so they do not jitter while moving. -->
     <Style x:Key="ReadoutLabel" TargetType="{x:Type TextBlock}">
-        <Setter Property="FontSize" Value="17" />
+        <Setter Property="FontSize" Value="20" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="{DynamicResource PanelTextSecondaryBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
@@ -93,7 +93,7 @@
     </Style>
 
     <Style x:Key="ReadoutValue" TargetType="{x:Type TextBlock}">
-        <Setter Property="FontSize" Value="18" />
+        <Setter Property="FontSize" Value="21" />
         <Setter Property="FontFamily" Value="Consolas" />
         <Setter Property="Foreground" Value="{DynamicResource PanelTextPrimaryBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
@@ -101,7 +101,7 @@
 
     <!-- A column caption over a list of rows. -->
     <Style x:Key="TableHeader" TargetType="{x:Type TextBlock}">
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="16" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource PanelTextMutedBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
@@ -115,7 +115,7 @@
            BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Height" Value="44" />
         <Setter Property="MinWidth" Value="108" />
-        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontSize" Value="18" />
         <Setter Property="Padding" Value="14,0" />
         <Setter Property="Margin" Value="0,0,10,0" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -126,7 +126,7 @@
            BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Height" Value="44" />
         <Setter Property="MinWidth" Value="64" />
-        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontSize" Value="18" />
         <Setter Property="Padding" Value="12,0" />
         <Setter Property="Margin" Value="0,0,8,0" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -147,14 +147,14 @@
                 BorderBrush="{TemplateBinding BorderBrush}"
                 BorderThickness="{TemplateBinding BorderThickness}"
                 Padding="{TemplateBinding Padding}"
-                CornerRadius="2">
+                CornerRadius="6">
             <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
                           HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
         </Border>
         <ControlTemplate.Triggers>
             <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="Frame" Property="BorderBrush" Value="#5FA8F0" />
+                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter TargetName="Frame" Property="Opacity" Value="0.55" />
@@ -166,7 +166,7 @@
            BasedOn="{StaticResource {x:Type TextBox}}">
         <Setter Property="Height" Value="44" />
         <Setter Property="MinWidth" Value="150" />
-        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontSize" Value="18" />
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="Margin" Value="0,0,10,0" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -177,7 +177,7 @@
            BasedOn="{StaticResource {x:Type TextBox}}">
         <Setter Property="Height" Value="40" />
         <Setter Property="MinWidth" Value="110" />
-        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontSize" Value="18" />
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="Margin" Value="0,0,10,0" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -193,7 +193,7 @@
            BasedOn="{StaticResource {x:Type ComboBox}}">
         <Setter Property="Height" Value="44" />
         <Setter Property="MinWidth" Value="150" />
-        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontSize" Value="18" />
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="Margin" Value="0,0,10,0" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -202,7 +202,7 @@
     <!-- A radio is display plus a command (defect D1), and a fingertip cannot miss 44px. -->
     <Style x:Key="TouchRadio" TargetType="{x:Type RadioButton}"
            BasedOn="{StaticResource {x:Type RadioButton}}">
-        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontSize" Value="18" />
         <Setter Property="MinHeight" Value="44" />
         <Setter Property="Margin" Value="0,0,16,0" />
         <Setter Property="VerticalContentAlignment" Value="Center" />

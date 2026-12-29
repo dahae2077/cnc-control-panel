@@ -7,6 +7,7 @@
  */
 
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.UI.Features.MachineStatus;
@@ -75,7 +76,12 @@ public partial class OverrideViewModel : ObservableObject
             int dialled = Math.Clamp(value, MinPercent, MaxPercent);
             int previous = _feedOverride;
 
-            if (!SetProperty(ref _feedOverride, dialled, nameof(FeedOverride)) || _mirroring)
+            if (!SetProperty(ref _feedOverride, dialled, nameof(FeedOverride)))
+                return;
+
+            OnPropertyChanged(nameof(IsFeedOverridden));
+
+            if (_mirroring)
                 return;
 
             _feedPending.Request(dialled);
@@ -84,6 +90,9 @@ public partial class OverrideViewModel : ObservableObject
                 : _controller.StepFeedOverrideAsync(dialled - previous));
         }
     }
+
+    /// <summary>True when feed override is not at the default 100%.</summary>
+    public bool IsFeedOverridden => _feedOverride != FullPercent;
 
     /// <summary>Rapid override in percent. The controller knows three stops: 25, 50 and 100.</summary>
     public int RapidOverride
@@ -94,7 +103,14 @@ public partial class OverrideViewModel : ObservableObject
             int dialled = NearestRapidStop(value);
             int previous = _rapidOverride;
 
-            if (!SetProperty(ref _rapidOverride, dialled, nameof(RapidOverride)) || _mirroring)
+            if (!SetProperty(ref _rapidOverride, dialled, nameof(RapidOverride)))
+                return;
+
+            OnPropertyChanged(nameof(IsRapid25));
+            OnPropertyChanged(nameof(IsRapid50));
+            OnPropertyChanged(nameof(IsRapid100));
+
+            if (_mirroring)
                 return;
 
             _rapidPending.Request(dialled);
@@ -106,6 +122,15 @@ public partial class OverrideViewModel : ObservableObject
         }
     }
 
+    /// <summary>True when rapid override is 25%.</summary>
+    public bool IsRapid25 => _rapidOverride == 25;
+
+    /// <summary>True when rapid override is 50%.</summary>
+    public bool IsRapid50 => _rapidOverride == 50;
+
+    /// <summary>True when rapid override is 100%.</summary>
+    public bool IsRapid100 => _rapidOverride == 100;
+
     /// <summary>Spindle override in percent, as the operator dialled it.</summary>
     public int SpindleOverride
     {
@@ -115,7 +140,12 @@ public partial class OverrideViewModel : ObservableObject
             int dialled = Math.Clamp(value, MinPercent, MaxPercent);
             int previous = _spindleOverride;
 
-            if (!SetProperty(ref _spindleOverride, dialled, nameof(SpindleOverride)) || _mirroring)
+            if (!SetProperty(ref _spindleOverride, dialled, nameof(SpindleOverride)))
+                return;
+
+            OnPropertyChanged(nameof(IsSpindleOverridden));
+
+            if (_mirroring)
                 return;
 
             _spindlePending.Request(dialled);
@@ -124,6 +154,36 @@ public partial class OverrideViewModel : ObservableObject
                 : _controller.StepSpindleOverrideAsync(dialled - previous));
         }
     }
+
+    /// <summary>True when spindle override is not at the default 100%.</summary>
+    public bool IsSpindleOverridden => _spindleOverride != FullPercent;
+
+    [RelayCommand]
+    private void StepFeedOverride(string? delta)
+    {
+        if (int.TryParse(delta, out int step))
+            FeedOverride += step;
+    }
+
+    [RelayCommand]
+    private void ResetFeedOverride() => FeedOverride = FullPercent;
+
+    [RelayCommand]
+    private void SetRapidOverride(string? value)
+    {
+        if (int.TryParse(value, out int target))
+            RapidOverride = target;
+    }
+
+    [RelayCommand]
+    private void StepSpindleOverride(string? delta)
+    {
+        if (int.TryParse(delta, out int step))
+            SpindleOverride += step;
+    }
+
+    [RelayCommand]
+    private void ResetSpindleOverride() => SpindleOverride = FullPercent;
 
     /// <summary>
     /// Fold a status report in: the machine's truth, except for a dial that is still waiting for its

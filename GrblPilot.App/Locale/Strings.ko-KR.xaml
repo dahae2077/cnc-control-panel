@@ -14,6 +14,13 @@
     -->
     <sys:String x:Key="Job_Rewind">⏮ 되감기</sys:String>
     <sys:String x:Key="Status_DiagnosticsTip">진단 로그 / 경고 열기</sys:String>
+    <sys:String x:Key="Status_LimitLabel">리미트:</sys:String>
+    <sys:String x:Key="Status_SignalLabel">신호:</sys:String>
+    <sys:String x:Key="Status_RxLabel">수신:</sys:String>
+    <sys:String x:Key="Status_PlanLabel">버퍼:</sys:String>
+    <sys:String x:Key="Status_WcsLabel">좌표계:</sys:String>
+    <sys:String x:Key="Common_On">켬</sys:String>
+    <sys:String x:Key="Common_Off">끔</sys:String>
 
     <!-- 3D 뷰어 -->
     <sys:String x:Key="Viewer_Fit">화면 맞춤</sys:String>
@@ -93,8 +100,11 @@
     <sys:String x:Key="DRO_ZeroB">B축 영점 설정 (G92 B0)</sys:String>
     <sys:String x:Key="DRO_ZeroC">C축 영점 설정 (G92 C0)</sys:String>
     <sys:String x:Key="App_DefaultStep">기본 단계:</sys:String>
+    <sys:String x:Key="App_DefaultCustomStep">기본 사용자 지정 거리 (mm):</sys:String>
+    <sys:String x:Key="App_JogStepCustom">사용자 지정</sys:String>
     <sys:String x:Key="App_DefaultConnection">기본 연결</sys:String>
     <sys:String x:Key="App_DefaultFeed">기본 피드:</sys:String>
+    <sys:String x:Key="App_DefaultCustomFeed">기본 사용자 지정 피드 (mm/min):</sys:String>
     <sys:String x:Key="Settings_Export">내보내기</sys:String>
     <sys:String x:Key="Common_Close">닫기</sys:String>
     <sys:String x:Key="Menu_Close">닫기(_C)</sys:String>
@@ -120,7 +130,7 @@
     <sys:String x:Key="Settings_TabStepperCalibration">이동 거리 보정</sys:String>
     <sys:String x:Key="Menu_Settings">설정(_S)</sys:String>
     <sys:String x:Key="Menu_SettingsController">컨트롤러...(_C)</sys:String>
-    <sys:String x:Key="Menu_SettingsApp">앱...(_A)</sys:String>
+    <sys:String x:Key="Menu_SettingsApp">애플리케이션...(_A)</sys:String>
     <sys:String x:Key="Stepper_Title">이동 거리 보정 (steps/mm)</sys:String>
     <sys:String x:Key="Stepper_CurrentStepsPerMm">현재 steps/mm</sys:String>
     <sys:String x:Key="Stepper_CorrectedStepsPerMm">보정 steps/mm</sys:String>
@@ -146,9 +156,9 @@
     <sys:String x:Key="Menu_Wiki">위키(_W)</sys:String>
     <sys:String x:Key="Stepper_TravelDistance">이동 거리 (mm)</sys:String>
     <sys:String x:Key="Grbl_OverrideSection">오버라이드</sys:String>
-    <sys:String x:Key="Grbl_OverrideFeedLabel">Feed:</sys:String>
-    <sys:String x:Key="Grbl_OverrideRapidLabel">Rapid:</sys:String>
-    <sys:String x:Key="Grbl_OverrideSpindleLabel">Spindle:</sys:String>
+    <sys:String x:Key="Grbl_OverrideFeedLabel">이송:</sys:String>
+    <sys:String x:Key="Grbl_OverrideRapidLabel">급속:</sys:String>
+    <sys:String x:Key="Grbl_OverrideSpindleLabel">스핀들:</sys:String>
     <sys:String x:Key="Probing_FeedRate">이송 속도:</sys:String>
     <sys:String x:Key="Job_PauseTip">즉시 멈춤 — 실행 중인 프로그램을 홀드하고, 프로그램이 없어도 컨트롤러를 잡습니다</sys:String>
     <sys:String x:Key="Grbl_Unlock">잠금 해제</sys:String>
@@ -242,42 +252,46 @@
     <sys:String x:Key="DRO_ZeroX">X축 영점 설정 (G92 X0)</sys:String>
     <sys:String x:Key="DRO_ZeroY">Y축 영점 설정 (G92 Y0)</sys:String>
     <sys:String x:Key="DRO_ZeroZ">Z축 영점 설정 (G92 Z0)</sys:String>
-    <sys:String x:Key="Common_CancelButton">Cancel</sys:String>
-    <sys:String x:Key="Common_SaveButton">Save</sys:String>
-    <sys:String x:Key="Common_SendButton">Send</sys:String>
-    <sys:String x:Key="Connection_ConnectButton">Connect</sys:String>
-    <sys:String x:Key="Connection_DisconnectButton">Disconnect</sys:String>
+    <sys:String x:Key="Common_CancelButton">취소</sys:String>
+    <sys:String x:Key="Common_SaveButton">저장</sys:String>
+    <sys:String x:Key="Common_SendButton">전송</sys:String>
+    <sys:String x:Key="Connection_ConnectButton">연결</sys:String>
+    <sys:String x:Key="Connection_DisconnectButton">연결 해제</sys:String>
     <sys:String x:Key="Connection_StreamType">연결 방식:</sys:String>
     <sys:String x:Key="Connection_Host">호스트/IP:</sys:String>
     <sys:String x:Key="Connection_DiscoverButton">컨트롤러 탐색</sys:String>
     <sys:String x:Key="Connection_Discovering">탐색 중...</sys:String>
     <sys:String x:Key="Connection_Advanced">고급</sys:String>
-    <sys:String x:Key="GCode_ColumnLine">Line</sys:String>
-    <sys:String x:Key="GCode_ColumnSent">Sent</sys:String>
-    <sys:String x:Key="GCode_ColumnGCode">GCode</sys:String>
+    <sys:String x:Key="GCode_ColumnLine">줄</sys:String>
+    <sys:String x:Key="GCode_ColumnSent">전송</sys:String>
+    <sys:String x:Key="GCode_ColumnGCode">G코드</sys:String>
     <sys:String x:Key="Grbl_RpmLabel">RPM</sys:String>
-    <sys:String x:Key="Grbl_SpindleOff">Off</sys:String>
-    <sys:String x:Key="Grbl_SpindleCW">CW</sys:String>
-    <sys:String x:Key="Grbl_SpindleCCW">CCW</sys:String>
-    <sys:String x:Key="Grbl_CoolantFlood">Flood</sys:String>
-    <sys:String x:Key="Grbl_CoolantMist">Mist</sys:String>
-    <sys:String x:Key="DRO_Title">DRO</sys:String>
-    <sys:String x:Key="MDI_InputWatermark">GCode/M 코드 — Enter = 전송, Shift+Enter = 줄바꿈</sys:String>
-    <sys:String x:Key="MDI_AutoCompleteHint">Tab ↹ 자동완성: </sys:String>
-    <sys:String x:Key="THC_ArcOk">Arc ok</sys:String>
-    <sys:String x:Key="THC_ArcVoltage">Arc voltage:</sys:String>
-    <sys:String x:Key="THC_Breakaway">Breakaway</sys:String>
-    <sys:String x:Key="THC_FloatSwitch">Float switch</sys:String>
-    <sys:String x:Key="THC_OhmicProbe">Ohmic probe</sys:String>
-    <sys:String x:Key="THC_Active">THC active</sys:String>
-    <sys:String x:Key="THC_Down">THC down</sys:String>
-    <sys:String x:Key="THC_Enabled">THC enabled</sys:String>
-    <sys:String x:Key="THC_Up">THC up</sys:String>
-    <sys:String x:Key="THC_TorchOn">Torch on</sys:String>
-    <sys:String x:Key="THC_VelocityLock">Velocity lock</sys:String>
-    <sys:String x:Key="THC_VoidLock">Void lock</sys:String>
-    <sys:String x:Key="Offset_GoMinus">Go -</sys:String>
-    <sys:String x:Key="Offset_GoPlus">Go +</sys:String>
+    <sys:String x:Key="Grbl_SpindleOff">끔</sys:String>
+    <sys:String x:Key="Grbl_SpindleCW">정회전</sys:String>
+    <sys:String x:Key="Grbl_SpindleCCW">역회전</sys:String>
+    <sys:String x:Key="Grbl_SpindleRun">운전</sys:String>
+    <sys:String x:Key="Grbl_SpindleStop">정지</sys:String>
+    <sys:String x:Key="Grbl_CoolantFlood">플러드</sys:String>
+    <sys:String x:Key="Grbl_CoolantMist">미스트</sys:String>
+    <sys:String x:Key="DRO_Title">좌표 표시</sys:String>
+    <sys:String x:Key="MDI_InputWatermark">G코드/M코드 — 엔터 = 전송, 쉬프트+엔터 = 줄바꿈</sys:String>
+    <sys:String x:Key="MDI_AutoCompleteHint">탭 ↹ 자동완성: </sys:String>
+    <sys:String x:Key="MDI_HistoryTip">성공한 명령 기록</sys:String>
+    <sys:String x:Key="MDI_HistoryEmpty">성공적으로 실행한 명령 기록이 없습니다.</sys:String>
+    <sys:String x:Key="THC_ArcOk">아크 정상</sys:String>
+    <sys:String x:Key="THC_ArcVoltage">아크 전압:</sys:String>
+    <sys:String x:Key="THC_Breakaway">이탈 감지</sys:String>
+    <sys:String x:Key="THC_FloatSwitch">플로트 스위치</sys:String>
+    <sys:String x:Key="THC_OhmicProbe">접촉 프로브</sys:String>
+    <sys:String x:Key="THC_Active">높이 제어 작동</sys:String>
+    <sys:String x:Key="THC_Down">토치 하강</sys:String>
+    <sys:String x:Key="THC_Enabled">높이 제어 사용</sys:String>
+    <sys:String x:Key="THC_Up">토치 상승</sys:String>
+    <sys:String x:Key="THC_TorchOn">토치 켜짐</sys:String>
+    <sys:String x:Key="THC_VelocityLock">속도 잠금</sys:String>
+    <sys:String x:Key="THC_VoidLock">빈 공간 잠금</sys:String>
+    <sys:String x:Key="Offset_GoMinus">- 이동</sys:String>
+    <sys:String x:Key="Offset_GoPlus">+ 이동</sys:String>
     <sys:String x:Key="Grbl_JogContinuous">연속</sys:String>
     <sys:String x:Key="Grbl_JogCenter">중앙</sys:String>
     <sys:String x:Key="Grbl_JogCenterTip">작업 원점(X0 Y0)으로 조그 이동</sys:String>
@@ -290,9 +304,10 @@
     <sys:String x:Key="Window_LanguageSettings">언어 설정</sys:String>
     <sys:String x:Key="App_ThemeLight">라이트</sys:String>
     <sys:String x:Key="App_ThemeDark">다크</sys:String>
-    <sys:String x:Key="App_JogModeStep">Step</sys:String>
-    <sys:String x:Key="App_JogModeContinuous">Continuous</sys:String>
-    <sys:String x:Key="App_Baud">Baud:</sys:String>
+    <sys:String x:Key="App_StartMaximized">시작 시 최대화</sys:String>
+    <sys:String x:Key="App_JogModeStep">단계</sys:String>
+    <sys:String x:Key="App_JogModeContinuous">연속</sys:String>
+    <sys:String x:Key="App_Baud">통신 속도:</sys:String>
     <sys:String x:Key="Common_ElapsedTime">실행 시간:</sys:String>
     <!-- 선반 마법사 — 간이 CAM. 단면·외경(테이퍼)·단차·홈/절단·내경·나사를 G코드로 만들고 작업에 불러온다.
          X는 지름(G7)이고 Z0은 소재 오른쪽 끝이라, 절삭은 음의 Z에서 일어난다. -->
@@ -745,7 +760,7 @@
     <sys:String x:Key="Setting_Opt_Status_Line">줄번호</sys:String>
     <sys:String x:Key="Setting_Opt_Status_Feed">피드/RPM</sys:String>
     <sys:String x:Key="Setting_Opt_Status_Pins">입력핀</sys:String>
-    <sys:String x:Key="Setting_Opt_Status_Wco">WCO</sys:String>
+    <sys:String x:Key="Setting_Opt_Status_Wco">좌표오프셋</sys:String>
     <sys:String x:Key="Setting_Opt_Status_Ovr">오버라이드</sys:String>
     <sys:String x:Key="Setting_Opt_Status_Acc">액세서리</sys:String>
     <sys:String x:Key="Setting_Opt_Cool_Flood">플러드</sys:String>
@@ -767,7 +782,7 @@
     <sys:String x:Key="Setting_Opt_Mode_Lathe">선반</sys:String>
     <sys:String x:Key="Setting_Opt_Ip_Static">고정 IP</sys:String>
     <sys:String x:Key="Setting_Opt_Ip_Dhcp">DHCP</sys:String>
-    <sys:String x:Key="Setting_Opt_Ip_Auto">AutoIP</sys:String>
+    <sys:String x:Key="Setting_Opt_Ip_Auto">자동 IP</sys:String>
     <sys:String x:Key="Setting_Opt_Tc_Normal">일반</sys:String>
     <sys:String x:Key="Setting_Opt_Tc_Manual">수동</sys:String>
     <sys:String x:Key="Setting_Opt_Tc_Auto">자동(G59.3)</sys:String>
@@ -789,12 +804,12 @@
     <sys:String x:Key="Setting_Opt_Lock_G592">G59.2</sys:String>
     <sys:String x:Key="Setting_Opt_Lock_G593">G59.3</sys:String>
     <sys:String x:Key="Setting_Opt_Fs_AutoMount">SD자동마운트</sys:String>
-    <sys:String x:Key="Setting_Opt_Fs_HideLfs">LittleFS숨김</sys:String>
+    <sys:String x:Key="Setting_Opt_Fs_HideLfs">내부저장소숨김</sys:String>
     <sys:String x:Key="Setting_Opt_Fs_Hier">계층목록</sys:String>
     <sys:String x:Key="Setting_Opt_Reset_ClearHomed">호밍해제</sys:String>
     <sys:String x:Key="Setting_Opt_Reset_ClearOffsets">오프셋초기화</sys:String>
-    <sys:String x:Key="Setting_Opt_Reset_ClearRapids">급속OVR초기화</sys:String>
-    <sys:String x:Key="Setting_Opt_Reset_ClearFeed">피드OVR초기화</sys:String>
+    <sys:String x:Key="Setting_Opt_Reset_ClearRapids">급속배율초기화</sys:String>
+    <sys:String x:Key="Setting_Opt_Reset_ClearFeed">이송배율초기화</sys:String>
 
     <!-- grblHAL 설정 상위 카테고리명 (좌측 2단계 트리) -->
     <sys:String x:Key="Setting_Category_All">전체 보기</sys:String>
@@ -814,7 +829,7 @@
     <sys:String x:Key="Setting_Group_Axes">축 및 모터</sys:String>
     <sys:String x:Key="Setting_Group_ToolChange">공구 교체</sys:String>
     <sys:String x:Key="Setting_Group_Safety">안전 및 지연</sys:String>
-    <sys:String x:Key="Setting_Group_IO">보조 입출력 (Aux I/O)</sys:String>
+    <sys:String x:Key="Setting_Group_IO">보조 입출력</sys:String>
     <sys:String x:Key="Setting_Group_Network">네트워크</sys:String>
     <sys:String x:Key="Setting_Group_Reporting">상태 보고</sys:String>
     <sys:String x:Key="Setting_AxisGroup_X">X축</sys:String>
@@ -1184,7 +1199,7 @@
     <sys:String x:Key="Setting_745_Desc">모터 폴트 입력 극성을 반전할 축을 선택하세요</sys:String>
 
     <!-- 업데이트 및 롤백 -->
-    <sys:String x:Key="Updates_Header">업데이트 및 롤백 (GitHub 릴리즈 · 포터블)</sys:String>
+    <sys:String x:Key="Updates_Header">업데이트 및 복구 (깃허브 릴리즈 · 포터블)</sys:String>
     <sys:String x:Key="Updates_CurrentVersion">현재 버전</sys:String>
     <sys:String x:Key="Updates_Check">최신 버전 확인</sys:String>
     <sys:String x:Key="Updates_Download">다운로드 및 검증</sys:String>
@@ -1193,7 +1208,7 @@
     <sys:String x:Key="Updates_RestoreSettings">설정(appsettings.json)도 함께 복원</sys:String>
 
     <!-- 펌웨어 업데이트 (Fail-Safe OTA) -->
-    <sys:String x:Key="FirmwareUpdates_Header">컨트롤러 펌웨어 업데이트 (Fail-Safe OTA)</sys:String>
+    <sys:String x:Key="FirmwareUpdates_Header">컨트롤러 펌웨어 업데이트 (안전 무선 갱신)</sys:String>
     <sys:String x:Key="FirmwareUpdates_Board">보드</sys:String>
     <sys:String x:Key="FirmwareUpdates_RefreshStatus">상태 조회</sys:String>
     <sys:String x:Key="FirmwareUpdates_Check">최신 펌웨어 확인</sys:String>
@@ -1204,4 +1219,35 @@
     <sys:String x:Key="FirmwareUpdates_OpenBackupFolder">PC 설정 백업 폴더 열기</sys:String>
     <sys:String x:Key="FirmwareUpdates_RestoreNvs">PC 백업에서 선택 복원</sys:String>
     <sys:String x:Key="FirmwareUpdates_PowerWarning">전송·적용 중 전원을 절대 차단하지 마세요.</sys:String>
+
+    <!-- 조그 & DRO 통합 위젯 -->
+    <sys:String x:Key="JogDro_LinearTab">XYZ 직선축</sys:String>
+    <sys:String x:Key="JogDro_RotaryTab">ABC 회전축</sys:String>
+    <sys:String x:Key="JogDro_Origin">원점</sys:String>
+    <sys:String x:Key="JogDro_StepLabel">이동 거리 (mm)</sys:String>
+    <sys:String x:Key="JogDro_FeedLabel">이송 속도 F (mm/min)</sys:String>
+    <sys:String x:Key="JogDro_Stop">정지</sys:String>
+    <sys:String x:Key="JogDro_StopBar">조그 정지 (Esc)</sys:String>
+
+    <!-- 애플리케이션 설정창 — 좌측 트리 분류 및 위젯 레이아웃 선택 -->
+    <sys:String x:Key="App_Cat_General">일반</sys:String>
+    <sys:String x:Key="App_Cat_Operation">조작</sys:String>
+    <sys:String x:Key="App_Cat_System">시스템</sys:String>
+    <sys:String x:Key="App_UpdatesSection">업데이트 및 롤백</sys:String>
+    <sys:String x:Key="App_WorkspaceLayout">워크스페이스 도킹 레이아웃</sys:String>
+    <sys:String x:Key="App_LayoutStripTitle">인라인 스트립형 (6축 동시)</sys:String>
+    <sys:String x:Key="App_LayoutStripDesc">축마다 [-][좌표][+][0]을 한 줄로 묶어 탭 전환 없이 즉시 조작</sys:String>
+    <sys:String x:Key="App_AppearanceSection">화면 및 언어</sys:String>
+
+    <!-- 레이아웃 / 도킹 메뉴 -->
+    <sys:String x:Key="Menu_Layout">레이아웃</sys:String>
+    <sys:String x:Key="Menu_Layout_ToggleDock">커스텀 도킹 워크스페이스 사용</sys:String>
+    <sys:String x:Key="Menu_Layout_Lock">레이아웃 잠금</sys:String>
+    <sys:String x:Key="Menu_Layout_AutoLock">가공 중 자동 잠금</sys:String>
+    <sys:String x:Key="Menu_Layout_Widgets">위젯 표시</sys:String>
+    <sys:String x:Key="Menu_Layout_Presets">프리셋</sys:String>
+    <sys:String x:Key="Menu_Layout_SavePreset">현재 레이아웃을 프리셋으로 저장</sys:String>
+    <sys:String x:Key="Menu_Layout_Export">레이아웃 내보내기...</sys:String>
+    <sys:String x:Key="Menu_Layout_Import">레이아웃 가져오기...</sys:String>
+    <sys:String x:Key="Menu_Layout_Reset">기본 레이아웃으로 초기화</sys:String>
 </ResourceDictionary>

@@ -414,9 +414,9 @@ public sealed class MillingWizardUiTests(ITestOutputHelper output) : UiTestBase(
         // below the stock; the zero reads the same distance either way.
         JogTo(session, session.Main.Jog.JogZPlusCommand, () => status.MposZ, 10);
 
-        session.Ui.Invoke("dro.button.zero.x");
-        session.Ui.Invoke("dro.button.zero.y");
-        session.Ui.Invoke("dro.button.zero.z");
+        session.Ui.Invoke("jogdro.strip.zero.x");
+        session.Ui.Invoke("jogdro.strip.zero.y");
+        session.Ui.Invoke("jogdro.strip.zero.z");
 
         session.Ui.WaitFor(() => Math.Abs(status.PosX) < 0.05 && Math.Abs(status.PosY) < 0.05
                                  && Math.Abs(status.PosZ) < 0.05, TimeSpan.FromSeconds(10))

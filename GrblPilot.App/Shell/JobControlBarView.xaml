@@ -4,13 +4,11 @@
              AutomationProperties.AutomationId="shell.jobBar">
 
     <!--
-      The bar across the bottom of a screen: the controller's own controls (home, unlock, reset) on the
-      left, the job's run/hold/stop/rewind in the middle and the progress read-out on the right.
-
-      It is one view because two screens share it: the main screen, which runs a loaded file, and the
-      lathe console, which exports a program to it. Both drive the same job, so both need the same bar.
+      Bottom control bar: controller controls (home, unlock, reset), job controls (start, hold, stop, rewind),
+      and progress readout. All button styles and semantic colours live in Themes/WidgetStyles.xaml.
     -->
-    <Border Padding="6,5" BorderBrush="{DynamicResource AppBorderStrongBrush}" BorderThickness="0,1,0,0" Background="{DynamicResource AppBackgroundBrush}">
+    <Border Padding="8,6" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,1,0,0"
+            Background="{DynamicResource AppBackgroundBrush}">
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
@@ -18,26 +16,20 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0" Orientation="Horizontal">
-                <Button Content="{DynamicResource Grbl_Home}" Width="90" Height="34"
-                        FontWeight="Bold" FontSize="15"
-                        Background="{DynamicResource AppButtonSurfaceBrush}" Foreground="{DynamicResource AppTextPrimaryBrush}"
-                        BorderBrush="{DynamicResource AppButtonBorderBrush}" Margin="0,0,4,0"
+                <Button Content="{DynamicResource Grbl_Home}" MinWidth="96"
+                        Style="{StaticResource JobNeutralButton}"
                         Command="{Binding Status.HomeCommand}"
                         IsEnabled="{Binding Status.CanControl}"
                         ToolTip="{DynamicResource Grbl_HomeTip}"
                         AutomationProperties.AutomationId="grbl.button.home" />
-                <Button Content="{DynamicResource Grbl_Unlock}" Width="80" Height="34"
-                        FontWeight="Bold" FontSize="15"
-                        Background="{DynamicResource AppButtonSurfaceBrush}" Foreground="{DynamicResource AppTextPrimaryBrush}"
-                        BorderBrush="{DynamicResource AppButtonBorderBrush}" Margin="0,0,4,0"
+                <Button Content="{DynamicResource Grbl_Unlock}" MinWidth="88"
+                        Style="{StaticResource JobNeutralButton}"
                         Command="{Binding Status.UnlockCommand}"
                         IsEnabled="{Binding Status.CanControl}"
                         ToolTip="{DynamicResource Grbl_UnlockTip}"
                         AutomationProperties.AutomationId="grbl.button.unlock" />
-                <Button Content="{DynamicResource Grbl_Reset}" Width="72" Height="34"
-                        FontWeight="Bold" FontSize="15"
-                        Background="#FF0000" Foreground="White"
-                        BorderBrush="#D00000"
+                <Button Content="{DynamicResource Grbl_Reset}" MinWidth="84"
+                        Style="{StaticResource JobResetButton}"
                         Command="{Binding Status.SoftResetCommand}"
                         IsEnabled="{Binding Status.CanControl}"
                         ToolTip="{DynamicResource Grbl_SoftResetTip}"
@@ -46,38 +38,25 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal"
                         HorizontalAlignment="Center"
                         DataContext="{Binding Job}">
-                <Button Content="{DynamicResource Job_CycleStart}" Width="120" Height="34"
-                        FontWeight="Bold" FontSize="15"
-                        Background="#4CAF50" Foreground="White"
-                        BorderBrush="#388E3C" Margin="0,0,4,0"
+                <Button Content="{DynamicResource Job_CycleStart}" MinWidth="132"
+                        Style="{StaticResource JobStartButton}"
                         Command="{Binding StartJobCommand}"
                         ToolTip="{DynamicResource Job_StartTip}"
                         AutomationProperties.AutomationId="job.button.cycleStart" />
-                <!-- Feed hold is the controller's hold, not only the job's: with nothing loaded it
-                     still holds the machine (a jog, or a run another sender started). PauseJobCommand
-                     decides which of the two is being held. It follows the link, because a press
-                     with no link is silently dropped — and the MDI panel's duplicate
-                     cycle-start/feed-hold buttons are gone. -->
-                <Button Content="{DynamicResource Job_FeedHold}" Width="110" Height="34"
-                        FontWeight="Bold" FontSize="15"
-                        Background="#FF9800" Foreground="White"
-                        BorderBrush="#F57C00" Margin="0,0,4,0"
+                <Button Content="{DynamicResource Job_FeedHold}" MinWidth="122"
+                        Style="{StaticResource JobHoldButton}"
                         Command="{Binding PauseJobCommand}"
                         IsEnabled="{Binding CanFeedHold}"
                         ToolTip="{DynamicResource Job_PauseTip}"
                         AutomationProperties.AutomationId="job.button.feedHold" />
-                <Button Content="{DynamicResource Job_Stop}" Width="90" Height="34"
-                        FontWeight="Bold" FontSize="15"
-                        Background="#F44336" Foreground="White"
-                        BorderBrush="#D32F2F" Margin="0,0,4,0"
+                <Button Content="{DynamicResource Job_Stop}" MinWidth="98"
+                        Style="{StaticResource JobStopButton}"
                         Command="{Binding StopJobCommand}"
                         IsEnabled="{Binding CanStop}"
                         ToolTip="{DynamicResource Job_StopTip}"
                         AutomationProperties.AutomationId="job.button.stop" />
-                <Button Content="{DynamicResource Job_Rewind}" Width="100" Height="34"
-                        FontWeight="Bold" FontSize="15"
-                        Background="#607D8B" Foreground="White"
-                        BorderBrush="#455A64"
+                <Button Content="{DynamicResource Job_Rewind}" MinWidth="108"
+                        Style="{StaticResource JobRewindButton}"
                         Command="{Binding ResetCommand}"
                         ToolTip="{DynamicResource Job_RewindTip}"
                         AutomationProperties.AutomationId="job.button.rewind" />
@@ -85,42 +64,42 @@
             <StackPanel Grid.Column="2" Orientation="Horizontal"
                         VerticalAlignment="Center"
                         DataContext="{Binding Job}">
-                <ProgressBar Width="100" Height="14"
+                <ProgressBar Width="108" Height="10"
                              Value="{Binding ProgressPercent, Mode=OneWay}"
                              Minimum="0" Maximum="100"
                              VerticalAlignment="Center"
                              AutomationProperties.AutomationId="job.progress" />
                 <TextBlock Text="{Binding ProgressPercent, StringFormat={}{0:F0}%}"
-                           Margin="6,0,0,0" MinWidth="36"
-                           VerticalAlignment="Center" FontSize="14"
+                           Margin="8,0,0,0" MinWidth="36"
+                           FontFamily="Consolas"
+                           VerticalAlignment="Center" FontSize="16.5"
                            Foreground="{DynamicResource AppTextSecondaryBrush}" />
-                <!-- Avalonia's StringFormat escaped the braces ("\{0\}"); WPF only needs the {}
-                     prefix when the format starts with a brace. -->
                 <TextBlock Text="{Binding CurrentLine, StringFormat='  {0}'}"
-                           VerticalAlignment="Center" FontSize="14"
+                           FontFamily="Consolas"
+                           VerticalAlignment="Center" FontSize="16.5"
                            Foreground="{DynamicResource AppTextDimBrush}"
                            AutomationProperties.AutomationId="job.text.currentLine" />
                 <TextBlock Text="{Binding TotalLines, StringFormat='/{0}'}"
+                           FontFamily="Consolas"
                            Margin="0,0,8,0"
-                           VerticalAlignment="Center" FontSize="14"
+                           VerticalAlignment="Center" FontSize="16.5"
                            Foreground="{DynamicResource AppTextDimBrush}" />
                 <TextBlock Text="{Binding FileName}"
-                           VerticalAlignment="Center" FontSize="14"
+                           VerticalAlignment="Center" FontSize="16.5"
                            MaxWidth="180" TextTrimming="CharacterEllipsis"
                            ToolTip="{DynamicResource Job_CurrentFile}"
                            Foreground="{DynamicResource AppTextSecondaryBrush}"
                            AutomationProperties.AutomationId="job.text.file" />
                 <TextBlock Text="{Binding ToolIndex, StringFormat='  T{0}'}"
-                           VerticalAlignment="Center" FontSize="14"
+                           FontFamily="Consolas"
+                           VerticalAlignment="Center" FontSize="16.5"
                            Foreground="{DynamicResource AppTextDimBrush}" />
-                <!-- Manual tool change: the controller is holding the program until the operator
-                     confirms the change with cycle start. -->
                 <TextBlock Text="{DynamicResource Job_ToolChangePrompt}"
                            Visibility="{Binding IsAwaitingToolChange,
                                Converter={StaticResource BoolToVisibility}}"
                            Margin="10,0,0,0"
-                           VerticalAlignment="Center" FontSize="14" FontWeight="Bold"
-                           Foreground="#FFB300"
+                           VerticalAlignment="Center" FontSize="16.5" FontWeight="Bold"
+                           Foreground="{DynamicResource AppWarningTextBrush}"
                            AutomationProperties.AutomationId="job.text.toolChangePrompt" />
             </StackPanel>
         </Grid>

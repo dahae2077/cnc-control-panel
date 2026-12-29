@@ -102,7 +102,11 @@ public partial class StatusViewModel : ObservableObject
         // read dead instead of looking alive while no command can reach the machine.
         IsControllerConnected = commService.ActiveStream?.IsOpen == true;
         commService.Connected += (_, _) => _dispatcher.Post(() => IsControllerConnected = true);
-        commService.Disconnected += (_, _) => _dispatcher.Post(() => IsControllerConnected = false);
+        commService.Disconnected += (_, _) => _dispatcher.Post(() =>
+        {
+            IsControllerConnected = false;
+            Dro.ClearAllOptimisticZero();
+        });
 
         // The ALARM line is the only place the controller says *why* it locked itself. The state
         // alone ("Alarm") tells an operator nothing they can act on, so the human-readable alarm
@@ -295,7 +299,48 @@ public partial class StatusViewModel : ObservableObject
     /// says the same thing.
     /// </remarks>
     [RelayCommand]
-    private async Task CommitSpindleSpeedAsync() => await SendSpindleSpeedAsync(SpindleRpmTarget);
+    private async Task CommitSpindleSpeedAsync()
+    {
+        if (HasSpindleRange)
+            SpindleRpmTarget = Math.Clamp(SpindleRpmTarget, SpindleMinRpm, SpindleMaxRpm);
+        await SendSpindleSpeedAsync(SpindleRpmTarget);
+    }
+
+    /// <summary>Commits a custom RPM typed into the touch text box (clamped to controller range).</summary>
+    [RelayCommand]
+    private async Task CommitSpindleSpeedTextAsync(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw) ||
+            !double.TryParse(raw.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.CurrentCulture, out double parsed) &&
+            !double.TryParse(raw.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out parsed))
+        {
+            OnPropertyChanged(nameof(SpindleRpmTarget));
+            return;
+        }
+
+        double target = HasSpindleRange
+            ? Math.Clamp(parsed, SpindleMinRpm, SpindleMaxRpm)
+            : Math.Max(0d, parsed);
+
+        SpindleRpmTarget = target;
+        OnPropertyChanged(nameof(SpindleRpmTarget));
+        await SendSpindleSpeedAsync(target);
+    }
+
+    /// <summary>Steps the target spindle RPM by the specified delta and sends it to the controller.</summary>
+    [RelayCommand]
+    private async Task StepSpindleSpeedAsync(string? delta)
+    {
+        if (!double.TryParse(delta, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double step))
+            return;
+
+        double target = HasSpindleRange
+            ? Math.Clamp(SpindleRpmTarget + step, SpindleMinRpm, SpindleMaxRpm)
+            : Math.Max(0d, SpindleRpmTarget + step);
+
+        SpindleRpmTarget = target;
+        await SendSpindleSpeedAsync(target);
+    }
 
     /// <summary>Tells the controller the new speed. Neither starts nor stops the spindle.</summary>
     private async Task SendSpindleSpeedAsync(double rpm)
@@ -523,44 +568,55 @@ public partial class StatusViewModel : ObservableObject
 
     /// <summary>X축을 지금 위치로 (활성 工件좌표계의 원점)</summary>
     [RelayCommand]
-    private async Task ZeroXAsync(CancellationToken ct)
-    {
-        await _controller.SetWorkZeroAsync(AxisFlags.X, ct);
-    }
+    private Task ZeroXAsync(CancellationToken ct) => ZeroAxisAsync(AxisFlags.X, ct);
 
     /// <summary>Y축을 지금 위치로</summary>
     [RelayCommand]
-    private async Task ZeroYAsync(CancellationToken ct)
-    {
-        await _controller.SetWorkZeroAsync(AxisFlags.Y, ct);
-    }
+    private Task ZeroYAsync(CancellationToken ct) => ZeroAxisAsync(AxisFlags.Y, ct);
 
     /// <summary>Z축을 지금 위치로</summary>
     [RelayCommand]
-    private async Task ZeroZAsync(CancellationToken ct)
-    {
-        await _controller.SetWorkZeroAsync(AxisFlags.Z, ct);
-    }
+    private Task ZeroZAsync(CancellationToken ct) => ZeroAxisAsync(AxisFlags.Z, ct);
 
     /// <summary>A축(회전)을 지금 위치로</summary>
     [RelayCommand]
-    private async Task ZeroAAsync(CancellationToken ct)
-    {
-        await _controller.SetWorkZeroAsync(AxisFlags.A, ct);
-    }
+    private Task ZeroAAsync(CancellationToken ct) => ZeroAxisAsync(AxisFlags.A, ct);
 
     /// <summary>B축(회전)을 지금 위치로</summary>
     [RelayCommand]
-    private async Task ZeroBAsync(CancellationToken ct)
-    {
-        await _controller.SetWorkZeroAsync(AxisFlags.B, ct);
-    }
+    private Task ZeroBAsync(CancellationToken ct) => ZeroAxisAsync(AxisFlags.B, ct);
 
     /// <summary>C축(회전)을 지금 위치로</summary>
     [RelayCommand]
-    private async Task ZeroCAsync(CancellationToken ct)
+    private Task ZeroCAsync(CancellationToken ct) => ZeroAxisAsync(AxisFlags.C, ct);
+
+    private async Task ZeroAxisAsync(AxisFlags axis, CancellationToken ct)
     {
-        await _controller.SetWorkZeroAsync(AxisFlags.C, ct);
+        bool optimistic = IsControllerConnected && State is ControllerStatus.Idle or ControllerStatus.Check;
+        if (optimistic)
+            Dro.BeginOptimisticZero(axis);
+
+        try
+        {
+            await _controller.SetWorkZeroAsync(axis, ct);
+            if (IsControllerConnected)
+            {
+                try
+                {
+                    await _controller.StatusReportAsync(ct);
+                }
+                catch (Exception)
+                {
+                    // A failed follow-up poll falls back to the normal polling loop / settle window.
+                }
+            }
+        }
+        catch (Exception)
+        {
+            if (optimistic)
+                Dro.CancelOptimisticZero(axis);
+            throw;
+        }
     }
 
     // ── Spindle direction ──────────────────────────────

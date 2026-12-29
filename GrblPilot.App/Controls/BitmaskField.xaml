@@ -11,7 +11,7 @@
             <Setter Property="MinHeight" Value="24" />
             <Setter Property="Margin" Value="0,0,12,0" />
             <Setter Property="Padding" Value="4,0,0,0" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="15" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -33,7 +33,7 @@
             <Setter Property="MinHeight" Value="24" />
             <Setter Property="Margin" Value="0,0,14,0" />
             <Setter Property="Padding" Value="4,0,0,0" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="15" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />

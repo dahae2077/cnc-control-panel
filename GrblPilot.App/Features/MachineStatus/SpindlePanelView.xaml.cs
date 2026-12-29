@@ -1,17 +1,20 @@
-/*
- * SpindlePanelView.xaml.cs - part of ioSender App (WPF)
- *
- * v0.01 / 2026-10-05 / Io Engineering (Terje Io)
- */
-
+using System.Windows;
 using System.Windows.Controls;
+using GrblPilot.UI.Features.MachineStatus;
 
 namespace GrblPilot.App.Features.MachineStatus;
 
 /// <summary>
-/// Spindle RPM, direction and override. The host passes the <c>StatusViewModel</c> as DataContext.
+/// Spindle RPM stepper/input, RUN/STOP controls, and spindle override stepper.
+/// DataContext is <c>StatusViewModel</c>.
 /// </summary>
 public partial class SpindlePanelView : UserControl
 {
     public SpindlePanelView() => InitializeComponent();
+
+    private void OnRpmLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is StatusViewModel vm)
+            vm.CommitSpindleSpeedTextCommand.Execute(RpmInputBox.Text);
+    }
 }

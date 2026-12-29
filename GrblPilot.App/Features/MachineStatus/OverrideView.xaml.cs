@@ -9,8 +9,9 @@ using System.Windows.Controls;
 namespace GrblPilot.App.Features.MachineStatus;
 
 /// <summary>
-/// Override widget: the live feed rate and the feed, rapid and spindle override dials. The host
-/// passes the <c>OverrideViewModel</c> as DataContext.
+/// Override widget: the live feed rate and the feed and rapid override dials.
+/// Spindle override lives in <see cref="SpindlePanelView"/>. The host passes the
+/// <c>OverrideViewModel</c> as DataContext.
 /// </summary>
 public partial class OverrideView : UserControl
 {

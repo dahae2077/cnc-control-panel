@@ -12,9 +12,10 @@
         Icon="pack://application:,,,/GrblPilot.App;component/Assets/app.ico"
         Width="1920" Height="1080"
         MinWidth="1050" MinHeight="650"
-        WindowState="Maximized"
+        WindowState="Normal"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource AppBackgroundBrush}"
+        TextElement.FontSize="{DynamicResource AppFontSizeBody}"
         controls:WindowFitting.FitToWorkArea="True"
         AutomationProperties.AutomationId="shell.window">
 
@@ -106,37 +107,12 @@
                      taking a rail tab from the operating screens. -->
                 <MenuItem Header="{DynamicResource Menu_Settings}"
                           AutomationProperties.AutomationId="shell.menu.settings">
+                    <MenuItem Header="{DynamicResource Menu_SettingsApp}"
+                              Command="{Binding ToolWindows.OpenAppConfigCommand}"
+                              AutomationProperties.AutomationId="shell.menu.settings.app" />
                     <MenuItem Header="{DynamicResource Menu_SettingsController}"
                               Command="{Binding ToolWindows.OpenSettingsCommand}"
                               AutomationProperties.AutomationId="shell.menu.settings.controller" />
-                    <Separator />
-                    <MenuItem Header="{DynamicResource Menu_Theme}"
-                              AutomationProperties.AutomationId="shell.menu.settings.theme">
-                        <MenuItem Header="{DynamicResource App_ThemeLight}"
-                                  IsCheckable="True"
-                                  IsChecked="{Binding AppConfig.IsLightTheme, Mode=OneWay}"
-                                  Command="{Binding AppConfig.UseLightThemeCommand}"
-                                  AutomationProperties.AutomationId="shell.menu.settings.theme.light" />
-                        <MenuItem Header="{DynamicResource App_ThemeDark}"
-                                  IsCheckable="True"
-                                  IsChecked="{Binding AppConfig.IsDarkTheme, Mode=OneWay}"
-                                  Command="{Binding AppConfig.UseDarkThemeCommand}"
-                                  AutomationProperties.AutomationId="shell.menu.settings.theme.dark" />
-                    </MenuItem>
-                    <MenuItem Header="{DynamicResource Menu_Language}"
-                              ItemsSource="{Binding Language.MenuItems}"
-                              AutomationProperties.AutomationId="shell.menu.settings.language">
-                        <MenuItem.ItemContainerStyle>
-                            <Style TargetType="MenuItem">
-                                <Setter Property="Header" Value="{Binding Name}" />
-                                <Setter Property="IsCheckable" Value="True" />
-                                <Setter Property="IsChecked" Value="{Binding IsActive, Mode=OneWay}" />
-                                <Setter Property="Command" Value="{Binding SelectCommand}" />
-                                <Setter Property="CommandParameter" Value="{Binding Option}" />
-                                <Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId}" />
-                            </Style>
-                        </MenuItem.ItemContainerStyle>
-                    </MenuItem>
                 </MenuItem>
                 <MenuItem Header="{DynamicResource Menu_Help}"
                           AutomationProperties.AutomationId="shell.menu.help">

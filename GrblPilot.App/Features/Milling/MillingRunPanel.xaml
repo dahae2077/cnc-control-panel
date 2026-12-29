@@ -43,7 +43,7 @@
                               AutomationProperties.AutomationId="milling.text.safety">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <TextBlock Text="{Binding}" FontSize="14" TextWrapping="Wrap"
+                            <TextBlock Text="{Binding}" FontSize="17" TextWrapping="Wrap"
                                        Foreground="{DynamicResource AppErrorSoftTextBrush}" Margin="0,0,0,4" />
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -100,7 +100,7 @@
                     <TextBlock Text="{Binding Summary}" Style="{StaticResource FieldLabel}"
                                AutomationProperties.AutomationId="milling.text.summary" />
                     <!-- Empty while there is a program; the refusal's own reason otherwise. -->
-                    <TextBlock Text="{Binding Error}" Foreground="{DynamicResource AppErrorSoftTextBrush}" FontSize="15"
+                    <TextBlock Text="{Binding Error}" Foreground="{DynamicResource AppErrorSoftTextBrush}" FontSize="18"
                                TextWrapping="Wrap" Margin="0,4,0,0"
                                AutomationProperties.AutomationId="milling.text.error" />
                 </StackPanel>
@@ -108,7 +108,7 @@
                 <!-- One-way: this box is a read-out of the program, never a way to edit it. -->
                 <TextBox Grid.Row="2" Text="{Binding Program, Mode=OneWay}" IsReadOnly="True"
                          AcceptsReturn="True" TextWrapping="NoWrap"
-                         FontFamily="Consolas" FontSize="14"
+                         FontFamily="Consolas" FontSize="17"
                          Background="{DynamicResource AppSurfaceDeepBrush}" Foreground="{DynamicResource AppTextPrimaryBrush}"
                          BorderBrush="{StaticResource PanelFieldBorderBrush}" BorderThickness="1"
                          Padding="8" MinHeight="220"

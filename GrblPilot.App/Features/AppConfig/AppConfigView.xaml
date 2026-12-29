@@ -1,115 +1,538 @@
 <UserControl x:Class="GrblPilot.App.Features.AppConfig.AppConfigView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:GrblPilot.UI.Features.AppConfig;assembly=GrblPilot.UI"
              xmlns:updates="clr-namespace:GrblPilot.App.Features.Updates"
+             xmlns:vm="clr-namespace:GrblPilot.UI.Features.AppConfig;assembly=GrblPilot.UI"
              AutomationProperties.AutomationId="appconfig.view">
 
     <!--
-      Application settings.
-
-      Four cards of twenty fields used to sit in a 500px column pinned to the top-left of a 1827x930
-      page, with the rest of the page empty. They are two columns now, so the page is read across and
-      the fields are finger-sized (Controls/ContentPanels.xaml).
+      Application settings — two-pane layout matching Controller Settings:
+      left 2-level category TreeView + right detail panel.
     -->
+    <UserControl.Resources>
+        <!-- Same TreeViewItem style as Controller Settings (SettingsView.xaml) -->
+        <Style x:Key="CategoryTreeItemStyle" TargetType="{x:Type TreeViewItem}">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+            <Setter Property="Foreground" Value="{StaticResource PanelTextSecondaryBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="4,6" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type TreeViewItem}">
+                        <StackPanel>
+                            <Border x:Name="RowBorder"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="Transparent"
+                                    BorderThickness="2,0,0,0"
+                                    CornerRadius="4"
+                                    Padding="{TemplateBinding Padding}"
+                                    Margin="{TemplateBinding Margin}"
+                                    Cursor="Hand">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="18" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <ToggleButton x:Name="Expander"
+                                                  Grid.Column="0"
+                                                  IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}"
+                                                  ClickMode="Press"
+                                                  Focusable="False"
+                                                  Width="16" Height="16"
+                                                  Background="Transparent"
+                                                  BorderThickness="0"
+                                                  VerticalAlignment="Center">
+                                        <ToggleButton.Template>
+                                            <ControlTemplate TargetType="{x:Type ToggleButton}">
+                                                <Border Background="Transparent" Width="16" Height="16">
+                                                    <Path x:Name="Arrow"
+                                                          Data="M 0 0 L 4 4 L 0 8 Z"
+                                                          Fill="{StaticResource PanelTextMutedBrush}"
+                                                          HorizontalAlignment="Center"
+                                                          VerticalAlignment="Center" />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter TargetName="Arrow" Property="Data" Value="M 0 0 L 8 0 L 4 4 Z" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Arrow" Property="Fill" Value="{StaticResource PanelTextPrimaryBrush}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </ToggleButton.Template>
+                                    </ToggleButton>
+
+                                    <ContentPresenter x:Name="PART_Header"
+                                                      Grid.Column="1"
+                                                      ContentSource="Header"
+                                                      VerticalAlignment="Center"
+                                                      Margin="4,0,4,0" />
+
+                                    <!-- Top-level nodes have no page: clicking anywhere on the row toggles expand/collapse. -->
+                                    <ToggleButton x:Name="RowExpandToggle"
+                                                  Grid.Column="0"
+                                                  Grid.ColumnSpan="2"
+                                                  IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}"
+                                                  ClickMode="Press"
+                                                  Focusable="False"
+                                                  Panel.ZIndex="1"
+                                                  Cursor="Hand"
+                                                  Visibility="Collapsed">
+                                        <ToggleButton.Template>
+                                            <ControlTemplate TargetType="{x:Type ToggleButton}">
+                                                <Border Background="Transparent" />
+                                            </ControlTemplate>
+                                        </ToggleButton.Template>
+                                    </ToggleButton>
+                                </Grid>
+                            </Border>
+
+                            <ItemsPresenter x:Name="ItemsHost" Margin="14,0,0,2" />
+                        </StackPanel>
+
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsTopLevel}" Value="True">
+                                <Setter TargetName="RowExpandToggle" Property="Visibility" Value="Visible" />
+                                <Setter Property="Focusable" Value="False" />
+                            </DataTrigger>
+                            <Trigger Property="IsExpanded" Value="False">
+                                <Setter TargetName="ItemsHost" Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                            <Trigger Property="HasItems" Value="False">
+                                <Setter TargetName="Expander" Property="Visibility" Value="Hidden" />
+                            </Trigger>
+                            <Trigger SourceName="RowBorder" Property="IsMouseOver" Value="True">
+                                <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource SettingRowBgBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource PanelTextPrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource AppAccentSubtleBrush}" />
+                                <Setter TargetName="RowBorder" Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <HierarchicalDataTemplate x:Key="CategoryNodeTemplate"
+                                  DataType="{x:Type vm:AppConfigCategoryNode}"
+                                  ItemsSource="{Binding Children}">
+            <TextBlock Text="{Binding Title}"
+                       FontSize="16"
+                       TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="FontWeight" Value="Normal" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsTopLevel}" Value="True">
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </HierarchicalDataTemplate>
+    </UserControl.Resources>
+
     <DockPanel Margin="16">
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}"
                    Text="{DynamicResource App_ApplicationSettings}" />
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="16" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
+        <!-- Bottom action bar (matching Controller Settings) -->
+        <Border DockPanel.Dock="Bottom"
+                BorderBrush="{StaticResource PanelCardBorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="0,12,0,0"
+                Margin="0,12,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource TouchButton}" MinWidth="104"
+                        Content="{DynamicResource Common_Save}"
+                        Command="{Binding SaveConfigCommand}"
+                        IsEnabled="{Binding HasUnsavedChanges}"
+                        AutomationProperties.AutomationId="appconfig.button.save" />
+            </StackPanel>
+        </Border>
 
-                <Border Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource SectionCard}"
-                        VerticalAlignment="Top">
-                    <StackPanel>
-                        <TextBlock Style="{StaticResource SectionHeader}"
-                                   Text="{DynamicResource App_Theme}" />
-                        <StackPanel Orientation="Horizontal">
-                            <!-- Display only, click runs the command: a two-way IsChecked binding let WPF's
-                                 radio-group housekeeping (unchecking the other radio) write back and undo the
-                                 setting — measured defect D1, stack
-                                 RadioButton.UpdateRadioButtonGroup → BindingExpression.UpdateSource → set_IsDarkTheme. -->
-                            <RadioButton Style="{StaticResource TouchRadio}" GroupName="Theme"
-                                         IsChecked="{Binding IsLightTheme, Mode=OneWay}"
-                                         Command="{Binding UseLightThemeCommand}"
-                                         Content="{DynamicResource App_ThemeLight}"
-                                         AutomationProperties.AutomationId="appconfig.radio.light" />
-                            <RadioButton Style="{StaticResource TouchRadio}" GroupName="Theme"
-                                         IsChecked="{Binding IsDarkTheme, Mode=OneWay}"
-                                         Command="{Binding UseDarkThemeCommand}"
-                                         Content="{DynamicResource App_ThemeDark}"
-                                         AutomationProperties.AutomationId="appconfig.radio.dark" />
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
+        <!-- Two-pane workspace: Left 2-level category tree + Right section panel -->
+        <Grid Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="244" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-                <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource SectionCard}"
-                        VerticalAlignment="Top">
-                    <StackPanel>
-                        <TextBlock Style="{StaticResource SectionHeader}"
-                                   Text="{DynamicResource App_JogSettings}" />
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource FieldLabel}"
-                                       Text="{DynamicResource App_DefaultFeed}" Margin="0,0,12,12" />
-                            <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource TouchField}"
-                                     Margin="0,0,0,12" HorizontalAlignment="Left" MinWidth="200"
-                                     Text="{Binding DefaultJogFeedRate, UpdateSourceTrigger=PropertyChanged}"
-                                     AutomationProperties.AutomationId="appconfig.box.jogFeed" />
-                            <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource FieldLabel}"
-                                       Text="{DynamicResource App_DefaultStep}" Margin="0,0,12,12" />
-                            <ComboBox Grid.Row="1" Grid.Column="1" Style="{StaticResource TouchCombo}"
-                                      MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
-                                      SelectedIndex="{Binding DefaultJogStepIndex}"
-                                      AutomationProperties.AutomationId="appconfig.combo.jogStep">
-                                <ComboBoxItem Content="0.001" />
-                                <ComboBoxItem Content="0.01" />
-                                <ComboBoxItem Content="0.1" />
-                                <ComboBoxItem Content="1.0" />
-                                <ComboBoxItem Content="10.0" />
-                            </ComboBox>
-                            <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource FieldLabel}"
-                                       Text="{DynamicResource App_JogMode}" Margin="0,0,12,0" />
-                            <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal">
-                                <!-- Display only, click runs the command — same reason as the theme radios (D1). -->
-                                <RadioButton Style="{StaticResource TouchRadio}" GroupName="JogMode"
-                                             IsChecked="{Binding IsJogStepMode, Mode=OneWay}"
-                                             Command="{Binding UseJogStepModeCommand}"
-                                             Content="{DynamicResource App_JogModeStep}"
-                                             AutomationProperties.AutomationId="appconfig.radio.jogStep" />
-                                <RadioButton Style="{StaticResource TouchRadio}" GroupName="JogMode"
-                                             IsChecked="{Binding IsJogContinuousMode, Mode=OneWay}"
-                                             Command="{Binding UseJogContinuousModeCommand}"
-                                             Content="{DynamicResource App_JogModeContinuous}"
-                                             AutomationProperties.AutomationId="appconfig.radio.jogContinuous" />
+            <!-- Left pane: 2-level category TreeView -->
+            <Border Grid.Column="0"
+                    Style="{StaticResource SectionCard}"
+                    Padding="8"
+                    Margin="0">
+                <TreeView ItemsSource="{Binding CategoryTree}"
+                          ItemTemplate="{StaticResource CategoryNodeTemplate}"
+                          ItemContainerStyle="{StaticResource CategoryTreeItemStyle}"
+                          Background="Transparent"
+                          BorderThickness="0"
+                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                          AutomationProperties.AutomationId="appconfig.tree" />
+            </Border>
+
+            <!-- Right pane: Selected category header + settings content -->
+            <Border Grid.Column="2"
+                    Style="{StaticResource SectionCard}"
+                    Padding="12"
+                    Margin="0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Breadcrumb title for the active category -->
+                    <TextBlock Grid.Row="0"
+                               Text="{Binding SelectedCategoryTitle}"
+                               FontSize="18" FontWeight="SemiBold"
+                               Foreground="{StaticResource PanelTextPrimaryBrush}"
+                               Margin="4,0,0,12"
+                               AutomationProperties.AutomationId="appconfig.text.category" />
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel MaxWidth="880" HorizontalAlignment="Left" Margin="4,0,4,0">
+
+                            <!-- ── Appearance & Language ── -->
+                            <StackPanel Visibility="{Binding IsAppearanceSelected, Converter={StaticResource BoolToVisibility}}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                               Text="{DynamicResource App_Theme}" VerticalAlignment="Top" Margin="0,4,16,14" />
+                                    <Grid Grid.Row="0" Grid.Column="1" HorizontalAlignment="Left" Margin="0,0,0,18">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="176" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="176" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- Light Theme Card -->
+                                        <RadioButton Grid.Column="0" Style="{StaticResource LayoutOptionCard}"
+                                                     GroupName="Theme"
+                                                     IsChecked="{Binding IsLightTheme, Mode=OneWay}"
+                                                     Command="{Binding UseLightThemeCommand}"
+                                                     AutomationProperties.AutomationId="appconfig.radio.light">
+                                            <StackPanel>
+                                                <Border Background="#F1F5F9"
+                                                        BorderBrush="#CBD5E1" BorderThickness="1"
+                                                        CornerRadius="6" Height="68" Padding="8" Margin="0,0,0,10">
+                                                    <Grid>
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="Auto" />
+                                                            <RowDefinition Height="*" />
+                                                        </Grid.RowDefinitions>
+                                                        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,6">
+                                                            <Ellipse Width="5" Height="5" Fill="#94A3B8" Margin="0,0,3,0" />
+                                                            <Ellipse Width="5" Height="5" Fill="#94A3B8" Margin="0,0,3,0" />
+                                                            <Ellipse Width="5" Height="5" Fill="#94A3B8" Margin="0,0,8,0" />
+                                                            <Border Height="5" Width="46" CornerRadius="2.5" Background="#CBD5E1" />
+                                                        </StackPanel>
+                                                        <Grid Grid.Row="1">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="32" />
+                                                                <ColumnDefinition Width="5" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border Grid.Column="0" Background="#E2E8F0" CornerRadius="3" Padding="4">
+                                                                <StackPanel VerticalAlignment="Center">
+                                                                    <Border Height="4" Background="#2563EB" CornerRadius="2" Margin="0,0,0,3" />
+                                                                    <Border Height="4" Background="#94A3B8" CornerRadius="2" Margin="0,0,0,3" />
+                                                                    <Border Height="4" Background="#CBD5E1" CornerRadius="2" />
+                                                                </StackPanel>
+                                                            </Border>
+                                                            <Border Grid.Column="2" Background="#FFFFFF" BorderBrush="#DCE3EC" BorderThickness="1"
+                                                                    CornerRadius="3" Padding="6">
+                                                                <StackPanel VerticalAlignment="Center">
+                                                                    <Border Height="4" Width="44" HorizontalAlignment="Left" Background="#0F172A" CornerRadius="2" Margin="0,0,0,4" />
+                                                                    <Border Height="4" Background="#CBD5E1" CornerRadius="2" Margin="0,0,0,3" />
+                                                                    <Border Height="4" Width="54" HorizontalAlignment="Left" Background="#2563EB" CornerRadius="2" />
+                                                                </StackPanel>
+                                                            </Border>
+                                                        </Grid>
+                                                    </Grid>
+                                                </Border>
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                    <Path Width="16" Height="16" Margin="0,0,6,0" Stretch="Uniform"
+                                                          VerticalAlignment="Center"
+                                                          Fill="#D97706"
+                                                          Data="M12,7A5,5 0 0,0 7,12A5,5 0 0,0 12,17A5,5 0 0,0 17,12A5,5 0 0,0 12,7M12,15A3,3 0 0,1 9,12A3,3 0 0,1 12,9A3,3 0 0,1 15,12A3,3 0 0,1 12,15M11,1H13V4H11V1M11,20H13V23H11V20M20,11H23V13H20V11M1,11H4V13H1V11M18.36,4.22L19.78,5.64L17.66,7.76L16.24,6.34L18.36,4.22M6.34,16.24L7.76,17.66L5.64,19.78L4.22,18.36L6.34,16.24M19.78,18.36L18.36,19.78L16.24,17.66L17.66,16.24L19.78,18.36M7.76,6.34L6.34,7.76L4.22,5.64L5.64,4.22L7.76,6.34Z" />
+                                                    <TextBlock Text="{DynamicResource App_ThemeLight}"
+                                                               FontSize="17" FontWeight="SemiBold"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource AppTextPrimaryBrush}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </RadioButton>
+
+                                        <!-- Dark Theme Card -->
+                                        <RadioButton Grid.Column="2" Style="{StaticResource LayoutOptionCard}"
+                                                     GroupName="Theme"
+                                                     IsChecked="{Binding IsDarkTheme, Mode=OneWay}"
+                                                     Command="{Binding UseDarkThemeCommand}"
+                                                     AutomationProperties.AutomationId="appconfig.radio.dark">
+                                            <StackPanel>
+                                                <Border Background="#0F1419"
+                                                        BorderBrush="#354354" BorderThickness="1"
+                                                        CornerRadius="6" Height="68" Padding="8" Margin="0,0,0,10">
+                                                    <Grid>
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="Auto" />
+                                                            <RowDefinition Height="*" />
+                                                        </Grid.RowDefinitions>
+                                                        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,6">
+                                                            <Ellipse Width="5" Height="5" Fill="#536377" Margin="0,0,3,0" />
+                                                            <Ellipse Width="5" Height="5" Fill="#536377" Margin="0,0,3,0" />
+                                                            <Ellipse Width="5" Height="5" Fill="#536377" Margin="0,0,8,0" />
+                                                            <Border Height="5" Width="46" CornerRadius="2.5" Background="#2C3746" />
+                                                        </StackPanel>
+                                                        <Grid Grid.Row="1">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="32" />
+                                                                <ColumnDefinition Width="5" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border Grid.Column="0" Background="#181F28" CornerRadius="3" Padding="4">
+                                                                <StackPanel VerticalAlignment="Center">
+                                                                    <Border Height="4" Background="#60A5FA" CornerRadius="2" Margin="0,0,0,3" />
+                                                                    <Border Height="4" Background="#536377" CornerRadius="2" Margin="0,0,0,3" />
+                                                                    <Border Height="4" Background="#2C3746" CornerRadius="2" />
+                                                                </StackPanel>
+                                                            </Border>
+                                                            <Border Grid.Column="2" Background="#1B222C" BorderBrush="#26303D" BorderThickness="1"
+                                                                    CornerRadius="3" Padding="6">
+                                                                <StackPanel VerticalAlignment="Center">
+                                                                    <Border Height="4" Width="44" HorizontalAlignment="Left" Background="#E8EEF5" CornerRadius="2" Margin="0,0,0,4" />
+                                                                    <Border Height="4" Background="#3A485C" CornerRadius="2" Margin="0,0,0,3" />
+                                                                    <Border Height="4" Width="54" HorizontalAlignment="Left" Background="#60A5FA" CornerRadius="2" />
+                                                                </StackPanel>
+                                                            </Border>
+                                                        </Grid>
+                                                    </Grid>
+                                                </Border>
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                    <Path Width="15" Height="15" Margin="0,0,6,0" Stretch="Uniform"
+                                                          VerticalAlignment="Center"
+                                                          Fill="#60A5FA"
+                                                          Data="M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95Z" />
+                                                    <TextBlock Text="{DynamicResource App_ThemeDark}"
+                                                               FontSize="17" FontWeight="SemiBold"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource AppTextPrimaryBrush}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </RadioButton>
+                                    </Grid>
+
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                               Text="{DynamicResource App_Language}" Margin="0,0,16,14" />
+                                    <ComboBox Grid.Row="1" Grid.Column="1" Style="{StaticResource TouchCombo}"
+                                              ItemsSource="{Binding Languages}"
+                                              DisplayMemberPath="Name"
+                                              SelectedIndex="{Binding SelectedLanguageIndex}"
+                                              MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,14"
+                                              AutomationProperties.AutomationId="appconfig.combo.language" />
+
+                                    <CheckBox Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
+                                              MinHeight="44" FontSize="18"
+                                              VerticalContentAlignment="Center"
+                                              IsChecked="{Binding StartMaximized}"
+                                              Content="{DynamicResource App_StartMaximized}"
+                                              AutomationProperties.AutomationId="appconfig.check.startMaximized" />
+                                </Grid>
                             </StackPanel>
-                        </Grid>
-                    </StackPanel>
-                </Border>
 
-                <updates:UpdatesView Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3"
-                                     Margin="0,16,0,0"
-                                     DataContext="{Binding Updates}"
-                                     Visibility="{Binding DataContext.HasUpdates, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
-            </Grid>
-        </ScrollViewer>
+                            <!-- ── Workspace Layout ── -->
+                            <StackPanel Visibility="{Binding IsWidgetLayoutSelected, Converter={StaticResource BoolToVisibility}}">
+                                <!-- ── Docking Workspace Layout (absorbed from Settings → Layout menu) ── -->
+                                <StackPanel Visibility="{Binding HasWorkspace, Converter={StaticResource BoolToVisibility}}"
+                                            AutomationProperties.AutomationId="appconfig.section.workspace">
+                                    <TextBlock Text="{DynamicResource App_WorkspaceLayout}"
+                                               FontSize="17" FontWeight="SemiBold"
+                                               Foreground="{StaticResource PanelTextPrimaryBrush}"
+                                               Margin="0,0,0,10" />
+
+                                    <StackPanel Orientation="Vertical" Margin="0,0,0,14">
+                                        <CheckBox MinHeight="40" FontSize="17"
+                                                  VerticalContentAlignment="Center"
+                                                  IsChecked="{Binding Workspace.IsDockWorkspaceEnabled, Mode=OneWay}"
+                                                  Command="{Binding Workspace.ToggleDockWorkspaceCommand}"
+                                                  Content="{DynamicResource Menu_Layout_ToggleDock}"
+                                                  AutomationProperties.AutomationId="dock.menu.toggleMode" />
+                                        <CheckBox MinHeight="40" FontSize="17"
+                                                  VerticalContentAlignment="Center"
+                                                  IsChecked="{Binding Workspace.IsLayoutLocked, Mode=OneWay}"
+                                                  Command="{Binding Workspace.ToggleLayoutLockCommand}"
+                                                  Content="{DynamicResource Menu_Layout_Lock}"
+                                                  AutomationProperties.AutomationId="dock.lock.toggle" />
+                                        <CheckBox MinHeight="40" FontSize="17"
+                                                  VerticalContentAlignment="Center"
+                                                  IsChecked="{Binding Workspace.AutoLockDuringJob, Mode=OneWay}"
+                                                  Command="{Binding Workspace.ToggleAutoLockDuringJobCommand}"
+                                                  Content="{DynamicResource Menu_Layout_AutoLock}"
+                                                  AutomationProperties.AutomationId="dock.autoLock.toggle" />
+                                    </StackPanel>
+
+                                    <TextBlock Style="{StaticResource FieldLabel}"
+                                               Text="{DynamicResource Menu_Layout_Presets}"
+                                               Margin="0,0,0,8" />
+                                    <ItemsControl ItemsSource="{Binding Workspace.Presets}"
+                                                  Margin="0,0,0,14"
+                                                  AutomationProperties.AutomationId="dock.preset.selector">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <RadioButton Style="{StaticResource TouchRadio}"
+                                                             GroupName="WorkspacePreset"
+                                                             IsChecked="{Binding IsActive, Mode=OneWay}"
+                                                             Command="{Binding SelectCommand}"
+                                                             Content="{Binding DisplayName}"
+                                                             Margin="0,0,12,6" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <TextBlock Style="{StaticResource FieldLabel}"
+                                               Text="{DynamicResource Menu_Layout_Widgets}"
+                                               Margin="0,0,0,8" />
+                                    <ItemsControl ItemsSource="{Binding Workspace.Widgets}"
+                                                  Margin="0,0,0,16"
+                                                  AutomationProperties.AutomationId="dock.widgets.menu">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <CheckBox MinHeight="38" MinWidth="150" FontSize="16.5"
+                                                          VerticalContentAlignment="Center"
+                                                          IsChecked="{Binding IsVisible, Mode=OneWay}"
+                                                          IsEnabled="{Binding CanToggle}"
+                                                          Command="{Binding ToggleCommand}"
+                                                          Content="{Binding DisplayName}"
+                                                          Margin="0,0,12,4" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                        <Button Style="{StaticResource TouchButtonCompact}"
+                                                Command="{Binding Workspace.SaveCurrentAsPresetCommand}"
+                                                Content="{DynamicResource Menu_Layout_SavePreset}"
+                                                Margin="0,0,8,8"
+                                                AutomationProperties.AutomationId="dock.menu.savePreset" />
+                                        <Button Style="{StaticResource TouchButtonCompact}"
+                                                Command="{Binding Workspace.ExportLayoutCommand}"
+                                                Content="{DynamicResource Menu_Layout_Export}"
+                                                Margin="0,0,8,8"
+                                                AutomationProperties.AutomationId="dock.menu.export" />
+                                        <Button Style="{StaticResource TouchButtonCompact}"
+                                                Command="{Binding Workspace.ImportLayoutCommand}"
+                                                Content="{DynamicResource Menu_Layout_Import}"
+                                                Margin="0,0,8,8"
+                                                AutomationProperties.AutomationId="dock.menu.import" />
+                                        <Button Style="{StaticResource TouchButtonCompact}"
+                                                Command="{Binding Workspace.ResetLayoutCommand}"
+                                                Content="{DynamicResource Menu_Layout_Reset}"
+                                                Margin="0,0,0,8"
+                                                AutomationProperties.AutomationId="dock.menu.reset" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- ── Jog Defaults ── -->
+                            <StackPanel Visibility="{Binding IsJogSelected, Converter={StaticResource BoolToVisibility}}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                               Text="{DynamicResource App_DefaultFeed}" Margin="0,0,16,12" />
+                                    <ComboBox Grid.Row="0" Grid.Column="1" Style="{StaticResource TouchCombo}"
+                                              MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                                              SelectedIndex="{Binding DefaultJogFeedIndex}"
+                                              AutomationProperties.AutomationId="appconfig.combo.jogFeed">
+                                        <ComboBoxItem Content="100" />
+                                        <ComboBoxItem Content="500" />
+                                        <ComboBoxItem Content="1000" />
+                                        <ComboBoxItem Content="2000" />
+                                        <ComboBoxItem Content="{DynamicResource App_JogStepCustom}" />
+                                    </ComboBox>
+
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                               Text="{DynamicResource App_DefaultCustomFeed}" Margin="0,0,16,12" />
+                                    <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource TouchField}"
+                                             Margin="0,0,0,12" HorizontalAlignment="Left" MinWidth="200"
+                                             Text="{Binding DefaultJogCustomFeed, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.AutomationId="appconfig.box.jogCustomFeed" />
+
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                               Text="{DynamicResource App_DefaultStep}" Margin="0,0,16,12" />
+                                    <ComboBox Grid.Row="2" Grid.Column="1" Style="{StaticResource TouchCombo}"
+                                              MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                                              SelectedIndex="{Binding SelectedJogStepOptionIndex}"
+                                              AutomationProperties.AutomationId="appconfig.combo.jogStep">
+                                        <ComboBoxItem Content="{DynamicResource App_JogModeContinuous}" />
+                                        <ComboBoxItem Content="0.001" />
+                                        <ComboBoxItem Content="0.01" />
+                                        <ComboBoxItem Content="0.1" />
+                                        <ComboBoxItem Content="1.0" />
+                                        <ComboBoxItem Content="10.0" />
+                                        <ComboBoxItem Content="{DynamicResource App_JogStepCustom}" />
+                                    </ComboBox>
+
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                               Text="{DynamicResource App_DefaultCustomStep}" Margin="0,0,16,0" />
+                                    <TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource TouchField}"
+                                             HorizontalAlignment="Left" MinWidth="200"
+                                             Text="{Binding DefaultJogCustomStep, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.AutomationId="appconfig.box.jogCustomStep" />
+                                </Grid>
+                            </StackPanel>
+
+                            <!-- ── Updates & Rollback ── -->
+                            <StackPanel Visibility="{Binding IsUpdatesSelected, Converter={StaticResource BoolToVisibility}}">
+                                <updates:UpdatesView DataContext="{Binding Updates}"
+                                                     Visibility="{Binding DataContext.HasUpdates, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
     </DockPanel>
 </UserControl>

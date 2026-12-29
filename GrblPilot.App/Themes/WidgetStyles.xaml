@@ -1,0 +1,566 @@
+<!--
+  WidgetStyles.xaml - Shared widget styles for GrblPilot.App (Gemini design system).
+  All colours come from Themes/Dark.xaml or Themes/Light.xaml via {DynamicResource} so runtime
+  theme switching updates every widget instantly without hardcoded hex values in views.
+  Merged once by AppThemes.Install().
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:GrblPilot.App.Controls">
+
+    <!-- ── Common Surface & Card Chrome ── -->
+    <Style x:Key="WidgetSurfaceCard" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource AppPanelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppCardBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="8,6" />
+    </Style>
+
+    <Style x:Key="WidgetFocusFrameStyle" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource AppBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppCardBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Style.Triggers>
+            <DataTrigger Value="True"
+                         Binding="{Binding IsKeyboardFocused,
+                             RelativeSource={RelativeSource AncestorType=UserControl}}">
+                <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="WidgetFocusBadgeStyle" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource AppCardBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Opacity" Value="0.55" />
+        <Style.Triggers>
+            <DataTrigger Value="True"
+                         Binding="{Binding IsKeyboardFocused,
+                             RelativeSource={RelativeSource AncestorType=UserControl}}">
+                <Setter Property="Background" Value="{DynamicResource AppAccentSubtleBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
+                <Setter Property="Opacity" Value="1.0" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="WidgetFocusDotStyle" TargetType="Ellipse">
+        <Setter Property="Fill" Value="{DynamicResource AppTextSubtleBrush}" />
+        <Style.Triggers>
+            <DataTrigger Value="True"
+                         Binding="{Binding IsKeyboardFocused,
+                             RelativeSource={RelativeSource AncestorType=UserControl}}">
+                <Setter Property="Fill" Value="{DynamicResource AppAccentBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ── DRO & Unified Jog/DRO Widgets ── -->
+    <Style x:Key="AxisStripCard" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource AppCardBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppCardBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Margin" Value="0,1.5" />
+        <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+
+    <Style x:Key="DroCellCard" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource AppSurfaceDeepBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppCardBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Margin" Value="0,1.5" />
+        <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+
+    <Style x:Key="DroValueWell" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource AppSurfaceDeepBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppCardBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="8,2" />
+    </Style>
+
+    <Style x:Key="StripJogBtn" TargetType="{x:Type controls:JogButton}"
+           BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Width" Value="42" />
+        <Setter Property="Height" Value="Auto" />
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="FontSize" Value="19" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Background" Value="{DynamicResource AppButtonSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppButtonBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="DroValueZeroButton" TargetType="Button">
+        <Setter Property="Background" Value="{DynamicResource AppSurfaceDeepBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppCardBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="5,0" />
+        <Setter Property="Margin" Value="1,2" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="WellBorder"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="6"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="WellBorder" Property="Background" Value="{DynamicResource AppElevatedBrush}" />
+                            <Setter TargetName="WellBorder" Property="BorderBrush" Value="{DynamicResource AppAccentBorderBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="WellBorder" Property="Background" Value="{DynamicResource AppAccentSubtleBrush}" />
+                            <Setter TargetName="WellBorder" Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="WellBorder" Property="Opacity" Value="0.55" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="MiniZeroBtn" TargetType="Button"
+           BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="42" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="FontSize" Value="16.5" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Background" Value="{DynamicResource AppElevatedBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
+        <Setter Property="Margin" Value="3,2,3,2" />
+    </Style>
+
+    <Style x:Key="DroZeroButton" TargetType="Button"
+           BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Width" Value="44" />
+        <Setter Property="Height" Value="44" />
+        <Setter Property="Margin" Value="4,0,0,0" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="FontSize" Value="19" />
+        <Setter Property="Background" Value="{DynamicResource AppElevatedBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderStrongBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="StepChipBtn" TargetType="Button"
+           BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="38" />
+        <Setter Property="Padding" Value="6,0" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Background" Value="{DynamicResource AppCardBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
+        <Setter Property="Margin" Value="0,0,2,0" />
+    </Style>
+
+    <!-- ── Attached Jog Step Segmented Button Group ── -->
+    <Style x:Key="StepGroupBtnBase" TargetType="Button">
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Padding" Value="6,0" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Background" Value="{DynamicResource AppCardBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
+        <Setter Property="Margin" Value="0,0,-1,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Panel.ZIndex" Value="0" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource AppButtonHoverBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
+                <Setter Property="Panel.ZIndex" Value="1" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="{DynamicResource AppButtonPressedBrush}" />
+                <Setter Property="Panel.ZIndex" Value="1" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="StepGroupFirstBtn" TargetType="Button" BasedOn="{StaticResource StepGroupBtnBase}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="6,0,0,6"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="StepGroupMidBtn" TargetType="Button" BasedOn="{StaticResource StepGroupBtnBase}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="0"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="StepGroupCustomTextBox" TargetType="TextBox">
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Padding" Value="6,0" />
+        <Setter Property="FontFamily" Value="Consolas" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Background" Value="{DynamicResource AppSurfaceDeepBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource AppTextPrimaryBrush}" />
+        <Setter Property="Panel.ZIndex" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="0,6,6,0"
+                            SnapsToDevicePixels="True">
+                        <ScrollViewer x:Name="PART_ContentHost"
+                                      Margin="{TemplateBinding Padding}"
+                                      Focusable="False"
+                                      HorizontalScrollBarVisibility="Hidden"
+                                      VerticalScrollBarVisibility="Hidden"
+                                      VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource AppBorderStrongBrush}" />
+                <Setter Property="Panel.ZIndex" Value="1" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter Property="Background" Value="{DynamicResource AppAccentSubtleBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource TabBlockSelectedBorderBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
+                <Setter Property="Panel.ZIndex" Value="2" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="AxisGroupTabBtn" TargetType="Button"
+           BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="34" />
+        <Setter Property="FontSize" Value="16.5" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Background" Value="{DynamicResource AppCardBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
+    </Style>
+
+    <Style x:Key="PadJogBtn" TargetType="{x:Type controls:JogButton}"
+           BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="FontSize" Value="21" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Background" Value="{DynamicResource AppButtonSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderStrongBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="Margin" Value="2" />
+    </Style>
+
+    <Style x:Key="StopDangerBtn" TargetType="Button"
+           BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="42" />
+        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Background" Value="{DynamicResource ActionDangerSoftBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ActionDangerSoftBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ActionDangerSoftFgBrush}" />
+    </Style>
+
+    <!-- ── Job Control Bar Action Buttons ── -->
+    <Style x:Key="JobActionButton" TargetType="Button"
+           BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Height" Value="42" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="Padding" Value="14,0" />
+    </Style>
+
+    <Style x:Key="JobNeutralButton" TargetType="Button" BasedOn="{StaticResource JobActionButton}">
+        <Setter Property="Background" Value="{DynamicResource AppButtonSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderStrongBrush}" />
+    </Style>
+
+    <Style x:Key="JobResetButton" TargetType="Button" BasedOn="{StaticResource JobActionButton}">
+        <Setter Property="Background" Value="{DynamicResource ActionResetBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ActionResetBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AppTextOnAccentBrush}" />
+        <Setter Property="Margin" Value="0" />
+    </Style>
+
+    <Style x:Key="JobStartButton" TargetType="Button" BasedOn="{StaticResource JobActionButton}">
+        <Setter Property="Background" Value="{DynamicResource ActionStartBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ActionStartBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AppTextOnAccentBrush}" />
+    </Style>
+
+    <Style x:Key="JobHoldButton" TargetType="Button" BasedOn="{StaticResource JobActionButton}">
+        <Setter Property="Background" Value="{DynamicResource ActionHoldBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ActionHoldBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AppTextOnAccentBrush}" />
+    </Style>
+
+    <Style x:Key="JobStopButton" TargetType="Button" BasedOn="{StaticResource JobActionButton}">
+        <Setter Property="Background" Value="{DynamicResource ActionStopBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ActionStopBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AppTextOnAccentBrush}" />
+    </Style>
+
+    <Style x:Key="JobRewindButton" TargetType="Button" BasedOn="{StaticResource JobActionButton}">
+        <Setter Property="Background" Value="{DynamicResource ActionRewindBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ActionRewindBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AppTextOnAccentBrush}" />
+        <Setter Property="Margin" Value="0" />
+    </Style>
+
+    <!-- ── Spindle Direction Buttons ── -->
+    <Style x:Key="SpindleDirBtnBase" TargetType="Button"
+           BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Width" Value="44" />
+        <Setter Property="Height" Value="44" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Background" Value="{DynamicResource ToggleOffBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ToggleOffForegroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ToggleOffBorderBrush}" />
+    </Style>
+
+    <Style x:Key="SpindleDirCcwStyle" TargetType="Button" BasedOn="{StaticResource SpindleDirBtnBase}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsSpindleCCW}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource SpindleActiveBgBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource SpindleActiveFgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource SpindleActiveBorderBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="SpindleDirOffStyle" TargetType="Button" BasedOn="{StaticResource SpindleDirBtnBase}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsSpindleOff}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource ToggleNeutralOnBackgroundBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource ToggleNeutralOnForegroundBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ToggleNeutralOnBorderBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="SpindleDirCwStyle" TargetType="Button" BasedOn="{StaticResource SpindleDirBtnBase}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsSpindleCW}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource SpindleActiveBgBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource SpindleActiveFgBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource SpindleActiveBorderBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ── Coolant Toggle Buttons ── -->
+    <Style x:Key="CoolantFloodToggleStyle" TargetType="ToggleButton"
+           BasedOn="{StaticResource {x:Type ToggleButton}}">
+        <Setter Property="Background" Value="{DynamicResource ToggleOffBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ToggleOffForegroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ToggleOffBorderBrush}" />
+        <Style.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Background" Value="{DynamicResource CoolantFloodOnBgBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource CoolantFloodOnFgBrush}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="CoolantMistToggleStyle" TargetType="ToggleButton"
+           BasedOn="{StaticResource {x:Type ToggleButton}}">
+        <Setter Property="Background" Value="{DynamicResource ToggleOffBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ToggleOffForegroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ToggleOffBorderBrush}" />
+        <Style.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Background" Value="{DynamicResource CoolantMistOnBgBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource CoolantMistOnFgBrush}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ── AppConfig Layout Selector Card ── -->
+    <Style x:Key="LayoutOptionCard" TargetType="RadioButton">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="CardBorder"
+                            Background="{DynamicResource AppSurfaceBrush}"
+                            BorderBrush="{DynamicResource AppCardBorderBrush}"
+                            BorderThickness="1.5"
+                            CornerRadius="10"
+                            Padding="14,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                            </Grid>
+                            <Border x:Name="ActiveBar" Height="3" CornerRadius="1.5"
+                                    Background="Transparent" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="CardBorder" Property="BorderBrush" Value="{DynamicResource AppAccentBorderBrush}" />
+                            <Setter TargetName="CardBorder" Property="Background" Value="{DynamicResource AppCardBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="CardBorder" Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
+                            <Setter TargetName="CardBorder" Property="Background" Value="{DynamicResource AppAccentSubtleBrush}" />
+                            <Setter TargetName="ActiveBar" Property="Background" Value="{DynamicResource AppAccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ── Compact Graph / Speed Pill Buttons (AxisMotionProfileView) ── -->
+    <Style x:Key="CompactGraphButton" TargetType="Button">
+        <Setter Property="Background" Value="{DynamicResource SettingRowBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PanelTextPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SettingRowBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="10,4" />
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="6"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SettingRowHoverBgBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SettingBadgeBgBrush}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="SpeedPillButton" TargetType="Button" BasedOn="{StaticResource CompactGraphButton}">
+        <Setter Property="Padding" Value="7,3" />
+        <Setter Property="Margin" Value="0,0,4,0" />
+        <Setter Property="FontFamily" Value="Consolas" />
+        <Setter Property="FontSize" Value="14" />
+    </Style>
+
+    <!-- ── Status & Warning Badges ── -->
+    <Style x:Key="StatusBadgeBorder" TargetType="Border">
+        <Setter Property="Padding" Value="8,2" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Background" Value="{DynamicResource AppBadgeSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <Style x:Key="PowerWarningBorder" TargetType="Border">
+        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Background" Value="{DynamicResource AppWarningSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppWarningAccentBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <Style x:Key="DiagnosticsBadgeButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource AppWarningTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppWarningTextBrush}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="8,1" />
+        <Setter Property="Margin" Value="2,0" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding HasDiagnosticErrors}" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource AppErrorTextBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource AppErrorTextBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+</ResourceDictionary>

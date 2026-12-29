@@ -215,7 +215,7 @@
                                                      IsChecked="{Binding Numbers.IsFixedSpeed, Mode=OneWay}"
                                                      AutomationProperties.AutomationId="lathe.radio.fixedSpeed">
                                             <TextBlock Text="{DynamicResource Lathe_SpindleFixed}"
-                                                       FontSize="13" Margin="0,4" TextWrapping="Wrap"
+                                                       FontSize="16" Margin="0,4" TextWrapping="Wrap"
                                                        Foreground="{StaticResource PanelTextPrimaryBrush}" />
                                         </RadioButton>
                                         <RadioButton GroupName="latheSpindleMode"
@@ -225,7 +225,7 @@
                                                      IsChecked="{Binding Numbers.IsConstantSurface, Mode=OneWay}"
                                                      AutomationProperties.AutomationId="lathe.radio.constantSurface">
                                             <TextBlock Text="{DynamicResource Lathe_SpindleCss}"
-                                                       FontSize="13" Margin="0,4" TextWrapping="Wrap"
+                                                       FontSize="16" Margin="0,4" TextWrapping="Wrap"
                                                        Foreground="{StaticResource PanelTextPrimaryBrush}" />
                                         </RadioButton>
                                     </UniformGrid>
@@ -243,7 +243,7 @@
                                                      IsChecked="{Binding Numbers.IsCannedThread, Mode=OneWay}"
                                                      AutomationProperties.AutomationId="lathe.radio.threadCanned">
                                             <TextBlock Text="{DynamicResource Lathe_ThreadCanned}"
-                                                       FontSize="12" Margin="0,4" TextWrapping="Wrap"
+                                                       FontSize="15" Margin="0,4" TextWrapping="Wrap"
                                                        Foreground="{StaticResource PanelTextPrimaryBrush}" />
                                         </RadioButton>
 
@@ -254,7 +254,7 @@
                                                      IsChecked="{Binding Numbers.IsRepeatedThread, Mode=OneWay}"
                                                      AutomationProperties.AutomationId="lathe.radio.threadRepeated">
                                             <TextBlock Text="{DynamicResource Lathe_ThreadRepeated}"
-                                                       FontSize="12" Margin="0,4" TextWrapping="Wrap"
+                                                       FontSize="15" Margin="0,4" TextWrapping="Wrap"
                                                        Foreground="{StaticResource PanelTextPrimaryBrush}" />
                                         </RadioButton>
                                     </StackPanel>

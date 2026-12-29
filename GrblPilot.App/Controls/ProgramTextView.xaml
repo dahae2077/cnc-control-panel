@@ -15,7 +15,7 @@
              Text="{Binding Text, ElementName=Root, UpdateSourceTrigger=PropertyChanged}"
              IsReadOnly="{Binding IsReadOnly, ElementName=Root}"
              AcceptsReturn="True" TextWrapping="NoWrap"
-             FontFamily="Consolas" FontSize="13"
+             FontFamily="Consolas" FontSize="16"
              Background="{DynamicResource AppSurfaceDeepBrush}" Foreground="{DynamicResource AppTextPrimaryBrush}"
              BorderBrush="{StaticResource PanelFieldBorderBrush}" BorderThickness="1"
              Padding="8"

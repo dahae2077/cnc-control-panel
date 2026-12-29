@@ -140,7 +140,7 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0"
                            Text="{Binding Title}"
-                           FontSize="13"
+                           FontSize="16"
                            TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center">
                     <TextBlock.Style>
@@ -171,7 +171,7 @@
                         VerticalAlignment="Center"
                         Visibility="{Binding IsTopLevel, Converter={StaticResource InverseBoolToVisibility}}">
                     <TextBlock Text="{Binding Count}"
-                               FontSize="11"
+                               FontSize="14"
                                Foreground="{StaticResource PanelTextMutedBrush}"
                                FontFamily="Consolas" />
                 </Border>
@@ -188,13 +188,11 @@
             <TabItem Header="{DynamicResource Settings_TabParameters}"
                      AutomationProperties.AutomationId="settings.tab.parameters">
                 <DockPanel Margin="0,12,0,0">
-                    <!-- Top toolbar: status + search + Export / Import -->
+                    <!-- Top toolbar: search + status -->
                     <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
@@ -208,21 +206,7 @@
                         <TextBlock Grid.Column="1" Text="{Binding StatusMessage}"
                                    Style="{StaticResource HintText}"
                                    TextTrimming="CharacterEllipsis"
-                                   Margin="0,0,12,0"
                                    AutomationProperties.AutomationId="settings.text.status" />
-
-                        <Button Grid.Column="2" Style="{StaticResource TouchButton}"
-                                Height="38" MinWidth="92"
-                                Content="{DynamicResource Settings_Export}"
-                                IsEnabled="{Binding CanUseFiles}"
-                                Command="{Binding ExportSettingsCommand}"
-                                AutomationProperties.AutomationId="settings.button.export" />
-                        <Button Grid.Column="3" Style="{StaticResource TouchButton}"
-                                Height="38" MinWidth="92" Margin="0"
-                                Content="{DynamicResource Settings_Import}"
-                                IsEnabled="{Binding CanUseFiles}"
-                                Command="{Binding ImportSettingsCommand}"
-                                AutomationProperties.AutomationId="settings.button.import" />
                     </Grid>
 
                     <!-- Bottom action bar -->
@@ -231,17 +215,32 @@
                             BorderThickness="0,1,0,0"
                             Padding="0,12,0,0"
                             Margin="0,12,0,0">
-                        <StackPanel Orientation="Horizontal">
-                            <Button Style="{StaticResource TouchButton}" MinWidth="104"
-                                    Content="{DynamicResource Common_Save}"
-                                    Command="{Binding SaveAllCommand}"
-                                    IsEnabled="{Binding HasUnsavedChanges}"
-                                    AutomationProperties.AutomationId="settings.button.save" />
-                            <Button Style="{StaticResource TouchButton}" MinWidth="124"
-                                    Content="{DynamicResource Settings_RestoreDefaults}"
-                                    Command="{Binding RestoreCommand}"
-                                    AutomationProperties.AutomationId="settings.button.restore" />
-                        </StackPanel>
+                        <Grid>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                                <Button Style="{StaticResource TouchButton}" MinWidth="104"
+                                        Content="{DynamicResource Settings_Import}"
+                                        IsEnabled="{Binding CanUseFiles}"
+                                        Command="{Binding ImportSettingsCommand}"
+                                        AutomationProperties.AutomationId="settings.button.import" />
+                                <Button Style="{StaticResource TouchButton}" MinWidth="104"
+                                        Content="{DynamicResource Settings_Export}"
+                                        IsEnabled="{Binding CanUseFiles}"
+                                        Command="{Binding ExportSettingsCommand}"
+                                        AutomationProperties.AutomationId="settings.button.export" />
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Style="{StaticResource TouchButton}" MinWidth="104"
+                                        Content="{DynamicResource Common_Save}"
+                                        Command="{Binding SaveAllCommand}"
+                                        IsEnabled="{Binding HasUnsavedChanges}"
+                                        AutomationProperties.AutomationId="settings.button.save" />
+                                <Button Style="{StaticResource TouchButton}" MinWidth="124" Margin="0"
+                                        Content="{DynamicResource Settings_RestoreDefaults}"
+                                        Command="{Binding RestoreCommand}"
+                                        AutomationProperties.AutomationId="settings.button.restore" />
+                            </StackPanel>
+                        </Grid>
                     </Border>
 
                     <!-- Two-pane workspace: Left 2-level category tree + Right parameter table -->
@@ -282,7 +281,7 @@
                                 <!-- Breadcrumb title for the active category or search state -->
                                 <TextBlock Grid.Row="0"
                                            Text="{Binding SelectedCategoryTitle}"
-                                           FontSize="15" FontWeight="SemiBold"
+                                           FontSize="18" FontWeight="SemiBold"
                                            Foreground="{StaticResource PanelTextPrimaryBrush}"
                                            Margin="4,0,0,10"
                                            AutomationProperties.AutomationId="settings.text.category" />
@@ -321,7 +320,7 @@
                                                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                                                     <TextBlock x:Name="TabLabel"
                                                                                Text="{Binding Letter}"
-                                                                               FontSize="13.5"
+                                                                               FontSize="16.5"
                                                                                FontWeight="SemiBold"
                                                                                Foreground="{StaticResource PanelTextSecondaryBrush}" />
                                                                     <Ellipse Width="6" Height="6"
@@ -373,7 +372,7 @@
                                                 <StackPanel Margin="0,0,0,12">
                                                     <Border Style="{StaticResource GroupSectionHeaderStyle}">
                                                         <TextBlock Text="{Binding GroupName}"
-                                                                   FontSize="13" FontWeight="SemiBold"
+                                                                   FontSize="16" FontWeight="SemiBold"
                                                                    Foreground="{StaticResource PanelTextPrimaryBrush}" />
                                                     </Border>
                                                     <Grid Margin="8,6,8,4">
@@ -384,16 +383,16 @@
                                                             <ColumnDefinition Width="*" />
                                                         </Grid.ColumnDefinitions>
                                                         <TextBlock Grid.Column="0" Text="{DynamicResource Settings_Col_Number}"
-                                                                   FontSize="12" FontWeight="SemiBold" Margin="2,0"
+                                                                   FontSize="15" FontWeight="SemiBold" Margin="2,0"
                                                                    Foreground="{StaticResource PanelTextMutedBrush}" />
                                                         <TextBlock Grid.Column="1" Text="{DynamicResource Settings_Col_Name}"
-                                                                   FontSize="12" FontWeight="SemiBold"
+                                                                   FontSize="15" FontWeight="SemiBold"
                                                                    Foreground="{StaticResource PanelTextMutedBrush}" />
                                                         <TextBlock Grid.Column="2" Text="{DynamicResource Settings_Col_Value}"
-                                                                   FontSize="12" FontWeight="SemiBold" Margin="4,0"
+                                                                   FontSize="15" FontWeight="SemiBold" Margin="4,0"
                                                                    Foreground="{StaticResource PanelTextMutedBrush}" />
                                                         <TextBlock Grid.Column="3" Text="{DynamicResource Settings_Col_Description}"
-                                                                   FontSize="12" FontWeight="SemiBold" Margin="6,0,0,0"
+                                                                   FontSize="15" FontWeight="SemiBold" Margin="6,0,0,0"
                                                                    HorizontalAlignment="Left" TextAlignment="Left"
                                                                    Foreground="{StaticResource PanelTextMutedBrush}" />
                                                     </Grid>
@@ -431,12 +430,12 @@
                                                                         </Grid.ColumnDefinitions>
                                                                         <TextBlock Grid.Column="0"
                                                                                    Text="{Binding Id, StringFormat='${0}'}"
-                                                                                   FontSize="13" FontWeight="Bold"
+                                                                                   FontSize="16" FontWeight="Bold"
                                                                                    FontFamily="Consolas"
                                                                                    Foreground="{DynamicResource AppAccentTextBrush}"
                                                                                    VerticalAlignment="Center" Margin="2,0" />
                                                                         <TextBlock Grid.Column="1" Text="{Binding Name}"
-                                                                                   FontSize="13" FontWeight="SemiBold"
+                                                                                   FontSize="16" FontWeight="SemiBold"
                                                                                    Foreground="{StaticResource PanelTextPrimaryBrush}"
                                                                                    VerticalAlignment="Center"
                                                                                    TextTrimming="CharacterEllipsis"
@@ -454,7 +453,7 @@
                                                                                          Width="128"
                                                                                          HorizontalAlignment="Left"
                                                                                          Margin="0"
-                                                                                         FontSize="13"
+                                                                                         FontSize="16"
                                                                                          FontFamily="Consolas"
                                                                                          controls:SettingInputFilter.Kind="{Binding ValueKind}"
                                                                                          controls:SettingInputFilter.AllowsNegative="{Binding AllowsNegative}"
@@ -464,14 +463,14 @@
                                                                                 <TextBlock Text="{Binding Unit}"
                                                                                            VerticalAlignment="Center"
                                                                                            Margin="8,0,0,0"
-                                                                                           FontSize="12"
+                                                                                           FontSize="15"
                                                                                            Foreground="{StaticResource PanelTextSecondaryBrush}" />
                                                                             </StackPanel>
 
                                                                             <CheckBox IsChecked="{Binding BoolValue, Mode=TwoWay}"
                                                                                       Content="{Binding BoolLabel}"
                                                                                       Foreground="{StaticResource PanelTextPrimaryBrush}"
-                                                                                      FontSize="13"
+                                                                                      FontSize="16"
                                                                                       VerticalAlignment="Center"
                                                                                       Cursor="Hand"
                                                                                       Visibility="{Binding IsBooleanEditor, Converter={StaticResource BoolToVisibility}}"
@@ -489,7 +488,7 @@
                                                                                    HorizontalAlignment="Left"
                                                                                    TextAlignment="Left"
                                                                                    TextWrapping="Wrap"
-                                                                                   Margin="6,0,0,0" FontSize="12"
+                                                                                   Margin="6,0,0,0" FontSize="15"
                                                                                    Foreground="{StaticResource PanelTextMutedBrush}"
                                                                                    ToolTip="{Binding Description}" />
                                                                     </Grid>

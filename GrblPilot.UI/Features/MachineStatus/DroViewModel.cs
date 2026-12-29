@@ -38,6 +38,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using GrblPilot.Core.GCode.Data;
+using GrblPilot.Core.GCode.Enums;
 using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Services;
 
@@ -99,6 +100,13 @@ public sealed partial class DroViewModel : ObservableObject
     /// <summary>False until the first report of a link, whose position is set rather than travelled to.</summary>
     private bool _hasPosition;
 
+    /// <summary>Last raw work/machine positions reported by the controller, used for optimistic rollback.</summary>
+    private Point6D _lastReportedWork;
+    private Point6D _lastReportedMachine;
+
+    /// <summary>Per-axis optimistic zero state (indices 0..8 map to X, Y, Z, A, B, C, U, V, W).</summary>
+    private readonly DroZeroPending[] _zeroPending = new DroZeroPending[9];
+
     public DroViewModel(IUiDispatcher? dispatcher = null)
     {
         // Applied straight away when no UI framework registered one (unit tests, headless services).
@@ -126,8 +134,12 @@ public sealed partial class DroViewModel : ObservableObject
     /// </remarks>
     public void ApplyReport(ControllerState report)
     {
-        Point6D work = report.ComputedWorkPosition;
         Point6D machine = report.MachinePosition;
+        Point6D rawWork = report.ComputedWorkPosition;
+        _lastReportedWork = rawWork;
+        _lastReportedMachine = machine;
+
+        Point6D work = ResolveOptimisticZero(rawWork, machine, report.State == ControllerStatus.Alarm);
 
         if (!_hasPosition || !report.IsMoving)
         {
@@ -142,6 +154,78 @@ public sealed partial class DroViewModel : ObservableObject
         if (_motion.IsMoving)
             ScheduleFrame();
     }
+
+    /// <summary>
+    /// Optimistically display <c>0</c> for the requested axes while the controller processes the
+    /// work-zero command. Does not touch <see cref="StatusViewModel"/>'s reported coordinates.
+    /// </summary>
+    public void BeginOptimisticZero(AxisFlags axes)
+    {
+        if (axes == AxisFlags.None)
+            return;
+
+        Point6D work = _motion.Work;
+        Point6D machine = _hasPosition ? _lastReportedMachine : _motion.Machine;
+
+        if (axes.HasFlag(AxisFlags.X)) { _zeroPending[0].Request(machine.X); work.X = 0d; }
+        if (axes.HasFlag(AxisFlags.Y)) { _zeroPending[1].Request(machine.Y); work.Y = 0d; }
+        if (axes.HasFlag(AxisFlags.Z)) { _zeroPending[2].Request(machine.Z); work.Z = 0d; }
+        if (axes.HasFlag(AxisFlags.A)) { _zeroPending[3].Request(machine.A); work.A = 0d; }
+        if (axes.HasFlag(AxisFlags.B)) { _zeroPending[4].Request(machine.B); work.B = 0d; }
+        if (axes.HasFlag(AxisFlags.C)) { _zeroPending[5].Request(machine.C); work.C = 0d; }
+        if (axes.HasFlag(AxisFlags.U)) { _zeroPending[6].Request(machine.U); work.U = 0d; }
+        if (axes.HasFlag(AxisFlags.V)) { _zeroPending[7].Request(machine.V); work.V = 0d; }
+        if (axes.HasFlag(AxisFlags.W)) { _zeroPending[8].Request(machine.W); work.W = 0d; }
+
+        _motion.Snap(work, _motion.Machine);
+        Publish();
+    }
+
+    /// <summary>
+    /// Cancel optimistic zero for the specified axes and snap back to the last reported controller truth.
+    /// </summary>
+    public void CancelOptimisticZero(AxisFlags axes)
+    {
+        if (axes == AxisFlags.None)
+            return;
+
+        Point6D work = _motion.Work;
+        if (axes.HasFlag(AxisFlags.X)) { _zeroPending[0].Cancel(); work.X = _lastReportedWork.X; }
+        if (axes.HasFlag(AxisFlags.Y)) { _zeroPending[1].Cancel(); work.Y = _lastReportedWork.Y; }
+        if (axes.HasFlag(AxisFlags.Z)) { _zeroPending[2].Cancel(); work.Z = _lastReportedWork.Z; }
+        if (axes.HasFlag(AxisFlags.A)) { _zeroPending[3].Cancel(); work.A = _lastReportedWork.A; }
+        if (axes.HasFlag(AxisFlags.B)) { _zeroPending[4].Cancel(); work.B = _lastReportedWork.B; }
+        if (axes.HasFlag(AxisFlags.C)) { _zeroPending[5].Cancel(); work.C = _lastReportedWork.C; }
+        if (axes.HasFlag(AxisFlags.U)) { _zeroPending[6].Cancel(); work.U = _lastReportedWork.U; }
+        if (axes.HasFlag(AxisFlags.V)) { _zeroPending[7].Cancel(); work.V = _lastReportedWork.V; }
+        if (axes.HasFlag(AxisFlags.W)) { _zeroPending[8].Cancel(); work.W = _lastReportedWork.W; }
+
+        if (_hasPosition)
+        {
+            _motion.Snap(work, _lastReportedMachine);
+            Publish();
+        }
+    }
+
+    /// <summary>Clear all pending optimistic zeros (e.g. when the controller link drops).</summary>
+    public void ClearAllOptimisticZero()
+    {
+        for (int i = 0; i < _zeroPending.Length; i++)
+            _zeroPending[i].Cancel();
+    }
+
+    private Point6D ResolveOptimisticZero(Point6D reportedWork, Point6D reportedMachine, bool isAlarm) => new()
+    {
+        X = _zeroPending[0].Resolve(reportedWork.X, reportedMachine.X, isAlarm),
+        Y = _zeroPending[1].Resolve(reportedWork.Y, reportedMachine.Y, isAlarm),
+        Z = _zeroPending[2].Resolve(reportedWork.Z, reportedMachine.Z, isAlarm),
+        A = _zeroPending[3].Resolve(reportedWork.A, reportedMachine.A, isAlarm),
+        B = _zeroPending[4].Resolve(reportedWork.B, reportedMachine.B, isAlarm),
+        C = _zeroPending[5].Resolve(reportedWork.C, reportedMachine.C, isAlarm),
+        U = _zeroPending[6].Resolve(reportedWork.U, reportedMachine.U, isAlarm),
+        V = _zeroPending[7].Resolve(reportedWork.V, reportedMachine.V, isAlarm),
+        W = _zeroPending[8].Resolve(reportedWork.W, reportedMachine.W, isAlarm),
+    };
 
     /// <summary>
     /// Queue the frame after this one. Called from the UI thread only, so a report arriving while a

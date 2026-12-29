@@ -69,6 +69,12 @@ public partial class JogViewModel : ObservableObject
     /// <summary>Predefined jog step distances in mm, in the order the step selector shows them.</summary>
     public static readonly double[] JogSteps = [0.001, 0.01, 0.1, 1.0, 10.0];
 
+    /// <summary>Predefined jog feed rates in mm/min for the 5-column segmented selector (4 presets + custom).</summary>
+    public static readonly double[] JogFeedPresets = [100.0, 500.0, 1000.0, 2000.0];
+
+    /// <summary>Feed selector index representing the custom feed rate textbox.</summary>
+    public static readonly int CustomFeedIndex = JogFeedPresets.Length;
+
     /// <summary>
     /// Step selector index that means "move while held". The selector lists it first, so the
     /// index is the item order declared by <c>JogView.axaml</c> — see <see cref="JogStepIndex"/>.
@@ -122,6 +128,9 @@ public partial class JogViewModel : ObservableObject
                     OnPropertyChanged(nameof(AxisAVisible));
                     OnPropertyChanged(nameof(AxisBVisible));
                     OnPropertyChanged(nameof(AxisCVisible));
+                    OnPropertyChanged(nameof(HasRotaryAxes));
+                    if (!HasRotaryAxes && IsRotaryJogTab)
+                        IsRotaryJogTab = false;
                     break;
                 case nameof(StatusViewModel.IsControllerConnected):
                     // The center press moves the machine, so it reads dead while no link can carry it.
@@ -143,7 +152,55 @@ public partial class JogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsContinuous))]
     [NotifyPropertyChangedFor(nameof(IsCustomStep))]
     [NotifyPropertyChangedFor(nameof(IsStepUsable))]
+    [NotifyPropertyChangedFor(nameof(IsStep001))]
+    [NotifyPropertyChangedFor(nameof(IsStep01))]
+    [NotifyPropertyChangedFor(nameof(IsStep1))]
+    [NotifyPropertyChangedFor(nameof(IsStep10))]
     private int _jogStepIndex = 1;
+
+    /// <summary>True when the tabbed unified jog pad is showing rotary axes (A/B/C).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLinearJogTab))]
+    private bool _isRotaryJogTab;
+
+    /// <summary>True when the tabbed unified jog pad is showing linear axes (X/Y/Z).</summary>
+    public bool IsLinearJogTab => !IsRotaryJogTab;
+
+    /// <summary>True when the segmented step selector has 0.01 mm active (index 2).</summary>
+    public bool IsStep001 => JogStepIndex == 2;
+
+    /// <summary>True when the segmented step selector has 0.1 mm active (index 3).</summary>
+    public bool IsStep01 => JogStepIndex == 3;
+
+    /// <summary>True when the segmented step selector has 1.0 mm active (index 4).</summary>
+    public bool IsStep1 => JogStepIndex == 4;
+
+    /// <summary>True when the segmented step selector has 10.0 mm active (index 5).</summary>
+    public bool IsStep10 => JogStepIndex == 5;
+
+    /// <summary>Selects the linear XYZ jog tab in the tabbed unified widget.</summary>
+    [RelayCommand]
+    private void ShowLinearJogTab() => IsRotaryJogTab = false;
+
+    /// <summary>Selects the rotary ABC jog tab in the tabbed unified widget.</summary>
+    [RelayCommand]
+    private void ShowRotaryJogTab()
+    {
+        if (HasRotaryAxes)
+            IsRotaryJogTab = true;
+    }
+
+    /// <summary>Selects a jog step preset by selector index (0=continuous, 1..5=presets, 6=custom).</summary>
+    [RelayCommand]
+    private void SetStepIndex(string? indexText)
+    {
+        if (int.TryParse(indexText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int idx)
+            && idx >= ContinuousIndex
+            && idx <= CustomStepIndex)
+        {
+            JogStepIndex = idx;
+        }
+    }
 
     /// <summary>
     /// The step the operator typed for <see cref="CustomStepIndex"/>, held as text: a half-typed
@@ -159,6 +216,61 @@ public partial class JogViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsStepUsable))]
     private double _jogFeedRate = 1000.0;
+
+    /// <summary>
+    /// Index into the feed preset selector: 0..3 for <see cref="JogFeedPresets"/>,
+    /// or <see cref="CustomFeedIndex"/> for <see cref="CustomFeedText"/>.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFeed100))]
+    [NotifyPropertyChangedFor(nameof(IsFeed500))]
+    [NotifyPropertyChangedFor(nameof(IsFeed1000))]
+    [NotifyPropertyChangedFor(nameof(IsFeed2000))]
+    [NotifyPropertyChangedFor(nameof(IsCustomFeed))]
+    private int _jogFeedIndex = 2;
+
+    /// <summary>Custom feed rate text in mm/min when <see cref="IsCustomFeed"/> is active.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CustomFeed))]
+    private string _customFeedText = "1500";
+
+    partial void OnJogFeedIndexChanged(int value)
+    {
+        if (value == CustomFeedIndex)
+            JogFeedRate = CustomFeed;
+        else if (value >= 0 && value < JogFeedPresets.Length)
+            JogFeedRate = JogFeedPresets[value];
+    }
+
+    partial void OnCustomFeedTextChanged(string value)
+    {
+        if (IsCustomFeed)
+            JogFeedRate = CustomFeed;
+    }
+
+    public bool IsFeed100 => JogFeedIndex == 0;
+    public bool IsFeed500 => JogFeedIndex == 1;
+    public bool IsFeed1000 => JogFeedIndex == 2;
+    public bool IsFeed2000 => JogFeedIndex == 3;
+    public bool IsCustomFeed => JogFeedIndex == CustomFeedIndex;
+
+    public double CustomFeed =>
+        double.TryParse(CustomFeedText, NumberStyles.Float, CultureInfo.CurrentCulture, out double feed) && feed > 0
+            ? feed
+            : 0.0;
+
+    /// <summary>Selects a jog feed preset by index (0..3=presets, 4=custom).</summary>
+    [RelayCommand]
+    private void SetFeedIndex(string? indexText)
+    {
+        if (!int.TryParse(indexText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int idx)
+            || idx < 0
+            || idx > CustomFeedIndex)
+            return;
+
+        JogFeedIndex = idx;
+        JogFeedRate = idx == CustomFeedIndex ? CustomFeed : JogFeedPresets[idx];
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCenterUsable))]
@@ -207,14 +319,40 @@ public partial class JogViewModel : ObservableObject
     /// from zero (0.001 … 10.0); this panel indexes the selector from one, with continuous first, so
     /// the preset is shifted by one. A negative or out-of-range index clamps to a usable step.
     /// </summary>
-    public void ApplyDefaults(int defaultStepIndex, double feedRate, bool stepMode)
+    /// <summary>
+    /// Applies the startup defaults from app configuration. The dialog lists the five preset steps
+    /// starting at zero (with <c>JogSteps.Length</c> meaning custom), while this panel puts
+    /// <see cref="ContinuousIndex"/> at zero, so every preset is shifted by one.
+    /// </summary>
+    public void ApplyDefaults(
+        int defaultStepIndex,
+        double feedRate,
+        bool stepMode,
+        string? customStepText = null,
+        string? customFeedText = null,
+        int? defaultFeedIndex = null)
     {
-        if (feedRate > 0)
-            JogFeedRate = feedRate;
+        if (!string.IsNullOrWhiteSpace(customFeedText))
+            CustomFeedText = customFeedText;
 
-        JogStepIndex = stepMode
-            ? Math.Clamp(defaultStepIndex, 0, JogSteps.Length - 1) + 1
-            : ContinuousIndex;
+        if (defaultFeedIndex is int fIdx && fIdx >= 0 && fIdx <= CustomFeedIndex)
+        {
+            JogFeedIndex = fIdx;
+            JogFeedRate = fIdx == CustomFeedIndex ? CustomFeed : JogFeedPresets[fIdx];
+        }
+        else if (feedRate > 0)
+        {
+            JogFeedRate = feedRate;
+        }
+
+        if (!string.IsNullOrWhiteSpace(customStepText))
+            CustomStepText = customStepText;
+
+        JogStepIndex = !stepMode
+            ? ContinuousIndex
+            : defaultStepIndex == JogSteps.Length
+                ? CustomStepIndex
+                : Math.Clamp(defaultStepIndex, 0, JogSteps.Length - 1) + 1;
     }
 
     // ── Probing dialog ──────────────────────────────────
@@ -246,6 +384,9 @@ public partial class JogViewModel : ObservableObject
 
     /// <inheritdoc cref="AxisAVisible" />
     public bool AxisCVisible => _status.HasAxisC;
+
+    /// <summary>True when the controller reports at least one rotary axis (A, B, or C).</summary>
+    public bool HasRotaryAxes => AxisAVisible || AxisBVisible || AxisCVisible;
 
     // ── X axis ──────────────────────────────────────────
 

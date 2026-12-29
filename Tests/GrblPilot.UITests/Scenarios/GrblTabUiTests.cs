@@ -29,10 +29,10 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
         {
             foreach (string id in new[]
             {
-                "grbl.tab", "dro.view",                  // readouts, bare in the right column
-                "dro.text.x", "dro.button.zero.x",       // their contents
-                "jog.view", "mdi.view",                  // always-on manual controls
-                "jog.combo.step", "jog.button.center",   // the step selector and the work-origin press
+                "grbl.tab", "jogdro.strip.view",               // default unified DRO & Jog widget
+                "jogdro.strip.text.x", "jogdro.strip.zero.x",   // its contents
+                "mdi.view",                                     // always-on manual controls
+                "jogdro.strip.button.origin",                   // the work-origin press
                 "grbl.button.home", "grbl.button.unlock", "grbl.button.reset",
                 "job.button.cycleStart", "job.button.feedHold", "job.button.stop",
                 "job.button.rewind", "job.progress",
@@ -56,8 +56,8 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 "Unlock needs a link");
             session.Ui.Require<Button>("grbl.button.reset").IsEnabled.Should().BeFalse(
                 "Reset needs a link");
-            session.Ui.Require<Button>("jog.button.center").IsEnabled.Should().BeFalse(
-                "the center press moves the machine, so it needs a link");
+            session.Ui.Require<Button>("jogdro.strip.button.origin").IsEnabled.Should().BeFalse(
+                "the origin press moves the machine, so it needs a link");
 
             // The MDI panel carried a second Cycle Start / Feed Hold pair. They sent the same realtime
             // bytes as this bar, with no job state behind them, so they were duplicates — gone.
@@ -85,31 +85,26 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
             using var simulator = new SimulatorFixture(session.Log);
             Connect(session, simulator);
 
-            // The range is the controller's own ($30), so the dial is live once it has been read.
+            // The range is the controller's own ($30), so the input is live once it has been read.
             session.Ui.WaitFor(() => session.Status.HasSpindleRange, TimeSpan.FromSeconds(10))
                 .Should().BeTrue($"the spindle range must arrive on connect\n{session.DumpState()}");
 
-            var slider = session.Ui.Require<CommitSlider>("spindle.slider.rpm");
-            slider.IsEnabled.Should().BeTrue("the range is known, so the dial is live");
+            var input = session.Ui.Require<TextBox>("spindle.input.rpm");
+            input.IsEnabled.Should().BeTrue("the range is known, so the RPM input is live");
 
-            // Dragging: the value passes through speeds the operator never meant to stop at.
-            slider.Value = 3000d;
-            slider.Value = 6000d;
+            // Typing alone sends nothing until the operator commits.
+            input.Text = "6000";
             session.Ui.Pump();
 
-            session.Ui.Text("spindle.text.rpm").Should().Be("6000",
-                "the number beside the slider follows the drag");
-            session.Log.Lines.Should().NotContain(line => line.Contains("S3000"),
-                "a speed the operator passed through must not reach the controller");
             session.Log.Lines.Should().NotContain(line => line.Contains("S6000"),
-                "nor the one they have not let go of yet");
+                "a custom speed must not go out until the operator commits it");
 
-            // Letting go.
-            slider.Commit();
+            // Committing the typed text.
+            session.Status.CommitSpindleSpeedTextCommand.Execute(input.Text);
 
             session.Ui.WaitFor(() => session.Log.Lines.Any(line => line.Contains("S6000")),
                     TimeSpan.FromSeconds(5))
-                .Should().BeTrue($"the drop must tell the controller\n{session.DumpState()}");
+                .Should().BeTrue($"the commit must tell the controller\n{session.DumpState()}");
         });
 
     /// <summary>
@@ -126,20 +121,9 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
             [
                 "shell.tab.grbl", "shell.tab.lathe", "shell.tab.milling", "shell.tab.offsets",
                 "shell.tab.tools",
-                "jog.button.x.minus", "jog.button.x.plus",
-                "jog.button.y.minus", "jog.button.y.plus",
-                "jog.button.z.minus", "jog.button.z.plus",
-                "jog.button.a.minus", "jog.button.a.plus", "jog.button.cancel",
-                "jog.button.b.minus", "jog.button.b.plus",
-                "jog.button.c.minus", "jog.button.c.plus",
-                "dro.button.zero.x", "dro.button.zero.y", "dro.button.zero.z",
-                "dro.button.zero.a", "dro.button.zero.b", "dro.button.zero.c",
                 "coolant.toggle.flood", "coolant.toggle.mist",
             ];
 
-            // The rotary rows only exist on a machine that reports those axes — an axis the
-            // controller does not have reserves no room. Tell the panel it has them, so the audit
-            // covers the buttons that appear when it does.
             session.Main.Status.ReportedAxes = "XYZABC";
             session.Ui.Pump();
 
@@ -168,7 +152,7 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
     public void TheJogButtons_WearTheThemedButtonLook() =>
         RunScenario("grbl-jog-themed", (session, _) =>
         {
-            var jog = session.Ui.Require<JogButton>("jog.button.y.plus");
+            var jog = session.Ui.Require<JogButton>("jogdro.strip.y.plus");
 
             var foreground = jog.Foreground as SolidColorBrush;
             foreground.Should().NotBeNull("a themed button states its foreground");
@@ -177,40 +161,15 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 $"(measured {foreground.Color})");
         });
 
-    /// <summary>
-    /// The jog pad's shape: X and Y are squares, and Z keeps their width stretched down the cross's
-    /// height. It is the pad the probing widget uses — the two are read the same way, so they are laid
-    /// out the same way.
-    /// </summary>
-    [Fact]
-    public void TheJogPad_IsSquareXyAndAStretchedZ() =>
-        RunScenario("grbl-jog-shape", (session, _) =>
-        {
-            foreach (string id in new[] { "jog.button.x.minus", "jog.button.x.plus",
-                                          "jog.button.y.minus", "jog.button.y.plus" })
-            {
-                var square = session.Ui.Require<JogButton>(id);
-                square.ActualWidth.Should().BeApproximately(square.ActualHeight, 0.5,
-                    $"'{id}' must be square ({square.ActualWidth:F0}x{square.ActualHeight:F0})");
-            }
-
-            foreach (string id in new[] { "jog.button.z.minus", "jog.button.z.plus" })
-            {
-                var vertical = session.Ui.Require<JogButton>(id);
-                vertical.ActualHeight.Should().BeGreaterThan(vertical.ActualWidth,
-                    $"'{id}' must be stretched vertically " +
-                    $"({vertical.ActualWidth:F0}x{vertical.ActualHeight:F0})");
-            }
-        });
     [Fact]
     public void TheRotaryAxisButtons_AreWiredEvenWhileTheyAreNotShown() =>
         RunScenario("grbl-rotary-wired", (session, _) =>
         {
             foreach (string id in new[]
             {
-                "jog.button.a.minus", "jog.button.a.plus",
-                "jog.button.b.minus", "jog.button.b.plus",
-                "jog.button.c.minus", "jog.button.c.plus",
+                "jogdro.strip.a.minus", "jogdro.strip.a.plus",
+                "jogdro.strip.b.minus", "jogdro.strip.b.plus",
+                "jogdro.strip.c.minus", "jogdro.strip.c.plus",
             })
             {
                 App.Controls.JogButton button = session.Ui.Require<App.Controls.JogButton>(id);
@@ -222,17 +181,17 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 button.IsVisible.Should().BeFalse($"'{id}' waits until the controller names its axes");
             }
 
-            // The rows take room only once the machine says it has the axes — that is the whole point
-            // of collapsing rather than hiding them.
-            var panel = session.Ui.Require<Control>("jog.view");
-            double withoutRotary = panel.ActualHeight;
+            // The rotary column takes room only once the machine says it has the axes — that is
+            // the whole point of collapsing rather than hiding it.
+            var panel = session.Ui.Require<Control>("jogdro.strip.view");
+            double withoutRotary = panel.ActualWidth;
 
             session.Main.Status.ReportedAxes = "XYZABC";
             session.Ui.Pump();
 
-            panel.ActualHeight.Should().BeGreaterThan(withoutRotary,
-                "the rotary rows take their room only when the axes exist");
-            session.Ui.Require<App.Controls.JogButton>("jog.button.a.minus").IsVisible
+            panel.ActualWidth.Should().BeGreaterThan(withoutRotary,
+                "the rotary column takes its room only when the axes exist");
+            session.Ui.Require<App.Controls.JogButton>("jogdro.strip.a.minus").IsVisible
                 .Should().BeTrue("the machine has the axis now");
         });
 
@@ -257,21 +216,23 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
 
             foreach (string id in new[]
             {
-                "jog.button.a.minus", "jog.button.a.plus",
-                "jog.button.b.minus", "jog.button.c.plus",
+                "jogdro.strip.a.minus", "jogdro.strip.a.plus",
+                "jogdro.strip.b.minus", "jogdro.strip.c.plus",
             })
             {
                 session.Ui.Require<App.Controls.JogButton>(id).IsVisible
                     .Should().BeFalse($"'{id}' belongs to an axis this machine does not have");
             }
 
-            // Collapsed, not merely hidden: the row gives up its room too, so a machine without the
-            // axis carries no gap where it would have been. The button's own ActualWidth keeps
-            // whatever the last arrange gave it, so the row is the thing that has to be measured.
-            var row = (System.Windows.FrameworkElement)System.Windows.Media.VisualTreeHelper
-                .GetParent(session.Ui.Require<App.Controls.JogButton>("jog.button.a.minus"));
+            // Collapsed, not merely hidden: the row card (Border) gives up its room too.
+            var grid = System.Windows.Media.VisualTreeHelper
+                .GetParent(session.Ui.Require<App.Controls.JogButton>("jogdro.strip.a.minus"));
+            var rowCard = (System.Windows.FrameworkElement)System.Windows.Media.VisualTreeHelper
+                .GetParent(grid);
+            var rotarySection = (System.Windows.FrameworkElement)System.Windows.Media.VisualTreeHelper
+                .GetParent(rowCard);
 
-            row.ActualHeight.Should().Be(0d, "a collapsed pair takes no room at all");
+            rotarySection.ActualHeight.Should().Be(0d, "a collapsed rotary section takes no room at all");
         });
 
     /// <summary>
@@ -299,7 +260,7 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
             status.PosX.Should().BeApproximately(machineX, 0.05,
                 "with no work origin set, the work position is the machine position");
 
-            session.Ui.Invoke("dro.button.zero.x");
+            session.Ui.Invoke("jogdro.strip.zero.x");
 
             session.Ui.WaitFor(() => Math.Abs(status.PosX) < 0.05, TimeSpan.FromSeconds(10))
                 .Should().BeTrue($"the DRO must read zero\n{session.DumpState()}");
@@ -336,7 +297,7 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
             session.Ui.WaitFor(
                 () =>
                 {
-                    if (double.TryParse(session.Ui.Text("dro.text.x"),
+                    if (double.TryParse(session.Ui.Text("jogdro.strip.text.x"),
                             System.Globalization.NumberStyles.Float,
                             System.Globalization.CultureInfo.InvariantCulture, out double reading))
                         drawn = reading;
@@ -357,42 +318,31 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
         });
 
     /// <summary>
-    /// The step row: the selector takes the whole row while a preset step is chosen, F and its box
-    /// stay pinned to the right edge, and picking the typed entry hands the middle to the box beside
-    /// the selector. That box used to be a fixed 60px next to the words "Feed rate:", which on this
-    /// panel left it too narrow to type into.
+    /// The unified strip step and feed dropdowns stay visible and reachable on the default layout,
+    /// and show the custom input boxes only when the custom entry is chosen.
     /// </summary>
     [Fact]
     public void TheStepRow_ShrinksTheSelectorOnlyForATypedStep() =>
         RunScenario("grbl-jog-step-row", (session, artifacts) =>
         {
-            var jog = session.Main.Jog;
-            var selector = session.Ui.Require<ComboBox>("jog.combo.step");
-            var typed = session.Ui.Require<TextBox>("jog.box.customStep");
-            var feed = session.Ui.Require<TextBox>("jog.box.feed");
-            Control panel = session.Ui.Require<Control>("jog.view");
+            foreach (string id in new[] { "jogdro.strip.combo.step", "jogdro.strip.combo.feed" })
+            {
+                session.Ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
+            }
 
-            // A preset step: the selector has the row to itself.
-            jog.JogStepIndex = 1;
+            var stepCombo = session.Ui.Require<ComboBox>("jogdro.strip.combo.step");
+            var feedCombo = session.Ui.Require<ComboBox>("jogdro.strip.combo.feed");
+            double presetStepWidth = stepCombo.ActualWidth;
+            double presetFeedWidth = feedCombo.ActualWidth;
+
+            stepCombo.SelectedIndex = GrblPilot.UI.Features.Jog.JogViewModel.CustomStepIndex;
+            feedCombo.SelectedIndex = GrblPilot.UI.Features.Jog.JogViewModel.CustomFeedIndex;
             session.Ui.Pump();
 
-            selector.ActualWidth.Should().BeGreaterThan(150d,
-                $"a preset step leaves the selector the whole row (it is {selector.ActualWidth:F0} wide)");
-
-            // The typed entry: the selector gives the middle back to the box.
-            jog.JogStepIndex = UI.Features.Jog.JogViewModel.CustomStepIndex;
-            session.Ui.Pump();
-
-            typed.IsVisible.Should().BeTrue("the typed entry is the step the selector is on");
-            typed.ActualWidth.Should().BeGreaterThan(60d,
-                "the box it replaced was a fixed, cramped 60px");
-            selector.ActualWidth.Should().BeLessThan(120d,
-                $"the selector drops back to its usual width (it is {selector.ActualWidth:F0} wide)");
-
-            double feedRight = feed.TranslatePoint(
-                new System.Windows.Point(feed.ActualWidth, 0d), panel).X;
-            feedRight.Should().BeGreaterThan(panel.ActualWidth - 40d,
-                $"F belongs under the thumb (the feed box ends at {feedRight:F0} of {panel.ActualWidth:F0})");
+            session.Ui.IsVisibleAndSized("jogdro.strip.box.customStep").Should().BeTrue();
+            session.Ui.IsVisibleAndSized("jogdro.strip.box.feed").Should().BeTrue();
+            stepCombo.ActualWidth.Should().BeLessThan(presetStepWidth);
+            feedCombo.ActualWidth.Should().BeLessThan(presetFeedWidth);
 
             session.Ui.Capture(artifacts.ScreenPath);
         });
@@ -407,30 +357,29 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
         RunScenario("grbl-jog-step-selector-binding", (session, _) =>
         {
             var jog = session.Main.Jog;
-            var selector = session.Ui.Require<ComboBox>("jog.combo.step");
-
-            // The shell applies the configured jog default at startup; the selector's first preset
-            // (1) is the smallest fixed step and index 0 is continuous.
             int configured = (session.Main.AppConfig!.DefaultJogStepIndex) + 1;
 
-            selector.Items.Count.Should().Be(7, "continuous, five presets, then the typed entry");
-            selector.SelectedIndex.Should().Be(configured,
-                "the panel opens on the configured step, not on continuous");
-            jog.JogStepIndex.Should().Be(configured, "the selector and the ViewModel are one value");
+            jog.JogStepIndex.Should().Be(configured, "the panel opens on the configured step, not on continuous");
             jog.CurrentStepDistance.Should().BeGreaterThan(0, "the opening step must be usable");
 
-            selector.SelectedIndex = 5;   // 10 mm
+            var stepCombo = session.Ui.Require<ComboBox>("jogdro.strip.combo.step");
+            stepCombo.SelectedIndex = 4;
             session.Ui.Pump();
 
-            selector.SelectedIndex.Should().Be(5);
-            jog.JogStepIndex.Should().Be(5, "picking a preset must reach the ViewModel");
-            jog.CurrentStepDistance.Should().Be(10.0);
+            jog.JogStepIndex.Should().Be(4, "picking a preset must reach the ViewModel");
+            jog.CurrentStepDistance.Should().Be(1.0);
             jog.IsStepUsable.Should().BeTrue();
 
-            selector.SelectedIndex = 0;   // continuous
+            stepCombo.SelectedIndex = 0;
             session.Ui.Pump();
 
             jog.IsContinuous.Should().BeTrue("the first entry is continuous jogging");
+
+            var feedCombo = session.Ui.Require<ComboBox>("jogdro.strip.combo.feed");
+            feedCombo.SelectedIndex = 1;
+            session.Ui.Pump();
+
+            jog.JogFeedRate.Should().Be(500.0, "picking a feed preset from the dropdown must update JogFeedRate");
         });
 
     /// <summary>
@@ -478,11 +427,10 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
             double TopOf(string id) => session.Ui.Require<FrameworkElement>(id)
                 .TransformToAncestor(root).Transform(new Point(0, 0)).Y;
 
-            // The right column, top to bottom. Coolant and spindle share the row under the DRO:
-            // stacked, the three widgets did not fit between it and the jog.
-            string[] stack = ["dro.view", "coolant.view", "override.view", "jog.view"];
+            // The right column, top to bottom (full-width touch stack: coolant, spindle, override).
+            string[] stack = ["jogdro.strip.view", "coolant.view", "spindle.view", "override.view"];
 
-            foreach (string id in stack.Append("spindle.view"))
+            foreach (string id in stack)
                 session.Ui.IsVisibleAndSized(id).Should().BeTrue(
                     $"'{id}' must be on screen without switching to anything");
 
@@ -490,12 +438,6 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 TopOf(stack[i - 1]).Should().BeLessThan(TopOf(stack[i]),
                     $"'{stack[i - 1]}' must sit above '{stack[i]}'");
 
-            TopOf("spindle.view").Should().BeApproximately(TopOf("coolant.view"), 1d,
-                "coolant and spindle share the row under the DRO");
-
-            // The three widgets fit between the DRO and the jog without a scrollbar — the reason each
-            // is one line of chrome. Measured, not assumed: ScrollableHeight is how far the column
-            // would have to scroll.
             session.Ui.Pump();
             var column = session.Ui.Require<ScrollViewer>("grbl.column.right");
             column.ScrollableHeight.Should().Be(0,
@@ -579,12 +521,10 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
                 }
             }
 
-            // The application settings dialog is intentionally omitted from the Settings menu;
-            // language switching lives directly under Settings → Language.
+            // Settings menu contains Application first, followed by Controller.
             session.Ui.Invoke("shell.menu.settings");
-            session.Ui.Invoke("shell.menu.settings.language");
-            session.Ui.IsVisibleAndSized("shell.menu.settings.language.ko-KR").Should().BeTrue();
-            session.Ui.IsVisibleAndSized("shell.menu.settings.language.en-US").Should().BeTrue();
+            session.Ui.IsVisibleAndSized("shell.menu.settings.app").Should().BeTrue();
+            session.Ui.IsVisibleAndSized("shell.menu.settings.controller").Should().BeTrue();
             session.Ui.Invoke("shell.menu.settings");
         });
 

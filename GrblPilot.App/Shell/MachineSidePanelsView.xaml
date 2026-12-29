@@ -7,62 +7,19 @@
              AutomationProperties.AutomationId="shell.machinePanels">
 
     <!--
-      The operator's columns, to the right of a screen's own content: the readouts and controls used
-      *while the machine moves* — the DRO they watch, the coolant/spindle/override widgets they adjust
-      mid-cut, the jog they hold, the MDI they type into — and, one column further left, what is set up
-      between moves (the program listing, THC, macros), with a rule between the two.
-
-      It is one view because two screens share it: the main screen, whose centre is the toolpath, and
-      the lathe console, whose centre is the console. Declaring order is placement in a DockPanel:
-      the first Right child takes the rightmost strip and the second sits to the left of it.
-
-      Both columns are 320 wide (2026-10-07). They were 420, which the DRO and the widgets do not need
-      — the width was going to the program/viewer in the middle. What sets the floor is the jog
-      direction pad: measured, a pad asks for 4×(key + 2×2 margin) + 8 (the gap before Z) + its own
-      padding, so the 68px keys (76 before) put the column at 310 — 320 leaves the pad room and keeps
-      every finger target well past the ~44px one needs. (The probing pad used to be the second such
-      floor; it is a modal dialog now, laid out there at its natural width.) The widgets that asked
-      for more were trimmed to fit rather than the column being left to them: the coolant's labels
-      moved above their toggles and then (2026-10-07) inside them — one two-row button per coolant,
-      filled to its half of the row — the MDI hint wraps, and the THC readout stopped fixing its own
-      width. (Measured at 420, before the trim: coolant 194.5 where its half column is 157 now,
-      MDI 365.6, THC 338.)
+      The operator's columns, to the right of a screen's own content.
+      Uses a vertically responsive Grid from the unified 6-axis DRO/Jog strip down through MDI.
+      Outer Grid puts the optional THC monitor in an Auto column so the main Jog~MDI column (*)
+      always stretches to fill whatever width the splitter gives it.
     -->
-    <DockPanel>
-        <DockPanel DockPanel.Dock="Right" Width="320" Margin="6,0,0,0">
-            <!-- MDI input — bottom of the rightmost column. -->
-            <mdi:MDIView DockPanel.Dock="Bottom" DataContext="{Binding MDI}" />
-            <!-- Jog — the most used manual control, so it is never hidden behind a quick tab.
-                 Wrapped in a ScrollViewer so a short window scrolls instead of squashing the buttons. -->
-            <ScrollViewer DockPanel.Dock="Bottom" Margin="0,2,0,0">
-                <jog:JogView DataContext="{Binding Jog}" />
-            </ScrollViewer>
-
-            <!-- What is left above the jog: the DRO, then the machine widgets (coolant, spindle,
-                 overrides). Auto, not Visible: the stack fits, and a permanent bar beside three widgets
-                 is noise. Coolant and spindle share a row — stacked, the three of them were taller than
-                 the room the DRO and the jog leave. -->
-            <ScrollViewer AutomationProperties.AutomationId="grbl.column.right"
-                          VerticalScrollBarVisibility="Auto">
-                <StackPanel>
-                    <machineStatus:DROControl DataContext="{Binding Status}" />
-                    <Grid Margin="0,2,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="6" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <machineStatus:CoolantPanelView Grid.Column="0" DataContext="{Binding Status}" />
-                        <machineStatus:SpindlePanelView Grid.Column="2" DataContext="{Binding Status}" />
-                    </Grid>
-                    <machineStatus:OverrideView DataContext="{Binding Status.Overrides}"
-                                                Margin="0,2,0,0" />
-                </StackPanel>
-            </ScrollViewer>
-        </DockPanel>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
         <!-- ── Widget column: THC monitor (only takes space while THC signals are reported) ── -->
-        <Border DockPanel.Dock="Right" Width="320" Margin="6,0,0,0"
+        <Border Grid.Column="0" Width="320" Margin="0,0,6,0"
                 BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1,0,0,0"
                 Visibility="{Binding THCMonitor.IsVisible, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
             <Grid Margin="4">
@@ -70,5 +27,27 @@
                                               VerticalAlignment="Top" />
             </Grid>
         </Border>
-    </DockPanel>
+
+        <Grid Grid.Column="1" Margin="4,0,0,0"
+              AutomationProperties.AutomationId="grbl.column.right">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="3.7*" MinHeight="330" />
+                <RowDefinition Height="0.85*" MinHeight="56" />
+                <RowDefinition Height="1.35*" MinHeight="96" />
+                <RowDefinition Height="2.05*" MinHeight="148" />
+                <RowDefinition Height="0.8*" MinHeight="52" />
+            </Grid.RowDefinitions>
+
+            <!-- Unified 6-Axis Inline Strip widget -->
+            <jog:UnifiedJogDroStripView Grid.Row="0" />
+
+            <!-- Machine controls: Coolant, Spindle, Overrides (full-width touch stack) -->
+            <machineStatus:CoolantPanelView Grid.Row="1" DataContext="{Binding Status}" Margin="0,4,0,0" />
+            <machineStatus:SpindlePanelView Grid.Row="2" DataContext="{Binding Status}" Margin="0,4,0,0" />
+            <machineStatus:OverrideView Grid.Row="3" DataContext="{Binding Status.Overrides}" Margin="0,4,0,0" />
+
+            <!-- MDI input — bottom of the rightmost column. -->
+            <mdi:MDIView Grid.Row="4" DataContext="{Binding MDI}" />
+        </Grid>
+    </Grid>
 </UserControl>

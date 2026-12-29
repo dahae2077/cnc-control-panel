@@ -5,7 +5,7 @@
              AutomationProperties.AutomationId="language.view">
 
     <StackPanel Margin="8">
-        <TextBlock Text="{DynamicResource Language_Select}" FontWeight="Bold" FontSize="14"
+        <TextBlock Text="{DynamicResource Language_Select}" FontWeight="Bold" FontSize="17"
                    Margin="0,0,0,8" />
         <ComboBox ItemsSource="{Binding Languages}"
                   SelectedItem="{Binding SelectedLanguage}"

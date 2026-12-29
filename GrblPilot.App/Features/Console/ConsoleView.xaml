@@ -26,7 +26,7 @@
         <!-- Output area. The status poll is not logged line by line (that would be four lines a
              second); the machine state lives in the status lamp next to the DRO. -->
         <ListBox x:Name="OutputListBox" ItemsSource="{Binding OutputLog}" Margin="0"
-                 FontFamily="Consolas" FontSize="11"
+                 FontFamily="Consolas" FontSize="14"
                  AutomationProperties.AutomationId="console.list">
             <ListBox.ItemTemplate>
                 <DataTemplate>

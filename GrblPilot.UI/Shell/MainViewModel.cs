@@ -55,6 +55,7 @@ using GrblPilot.UI.Features.Probing;
 using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.Tools;
 using GrblPilot.UI.Features.Viewer;
+using GrblPilot.UI.Features.Workspace;
 using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Shell;
@@ -75,7 +76,8 @@ public partial class MainViewModel : ObservableObject
         IModalState modalState,
         IShellNavigation navigation,
         IDiagnosticsService? diagnostics = null,
-        IUiDispatcher? dispatcher = null)
+        IUiDispatcher? dispatcher = null,
+        IAppConfigService? config = null)
     {
         ArgumentNullException.ThrowIfNull(features);
         ArgumentNullException.ThrowIfNull(modalState);
@@ -83,6 +85,14 @@ public partial class MainViewModel : ObservableObject
 
         _diagnostics = diagnostics;
         _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
+        _config = config;
+
+        _rightPanelWidth = Math.Clamp(
+            _config?.GetDouble(LayoutConfigSection, RightPanelWidthKey, DefaultRightPanelWidth) ?? DefaultRightPanelWidth,
+            MinRightPanelWidth, MaxRightPanelWidth);
+        _programSplitRatio = Math.Clamp(
+            _config?.GetDouble(LayoutConfigSection, ProgramSplitRatioKey, DefaultProgramSplitRatio) ?? DefaultProgramSplitRatio,
+            MinProgramSplitRatio, MaxProgramSplitRatio);
 
         if (_diagnostics is not null)
         {
@@ -116,6 +126,7 @@ public partial class MainViewModel : ObservableObject
         THCMonitor = features.Optional<THCMonitorViewModel>();
         Language = features.Optional<LanguageViewModel>();
         GCodeViewer = features.Optional<GCodeViewerViewModel>();
+        Workspace = features.Optional<WorkspaceHostViewModel>();
         ToolWindows = features.Optional<ToolWindowsViewModel>();
 
         // The jog panel's probing button asks the shell for the probing dialog: the button is the jog
@@ -135,7 +146,21 @@ public partial class MainViewModel : ObservableObject
 
         FollowTheMachineLine();
         FollowJogDefaults();
+        FollowJobLock();
         ShowTheLinkInTheTitle();
+    }
+
+    private void FollowJobLock()
+    {
+        if (Workspace is null)
+            return;
+
+        Workspace.SetJobRunning(!Job.IsNotRunning);
+        Job.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(JobViewModel.IsNotRunning))
+                Workspace.SetJobRunning(!Job.IsNotRunning);
+        };
     }
 
     /// <summary>
@@ -158,7 +183,10 @@ public partial class MainViewModel : ObservableObject
         AppConfig.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(AppConfigViewModel.DefaultJogStepIndex)
+                or nameof(AppConfigViewModel.DefaultJogCustomStep)
                 or nameof(AppConfigViewModel.DefaultJogFeedRate)
+                or nameof(AppConfigViewModel.DefaultJogFeedIndex)
+                or nameof(AppConfigViewModel.DefaultJogCustomFeed)
                 or nameof(AppConfigViewModel.IsJogStepMode))
             {
                 ApplyJogDefaults();
@@ -167,8 +195,13 @@ public partial class MainViewModel : ObservableObject
     }
 
     private void ApplyJogDefaults() =>
-        Jog.ApplyDefaults(AppConfig!.DefaultJogStepIndex, AppConfig.DefaultJogFeedRate,
-            AppConfig.IsJogStepMode);
+        Jog.ApplyDefaults(
+            AppConfig!.DefaultJogStepIndex,
+            AppConfig.DefaultJogFeedRate,
+            AppConfig.IsJogStepMode,
+            AppConfig.DefaultJogCustomStep,
+            AppConfig.DefaultJogCustomFeed,
+            AppConfig.DefaultJogFeedIndex);
 
     /// <summary>
     /// Puts the link in the window title while a controller is connected — <c>COM3</c> for a serial
@@ -298,6 +331,9 @@ public partial class MainViewModel : ObservableObject
     // GCode Viewer
     public GCodeViewerViewModel? GCodeViewer { get; }
 
+    // Docking workspace (optional)
+    public WorkspaceHostViewModel? Workspace { get; }
+
     // Auxiliary windows (About / errors / connection settings / language)
     public ToolWindowsViewModel? ToolWindows { get; }
 
@@ -349,6 +385,47 @@ public partial class MainViewModel : ObservableObject
 
     private readonly IDiagnosticsService? _diagnostics;
     private readonly IUiDispatcher _dispatcher;
+    private readonly IAppConfigService? _config;
+
+    // ── Classic-mode splitter persistence ────────────────
+
+    private const string LayoutConfigSection = "Layout";
+    private const string RightPanelWidthKey = "RightPanelWidth";
+    private const string ProgramSplitRatioKey = "ProgramSplitRatio";
+
+    private const double MinRightPanelWidth = 320;
+    private const double MaxRightPanelWidth = 760;
+    private const double DefaultRightPanelWidth = MaxRightPanelWidth;
+
+    private const double MinProgramSplitRatio = 0.15;
+    private const double MaxProgramSplitRatio = 0.85;
+    private const double DefaultProgramSplitRatio = 0.5;
+
+    [ObservableProperty]
+    private double _rightPanelWidth = DefaultRightPanelWidth;
+
+    [ObservableProperty]
+    private double _programSplitRatio = DefaultProgramSplitRatio;
+
+    partial void OnRightPanelWidthChanged(double value)
+    {
+        if (_config is null || double.IsNaN(value) || value <= 0)
+            return;
+
+        double clamped = Math.Clamp(value, MinRightPanelWidth, MaxRightPanelWidth);
+        _config.SetDouble(LayoutConfigSection, RightPanelWidthKey, clamped);
+        _config.Save();
+    }
+
+    partial void OnProgramSplitRatioChanged(double value)
+    {
+        if (_config is null || double.IsNaN(value) || value <= 0 || value >= 1)
+            return;
+
+        double clamped = Math.Clamp(value, MinProgramSplitRatio, MaxProgramSplitRatio);
+        _config.SetDouble(LayoutConfigSection, ProgramSplitRatioKey, clamped);
+        _config.Save();
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DiagnosticIssueCount))]

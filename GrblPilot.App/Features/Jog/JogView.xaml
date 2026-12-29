@@ -36,7 +36,7 @@
                 <DataTrigger Value="True"
                              Binding="{Binding IsKeyboardFocused,
                                  RelativeSource={RelativeSource AncestorType=UserControl}}">
-                    <Setter Property="BorderBrush" Value="#3E9BFF" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -59,7 +59,7 @@
                  returns X/Y to the work origin. The center press is a jog (two $J= moves), not a G0,
                  so it stays on the same flow-control and stop path as the arrow keys. -->
             <Grid Grid.Row="0" Margin="0,0,0,4">
-                <TextBlock Text="{DynamicResource Grbl_QuickJog}" FontWeight="Bold" FontSize="15"
+                <TextBlock Text="{DynamicResource Grbl_QuickJog}" FontWeight="Bold" FontSize="18"
                            VerticalAlignment="Center" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <!-- The way into probing, which is now a modal (2026-11-14): probing is a machine
@@ -155,28 +155,28 @@
                      column visible without scrolling on a Full HD maximized display (1920×1040). -->
                 <controls:JogButton Grid.Row="0" Grid.Column="1" Content="+Y"
                                     Width="58" Height="58" Margin="2"
-                                    FontSize="17" FontWeight="Bold"
+                                    FontSize="20" FontWeight="Bold"
                                     PressCommand="{Binding JogYPlusCommand}"
                                     ReleaseCommand="{Binding JogStopCommand}"
                                     IsEnabled="{Binding IsStepUsable}"
                                     AutomationProperties.AutomationId="jog.button.y.plus" />
                 <controls:JogButton Grid.Row="1" Grid.Column="0" Content="-X"
                                     Width="58" Height="58" Margin="2"
-                                    FontSize="17" FontWeight="Bold"
+                                    FontSize="20" FontWeight="Bold"
                                     PressCommand="{Binding JogXMinusCommand}"
                                     ReleaseCommand="{Binding JogStopCommand}"
                                     IsEnabled="{Binding IsStepUsable}"
                                     AutomationProperties.AutomationId="jog.button.x.minus" />
                 <controls:JogButton Grid.Row="1" Grid.Column="2" Content="+X"
                                     Width="58" Height="58" Margin="2"
-                                    FontSize="17" FontWeight="Bold"
+                                    FontSize="20" FontWeight="Bold"
                                     PressCommand="{Binding JogXPlusCommand}"
                                     ReleaseCommand="{Binding JogStopCommand}"
                                     IsEnabled="{Binding IsStepUsable}"
                                     AutomationProperties.AutomationId="jog.button.x.plus" />
                 <controls:JogButton Grid.Row="2" Grid.Column="1" Content="-Y"
                                     Width="58" Height="58" Margin="2"
-                                    FontSize="17" FontWeight="Bold"
+                                    FontSize="20" FontWeight="Bold"
                                     PressCommand="{Binding JogYMinusCommand}"
                                     ReleaseCommand="{Binding JogStopCommand}"
                                     IsEnabled="{Binding IsStepUsable}"
@@ -195,14 +195,14 @@
                     </Grid.RowDefinitions>
                     <controls:JogButton Grid.Row="0" Content="+Z"
                                         Width="58" Height="Auto" VerticalAlignment="Stretch" Margin="2"
-                                        FontSize="17" FontWeight="Bold"
+                                        FontSize="20" FontWeight="Bold"
                                         PressCommand="{Binding JogZPlusCommand}"
                                         ReleaseCommand="{Binding JogStopCommand}"
                                         IsEnabled="{Binding IsStepUsable}"
                                         AutomationProperties.AutomationId="jog.button.z.plus" />
                     <controls:JogButton Grid.Row="1" Content="-Z"
                                         Width="58" Height="Auto" VerticalAlignment="Stretch" Margin="2"
-                                        FontSize="17" FontWeight="Bold"
+                                        FontSize="20" FontWeight="Bold"
                                         PressCommand="{Binding JogZMinusCommand}"
                                         ReleaseCommand="{Binding JogStopCommand}"
                                         IsEnabled="{Binding IsStepUsable}"
@@ -219,13 +219,13 @@
                 <StackPanel Orientation="Horizontal"
                             Visibility="{Binding AxisAVisible, Converter={StaticResource BoolToVisibility}}">
                     <controls:JogButton Content="-A" Width="68" Height="48" Margin="2"
-                                        FontSize="18" FontWeight="Bold"
+                                        FontSize="21" FontWeight="Bold"
                                         PressCommand="{Binding JogAMinusCommand}"
                                         ReleaseCommand="{Binding JogStopCommand}"
                                         IsEnabled="{Binding IsStepUsable}"
                                         AutomationProperties.AutomationId="jog.button.a.minus" />
                     <controls:JogButton Content="+A" Width="68" Height="48" Margin="2"
-                                        FontSize="18" FontWeight="Bold"
+                                        FontSize="21" FontWeight="Bold"
                                         PressCommand="{Binding JogAPlusCommand}"
                                         ReleaseCommand="{Binding JogStopCommand}"
                                         IsEnabled="{Binding IsStepUsable}"
@@ -236,7 +236,7 @@
                      button sizes itself to 71.8 with that label, so the 68px key width clipped it to
                      "Cance" (the same defect the MDI send button had). -->
                 <Button Content="{DynamicResource Common_CancelButton}" Height="44"
-                        Margin="16,2,2,0" FontSize="15"
+                        Margin="16,2,2,0" FontSize="18"
                         Command="{Binding JogCancelCommand}"
                         IsEnabled="{Binding IsJogging}"
                         AutomationProperties.AutomationId="jog.button.cancel" />
@@ -246,13 +246,13 @@
             <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,2,0,0"
                         Visibility="{Binding AxisBVisible, Converter={StaticResource BoolToVisibility}}">
                 <controls:JogButton Content="-B" Width="68" Height="48" Margin="2"
-                                    FontSize="18" FontWeight="Bold"
+                                    FontSize="21" FontWeight="Bold"
                                     PressCommand="{Binding JogBMinusCommand}"
                                     ReleaseCommand="{Binding JogStopCommand}"
                                     IsEnabled="{Binding IsStepUsable}"
                                     AutomationProperties.AutomationId="jog.button.b.minus" />
                 <controls:JogButton Content="+B" Width="68" Height="48" Margin="2"
-                                    FontSize="18" FontWeight="Bold"
+                                    FontSize="21" FontWeight="Bold"
                                     PressCommand="{Binding JogBPlusCommand}"
                                     ReleaseCommand="{Binding JogStopCommand}"
                                     IsEnabled="{Binding IsStepUsable}"
@@ -263,13 +263,13 @@
             <StackPanel Grid.Row="5" Orientation="Horizontal" Margin="0,2,0,0"
                         Visibility="{Binding AxisCVisible, Converter={StaticResource BoolToVisibility}}">
                 <controls:JogButton Content="-C" Width="68" Height="48" Margin="2"
-                                    FontSize="18" FontWeight="Bold"
+                                    FontSize="21" FontWeight="Bold"
                                     PressCommand="{Binding JogCMinusCommand}"
                                     ReleaseCommand="{Binding JogStopCommand}"
                                     IsEnabled="{Binding IsStepUsable}"
                                     AutomationProperties.AutomationId="jog.button.c.minus" />
                 <controls:JogButton Content="+C" Width="68" Height="48" Margin="2"
-                                    FontSize="18" FontWeight="Bold"
+                                    FontSize="21" FontWeight="Bold"
                                     PressCommand="{Binding JogCPlusCommand}"
                                     ReleaseCommand="{Binding JogStopCommand}"
                                     IsEnabled="{Binding IsStepUsable}"

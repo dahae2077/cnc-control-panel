@@ -58,27 +58,38 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
             AssertMenu(session, "shell.menu.camera",
                 "shell.menu.camera.open", "shell.menu.camera.capture");
             AssertMenu(session, "shell.menu.settings",
-                "shell.menu.settings.controller", "shell.menu.settings.theme", "shell.menu.settings.language");
+                "shell.menu.settings.app", "shell.menu.settings.controller");
             AssertMenu(session, "shell.menu.help",
                 "shell.menu.help.wiki", "shell.menu.help.about");
 
-            // The language submenu lives under Settings and marks the active culture.
-            session.Ui.Invoke("shell.menu.settings");
-            session.Ui.Invoke("shell.menu.settings.language");
-            session.Ui.IsVisibleAndSized("shell.menu.settings.language.ko-KR").Should().BeTrue();
-            session.Ui.IsVisibleAndSized("shell.menu.settings.language.en-US").Should().BeTrue();
-            session.Ui.Require<MenuItem>("shell.menu.settings.language.ko-KR").IsChecked.Should().BeTrue();
-            session.Ui.Require<MenuItem>("shell.menu.settings.language.en-US").IsChecked.Should().BeFalse();
+            // Theme, Language, and Layout were moved into the Application Options dialog.
+            var settingsMenu = session.Ui.Require<MenuItem>("shell.menu.settings");
+            settingsMenu.Items.Count.Should().Be(2);
+            (settingsMenu.Items[0] as MenuItem)?.GetValue(System.Windows.Automation.AutomationProperties.AutomationIdProperty)
+                .Should().Be("shell.menu.settings.app");
 
-            // Switching language moves the checkmark.
-            session.Ui.Invoke("shell.menu.settings.language.en-US");
-            session.Ui.Invoke("shell.menu.settings");
-            session.Ui.Invoke("shell.menu.settings.language");
-            session.Ui.Require<MenuItem>("shell.menu.settings.language.ko-KR").IsChecked.Should().BeFalse();
-            session.Ui.Require<MenuItem>("shell.menu.settings.language.en-US").IsChecked.Should().BeTrue();
+            // Language switching lives in the Application Options dialog now.
+            session.Ui.RunModal(
+                () =>
+                {
+                    session.Ui.Invoke("shell.menu.settings");
+                    session.Ui.Invoke("shell.menu.settings.app");
+                },
+                window =>
+                {
+                    session.Ui.Pump();
+                    var dialogUi = new Ui(window);
+                    var combo = dialogUi.Require<ComboBox>("appconfig.combo.language");
+                    combo.SelectedIndex.Should().Be(0);
 
-            // Restore default language before capturing the chrome.
-            session.Ui.Invoke("shell.menu.settings.language.ko-KR");
+                    combo.SelectedIndex = 1;
+                    session.Ui.Pump();
+                    session.Main.AppConfig!.SelectedLanguageIndex.Should().Be(1);
+
+                    // Restore default language before capturing the chrome.
+                    combo.SelectedIndex = 0;
+                    session.Ui.Pump();
+                });
 
             // The chrome itself, for the vision pass: what is left above the tabs. Captured before the
             // menu items are opened — opening and closing one leaves it highlighted, which is a harness

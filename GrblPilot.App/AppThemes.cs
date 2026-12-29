@@ -39,6 +39,14 @@ public static class AppThemes
     private const string ContentPanelsUri =
         "pack://application:,,,/GrblPilot.App;component/Controls/ContentPanels.xaml";
 
+    /// <summary>Application-wide default typography sized for senior operators.</summary>
+    private const string TypographyUri =
+        "pack://application:,,,/GrblPilot.App;component/Themes/Typography.xaml";
+
+    /// <summary>Shared widget styles (DRO, Jog, Job bar, Spindle, Coolant, AppConfig, charts).</summary>
+    private const string WidgetStylesUri =
+        "pack://application:,,,/GrblPilot.App;component/Themes/WidgetStyles.xaml";
+
     /// <summary>Colour palettes swapped at runtime by <c>WpfThemeService</c>.</summary>
     private const string DarkPaletteUri =
         "pack://application:,,,/GrblPilot.App;component/Themes/Dark.xaml";
@@ -63,10 +71,12 @@ public static class AppThemes
 
         _activePalette = Include(DarkPaletteUri);
         app.Resources.MergedDictionaries.Add(_activePalette);
+        app.Resources.MergedDictionaries.Add(Include(TypographyUri));
         app.Resources.MergedDictionaries.Add(Include(ConvertersUri));
         app.Resources.MergedDictionaries.Add(Include(ControlsUri));
         app.Resources.MergedDictionaries.Add(Include(TouchTabsUri));
         app.Resources.MergedDictionaries.Add(Include(ContentPanelsUri));
+        app.Resources.MergedDictionaries.Add(Include(WidgetStylesUri));
         _installed = true;
     }
 

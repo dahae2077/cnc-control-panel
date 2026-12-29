@@ -70,14 +70,14 @@
         </StackPanel>
 
         <TextBlock DockPanel.Dock="Top" Text="{Binding SelectedOffsetName}"
-                   FontSize="17" FontWeight="SemiBold" Margin="0,0,0,12"
+                   FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"
                    Foreground="{StaticResource PanelTextSecondaryBrush}"
                    AutomationProperties.AutomationId="offset.text.selected" />
 
         <!-- What the last read or save did. MinHeight keeps the line's room so the cards below do not
              move when a message appears. -->
         <TextBlock DockPanel.Dock="Bottom" MinHeight="18" Margin="2,8,2,0"
-                   Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="13"
+                   Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="16"
                    Foreground="{StaticResource PanelTextMutedBrush}"
                    AutomationProperties.AutomationId="offset.text.status" />
 

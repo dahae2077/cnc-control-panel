@@ -197,6 +197,47 @@ public class MDIViewModelTests : IDisposable
         vm.MdiText.Should().Be("G0 Y10");
     }
 
+    [Fact]
+    public async Task MDIViewModel_History_OnlyRemembersSuccessfulCommands()
+    {
+        var controller = NSubstitute.Substitute.For<IControllerProtocol>();
+        controller.SendAndWaitAsync("G0 X10", Arg.Any<CancellationToken>()).Returns("ok");
+        controller.SendAndWaitAsync("G999", Arg.Any<CancellationToken>()).Returns("error:20");
+        controller.SendAndWaitAsync("G1 X5", Arg.Any<CancellationToken>()).Returns("ALARM:1");
+
+        var vm = new MDIViewModel(controller);
+
+        await Send(vm, "G0 X10");
+        await Send(vm, "G999");
+        await Send(vm, "G1 X5");
+
+        vm.CommandHistory.Should().Equal("G0 X10");
+        vm.HasCommandHistory.Should().BeTrue();
+
+        vm.RecallPreviousCommand.Execute(null);
+        vm.MdiText.Should().Be("G0 X10");
+    }
+
+    [Fact]
+    public async Task MDIViewModel_CommandHistory_IsNewestFirst_Deduplicated_AndSelectable()
+    {
+        var vm = _services.GetRequiredService<MDIViewModel>();
+
+        await Send(vm, "G0X10");
+        await Send(vm, "M3S1000");
+        await Send(vm, "G0 X10");
+
+        vm.CommandHistory.Should().Equal("G0 X10", "M3 S1000");
+        vm.HasCommandHistory.Should().BeTrue();
+
+        vm.ToggleHistoryCommand.Execute(null);
+        vm.IsHistoryOpen.Should().BeTrue();
+
+        vm.SelectHistoryCommandCommand.Execute("M3S1000");
+        vm.MdiText.Should().Be("M3 S1000");
+        vm.IsHistoryOpen.Should().BeFalse();
+    }
+
     public void Dispose()
     {
         _services.Dispose();

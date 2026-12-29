@@ -15,7 +15,7 @@
       sizes itself to its labels, so a global change would move that column.
     -->
     <Style x:Key="FieldLabel" TargetType="{x:Type TextBlock}">
-        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontSize" Value="18" />
         <Setter Property="Foreground" Value="{StaticResource PanelTextSecondaryBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,10,0" />
@@ -25,7 +25,7 @@
 
     <!-- A label that sits over a box rather than beside it, so the box can be narrow. -->
     <Style x:Key="FieldCaption" TargetType="{x:Type TextBlock}">
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="15.5" />
         <Setter Property="Foreground" Value="{StaticResource PanelTextSecondaryBrush}" />
         <Setter Property="TextWrapping" Value="Wrap" />
         <Setter Property="Margin" Value="0,0,0,2" />
@@ -34,8 +34,8 @@
     <!-- A compact field: 28px, no clear button, no focus chrome. -->
     <Style x:Key="TouchFieldCompact" TargetType="{x:Type TextBox}"
            BasedOn="{StaticResource {x:Type TextBox}}">
-        <Setter Property="Height" Value="28" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="FontSize" Value="16" />
         <Setter Property="Padding" Value="4,0" />
         <Setter Property="TextAlignment" Value="Right" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -53,7 +53,7 @@
            BasedOn="{StaticResource {x:Type TextBox}}">
         <Setter Property="Width" Value="56" />
         <Setter Property="Height" Value="28" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="16" />
         <Setter Property="Padding" Value="4,0" />
         <Setter Property="TextAlignment" Value="Right" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -68,17 +68,18 @@
     -->
     <Style x:Key="MillingChip" TargetType="{x:Type RadioButton}"
            BasedOn="{StaticResource {x:Type RadioButton}}">
-        <Setter Property="FontSize" Value="13" />
-        <Setter Property="MinHeight" Value="30" />
-        <Setter Property="Margin" Value="0,0,6,4" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="Margin" Value="0,0,6,2" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
 
     <!-- A chip with a picture: still a fingertip target, but two of them fit in the column. -->
     <Style x:Key="MillingTile" TargetType="{x:Type RadioButton}"
            BasedOn="{StaticResource TouchRadio}">
-        <Setter Property="FontSize" Value="13" />
-        <Setter Property="Margin" Value="0,0,6,2" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="MinHeight" Value="38" />
+        <Setter Property="Margin" Value="0,0,4,2" />
     </Style>
 
 </ResourceDictionary>

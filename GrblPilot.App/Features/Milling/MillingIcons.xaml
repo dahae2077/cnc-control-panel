@@ -28,9 +28,9 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <SolidColorBrush x:Key="Milling_IconOutlineBrush" Color="#C8C8C8" />
-    <SolidColorBrush x:Key="Milling_IconAreaBrush" Color="#9A9A9A" />
-    <SolidColorBrush x:Key="Milling_IconPathBrush" Color="#5FA8F0" />
+    <SolidColorBrush x:Key="Milling_IconOutlineBrush" Color="#A9B7C7" />
+    <SolidColorBrush x:Key="Milling_IconAreaBrush" Color="#7E8FA3" />
+    <SolidColorBrush x:Key="Milling_IconPathBrush" Color="#60A5FA" />
 
     <!-- Facing: the area marked out (dashed), and a raster that runs half a cutter past every edge. -->
     <DrawingImage x:Key="Milling_IconFace">

@@ -142,7 +142,7 @@
                             <!-- What the drawing is holding, when it is holding one of the job's own:
                                  the same button then saves over that row. -->
                             <TextBlock Text="{Binding EditingText}" TextWrapping="Wrap"
-                                       FontSize="13" Margin="0,4,0,4"
+                                       FontSize="16" Margin="0,4,0,4"
                                        Foreground="{StaticResource PanelTextPrimaryBrush}"
                                        Visibility="{Binding IsEditing,
                                                     Converter={StaticResource BoolToVisibility}}"
@@ -207,12 +207,12 @@
                                     </Grid.ColumnDefinitions>
 
                                     <TextBlock Grid.Column="0" Text="{Binding Number}"
-                                               Width="22" FontSize="14" FontWeight="Bold"
+                                               Width="22" FontSize="17" FontWeight="Bold"
                                                VerticalAlignment="Top" Margin="0,1,0,0"
                                                Foreground="{StaticResource PanelTextMutedBrush}" />
 
                                     <StackPanel Grid.Column="1">
-                                        <TextBlock Text="{Binding Caption}" FontSize="13"
+                                        <TextBlock Text="{Binding Caption}" FontSize="16"
                                                    TextWrapping="Wrap"
                                                    Foreground="{StaticResource PanelTextPrimaryBrush}" />
                                         <!-- Stretched: a step card is a strip, and keeping the block's

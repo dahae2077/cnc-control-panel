@@ -91,12 +91,12 @@
                                     </Grid.ColumnDefinitions>
 
                                     <TextBlock Grid.Column="0" Text="{Binding Number}"
-                                               Width="22" FontSize="14" FontWeight="Bold"
+                                               Width="22" FontSize="17" FontWeight="Bold"
                                                VerticalAlignment="Center"
                                                Foreground="{StaticResource PanelTextMutedBrush}" />
 
                                     <TextBlock Grid.Column="1" Text="{Binding Text}"
-                                               FontSize="14" TextWrapping="Wrap"
+                                               FontSize="17" TextWrapping="Wrap"
                                                VerticalAlignment="Center"
                                                Foreground="{StaticResource PanelTextPrimaryBrush}" />
 

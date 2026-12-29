@@ -195,7 +195,7 @@
                         ToolTip="{DynamicResource Viewer_ViewXYTip}"
                         AutomationProperties.Name="XY"
                         AutomationProperties.AutomationId="viewer.button.view.xy">
-                    <TextBlock Text="XY" FontSize="11" FontWeight="SemiBold"
+                    <TextBlock Text="XY" FontSize="14" FontWeight="SemiBold"
                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                 </Button>
                 <Button Style="{StaticResource ViewerIconButton}" Width="30"
@@ -203,7 +203,7 @@
                         ToolTip="{DynamicResource Viewer_ViewXZTip}"
                         AutomationProperties.Name="XZ"
                         AutomationProperties.AutomationId="viewer.button.view.xz">
-                    <TextBlock Text="XZ" FontSize="11" FontWeight="SemiBold"
+                    <TextBlock Text="XZ" FontSize="14" FontWeight="SemiBold"
                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                 </Button>
                 <Button Style="{StaticResource ViewerIconButton}" Width="30"
@@ -211,7 +211,7 @@
                         ToolTip="{DynamicResource Viewer_ViewYZTip}"
                         AutomationProperties.Name="YZ"
                         AutomationProperties.AutomationId="viewer.button.view.yz">
-                    <TextBlock Text="YZ" FontSize="11" FontWeight="SemiBold"
+                    <TextBlock Text="YZ" FontSize="14" FontWeight="SemiBold"
                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                 </Button>
 
@@ -371,11 +371,11 @@
                         AutomationProperties.AutomationId="viewer.playback.position" />
 
                 <TextBlock Text="{Binding PlaybackClock}" FontFamily="Consolas" Foreground="{DynamicResource AppTextPrimaryBrush}"
-                           FontSize="14" MinWidth="96" VerticalAlignment="Center" Margin="0,0,14,0"
+                           FontSize="17" MinWidth="96" VerticalAlignment="Center" Margin="0,0,14,0"
                            AutomationProperties.AutomationId="viewer.playback.clock" />
 
                 <TextBlock Text="{DynamicResource Viewer_PlaybackSpeed}" Foreground="{DynamicResource AppTextSecondaryBrush}"
-                           FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0" />
+                           FontSize="16" VerticalAlignment="Center" Margin="0,0,6,0" />
 
                 <controls:NumericField Width="74" Height="26" VerticalAlignment="Center"
                                        Minimum="0.1" Maximum="20" Increment="0.5" DecimalPlaces="1"
@@ -383,7 +383,7 @@
                                        AutomationProperties.AutomationId="viewer.playback.speed" />
 
                 <TextBlock Text="×" FontFamily="Consolas" Foreground="{DynamicResource AppTextSecondaryBrush}"
-                           FontSize="13" VerticalAlignment="Center" Margin="4,0,0,0" />
+                           FontSize="16" VerticalAlignment="Center" Margin="4,0,0,0" />
             </WrapPanel>
         </Border>
 
@@ -394,7 +394,7 @@
                 BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,1,0,0"
                 Visibility="{Binding Slice.SliceEnabled, Converter={StaticResource BoolToVisibility}}">
             <WrapPanel Orientation="Horizontal">
-                <TextBlock Text="{DynamicResource Viewer_SliceAxis}" Foreground="{DynamicResource AppTextSecondaryBrush}" FontSize="15"
+                <TextBlock Text="{DynamicResource Viewer_SliceAxis}" Foreground="{DynamicResource AppTextSecondaryBrush}" FontSize="18"
                            VerticalAlignment="Center" Margin="0,0,6,0" />
 
                 <ComboBox Width="72" Height="28" SelectedIndex="{Binding Slice.SliceAxis}"
@@ -413,7 +413,7 @@
                         AutomationProperties.AutomationId="viewer.slice.position" />
 
                 <TextBlock Text="{Binding Slice.SlicePosition, StringFormat={}{0:F2}}" FontFamily="Consolas"
-                           Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="15" MinWidth="64"
+                           Foreground="{DynamicResource AppTextPrimaryBrush}" FontSize="18" MinWidth="64"
                            VerticalAlignment="Center" Margin="0,0,12,0" />
 
                 <CheckBox Content="{DynamicResource Viewer_SliceKeepAbove}"

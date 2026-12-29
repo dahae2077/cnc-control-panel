@@ -15,7 +15,18 @@
       run bar are the same ones, in the same places, so the hand is already where it was.
     -->
     <DockPanel Margin="4">
-        <shell:MachineSidePanelsView DockPanel.Dock="Right" />
+        <shell:MachineSidePanelsView DockPanel.Dock="Right" Margin="4,0,0,0">
+            <shell:MachineSidePanelsView.Style>
+                <Style TargetType="shell:MachineSidePanelsView">
+                    <Setter Property="Width" Value="356" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Jog.HasRotaryAxes}" Value="True">
+                            <Setter Property="Width" Value="520" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </shell:MachineSidePanelsView.Style>
+        </shell:MachineSidePanelsView>
         <shell:JobControlBarView DockPanel.Dock="Bottom" />
         <lathe:LatheConsoleView DataContext="{Binding Lathe}" />
     </DockPanel>

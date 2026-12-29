@@ -11,7 +11,9 @@ using GrblPilot.Core.Extensions;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Extensions;
 using GrblPilot.UI.Features.AppConfig;
+using GrblPilot.UI.Features.Workspace;
 using GrblPilot.UI.Services;
+using GrblPilot.App.Controls.Docking;
 using GrblPilot.App.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -73,6 +75,8 @@ public static class ServiceCollectionExtensions
             return options;
         });
         services.AddSingleton<IAppConfigService, AppConfigService>();
+        services.AddSingleton<ILayoutStore, PortableLayoutStore>();
+        services.AddSingleton<IWidgetViewFactory, MainWidgetViewFactory>();
         services.AddSingleton<IMessageBoxService, MessageBoxService>();
         services.AddSingleton<IThemeService, WpfThemeService>();
         services.AddSingleton<IUrlService, UrlService>();

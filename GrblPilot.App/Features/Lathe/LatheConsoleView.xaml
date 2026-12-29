@@ -75,7 +75,7 @@
                                 <Image Source="{StaticResource Lathe_IconFacing}" Width="34" Height="34"
                                        Margin="0,0,8,0"
                                        AutomationProperties.AutomationId="lathe.icon.facing" />
-                                <TextBlock Text="{DynamicResource Lathe_OpFacing}" FontSize="14"
+                                <TextBlock Text="{DynamicResource Lathe_OpFacing}" FontSize="17"
                                            VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="140"
                                            Foreground="{StaticResource PanelTextPrimaryBrush}" />
                             </StackPanel>
@@ -90,7 +90,7 @@
                                 <Image Source="{StaticResource Lathe_IconTurning}" Width="34" Height="34"
                                        Margin="0,0,8,0"
                                        AutomationProperties.AutomationId="lathe.icon.turning" />
-                                <TextBlock Text="{DynamicResource Lathe_OpTurning}" FontSize="14"
+                                <TextBlock Text="{DynamicResource Lathe_OpTurning}" FontSize="17"
                                            VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="140"
                                            Foreground="{StaticResource PanelTextPrimaryBrush}" />
                             </StackPanel>
@@ -105,7 +105,7 @@
                                 <Image Source="{StaticResource Lathe_IconProfiling}" Width="34" Height="34"
                                        Margin="0,0,8,0"
                                        AutomationProperties.AutomationId="lathe.icon.profiling" />
-                                <TextBlock Text="{DynamicResource Lathe_OpProfiling}" FontSize="14"
+                                <TextBlock Text="{DynamicResource Lathe_OpProfiling}" FontSize="17"
                                            VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="140"
                                            Foreground="{StaticResource PanelTextPrimaryBrush}" />
                             </StackPanel>
@@ -120,7 +120,7 @@
                                 <Image Source="{StaticResource Lathe_IconGrooving}" Width="34" Height="34"
                                        Margin="0,0,8,0"
                                        AutomationProperties.AutomationId="lathe.icon.grooving" />
-                                <TextBlock Text="{DynamicResource Lathe_OpGrooving}" FontSize="14"
+                                <TextBlock Text="{DynamicResource Lathe_OpGrooving}" FontSize="17"
                                            VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="140"
                                            Foreground="{StaticResource PanelTextPrimaryBrush}" />
                             </StackPanel>
@@ -135,7 +135,7 @@
                                 <Image Source="{StaticResource Lathe_IconBoring}" Width="34" Height="34"
                                        Margin="0,0,8,0"
                                        AutomationProperties.AutomationId="lathe.icon.boring" />
-                                <TextBlock Text="{DynamicResource Lathe_OpBoring}" FontSize="14"
+                                <TextBlock Text="{DynamicResource Lathe_OpBoring}" FontSize="17"
                                            VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="140"
                                            Foreground="{StaticResource PanelTextPrimaryBrush}" />
                             </StackPanel>
@@ -150,7 +150,7 @@
                                 <Image Source="{StaticResource Lathe_IconThreading}" Width="34" Height="34"
                                        Margin="0,0,8,0"
                                        AutomationProperties.AutomationId="lathe.icon.threading" />
-                                <TextBlock Text="{DynamicResource Lathe_OpThreading}" FontSize="14"
+                                <TextBlock Text="{DynamicResource Lathe_OpThreading}" FontSize="17"
                                            VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="140"
                                            Foreground="{StaticResource PanelTextPrimaryBrush}" />
                             </StackPanel>
@@ -163,7 +163,7 @@
                                      Command="{Binding Palette.SelectActionCommand}" CommandParameter="Rapid"
                                      IsChecked="{Binding Palette.IsRapid, Mode=OneWay}"
                                      AutomationProperties.AutomationId="lathe.radio.rapid">
-                            <TextBlock Text="{DynamicResource Lathe_ActRapid}" FontSize="14" Margin="0,4"
+                            <TextBlock Text="{DynamicResource Lathe_ActRapid}" FontSize="17" Margin="0,4"
                                        Foreground="{StaticResource PanelTextPrimaryBrush}" />
                         </RadioButton>
 
@@ -171,7 +171,7 @@
                                      Command="{Binding Palette.SelectActionCommand}" CommandParameter="Feed"
                                      IsChecked="{Binding Palette.IsFeed, Mode=OneWay}"
                                      AutomationProperties.AutomationId="lathe.radio.feed">
-                            <TextBlock Text="{DynamicResource Lathe_ActFeed}" FontSize="14" Margin="0,4"
+                            <TextBlock Text="{DynamicResource Lathe_ActFeed}" FontSize="17" Margin="0,4"
                                        Foreground="{StaticResource PanelTextPrimaryBrush}" />
                         </RadioButton>
 
@@ -179,7 +179,7 @@
                                      Command="{Binding Palette.SelectActionCommand}" CommandParameter="SpindleOn"
                                      IsChecked="{Binding Palette.IsSpindleOn, Mode=OneWay}"
                                      AutomationProperties.AutomationId="lathe.radio.spindleOn">
-                            <TextBlock Text="{DynamicResource Lathe_ActSpindleOn}" FontSize="14" Margin="0,4"
+                            <TextBlock Text="{DynamicResource Lathe_ActSpindleOn}" FontSize="17" Margin="0,4"
                                        Foreground="{StaticResource PanelTextPrimaryBrush}" />
                         </RadioButton>
 
@@ -187,7 +187,7 @@
                                      Command="{Binding Palette.SelectActionCommand}" CommandParameter="SpindleOff"
                                      IsChecked="{Binding Palette.IsSpindleOff, Mode=OneWay}"
                                      AutomationProperties.AutomationId="lathe.radio.spindleOff">
-                            <TextBlock Text="{DynamicResource Lathe_ActSpindleOff}" FontSize="14" Margin="0,4"
+                            <TextBlock Text="{DynamicResource Lathe_ActSpindleOff}" FontSize="17" Margin="0,4"
                                        Foreground="{StaticResource PanelTextPrimaryBrush}" />
                         </RadioButton>
 
@@ -195,7 +195,7 @@
                                      Command="{Binding Palette.SelectActionCommand}" CommandParameter="Dwell"
                                      IsChecked="{Binding Palette.IsDwell, Mode=OneWay}"
                                      AutomationProperties.AutomationId="lathe.radio.dwell">
-                            <TextBlock Text="{DynamicResource Lathe_ActDwell}" FontSize="14" Margin="0,4"
+                            <TextBlock Text="{DynamicResource Lathe_ActDwell}" FontSize="17" Margin="0,4"
                                        Foreground="{StaticResource PanelTextPrimaryBrush}" />
                         </RadioButton>
 
@@ -203,7 +203,7 @@
                                      Command="{Binding Palette.SelectActionCommand}" CommandParameter="Comment"
                                      IsChecked="{Binding Palette.IsComment, Mode=OneWay}"
                                      AutomationProperties.AutomationId="lathe.radio.comment">
-                            <TextBlock Text="{DynamicResource Lathe_ActComment}" FontSize="14" Margin="0,4"
+                            <TextBlock Text="{DynamicResource Lathe_ActComment}" FontSize="17" Margin="0,4"
                                        Foreground="{StaticResource PanelTextPrimaryBrush}" />
                         </RadioButton>
 
@@ -254,7 +254,7 @@
                                        Visibility="{Binding Sequence.IsEmpty,
                                                     Converter={StaticResource InverseBoolToVisibility}}"
                                        AutomationProperties.AutomationId="lathe.text.words" />
-                            <TextBlock Text="{Binding Error}" Foreground="{DynamicResource AppErrorSoftTextBrush}" FontSize="14"
+                            <TextBlock Text="{Binding Error}" Foreground="{DynamicResource AppErrorSoftTextBrush}" FontSize="17"
                                        TextWrapping="Wrap" Margin="0,4,0,0"
                                        AutomationProperties.AutomationId="lathe.text.error" />
 
@@ -271,11 +271,11 @@
                                             <StackPanel>
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="{Binding Number}"
-                                                               Width="22" FontSize="15" FontWeight="Bold"
+                                                               Width="22" FontSize="18" FontWeight="Bold"
                                                                VerticalAlignment="Top" Margin="0,0,4,0"
                                                                Foreground="{StaticResource PanelTextMutedBrush}" />
                                                     <TextBlock Text="{Binding Caption}"
-                                                               FontSize="13" TextWrapping="Wrap"
+                                                               FontSize="16" TextWrapping="Wrap"
                                                                Foreground="{StaticResource PanelTextPrimaryBrush}" />
                                                 </StackPanel>
 
@@ -375,23 +375,23 @@
                         <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" Height="96">
                             <Button Content="{DynamicResource Lathe_ScriptApply}"
                                     Command="{Binding Script.ApplyCommand}"
-                                    Style="{StaticResource TouchButton}" Padding="4,0" FontSize="12"
+                                    Style="{StaticResource TouchButton}" Padding="4,0" FontSize="15"
                                     Margin="0,0,6,6"
                                     AutomationProperties.AutomationId="lathe.button.scriptApply" />
                             <Button Content="{DynamicResource Lathe_ScriptSave}"
                                     Command="{Binding Script.SaveCommand}"
                                     Style="{StaticResource TouchButton}" Margin="0,0,6,6"
-                                    Padding="4,0" FontSize="12"
+                                    Padding="4,0" FontSize="15"
                                     AutomationProperties.AutomationId="lathe.button.scriptSave" />
                             <Button Content="{DynamicResource Lathe_ScriptOpen}"
                                     Command="{Binding Script.OpenCommand}"
                                     Style="{StaticResource TouchButton}" Margin="0,0,6,6"
-                                    Padding="4,0" FontSize="12"
+                                    Padding="4,0" FontSize="15"
                                     AutomationProperties.AutomationId="lathe.button.scriptOpen" />
                             <Button Content="{DynamicResource Lathe_ScriptRefresh}"
                                     Command="{Binding Script.RebuildScriptCommand}"
                                     Style="{StaticResource TouchButton}" Margin="0,0,6,6"
-                                    Padding="4,0" FontSize="12"
+                                    Padding="4,0" FontSize="15"
                                     AutomationProperties.AutomationId="lathe.button.scriptRefresh" />
                         </WrapPanel>
                         <controls:ProgramTextView Text="{Binding Script.Text}"

@@ -23,6 +23,7 @@ using GrblPilot.UI.Features.ToolWindows;
 using GrblPilot.UI.Features.Tools;
 using GrblPilot.UI.Features.Updates;
 using GrblPilot.UI.Features.Viewer;
+using GrblPilot.UI.Features.Workspace;
 
 namespace GrblPilot.UI.Features;
 
@@ -55,6 +56,7 @@ public static class FeatureModules
         new AppConfigFeature(),
         new UpdatesFeature(),
         new ViewerFeature(),
+        new WorkspaceFeature(),
         new ToolWindowsFeature(),
     ];
 }

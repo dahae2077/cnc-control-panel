@@ -1,118 +1,92 @@
 <UserControl x:Class="GrblPilot.App.Features.MachineStatus.CoolantPanelView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:GrblPilot.UI.Features.MachineStatus;assembly=GrblPilot.UI"
              AutomationProperties.AutomationId="coolant.view">
 
-    <!-- Coolant panel — flood / mist toggles. The host passes the StatusViewModel as DataContext.
+    <!-- Coolant panel — compact single-row flood / mist touch toggles. Styles live in Themes/WidgetStyles.xaml. -->
+    <Border Style="{StaticResource WidgetSurfaceCard}" Padding="8,6">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="6" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-         It shares a row with the spindle (MachineSidePanelsView), so it is laid out for half the
-         column: the title on its own line, then the two toggles side by side. Each toggle carries its
-         name *inside* it, on a row over the state. Until 2026-10-07 the name was a separate TextBlock
-         over the toggle, and the pair asked for 194.5 where its half of the column is 157.
-         (measured in the shell: the panel is 157 wide, its inner grid 145.) Merging the two rows
-         into the button spends no width on chrome at all: the toggle
-         stretches over its half (70.5 x 52, measured) and wears the name it used to sit under, where
-         it used to be a fixed 60 x 44 with the label stacked above it.
+            <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_CoolantSection}"
+                       FontWeight="Bold" FontSize="15.5" Margin="0,0,8,0"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource AppTextSecondaryBrush}" />
 
-         HorizontalAlignment="Stretch" is neither decoration nor the default here — the Fluent
-         ToggleButton style sets Left (measured: the toggle laid out 36.5 wide, its own content, inside
-         a 145-wide grid). Without it the button is content-sized and falls under the 44px fingertip
-         floor the touch audit enforces.
+            <ToggleButton Grid.Column="1" IsChecked="{Binding IsFlood}"
+                          Style="{StaticResource CoolantFloodToggleStyle}"
+                          Command="{Binding CoolantFloodToggleCommand}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          MinHeight="44" Padding="10,4"
+                          AutomationProperties.AutomationId="coolant.toggle.flood">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_CoolantFlood}"
+                               FontSize="15.5" FontWeight="SemiBold"
+                               VerticalAlignment="Center" HorizontalAlignment="Left"
+                               Foreground="{DynamicResource AppTextPrimaryBrush}" />
+                    <TextBlock Grid.Column="1" FontSize="15" FontWeight="Bold"
+                               FontFamily="Consolas" VerticalAlignment="Center"
+                               HorizontalAlignment="Right">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="{DynamicResource Common_Off}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Value="True"
+                                                 Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}">
+                                        <Setter Property="Text" Value="{DynamicResource Common_On}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource CoolantFloodOnFgBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </ToggleButton>
 
-         The name row keeps its own colour (#DDDDDD) because the toggle's Foreground is the *state's*
-         colour — #AAA while off, white while on. The state row inherits that and flips with IsChecked,
-         bound to the ancestor toggle rather than to the ViewModel so the row can never disagree with
-         what the button shows.
-
-         The Avalonia view styled the toggles with `Style Selector="ToggleButton:checked"`; the WPF
-         equivalent is a Style with a Trigger. BasedOn is REQUIRED here: a custom Style replaces the
-         Fluent implicit style, and the control would silently fall back to the Aero2 look. -->
-    <Border Padding="5,3"
-            BorderBrush="{DynamicResource AppBorderStrongBrush}" BorderThickness="1" CornerRadius="3"
-            Background="{DynamicResource AppPanelBrush}">
-        <StackPanel>
-            <TextBlock Text="{DynamicResource Grbl_CoolantSection}" FontWeight="Bold" FontSize="14"
-                       Foreground="{DynamicResource AppTextPrimaryBrush}" Margin="0,0,0,2" />
-
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <ToggleButton Grid.Column="0" IsChecked="{Binding IsFlood}"
-                              Command="{Binding CoolantFloodToggleCommand}"
-                              HorizontalAlignment="Stretch" MinHeight="48" Margin="0,0,2,0" Padding="2,3"
-                              AutomationProperties.AutomationId="coolant.toggle.flood">
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource Grbl_CoolantFlood}"
-                                   FontSize="12" Foreground="{DynamicResource AppTextPrimaryBrush}" HorizontalAlignment="Center" />
-                        <TextBlock FontSize="14" FontWeight="Bold" HorizontalAlignment="Center">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Text" Value="OFF" />
-                                    <Style.Triggers>
-                                        <DataTrigger Value="True"
-                                                     Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}">
-                                            <Setter Property="Text" Value="ON" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </StackPanel>
-                    <ToggleButton.Style>
-                        <Style TargetType="ToggleButton"
-                               BasedOn="{StaticResource {x:Type ToggleButton}}">
-                            <Setter Property="Background" Value="{DynamicResource ToggleOffBackgroundBrush}" />
-                            <Setter Property="Foreground" Value="{DynamicResource ToggleOffForegroundBrush}" />
-                            <Style.Triggers>
-                                <Trigger Property="IsChecked" Value="True">
-                                    <Setter Property="Background" Value="#4CAF50" />
-                                    <Setter Property="Foreground" Value="White" />
-                                </Trigger>
-                            </Style.Triggers>
-                        </Style>
-                    </ToggleButton.Style>
-                </ToggleButton>
-
-                <ToggleButton Grid.Column="1" IsChecked="{Binding IsMist}"
-                              Command="{Binding CoolantMistToggleCommand}"
-                              HorizontalAlignment="Stretch" MinHeight="48" Margin="2,0,0,0" Padding="2,3"
-                              AutomationProperties.AutomationId="coolant.toggle.mist">
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource Grbl_CoolantMist}"
-                                   FontSize="12" Foreground="{DynamicResource AppTextPrimaryBrush}" HorizontalAlignment="Center" />
-                        <TextBlock FontSize="14" FontWeight="Bold" HorizontalAlignment="Center">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Text" Value="OFF" />
-                                    <Style.Triggers>
-                                        <DataTrigger Value="True"
-                                                     Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}">
-                                            <Setter Property="Text" Value="ON" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </StackPanel>
-                    <ToggleButton.Style>
-                        <Style TargetType="ToggleButton"
-                               BasedOn="{StaticResource {x:Type ToggleButton}}">
-                            <Setter Property="Background" Value="{DynamicResource ToggleOffBackgroundBrush}" />
-                            <Setter Property="Foreground" Value="{DynamicResource ToggleOffForegroundBrush}" />
-                            <Style.Triggers>
-                                <Trigger Property="IsChecked" Value="True">
-                                    <Setter Property="Background" Value="#2196F3" />
-                                    <Setter Property="Foreground" Value="White" />
-                                </Trigger>
-                            </Style.Triggers>
-                        </Style>
-                    </ToggleButton.Style>
-                </ToggleButton>
-            </Grid>
-        </StackPanel>
+            <ToggleButton Grid.Column="3" IsChecked="{Binding IsMist}"
+                          Style="{StaticResource CoolantMistToggleStyle}"
+                          Command="{Binding CoolantMistToggleCommand}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          MinHeight="44" Padding="10,4"
+                          AutomationProperties.AutomationId="coolant.toggle.mist">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_CoolantMist}"
+                               FontSize="15.5" FontWeight="SemiBold"
+                               VerticalAlignment="Center" HorizontalAlignment="Left"
+                               Foreground="{DynamicResource AppTextPrimaryBrush}" />
+                    <TextBlock Grid.Column="1" FontSize="15" FontWeight="Bold"
+                               FontFamily="Consolas" VerticalAlignment="Center"
+                               HorizontalAlignment="Right">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="{DynamicResource Common_Off}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Value="True"
+                                                 Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}">
+                                        <Setter Property="Text" Value="{DynamicResource Common_On}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource CoolantMistOnFgBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </ToggleButton>
+        </Grid>
     </Border>
 </UserControl>

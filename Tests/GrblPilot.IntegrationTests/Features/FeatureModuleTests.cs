@@ -23,6 +23,7 @@ using GrblPilot.UI.Features.Tools;
 using GrblPilot.UI.Features.ToolWindows;
 using GrblPilot.UI.Features.Updates;
 using GrblPilot.UI.Features.Viewer;
+using GrblPilot.UI.Features.Workspace;
 
 namespace GrblPilot.IntegrationTests.Features;
 
@@ -74,8 +75,9 @@ public class FeatureModuleTests
         ["Milling"] = [typeof(MillingViewModel)],
         ["Settings"] = [typeof(SettingsViewModel), typeof(StepperCalibrationViewModel)],
         ["AppConfig"] = [typeof(AppConfigViewModel), typeof(LanguageViewModel)],
-        ["Updates"] = [typeof(UpdatesViewModel)],
+        ["Updates"] = [typeof(UpdatesViewModel), typeof(FirmwareUpdatesViewModel)],
         ["Viewer"] = [typeof(GCodeViewerViewModel), typeof(GCodeViewerConfigViewModel)],
+        ["Workspace"] = [typeof(WorkspaceHostViewModel)],
         ["ToolWindows"] =
         [
             typeof(AboutViewModel), typeof(DebugWindowViewModel), typeof(PortDialogViewModel),
@@ -102,6 +104,13 @@ public class FeatureModuleTests
         // the words a step is said back with. They are Core types the console is handed, so they are
         // provided rather than owned as ViewModels — and a head without them gets no console at all.
         ["Milling"] = [typeof(IMillingLibrary), typeof(MillingAdvisor), typeof(IMillingNarrator)],
+
+        // The docking workspace's framework-agnostic layout store, widget registry, and service.
+        ["Workspace"] =
+        [
+            typeof(ILayoutStore), typeof(IWidgetContributor),
+            typeof(IWidgetRegistry), typeof(IWorkspaceLayoutService),
+        ],
     };
 
     [Fact]

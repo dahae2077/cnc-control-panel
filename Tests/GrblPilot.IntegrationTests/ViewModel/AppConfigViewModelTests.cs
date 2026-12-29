@@ -99,10 +99,11 @@ public class AppConfigViewModelTests
 
         vm.DefaultPort.Should().Be("COM1");
         vm.DefaultBaudRate.Should().Be(115200);
-        vm.DefaultJogFeedRate.Should().Be(1000);
+        vm.DefaultJogFeedRate.Should().Be(100);
         vm.DefaultJogStepIndex.Should().Be(1);
-        vm.IsJogStepMode.Should().BeTrue();
+        vm.IsJogStepMode.Should().BeFalse();
         vm.DefaultStreamType.Should().Be(StreamType.Serial);
+        vm.StartMaximized.Should().BeFalse();
     }
 
     [Fact]
@@ -115,6 +116,7 @@ public class AppConfigViewModelTests
         vm.DefaultJogStepIndex = 3;
         vm.IsJogStepMode = false;
         vm.IsDarkTheme = true;
+        vm.StartMaximized = true;
 
         vm.SaveConfigCommand.Execute(null);
 
@@ -124,6 +126,7 @@ public class AppConfigViewModelTests
         _config.Received(1).SetInt("AppConfig", "DefaultJogStepIndex", 3);
         _config.Received(1).SetBool("AppConfig", "IsJogStepMode", false);
         _config.Received(1).SetBool("AppConfig", "IsDarkTheme", true);
+        _config.Received(1).SetBool("AppConfig", "StartMaximized", true);
         _config.Received(1).Save();
     }
 
@@ -153,6 +156,7 @@ public class AppConfigViewModelTests
         _config.GetInt("AppConfig", "DefaultJogFeedRate", Arg.Any<int>()).Returns(800);
         _config.GetInt("AppConfig", "DefaultJogStepIndex", Arg.Any<int>()).Returns(4);
         _config.GetBool("AppConfig", "IsJogStepMode", Arg.Any<bool>()).Returns(false);
+        _config.GetBool("AppConfig", "StartMaximized", Arg.Any<bool>()).Returns(true);
 
         var vm = Create();
 
@@ -161,6 +165,7 @@ public class AppConfigViewModelTests
         vm.DefaultJogFeedRate.Should().Be(800);
         vm.DefaultJogStepIndex.Should().Be(4);
         vm.IsJogContinuousMode.Should().BeTrue();
+        vm.StartMaximized.Should().BeTrue();
     }
 
     // ── Language selection ──────────────────────────────

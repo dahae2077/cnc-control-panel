@@ -8,6 +8,13 @@
     -->
     <sys:String x:Key="Job_Rewind">⏮ Rewind</sys:String>
     <sys:String x:Key="Status_DiagnosticsTip">Open diagnostics log / warnings</sys:String>
+    <sys:String x:Key="Status_LimitLabel">Lim:</sys:String>
+    <sys:String x:Key="Status_SignalLabel">Sig:</sys:String>
+    <sys:String x:Key="Status_RxLabel">Rx:</sys:String>
+    <sys:String x:Key="Status_PlanLabel">Plan:</sys:String>
+    <sys:String x:Key="Status_WcsLabel">WCS:</sys:String>
+    <sys:String x:Key="Common_On">ON</sys:String>
+    <sys:String x:Key="Common_Off">OFF</sys:String>
 
     <!-- 3D viewer -->
     <sys:String x:Key="Viewer_Fit">Fit</sys:String>
@@ -88,8 +95,11 @@
     <sys:String x:Key="DRO_ZeroB">Zero B (G92 B0)</sys:String>
     <sys:String x:Key="DRO_ZeroC">Zero C (G92 C0)</sys:String>
     <sys:String x:Key="App_DefaultStep">Default step:</sys:String>
+    <sys:String x:Key="App_DefaultCustomStep">Default custom step (mm):</sys:String>
+    <sys:String x:Key="App_JogStepCustom">Custom</sys:String>
     <sys:String x:Key="App_DefaultConnection">Default connection</sys:String>
     <sys:String x:Key="App_DefaultFeed">Default feed:</sys:String>
+    <sys:String x:Key="App_DefaultCustomFeed">Default custom feed (mm/min):</sys:String>
     <sys:String x:Key="Settings_Export">Export</sys:String>
     <sys:String x:Key="Common_Close">Close</sys:String>
     <sys:String x:Key="Menu_Close">_Close</sys:String>
@@ -116,7 +126,7 @@
     <sys:String x:Key="Settings_TabStepperCalibration">Axis calibration</sys:String>
     <sys:String x:Key="Menu_Settings">_Settings</sys:String>
     <sys:String x:Key="Menu_SettingsController">_Controller...</sys:String>
-    <sys:String x:Key="Menu_SettingsApp">_App...</sys:String>
+    <sys:String x:Key="Menu_SettingsApp">_Application...</sys:String>
     <sys:String x:Key="Stepper_Title">Axis calibration (steps/mm)</sys:String>
     <sys:String x:Key="Stepper_CurrentStepsPerMm">Current steps/mm</sys:String>
     <sys:String x:Key="Stepper_CorrectedStepsPerMm">Corrected steps/mm</sys:String>
@@ -255,11 +265,15 @@
     <sys:String x:Key="Grbl_SpindleOff">Off</sys:String>
     <sys:String x:Key="Grbl_SpindleCW">CW</sys:String>
     <sys:String x:Key="Grbl_SpindleCCW">CCW</sys:String>
+    <sys:String x:Key="Grbl_SpindleRun">RUN</sys:String>
+    <sys:String x:Key="Grbl_SpindleStop">STOP</sys:String>
     <sys:String x:Key="Grbl_CoolantFlood">Flood</sys:String>
     <sys:String x:Key="Grbl_CoolantMist">Mist</sys:String>
     <sys:String x:Key="DRO_Title">DRO</sys:String>
     <sys:String x:Key="MDI_InputWatermark">GCode / M-code — Enter = send, Shift+Enter = new line</sys:String>
     <sys:String x:Key="MDI_AutoCompleteHint">Tab ↹ complete: </sys:String>
+    <sys:String x:Key="MDI_HistoryTip">Recent successful commands</sys:String>
+    <sys:String x:Key="MDI_HistoryEmpty">No successful commands yet.</sys:String>
     <sys:String x:Key="THC_ArcOk">Arc ok</sys:String>
     <sys:String x:Key="THC_ArcVoltage">Arc voltage:</sys:String>
     <sys:String x:Key="THC_Breakaway">Breakaway</sys:String>
@@ -286,6 +300,7 @@
     <sys:String x:Key="Window_LanguageSettings">Language Settings</sys:String>
     <sys:String x:Key="App_ThemeLight">Light</sys:String>
     <sys:String x:Key="App_ThemeDark">Dark</sys:String>
+    <sys:String x:Key="App_StartMaximized">Start maximized</sys:String>
     <sys:String x:Key="App_JogModeStep">Step</sys:String>
     <sys:String x:Key="App_JogModeContinuous">Continuous</sys:String>
     <sys:String x:Key="App_Baud">Baud:</sys:String>
@@ -1203,4 +1218,35 @@
     <sys:String x:Key="FirmwareUpdates_OpenBackupFolder">Open PC backup folder</sys:String>
     <sys:String x:Key="FirmwareUpdates_RestoreNvs">Restore selected from PC backup</sys:String>
     <sys:String x:Key="FirmwareUpdates_PowerWarning">Do NOT disconnect power during firmware transfer/apply.</sys:String>
+
+    <!-- Unified Jog & DRO widgets -->
+    <sys:String x:Key="JogDro_LinearTab">XYZ Linear</sys:String>
+    <sys:String x:Key="JogDro_RotaryTab">ABC Rotary</sys:String>
+    <sys:String x:Key="JogDro_Origin">Origin</sys:String>
+    <sys:String x:Key="JogDro_StepLabel">Step (mm)</sys:String>
+    <sys:String x:Key="JogDro_FeedLabel">Feed F (mm/min)</sys:String>
+    <sys:String x:Key="JogDro_Stop">Stop</sys:String>
+    <sys:String x:Key="JogDro_StopBar">Stop Jog (Esc)</sys:String>
+
+    <!-- Application Settings — left tree categories & widget layout selector -->
+    <sys:String x:Key="App_Cat_General">General</sys:String>
+    <sys:String x:Key="App_Cat_Operation">Operation</sys:String>
+    <sys:String x:Key="App_Cat_System">System</sys:String>
+    <sys:String x:Key="App_UpdatesSection">Updates &amp; Rollback</sys:String>
+    <sys:String x:Key="App_WorkspaceLayout">Workspace Docking Layout</sys:String>
+    <sys:String x:Key="App_LayoutStripTitle">Inline Strip (All 6 Axes)</sys:String>
+    <sys:String x:Key="App_LayoutStripDesc">One row per axis with [-][Readout][+][0] for instant zero-tab control</sys:String>
+    <sys:String x:Key="App_AppearanceSection">Appearance &amp; Language</sys:String>
+
+    <!-- Layout / Docking menu -->
+    <sys:String x:Key="Menu_Layout">Layout</sys:String>
+    <sys:String x:Key="Menu_Layout_ToggleDock">Enable custom docking workspace</sys:String>
+    <sys:String x:Key="Menu_Layout_Lock">Lock layout</sys:String>
+    <sys:String x:Key="Menu_Layout_AutoLock">Auto-lock during job</sys:String>
+    <sys:String x:Key="Menu_Layout_Widgets">Show widgets</sys:String>
+    <sys:String x:Key="Menu_Layout_Presets">Presets</sys:String>
+    <sys:String x:Key="Menu_Layout_SavePreset">Save current layout as preset</sys:String>
+    <sys:String x:Key="Menu_Layout_Export">Export layout (JSON)...</sys:String>
+    <sys:String x:Key="Menu_Layout_Import">Import layout (JSON)...</sys:String>
+    <sys:String x:Key="Menu_Layout_Reset">Reset to default layout</sys:String>
 </ResourceDictionary>

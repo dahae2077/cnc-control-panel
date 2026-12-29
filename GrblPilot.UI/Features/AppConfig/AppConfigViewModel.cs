@@ -36,6 +36,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Communication;
@@ -43,6 +44,7 @@ using GrblPilot.UI.Services;
 
 using GrblPilot.UI.Features.Connection;
 using GrblPilot.UI.Features.Updates;
+using GrblPilot.UI.Features.Workspace;
 
 namespace GrblPilot.UI.Features.AppConfig;
 
@@ -51,11 +53,27 @@ namespace GrblPilot.UI.Features.AppConfig;
 /// connection stream type.  Settings are persisted through
 /// <see cref="IAppConfigService"/>.
 /// </summary>
-public partial class AppConfigViewModel : ObservableObject, ISaveOnClose
+public partial class AppConfigViewModel : ObservableObject, IConfirmClose
 {
     private readonly IAppConfigService _config;
     private readonly IThemeService? _theme;
     private readonly ILocalizationService? _localization;
+    private ConfigSnapshot? _savedSnapshot;
+    private bool _suppressDirtyTracking;
+
+    private sealed record ConfigSnapshot(
+        int SelectedLanguageIndex,
+        bool IsDarkTheme,
+        bool StartMaximized,
+        StreamType DefaultStreamType,
+        string DefaultPort,
+        int DefaultBaudRate,
+        double DefaultJogFeedRate,
+        int DefaultJogFeedIndex,
+        string DefaultJogCustomFeed,
+        int DefaultJogStepIndex,
+        string DefaultJogCustomStep,
+        bool IsJogStepMode);
 
     /// <summary>Portable GitHub updater and rollback ViewModel, when registered.</summary>
     public UpdatesViewModel? Updates { get; }
@@ -63,11 +81,17 @@ public partial class AppConfigViewModel : ObservableObject, ISaveOnClose
     /// <summary>Fail-safe STM32H743 firmware OTA updater ViewModel, when registered.</summary>
     public FirmwareUpdatesViewModel? FirmwareUpdates { get; }
 
+    /// <summary>Docking workspace layout ViewModel, when registered.</summary>
+    public WorkspaceHostViewModel? Workspace { get; }
+
     /// <summary>True when the updates module is registered.</summary>
     public bool HasUpdates => Updates is not null;
 
     /// <summary>True when the firmware updates module is registered.</summary>
     public bool HasFirmwareUpdates => FirmwareUpdates is not null;
+
+    /// <summary>True when the docking workspace module is registered.</summary>
+    public bool HasWorkspace => Workspace is not null;
 
     /// <summary>Cultures used when no localisation service is available.</summary>
     private static readonly string[] DefaultCultures = ["ko-KR", "en-US"];
@@ -87,17 +111,128 @@ public partial class AppConfigViewModel : ObservableObject, ISaveOnClose
         IThemeService? theme = null,
         ILocalizationService? localization = null,
         UpdatesViewModel? updates = null,
-        FirmwareUpdatesViewModel? firmwareUpdates = null)
+        FirmwareUpdatesViewModel? firmwareUpdates = null,
+        WorkspaceHostViewModel? workspace = null)
     {
         _config = config;
         _theme = theme;
         _localization = localization;
         Updates = updates;
         FirmwareUpdates = firmwareUpdates;
+        Workspace = workspace;
 
         // Built before LoadConfig so the restored language index can be applied.
         _languages = LanguageOption.FromCultures(localization?.SupportedCultures ?? DefaultCultures);
+        _suppressDirtyTracking = true;
         LoadConfig();
+        _savedSnapshot = CaptureSnapshot();
+        _suppressDirtyTracking = false;
+        BuildCategoryTree();
+
+        if (_localization is not null)
+            _localization.CultureChanged += (_, _) => RefreshCategoryTitles();
+    }
+
+    // ── Category navigation tree ────────────────────────
+
+    /// <summary>Two-level category tree displayed in the left pane.</summary>
+    public ObservableCollection<AppConfigCategoryNode> CategoryTree { get; } = new();
+
+    /// <summary>Key of the currently selected leaf page node.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAppearanceSelected))]
+    [NotifyPropertyChangedFor(nameof(IsWidgetLayoutSelected))]
+    [NotifyPropertyChangedFor(nameof(IsJogSelected))]
+    [NotifyPropertyChangedFor(nameof(IsUpdatesSelected))]
+    private string _selectedCategoryKey = "appearance";
+
+    /// <summary>Breadcrumb title displayed at the top of the right pane.</summary>
+    [ObservableProperty]
+    private string _selectedCategoryTitle = string.Empty;
+
+    public bool IsAppearanceSelected => SelectedCategoryKey == "appearance";
+    public bool IsWidgetLayoutSelected => SelectedCategoryKey == "widgetLayout";
+    public bool IsJogSelected => SelectedCategoryKey == "jog";
+    public bool IsUpdatesSelected => SelectedCategoryKey == "updates";
+
+    private string Loc(string key, string fallback) =>
+        _localization?.GetString(key, fallback) ?? fallback;
+
+    private void BuildCategoryTree()
+    {
+        CategoryTree.Clear();
+
+        var general = new AppConfigCategoryNode("general", isTopLevel: true);
+        general.Children.Add(new AppConfigCategoryNode("appearance", isTopLevel: false, OnCategorySelected));
+        general.Children.Add(new AppConfigCategoryNode("widgetLayout", isTopLevel: false, OnCategorySelected));
+        CategoryTree.Add(general);
+
+        var operation = new AppConfigCategoryNode("operation", isTopLevel: true);
+        operation.Children.Add(new AppConfigCategoryNode("jog", isTopLevel: false, OnCategorySelected));
+        CategoryTree.Add(operation);
+
+        if (HasUpdates)
+        {
+            var system = new AppConfigCategoryNode("system", isTopLevel: true);
+            system.Children.Add(new AppConfigCategoryNode("updates", isTopLevel: false, OnCategorySelected));
+            CategoryTree.Add(system);
+        }
+
+        RefreshCategoryTitles();
+
+        var initial = FindNodeByKey(SelectedCategoryKey) ?? general.Children[0];
+        initial.IsSelected = true;
+        SelectedCategoryKey = initial.Key;
+        SelectedCategoryTitle = initial.Breadcrumb;
+    }
+
+    private void RefreshCategoryTitles()
+    {
+        foreach (var top in CategoryTree)
+        {
+            top.Title = top.Key switch
+            {
+                "general" => Loc("App_Cat_General", "일반"),
+                "operation" => Loc("App_Cat_Operation", "조작"),
+                "system" => Loc("App_Cat_System", "시스템"),
+                _ => top.Key
+            };
+
+            foreach (var child in top.Children)
+            {
+                child.ParentTitle = top.Title;
+                child.Title = child.Key switch
+                {
+                    "appearance" => Loc("App_AppearanceSection", "화면 및 언어"),
+                    "widgetLayout" => Loc("Menu_Layout", "레이아웃"),
+                    "jog" => Loc("App_JogSettings", "조그 설정"),
+                    "updates" => Loc("App_UpdatesSection", "업데이트 및 롤백"),
+                    _ => child.Key
+                };
+
+                if (child.Key == SelectedCategoryKey)
+                    SelectedCategoryTitle = child.Breadcrumb;
+            }
+        }
+    }
+
+    private void OnCategorySelected(AppConfigCategoryNode node)
+    {
+        SelectedCategoryKey = node.Key;
+        SelectedCategoryTitle = node.Breadcrumb;
+    }
+
+    private AppConfigCategoryNode? FindNodeByKey(string key)
+    {
+        foreach (var top in CategoryTree)
+        {
+            foreach (var child in top.Children)
+            {
+                if (child.Key == key)
+                    return child;
+            }
+        }
+        return null;
     }
 
     // ── Bindable properties ─────────────────────────────
@@ -118,6 +253,10 @@ public partial class AppConfigViewModel : ObservableObject, ISaveOnClose
         set => IsDarkTheme = !value;
     }
 
+    /// <summary>True when the main window should open maximized instead of FHD-sized.</summary>
+    [ObservableProperty]
+    private bool _startMaximized;
+
     /// <summary>Default connection stream type for new connections.</summary>
     [ObservableProperty]
     private StreamType _defaultStreamType = StreamType.Serial;
@@ -134,22 +273,45 @@ public partial class AppConfigViewModel : ObservableObject, ISaveOnClose
     [ObservableProperty]
     private int _defaultBaudRate = 115200;
 
+    /// <summary>Default jog feed rate presets matching the jog panel (mm/min).</summary>
+    public IReadOnlyList<double> JogFeedPresets { get; } =
+        new[] { 100.0, 500.0, 1000.0, 2000.0 };
+
+    /// <summary>Index into <see cref="JogFeedPresets"/>, or <c>JogFeedPresets.Count</c> for custom feed.</summary>
+    [ObservableProperty]
+    private int _defaultJogFeedIndex;
+
+    /// <summary>Default custom jog feed rate (mm/min) used when custom feed is selected.</summary>
+    [ObservableProperty]
+    private string _defaultJogCustomFeed = "1500";
+
     /// <summary>Default jog feed rate in mm/min.</summary>
     [ObservableProperty]
-    private double _defaultJogFeedRate = 1000;
+    private double _defaultJogFeedRate = 100;
 
     /// <summary>Jog step presets offered by the configuration screen (mm).</summary>
     public IReadOnlyList<double> JogStepPresets { get; } =
         new[] { 0.001, 0.01, 0.1, 1.0, 10.0 };
 
-    /// <summary>Index into <see cref="JogStepPresets"/> for the default jog step.</summary>
+    /// <summary>Index into <see cref="JogStepPresets"/> for the default jog step, or <c>JogStepPresets.Count</c> for custom.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedJogStepOptionIndex))]
+    [NotifyPropertyChangedFor(nameof(IsDefaultJogStepCustom))]
     private int _defaultJogStepIndex = 1;
 
-    /// <summary>True when jogging moves a fixed step per click.</summary>
+    /// <summary>Default custom jog step distance (mm) used when custom jog step is selected.</summary>
+    [ObservableProperty]
+    private string _defaultJogCustomStep = "0.5";
+
+    /// <summary>True when jogging moves a fixed step per click (default: continuous mode).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsJogContinuousMode))]
-    private bool _isJogStepMode = true;
+    [NotifyPropertyChangedFor(nameof(SelectedJogStepOptionIndex))]
+    [NotifyPropertyChangedFor(nameof(IsDefaultJogStepCustom))]
+    private bool _isJogStepMode;
+
+    /// <summary>True when the default jog step is the custom typed distance.</summary>
+    public bool IsDefaultJogStepCustom => IsJogStepMode && DefaultJogStepIndex == JogStepPresets.Count;
 
     /// <summary>True when jogging runs continuously while the button is held.</summary>
     public bool IsJogContinuousMode
@@ -158,7 +320,72 @@ public partial class AppConfigViewModel : ObservableObject, ISaveOnClose
         set => IsJogStepMode = !value;
     }
 
+    /// <summary>
+    /// Combined selector index for the default jog step dropdown:
+    /// 0 = continuous mode, 1..5 = <see cref="JogStepPresets"/>[index - 1], 6 = custom step.
+    /// </summary>
+    public int SelectedJogStepOptionIndex
+    {
+        get => IsJogStepMode
+            ? Math.Clamp(DefaultJogStepIndex, 0, JogStepPresets.Count) + 1
+            : 0;
+        set
+        {
+            if (value <= 0)
+            {
+                IsJogStepMode = false;
+            }
+            else
+            {
+                IsJogStepMode = true;
+                DefaultJogStepIndex = Math.Clamp(value - 1, 0, JogStepPresets.Count);
+            }
+        }
+    }
+
     // ── Commands ─────────────────────────────────────────
+
+    /// <summary>True when at least one setting differs from the last saved snapshot.</summary>
+    [ObservableProperty]
+    private bool _hasUnsavedChanges;
+
+    private ConfigSnapshot CaptureSnapshot() => new(
+        SelectedLanguageIndex,
+        IsDarkTheme,
+        StartMaximized,
+        DefaultStreamType,
+        DefaultPort,
+        DefaultBaudRate,
+        DefaultJogFeedRate,
+        DefaultJogFeedIndex,
+        DefaultJogCustomFeed,
+        DefaultJogStepIndex,
+        DefaultJogCustomStep,
+        IsJogStepMode);
+
+    private void UpdateDirtyState()
+    {
+        if (_suppressDirtyTracking || _savedSnapshot is null)
+            return;
+
+        HasUnsavedChanges = CaptureSnapshot() != _savedSnapshot;
+    }
+
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+
+        if (e.PropertyName is not nameof(HasUnsavedChanges)
+            and not nameof(SelectedCategoryKey)
+            and not nameof(SelectedCategoryTitle)
+            and not nameof(IsAppearanceSelected)
+            and not nameof(IsWidgetLayoutSelected)
+            and not nameof(IsJogSelected)
+            and not nameof(IsUpdatesSelected))
+        {
+            UpdateDirtyState();
+        }
+    }
 
     /// <summary>
     /// Persist the current selections to configuration storage immediately.
@@ -168,17 +395,61 @@ public partial class AppConfigViewModel : ObservableObject, ISaveOnClose
     {
         _config.SetInt("AppConfig", "SelectedLanguageIndex", SelectedLanguageIndex);
         _config.SetBool("AppConfig", "IsDarkTheme", IsDarkTheme);
+        _config.SetBool("AppConfig", "StartMaximized", StartMaximized);
         _config.SetString("AppConfig", "DefaultStreamType", DefaultStreamType.ToString());
         _config.SetString("AppConfig", "DefaultPort", DefaultPort);
         _config.SetInt("AppConfig", "DefaultBaudRate", DefaultBaudRate);
         _config.SetInt("AppConfig", "DefaultJogFeedRate", (int)DefaultJogFeedRate);
+        _config.SetInt("AppConfig", "DefaultJogFeedIndex", DefaultJogFeedIndex);
+        _config.SetString("AppConfig", "DefaultJogCustomFeed", DefaultJogCustomFeed);
         _config.SetInt("AppConfig", "DefaultJogStepIndex", DefaultJogStepIndex);
+        _config.SetString("AppConfig", "DefaultJogCustomStep", DefaultJogCustomStep);
         _config.SetBool("AppConfig", "IsJogStepMode", IsJogStepMode);
         _config.Save();
+
+        _savedSnapshot = CaptureSnapshot();
+        HasUnsavedChanges = false;
+    }
+
+    /// <summary>Saves pending configuration changes immediately.</summary>
+    public void Save() => SaveConfig();
+
+    /// <inheritdoc />
+    public Task<bool> SaveBeforeCloseAsync()
+    {
+        SaveConfig();
+        return Task.FromResult(true);
     }
 
     /// <inheritdoc />
-    public void Save() => SaveConfig();
+    public void DiscardChanges()
+    {
+        if (_savedSnapshot is null)
+            return;
+
+        _suppressDirtyTracking = true;
+        try
+        {
+            SelectedLanguageIndex = _savedSnapshot.SelectedLanguageIndex;
+            IsDarkTheme = _savedSnapshot.IsDarkTheme;
+            StartMaximized = _savedSnapshot.StartMaximized;
+            DefaultStreamType = _savedSnapshot.DefaultStreamType;
+            DefaultPort = _savedSnapshot.DefaultPort;
+            DefaultBaudRate = _savedSnapshot.DefaultBaudRate;
+            DefaultJogFeedRate = _savedSnapshot.DefaultJogFeedRate;
+            DefaultJogFeedIndex = _savedSnapshot.DefaultJogFeedIndex;
+            DefaultJogCustomFeed = _savedSnapshot.DefaultJogCustomFeed;
+            DefaultJogStepIndex = _savedSnapshot.DefaultJogStepIndex;
+            DefaultJogCustomStep = _savedSnapshot.DefaultJogCustomStep;
+            IsJogStepMode = _savedSnapshot.IsJogStepMode;
+        }
+        finally
+        {
+            _suppressDirtyTracking = false;
+        }
+
+        HasUnsavedChanges = false;
+    }
 
     // ── Internal load / change handlers ─────────────────
 
@@ -189,6 +460,7 @@ public partial class AppConfigViewModel : ObservableObject, ISaveOnClose
     {
         SelectedLanguageIndex = _config.GetInt("AppConfig", "SelectedLanguageIndex", 0);
         IsDarkTheme = _config.GetBool("AppConfig", "IsDarkTheme", true);
+        StartMaximized = _config.GetBool("AppConfig", "StartMaximized", false);
 
         string streamTypeStr = _config.GetString("AppConfig", "DefaultStreamType",
             nameof(StreamType.Serial));
@@ -197,9 +469,16 @@ public partial class AppConfigViewModel : ObservableObject, ISaveOnClose
 
         DefaultPort = _config.GetString("AppConfig", "DefaultPort", "COM1");
         DefaultBaudRate = _config.GetInt("AppConfig", "DefaultBaudRate", 115200);
-        DefaultJogFeedRate = _config.GetInt("AppConfig", "DefaultJogFeedRate", 1000);
+        DefaultJogFeedRate = _config.GetInt("AppConfig", "DefaultJogFeedRate", 100);
+        int inferredFeedIndex = FeedIndexForRate(DefaultJogFeedRate);
+        string customFeedFallback = inferredFeedIndex == JogFeedPresets.Count
+            ? DefaultJogFeedRate.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : "1500";
+        DefaultJogCustomFeed = _config.GetString("AppConfig", "DefaultJogCustomFeed", customFeedFallback);
+        DefaultJogFeedIndex = _config.GetInt("AppConfig", "DefaultJogFeedIndex", inferredFeedIndex);
         DefaultJogStepIndex = _config.GetInt("AppConfig", "DefaultJogStepIndex", 1);
-        IsJogStepMode = _config.GetBool("AppConfig", "IsJogStepMode", true);
+        DefaultJogCustomStep = _config.GetString("AppConfig", "DefaultJogCustomStep", "0.5");
+        IsJogStepMode = _config.GetBool("AppConfig", "IsJogStepMode", false);
     }
 
     /// <summary>
@@ -254,6 +533,30 @@ public partial class AppConfigViewModel : ObservableObject, ISaveOnClose
     /// <summary>Applies the continuous jog mode (see <see cref="UseDarkTheme"/>).</summary>
     [RelayCommand]
     private void UseJogContinuousMode() => IsJogStepMode = false;
+
+    partial void OnDefaultJogFeedIndexChanged(int value)
+    {
+        if (value >= 0 && value < JogFeedPresets.Count)
+            DefaultJogFeedRate = JogFeedPresets[value];
+        else if (value == JogFeedPresets.Count && double.TryParse(DefaultJogCustomFeed, out double custom) && custom > 0)
+            DefaultJogFeedRate = custom;
+    }
+
+    partial void OnDefaultJogCustomFeedChanged(string value)
+    {
+        if (DefaultJogFeedIndex == JogFeedPresets.Count && double.TryParse(value, out double custom) && custom > 0)
+            DefaultJogFeedRate = custom;
+    }
+
+    private int FeedIndexForRate(double rate)
+    {
+        for (int i = 0; i < JogFeedPresets.Count; i++)
+        {
+            if (Math.Abs(JogFeedPresets[i] - rate) < 0.001)
+                return i;
+        }
+        return JogFeedPresets.Count;
+    }
 
     /// <summary>
     /// React to default stream type changes.

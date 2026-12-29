@@ -98,21 +98,30 @@ public sealed class LocalizationUiTests(ITestOutputHelper output) : UiTestBase(o
             // and undid the setting — opening App Settings switched the theme to Light, and the jog-mode
             // pair had the same shape (defect D1, stack: RadioButton.UpdateRadioButtonGroup →
             // BindingExpression.UpdateSource → set_IsDarkTheme).
-            // The app settings dialog was removed from the menu; verify the Settings → Theme submenu
-            // switches themes cleanly and leaves the process on Dark.
-            session.Ui.Invoke("shell.menu.settings");
-            session.Ui.Invoke("shell.menu.settings.theme");
-            session.Ui.Invoke("shell.menu.settings.theme.light");
-            Application.Current!.ThemeMode.Should().Be(ThemeMode.Light,
-                "the theme menu really switches the theme when the operator picks Light");
+            // Theme controls were consolidated into the Application Options dialog (Settings → Application).
+            session.Ui.RunModal(
+                () =>
+                {
+                    session.Ui.Invoke("shell.menu.settings");
+                    session.Ui.Invoke("shell.menu.settings.app");
+                },
+                window =>
+                {
+                    session.Ui.Pump();
+                    var dialogUi = new Ui(window);
 
-            session.Ui.Invoke("shell.menu.settings");
-            session.Ui.Invoke("shell.menu.settings.theme");
-            session.Ui.Invoke("shell.menu.settings.theme.dark");
-            Application.Current.ThemeMode.Should().Be(ThemeMode.Dark,
-                "the theme menu switches back to Dark");
-            config.IsJogStepMode.Should().Be(stepJogBefore,
-                "switching theme must not alter unrelated jog defaults");
+                    dialogUi.Invoke("appconfig.radio.light");
+                    session.Ui.Pump();
+                    Application.Current!.ThemeMode.Should().Be(ThemeMode.Light,
+                        "the theme radio in Application Options really switches the theme when the operator picks Light");
+
+                    dialogUi.Invoke("appconfig.radio.dark");
+                    session.Ui.Pump();
+                    Application.Current.ThemeMode.Should().Be(ThemeMode.Dark,
+                        "the theme radio switches back to Dark");
+                    config.IsJogStepMode.Should().Be(stepJogBefore,
+                        "switching theme must not alter unrelated jog defaults");
+                });
         });
 
     [Fact]

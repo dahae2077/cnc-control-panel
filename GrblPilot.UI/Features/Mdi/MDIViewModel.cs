@@ -39,6 +39,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GrblPilot.Core.GCode.Editing;
 using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.UI.Features.Mdi;
@@ -80,8 +81,17 @@ public partial class MDIViewModel : ObservableObject
     [ObservableProperty]
     private bool _isSending;
 
+    [ObservableProperty]
+    private bool _isHistoryOpen;
+
     /// <summary>Response history from MDI commands.</summary>
     public ObservableCollection<string> ResponseHistory { get; } = new();
+
+    /// <summary>Successfully executed commands, newest first (for the history dropdown).</summary>
+    public ObservableCollection<string> CommandHistory { get; } = new();
+
+    /// <summary>True when at least one command has succeeded and can be picked from the dropdown.</summary>
+    public bool HasCommandHistory => CommandHistory.Count > 0;
 
     // ── Command line ────────────────────────────────────
 
@@ -132,6 +142,25 @@ public partial class MDIViewModel : ObservableObject
             MdiText = Suggestion;
     }
 
+    /// <summary>Opens or closes the dropdown of successfully executed commands.</summary>
+    [RelayCommand]
+    private void ToggleHistory()
+    {
+        IsHistoryOpen = !IsHistoryOpen;
+    }
+
+    /// <summary>Fills the MDI box with a command chosen from the history dropdown.</summary>
+    [RelayCommand]
+    private void SelectHistoryCommand(string? command)
+    {
+        if (string.IsNullOrEmpty(command))
+            return;
+
+        MdiText = GCodeAutoSpacer.Format(command, command.Length).Text;
+        _recallIndex = _history.Count;
+        IsHistoryOpen = false;
+    }
+
     /// <summary>
     /// Send the current MDI text to the controller.
     /// Supports single commands (G0, G1, M3, etc.) and multi-line input.
@@ -157,11 +186,13 @@ public partial class MDIViewModel : ObservableObject
                     continue;
 
                 string response = await _controller.SendAndWaitAsync(trimmed, ct);
-                Remember(trimmed);
                 ResponseHistory.Add($"> {trimmed}");
 
                 if (!string.IsNullOrEmpty(response))
                     ResponseHistory.Add(response);
+
+                if (IsSuccessResponse(response))
+                    Remember(trimmed);
             }
         }
         catch (OperationCanceledException)
@@ -191,19 +222,42 @@ public partial class MDIViewModel : ObservableObject
     // ── Internal ────────────────────────────────────────
 
     /// <summary>
-    /// Remembers a command for recall and completion. Sending the same command twice in a row —
-    /// jogging by MDI, say — must not turn the history into a wall of duplicates.
+    /// Remembers a successfully executed command for ↑/↓ recall, completion, and the dropdown.
+    /// Re-running a command moves it to the most recent slot so the list stays duplicate-free.
     /// </summary>
     private void Remember(string command)
     {
-        if (_history.Count == 0 || _history[^1] != command)
-        {
-            _history.Add(command);
+        string formatted = GCodeAutoSpacer.Format(command, command.Length).Text;
 
-            while (_history.Count > MaxHistory)
-                _history.RemoveAt(0);
-        }
+        int existingIndex = _history.IndexOf(formatted);
+        if (existingIndex >= 0)
+            _history.RemoveAt(existingIndex);
 
+        _history.Add(formatted);
+
+        while (_history.Count > MaxHistory)
+            _history.RemoveAt(0);
+
+        int existingDropdownIndex = CommandHistory.IndexOf(formatted);
+        if (existingDropdownIndex >= 0)
+            CommandHistory.RemoveAt(existingDropdownIndex);
+
+        CommandHistory.Insert(0, formatted);
+
+        while (CommandHistory.Count > MaxHistory)
+            CommandHistory.RemoveAt(CommandHistory.Count - 1);
+
+        OnPropertyChanged(nameof(HasCommandHistory));
         _recallIndex = _history.Count;
+    }
+
+    private static bool IsSuccessResponse(string? response)
+    {
+        if (string.IsNullOrWhiteSpace(response))
+            return false;
+
+        string trimmed = response.Trim();
+        return !trimmed.StartsWith("error", StringComparison.OrdinalIgnoreCase)
+               && !trimmed.StartsWith("ALARM", StringComparison.OrdinalIgnoreCase);
     }
 }

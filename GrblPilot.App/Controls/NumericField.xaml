@@ -52,7 +52,8 @@
                 <ControlTemplate TargetType="{x:Type controls:NumericField}">
                     <Border Background="{DynamicResource NumericFieldBackgroundBrush}"
                             BorderBrush="{DynamicResource NumericFieldBorderBrush}"
-                            BorderThickness="1">
+                            BorderThickness="1"
+                            CornerRadius="5">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />

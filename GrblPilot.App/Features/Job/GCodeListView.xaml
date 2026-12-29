@@ -126,13 +126,13 @@
         <Border x:Name="DropOverlay"
                 Visibility="Collapsed"
                 IsHitTestVisible="False"
-                Background="#280078D7"
-                BorderBrush="#B40078D7"
+                Background="{DynamicResource AppSelectionSurfaceBrush}"
+                BorderBrush="{DynamicResource AppSelectionBorderBrush}"
                 BorderThickness="2">
             <TextBlock Text="{DynamicResource GCode_DropHint}"
-                       FontSize="18"
+                       FontSize="21"
                        FontWeight="Bold"
-                       Foreground="#B40050B4"
+                       Foreground="{DynamicResource AppSelectionTextBrush}"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center" />
         </Border>

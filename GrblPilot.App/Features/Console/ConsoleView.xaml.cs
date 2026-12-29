@@ -114,8 +114,11 @@ public partial class ConsoleView : UserControl
             return;
 
         // Posted: the new line is not laid out yet when the collection reports it.
-        _ = Dispatcher.BeginInvoke(DispatcherPriority.Background,
-            new Action(() => OutputListBox.ScrollIntoView(OutputListBox.Items[^1])));
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+        {
+            if (OutputListBox.Items.Count > 0)
+                OutputListBox.ScrollIntoView(OutputListBox.Items[^1]);
+        }));
     }
 
     /// <summary>True while the view sits at the newest line (a pixel of slack for rounding).</summary>

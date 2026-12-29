@@ -24,9 +24,9 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <SolidColorBrush x:Key="Lathe_IconStockBrush" Color="#C8C8C8" />
-    <SolidColorBrush x:Key="Lathe_IconFaceBrush" Color="#9A9A9A" />
-    <SolidColorBrush x:Key="Lathe_IconPathBrush" Color="#5FA8F0" />
+    <SolidColorBrush x:Key="Lathe_IconStockBrush" Color="#A9B7C7" />
+    <SolidColorBrush x:Key="Lathe_IconFaceBrush" Color="#7E8FA3" />
+    <SolidColorBrush x:Key="Lathe_IconPathBrush" Color="#60A5FA" />
 
     <!-- Facing: the end of the bar, and the cross-feeds taken across it to the centre. -->
     <DrawingImage x:Key="Lathe_IconFacing">

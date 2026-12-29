@@ -6,11 +6,16 @@
 
 using System.Windows;
 using System.Windows.Automation;
+using Microsoft.Extensions.DependencyInjection;
 using GrblPilot.Core.Diagnostics;
+using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Features.Connection;
 using GrblPilot.UI.Features.Job;
+using GrblPilot.UI.Features.Jog;
+using GrblPilot.UI.Features.MachineStatus;
 using GrblPilot.UI.Features.Macros;
+using GrblPilot.UI.Features.Mdi;
 using GrblPilot.UI.Features.Probing;
 using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.ToolWindows;
@@ -39,16 +44,19 @@ public sealed class WindowService : IWindowService
     private readonly IDiagnosticsService? _diagnostics;
     private readonly ILocalizationService? _localization;
     private readonly IModalState? _modalState;
+    private readonly IServiceProvider? _services;
     private Window? _debugWindow;
 
     public WindowService(
         IDiagnosticsService? diagnostics = null,
         ILocalizationService? localization = null,
-        IModalState? modalState = null)
+        IModalState? modalState = null,
+        IServiceProvider? services = null)
     {
         _diagnostics = diagnostics;
         _localization = localization;
         _modalState = modalState;
+        _services = services;
     }
 
     /// <summary>Show the view as a modal dialog owned by the main window.</summary>
@@ -205,16 +213,22 @@ public sealed class WindowService : IWindowService
             case SettingsViewModel:
                 // The controller's $$ settings: a two-pane layout (2-level category tree on the
                 // left + id / name / value / unit / description table on the right).
-                double settingsWidth = Math.Min(1280, SystemParameters.WorkArea.Width * 0.92);
-                double settingsHeight = Math.Min(820, SystemParameters.WorkArea.Height * 0.90);
+                double settingsWidth = Math.Min(1640, SystemParameters.WorkArea.Width * 0.95);
+                double settingsHeight = Math.Min(980, SystemParameters.WorkArea.Height * 0.94);
                 window = Host(new SettingsView(), "dialog.settings",
                     Text("Settings_Title", "Controller settings"), settingsWidth, settingsHeight);
                 window.MinWidth = 960;
                 window.MinHeight = 640;
                 break;
             case AppConfigViewModel:
+                // Same two-pane layout as controller settings: category tree on the left,
+                // selected section on the right.
+                double appConfigWidth = Math.Min(1480, SystemParameters.WorkArea.Width * 0.94);
+                double appConfigHeight = Math.Min(960, SystemParameters.WorkArea.Height * 0.94);
                 window = Host(new AppConfigView(), "dialog.appConfig",
-                    Text("App_ApplicationSettings", "Application settings"), 860, 640);
+                    Text("App_ApplicationSettings", "Application settings"), appConfigWidth, appConfigHeight);
+                window.MinWidth = 860;
+                window.MinHeight = 560;
                 break;
             case ToolChangePromptViewModel:
                 // Small and to the point: the machine is standing still until this is answered.
@@ -256,6 +270,15 @@ public sealed class WindowService : IWindowService
 
         if (viewModel is IConfirmClose confirmClose)
             AttachUnsavedChangesPrompt(window, confirmClose);
+
+        GlobalEscapeShortcut.Attach(
+            window,
+            _services?.GetService<JogViewModel>(),
+            _services?.GetService<StatusViewModel>(),
+            allowClose: true,
+            _services?.GetService<JobViewModel>(),
+            _services?.GetService<MDIViewModel>(),
+            _services?.GetService<IControllerProtocol>());
 
         window.DataContext = viewModel;
         return true;
@@ -346,7 +369,7 @@ public sealed class WindowService : IWindowService
         root.Children.Add(new System.Windows.Controls.TextBlock
         {
             Text = message,
-            FontSize = 14,
+            FontSize = 17,
             TextWrapping = TextWrapping.Wrap,
             Foreground = new System.Windows.Media.SolidColorBrush(
                 System.Windows.Media.Color.FromRgb(0xE8, 0xE8, 0xE8)),
@@ -414,6 +437,8 @@ public sealed class WindowService : IWindowService
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
         };
 
+        window.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "AppBackgroundBrush");
+        window.SetResourceReference(System.Windows.Documents.TextElement.FontSizeProperty, "AppFontSizeBody");
         AutomationProperties.SetAutomationId(window, automationId);
         return window;
     }

@@ -1,0 +1,25 @@
+<!--
+  Typography.xaml - Application-wide default typography tokens for GrblPilot.App.
+  Sized for senior operators (70+) on industrial touch panels.
+
+  NOTE: Do NOT define implicit control or Window styles here without care.
+  When merged into Application.Resources alongside ThemeMode="Dark" (Fluent), overriding implicit
+  styles (including Window, Button, Menu, TextBox, etc.) replaces the Fluent Dark theme style and
+  falls back to classic light chrome (e.g. white dialog backgrounds).
+  Instead, MainWindow.xaml and WindowService.Host() set TextElement.FontSize directly via
+  DynamicResource, and explicit FontSize values in views/styles use these larger sizes.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!-- ── Semantic font-size tokens ── -->
+    <sys:Double x:Key="AppFontSizeCaption">14</sys:Double>
+    <sys:Double x:Key="AppFontSizeSmall">15</sys:Double>
+    <sys:Double x:Key="AppFontSizeBody">17</sys:Double>
+    <sys:Double x:Key="AppFontSizeSubhead">18</sys:Double>
+    <sys:Double x:Key="AppFontSizeTitle">20</sys:Double>
+    <sys:Double x:Key="AppFontSizeDisplay">23</sys:Double>
+    <sys:Double x:Key="AppFontSizeDro">28</sys:Double>
+
+</ResourceDictionary>

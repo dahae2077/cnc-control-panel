@@ -195,7 +195,7 @@ public abstract class DimensionFieldPanel<TField> : Panel
         {
             Text = field.Name,
             Foreground = EditorLabel,
-            FontSize = 11,
+            FontSize = 14,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 4, 0),
         };

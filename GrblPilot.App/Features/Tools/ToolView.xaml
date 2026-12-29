@@ -63,7 +63,7 @@
         <!-- What the last press did. The line keeps its room whether or not there is anything to say,
              so the panel does not shift under the operator's finger when a message appears. -->
         <TextBlock DockPanel.Dock="Bottom" MinHeight="18" Margin="2,8,2,0"
-                   Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="13"
+                   Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="16"
                    Foreground="{StaticResource PanelTextMutedBrush}"
                    AutomationProperties.AutomationId="tool.text.status" />
 
@@ -115,11 +115,11 @@
                                         <ColumnDefinition Width="140" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="{Binding ToolNumber}" FontSize="15"
+                                    <TextBlock Grid.Column="0" Text="{Binding ToolNumber}" FontSize="18"
                                                FontWeight="Bold"
                                                Foreground="{StaticResource PanelTextPrimaryBrush}"
                                                VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="{Binding Description}" FontSize="15"
+                                    <TextBlock Grid.Column="1" Text="{Binding Description}" FontSize="18"
                                                Foreground="{StaticResource PanelTextSecondaryBrush}"
                                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                     <!-- Read on Save, which does not move focus. Each row's
@@ -140,10 +140,10 @@
                                              Text="{Binding Diameter, UpdateSourceTrigger=PropertyChanged}"
                                              AutomationProperties.AutomationId="{Binding ToolNumber,
                                                  StringFormat='tool.box.diameter.{0}'}" />
-                                    <TextBlock Grid.Column="5" Text="{Binding ToolType}" FontSize="15"
+                                    <TextBlock Grid.Column="5" Text="{Binding ToolType}" FontSize="18"
                                                Foreground="{StaticResource PanelTextSecondaryBrush}"
                                                VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="6" Text="{Binding Comment}" FontSize="15"
+                                    <TextBlock Grid.Column="6" Text="{Binding Comment}" FontSize="18"
                                                Foreground="{StaticResource PanelTextMutedBrush}"
                                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 </Grid>
@@ -158,7 +158,7 @@
                                                     Converter={StaticResource InverseBoolToVisibility}}"
                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                TextAlignment="Center" TextWrapping="Wrap" MaxWidth="640"
-                               FontSize="15" Foreground="{StaticResource PanelTextMutedBrush}" />
+                               FontSize="18" Foreground="{StaticResource PanelTextMutedBrush}" />
                 </Grid>
             </DockPanel>
         </Border>

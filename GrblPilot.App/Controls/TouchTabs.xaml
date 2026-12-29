@@ -28,10 +28,10 @@
       inside a 1904x930 rail, the Grbl panel 1827x656 with ~137px of dead band above and below).
     -->
     <Style x:Key="ShellMainTab" TargetType="{x:Type TabItem}">
-        <Setter Property="Width" Value="76" />
-        <Setter Property="Height" Value="126" />
+        <Setter Property="Width" Value="84" />
+        <Setter Property="Height" Value="144" />
         <Setter Property="Margin" Value="0,0,0,4" />
-        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontSize" Value="18" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="{DynamicResource TabBlockForegroundBrush}" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -44,12 +44,15 @@
                     <Border x:Name="Block"
                             Background="{DynamicResource TabBlockBackgroundBrush}"
                             BorderBrush="{DynamicResource TabBlockBorderBrush}"
-                            BorderThickness="2"
+                            BorderThickness="1"
+                            CornerRadius="0,8,8,0"
                             SnapsToDevicePixels="True">
                         <Grid>
                             <!-- The selected tab's accent bar down the outer edge. -->
                             <Border x:Name="Accent"
-                                    Width="6" HorizontalAlignment="Left"
+                                    Width="4" HorizontalAlignment="Left"
+                                    CornerRadius="0,2,2,0"
+                                    Margin="0,12,0,12"
                                     Background="Transparent"
                                     SnapsToDevicePixels="True" />
                             <!-- LayoutTransform, not RenderTransform: the turned label has to take part in

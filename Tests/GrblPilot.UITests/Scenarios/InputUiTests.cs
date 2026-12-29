@@ -166,6 +166,26 @@ public sealed class InputUiTests(ITestOutputHelper output) : UiTestBase(output)
         });
 
     [Fact]
+    public void TheMdiBox_AutoSpacesAndHighlightsSyntax() =>
+        RunScenario("mdi-syntax-autospace", (session, _) =>
+        {
+            UiViewHost.OnInactiveWindow(session, new MDIView(), session.Main.MDI, ui =>
+            {
+                ui.SetValue("mdi.box.command", "G0X10Y-2.5F500");
+
+                ui.Require<TextBox>("mdi.box.command").Text.Should().Be("G0 X10 Y-2.5 F500",
+                    "jammed GCode words are separated by single spaces");
+
+                var overlay = ui.Require<TextBlock>("mdi.text.syntaxOverlay");
+                string rendered = string.Concat(overlay.Inlines.OfType<System.Windows.Documents.Run>().Select(r => r.Text));
+                rendered.Should().Be("G0 X10 Y-2.5 F500",
+                    "the syntax overlay mirrors the exact text of the MDI box");
+                overlay.Inlines.Count.Should().BeGreaterThan(5,
+                    "each GCode token is emitted as its own highlighted run");
+            });
+        });
+
+    [Fact]
     public void TheMdiBox_RecallsTheLastCommandAndCompletesIt() =>
         RunScenario("mdi-history", (session, _) =>
         {

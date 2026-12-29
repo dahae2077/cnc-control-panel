@@ -3,56 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              AutomationProperties.AutomationId="settings.graph.view">
 
-    <UserControl.Resources>
-        <Style x:Key="CompactGraphButton" TargetType="Button">
-            <Setter Property="Background" Value="{DynamicResource SettingRowBgBrush}" />
-            <Setter Property="Foreground" Value="{StaticResource PanelTextPrimaryBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SettingRowBorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="10,4" />
-            <Setter Property="Margin" Value="0,0,6,0" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="4"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SettingRowHoverBgBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SettingBadgeBgBrush}" />
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="SpeedPillButton" TargetType="Button" BasedOn="{StaticResource CompactGraphButton}">
-            <Setter Property="Padding" Value="7,3" />
-            <Setter Property="Margin" Value="0,0,4,0" />
-            <Setter Property="FontFamily" Value="Consolas" />
-            <Setter Property="FontSize" Value="11" />
-        </Style>
-    </UserControl.Resources>
-
     <Border Background="{DynamicResource AppBackgroundBrush}"
-            BorderBrush="{StaticResource PanelCardBorderBrush}"
+            BorderBrush="{DynamicResource PanelCardBorderBrush}"
             BorderThickness="1"
-            CornerRadius="6"
+            CornerRadius="10"
             Padding="12"
             Margin="0,0,0,10">
         <StackPanel>
@@ -66,7 +20,7 @@
                 </Grid.ColumnDefinitions>
 
                 <TextBlock Grid.Column="0"
-                           FontSize="13" FontWeight="SemiBold"
+                           FontSize="16" FontWeight="SemiBold"
                            Foreground="{StaticResource PanelTextPrimaryBrush}"
                            VerticalAlignment="Center">
                     <Run Text="{Binding AxisLetter, Mode=OneWay}" Foreground="{DynamicResource AppAccentTextBrush}" FontWeight="Bold" />
@@ -84,13 +38,13 @@
                         VerticalAlignment="Center"
                         Visibility="{Binding IsValid, Converter={StaticResource BoolToVisibility}}">
                     <TextBlock Text="{Binding ProfileShapeText}"
-                               FontSize="11"
+                               FontSize="14"
                                Foreground="{DynamicResource AppInfoBadgeTextBrush}" />
                 </Border>
 
                 <TextBlock Grid.Column="2"
                            Text="{Binding PeakSummaryText}"
-                           FontSize="12"
+                           FontSize="15"
                            FontFamily="Consolas"
                            Foreground="{StaticResource PanelTextSecondaryBrush}"
                            HorizontalAlignment="Right"
@@ -100,14 +54,14 @@
 
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Background="{DynamicResource AppElevatedBrush}" CornerRadius="4" Padding="6,2" Margin="0,0,4,0">
-                        <TextBlock FontSize="11" FontFamily="Consolas" Foreground="{StaticResource PanelTextMutedBrush}">
+                        <TextBlock FontSize="14" FontFamily="Consolas" Foreground="{StaticResource PanelTextMutedBrush}">
                             <Run Text="{DynamicResource Settings_Graph_CurrentLabel}" />
                             <Run Text=" " />
                             <Run Text="{Binding MotorCurrentBadgeText, Mode=OneWay}" Foreground="{StaticResource PanelTextPrimaryBrush}" />
                         </TextBlock>
                     </Border>
                     <Border Background="{DynamicResource AppElevatedBrush}" CornerRadius="4" Padding="6,2">
-                        <TextBlock FontSize="11" FontFamily="Consolas" Foreground="{StaticResource PanelTextMutedBrush}">
+                        <TextBlock FontSize="14" FontFamily="Consolas" Foreground="{StaticResource PanelTextMutedBrush}">
                             <Run Text="{DynamicResource Settings_Graph_MicrostepsLabel}" />
                             <Run Text=" " />
                             <Run Text="{Binding MicrostepsBadgeText, Mode=OneWay}" Foreground="{StaticResource PanelTextPrimaryBrush}" />
@@ -125,7 +79,7 @@
                     Margin="0,0,0,10">
                 <TextBlock Text="{DynamicResource Settings_Graph_Disclaimer}"
                            TextWrapping="Wrap"
-                           FontSize="11.5"
+                           FontSize="14.5"
                            LineHeight="17"
                            Foreground="{DynamicResource AppInfoTextBrush}" />
             </Border>
@@ -140,11 +94,11 @@
             <StackPanel Visibility="{Binding IsValid, Converter={StaticResource BoolToVisibility}}">
                 <!-- Legend -->
                 <StackPanel Orientation="Horizontal" Margin="4,0,0,4">
-                    <Rectangle Width="12" Height="3" Fill="#5FA8F0" RadiusX="1" RadiusY="1" VerticalAlignment="Center" Margin="0,0,5,0" />
-                    <TextBlock Text="{DynamicResource Settings_Graph_Legend_Velocity}" FontSize="11"
-                               Foreground="{StaticResource PanelTextSecondaryBrush}" Margin="0,0,14,0" />
-                    <Rectangle Width="12" Height="2" Fill="#E8B84B" VerticalAlignment="Center" Margin="0,0,5,0" />
-                    <TextBlock Text="{DynamicResource Settings_Graph_Legend_Accel}" FontSize="11"
+                    <Rectangle Width="12" Height="3" Fill="{DynamicResource ChartVelocityBrush}" RadiusX="1" RadiusY="1" VerticalAlignment="Center" Margin="0,0,5,0" />
+                    <TextBlock Text="{DynamicResource Settings_Graph_Legend_Velocity}" FontSize="14"
+                               Foreground="{DynamicResource PanelTextSecondaryBrush}" Margin="0,0,14,0" />
+                    <Rectangle Width="12" Height="2" Fill="{DynamicResource ChartAccelBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
+                    <TextBlock Text="{DynamicResource Settings_Graph_Legend_Accel}" FontSize="14"
                                Foreground="{StaticResource PanelTextSecondaryBrush}" />
                 </StackPanel>
 
@@ -165,34 +119,34 @@
 
                             <!-- Y & X axis labels -->
                             <TextBlock Canvas.Left="2" Canvas.Top="9" Width="42" TextAlignment="Right"
-                                       FontSize="10" FontFamily="Consolas" Foreground="{DynamicResource ChartAccelLabelBrush}"
+                                       FontSize="13.5" FontFamily="Consolas" Foreground="{DynamicResource ChartAccelLabelBrush}"
                                        Text="{Binding MaxRateAxisLabel}" />
                             <TextBlock Canvas.Left="2" Canvas.Top="64" Width="42" TextAlignment="Right"
-                                       FontSize="9.5" FontFamily="Consolas" Foreground="{DynamicResource ChartWarnLabelBrush}"
+                                       FontSize="13" FontFamily="Consolas" Foreground="{DynamicResource ChartWarnLabelBrush}"
                                        Text="{Binding AccelAxisLabel}" />
                             <TextBlock Canvas.Left="2" Canvas.Top="118" Width="42" TextAlignment="Right"
-                                       FontSize="10" FontFamily="Consolas" Foreground="{DynamicResource ChartLabelBrush}"
+                                       FontSize="13.5" FontFamily="Consolas" Foreground="{DynamicResource ChartLabelBrush}"
                                        Text="0" />
                             <TextBlock Canvas.Left="46" Canvas.Top="130"
-                                       FontSize="10" FontFamily="Consolas" Foreground="{DynamicResource ChartLabelBrush}"
+                                       FontSize="13.5" FontFamily="Consolas" Foreground="{DynamicResource ChartLabelBrush}"
                                        Text="0 s" />
                             <TextBlock Canvas.Left="592" Canvas.Top="130" Width="70" TextAlignment="Right"
-                                       FontSize="10" FontFamily="Consolas" Foreground="{DynamicResource ChartLabelSubBrush}"
+                                       FontSize="13.5" FontFamily="Consolas" Foreground="{DynamicResource ChartLabelSubBrush}"
                                        Text="{Binding TotalTimeAxisLabel}" />
 
                             <!-- Velocity area fill -->
                             <Polygon Points="{Binding VelocityFillPoints, Converter={StaticResource StringToPoints}}"
-                                     Fill="#2B5FA8F0" />
+                                     Fill="{DynamicResource ChartVelocityFillBrush}" />
 
                             <!-- Acceleration step curve -->
                             <Polyline Points="{Binding AccelerationLinePoints, Converter={StaticResource StringToPoints}}"
-                                      Stroke="#E8B84B"
+                                      Stroke="{DynamicResource ChartAccelBrush}"
                                       StrokeThickness="1.7"
                                       StrokeDashArray="5 3" />
 
                             <!-- Velocity trapezoid/triangle curve -->
                             <Polyline Points="{Binding VelocityLinePoints, Converter={StaticResource StringToPoints}}"
-                                      Stroke="#5FA8F0"
+                                      Stroke="{DynamicResource ChartVelocityBrush}"
                                       StrokeThickness="2.3"
                                       StrokeLineJoin="Round" />
 
@@ -205,8 +159,8 @@
 
                             <!-- Animated marker dot on velocity curve -->
                             <Ellipse Width="10" Height="10"
-                                     Fill="#5FA8F0"
-                                     Stroke="#FFFFFF"
+                                     Fill="{DynamicResource ChartVelocityBrush}"
+                                     Stroke="{DynamicResource ChartMarkerStrokeBrush}"
                                      StrokeThickness="1.5"
                                      Canvas.Left="{Binding PlayheadX}"
                                      Canvas.Top="{Binding PlayheadDotY}">
@@ -229,9 +183,9 @@
                     <!-- Virtual motor shaft dial -->
                     <Canvas Grid.Column="0" Width="36" Height="36" Margin="0,0,12,0" VerticalAlignment="Center">
                         <Ellipse Width="34" Height="34" Canvas.Left="1" Canvas.Top="1"
-                                 Fill="{DynamicResource ChartBackgroundBrush}" Stroke="#5A6E82" StrokeThickness="1.5" />
+                                 Fill="{DynamicResource ChartBackgroundBrush}" Stroke="{DynamicResource ChartDialBorderBrush}" StrokeThickness="1.5" />
                         <Line X1="18" Y1="18" X2="18" Y2="5"
-                              Stroke="#5FA8F0" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                              Stroke="{DynamicResource ChartVelocityBrush}" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
                             <Line.RenderTransform>
                                 <RotateTransform Angle="{Binding MotorShaftAngleDeg}" CenterX="18" CenterY="18" />
                             </Line.RenderTransform>
@@ -243,12 +197,12 @@
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                         <Canvas Width="298" Height="18">
                             <Rectangle Width="280" Height="6" Canvas.Left="9" Canvas.Top="6"
-                                       RadiusX="3" RadiusY="3" Fill="{DynamicResource ChartBackgroundBrush}" Stroke="#3D3D3D" StrokeThickness="1" />
+                                       RadiusX="3" RadiusY="3" Fill="{DynamicResource ChartBackgroundBrush}" Stroke="{DynamicResource ChartTrackBorderBrush}" StrokeThickness="1" />
                             <Rectangle Width="18" Height="14" Canvas.Top="2" Canvas.Left="{Binding CarriageX}"
-                                       RadiusX="3" RadiusY="3" Fill="#5FA8F0" Stroke="#FFFFFF" StrokeThickness="1" />
+                                       RadiusX="3" RadiusY="3" Fill="{DynamicResource ChartVelocityBrush}" Stroke="{DynamicResource ChartMarkerStrokeBrush}" StrokeThickness="1" />
                         </Canvas>
                         <TextBlock Text="{Binding CurrentPositionText}"
-                                   FontSize="10.5" FontFamily="Consolas"
+                                   FontSize="14" FontFamily="Consolas"
                                    Foreground="{StaticResource PanelTextMutedBrush}"
                                    HorizontalAlignment="Center" Margin="0,2,0,0" />
                     </StackPanel>
@@ -257,33 +211,33 @@
                     <WrapPanel Grid.Column="2" VerticalAlignment="Center">
                         <Border Background="{DynamicResource ChartCardBrush}" CornerRadius="4" Padding="8,4" Margin="0,0,6,2">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{DynamicResource Settings_Graph_Readout_Time}" FontSize="11"
+                                <TextBlock Text="{DynamicResource Settings_Graph_Readout_Time}" FontSize="14"
                                            Foreground="{StaticResource PanelTextMutedBrush}" Margin="0,0,5,0" />
-                                <TextBlock Text="{Binding CurrentTimeText}" FontSize="11" FontFamily="Consolas"
+                                <TextBlock Text="{Binding CurrentTimeText}" FontSize="14" FontFamily="Consolas"
                                            Foreground="{StaticResource PanelTextPrimaryBrush}" />
                             </StackPanel>
                         </Border>
                         <Border Background="{DynamicResource ChartCardBrush}" CornerRadius="4" Padding="8,4" Margin="0,0,6,2">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{DynamicResource Settings_Graph_Readout_Speed}" FontSize="11"
+                                <TextBlock Text="{DynamicResource Settings_Graph_Readout_Speed}" FontSize="14"
                                            Foreground="{DynamicResource AppAccentTextBrush}" Margin="0,0,5,0" />
-                                <TextBlock Text="{Binding CurrentVelocityText}" FontSize="11" FontFamily="Consolas"
+                                <TextBlock Text="{Binding CurrentVelocityText}" FontSize="14" FontFamily="Consolas"
                                            Foreground="{StaticResource PanelTextPrimaryBrush}" />
                             </StackPanel>
                         </Border>
                         <Border Background="{DynamicResource ChartCardBrush}" CornerRadius="4" Padding="8,4" Margin="0,0,6,2">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{DynamicResource Settings_Graph_Readout_Accel}" FontSize="11"
-                                           Foreground="#E8B84B" Margin="0,0,5,0" />
-                                <TextBlock Text="{Binding CurrentAccelText}" FontSize="11" FontFamily="Consolas"
+                                <TextBlock Text="{DynamicResource Settings_Graph_Readout_Accel}" FontSize="14"
+                                           Foreground="{DynamicResource ChartAccelBrush}" Margin="0,0,5,0" />
+                                <TextBlock Text="{Binding CurrentAccelText}" FontSize="14" FontFamily="Consolas"
                                            Foreground="{StaticResource PanelTextPrimaryBrush}" />
                             </StackPanel>
                         </Border>
                         <Border Background="{DynamicResource ChartCardBrush}" CornerRadius="4" Padding="8,4" Margin="0,0,0,2">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{DynamicResource Settings_Graph_Readout_StepRate}" FontSize="11"
+                                <TextBlock Text="{DynamicResource Settings_Graph_Readout_StepRate}" FontSize="14"
                                            Foreground="{StaticResource PanelTextMutedBrush}" Margin="0,0,5,0" />
-                                <TextBlock Text="{Binding CurrentStepRateText}" FontSize="11" FontFamily="Consolas"
+                                <TextBlock Text="{Binding CurrentStepRateText}" FontSize="14" FontFamily="Consolas"
                                            Foreground="{StaticResource PanelTextPrimaryBrush}" />
                             </StackPanel>
                         </Border>
@@ -321,7 +275,7 @@
                         <CheckBox IsChecked="{Binding IsLooping, Mode=TwoWay}"
                                   Content="{DynamicResource Settings_Graph_Loop}"
                                   Foreground="{StaticResource PanelTextSecondaryBrush}"
-                                  FontSize="12"
+                                  FontSize="15"
                                   VerticalAlignment="Center"
                                   Margin="6,0,12,0"
                                   Cursor="Hand"
@@ -376,7 +330,7 @@
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="{DynamicResource Settings_Graph_TestDistance}"
-                                   FontSize="12"
+                                   FontSize="15"
                                    Foreground="{StaticResource PanelTextSecondaryBrush}"
                                    VerticalAlignment="Center"
                                    Margin="0,0,6,0" />
@@ -384,11 +338,11 @@
                                  Style="{StaticResource TouchFieldCompact}"
                                  Padding="6,2"
                                  Margin="0,0,4,0"
-                                 FontSize="12"
+                                 FontSize="15"
                                  FontFamily="Consolas"
                                  Text="{Binding TestDistanceText, UpdateSourceTrigger=PropertyChanged}"
                                  AutomationProperties.AutomationId="settings.graph.box.distance" />
-                        <TextBlock Text="mm" FontSize="11.5"
+                        <TextBlock Text="mm" FontSize="14.5"
                                    Foreground="{StaticResource PanelTextMutedBrush}"
                                    VerticalAlignment="Center"
                                    Margin="0,0,8,0" />

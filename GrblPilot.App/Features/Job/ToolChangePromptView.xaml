@@ -18,12 +18,12 @@
         <StackPanel Margin="0">
             <TextBlock Text="{DynamicResource ToolChange_Headline}"
                        FontWeight="Bold"
-                       FontSize="16"
+                       FontSize="19"
                        TextWrapping="Wrap"
                        AutomationProperties.AutomationId="toolChange.text.headline" />
 
             <TextBlock Margin="0,12,0,0"
-                       FontSize="14"
+                       FontSize="17"
                        Text="{Binding ToolText}"
                        Visibility="{Binding HasTool, Converter={StaticResource BoolToVisibility}}"
                        AutomationProperties.AutomationId="toolChange.text.tool" />

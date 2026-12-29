@@ -22,7 +22,7 @@
         <!-- What the last press did. The line keeps its room whether or not there is anything to
              say, so the buttons below do not shift as a message appears. -->
         <TextBlock DockPanel.Dock="Bottom" MinHeight="18" Margin="2,8,2,0"
-                   Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="13"
+                   Text="{Binding StatusMessage}" TextWrapping="Wrap" FontSize="16"
                    Foreground="{StaticResource PanelTextMutedBrush}"
                    AutomationProperties.AutomationId="macro.editor.status" />
 
@@ -54,7 +54,7 @@
                     <Grid>
                         <ListBox x:Name="MacroList" ItemsSource="{Binding Macros}"
                                  SelectedItem="{Binding SelectedMacro}"
-                                 DisplayMemberPath="Name" FontSize="15"
+                                 DisplayMemberPath="Name" FontSize="18"
                                  HorizontalContentAlignment="Stretch"
                                  Background="Transparent" BorderThickness="0"
                                  AutomationProperties.AutomationId="macro.editor.list" />
@@ -66,7 +66,7 @@
                                                         Converter={StaticResource InverseBoolToVisibility}}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"
                                    TextAlignment="Center" TextWrapping="Wrap" MaxWidth="180"
-                                   FontSize="14" Foreground="{StaticResource PanelTextMutedBrush}"
+                                   FontSize="17" Foreground="{StaticResource PanelTextMutedBrush}"
                                    AutomationProperties.AutomationId="macro.editor.text.empty" />
                     </Grid>
                 </DockPanel>
@@ -84,7 +84,7 @@
 
                     <CheckBox Content="{DynamicResource Macro_Editor_Confirm}"
                               IsChecked="{Binding SelectedMacro.ConfirmOnExecute}"
-                              Margin="0,10,0,0" FontSize="15"
+                              Margin="0,10,0,0" FontSize="18"
                               AutomationProperties.AutomationId="macro.editor.confirm" />
 
                     <TextBlock Style="{StaticResource FieldLabel}" Text="{DynamicResource Macro_Editor_Code}"

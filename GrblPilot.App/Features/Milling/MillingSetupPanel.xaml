@@ -23,10 +23,10 @@
 
     <StackPanel>
         <!-- 1. The operation: a tile each, two to a row. -->
-        <Border Style="{StaticResource SectionCard}" Margin="0,0,0,8">
+        <Border Style="{StaticResource SectionCard}" Padding="12,10" Margin="0,0,0,6">
             <StackPanel>
                 <TextBlock Text="{DynamicResource Milling_Operation}"
-                           Style="{StaticResource SectionHeader}" />
+                           Style="{StaticResource SectionHeader}" Margin="0,0,0,6" />
 
                 <UniformGrid Columns="2">
                     <RadioButton GroupName="millingOperation" Style="{StaticResource MillingTile}"
@@ -38,9 +38,9 @@
                             <Image Source="{StaticResource Milling_IconFace}" Width="26" Height="26"
                                    Margin="0,0,6,0"
                                    AutomationProperties.AutomationId="milling.icon.face" />
-                            <TextBlock Text="{DynamicResource Milling_OpFace}" FontSize="13"
+                            <TextBlock Text="{DynamicResource Milling_OpFace}" FontSize="16"
                                        FontWeight="SemiBold" VerticalAlignment="Center"
-                                       TextWrapping="Wrap" MaxWidth="86"
+                                       TextWrapping="Wrap" MaxWidth="112"
                                        Foreground="{StaticResource PanelTextPrimaryBrush}" />
                         </StackPanel>
                     </RadioButton>
@@ -55,9 +55,9 @@
                             <Image Source="{StaticResource Milling_IconRectangularPocket}"
                                    Width="26" Height="26" Margin="0,0,6,0"
                                    AutomationProperties.AutomationId="milling.icon.rect" />
-                            <TextBlock Text="{DynamicResource Milling_OpRectPocket}" FontSize="13"
+                            <TextBlock Text="{DynamicResource Milling_OpRectPocket}" FontSize="16"
                                        FontWeight="SemiBold" VerticalAlignment="Center"
-                                       TextWrapping="Wrap" MaxWidth="86"
+                                       TextWrapping="Wrap" MaxWidth="112"
                                        Foreground="{StaticResource PanelTextPrimaryBrush}" />
                         </StackPanel>
                     </RadioButton>
@@ -72,9 +72,9 @@
                             <Image Source="{StaticResource Milling_IconCircularPocket}"
                                    Width="26" Height="26" Margin="0,0,6,0"
                                    AutomationProperties.AutomationId="milling.icon.round" />
-                            <TextBlock Text="{DynamicResource Milling_OpCircularPocket}" FontSize="13"
+                            <TextBlock Text="{DynamicResource Milling_OpCircularPocket}" FontSize="16"
                                        FontWeight="SemiBold" VerticalAlignment="Center"
-                                       TextWrapping="Wrap" MaxWidth="86"
+                                       TextWrapping="Wrap" MaxWidth="112"
                                        Foreground="{StaticResource PanelTextPrimaryBrush}" />
                         </StackPanel>
                     </RadioButton>
@@ -88,9 +88,9 @@
                             <Image Source="{StaticResource Milling_IconSlot}" Width="26" Height="26"
                                    Margin="0,0,6,0"
                                    AutomationProperties.AutomationId="milling.icon.slot" />
-                            <TextBlock Text="{DynamicResource Milling_OpSlot}" FontSize="13"
+                            <TextBlock Text="{DynamicResource Milling_OpSlot}" FontSize="16"
                                        FontWeight="SemiBold" VerticalAlignment="Center"
-                                       TextWrapping="Wrap" MaxWidth="86"
+                                       TextWrapping="Wrap" MaxWidth="112"
                                        Foreground="{StaticResource PanelTextPrimaryBrush}" />
                         </StackPanel>
                     </RadioButton>
@@ -104,9 +104,9 @@
                             <Image Source="{StaticResource Milling_IconContour}" Width="26" Height="26"
                                    Margin="0,0,6,0"
                                    AutomationProperties.AutomationId="milling.icon.contour" />
-                            <TextBlock Text="{DynamicResource Milling_OpContour}" FontSize="13"
+                            <TextBlock Text="{DynamicResource Milling_OpContour}" FontSize="16"
                                        FontWeight="SemiBold" VerticalAlignment="Center"
-                                       TextWrapping="Wrap" MaxWidth="86"
+                                       TextWrapping="Wrap" MaxWidth="112"
                                        Foreground="{StaticResource PanelTextPrimaryBrush}" />
                         </StackPanel>
                     </RadioButton>
@@ -120,9 +120,9 @@
                             <Image Source="{StaticResource Milling_IconDrill}" Width="26" Height="26"
                                    Margin="0,0,6,0"
                                    AutomationProperties.AutomationId="milling.icon.drill" />
-                            <TextBlock Text="{DynamicResource Milling_OpDrill}" FontSize="13"
+                            <TextBlock Text="{DynamicResource Milling_OpDrill}" FontSize="16"
                                        FontWeight="SemiBold" VerticalAlignment="Center"
-                                       TextWrapping="Wrap" MaxWidth="86"
+                                       TextWrapping="Wrap" MaxWidth="112"
                                        Foreground="{StaticResource PanelTextPrimaryBrush}" />
                         </StackPanel>
                     </RadioButton>
@@ -131,10 +131,10 @@
         </Border>
 
         <!-- 2. The stock: three sizes on one line, because each is one number. -->
-        <Border Style="{StaticResource SectionCard}" Margin="0,0,0,8">
+        <Border Style="{StaticResource SectionCard}" Padding="12,10" Margin="0,0,0,6">
             <StackPanel>
                 <TextBlock Text="{DynamicResource Milling_Stock}"
-                           Style="{StaticResource SectionHeader}" />
+                           Style="{StaticResource SectionHeader}" Margin="0,0,0,6" />
 
                 <UniformGrid Columns="3">
                     <StackPanel Margin="0,0,6,0">
@@ -165,15 +165,15 @@
 
                 <TextBlock Text="{DynamicResource Milling_StockNote}"
                            Style="{StaticResource HintText}" TextWrapping="Wrap"
-                           FontSize="12" Margin="0,6,0,0" />
+                           FontSize="15" Margin="0,6,0,0" />
             </StackPanel>
         </Border>
 
         <!-- 3. The material: the table the recommendation is read from. -->
-        <Border Style="{StaticResource SectionCard}" Margin="0,0,0,8">
+        <Border Style="{StaticResource SectionCard}" Padding="12,10" Margin="0,0,0,6">
             <StackPanel>
                 <TextBlock Text="{DynamicResource Milling_Material}"
-                           Style="{StaticResource SectionHeader}" />
+                           Style="{StaticResource SectionHeader}" Margin="0,0,0,6" />
 
                 <WrapPanel>
                     <RadioButton GroupName="millingMaterial" Style="{StaticResource MillingChip}"
@@ -206,10 +206,10 @@
         </Border>
 
         <!-- 4. The cutter: its size and its kind, then what the origin means. -->
-        <Border Style="{StaticResource SectionCard}">
+        <Border Style="{StaticResource SectionCard}" Padding="12,10" Margin="0">
             <StackPanel>
                 <TextBlock Text="{DynamicResource Milling_Tool}"
-                           Style="{StaticResource SectionHeader}" />
+                           Style="{StaticResource SectionHeader}" Margin="0,0,0,6" />
                 <TextBox Text="{Binding ToolDiameter, UpdateSourceTrigger=LostFocus}"
                          Style="{StaticResource TouchFieldCompact}"
                          controls:CommitOnEnter.Enabled="True"
@@ -237,7 +237,7 @@
 
                 <TextBlock Text="{DynamicResource Milling_OriginNote}"
                            Style="{StaticResource HintText}" TextWrapping="Wrap"
-                           FontSize="12" Margin="0,6,0,0" />
+                           FontSize="15" Margin="0,6,0,0" />
             </StackPanel>
         </Border>
     </StackPanel>

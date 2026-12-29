@@ -15,7 +15,7 @@
         <!-- This page's own field label: the console's settings sit two-up, where a single line
              ("플런지 이송 (mm/min)") runs past its column and is cut off. -->
         <Style x:Key="FieldLabel" TargetType="{x:Type TextBlock}">
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontSize" Value="17" />
             <Setter Property="Foreground" Value="{StaticResource PanelTextSecondaryBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Margin" Value="0,0,8,0" />
@@ -28,7 +28,7 @@
                BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="Width" Value="56" />
             <Setter Property="Height" Value="28" />
-            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontSize" Value="16" />
             <Setter Property="Padding" Value="4,0" />
             <Setter Property="TextAlignment" Value="Right" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -39,14 +39,14 @@
         <!-- A key on a sequence row: four of them fill the row, so they are sized by it. -->
         <Style x:Key="SeqKey" TargetType="{x:Type Button}">
             <Setter Property="Height" Value="34" />
-            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontSize" Value="16" />
             <Setter Property="Padding" Value="4,0" />
             <Setter Property="Margin" Value="2,0" />
         </Style>
 
         <!-- A module heading inside the palette: smaller than the page's own section headers. -->
         <Style x:Key="PaletteGroup" TargetType="{x:Type TextBlock}">
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontSize" Value="17" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{StaticResource PanelTextSecondaryBrush}" />
             <Setter Property="Margin" Value="0,8,0,2" />

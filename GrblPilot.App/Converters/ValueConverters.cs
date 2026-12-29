@@ -159,3 +159,89 @@ public sealed class StringToPointCollectionConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => DependencyProperty.UnsetValue;
 }
+
+/// <summary>
+/// Formats a DRO coordinate with 3 fixed decimal places and a space-padded integer part so
+/// monospaced digits and decimal points never shift.
+/// <list type="bullet">
+/// <item><description>Default (linear axes): sign plus 4 integer digits (5 chars, e.g. <c>"-1234.567"</c>).</description></item>
+/// <item><description><c>ConverterParameter="rotary"</c>: sign plus 3 integer digits (4 chars, e.g. <c>"-360.000"</c>).</description></item>
+/// <item><description><c>ConverterParameter="°"</c>: sign plus 3 integer digits with a trailing <c>°</c> suffix.</description></item>
+/// </list>
+/// </summary>
+public sealed class DroCoordinateConverter : IValueConverter
+{
+    private const int LinearMinIntegerWidth = 5;
+    private const int RotaryMinIntegerWidth = 4;
+
+    /// <inheritdoc />
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        double number = value switch
+        {
+            double d => d,
+            float f => f,
+            decimal m => (double)m,
+            int i => i,
+            long l => l,
+            _ => 0d
+        };
+
+        string param = parameter as string ?? string.Empty;
+        bool isRotary = param is "rotary" or "°";
+        int minIntegerWidth = isRotary ? RotaryMinIntegerWidth : LinearMinIntegerWidth;
+
+        string formatted = number.ToString("F3", culture);
+        string decimalSeparator = culture.NumberFormat.NumberDecimalSeparator;
+        int separatorIndex = formatted.IndexOf(decimalSeparator, StringComparison.Ordinal);
+        int integerLength = separatorIndex >= 0 ? separatorIndex : formatted.Length;
+
+        if (integerLength < minIntegerWidth)
+            formatted = formatted.PadLeft(formatted.Length + (minIntegerWidth - integerLength), ' ');
+
+        return param == "°" ? formatted + "°" : formatted;
+    }
+
+    /// <inheritdoc />
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => DependencyProperty.UnsetValue;
+}
+
+/// <summary>
+/// Scales a font size proportionally to a container's <c>ActualHeight</c>, clamped to a readable range.
+/// Optional <c>ConverterParameter</c>: <c>"ratio,min,max"</c> in invariant culture (defaults to <c>0.48,16.5,72</c>).
+/// </summary>
+public sealed class HeightToFontSizeConverter : IValueConverter
+{
+    private const double DefaultRatio = 0.48;
+    private const double DefaultMin = 16.5;
+    private const double DefaultMax = 72.0;
+
+    /// <inheritdoc />
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        double ratio = DefaultRatio;
+        double min = DefaultMin;
+        double max = DefaultMax;
+
+        if (parameter is string spec && !string.IsNullOrWhiteSpace(spec))
+        {
+            string[] parts = spec.Split(',');
+            if (parts.Length >= 1 && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double r))
+                ratio = r;
+            if (parts.Length >= 2 && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double lo))
+                min = lo;
+            if (parts.Length >= 3 && double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double hi))
+                max = hi;
+        }
+
+        if (value is not double height || double.IsNaN(height) || double.IsInfinity(height) || height <= 0)
+            return min;
+
+        return Math.Clamp(height * ratio, min, max);
+    }
+
+    /// <inheritdoc />
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => DependencyProperty.UnsetValue;
+}

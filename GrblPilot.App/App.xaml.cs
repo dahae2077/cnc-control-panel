@@ -9,6 +9,7 @@
 using System.Windows;
 using System.Windows.Threading;
 using GrblPilot.Core.Diagnostics;
+using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Services;
 using GrblPilot.UI.Shell;
 using GrblPilot.App.Extensions;
@@ -192,7 +193,15 @@ public partial class App : Application
     {
         // 'Shell.MainWindow' is qualified because Application.MainWindow is a property of this class.
         var window = _host!.Services.GetRequiredService<Shell.MainWindow>();
-        window.DataContext = _host.Services.GetRequiredService<MainViewModel>();
+        var mainVm = _host.Services.GetRequiredService<MainViewModel>();
+        var appConfig = _host!.Services.GetRequiredService<AppConfigViewModel>();
+        window.DataContext = mainVm;
+        window.WindowState = appConfig.StartMaximized ? WindowState.Maximized : WindowState.Normal;
+
+        // Global Esc stops any active motion (jog, NC job, MDI/run, homing) anywhere in the shell,
+        // without closing the main window.
+        var controller = _host!.Services.GetService<Core.Protocol.IControllerProtocol>();
+        GlobalEscapeShortcut.Attach(window, mainVm.Jog, mainVm.Status, allowClose: false, mainVm.Job, mainVm.MDI, controller);
 
         MainWindow = window;    // ShutdownMode = OnMainWindowClose
         window.Show();

@@ -153,4 +153,70 @@ public sealed class DroViewModelTests
         changed.Should().Contain(nameof(DroViewModel.MposX))
             .And.Contain(nameof(DroViewModel.PosX));
     }
+
+    [Fact]
+    public void OptimisticZero_ShowsZeroAtOnce_AndHoldsThroughStaleReportsUntilConfirmed()
+    {
+        DroViewModel dro = CreateDro();
+        dro.ApplyReport(Report(ControllerStatus.Idle, 10d, 10d));
+
+        dro.BeginOptimisticZero(GrblPilot.Core.GCode.Enums.AxisFlags.X);
+        dro.PosX.Should().Be(0d);
+        dro.MposX.Should().Be(10d);
+
+        // Stale report with the same machine position: keep showing 0 while waiting.
+        dro.ApplyReport(Report(ControllerStatus.Idle, 10d, 10d));
+        dro.PosX.Should().Be(0d);
+
+        // Controller confirms zero.
+        dro.ApplyReport(Report(ControllerStatus.Idle, 10d, 0d));
+        dro.PosX.Should().Be(0d);
+
+        // Subsequent non-zero report is now mirrored directly.
+        dro.ApplyReport(Report(ControllerStatus.Idle, 10d, 5d));
+        dro.PosX.Should().Be(5d);
+    }
+
+    [Fact]
+    public void OptimisticZero_CancelsAndSnapsBack_WhenMachinePositionDrifts()
+    {
+        DroViewModel dro = CreateDro();
+        dro.ApplyReport(Report(ControllerStatus.Idle, 10d, 10d));
+
+        dro.BeginOptimisticZero(GrblPilot.Core.GCode.Enums.AxisFlags.X);
+        dro.PosX.Should().Be(0d);
+
+        // Machine moved before confirmation: must not mask real motion.
+        dro.ApplyReport(Report(ControllerStatus.Idle, 10.5d, 10.5d));
+        dro.PosX.Should().Be(10.5d);
+        dro.MposX.Should().Be(10.5d);
+    }
+
+    [Fact]
+    public void OptimisticZero_CancelsAndSnapsBack_OnAlarmOrSettleTimeoutOrCancel()
+    {
+        // Alarm
+        DroViewModel dro = CreateDro();
+        dro.ApplyReport(Report(ControllerStatus.Idle, 10d, 10d));
+        dro.BeginOptimisticZero(GrblPilot.Core.GCode.Enums.AxisFlags.X);
+        dro.ApplyReport(Report(ControllerStatus.Alarm, 10d, 10d));
+        dro.PosX.Should().Be(10d);
+
+        // Settle timeout
+        dro.ApplyReport(Report(ControllerStatus.Idle, 10d, 10d));
+        dro.BeginOptimisticZero(GrblPilot.Core.GCode.Enums.AxisFlags.X);
+        for (int i = 0; i < DroZeroPending.SettleReports; i++)
+        {
+            dro.ApplyReport(Report(ControllerStatus.Idle, 10d, 10d));
+            dro.PosX.Should().Be(0d);
+        }
+        dro.ApplyReport(Report(ControllerStatus.Idle, 10d, 10d));
+        dro.PosX.Should().Be(10d);
+
+        // Explicit cancel (e.g. command failure)
+        dro.BeginOptimisticZero(GrblPilot.Core.GCode.Enums.AxisFlags.X);
+        dro.PosX.Should().Be(0d);
+        dro.CancelOptimisticZero(GrblPilot.Core.GCode.Enums.AxisFlags.X);
+        dro.PosX.Should().Be(10d);
+    }
 }

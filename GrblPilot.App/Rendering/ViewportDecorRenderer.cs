@@ -37,14 +37,14 @@ public sealed class ViewportDecorRenderer
     private const double GridSpacingMillimetres = 10d;
     private const double AxisLengthMillimetres = 20d;
     private const double ToolMarkerMillimetres = 4d;
-    private const double OverlayFontSize = 12d;
+    private const double OverlayFontSize = 15d;
     private const double OverlayMargin = 6d;
     private const double BoxPadding = 3d;
 
     /// <summary>Half extent of the view cube, and of the axis triad's arms, in pixels.</summary>
     private const double WidgetSize = 26d;
     private const double WidgetMargin = 14d;
-    private const double WidgetFontSize = 11d;
+    private const double WidgetFontSize = 14d;
 
     /// <summary>A measured point: the ring around it, and the dot in the middle of that.</summary>
     private const double MarkerRadius = 5d;

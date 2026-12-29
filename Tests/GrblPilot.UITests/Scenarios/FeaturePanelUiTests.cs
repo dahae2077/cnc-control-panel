@@ -166,24 +166,18 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
 
             UiViewHost.OnInactiveWindow(session, new OverrideView(), overrides, ui =>
             {
-                foreach (string id in new[] { "override.view", "override.text.rate", "override.slider.feed",
-                                              "override.slider.rapid", "override.slider.spindle" })
+                foreach (string id in new[]
+                         {
+                             "override.view", "override.text.rate",
+                             "override.button.feed.down", "override.button.feed.reset", "override.button.feed.up",
+                             "override.button.spindle.down", "override.button.spindle.reset", "override.button.spindle.up",
+                             "override.button.rapid.25", "override.button.rapid.50", "override.button.rapid.100",
+                         })
                     ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
 
-                // 이송·주축 슬라이더의 상한이 곧 컨트롤러가 받는 상한이다 — 여기서 줄이면 작업자가
-                // 올릴 수 있는 값이 조용히 줄어든다.
-                ui.Require<Slider>("override.slider.feed").Maximum.Should().Be(200,
-                    "the feed override reaches 200%");
-                ui.Require<Slider>("override.slider.spindle").Maximum.Should().Be(200,
-                    "and so does the spindle override");
-
-                // 급이송은 Grbl 이 세 단계만 받으므로 눈금으로 그 사실이 보여야 한다(100% 에서 멈춘
-                // 것처럼 보이지 않도록).
-                Slider rapid = ui.Require<Slider>("override.slider.rapid");
-                rapid.Maximum.Should().Be(100);
-                rapid.Ticks.Should().Equal(25d, 50d, 100d);
-                rapid.TickPlacement.Should().NotBe(System.Windows.Controls.Primitives.TickPlacement.None,
-                    "the three stops must be visible");
+                ui.Text("override.text.feed").Should().Be("175%");
+                ui.Text("override.text.spindle").Should().Be("120%");
+                overrides.IsRapid50.Should().BeTrue("rapid override matches the active stop button");
             });
         });
 
@@ -250,9 +244,9 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
             UiViewHost.OnInactiveWindow(session, new SpindlePanelView(), vm, ui =>
             {
                 ui.IsVisibleAndSized("spindle.view").Should().BeTrue("'spindle.view' must lay out");
-                ui.IsVisibleAndSized("spindle.slider.rpm").Should().BeTrue("'spindle.slider.rpm' must be on screen");
-                ui.IsVisibleAndSized("spindle.text.rpm").Should().BeTrue("'spindle.text.rpm' must be on screen");
-                ui.IsVisibleAndSized("spindle.button.ccw").Should().BeTrue("'spindle.button.ccw' must be on screen");
+                ui.IsVisibleAndSized("spindle.button.rpm.down").Should().BeTrue("'spindle.button.rpm.down' must be on screen");
+                ui.IsVisibleAndSized("spindle.input.rpm").Should().BeTrue("'spindle.input.rpm' must be on screen");
+                ui.IsVisibleAndSized("spindle.button.rpm.up").Should().BeTrue("'spindle.button.rpm.up' must be on screen");
                 ui.IsVisibleAndSized("spindle.button.off").Should().BeTrue("'spindle.button.off' must be on screen");
                 ui.IsVisibleAndSized("spindle.button.cw").Should().BeTrue("'spindle.button.cw' must be on screen");
             });
@@ -305,6 +299,9 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
                     ("coolant.toggle.mist", "Grbl_CoolantMist"),
                 ];
 
+                string offText = (string)Application.Current.TryFindResource("Common_Off")!;
+                string onText = (string)Application.Current.TryFindResource("Common_On")!;
+
                 foreach ((string id, string nameKey) in toggles)
                 {
                     List<TextBlock> rows = Rows(ui, id);
@@ -316,17 +313,17 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
                         $"'{nameKey}' must be in the locale dictionary");
                     rows[0].Text.Should().Be((string)Application.Current.TryFindResource(nameKey)!,
                         "the top row names the coolant");
-                    rows[1].Text.Should().Be("OFF", "and the row under it is the state");
+                    rows[1].Text.Should().Be(offText, "and the row under it is the state");
                 }
 
                 // 누른 경로: UIA 토글 → IsChecked → 상태 행.
                 ui.SetChecked("coolant.toggle.flood", true);
-                Rows(ui, "coolant.toggle.flood")[1].Text.Should().Be("ON");
+                Rows(ui, "coolant.toggle.flood")[1].Text.Should().Be(onText);
 
                 // ViewModel 경로: 상태보고가 절삭유를 켰을 때도 같은 행이 따라온다.
                 vm.IsMist = true;
                 ui.Pump();
-                Rows(ui, "coolant.toggle.mist")[1].Text.Should().Be("ON");
+                Rows(ui, "coolant.toggle.mist")[1].Text.Should().Be(onText);
 
                 ui.CaptureElement("coolant.view", artifacts.ScreenPath);
             });

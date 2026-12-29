@@ -2,94 +2,132 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shell="clr-namespace:GrblPilot.App.Shell"
+             xmlns:controls="clr-namespace:GrblPilot.App.Controls"
+             xmlns:dock="clr-namespace:GrblPilot.App.Controls.Docking"
              xmlns:console="clr-namespace:GrblPilot.App.Features.Console"
              xmlns:job="clr-namespace:GrblPilot.App.Features.Job"
              xmlns:macros="clr-namespace:GrblPilot.App.Features.Macros"
              xmlns:viewer="clr-namespace:GrblPilot.App.Features.Viewer"
              AutomationProperties.AutomationId="grbl.tab">
-<DockPanel Margin="4">
-    <!-- ── Right of the centre: the operator's columns ── -->
-    <!-- The readouts and controls used while the machine moves, and the THC widget when reported. -->
-    <shell:MachineSidePanelsView DockPanel.Dock="Right" />
+<Grid Margin="4">
+    <!-- Custom docking workspace (drag tabs to dock/split/tab/float) -->
+    <DockPanel Visibility="{Binding Workspace.IsDockWorkspaceEnabled,
+                   Converter={StaticResource BoolToVisibility},
+                   FallbackValue=Collapsed}">
+        <shell:JobControlBarView DockPanel.Dock="Bottom" />
+        <dock:DockHostControl x:Name="DockWorkspaceHost"
+                              WorkspaceHost="{Binding Workspace}" />
+    </DockPanel>
 
-    <!-- ── Bottom control bar ── (the same bar the lathe console drives the job with) -->
-    <shell:JobControlBarView DockPanel.Dock="Bottom" />
+    <!-- Default static layout (classic mode): resizable splitter between center (viewer/NC code)
+         and right-hand operator column (Jog through MDI). Both splitter positions persist via IAppConfigService. -->
+    <Grid Visibility="{Binding Workspace.IsDockWorkspaceEnabled,
+              Converter={StaticResource InverseBoolToVisibility},
+              FallbackValue=Visible}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="400" />
+            <ColumnDefinition Width="6" />
+            <ColumnDefinition Width="760" MinWidth="320" MaxWidth="760" />
+        </Grid.ColumnDefinitions>
 
-    <!-- ── Centre: GCode sub-tabs + collapsible right-edge macro flyout ── -->
-    <!-- NOTE: no DataContext override here — the sub-tabs resolve GCodeList / Console / MacroExecute
-         against MainViewModel. -->
-    <Grid>
-        <!-- Sub-tab order == MainViewModel.GcodeAreaTabIndex contract.
-             0 = program (listing ‖ 3D view), 1 = console. -->
-        <TabControl TabStripPlacement="Bottom" Margin="0,4,0,0"
-                    SelectedIndex="{Binding GcodeAreaTabIndex}"
-                    AutomationProperties.AutomationId="grbl.subtabs">
-            <TabItem Header="{DynamicResource Grbl_ProgramTab}"
-                     AutomationProperties.AutomationId="grbl.subtab.program">
-                <!-- The toolpath and the NC code listing sit side by side, split evenly with a
-                     splitter between them: toolpath on the left, NC code listing on the right. -->
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="4" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
+        <DockPanel Grid.Column="0">
+            <!-- ── Bottom control bar ── -->
+            <shell:JobControlBarView DockPanel.Dock="Bottom" />
 
-                    <viewer:ToolpathView Grid.Column="0" x:Name="Viewer3DPane" Margin="4"
-                                         DataContext="{Binding GCodeViewer}" />
+            <Grid>
+                <!-- ── Centre: GCode sub-tabs + collapsible right-edge macro flyout ── -->
+                <!-- NOTE: no DataContext override here — the sub-tabs resolve GCodeList / Console / MacroExecute
+                     against MainViewModel. -->
+                <!-- Sub-tab order == MainViewModel.GcodeAreaTabIndex contract.
+                     0 = program (listing ‖ 3D view), 1 = console. -->
+                <TabControl TabStripPlacement="Bottom" Margin="0,4,0,0"
+                            SelectedIndex="{Binding GcodeAreaTabIndex}"
+                            AutomationProperties.AutomationId="grbl.subtabs">
+                    <TabItem Header="{DynamicResource Grbl_ProgramTab}"
+                             AutomationProperties.AutomationId="grbl.subtab.program">
+                        <!-- The toolpath and the NC code listing sit side by side, split with a
+                             persisted splitter between them: toolpath on the left, NC code listing on the right. -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" MinWidth="120" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="*" MinWidth="120" />
+                            </Grid.ColumnDefinitions>
 
-                    <GridSplitter Grid.Column="1" x:Name="ProgramSplitter"
-                                  ResizeDirection="Columns"
-                                  Background="{DynamicResource AppBorderBrush}"
-                                  HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                            <viewer:ToolpathView Grid.Column="0" x:Name="Viewer3DPane" Margin="4"
+                                                 DataContext="{Binding GCodeViewer}" />
 
-                    <job:GCodeListView Grid.Column="2" Margin="4"
-                                       DataContext="{Binding GCodeList}" />
-                </Grid>
-            </TabItem>
-            <TabItem Header="{DynamicResource Grbl_ConsoleTab}"
-                     AutomationProperties.AutomationId="grbl.subtab.console">
-                <console:ConsoleView DataContext="{Binding Console}" Margin="4" />
-            </TabItem>
-        </TabControl>
+                            <GridSplitter Grid.Column="1" x:Name="ProgramSplitter"
+                                          ResizeDirection="Columns"
+                                          ResizeBehavior="PreviousAndNext"
+                                          ShowsPreview="False"
+                                          Background="{DynamicResource AppBorderBrush}"
+                                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                          controls:SplitterPersist.SplitRatio="{Binding ProgramSplitRatio, Mode=TwoWay}"
+                                          AutomationProperties.AutomationId="grbl.splitter.program" />
 
-        <!-- Compact macro flyout toggle button tucked in the empty right end of the bottom tab strip. -->
-        <ToggleButton Content="{DynamicResource Macro_Editor_List}"
-                      IsChecked="{Binding IsMacrosOpen, Mode=TwoWay}"
-                      HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                      Height="24" Padding="8,0" Margin="0,0,4,2"
-                      FontSize="12" Focusable="False"
-                      ToolTip="{DynamicResource Macro_Flyout_Tip}"
-                      AutomationProperties.AutomationId="macro.button.toggle" />
+                            <job:GCodeListView Grid.Column="2" Margin="4"
+                                               DataContext="{Binding GCodeList}" />
+                        </Grid>
+                    </TabItem>
+                    <TabItem Header="{DynamicResource Grbl_ConsoleTab}"
+                             AutomationProperties.AutomationId="grbl.subtab.console">
+                        <console:ConsoleView DataContext="{Binding Console}" Margin="4" />
+                    </TabItem>
+                </TabControl>
 
-        <!-- Right-edge macro flyout drawer (overlaid on the main tab body so toggling does not reflow
-             the viewer or GCode listing; bottom margin leaves the tab strip and toggle clickable). -->
-        <Border HorizontalAlignment="Right" VerticalAlignment="Stretch"
-                Width="320" Margin="0,4,0,30"
-                Background="{DynamicResource AppPanelBrush}"
-                BorderBrush="{DynamicResource AppBorderStrongBrush}"
-                BorderThickness="1" CornerRadius="3"
-                Visibility="{Binding IsMacrosOpen, Converter={StaticResource BoolToVisibility}}"
-                AutomationProperties.AutomationId="macro.flyout">
-            <DockPanel Margin="4">
-                <Grid DockPanel.Dock="Top" Margin="4,2,2,4">
-                    <TextBlock Text="{DynamicResource Macro_Editor_List}"
-                               FontWeight="Bold" FontSize="13"
-                               Foreground="{DynamicResource AppTextPrimaryBrush}"
-                               VerticalAlignment="Center" />
-                    <Button Content="×"
-                            Width="24" Height="24" Padding="0"
-                            FontSize="14" Focusable="False"
-                            HorizontalAlignment="Right" VerticalAlignment="Center"
-                            Command="{Binding CloseMacrosCommand}"
-                            ToolTip="{DynamicResource Macro_Flyout_CloseTip}"
-                            AutomationProperties.AutomationId="macro.button.close" />
-                </Grid>
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <macros:MacroExecuteView DataContext="{Binding MacroExecute}" />
-                </ScrollViewer>
-            </DockPanel>
-        </Border>
+                <!-- Compact macro flyout toggle button tucked in the empty right end of the bottom tab strip. -->
+                <ToggleButton Content="{DynamicResource Macro_Editor_List}"
+                              IsChecked="{Binding IsMacrosOpen, Mode=TwoWay}"
+                              HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                              Height="30" Padding="10,0" Margin="0,0,4,2"
+                              FontSize="15" Focusable="False"
+                              ToolTip="{DynamicResource Macro_Flyout_Tip}"
+                              AutomationProperties.AutomationId="macro.button.toggle" />
+
+                <!-- Right-edge macro flyout drawer (overlaid on the main tab body so toggling does not reflow
+                     the viewer or GCode listing; bottom margin leaves the tab strip and toggle clickable). -->
+                <Border HorizontalAlignment="Right" VerticalAlignment="Stretch"
+                        Width="320" Margin="0,4,0,30"
+                        Background="{DynamicResource AppPanelBrush}"
+                        BorderBrush="{DynamicResource AppBorderStrongBrush}"
+                        BorderThickness="1" CornerRadius="3"
+                        Visibility="{Binding IsMacrosOpen, Converter={StaticResource BoolToVisibility}}"
+                        AutomationProperties.AutomationId="macro.flyout">
+                    <DockPanel Margin="4">
+                        <Grid DockPanel.Dock="Top" Margin="4,2,2,4">
+                            <TextBlock Text="{DynamicResource Macro_Editor_List}"
+                                       FontWeight="Bold" FontSize="16"
+                                       Foreground="{DynamicResource AppTextPrimaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <Button Content="×"
+                                    Width="30" Height="30" Padding="0"
+                                    FontSize="17" Focusable="False"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    Command="{Binding CloseMacrosCommand}"
+                                    ToolTip="{DynamicResource Macro_Flyout_CloseTip}"
+                                    AutomationProperties.AutomationId="macro.button.close" />
+                        </Grid>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <macros:MacroExecuteView DataContext="{Binding MacroExecute}" />
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </DockPanel>
+
+        <GridSplitter Grid.Column="1" x:Name="SidePanelSplitter"
+                      ResizeDirection="Columns"
+                      ResizeBehavior="PreviousAndNext"
+                      ShowsPreview="False"
+                      Background="{DynamicResource AppBorderBrush}"
+                      HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                      Margin="1,0"
+                      controls:SplitterPersist.RightColumnWidth="{Binding RightPanelWidth, Mode=TwoWay}"
+                      AutomationProperties.AutomationId="grbl.splitter.sidepanel" />
+
+        <!-- Right-hand operator column runs full height straight down to the status bar. -->
+        <shell:MachineSidePanelsView Grid.Column="2" />
     </Grid>
-</DockPanel>
+</Grid>
 </UserControl>
