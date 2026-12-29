@@ -14,7 +14,7 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 - **스택**: C# / .NET 10, **WPF 단일 UI 헤드**. FlaUI 기반 자동화는 채택하지 않았다
 - **솔루션**: `GrblPilot.slnx` (9개 프로젝트 — 제품 5개: Core · Infrastructure · UI · App · ViewerHarness / **`Tests/` 아래 4개**: UnitTests · IntegrationTests · RealMachineTests · UITests). `GrblPilot.Simulator` 와 그 테스트는 slnx 밖에 있고 테스트만 `Tests/GrblPilot.Simulator.Tests/` 에 있다
 - **테스트 스택**: xUnit + NSubstitute + FluentAssertions
-- **원본(upstream)**: https://github.com/terjeio/ioSender — BSD 3-clause 귀속. 이 저장소는 push 하지 않는 **로컬 프로젝트**이고 `origin`(`terjeio/ioSender`)은 upstream 참조용이다
+- **저장소·원본(upstream)**: 작업 저장소 `origin` 은 https://github.com/dahae2077/cnc-control-panel.git 이다. 원본 `upstream` 은 https://github.com/terjeio/ioSender — BSD 3-clause 귀속 참조용이며 **push 금지**
 
 ### 1.2 명령어
 
@@ -348,12 +348,12 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 | **타입** | `feat` · `fix` · `refactor` · `test` · `docs` · `build` · `chore` · `perf` · `style` |
 | **scope** | `core` · `infra` · `ui` · `app` · `simulator` · `tests` · `docs` |
 | **예시** | `fix(ui): SD 카드 버튼이 눌려도 아무 동작도 하지 않던 문제` · `fix(wpf): 프로그램 목록의 우클릭 메뉴가 죽어 있던 문제(팝업이 ElementName을 해석하지 못함)` · `test(ui): 바인딩 경고 0건을 회귀 테스트로 고정` |
-| **push** | ❌ 하지 않는다 — 로컬 프로젝트다. `origin` 은 upstream 참조용이므로 push 여부를 묻거나 언급하지 않는다 |
+| **push** | `origin`(`dahae2077/cnc-control-panel`, `master`)으로 push 한다. **`upstream`(`terjeio/ioSender`)에는 절대 push 하지 않는다** |
 
 **커밋 금지 대상** (미추적 상태로 남긴다)
 
 - **자체 `.git` 을 가진 벤더 클론** — 그대로 `add` 하면 **깨진 gitlink** 가 된다. 빌드에 필요해 넣어야 하면 먼저 `.git` 을 지운다(미사용 벤더 코드는 넣지 않는다 — `Vector-master/`(RP.Math)가 그렇게 들어왔다가 2026-10 에 미사용으로 판명돼 제거됐다)
-- **스크래치/도구 잔해** — `agent/scratch/`, `.reasonix/` (`.gitignore` 에 있다)
+- **스크래치/도구 잔해** — `agent/scratch/`, `.reasonix/`, `.pilot/`, `.deck/` (`.gitignore` 에 있다)
 - **빌드 산출물** — `bin/`, `obj/` (`.gitignore` 에 포함됨)
 
 ### 1.16 에이전트 작업 흐름
