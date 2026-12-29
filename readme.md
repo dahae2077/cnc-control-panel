@@ -1,15 +1,34 @@
 # GrblPilot
 
-Grbl/GrblHAL 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱 애플리케이션. UI는 **WPF 단일 헤드**입니다.
+> **Acknowledgements**
+>
+> This project is built upon the foundation of [**ioSender**](https://github.com/terjeio/ioSender), created by **Terje Io (Io Engineering)**.
+> I hold the deepest respect and gratitude for Terje Io's dedication, craftsmanship, and generosity in creating and sharing `ioSender` and `grblHAL` with the open-source CNC community. Without his remarkable work, this project would not have been possible.
 
-원본 **ioSender**(WPF, v2.x — Io Engineering, Terje Io)를 기반으로 재작성한 v3 앱입니다.
+---
 
+## 프로젝트 소개
+
+**GrblPilot**은 아래 전용 컨트롤러 펌웨어를 제어하기 위해 개발 중인 C# / .NET 10(WPF) 기반 데스크톱 제어 프로그램입니다.
+
+- **대상 펌웨어 저장소**: [https://github.com/dahae2077/cnc-controller-6x](https://github.com/dahae2077/cnc-controller-6x.git)
+- **저작자 / 메인테이너**: [`dahae2077`](https://github.com/dahae2077)
+
+`grblHAL` 프로토콜을 기반으로 하지만, 전용 컨트롤러 하드웨어와 현장 요구에 맞춘 **다수의 비표준·커스텀 기능**이 함께 구현될 예정입니다. 범용 GCode 송신기가 아니라 해당 펌웨어와 짝을 이루는 전용 제어 프로그램을 지향합니다.
+
+## 개발 방향성
+
+오랜 세월 수동 선반·수동 기계를 다뤄 오신 **60~70대 현장 숙련자분들이 풀 CNC 머신과 G코드를 새로 학습하기 어려운 현실**을 깊이 통감하며 시작한 프로젝트입니다.
+
+- "G코드를 아는 개발자"의 기준이 아니라, **수동 기계를 손에 익힌 현장 작업자의 눈높이**에 맞춰 화면 흐름·용어·시각 안내를 최적화합니다.
+- 복잡한 설정과 명령어 입력을 줄이고, 한글 대화형 흐름으로 직관적으로 가공을 구성할 수 있도록 발전시켜 나갑니다.
+- 무설치 순수 포터블 배포와 로컬 네트워크 환경에서의 단순한 운용을 원칙으로 합니다.
 
 ## 프로젝트 구성
 
 | 프로젝트 | 역할 |
 |----------|------|
-| `GrblPilot.Core` | 순수 비즈니스 로직 — GCode 파싱, Grbl 프로토콜·상태, 기계 상태, 잡 러너 |
+| `GrblPilot.Core` | 순수 비즈니스 로직 — GCode 파싱, Grbl 프로토콜·상태, 선반 마법사, 기계 상태, 잡 러너 |
 | `GrblPilot.Infrastructure` | 통신 구현 — Serial · Telnet · WebSocket |
 | `GrblPilot.UI` | ViewModel + 서비스 계약 (UI 프레임워크 무의존) |
 | `GrblPilot.App` | WPF 뷰 + Generic Host (**단일 UI 헤드**) |
@@ -23,7 +42,7 @@ Grbl/GrblHAL 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱 애
 저장소 수준 폴더: `Tests/`(모든 테스트), `agent/assets/`(GCode 샘플·픽스처 — `test_gcode.nc`·`sample_face_100x100.nc`),
 `agent/specs/`(에이전트가 따르는 명세 — 프로토콜 등), `agent/tools/`(빌드·실행·디버깅 스크립트),
 `agent/scratch/`(에이전트 임시 — 커밋 금지), `docs/`(**사용자 보고서 전용** — 에이전트는 읽지 않습니다).
-**루트에는 새 파일을 만들지 않습니다** — 자세한 규칙은 `AGENTS.md` 의 "파일 배치 — 루트는 최소로" 참조.
+**루트에는 새 파일을 만들지 않습니다** — 자세한 규칙은 `AGENTS.md` 의 "저장소 배치 — 루트는 최소로" 참조.
 
 ## 빌드 · 실행
 
@@ -58,10 +77,11 @@ UI를 관찰·검증할 때는 이 in-process 경로를 먼저 씁니다.
 ## 문서
 
 - `AGENTS.md` — 아키텍처·코딩 원칙·검증 절차 (작업 시작 전 필독)
-- `agent/specs/` — 에이전트가 따르는 명세 (`agent/specs/grbl-protocol.md` 는 `agent/tools/verify-grbl-protocol.ps1` 이 검증). 이력·회고 문서는 두지 않습니다 — 이력은 git 이 담당합니다. `docs/` 는 사용자 보고서 자리입니다
+- `agent/specs/` — 에이전트가 따르는 명세 (`agent/specs/grbl-protocol.md` 는 `agent/tools/verify-grbl-protocol.ps1` 이 검증). 이력·회고 문서는 두지 않습니다 — 이력은 git 이 담당합니다. `docs/` 는 사용자 보고서 자리입니다.
 
+## 라이선스 및 저작권 귀속
 
-## 라이선스 / 귀속
-
-BSD 3-clause. 원저작 **ioSender / Io Engineering (Terje Io)** 의 라이선스와 저작권 고지를 따릅니다 —
-`LICENSE` 및 각 소스 파일의 `part of ioSender ...` 헤더를 참조하십시오.
+- 이 저장소(**GrblPilot**)는 **GNU General Public License v3.0 (GPL-3.0)** 라이선스로 배포됩니다.
+  - Copyright (C) 2026 **dahae2077**
+- 원본 [**ioSender**](https://github.com/terjeio/ioSender)에서 파생된 부분의 원저작권 및 면책 고지는 **BSD 3-Clause License**를 따르며, [`LICENSE`](LICENSE) 파일 하단과 각 소스 파일의 `part of ioSender ...` 헤더에 그대로 보존되어 있습니다.
+  - Copyright (c) 2019-2023, Io Engineering (Terje Io)
