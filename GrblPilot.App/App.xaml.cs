@@ -54,6 +54,7 @@ public partial class App : Application
             // selection (AppConfig), which must win over appsettings.
             ApplyConfiguredCulture();
             ShowMainWindow();
+            MarkUpdateStartupVerified();
             ScheduleDebugAutoConnect();
             ScheduleControllerAutoConnect();
             ShowConnectionDialogOnStartup();
@@ -62,6 +63,27 @@ public partial class App : Application
         {
             ReportStartupFailure(ex);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Writes <c>updates/startup.verified</c> once the main window is alive so
+    /// <c>GrblPilot.Updater</c> knows the new release booted cleanly (otherwise it auto-rolls back).
+    /// </summary>
+    private void MarkUpdateStartupVerified()
+    {
+        if (_host is null)
+            return;
+
+        try
+        {
+            var store = _host.Services.GetService<Core.Updates.IUpdateBackupStore>();
+            var version = _host.Services.GetService<Core.Updates.IUpdateVersionProvider>()?.CurrentVersion ?? "0.1.0";
+            store?.MarkStartupVerified(version);
+        }
+        catch (Exception ex)
+        {
+            Diagnostics()?.LogWarning($"Failed to write update startup verification marker: {ex.Message}");
         }
     }
 

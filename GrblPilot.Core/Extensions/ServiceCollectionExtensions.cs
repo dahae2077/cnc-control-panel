@@ -49,6 +49,7 @@ using GrblPilot.Core.Macros;
 using GrblPilot.Core.Milling;
 using GrblPilot.Core.Probing;
 using GrblPilot.Core.Protocol;
+using GrblPilot.Core.Updates;
 
 namespace GrblPilot.Core.Extensions;
 
@@ -157,6 +158,9 @@ public static class ServiceCollectionExtensions
 
         // Diagnostics
         services.AddSingleton<IDiagnosticsService, DiagnosticsService>();
+
+        // Updates safety guard (never exit/replace while machining)
+        services.AddSingleton<IUpdateGuard, MachineUpdateGuard>();
 
         // GCode Viewer
         // The emulator keeps per-run modal state (machine position, plane, distance mode), so

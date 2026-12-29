@@ -56,6 +56,14 @@ public static class ServiceCollectionExtensions
                     : Core.Milling.MillingLibrary.Shipped));
 
         // App-layer implementations of the shared contracts.
+        services.AddSingleton(provider =>
+        {
+            var options = new Core.Updates.UpdaterOptions();
+            var configuration = provider.GetService<Microsoft.Extensions.Configuration.IConfiguration>();
+            if (configuration is not null)
+                Microsoft.Extensions.Configuration.ConfigurationBinder.Bind(configuration.GetSection("Updates"), options);
+            return options;
+        });
         services.AddSingleton<IAppConfigService, AppConfigService>();
         services.AddSingleton<IMessageBoxService, MessageBoxService>();
         services.AddSingleton<IThemeService, WpfThemeService>();

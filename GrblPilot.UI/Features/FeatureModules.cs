@@ -21,6 +21,7 @@ using GrblPilot.UI.Features.Probing;
 using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.ToolWindows;
 using GrblPilot.UI.Features.Tools;
+using GrblPilot.UI.Features.Updates;
 using GrblPilot.UI.Features.Viewer;
 
 namespace GrblPilot.UI.Features;
@@ -52,6 +53,7 @@ public static class FeatureModules
         new MillingFeature(),
         new SettingsFeature(),
         new AppConfigFeature(),
+        new UpdatesFeature(),
         new ViewerFeature(),
         new ToolWindowsFeature(),
     ];

@@ -38,7 +38,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Macros;
+using GrblPilot.Core.Updates;
 using GrblPilot.Infrastructure.Macros;
+using GrblPilot.Infrastructure.Updates;
 
 namespace GrblPilot.Infrastructure;
 
@@ -73,6 +75,16 @@ public static class ServiceCollectionExtensions
         // UI layer's default keeps them in memory, so a headless composition still has a working
         // panel; this is the registration that makes them outlive the session.
         services.AddSingleton<IMacroStore, JsonMacroStore>();
+
+        // Portable GitHub updater with mandatory local backup (keeps 1 previous version by default).
+        services.AddSingleton<IUpdateVersionProvider, AssemblyUpdateVersionProvider>();
+        services.AddSingleton<IUpdateBackupStore>(_ => new UpdateBackupStore());
+        services.AddSingleton(_ => new UpdaterOptions());
+        services.AddSingleton<IUpdateService>(provider => new GitHubUpdateService(
+            provider.GetRequiredService<UpdaterOptions>(),
+            provider.GetRequiredService<IUpdateBackupStore>(),
+            provider.GetRequiredService<IUpdateGuard>(),
+            provider.GetRequiredService<IUpdateVersionProvider>()));
 
         return services;
     }

@@ -42,6 +42,7 @@ using GrblPilot.Core.Communication;
 using GrblPilot.UI.Services;
 
 using GrblPilot.UI.Features.Connection;
+using GrblPilot.UI.Features.Updates;
 
 namespace GrblPilot.UI.Features.AppConfig;
 
@@ -55,6 +56,12 @@ public partial class AppConfigViewModel : ObservableObject, ISaveOnClose
     private readonly IAppConfigService _config;
     private readonly IThemeService? _theme;
     private readonly ILocalizationService? _localization;
+
+    /// <summary>Portable GitHub updater and rollback ViewModel, when registered.</summary>
+    public UpdatesViewModel? Updates { get; }
+
+    /// <summary>True when the updates module is registered.</summary>
+    public bool HasUpdates => Updates is not null;
 
     /// <summary>Cultures used when no localisation service is available.</summary>
     private static readonly string[] DefaultCultures = ["ko-KR", "en-US"];
@@ -72,11 +79,13 @@ public partial class AppConfigViewModel : ObservableObject, ISaveOnClose
     public AppConfigViewModel(
         IAppConfigService config,
         IThemeService? theme = null,
-        ILocalizationService? localization = null)
+        ILocalizationService? localization = null,
+        UpdatesViewModel? updates = null)
     {
         _config = config;
         _theme = theme;
         _localization = localization;
+        Updates = updates;
 
         // Built before LoadConfig so the restored language index can be applied.
         _languages = LanguageOption.FromCultures(localization?.SupportedCultures ?? DefaultCultures);

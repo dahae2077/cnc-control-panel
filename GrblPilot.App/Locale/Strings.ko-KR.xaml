@@ -1182,4 +1182,13 @@
     <sys:String x:Key="Setting_744_Desc">모터 폴트 입력을 감시할 축을 선택하세요</sys:String>
     <sys:String x:Key="Setting_745_Name">모터 폴트 입력 반전</sys:String>
     <sys:String x:Key="Setting_745_Desc">모터 폴트 입력 극성을 반전할 축을 선택하세요</sys:String>
+
+    <!-- 업데이트 및 롤백 -->
+    <sys:String x:Key="Updates_Header">업데이트 및 롤백 (GitHub 릴리즈 · 포터블)</sys:String>
+    <sys:String x:Key="Updates_CurrentVersion">현재 버전</sys:String>
+    <sys:String x:Key="Updates_Check">최신 버전 확인</sys:String>
+    <sys:String x:Key="Updates_Download">다운로드 및 검증</sys:String>
+    <sys:String x:Key="Updates_Apply">업데이트 적용 (백업 후 재시작)</sys:String>
+    <sys:String x:Key="Updates_Rollback">이전 버전으로 롤백</sys:String>
+    <sys:String x:Key="Updates_RestoreSettings">설정(appsettings.json)도 함께 복원</sys:String>
 </ResourceDictionary>

@@ -1,0 +1,65 @@
+<UserControl x:Class="GrblPilot.App.Features.Updates.UpdatesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.AutomationId="updates.view">
+    <Border Style="{StaticResource SectionCard}" VerticalAlignment="Top">
+        <StackPanel>
+            <TextBlock Style="{StaticResource SectionHeader}"
+                       Text="{DynamicResource Updates_Header}" />
+
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Style="{StaticResource FieldLabel}"
+                           Text="{DynamicResource Updates_CurrentVersion}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" FontSize="15" FontWeight="SemiBold"
+                           VerticalAlignment="Center"
+                           Text="{Binding CurrentVersion, StringFormat=v{0}}"
+                           AutomationProperties.AutomationId="updates.text.currentVersion" />
+                <Button Grid.Column="2" Padding="14,8" MinHeight="38"
+                        Content="{DynamicResource Updates_Check}"
+                        Command="{Binding CheckForUpdatesCommand}"
+                        AutomationProperties.AutomationId="updates.button.check" />
+            </Grid>
+
+            <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap"
+                       Margin="0,0,0,8" Opacity="0.9"
+                       AutomationProperties.AutomationId="updates.text.status" />
+
+            <ProgressBar Height="8" Minimum="0" Maximum="100" Margin="0,0,0,10"
+                         Value="{Binding DownloadProgress, Mode=OneWay}"
+                         Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}"
+                         AutomationProperties.AutomationId="updates.progress.download" />
+
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                <Button Padding="14,8" MinHeight="38" Margin="0,0,8,0"
+                        Content="{DynamicResource Updates_Download}"
+                        Command="{Binding DownloadUpdateCommand}"
+                        AutomationProperties.AutomationId="updates.button.download" />
+                <Button Padding="14,8" MinHeight="38"
+                        Content="{DynamicResource Updates_Apply}"
+                        Command="{Binding ApplyUpdateCommand}"
+                        AutomationProperties.AutomationId="updates.button.apply" />
+            </StackPanel>
+
+            <Separator Margin="0,4,0,12" />
+
+            <TextBlock Text="{Binding BackupSummary}" FontWeight="SemiBold" Margin="0,0,0,8"
+                       AutomationProperties.AutomationId="updates.text.backupSummary" />
+
+            <StackPanel Orientation="Horizontal">
+                <Button Padding="14,8" MinHeight="38" Margin="0,0,16,0"
+                        Content="{DynamicResource Updates_Rollback}"
+                        Command="{Binding RollbackCommand}"
+                        AutomationProperties.AutomationId="updates.button.rollback" />
+                <CheckBox Content="{DynamicResource Updates_RestoreSettings}"
+                          VerticalAlignment="Center"
+                          IsChecked="{Binding RestoreSettingsOnRollback}"
+                          AutomationProperties.AutomationId="updates.check.restoreSettings" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -1181,4 +1181,13 @@
     <sys:String x:Key="Setting_744_Desc">Select axes with motor fault input monitoring enabled.</sys:String>
     <sys:String x:Key="Setting_745_Name">Invert motor faults</sys:String>
     <sys:String x:Key="Setting_745_Desc">Select axes whose motor fault input polarity is inverted.</sys:String>
+
+    <!-- Updates and rollback -->
+    <sys:String x:Key="Updates_Header">Updates &amp; Rollback (GitHub Releases · Portable)</sys:String>
+    <sys:String x:Key="Updates_CurrentVersion">Current version</sys:String>
+    <sys:String x:Key="Updates_Check">Check for updates</sys:String>
+    <sys:String x:Key="Updates_Download">Download &amp; verify</sys:String>
+    <sys:String x:Key="Updates_Apply">Apply update (backup &amp; restart)</sys:String>
+    <sys:String x:Key="Updates_Rollback">Rollback to previous version</sys:String>
+    <sys:String x:Key="Updates_RestoreSettings">Also restore settings (appsettings.json)</sys:String>
 </ResourceDictionary>

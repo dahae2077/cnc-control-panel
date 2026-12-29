@@ -21,6 +21,7 @@ using GrblPilot.UI.Features.Probing;
 using GrblPilot.UI.Features.Settings;
 using GrblPilot.UI.Features.Tools;
 using GrblPilot.UI.Features.ToolWindows;
+using GrblPilot.UI.Features.Updates;
 using GrblPilot.UI.Features.Viewer;
 
 namespace GrblPilot.IntegrationTests.Features;
@@ -73,6 +74,7 @@ public class FeatureModuleTests
         ["Milling"] = [typeof(MillingViewModel)],
         ["Settings"] = [typeof(SettingsViewModel), typeof(StepperCalibrationViewModel)],
         ["AppConfig"] = [typeof(AppConfigViewModel), typeof(LanguageViewModel)],
+        ["Updates"] = [typeof(UpdatesViewModel)],
         ["Viewer"] = [typeof(GCodeViewerViewModel), typeof(GCodeViewerConfigViewModel)],
         ["ToolWindows"] =
         [
