@@ -178,18 +178,48 @@ public partial class MainViewModel : ObservableObject
         if (AppConfig is null)
             return;
 
+        Jog.CustomStepCommitted = value => AppConfig.UpdateDefaultJogCustomStep(value);
+        Jog.CustomFeedCommitted = value => AppConfig.UpdateDefaultJogCustomFeed(value);
         ApplyJogDefaults();
 
         AppConfig.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(AppConfigViewModel.DefaultJogStepIndex)
-                or nameof(AppConfigViewModel.DefaultJogCustomStep)
-                or nameof(AppConfigViewModel.DefaultJogFeedRate)
-                or nameof(AppConfigViewModel.DefaultJogFeedIndex)
-                or nameof(AppConfigViewModel.DefaultJogCustomFeed)
-                or nameof(AppConfigViewModel.IsJogStepMode))
+            switch (e.PropertyName)
             {
-                ApplyJogDefaults();
+                case nameof(AppConfigViewModel.DefaultJogCustomStep):
+                    Jog.CustomStepText = AppConfig.DefaultJogCustomStep;
+                    break;
+                case nameof(AppConfigViewModel.DefaultJogCustomFeed):
+                    Jog.CustomFeedText = AppConfig.DefaultJogCustomFeed;
+                    break;
+                case nameof(AppConfigViewModel.JogStepSlot1):
+                case nameof(AppConfigViewModel.JogStepSlot2):
+                case nameof(AppConfigViewModel.JogStepSlot3):
+                case nameof(AppConfigViewModel.JogStepSlot4):
+                    Jog.ApplyStepSlots([
+                        AppConfig.JogStepSlot1,
+                        AppConfig.JogStepSlot2,
+                        AppConfig.JogStepSlot3,
+                        AppConfig.JogStepSlot4,
+                    ]);
+                    break;
+                case nameof(AppConfigViewModel.JogFeedSlot1):
+                case nameof(AppConfigViewModel.JogFeedSlot2):
+                case nameof(AppConfigViewModel.JogFeedSlot3):
+                case nameof(AppConfigViewModel.JogFeedSlot4):
+                    Jog.ApplyFeedSlots([
+                        AppConfig.JogFeedSlot1,
+                        AppConfig.JogFeedSlot2,
+                        AppConfig.JogFeedSlot3,
+                        AppConfig.JogFeedSlot4,
+                    ]);
+                    break;
+                case nameof(AppConfigViewModel.DefaultJogStepIndex):
+                case nameof(AppConfigViewModel.DefaultJogFeedRate):
+                case nameof(AppConfigViewModel.DefaultJogFeedIndex):
+                case nameof(AppConfigViewModel.IsJogStepMode):
+                    ApplyJogDefaults();
+                    break;
             }
         };
     }
@@ -201,7 +231,19 @@ public partial class MainViewModel : ObservableObject
             AppConfig.IsJogStepMode,
             AppConfig.DefaultJogCustomStep,
             AppConfig.DefaultJogCustomFeed,
-            AppConfig.DefaultJogFeedIndex);
+            AppConfig.DefaultJogFeedIndex,
+            [
+                AppConfig.JogStepSlot1,
+                AppConfig.JogStepSlot2,
+                AppConfig.JogStepSlot3,
+                AppConfig.JogStepSlot4,
+            ],
+            [
+                AppConfig.JogFeedSlot1,
+                AppConfig.JogFeedSlot2,
+                AppConfig.JogFeedSlot3,
+                AppConfig.JogFeedSlot4,
+            ]);
 
     /// <summary>
     /// Puts the link in the window title while a controller is connected — <c>COM3</c> for a serial

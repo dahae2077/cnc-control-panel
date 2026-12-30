@@ -69,8 +69,32 @@ public partial class JogViewModel : ObservableObject
     /// <summary>Predefined jog step distances in mm, in the order the step selector shows them.</summary>
     public static readonly double[] JogSteps = [0.001, 0.01, 0.1, 1.0, 10.0];
 
+    /// <summary>Normalized token stored for a continuous jog step slot.</summary>
+    public const string ContinuousSlotToken = "continuous";
+
+    /// <summary>Default values for the 4 configurable quick-step buttons on the jog strip.</summary>
+    public static readonly string[] DefaultStepSlots = [ContinuousSlotToken, "0.01", "0.1", "1"];
+
+    /// <summary>Default value for the 5th (custom) quick-step button.</summary>
+    public const string DefaultCustomStepValue = "0.001";
+
+    /// <summary>Slot index of the 5th (custom) button on the 5-button jog strip.</summary>
+    public const int CustomSlotIndex = 4;
+
+    /// <summary>Number of configurable preset buttons before the custom button.</summary>
+    public const int ConfigurableSlotCount = 4;
+
     /// <summary>Predefined jog feed rates in mm/min for the 5-column segmented selector (4 presets + custom).</summary>
     public static readonly double[] JogFeedPresets = [100.0, 500.0, 1000.0, 2000.0];
+
+    /// <summary>Default values for the 4 configurable quick-feed buttons on the jog strip.</summary>
+    public static readonly string[] DefaultFeedSlots = ["100", "500", "1000", "2000"];
+
+    /// <summary>Default value for the 5th (custom) quick-feed button.</summary>
+    public const string DefaultCustomFeedValue = "1500";
+
+    /// <summary>Slot index of the 5th (custom) feed button on the 5-button jog strip.</summary>
+    public const int CustomFeedSlotIndex = 4;
 
     /// <summary>Feed selector index representing the custom feed rate textbox.</summary>
     public static readonly int CustomFeedIndex = JogFeedPresets.Length;
@@ -142,6 +166,12 @@ public partial class JogViewModel : ObservableObject
 
     // ── Jog parameters ──────────────────────────────────
 
+    private readonly string[] _stepSlotValues = [.. DefaultStepSlots];
+    private bool _useSlotOverride;
+    private bool _slotOverrideIsContinuous;
+    private double _slotOverrideDistance;
+    private bool _syncingSlotFromIndex;
+
     /// <summary>
     /// Index into the step selector: <see cref="ContinuousIndex"/> for continuous jogging,
     /// <see cref="CustomStepIndex"/> for a step the operator typed, otherwise the position of the
@@ -157,6 +187,54 @@ public partial class JogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsStep1))]
     [NotifyPropertyChangedFor(nameof(IsStep10))]
     private int _jogStepIndex = 1;
+
+    partial void OnJogStepIndexChanged(int value)
+    {
+        if (_syncingSlotFromIndex)
+            return;
+
+        _useSlotOverride = false;
+        ActiveStepSlotIndex = FindMatchingSlotIndex(value);
+    }
+
+    /// <summary>Active button index on the 5-button jog strip (0..3 configurable slots, 4 custom, -1 none).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStepSlot1Selected))]
+    [NotifyPropertyChangedFor(nameof(IsStepSlot2Selected))]
+    [NotifyPropertyChangedFor(nameof(IsStepSlot3Selected))]
+    [NotifyPropertyChangedFor(nameof(IsStepSlot4Selected))]
+    [NotifyPropertyChangedFor(nameof(IsStepSlotCustomSelected))]
+    private int _activeStepSlotIndex = -1;
+
+    /// <summary>True when the 5th (custom) jog strip button is currently in inline edit mode.</summary>
+    [ObservableProperty]
+    private bool _isEditingCustomStep;
+
+    /// <summary>Draft text while editing the 5th (custom) jog strip button inline.</summary>
+    [ObservableProperty]
+    private string _editingCustomStepText = DefaultCustomStepValue;
+
+    /// <summary>
+    /// Invoked when inline editing of the custom jog step commits a valid value, so the shell can
+    /// persist it back to application configuration without coupling the two ViewModels.
+    /// </summary>
+    public Action<string>? CustomStepCommitted { get; set; }
+
+    public string StepSlot1Text => FormatSlotText(0);
+    public string StepSlot2Text => FormatSlotText(1);
+    public string StepSlot3Text => FormatSlotText(2);
+    public string StepSlot4Text => FormatSlotText(3);
+
+    public bool IsStepSlot1Continuous => IsContinuousSlotToken(_stepSlotValues[0]);
+    public bool IsStepSlot2Continuous => IsContinuousSlotToken(_stepSlotValues[1]);
+    public bool IsStepSlot3Continuous => IsContinuousSlotToken(_stepSlotValues[2]);
+    public bool IsStepSlot4Continuous => IsContinuousSlotToken(_stepSlotValues[3]);
+
+    public bool IsStepSlot1Selected => ActiveStepSlotIndex == 0;
+    public bool IsStepSlot2Selected => ActiveStepSlotIndex == 1;
+    public bool IsStepSlot3Selected => ActiveStepSlotIndex == 2;
+    public bool IsStepSlot4Selected => ActiveStepSlotIndex == 3;
+    public bool IsStepSlotCustomSelected => ActiveStepSlotIndex == CustomSlotIndex || (!_useSlotOverride && IsCustomStep);
 
     /// <summary>True when the tabbed unified jog pad is showing rotary axes (A/B/C).</summary>
     [ObservableProperty]
@@ -202,6 +280,59 @@ public partial class JogViewModel : ObservableObject
         }
     }
 
+    /// <summary>Selects one of the 5 quick-step buttons (0..3 configurable slots, 4 custom).</summary>
+    [RelayCommand]
+    private void SetStepSlot(string? indexText)
+    {
+        if (!int.TryParse(indexText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int slotIndex)
+            || slotIndex < 0
+            || slotIndex > CustomSlotIndex)
+        {
+            return;
+        }
+
+        IsEditingCustomStep = false;
+        ActivateStepSlot(slotIndex);
+    }
+
+    /// <summary>Switches the 5th (custom) jog strip button into inline edit mode.</summary>
+    [RelayCommand]
+    private void BeginEditCustomStep()
+    {
+        EditingCustomStepText = CustomStepText;
+        IsEditingCustomStep = true;
+    }
+
+    /// <summary>
+    /// Validates and commits the inline custom step text, updates configuration via
+    /// <see cref="CustomStepCommitted"/>, exits edit mode, and activates the custom slot.
+    /// </summary>
+    [RelayCommand]
+    private void CommitEditCustomStep()
+    {
+        if (!IsEditingCustomStep)
+            return;
+
+        string candidate = EditingCustomStepText?.Trim() ?? string.Empty;
+        if (TryParsePositiveStep(candidate, out double parsed))
+        {
+            string normalized = parsed.ToString("0.####", CultureInfo.InvariantCulture);
+            CustomStepText = normalized;
+            CustomStepCommitted?.Invoke(normalized);
+        }
+
+        IsEditingCustomStep = false;
+        ActivateStepSlot(CustomSlotIndex);
+    }
+
+    /// <summary>Cancels inline custom step editing without modifying the current value.</summary>
+    [RelayCommand]
+    private void CancelEditCustomStep()
+    {
+        IsEditingCustomStep = false;
+        EditingCustomStepText = CustomStepText;
+    }
+
     /// <summary>
     /// The step the operator typed for <see cref="CustomStepIndex"/>, held as text: a half-typed
     /// number ("0.") belongs in the box, and a step that cannot be used has to be visible as such
@@ -211,11 +342,14 @@ public partial class JogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CustomStep))]
     [NotifyPropertyChangedFor(nameof(CurrentStepDistance))]
     [NotifyPropertyChangedFor(nameof(IsStepUsable))]
-    private string _customStepText = "0.5";
+    private string _customStepText = DefaultCustomStepValue;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsStepUsable))]
     private double _jogFeedRate = 1000.0;
+
+    private readonly string[] _feedSlotValues = [.. DefaultFeedSlots];
+    private bool _syncingFeedSlotFromIndex;
 
     /// <summary>
     /// Index into the feed preset selector: 0..3 for <see cref="JogFeedPresets"/>,
@@ -227,12 +361,47 @@ public partial class JogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsFeed1000))]
     [NotifyPropertyChangedFor(nameof(IsFeed2000))]
     [NotifyPropertyChangedFor(nameof(IsCustomFeed))]
+    [NotifyPropertyChangedFor(nameof(IsFeedSlotCustomSelected))]
     private int _jogFeedIndex = 2;
+
+    /// <summary>Active button index on the 5-button feed strip (0..3 configurable slots, 4 custom, -1 none).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFeedSlot1Selected))]
+    [NotifyPropertyChangedFor(nameof(IsFeedSlot2Selected))]
+    [NotifyPropertyChangedFor(nameof(IsFeedSlot3Selected))]
+    [NotifyPropertyChangedFor(nameof(IsFeedSlot4Selected))]
+    [NotifyPropertyChangedFor(nameof(IsFeedSlotCustomSelected))]
+    private int _activeFeedSlotIndex = 2;
+
+    /// <summary>True when the 5th (custom) feed strip button is currently in inline edit mode.</summary>
+    [ObservableProperty]
+    private bool _isEditingCustomFeed;
+
+    /// <summary>Draft text while editing the 5th (custom) feed strip button inline.</summary>
+    [ObservableProperty]
+    private string _editingCustomFeedText = DefaultCustomFeedValue;
+
+    /// <summary>
+    /// Invoked when inline editing of the custom feed rate commits a valid value, so the shell can
+    /// persist it back to application configuration without coupling the two ViewModels.
+    /// </summary>
+    public Action<string>? CustomFeedCommitted { get; set; }
+
+    public string FeedSlot1Text => _feedSlotValues[0];
+    public string FeedSlot2Text => _feedSlotValues[1];
+    public string FeedSlot3Text => _feedSlotValues[2];
+    public string FeedSlot4Text => _feedSlotValues[3];
+
+    public bool IsFeedSlot1Selected => ActiveFeedSlotIndex == 0;
+    public bool IsFeedSlot2Selected => ActiveFeedSlotIndex == 1;
+    public bool IsFeedSlot3Selected => ActiveFeedSlotIndex == 2;
+    public bool IsFeedSlot4Selected => ActiveFeedSlotIndex == 3;
+    public bool IsFeedSlotCustomSelected => ActiveFeedSlotIndex == CustomFeedSlotIndex || IsCustomFeed;
 
     /// <summary>Custom feed rate text in mm/min when <see cref="IsCustomFeed"/> is active.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CustomFeed))]
-    private string _customFeedText = "1500";
+    private string _customFeedText = DefaultCustomFeedValue;
 
     partial void OnJogFeedIndexChanged(int value)
     {
@@ -240,6 +409,9 @@ public partial class JogViewModel : ObservableObject
             JogFeedRate = CustomFeed;
         else if (value >= 0 && value < JogFeedPresets.Length)
             JogFeedRate = JogFeedPresets[value];
+
+        if (!_syncingFeedSlotFromIndex)
+            ActiveFeedSlotIndex = value == CustomFeedIndex ? CustomFeedSlotIndex : FindMatchingFeedSlotIndex(JogFeedRate);
     }
 
     partial void OnCustomFeedTextChanged(string value)
@@ -255,9 +427,7 @@ public partial class JogViewModel : ObservableObject
     public bool IsCustomFeed => JogFeedIndex == CustomFeedIndex;
 
     public double CustomFeed =>
-        double.TryParse(CustomFeedText, NumberStyles.Float, CultureInfo.CurrentCulture, out double feed) && feed > 0
-            ? feed
-            : 0.0;
+        TryParsePositiveStep(CustomFeedText, out double feed) ? feed : 0.0;
 
     /// <summary>Selects a jog feed preset by index (0..3=presets, 4=custom).</summary>
     [RelayCommand]
@@ -272,6 +442,59 @@ public partial class JogViewModel : ObservableObject
         JogFeedRate = idx == CustomFeedIndex ? CustomFeed : JogFeedPresets[idx];
     }
 
+    /// <summary>Selects one of the 5 quick-feed buttons (0..3 configurable slots, 4 custom).</summary>
+    [RelayCommand]
+    private void SetFeedSlot(string? indexText)
+    {
+        if (!int.TryParse(indexText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int slotIndex)
+            || slotIndex < 0
+            || slotIndex > CustomFeedSlotIndex)
+        {
+            return;
+        }
+
+        IsEditingCustomFeed = false;
+        ActivateFeedSlot(slotIndex);
+    }
+
+    /// <summary>Switches the 5th (custom) feed strip button into inline edit mode.</summary>
+    [RelayCommand]
+    private void BeginEditCustomFeed()
+    {
+        EditingCustomFeedText = CustomFeedText;
+        IsEditingCustomFeed = true;
+    }
+
+    /// <summary>
+    /// Validates and commits the inline custom feed text, updates configuration via
+    /// <see cref="CustomFeedCommitted"/>, exits edit mode, and activates the custom feed slot.
+    /// </summary>
+    [RelayCommand]
+    private void CommitEditCustomFeed()
+    {
+        if (!IsEditingCustomFeed)
+            return;
+
+        string candidate = EditingCustomFeedText?.Trim() ?? string.Empty;
+        if (TryParsePositiveStep(candidate, out double parsed))
+        {
+            string normalized = parsed.ToString("0.####", CultureInfo.InvariantCulture);
+            CustomFeedText = normalized;
+            CustomFeedCommitted?.Invoke(normalized);
+        }
+
+        IsEditingCustomFeed = false;
+        ActivateFeedSlot(CustomFeedSlotIndex);
+    }
+
+    /// <summary>Cancels inline custom feed editing without modifying the current value.</summary>
+    [RelayCommand]
+    private void CancelEditCustomFeed()
+    {
+        IsEditingCustomFeed = false;
+        EditingCustomFeedText = CustomFeedText;
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCenterUsable))]
     private bool _isJogging;
@@ -281,25 +504,26 @@ public partial class JogViewModel : ObservableObject
 
     /// <summary>Current step distance in mm, or 0 for continuous.</summary>
     public double CurrentStepDistance =>
-        IsContinuous ? 0.0
-        : IsCustomStep ? CustomStep
-        : JogStepIndex >= 1 && JogStepIndex <= JogSteps.Length ? JogSteps[JogStepIndex - 1]
-        : 0.0;
+        _useSlotOverride
+            ? (_slotOverrideIsContinuous ? 0.0 : _slotOverrideDistance)
+            : IsContinuous ? 0.0
+            : IsCustomStep ? CustomStep
+            : JogStepIndex >= 1 && JogStepIndex <= JogSteps.Length ? JogSteps[JogStepIndex - 1]
+            : 0.0;
 
     /// <summary>True when continuous jog mode is selected.</summary>
-    public bool IsContinuous => JogStepIndex == ContinuousIndex;
+    public bool IsContinuous =>
+        _useSlotOverride ? _slotOverrideIsContinuous : JogStepIndex == ContinuousIndex;
 
     /// <summary>True when the step is the one the operator typed.</summary>
-    public bool IsCustomStep => JogStepIndex == CustomStepIndex;
+    public bool IsCustomStep => !_useSlotOverride && JogStepIndex == CustomStepIndex;
 
     /// <summary>
     /// The typed step in mm, or 0 while the box does not hold a number the machine can move by.
     /// A step has to be positive: which way to go is the button's job, not the sign's.
     /// </summary>
     public double CustomStep =>
-        double.TryParse(CustomStepText, NumberStyles.Float, CultureInfo.CurrentCulture, out double mm) && mm > 0
-            ? mm
-            : 0.0;
+        TryParsePositiveStep(CustomStepText, out double mm) ? mm : 0.0;
 
     /// <summary>
     /// False while the selected step or feed rate cannot move the machine — an empty or non-positive
@@ -315,11 +539,6 @@ public partial class JogViewModel : ObservableObject
     public bool IsCenterUsable => _status.IsControllerConnected && !IsJogging;
 
     /// <summary>
-    /// Applies the application settings' jog defaults. The settings screen indexes its five presets
-    /// from zero (0.001 … 10.0); this panel indexes the selector from one, with continuous first, so
-    /// the preset is shifted by one. A negative or out-of-range index clamps to a usable step.
-    /// </summary>
-    /// <summary>
     /// Applies the startup defaults from app configuration. The dialog lists the five preset steps
     /// starting at zero (with <c>JogSteps.Length</c> meaning custom), while this panel puts
     /// <see cref="ContinuousIndex"/> at zero, so every preset is shifted by one.
@@ -330,8 +549,16 @@ public partial class JogViewModel : ObservableObject
         bool stepMode,
         string? customStepText = null,
         string? customFeedText = null,
-        int? defaultFeedIndex = null)
+        int? defaultFeedIndex = null,
+        IReadOnlyList<string>? stepSlots = null,
+        IReadOnlyList<string>? feedSlots = null)
     {
+        if (stepSlots is not null)
+            ApplyStepSlots(stepSlots);
+
+        if (feedSlots is not null)
+            ApplyFeedSlots(feedSlots);
+
         if (!string.IsNullOrWhiteSpace(customFeedText))
             CustomFeedText = customFeedText;
 
@@ -353,6 +580,259 @@ public partial class JogViewModel : ObservableObject
             : defaultStepIndex == JogSteps.Length
                 ? CustomStepIndex
                 : Math.Clamp(defaultStepIndex, 0, JogSteps.Length - 1) + 1;
+
+        ActiveStepSlotIndex = FindMatchingSlotIndex(JogStepIndex);
+        ActiveFeedSlotIndex = JogFeedIndex == CustomFeedIndex
+            ? CustomFeedSlotIndex
+            : FindMatchingFeedSlotIndex(JogFeedRate);
+    }
+
+    /// <summary>Updates the 4 configurable quick-feed button values without disturbing the active feed mode.</summary>
+    public void ApplyFeedSlots(IReadOnlyList<string> feedSlots)
+    {
+        for (int i = 0; i < ConfigurableSlotCount; i++)
+        {
+            string raw = i < feedSlots.Count ? feedSlots[i] : DefaultFeedSlots[i];
+            _feedSlotValues[i] = TryParsePositiveStep(raw, out double f)
+                ? f.ToString("0.####", CultureInfo.InvariantCulture)
+                : DefaultFeedSlots[i];
+        }
+
+        OnPropertyChanged(nameof(FeedSlot1Text));
+        OnPropertyChanged(nameof(FeedSlot2Text));
+        OnPropertyChanged(nameof(FeedSlot3Text));
+        OnPropertyChanged(nameof(FeedSlot4Text));
+
+        if (ActiveFeedSlotIndex >= 0 && ActiveFeedSlotIndex < ConfigurableSlotCount)
+        {
+            ActivateFeedSlot(ActiveFeedSlotIndex);
+        }
+        else if (!IsCustomFeed)
+        {
+            ActiveFeedSlotIndex = FindMatchingFeedSlotIndex(JogFeedRate);
+        }
+    }
+
+    private void ActivateFeedSlot(int slotIndex)
+    {
+        ActiveFeedSlotIndex = slotIndex;
+        _syncingFeedSlotFromIndex = true;
+        try
+        {
+            if (slotIndex == CustomFeedSlotIndex)
+            {
+                JogFeedIndex = CustomFeedIndex;
+                JogFeedRate = CustomFeed;
+            }
+            else if (TryParsePositiveStep(_feedSlotValues[slotIndex], out double feed))
+            {
+                int presetIdx = FindFeedPresetIndex(feed);
+                if (presetIdx >= 0)
+                    JogFeedIndex = presetIdx;
+
+                JogFeedRate = feed;
+            }
+        }
+        finally
+        {
+            _syncingFeedSlotFromIndex = false;
+        }
+
+        OnPropertyChanged(nameof(IsStepUsable));
+        OnPropertyChanged(nameof(IsFeedSlotCustomSelected));
+    }
+
+    private int FindMatchingFeedSlotIndex(double feedRate)
+    {
+        for (int i = 0; i < ConfigurableSlotCount; i++)
+        {
+            if (TryParsePositiveStep(_feedSlotValues[i], out double slotFeed)
+                && Math.Abs(slotFeed - feedRate) < 0.001)
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static int FindFeedPresetIndex(double feedRate)
+    {
+        for (int i = 0; i < JogFeedPresets.Length; i++)
+        {
+            if (Math.Abs(JogFeedPresets[i] - feedRate) < 0.001)
+                return i;
+        }
+        return -1;
+    }
+
+    /// <summary>Updates the 4 configurable quick-step button values without disturbing the active step mode.</summary>
+    public void ApplyStepSlots(IReadOnlyList<string> stepSlots)
+    {
+        for (int i = 0; i < ConfigurableSlotCount; i++)
+        {
+            string raw = i < stepSlots.Count ? stepSlots[i] : DefaultStepSlots[i];
+            _stepSlotValues[i] = NormalizeSlotValue(raw, DefaultStepSlots[i]);
+        }
+
+        OnPropertyChanged(nameof(StepSlot1Text));
+        OnPropertyChanged(nameof(StepSlot2Text));
+        OnPropertyChanged(nameof(StepSlot3Text));
+        OnPropertyChanged(nameof(StepSlot4Text));
+        OnPropertyChanged(nameof(IsStepSlot1Continuous));
+        OnPropertyChanged(nameof(IsStepSlot2Continuous));
+        OnPropertyChanged(nameof(IsStepSlot3Continuous));
+        OnPropertyChanged(nameof(IsStepSlot4Continuous));
+
+        if (ActiveStepSlotIndex >= 0 && ActiveStepSlotIndex < ConfigurableSlotCount)
+        {
+            ActivateStepSlot(ActiveStepSlotIndex);
+        }
+        else if (!_useSlotOverride)
+        {
+            ActiveStepSlotIndex = FindMatchingSlotIndex(JogStepIndex);
+        }
+    }
+
+    /// <summary>Returns true when a configured slot token represents continuous jogging.</summary>
+    public static bool IsContinuousSlotToken(string? value)
+    {
+        string trimmed = value?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(trimmed))
+            return true;
+
+        return trimmed.Equals(ContinuousSlotToken, StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("연속", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("cont", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("cont.", StringComparison.OrdinalIgnoreCase)
+            || (double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) && d == 0.0);
+    }
+
+    /// <summary>Normalizes a configured step slot value into either <see cref="ContinuousSlotToken"/> or a positive number string.</summary>
+    public static string NormalizeSlotValue(string? value, string fallback)
+    {
+        if (IsContinuousSlotToken(value))
+            return ContinuousSlotToken;
+
+        if (TryParsePositiveStep(value, out double mm))
+            return mm.ToString("0.####", CultureInfo.InvariantCulture);
+
+        return IsContinuousSlotToken(fallback)
+            ? ContinuousSlotToken
+            : fallback;
+    }
+
+    private static bool TryParsePositiveStep(string? text, out double mm)
+    {
+        mm = 0.0;
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
+
+        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double inv) && inv > 0)
+        {
+            mm = inv;
+            return true;
+        }
+
+        if (double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out double cur) && cur > 0)
+        {
+            mm = cur;
+            return true;
+        }
+
+        return false;
+    }
+
+    private string FormatSlotText(int index) =>
+        IsContinuousSlotToken(_stepSlotValues[index]) ? string.Empty : _stepSlotValues[index];
+
+    private void ActivateStepSlot(int slotIndex)
+    {
+        ActiveStepSlotIndex = slotIndex;
+        _syncingSlotFromIndex = true;
+        try
+        {
+            if (slotIndex == CustomSlotIndex)
+            {
+                _useSlotOverride = false;
+                JogStepIndex = CustomStepIndex;
+            }
+            else
+            {
+                string token = _stepSlotValues[slotIndex];
+                if (IsContinuousSlotToken(token))
+                {
+                    _useSlotOverride = false;
+                    JogStepIndex = ContinuousIndex;
+                }
+                else if (TryParsePositiveStep(token, out double mm))
+                {
+                    int presetIdx = FindPresetIndex(mm);
+                    if (presetIdx >= 0)
+                    {
+                        _useSlotOverride = false;
+                        JogStepIndex = presetIdx + 1;
+                    }
+                    else
+                    {
+                        _useSlotOverride = true;
+                        _slotOverrideIsContinuous = false;
+                        _slotOverrideDistance = mm;
+                    }
+                }
+            }
+        }
+        finally
+        {
+            _syncingSlotFromIndex = false;
+        }
+
+        OnPropertyChanged(nameof(CurrentStepDistance));
+        OnPropertyChanged(nameof(IsContinuous));
+        OnPropertyChanged(nameof(IsCustomStep));
+        OnPropertyChanged(nameof(IsStepUsable));
+        OnPropertyChanged(nameof(IsStepSlotCustomSelected));
+    }
+
+    private int FindMatchingSlotIndex(int jogStepIndex)
+    {
+        if (jogStepIndex == CustomStepIndex)
+            return CustomSlotIndex;
+
+        if (jogStepIndex == ContinuousIndex)
+        {
+            for (int i = 0; i < ConfigurableSlotCount; i++)
+            {
+                if (IsContinuousSlotToken(_stepSlotValues[i]))
+                    return i;
+            }
+            return -1;
+        }
+
+        if (jogStepIndex >= 1 && jogStepIndex <= JogSteps.Length)
+        {
+            double target = JogSteps[jogStepIndex - 1];
+            for (int i = 0; i < ConfigurableSlotCount; i++)
+            {
+                if (!IsContinuousSlotToken(_stepSlotValues[i])
+                    && TryParsePositiveStep(_stepSlotValues[i], out double slotMm)
+                    && Math.Abs(slotMm - target) < 0.00001)
+                {
+                    return i;
+                }
+            }
+        }
+
+        return -1;
+    }
+
+    private static int FindPresetIndex(double mm)
+    {
+        for (int i = 0; i < JogSteps.Length; i++)
+        {
+            if (Math.Abs(JogSteps[i] - mm) < 0.00001)
+                return i;
+        }
+        return -1;
     }
 
     // ── Probing dialog ──────────────────────────────────

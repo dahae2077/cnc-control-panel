@@ -35,8 +35,8 @@ public sealed class JogDroUiTests(ITestOutputHelper output) : UiTestBase(output)
             session.Ui.IsVisibleAndSized("jogdro.strip.text.x").Should().BeTrue("DRO X must be rendered on the main window");
             session.Ui.IsVisibleAndSized("jogdro.strip.x.plus").Should().BeTrue("Jog +X button must be rendered");
 
-            // Select 1.0 mm step through the real dropdown.
-            session.Ui.Require<ComboBox>("jogdro.strip.combo.step").SelectedIndex = 4;
+            // Select 1.0 mm step through the one-touch step chip (slot 4 default).
+            session.Ui.Invoke("jogdro.strip.step.slot4");
             session.Ui.Pump();
             session.Main.Jog.CurrentStepDistance.Should().Be(1.0);
 
@@ -109,7 +109,7 @@ public sealed class JogDroUiTests(ITestOutputHelper output) : UiTestBase(output)
                 session.Ui.SelectTab("shell.tab.grbl");
             session.Ui.Pump();
 
-            session.Ui.Require<ComboBox>("jogdro.strip.combo.step").SelectedIndex = 4;
+            session.Ui.Invoke("jogdro.strip.step.slot4");
             session.Ui.Pump();
 
             double startMpos = session.Status.MposX;
@@ -153,7 +153,7 @@ public sealed class JogDroUiTests(ITestOutputHelper output) : UiTestBase(output)
                 session.Ui.SelectTab("shell.tab.grbl");
             session.Ui.Pump();
 
-            session.Ui.Require<ComboBox>("jogdro.strip.combo.step").SelectedIndex = 4;
+            session.Ui.Invoke("jogdro.strip.step.slot4");
             session.Ui.Pump();
 
             double expected = session.Status.MposX;

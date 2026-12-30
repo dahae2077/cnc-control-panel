@@ -4,30 +4,38 @@
              AutomationProperties.AutomationId="override.view">
 
     <!--
-      Override widget — touch steppers for Feed and Spindle (10–200%, tap center value to reset 100%)
-      and a 3-stop segmented selector for Rapid (25/50/100%, matching grblHAL's real-time protocol).
+      Override widget — Option D 3-column vertical rockers for Feed and Spindle
+      (▲ +10 / value+reset / ▼ −10) and vertical 3-stop selector for Rapid (100 / 50 / 25%).
     -->
     <UserControl.Resources>
         <Style x:Key="RapidStopButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="MinHeight" Value="44" />
             <Setter Property="FontFamily" Value="Consolas" />
-            <Setter Property="FontSize" Value="15.5" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Background" Value="{DynamicResource ToggleOffBackgroundBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource ToggleOffForegroundBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource ToggleOffBorderBrush}" />
         </Style>
 
-        <Style x:Key="OverrideResetButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Style x:Key="OverrideRockerBtnStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="MinHeight" Value="36" />
-            <Setter Property="FontFamily" Value="Consolas" />
-            <Setter Property="FontSize" Value="16" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="FontSize" Value="16.5" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="Background" Value="{DynamicResource AppPanelBrush}" />
+        </Style>
+
+        <Style x:Key="OverrideResetButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="MinHeight" Value="48" />
+            <Setter Property="Padding" Value="2" />
+            <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource AppFieldBorderBrush}" />
             <Setter Property="ToolTip" Value="100%" />
@@ -35,12 +43,10 @@
     </UserControl.Resources>
 
     <Border Style="{StaticResource WidgetSurfaceCard}" Padding="8,6">
-        <Grid Grid.IsSharedSizeScope="True">
+        <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" MinHeight="36" />
-                <RowDefinition Height="*" MinHeight="36" />
-                <RowDefinition Height="*" MinHeight="36" />
+                <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
             <!-- Header + live feed rate badge -->
@@ -51,136 +57,158 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_OverrideSection}"
-                           FontWeight="Bold" FontSize="15.5" VerticalAlignment="Center"
+                           FontWeight="Bold" FontSize="14.5" VerticalAlignment="Center"
                            Foreground="{DynamicResource AppTextSecondaryBrush}" />
                 <Border Grid.Column="2" BorderBrush="{DynamicResource AppFieldBorderBrush}"
-                        BorderThickness="1" CornerRadius="4" Padding="6,2"
-                        Background="{DynamicResource AppPanelBrush}">
+                        BorderThickness="1" CornerRadius="4" Padding="8,2"
+                        Background="{DynamicResource AppSurfaceBrush}">
                     <TextBlock Text="{Binding FeedRate, StringFormat={}{0:F0} mm/min}"
-                               FontFamily="Consolas" FontSize="15" FontWeight="SemiBold"
+                               FontFamily="Consolas" FontSize="14" FontWeight="SemiBold"
                                TextAlignment="Center"
                                Foreground="{DynamicResource AppTextPrimaryBrush}"
                                AutomationProperties.AutomationId="override.text.rate" />
                 </Border>
             </Grid>
 
-            <!-- Feed: [-10] [100% reset] [+10] -->
-            <Grid Grid.Row="1" Margin="0,0,0,5">
+            <!-- 3-column vertical rockers: Feed | Spindle | Rapid -->
+            <Grid Grid.Row="1">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="OverrideLabel" />
-                    <ColumnDefinition Width="54" />
-                    <ColumnDefinition Width="4" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="4" />
-                    <ColumnDefinition Width="54" />
-                </Grid.ColumnDefinitions>
-
-                <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_OverrideFeedLabel}"
-                           FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"
-                           Foreground="{DynamicResource AppTextSecondaryBrush}" />
-
-                <Button Grid.Column="1" Content="−10" FontSize="15" FontWeight="Bold"
-                        HorizontalAlignment="Stretch"
-                        MinHeight="36" Padding="0"
-                        Command="{Binding StepFeedOverrideCommand}" CommandParameter="-10"
-                        AutomationProperties.AutomationId="override.button.feed.down" />
-
-                <Button Grid.Column="3"
-                        Command="{Binding ResetFeedOverrideCommand}"
-                        AutomationProperties.AutomationId="override.button.feed.reset">
-                    <Button.Style>
-                        <Style TargetType="Button" BasedOn="{StaticResource OverrideResetButtonStyle}">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsFeedOverridden}" Value="True">
-                                    <Setter Property="BorderBrush" Value="{DynamicResource ActionHoldBorderBrush}" />
-                                    <Setter Property="Foreground" Value="{DynamicResource ActionHoldBorderBrush}" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                    <TextBlock Text="{Binding FeedOverride, StringFormat={}{0}%}"
-                               AutomationProperties.AutomationId="override.text.feed" />
-                </Button>
-
-                <Button Grid.Column="5" Content="+10" FontSize="15" FontWeight="Bold"
-                        HorizontalAlignment="Stretch"
-                        MinHeight="36" Padding="0"
-                        Command="{Binding StepFeedOverrideCommand}" CommandParameter="10"
-                        AutomationProperties.AutomationId="override.button.feed.up" />
-            </Grid>
-
-            <!-- Spindle: [-10] [100% reset] [+10] -->
-            <Grid Grid.Row="2" Margin="0,0,0,5">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="OverrideLabel" />
-                    <ColumnDefinition Width="54" />
-                    <ColumnDefinition Width="4" />
+                    <ColumnDefinition Width="8" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="4" />
-                    <ColumnDefinition Width="54" />
-                </Grid.ColumnDefinitions>
-
-                <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_OverrideSpindleLabel}"
-                           FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"
-                           Foreground="{DynamicResource AppTextSecondaryBrush}" />
-
-                <Button Grid.Column="1" Content="−10" FontSize="15" FontWeight="Bold"
-                        HorizontalAlignment="Stretch"
-                        MinHeight="36" Padding="0"
-                        Command="{Binding StepSpindleOverrideCommand}" CommandParameter="-10"
-                        AutomationProperties.AutomationId="override.button.spindle.down" />
-
-                <Button Grid.Column="3"
-                        Command="{Binding ResetSpindleOverrideCommand}"
-                        AutomationProperties.AutomationId="override.button.spindle.reset">
-                    <Button.Style>
-                        <Style TargetType="Button" BasedOn="{StaticResource OverrideResetButtonStyle}">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsSpindleOverridden}" Value="True">
-                                    <Setter Property="BorderBrush" Value="{DynamicResource ActionHoldBorderBrush}" />
-                                    <Setter Property="Foreground" Value="{DynamicResource ActionHoldBorderBrush}" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                    <TextBlock Text="{Binding SpindleOverride, StringFormat={}{0}%}"
-                               AutomationProperties.AutomationId="override.text.spindle" />
-                </Button>
-
-                <Button Grid.Column="5" Content="+10" FontSize="15" FontWeight="Bold"
-                        HorizontalAlignment="Stretch"
-                        MinHeight="36" Padding="0"
-                        Command="{Binding StepSpindleOverrideCommand}" CommandParameter="10"
-                        AutomationProperties.AutomationId="override.button.spindle.up" />
-            </Grid>
-
-            <!-- Rapid: [25%] [50%] [100%] -->
-            <Grid Grid.Row="3">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="OverrideLabel" />
+                    <ColumnDefinition Width="8" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_OverrideRapidLabel}"
-                           FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"
-                           Foreground="{DynamicResource AppTextSecondaryBrush}" />
+                <!-- Column 0: Feed (이송) -->
+                <Grid Grid.Column="0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="5" />
+                        <RowDefinition Height="1.05*" />
+                        <RowDefinition Height="5" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
 
-                <Grid Grid.Column="1">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="4" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="4" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Text="{DynamicResource Grbl_OverrideFeedLabel}"
+                               FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,4"
+                               HorizontalAlignment="Center"
+                               Foreground="{DynamicResource AppTextSecondaryBrush}" />
 
-                    <Button Grid.Column="0" Content="25%"
-                            Command="{Binding SetRapidOverrideCommand}" CommandParameter="25"
-                            AutomationProperties.AutomationId="override.button.rapid.25">
+                    <Button Grid.Row="1" Content="▲ +10"
+                            Style="{StaticResource OverrideRockerBtnStyle}"
+                            Command="{Binding StepFeedOverrideCommand}" CommandParameter="10"
+                            AutomationProperties.AutomationId="override.button.feed.up" />
+
+                    <Button Grid.Row="3"
+                            Command="{Binding ResetFeedOverrideCommand}"
+                            AutomationProperties.AutomationId="override.button.feed.reset">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource OverrideResetButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsFeedOverridden}" Value="True">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource ActionHoldBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource ActionHoldBorderBrush}" />
+                                        <Setter Property="BorderThickness" Value="2" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding FeedOverride, StringFormat={}{0}%}"
+                                       FontFamily="Consolas" FontSize="22" FontWeight="Bold"
+                                       HorizontalAlignment="Center"
+                                       AutomationProperties.AutomationId="override.text.feed" />
+                            <TextBlock Text="{DynamicResource Grbl_Reset}"
+                                       FontSize="11.5" Margin="0,-1,0,0"
+                                       HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource AppTextMutedBrush}" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Grid.Row="5" Content="▼ −10"
+                            Style="{StaticResource OverrideRockerBtnStyle}"
+                            Command="{Binding StepFeedOverrideCommand}" CommandParameter="-10"
+                            AutomationProperties.AutomationId="override.button.feed.down" />
+                </Grid>
+
+                <!-- Column 1: Spindle (스핀들) -->
+                <Grid Grid.Column="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="5" />
+                        <RowDefinition Height="1.05*" />
+                        <RowDefinition Height="5" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="{DynamicResource Grbl_OverrideSpindleLabel}"
+                               FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,4"
+                               HorizontalAlignment="Center"
+                               Foreground="{DynamicResource AppTextSecondaryBrush}" />
+
+                    <Button Grid.Row="1" Content="▲ +10"
+                            Style="{StaticResource OverrideRockerBtnStyle}"
+                            Command="{Binding StepSpindleOverrideCommand}" CommandParameter="10"
+                            AutomationProperties.AutomationId="override.button.spindle.up" />
+
+                    <Button Grid.Row="3"
+                            Command="{Binding ResetSpindleOverrideCommand}"
+                            AutomationProperties.AutomationId="override.button.spindle.reset">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource OverrideResetButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSpindleOverridden}" Value="True">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource ActionHoldBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource ActionHoldBorderBrush}" />
+                                        <Setter Property="BorderThickness" Value="2" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding SpindleOverride, StringFormat={}{0}%}"
+                                       FontFamily="Consolas" FontSize="22" FontWeight="Bold"
+                                       HorizontalAlignment="Center"
+                                       AutomationProperties.AutomationId="override.text.spindle" />
+                            <TextBlock Text="{DynamicResource Grbl_Reset}"
+                                       FontSize="11.5" Margin="0,-1,0,0"
+                                       HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource AppTextMutedBrush}" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Grid.Row="5" Content="▼ −10"
+                            Style="{StaticResource OverrideRockerBtnStyle}"
+                            Command="{Binding StepSpindleOverrideCommand}" CommandParameter="-10"
+                            AutomationProperties.AutomationId="override.button.spindle.down" />
+                </Grid>
+
+                <!-- Column 2: Rapid (급속) — 100 / 50 / 25% -->
+                <Grid Grid.Column="4">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="5" />
+                        <RowDefinition Height="1.05*" />
+                        <RowDefinition Height="5" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="{DynamicResource Grbl_OverrideRapidLabel}"
+                               FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,4"
+                               HorizontalAlignment="Center"
+                               Foreground="{DynamicResource AppTextSecondaryBrush}" />
+
+                    <Button Grid.Row="1" Content="100%"
+                            Command="{Binding SetRapidOverrideCommand}" CommandParameter="100"
+                            AutomationProperties.AutomationId="override.button.rapid.100">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource RapidStopButtonStyle}">
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsRapid25}" Value="True">
+                                    <DataTrigger Binding="{Binding IsRapid100}" Value="True">
                                         <Setter Property="Background" Value="{DynamicResource SpindleActiveBgBrush}" />
                                         <Setter Property="Foreground" Value="{DynamicResource SpindleActiveFgBrush}" />
                                         <Setter Property="BorderBrush" Value="{DynamicResource SpindleActiveBorderBrush}" />
@@ -190,7 +218,7 @@
                         </Button.Style>
                     </Button>
 
-                    <Button Grid.Column="2" Content="50%"
+                    <Button Grid.Row="3" Content="50%"
                             Command="{Binding SetRapidOverrideCommand}" CommandParameter="50"
                             AutomationProperties.AutomationId="override.button.rapid.50">
                         <Button.Style>
@@ -206,13 +234,13 @@
                         </Button.Style>
                     </Button>
 
-                    <Button Grid.Column="4" Content="100%"
-                            Command="{Binding SetRapidOverrideCommand}" CommandParameter="100"
-                            AutomationProperties.AutomationId="override.button.rapid.100">
+                    <Button Grid.Row="5" Content="25%"
+                            Command="{Binding SetRapidOverrideCommand}" CommandParameter="25"
+                            AutomationProperties.AutomationId="override.button.rapid.25">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource RapidStopButtonStyle}">
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsRapid100}" Value="True">
+                                    <DataTrigger Binding="{Binding IsRapid25}" Value="True">
                                         <Setter Property="Background" Value="{DynamicResource SpindleActiveBgBrush}" />
                                         <Setter Property="Foreground" Value="{DynamicResource SpindleActiveFgBrush}" />
                                         <Setter Property="BorderBrush" Value="{DynamicResource SpindleActiveBorderBrush}" />

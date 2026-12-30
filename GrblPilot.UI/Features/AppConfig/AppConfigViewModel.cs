@@ -73,7 +73,15 @@ public partial class AppConfigViewModel : ObservableObject, IConfirmClose
         string DefaultJogCustomFeed,
         int DefaultJogStepIndex,
         string DefaultJogCustomStep,
-        bool IsJogStepMode);
+        bool IsJogStepMode,
+        string JogStepSlot1,
+        string JogStepSlot2,
+        string JogStepSlot3,
+        string JogStepSlot4,
+        string JogFeedSlot1,
+        string JogFeedSlot2,
+        string JogFeedSlot3,
+        string JogFeedSlot4);
 
     /// <summary>Portable GitHub updater and rollback ViewModel, when registered.</summary>
     public UpdatesViewModel? Updates { get; }
@@ -281,9 +289,29 @@ public partial class AppConfigViewModel : ObservableObject, IConfirmClose
     [ObservableProperty]
     private int _defaultJogFeedIndex;
 
-    /// <summary>Default custom jog feed rate (mm/min) used when custom feed is selected.</summary>
+    /// <summary>Default custom jog feed rate (mm/min) used for the 5th (custom) jog strip button.</summary>
     [ObservableProperty]
     private string _defaultJogCustomFeed = "1500";
+
+    /// <summary>Configured value for jog strip feed button 1 (mm/min).</summary>
+    [ObservableProperty]
+    private string _jogFeedSlot1 = "100";
+
+    /// <summary>Configured value for jog strip feed button 2 (mm/min).</summary>
+    [ObservableProperty]
+    private string _jogFeedSlot2 = "500";
+
+    /// <summary>Configured value for jog strip feed button 3 (mm/min).</summary>
+    [ObservableProperty]
+    private string _jogFeedSlot3 = "1000";
+
+    /// <summary>Configured value for jog strip feed button 4 (mm/min).</summary>
+    [ObservableProperty]
+    private string _jogFeedSlot4 = "2000";
+
+    /// <summary>Quick choices offered for the 4 configurable jog strip feed buttons.</summary>
+    public IReadOnlyList<string> JogFeedSlotChoices { get; } =
+        new[] { "100", "300", "500", "1000", "1500", "2000", "3000", "5000" };
 
     /// <summary>Default jog feed rate in mm/min.</summary>
     [ObservableProperty]
@@ -299,9 +327,29 @@ public partial class AppConfigViewModel : ObservableObject, IConfirmClose
     [NotifyPropertyChangedFor(nameof(IsDefaultJogStepCustom))]
     private int _defaultJogStepIndex = 1;
 
-    /// <summary>Default custom jog step distance (mm) used when custom jog step is selected.</summary>
+    /// <summary>Default custom jog step distance (mm) used for the 5th (custom) jog strip button.</summary>
     [ObservableProperty]
-    private string _defaultJogCustomStep = "0.5";
+    private string _defaultJogCustomStep = "0.001";
+
+    /// <summary>Configured value for jog strip step button 1 ("continuous" or positive mm).</summary>
+    [ObservableProperty]
+    private string _jogStepSlot1 = "continuous";
+
+    /// <summary>Configured value for jog strip step button 2 ("continuous" or positive mm).</summary>
+    [ObservableProperty]
+    private string _jogStepSlot2 = "0.01";
+
+    /// <summary>Configured value for jog strip step button 3 ("continuous" or positive mm).</summary>
+    [ObservableProperty]
+    private string _jogStepSlot3 = "0.1";
+
+    /// <summary>Configured value for jog strip step button 4 ("continuous" or positive mm).</summary>
+    [ObservableProperty]
+    private string _jogStepSlot4 = "1";
+
+    /// <summary>Quick choices offered for the 4 configurable jog strip step buttons.</summary>
+    public IReadOnlyList<string> JogStepSlotChoices { get; } =
+        new[] { "연속", "0.001", "0.01", "0.1", "1", "10" };
 
     /// <summary>True when jogging moves a fixed step per click (default: continuous mode).</summary>
     [ObservableProperty]
@@ -361,7 +409,15 @@ public partial class AppConfigViewModel : ObservableObject, IConfirmClose
         DefaultJogCustomFeed,
         DefaultJogStepIndex,
         DefaultJogCustomStep,
-        IsJogStepMode);
+        IsJogStepMode,
+        JogStepSlot1,
+        JogStepSlot2,
+        JogStepSlot3,
+        JogStepSlot4,
+        JogFeedSlot1,
+        JogFeedSlot2,
+        JogFeedSlot3,
+        JogFeedSlot4);
 
     private void UpdateDirtyState()
     {
@@ -405,8 +461,56 @@ public partial class AppConfigViewModel : ObservableObject, IConfirmClose
         _config.SetInt("AppConfig", "DefaultJogStepIndex", DefaultJogStepIndex);
         _config.SetString("AppConfig", "DefaultJogCustomStep", DefaultJogCustomStep);
         _config.SetBool("AppConfig", "IsJogStepMode", IsJogStepMode);
+        _config.SetString("AppConfig", "JogStepSlot1", JogStepSlot1);
+        _config.SetString("AppConfig", "JogStepSlot2", JogStepSlot2);
+        _config.SetString("AppConfig", "JogStepSlot3", JogStepSlot3);
+        _config.SetString("AppConfig", "JogStepSlot4", JogStepSlot4);
+        _config.SetString("AppConfig", "JogFeedSlot1", JogFeedSlot1);
+        _config.SetString("AppConfig", "JogFeedSlot2", JogFeedSlot2);
+        _config.SetString("AppConfig", "JogFeedSlot3", JogFeedSlot3);
+        _config.SetString("AppConfig", "JogFeedSlot4", JogFeedSlot4);
         _config.Save();
 
+        _savedSnapshot = CaptureSnapshot();
+        HasUnsavedChanges = false;
+    }
+
+    /// <summary>
+    /// Updates and immediately persists the custom jog step value (used when the operator edits the
+    /// 5th step button inline on the main jog strip).
+    /// </summary>
+    public void UpdateDefaultJogCustomStep(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return;
+
+        string trimmed = value.Trim();
+        if (string.Equals(DefaultJogCustomStep, trimmed, StringComparison.Ordinal))
+            return;
+
+        DefaultJogCustomStep = trimmed;
+        _config.SetString("AppConfig", "DefaultJogCustomStep", DefaultJogCustomStep);
+        _config.Save();
+        _savedSnapshot = CaptureSnapshot();
+        HasUnsavedChanges = false;
+    }
+
+    /// <summary>
+    /// Updates and immediately persists the custom jog feed value (used when the operator edits the
+    /// 5th feed button inline on the main jog strip).
+    /// </summary>
+    public void UpdateDefaultJogCustomFeed(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return;
+
+        string trimmed = value.Trim();
+        if (string.Equals(DefaultJogCustomFeed, trimmed, StringComparison.Ordinal))
+            return;
+
+        DefaultJogCustomFeed = trimmed;
+        _config.SetString("AppConfig", "DefaultJogCustomFeed", DefaultJogCustomFeed);
+        _config.Save();
         _savedSnapshot = CaptureSnapshot();
         HasUnsavedChanges = false;
     }
@@ -442,6 +546,14 @@ public partial class AppConfigViewModel : ObservableObject, IConfirmClose
             DefaultJogStepIndex = _savedSnapshot.DefaultJogStepIndex;
             DefaultJogCustomStep = _savedSnapshot.DefaultJogCustomStep;
             IsJogStepMode = _savedSnapshot.IsJogStepMode;
+            JogStepSlot1 = _savedSnapshot.JogStepSlot1;
+            JogStepSlot2 = _savedSnapshot.JogStepSlot2;
+            JogStepSlot3 = _savedSnapshot.JogStepSlot3;
+            JogStepSlot4 = _savedSnapshot.JogStepSlot4;
+            JogFeedSlot1 = _savedSnapshot.JogFeedSlot1;
+            JogFeedSlot2 = _savedSnapshot.JogFeedSlot2;
+            JogFeedSlot3 = _savedSnapshot.JogFeedSlot3;
+            JogFeedSlot4 = _savedSnapshot.JogFeedSlot4;
         }
         finally
         {
@@ -477,8 +589,16 @@ public partial class AppConfigViewModel : ObservableObject, IConfirmClose
         DefaultJogCustomFeed = _config.GetString("AppConfig", "DefaultJogCustomFeed", customFeedFallback);
         DefaultJogFeedIndex = _config.GetInt("AppConfig", "DefaultJogFeedIndex", inferredFeedIndex);
         DefaultJogStepIndex = _config.GetInt("AppConfig", "DefaultJogStepIndex", 1);
-        DefaultJogCustomStep = _config.GetString("AppConfig", "DefaultJogCustomStep", "0.5");
+        DefaultJogCustomStep = _config.GetString("AppConfig", "DefaultJogCustomStep", "0.001");
         IsJogStepMode = _config.GetBool("AppConfig", "IsJogStepMode", false);
+        JogStepSlot1 = _config.GetString("AppConfig", "JogStepSlot1", "continuous");
+        JogStepSlot2 = _config.GetString("AppConfig", "JogStepSlot2", "0.01");
+        JogStepSlot3 = _config.GetString("AppConfig", "JogStepSlot3", "0.1");
+        JogStepSlot4 = _config.GetString("AppConfig", "JogStepSlot4", "1");
+        JogFeedSlot1 = _config.GetString("AppConfig", "JogFeedSlot1", "100");
+        JogFeedSlot2 = _config.GetString("AppConfig", "JogFeedSlot2", "500");
+        JogFeedSlot3 = _config.GetString("AppConfig", "JogFeedSlot3", "1000");
+        JogFeedSlot4 = _config.GetString("AppConfig", "JogFeedSlot4", "2000");
     }
 
     /// <summary>

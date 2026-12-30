@@ -442,81 +442,415 @@
                 </Grid>
             </Grid>
 
-            <!-- ── Footer: Step, Feed & Jog Stop (3-column single row) ── -->
+            <!-- ── Footer: One-touch Step Chips, Feed & Jog Stop (Option D) ── -->
             <Border Grid.Row="2" Height="1" Background="{DynamicResource AppBorderBrush}" Margin="0,4,0,4" />
 
             <Grid Grid.Row="3" Margin="0,0,0,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="1.35*" />
                     <ColumnDefinition Width="8" />
-                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="1.35*" />
                     <ColumnDefinition Width="8" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <!-- Column 0: Step distance (mm) -->
-                <StackPanel Grid.Column="0">
-                    <TextBlock Text="{DynamicResource JogDro_StepLabel}"
-                               FontSize="15" Foreground="{DynamicResource AppTextMutedBrush}"
-                               Margin="2,0,0,3" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{Binding Jog.IsCustomStep, Converter={StaticResource StepSelectorTrack}, ConverterParameter=selector}" />
-                            <ColumnDefinition Width="{Binding Jog.IsCustomStep, Converter={StaticResource StepSelectorTrack}, ConverterParameter=typed}" />
-                        </Grid.ColumnDefinitions>
+                <!-- Column 0: Integrated Step Header + 5 Attached One-touch Step Buttons -->
+                <Grid Grid.Column="0" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
 
-                        <ComboBox Grid.Column="0" Height="50"
-                                  FontSize="17" VerticalContentAlignment="Center"
-                                  SelectedIndex="{Binding Jog.JogStepIndex}"
-                                  AutomationProperties.AutomationId="jogdro.strip.combo.step">
-                            <ComboBoxItem Content="{DynamicResource Grbl_JogContinuous}" />
-                            <ComboBoxItem Content="0.001" />
-                            <ComboBoxItem Content="0.01" />
-                            <ComboBoxItem Content="0.1" />
-                            <ComboBoxItem Content="1.0" />
-                            <ComboBoxItem Content="10.0" />
-                            <ComboBoxItem Content="{DynamicResource Grbl_JogStepCustom}" />
-                        </ComboBox>
+                    <Border Grid.Column="0" Style="{StaticResource StepGroupHeader}">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock Text="{DynamicResource JogDro_StepLabel}"
+                                       FontSize="13.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AppTextMutedBrush}"
+                                       TextAlignment="Center" />
+                            <TextBlock Text="(mm)"
+                                       FontSize="10.5" FontFamily="Consolas"
+                                       Foreground="{DynamicResource AppTextDimBrush}"
+                                       TextAlignment="Center" Margin="0,1,0,0" />
+                        </StackPanel>
+                    </Border>
 
-                        <TextBox Grid.Column="1" Height="50" Margin="4,0,0,0"
-                                 FontSize="17" VerticalContentAlignment="Center"
-                                 Text="{Binding Jog.CustomStepText, UpdateSourceTrigger=PropertyChanged}"
-                                 Visibility="{Binding Jog.IsCustomStep, Converter={StaticResource BoolToVisibility}}"
+                    <!-- Slot 1 -->
+                    <Button Grid.Column="1" Height="50" Padding="4,0"
+                            Command="{Binding Jog.SetStepSlotCommand}" CommandParameter="0"
+                            AutomationProperties.AutomationId="jogdro.strip.step.slot1">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource StepGroupMidBtn}">
+                                <Setter Property="Height" Value="50" />
+                                <Setter Property="FontFamily" Value="Consolas" />
+                                <Setter Property="FontSize" Value="16" />
+                                <Setter Property="FontWeight" Value="Bold" />
+                                <Setter Property="Content" Value="{Binding Jog.StepSlot1Text}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Jog.IsStepSlot1Continuous}" Value="True">
+                                        <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}" />
+                                        <Setter Property="FontSize" Value="15.5" />
+                                        <Setter Property="Content" Value="{DynamicResource Grbl_JogContinuous}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Jog.IsStepSlot1Selected}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AppSelectionSurfaceBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AppSelectionBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AppSelectionTextBrush}" />
+                                        <Setter Property="Panel.ZIndex" Value="2" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <!-- Slot 2 -->
+                    <Button Grid.Column="2" Height="50" Padding="4,0"
+                            Command="{Binding Jog.SetStepSlotCommand}" CommandParameter="1"
+                            AutomationProperties.AutomationId="jogdro.strip.step.slot2">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource StepGroupMidBtn}">
+                                <Setter Property="Height" Value="50" />
+                                <Setter Property="FontFamily" Value="Consolas" />
+                                <Setter Property="FontSize" Value="16" />
+                                <Setter Property="FontWeight" Value="Bold" />
+                                <Setter Property="Content" Value="{Binding Jog.StepSlot2Text}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Jog.IsStepSlot2Continuous}" Value="True">
+                                        <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}" />
+                                        <Setter Property="FontSize" Value="15.5" />
+                                        <Setter Property="Content" Value="{DynamicResource Grbl_JogContinuous}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Jog.IsStepSlot2Selected}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AppSelectionSurfaceBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AppSelectionBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AppSelectionTextBrush}" />
+                                        <Setter Property="Panel.ZIndex" Value="2" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <!-- Slot 3 -->
+                    <Button Grid.Column="3" Height="50" Padding="4,0"
+                            Command="{Binding Jog.SetStepSlotCommand}" CommandParameter="2"
+                            AutomationProperties.AutomationId="jogdro.strip.step.slot3">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource StepGroupMidBtn}">
+                                <Setter Property="Height" Value="50" />
+                                <Setter Property="FontFamily" Value="Consolas" />
+                                <Setter Property="FontSize" Value="16" />
+                                <Setter Property="FontWeight" Value="Bold" />
+                                <Setter Property="Content" Value="{Binding Jog.StepSlot3Text}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Jog.IsStepSlot3Continuous}" Value="True">
+                                        <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}" />
+                                        <Setter Property="FontSize" Value="15.5" />
+                                        <Setter Property="Content" Value="{DynamicResource Grbl_JogContinuous}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Jog.IsStepSlot3Selected}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AppSelectionSurfaceBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AppSelectionBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AppSelectionTextBrush}" />
+                                        <Setter Property="Panel.ZIndex" Value="2" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <!-- Slot 4 -->
+                    <Button Grid.Column="4" Height="50" Padding="4,0"
+                            Command="{Binding Jog.SetStepSlotCommand}" CommandParameter="3"
+                            AutomationProperties.AutomationId="jogdro.strip.step.slot4">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource StepGroupMidBtn}">
+                                <Setter Property="Height" Value="50" />
+                                <Setter Property="FontFamily" Value="Consolas" />
+                                <Setter Property="FontSize" Value="16" />
+                                <Setter Property="FontWeight" Value="Bold" />
+                                <Setter Property="Content" Value="{Binding Jog.StepSlot4Text}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Jog.IsStepSlot4Continuous}" Value="True">
+                                        <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}" />
+                                        <Setter Property="FontSize" Value="15.5" />
+                                        <Setter Property="Content" Value="{DynamicResource Grbl_JogContinuous}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Jog.IsStepSlot4Selected}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AppSelectionSurfaceBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AppSelectionBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AppSelectionTextBrush}" />
+                                        <Setter Property="Panel.ZIndex" Value="2" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <!-- Slot 5: Custom step button with floating right-side inline edit icon button -->
+                    <Grid Grid.Column="5" Height="50">
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Setter Property="Panel.ZIndex" Value="0" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Jog.IsStepSlotCustomSelected}" Value="True">
+                                        <Setter Property="Panel.ZIndex" Value="2" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Jog.IsEditingCustomStep}" Value="True">
+                                        <Setter Property="Panel.ZIndex" Value="3" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
+
+                        <Grid Visibility="{Binding Jog.IsEditingCustomStep, Converter={StaticResource InverseBoolToVisibility}}">
+                            <Button Height="50" Padding="4,0,22,0"
+                                    Content="{Binding Jog.CustomStepText}"
+                                    ToolTip="{DynamicResource Grbl_JogStepCustomTip}"
+                                    Command="{Binding Jog.SetStepSlotCommand}" CommandParameter="4"
+                                    AutomationProperties.AutomationId="jogdro.strip.step.custom">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource StepGroupLastBtn}">
+                                        <Setter Property="Height" Value="50" />
+                                        <Setter Property="FontFamily" Value="Consolas" />
+                                        <Setter Property="FontSize" Value="16" />
+                                        <Setter Property="FontWeight" Value="Bold" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Jog.IsStepSlotCustomSelected}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource AppSelectionSurfaceBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource AppSelectionBorderBrush}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource AppSelectionTextBrush}" />
+                                                <Setter Property="Panel.ZIndex" Value="2" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+
+                            <Button Panel.ZIndex="4"
+                                    ToolTip="{DynamicResource Grbl_JogStepCustomEditTip}"
+                                    AutomationProperties.Name="{DynamicResource Grbl_JogStepCustomEditTip}"
+                                    Command="{Binding Jog.BeginEditCustomStepCommand}"
+                                    AutomationProperties.AutomationId="jogdro.strip.step.custom.edit">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource StepGroupFloatingEditBtn}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Jog.IsStepSlotCustomSelected}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource AppSelectionTextBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <Path Width="10" Height="10" Stretch="Uniform"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      Data="M2,12.5 L2,15 L4.5,15 L12.9,6.6 L10.4,4.1 Z M14.7,4.8 C15,4.5 15,4 14.7,3.7 L13.3,2.3 C13,2 12.5,2 12.2,2.3 L11.1,3.4 L13.6,5.9 Z" />
+                            </Button>
+                        </Grid>
+
+                        <TextBox x:Name="CustomStepInlineBox"
+                                 Style="{StaticResource StepGroupCustomTextBox}"
+                                 Height="50"
+                                 Text="{Binding Jog.EditingCustomStepText, UpdateSourceTrigger=PropertyChanged}"
+                                 Visibility="{Binding Jog.IsEditingCustomStep, Converter={StaticResource BoolToVisibility}}"
+                                 IsVisibleChanged="CustomStepInlineBox_IsVisibleChanged"
+                                 KeyDown="CustomStepInlineBox_KeyDown"
+                                 LostFocus="CustomStepInlineBox_LostFocus"
                                  ToolTip="{DynamicResource Grbl_JogStepCustomTip}"
                                  AutomationProperties.AutomationId="jogdro.strip.box.customStep" />
                     </Grid>
-                </StackPanel>
+                </Grid>
 
-                <!-- Column 1: Feed rate F (mm/min) -->
-                <StackPanel Grid.Column="2">
-                    <TextBlock Text="{DynamicResource JogDro_FeedLabel}"
-                               FontSize="15" Foreground="{DynamicResource AppTextMutedBrush}"
-                               Margin="2,0,0,3" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{Binding Jog.IsCustomFeed, Converter={StaticResource StepSelectorTrack}, ConverterParameter=selector}" />
-                            <ColumnDefinition Width="{Binding Jog.IsCustomFeed, Converter={StaticResource StepSelectorTrack}, ConverterParameter=typed}" />
-                        </Grid.ColumnDefinitions>
+                <!-- Column 1: Integrated Feed Header + 5 Attached One-touch Feed Rate Buttons -->
+                <Grid Grid.Column="2" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
 
-                        <ComboBox Grid.Column="0" Height="50"
-                                  FontSize="17" VerticalContentAlignment="Center"
-                                  SelectedIndex="{Binding Jog.JogFeedIndex}"
-                                  AutomationProperties.AutomationId="jogdro.strip.combo.feed">
-                            <ComboBoxItem Content="100" />
-                            <ComboBoxItem Content="500" />
-                            <ComboBoxItem Content="1000" />
-                            <ComboBoxItem Content="2000" />
-                            <ComboBoxItem Content="{DynamicResource Grbl_JogStepCustom}" />
-                        </ComboBox>
+                    <Border Grid.Column="0" Style="{StaticResource StepGroupHeader}">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock Text="{DynamicResource JogDro_FeedLabel}"
+                                       FontSize="13.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AppTextMutedBrush}"
+                                       TextAlignment="Center" />
+                            <TextBlock Text="(mm/min)"
+                                       FontSize="10.5" FontFamily="Consolas"
+                                       Foreground="{DynamicResource AppTextDimBrush}"
+                                       TextAlignment="Center" Margin="0,1,0,0" />
+                        </StackPanel>
+                    </Border>
 
-                        <TextBox Grid.Column="1" Height="50" Margin="4,0,0,0"
-                                 FontSize="17" VerticalContentAlignment="Center"
-                                 Text="{Binding Jog.CustomFeedText, UpdateSourceTrigger=PropertyChanged}"
-                                 Visibility="{Binding Jog.IsCustomFeed, Converter={StaticResource BoolToVisibility}}"
+                    <!-- Feed Slot 1 -->
+                    <Button Grid.Column="1" Height="50" Padding="4,0"
+                            Content="{Binding Jog.FeedSlot1Text}"
+                            Command="{Binding Jog.SetFeedSlotCommand}" CommandParameter="0"
+                            AutomationProperties.AutomationId="jogdro.strip.feed.slot1">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource StepGroupMidBtn}">
+                                <Setter Property="Height" Value="50" />
+                                <Setter Property="FontFamily" Value="Consolas" />
+                                <Setter Property="FontSize" Value="15.5" />
+                                <Setter Property="FontWeight" Value="Bold" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Jog.IsFeedSlot1Selected}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AppSelectionSurfaceBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AppSelectionBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AppSelectionTextBrush}" />
+                                        <Setter Property="Panel.ZIndex" Value="2" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <!-- Feed Slot 2 -->
+                    <Button Grid.Column="2" Height="50" Padding="4,0"
+                            Content="{Binding Jog.FeedSlot2Text}"
+                            Command="{Binding Jog.SetFeedSlotCommand}" CommandParameter="1"
+                            AutomationProperties.AutomationId="jogdro.strip.feed.slot2">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource StepGroupMidBtn}">
+                                <Setter Property="Height" Value="50" />
+                                <Setter Property="FontFamily" Value="Consolas" />
+                                <Setter Property="FontSize" Value="15.5" />
+                                <Setter Property="FontWeight" Value="Bold" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Jog.IsFeedSlot2Selected}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AppSelectionSurfaceBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AppSelectionBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AppSelectionTextBrush}" />
+                                        <Setter Property="Panel.ZIndex" Value="2" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <!-- Feed Slot 3 -->
+                    <Button Grid.Column="3" Height="50" Padding="4,0"
+                            Content="{Binding Jog.FeedSlot3Text}"
+                            Command="{Binding Jog.SetFeedSlotCommand}" CommandParameter="2"
+                            AutomationProperties.AutomationId="jogdro.strip.feed.slot3">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource StepGroupMidBtn}">
+                                <Setter Property="Height" Value="50" />
+                                <Setter Property="FontFamily" Value="Consolas" />
+                                <Setter Property="FontSize" Value="15.5" />
+                                <Setter Property="FontWeight" Value="Bold" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Jog.IsFeedSlot3Selected}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AppSelectionSurfaceBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AppSelectionBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AppSelectionTextBrush}" />
+                                        <Setter Property="Panel.ZIndex" Value="2" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <!-- Feed Slot 4 -->
+                    <Button Grid.Column="4" Height="50" Padding="4,0"
+                            Content="{Binding Jog.FeedSlot4Text}"
+                            Command="{Binding Jog.SetFeedSlotCommand}" CommandParameter="3"
+                            AutomationProperties.AutomationId="jogdro.strip.feed.slot4">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource StepGroupMidBtn}">
+                                <Setter Property="Height" Value="50" />
+                                <Setter Property="FontFamily" Value="Consolas" />
+                                <Setter Property="FontSize" Value="15.5" />
+                                <Setter Property="FontWeight" Value="Bold" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Jog.IsFeedSlot4Selected}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AppSelectionSurfaceBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AppSelectionBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AppSelectionTextBrush}" />
+                                        <Setter Property="Panel.ZIndex" Value="2" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <!-- Feed Slot 5: Custom feed button with floating right-side inline edit icon button -->
+                    <Grid Grid.Column="5" Height="50">
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Setter Property="Panel.ZIndex" Value="0" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Jog.IsFeedSlotCustomSelected}" Value="True">
+                                        <Setter Property="Panel.ZIndex" Value="2" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Jog.IsEditingCustomFeed}" Value="True">
+                                        <Setter Property="Panel.ZIndex" Value="3" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
+
+                        <Grid Visibility="{Binding Jog.IsEditingCustomFeed, Converter={StaticResource InverseBoolToVisibility}}">
+                            <Button Height="50" Padding="4,0,22,0"
+                                    Content="{Binding Jog.CustomFeedText}"
+                                    ToolTip="mm/min"
+                                    Command="{Binding Jog.SetFeedSlotCommand}" CommandParameter="4"
+                                    AutomationProperties.AutomationId="jogdro.strip.feed.custom">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource StepGroupLastBtn}">
+                                        <Setter Property="Height" Value="50" />
+                                        <Setter Property="FontFamily" Value="Consolas" />
+                                        <Setter Property="FontSize" Value="15.5" />
+                                        <Setter Property="FontWeight" Value="Bold" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Jog.IsFeedSlotCustomSelected}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource AppSelectionSurfaceBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource AppSelectionBorderBrush}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource AppSelectionTextBrush}" />
+                                                <Setter Property="Panel.ZIndex" Value="2" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+
+                            <Button Panel.ZIndex="4"
+                                    ToolTip="{DynamicResource Grbl_JogFeedCustomEditTip}"
+                                    AutomationProperties.Name="{DynamicResource Grbl_JogFeedCustomEditTip}"
+                                    Command="{Binding Jog.BeginEditCustomFeedCommand}"
+                                    AutomationProperties.AutomationId="jogdro.strip.feed.custom.edit">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource StepGroupFloatingEditBtn}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Jog.IsFeedSlotCustomSelected}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource AppSelectionTextBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <Path Width="10" Height="10" Stretch="Uniform"
+                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      Data="M2,12.5 L2,15 L4.5,15 L12.9,6.6 L10.4,4.1 Z M14.7,4.8 C15,4.5 15,4 14.7,3.7 L13.3,2.3 C13,2 12.5,2 12.2,2.3 L11.1,3.4 L13.6,5.9 Z" />
+                            </Button>
+                        </Grid>
+
+                        <TextBox x:Name="CustomFeedInlineBox"
+                                 Style="{StaticResource StepGroupCustomTextBox}"
+                                 Height="50"
+                                 Text="{Binding Jog.EditingCustomFeedText, UpdateSourceTrigger=PropertyChanged}"
+                                 Visibility="{Binding Jog.IsEditingCustomFeed, Converter={StaticResource BoolToVisibility}}"
+                                 IsVisibleChanged="CustomFeedInlineBox_IsVisibleChanged"
+                                 KeyDown="CustomFeedInlineBox_KeyDown"
+                                 LostFocus="CustomFeedInlineBox_LostFocus"
                                  ToolTip="mm/min"
                                  AutomationProperties.AutomationId="jogdro.strip.box.feed" />
                     </Grid>
-                </StackPanel>
+                </Grid>
 
                 <!-- Column 2: Immediate Jog Stop (0x85 JogCancel) -->
                 <Button Grid.Column="4"

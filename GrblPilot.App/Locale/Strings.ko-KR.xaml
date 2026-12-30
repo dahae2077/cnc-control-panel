@@ -100,11 +100,19 @@
     <sys:String x:Key="DRO_ZeroB">B축 영점 설정 (G92 B0)</sys:String>
     <sys:String x:Key="DRO_ZeroC">C축 영점 설정 (G92 C0)</sys:String>
     <sys:String x:Key="App_DefaultStep">기본 단계:</sys:String>
-    <sys:String x:Key="App_DefaultCustomStep">기본 사용자 지정 거리 (mm):</sys:String>
+    <sys:String x:Key="App_DefaultCustomStep">커스텀 칸 기본 거리 (mm):</sys:String>
+    <sys:String x:Key="App_JogStepSlot1">이동거리 1번 칸:</sys:String>
+    <sys:String x:Key="App_JogStepSlot2">이동거리 2번 칸:</sys:String>
+    <sys:String x:Key="App_JogStepSlot3">이동거리 3번 칸:</sys:String>
+    <sys:String x:Key="App_JogStepSlot4">이동거리 4번 칸:</sys:String>
     <sys:String x:Key="App_JogStepCustom">사용자 지정</sys:String>
     <sys:String x:Key="App_DefaultConnection">기본 연결</sys:String>
     <sys:String x:Key="App_DefaultFeed">기본 피드:</sys:String>
-    <sys:String x:Key="App_DefaultCustomFeed">기본 사용자 지정 피드 (mm/min):</sys:String>
+    <sys:String x:Key="App_DefaultCustomFeed">커스텀 칸 기본 이송속도 (mm/min):</sys:String>
+    <sys:String x:Key="App_JogFeedSlot1">이송속도 1번 칸:</sys:String>
+    <sys:String x:Key="App_JogFeedSlot2">이송속도 2번 칸:</sys:String>
+    <sys:String x:Key="App_JogFeedSlot3">이송속도 3번 칸:</sys:String>
+    <sys:String x:Key="App_JogFeedSlot4">이송속도 4번 칸:</sys:String>
     <sys:String x:Key="Settings_Export">내보내기</sys:String>
     <sys:String x:Key="Common_Close">닫기</sys:String>
     <sys:String x:Key="Menu_Close">닫기(_C)</sys:String>
@@ -156,9 +164,9 @@
     <sys:String x:Key="Menu_Wiki">위키(_W)</sys:String>
     <sys:String x:Key="Stepper_TravelDistance">이동 거리 (mm)</sys:String>
     <sys:String x:Key="Grbl_OverrideSection">오버라이드</sys:String>
-    <sys:String x:Key="Grbl_OverrideFeedLabel">이송:</sys:String>
-    <sys:String x:Key="Grbl_OverrideRapidLabel">급속:</sys:String>
-    <sys:String x:Key="Grbl_OverrideSpindleLabel">스핀들:</sys:String>
+    <sys:String x:Key="Grbl_OverrideFeedLabel">이송</sys:String>
+    <sys:String x:Key="Grbl_OverrideRapidLabel">급속</sys:String>
+    <sys:String x:Key="Grbl_OverrideSpindleLabel">스핀들</sys:String>
     <sys:String x:Key="Probing_FeedRate">이송 속도:</sys:String>
     <sys:String x:Key="Job_PauseTip">즉시 멈춤 — 실행 중인 프로그램을 홀드하고, 프로그램이 없어도 컨트롤러를 잡습니다</sys:String>
     <sys:String x:Key="Grbl_Unlock">잠금 해제</sys:String>
@@ -298,6 +306,8 @@
     <sys:String x:Key="Grbl_ProbingTip">프로빙 창을 엽니다 — 한 점을 프로브하고 그 점으로 워크 제로를 설정합니다</sys:String>
     <sys:String x:Key="Grbl_JogStepCustom">직접 입력</sys:String>
     <sys:String x:Key="Grbl_JogStepCustomTip">직접 입력한 스텝 (mm). 양수여야 합니다</sys:String>
+    <sys:String x:Key="Grbl_JogStepCustomEditTip">커스텀 이동거리 편집</sys:String>
+    <sys:String x:Key="Grbl_JogFeedCustomEditTip">커스텀 이송속도 편집</sys:String>
     <sys:String x:Key="Grbl_JogFocusTip">패널을 클릭하면 이 패널이 키보드 포커스를 갖습니다 — 방향키로 X/Y, PageUp/PageDown 으로 Z를 조그합니다</sys:String>
     <sys:String x:Key="Common_Ok">확인</sys:String>
     <sys:String x:Key="Window_ConnectionSettings">연결 설정</sys:String>
@@ -1224,8 +1234,8 @@
     <sys:String x:Key="JogDro_LinearTab">XYZ 직선축</sys:String>
     <sys:String x:Key="JogDro_RotaryTab">ABC 회전축</sys:String>
     <sys:String x:Key="JogDro_Origin">원점</sys:String>
-    <sys:String x:Key="JogDro_StepLabel">이동 거리 (mm)</sys:String>
-    <sys:String x:Key="JogDro_FeedLabel">이송 속도 F (mm/min)</sys:String>
+    <sys:String x:Key="JogDro_StepLabel">스텝</sys:String>
+    <sys:String x:Key="JogDro_FeedLabel">속도</sys:String>
     <sys:String x:Key="JogDro_Stop">정지</sys:String>
     <sys:String x:Key="JogDro_StopBar">조그 정지 (Esc)</sys:String>
 

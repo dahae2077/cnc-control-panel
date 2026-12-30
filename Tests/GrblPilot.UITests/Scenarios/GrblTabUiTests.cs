@@ -325,23 +325,20 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
     public void TheStepRow_ShrinksTheSelectorOnlyForATypedStep() =>
         RunScenario("grbl-jog-step-row", (session, artifacts) =>
         {
-            foreach (string id in new[] { "jogdro.strip.combo.step", "jogdro.strip.combo.feed" })
+            foreach (string id in new[] { "jogdro.strip.step.cont", "jogdro.strip.step.01", "jogdro.strip.step.1", "jogdro.strip.step.10", "jogdro.strip.step.custom", "jogdro.strip.combo.feed" })
             {
                 session.Ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
             }
 
-            var stepCombo = session.Ui.Require<ComboBox>("jogdro.strip.combo.step");
             var feedCombo = session.Ui.Require<ComboBox>("jogdro.strip.combo.feed");
-            double presetStepWidth = stepCombo.ActualWidth;
             double presetFeedWidth = feedCombo.ActualWidth;
 
-            stepCombo.SelectedIndex = GrblPilot.UI.Features.Jog.JogViewModel.CustomStepIndex;
+            session.Ui.Invoke("jogdro.strip.step.custom");
             feedCombo.SelectedIndex = GrblPilot.UI.Features.Jog.JogViewModel.CustomFeedIndex;
             session.Ui.Pump();
 
             session.Ui.IsVisibleAndSized("jogdro.strip.box.customStep").Should().BeTrue();
             session.Ui.IsVisibleAndSized("jogdro.strip.box.feed").Should().BeTrue();
-            stepCombo.ActualWidth.Should().BeLessThan(presetStepWidth);
             feedCombo.ActualWidth.Should().BeLessThan(presetFeedWidth);
 
             session.Ui.Capture(artifacts.ScreenPath);
@@ -362,18 +359,17 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
             jog.JogStepIndex.Should().Be(configured, "the panel opens on the configured step, not on continuous");
             jog.CurrentStepDistance.Should().BeGreaterThan(0, "the opening step must be usable");
 
-            var stepCombo = session.Ui.Require<ComboBox>("jogdro.strip.combo.step");
-            stepCombo.SelectedIndex = 4;
+            session.Ui.Invoke("jogdro.strip.step.1");
             session.Ui.Pump();
 
-            jog.JogStepIndex.Should().Be(4, "picking a preset must reach the ViewModel");
+            jog.JogStepIndex.Should().Be(4, "picking a preset chip must reach the ViewModel");
             jog.CurrentStepDistance.Should().Be(1.0);
             jog.IsStepUsable.Should().BeTrue();
 
-            stepCombo.SelectedIndex = 0;
+            session.Ui.Invoke("jogdro.strip.step.cont");
             session.Ui.Pump();
 
-            jog.IsContinuous.Should().BeTrue("the first entry is continuous jogging");
+            jog.IsContinuous.Should().BeTrue("the first chip is continuous jogging");
 
             var feedCombo = session.Ui.Require<ComboBox>("jogdro.strip.combo.feed");
             feedCombo.SelectedIndex = 1;
@@ -427,16 +423,23 @@ public sealed class GrblTabUiTests(ITestOutputHelper output) : UiTestBase(output
             double TopOf(string id) => session.Ui.Require<FrameworkElement>(id)
                 .TransformToAncestor(root).Transform(new Point(0, 0)).Y;
 
-            // The right column, top to bottom (full-width touch stack: coolant, spindle, override).
-            string[] stack = ["jogdro.strip.view", "coolant.view", "spindle.view", "override.view"];
+            double LeftOf(string id) => session.Ui.Require<FrameworkElement>(id)
+                .TransformToAncestor(root).Transform(new Point(0, 0)).X;
 
-            foreach (string id in stack)
+            // Option D: DRO strip on top, 3-column machine controls row (coolant | spindle | override) below.
+            string[] all = ["jogdro.strip.view", "coolant.view", "spindle.view", "override.view"];
+            foreach (string id in all)
                 session.Ui.IsVisibleAndSized(id).Should().BeTrue(
                     $"'{id}' must be on screen without switching to anything");
 
-            for (int i = 1; i < stack.Length; i++)
-                TopOf(stack[i - 1]).Should().BeLessThan(TopOf(stack[i]),
-                    $"'{stack[i - 1]}' must sit above '{stack[i]}'");
+            string[] row = ["coolant.view", "spindle.view", "override.view"];
+            foreach (string id in row)
+                TopOf("jogdro.strip.view").Should().BeLessThan(TopOf(id),
+                    $"'jogdro.strip.view' must sit above '{id}'");
+
+            for (int i = 1; i < row.Length; i++)
+                LeftOf(row[i - 1]).Should().BeLessThan(LeftOf(row[i]),
+                    $"'{row[i - 1]}' must sit to the left of '{row[i]}'");
 
             session.Ui.Pump();
             var column = session.Ui.Require<ScrollViewer>("grbl.column.right");

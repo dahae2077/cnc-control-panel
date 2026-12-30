@@ -3,39 +3,48 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              AutomationProperties.AutomationId="coolant.view">
 
-    <!-- Coolant panel — compact single-row flood / mist touch toggles. Styles live in Themes/WidgetStyles.xaml. -->
-    <Border Style="{StaticResource WidgetSurfaceCard}" Padding="8,6">
+    <!-- Coolant panel — slim vertical 2-tile card (Option D). Styles live in Themes/WidgetStyles.xaml. -->
+    <Border Style="{StaticResource WidgetSurfaceCard}" Padding="6,6">
         <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="6" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" MinHeight="64" />
+                <RowDefinition Height="6" />
+                <RowDefinition Height="*" MinHeight="64" />
+            </Grid.RowDefinitions>
 
-            <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_CoolantSection}"
-                       FontWeight="Bold" FontSize="15.5" Margin="0,0,8,0"
-                       VerticalAlignment="Center"
+            <TextBlock Grid.Row="0" Text="{DynamicResource Grbl_CoolantSection}"
+                       FontWeight="Bold" FontSize="14.5" Margin="0,0,0,6"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
                        Foreground="{DynamicResource AppTextSecondaryBrush}" />
 
-            <ToggleButton Grid.Column="1" IsChecked="{Binding IsFlood}"
+            <ToggleButton Grid.Row="1" IsChecked="{Binding IsFlood}"
                           Style="{StaticResource CoolantFloodToggleStyle}"
                           Command="{Binding CoolantFloodToggleCommand}"
-                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                          MinHeight="44" Padding="10,4"
+                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                          Padding="6,6"
                           AutomationProperties.AutomationId="coolant.toggle.flood">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_CoolantFlood}"
-                               FontSize="15.5" FontWeight="SemiBold"
-                               VerticalAlignment="Center" HorizontalAlignment="Left"
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Ellipse Width="9" Height="9" Margin="0,0,0,5" HorizontalAlignment="Center">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="{DynamicResource AppTextDimBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Value="True"
+                                                 Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}">
+                                        <Setter Property="Fill" Value="{DynamicResource CoolantFloodOnFgBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Text="{DynamicResource Grbl_CoolantFlood}"
+                               FontSize="16" FontWeight="Bold"
+                               HorizontalAlignment="Center"
                                Foreground="{DynamicResource AppTextPrimaryBrush}" />
-                    <TextBlock Grid.Column="1" FontSize="15" FontWeight="Bold"
-                               FontFamily="Consolas" VerticalAlignment="Center"
-                               HorizontalAlignment="Right">
+                    <TextBlock FontSize="13.5" FontWeight="SemiBold" Margin="0,2,0,0"
+                               HorizontalAlignment="Center">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Text" Value="{DynamicResource Common_Off}" />
@@ -50,27 +59,36 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                </Grid>
+                </StackPanel>
             </ToggleButton>
 
-            <ToggleButton Grid.Column="3" IsChecked="{Binding IsMist}"
+            <ToggleButton Grid.Row="3" IsChecked="{Binding IsMist}"
                           Style="{StaticResource CoolantMistToggleStyle}"
                           Command="{Binding CoolantMistToggleCommand}"
-                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                          MinHeight="44" Padding="10,4"
+                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                          Padding="6,6"
                           AutomationProperties.AutomationId="coolant.toggle.mist">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_CoolantMist}"
-                               FontSize="15.5" FontWeight="SemiBold"
-                               VerticalAlignment="Center" HorizontalAlignment="Left"
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Ellipse Width="9" Height="9" Margin="0,0,0,5" HorizontalAlignment="Center">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="{DynamicResource AppTextDimBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Value="True"
+                                                 Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}">
+                                        <Setter Property="Fill" Value="{DynamicResource CoolantMistOnFgBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Text="{DynamicResource Grbl_CoolantMist}"
+                               FontSize="16" FontWeight="Bold"
+                               HorizontalAlignment="Center"
                                Foreground="{DynamicResource AppTextPrimaryBrush}" />
-                    <TextBlock Grid.Column="1" FontSize="15" FontWeight="Bold"
-                               FontFamily="Consolas" VerticalAlignment="Center"
-                               HorizontalAlignment="Right">
+                    <TextBlock FontSize="13.5" FontWeight="SemiBold" Margin="0,2,0,0"
+                               HorizontalAlignment="Center">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Text" Value="{DynamicResource Common_Off}" />
@@ -85,7 +103,7 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                </Grid>
+                </StackPanel>
             </ToggleButton>
         </Grid>
     </Border>

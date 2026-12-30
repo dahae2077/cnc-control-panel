@@ -107,7 +107,7 @@ public class JogViewModelTests : IDisposable
         vm.JogStepIndex = JogViewModel.CustomStepIndex;
         vm.IsCustomStep.Should().BeTrue();
         vm.IsContinuous.Should().BeFalse();
-        vm.CurrentStepDistance.Should().Be(0.5, "the box starts at a usable step");
+        vm.CurrentStepDistance.Should().Be(0.001, "the box starts at the default custom step (0.001)");
 
         vm.JogStepIndex = JogViewModel.CustomStepIndex - 1;
         vm.IsCustomStep.Should().BeFalse();
@@ -216,6 +216,143 @@ public class JogViewModelTests : IDisposable
 
         vm.IsContinuous.Should().BeTrue("the configuration's continuous mode is the selector's first entry");
         vm.JogFeedRate.Should().Be(800);
+    }
+
+    [Fact]
+    public void JogViewModel_FiveStepSlots_DefaultOrderAndInlineCustomCommit()
+    {
+        var vm = Jog;
+        string? persisted = null;
+        vm.CustomStepCommitted = value => persisted = value;
+
+        vm.IsStepSlot1Continuous.Should().BeTrue();
+        vm.StepSlot2Text.Should().Be("0.01");
+        vm.StepSlot3Text.Should().Be("0.1");
+        vm.StepSlot4Text.Should().Be("1");
+        vm.CustomStepText.Should().Be("0.001");
+
+        vm.SetStepSlotCommand.Execute("0");
+        vm.IsContinuous.Should().BeTrue();
+        vm.IsStepSlot1Selected.Should().BeTrue();
+
+        vm.SetStepSlotCommand.Execute("1");
+        vm.CurrentStepDistance.Should().Be(0.01);
+        vm.IsStepSlot2Selected.Should().BeTrue();
+
+        vm.SetStepSlotCommand.Execute("2");
+        vm.CurrentStepDistance.Should().Be(0.1);
+        vm.IsStepSlot3Selected.Should().BeTrue();
+
+        vm.SetStepSlotCommand.Execute("3");
+        vm.CurrentStepDistance.Should().Be(1.0);
+        vm.IsStepSlot4Selected.Should().BeTrue();
+
+        vm.SetStepSlotCommand.Execute("4");
+        vm.CurrentStepDistance.Should().Be(0.001);
+        vm.IsStepSlotCustomSelected.Should().BeTrue();
+
+        // Switch away, edit custom step inline, commit -> updates value, persists option, activates custom slot.
+        vm.SetStepSlotCommand.Execute("2");
+        vm.BeginEditCustomStepCommand.Execute(null);
+        vm.IsEditingCustomStep.Should().BeTrue();
+        vm.EditingCustomStepText = "2.5";
+        vm.CommitEditCustomStepCommand.Execute(null);
+
+        vm.IsEditingCustomStep.Should().BeFalse();
+        vm.CustomStepText.Should().Be("2.5");
+        persisted.Should().Be("2.5");
+        vm.IsStepSlotCustomSelected.Should().BeTrue();
+        vm.CurrentStepDistance.Should().Be(2.5);
+
+        // Invalid edit keeps previous value and still exits edit mode into custom slot.
+        vm.BeginEditCustomStepCommand.Execute(null);
+        vm.EditingCustomStepText = "-3";
+        vm.CommitEditCustomStepCommand.Execute(null);
+
+        vm.IsEditingCustomStep.Should().BeFalse();
+        vm.CustomStepText.Should().Be("2.5");
+        vm.IsStepSlotCustomSelected.Should().BeTrue();
+    }
+
+    [Fact]
+    public void JogViewModel_ApplyStepSlots_SupportsArbitraryCustomPresetValues()
+    {
+        var vm = Jog;
+
+        vm.ApplyStepSlots(["continuous", "0.05", "0.5", "5"]);
+
+        vm.StepSlot2Text.Should().Be("0.05");
+        vm.StepSlot3Text.Should().Be("0.5");
+        vm.StepSlot4Text.Should().Be("5");
+
+        vm.SetStepSlotCommand.Execute("2");
+        vm.IsContinuous.Should().BeFalse();
+        vm.CurrentStepDistance.Should().Be(0.5);
+        vm.IsStepSlot3Selected.Should().BeTrue();
+    }
+
+    [Fact]
+    public void JogViewModel_FiveFeedSlots_DefaultOrderAndInlineCustomCommit()
+    {
+        var vm = Jog;
+        string? persisted = null;
+        vm.CustomFeedCommitted = value => persisted = value;
+
+        vm.FeedSlot1Text.Should().Be("100");
+        vm.FeedSlot2Text.Should().Be("500");
+        vm.FeedSlot3Text.Should().Be("1000");
+        vm.FeedSlot4Text.Should().Be("2000");
+        vm.CustomFeedText.Should().Be("1500");
+
+        vm.SetFeedSlotCommand.Execute("0");
+        vm.JogFeedRate.Should().Be(100);
+        vm.IsFeedSlot1Selected.Should().BeTrue();
+
+        vm.SetFeedSlotCommand.Execute("3");
+        vm.JogFeedRate.Should().Be(2000);
+        vm.IsFeedSlot4Selected.Should().BeTrue();
+
+        vm.SetFeedSlotCommand.Execute("4");
+        vm.JogFeedRate.Should().Be(1500);
+        vm.IsFeedSlotCustomSelected.Should().BeTrue();
+
+        vm.SetFeedSlotCommand.Execute("1");
+        vm.BeginEditCustomFeedCommand.Execute(null);
+        vm.IsEditingCustomFeed.Should().BeTrue();
+        vm.EditingCustomFeedText = "3200";
+        vm.CommitEditCustomFeedCommand.Execute(null);
+
+        vm.IsEditingCustomFeed.Should().BeFalse();
+        vm.CustomFeedText.Should().Be("3200");
+        persisted.Should().Be("3200");
+        vm.IsFeedSlotCustomSelected.Should().BeTrue();
+        vm.JogFeedRate.Should().Be(3200);
+
+        // Invalid edit keeps previous value and activates custom slot.
+        vm.BeginEditCustomFeedCommand.Execute(null);
+        vm.EditingCustomFeedText = "0";
+        vm.CommitEditCustomFeedCommand.Execute(null);
+
+        vm.IsEditingCustomFeed.Should().BeFalse();
+        vm.CustomFeedText.Should().Be("3200");
+        vm.IsFeedSlotCustomSelected.Should().BeTrue();
+    }
+
+    [Fact]
+    public void JogViewModel_ApplyFeedSlots_SupportsArbitraryCustomPresetValues()
+    {
+        var vm = Jog;
+
+        vm.ApplyFeedSlots(["250", "750", "1250", "2500"]);
+
+        vm.FeedSlot1Text.Should().Be("250");
+        vm.FeedSlot2Text.Should().Be("750");
+        vm.FeedSlot3Text.Should().Be("1250");
+        vm.FeedSlot4Text.Should().Be("2500");
+
+        vm.SetFeedSlotCommand.Execute("1");
+        vm.JogFeedRate.Should().Be(750);
+        vm.IsFeedSlot2Selected.Should().BeTrue();
     }
 
     /// <summary>

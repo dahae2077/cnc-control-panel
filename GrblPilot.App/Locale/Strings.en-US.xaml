@@ -95,11 +95,19 @@
     <sys:String x:Key="DRO_ZeroB">Zero B (G92 B0)</sys:String>
     <sys:String x:Key="DRO_ZeroC">Zero C (G92 C0)</sys:String>
     <sys:String x:Key="App_DefaultStep">Default step:</sys:String>
-    <sys:String x:Key="App_DefaultCustomStep">Default custom step (mm):</sys:String>
+    <sys:String x:Key="App_DefaultCustomStep">Custom button default (mm):</sys:String>
+    <sys:String x:Key="App_JogStepSlot1">Step button 1:</sys:String>
+    <sys:String x:Key="App_JogStepSlot2">Step button 2:</sys:String>
+    <sys:String x:Key="App_JogStepSlot3">Step button 3:</sys:String>
+    <sys:String x:Key="App_JogStepSlot4">Step button 4:</sys:String>
     <sys:String x:Key="App_JogStepCustom">Custom</sys:String>
     <sys:String x:Key="App_DefaultConnection">Default connection</sys:String>
     <sys:String x:Key="App_DefaultFeed">Default feed:</sys:String>
-    <sys:String x:Key="App_DefaultCustomFeed">Default custom feed (mm/min):</sys:String>
+    <sys:String x:Key="App_DefaultCustomFeed">Custom feed default (mm/min):</sys:String>
+    <sys:String x:Key="App_JogFeedSlot1">Feed button 1:</sys:String>
+    <sys:String x:Key="App_JogFeedSlot2">Feed button 2:</sys:String>
+    <sys:String x:Key="App_JogFeedSlot3">Feed button 3:</sys:String>
+    <sys:String x:Key="App_JogFeedSlot4">Feed button 4:</sys:String>
     <sys:String x:Key="Settings_Export">Export</sys:String>
     <sys:String x:Key="Common_Close">Close</sys:String>
     <sys:String x:Key="Menu_Close">_Close</sys:String>
@@ -152,9 +160,9 @@
     <sys:String x:Key="Menu_Wiki">_Wiki</sys:String>
     <sys:String x:Key="Stepper_TravelDistance">Travel distance (mm)</sys:String>
     <sys:String x:Key="Grbl_OverrideSection">Overrides</sys:String>
-    <sys:String x:Key="Grbl_OverrideFeedLabel">Feed:</sys:String>
-    <sys:String x:Key="Grbl_OverrideRapidLabel">Rapid:</sys:String>
-    <sys:String x:Key="Grbl_OverrideSpindleLabel">Spindle:</sys:String>
+    <sys:String x:Key="Grbl_OverrideFeedLabel">Feed</sys:String>
+    <sys:String x:Key="Grbl_OverrideRapidLabel">Rapid</sys:String>
+    <sys:String x:Key="Grbl_OverrideSpindleLabel">Spindle</sys:String>
     <sys:String x:Key="Probing_FeedRate">Feed rate:</sys:String>
     <sys:String x:Key="Job_PauseTip">Hold where it is — pauses the running program, and holds the controller with no program loaded</sys:String>
     <sys:String x:Key="Grbl_Unlock">Unlock</sys:String>
@@ -294,6 +302,8 @@
     <sys:String x:Key="Grbl_ProbingTip">Open the probing dialog — probe a point and set the work zero from it</sys:String>
     <sys:String x:Key="Grbl_JogStepCustom">Custom</sys:String>
     <sys:String x:Key="Grbl_JogStepCustomTip">Step you type in, in mm. Must be greater than zero</sys:String>
+    <sys:String x:Key="Grbl_JogStepCustomEditTip">Edit custom step distance</sys:String>
+    <sys:String x:Key="Grbl_JogFeedCustomEditTip">Edit custom feed rate</sys:String>
     <sys:String x:Key="Grbl_JogFocusTip">Click the panel to give it keyboard focus — arrow keys jog X/Y, PageUp/PageDown jog Z</sys:String>
     <sys:String x:Key="Common_Ok">OK</sys:String>
     <sys:String x:Key="Window_ConnectionSettings">Connection Settings</sys:String>
@@ -1223,8 +1233,8 @@
     <sys:String x:Key="JogDro_LinearTab">XYZ Linear</sys:String>
     <sys:String x:Key="JogDro_RotaryTab">ABC Rotary</sys:String>
     <sys:String x:Key="JogDro_Origin">Origin</sys:String>
-    <sys:String x:Key="JogDro_StepLabel">Step (mm)</sys:String>
-    <sys:String x:Key="JogDro_FeedLabel">Feed F (mm/min)</sys:String>
+    <sys:String x:Key="JogDro_StepLabel">Step</sys:String>
+    <sys:String x:Key="JogDro_FeedLabel">Feed</sys:String>
     <sys:String x:Key="JogDro_Stop">Stop</sys:String>
     <sys:String x:Key="JogDro_StopBar">Stop Jog (Esc)</sys:String>
 

@@ -101,6 +101,16 @@ public class AppConfigViewModelTests
         vm.DefaultBaudRate.Should().Be(115200);
         vm.DefaultJogFeedRate.Should().Be(100);
         vm.DefaultJogStepIndex.Should().Be(1);
+        vm.DefaultJogCustomStep.Should().Be("0.001");
+        vm.JogStepSlot1.Should().Be("continuous");
+        vm.JogStepSlot2.Should().Be("0.01");
+        vm.JogStepSlot3.Should().Be("0.1");
+        vm.JogStepSlot4.Should().Be("1");
+        vm.DefaultJogCustomFeed.Should().Be("1500");
+        vm.JogFeedSlot1.Should().Be("100");
+        vm.JogFeedSlot2.Should().Be("500");
+        vm.JogFeedSlot3.Should().Be("1000");
+        vm.JogFeedSlot4.Should().Be("2000");
         vm.IsJogStepMode.Should().BeFalse();
         vm.DefaultStreamType.Should().Be(StreamType.Serial);
         vm.StartMaximized.Should().BeFalse();

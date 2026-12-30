@@ -31,23 +31,31 @@
         <Grid Grid.Column="1" Margin="4,0,0,0"
               AutomationProperties.AutomationId="grbl.column.right">
             <Grid.RowDefinitions>
-                <RowDefinition Height="3.7*" MinHeight="330" />
-                <RowDefinition Height="0.85*" MinHeight="56" />
-                <RowDefinition Height="1.35*" MinHeight="96" />
-                <RowDefinition Height="2.05*" MinHeight="148" />
-                <RowDefinition Height="0.8*" MinHeight="52" />
+                <RowDefinition Height="3.9*" MinHeight="340" />
+                <RowDefinition Height="2.65*" MinHeight="224" />
+                <RowDefinition Height="0.78*" MinHeight="54" />
             </Grid.RowDefinitions>
 
             <!-- Unified 6-Axis Inline Strip widget -->
             <jog:UnifiedJogDroStripView Grid.Row="0" />
 
-            <!-- Machine controls: Coolant, Spindle, Overrides (full-width touch stack) -->
-            <machineStatus:CoolantPanelView Grid.Row="1" DataContext="{Binding Status}" Margin="0,4,0,0" />
-            <machineStatus:SpindlePanelView Grid.Row="2" DataContext="{Binding Status}" Margin="0,4,0,0" />
-            <machineStatus:OverrideView Grid.Row="3" DataContext="{Binding Status.Overrides}" Margin="0,4,0,0" />
+            <!-- Machine controls: Option D slim 3-column matrix (Coolant 19% | Spindle 28% | Overrides 53%) -->
+            <Grid Grid.Row="1" Margin="0,6,0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="19*" MinWidth="104" />
+                    <ColumnDefinition Width="6" />
+                    <ColumnDefinition Width="28*" MinWidth="160" />
+                    <ColumnDefinition Width="6" />
+                    <ColumnDefinition Width="53*" MinWidth="280" />
+                </Grid.ColumnDefinitions>
+
+                <machineStatus:CoolantPanelView Grid.Column="0" DataContext="{Binding Status}" />
+                <machineStatus:SpindlePanelView Grid.Column="2" DataContext="{Binding Status}" />
+                <machineStatus:OverrideView Grid.Column="4" DataContext="{Binding Status.Overrides}" />
+            </Grid>
 
             <!-- MDI input — bottom of the rightmost column. -->
-            <mdi:MDIView Grid.Row="4" DataContext="{Binding MDI}" />
+            <mdi:MDIView Grid.Row="2" DataContext="{Binding MDI}" />
         </Grid>
     </Grid>
 </UserControl>

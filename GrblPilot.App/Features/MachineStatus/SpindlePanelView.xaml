@@ -4,79 +4,79 @@
              AutomationProperties.AutomationId="spindle.view">
 
     <!--
-      Spindle panel — touch stepper with direct RPM text input and simplified STOP / RUN buttons.
-      CCW command stays in StatusViewModel for lathe/tapping scenarios if needed later.
+      Spindle panel — Option D slim vertical card: centered RPM readout, [-][+] stepper,
+      and tall stacked STOP / RUN touch tiles. CCW command stays in StatusViewModel.
     -->
-    <Border Style="{StaticResource WidgetSurfaceCard}" Padding="8,6">
+    <Border Style="{StaticResource WidgetSurfaceCard}" Padding="6,6">
         <Grid>
             <Grid.RowDefinitions>
-                <RowDefinition Height="*" MinHeight="38" />
-                <RowDefinition Height="1.1*" MinHeight="42" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="1.15*" MinHeight="56" />
+                <RowDefinition Height="6" />
+                <RowDefinition Height="0.82*" MinHeight="42" />
+                <RowDefinition Height="6" />
+                <RowDefinition Height="1.45*" MinHeight="72" />
             </Grid.RowDefinitions>
 
-            <!-- Row 1: Label + [-] [RPM TextBox] [+] -->
-            <Grid Grid.Row="0" Margin="0,0,0,6">
+            <!-- Header -->
+            <TextBlock Grid.Row="0" Text="{DynamicResource Grbl_SpindleSection}"
+                       FontWeight="Bold" FontSize="14.5" Margin="0,0,0,6"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Foreground="{DynamicResource AppTextSecondaryBrush}" />
+
+            <!-- Row 1: RPM readout box -->
+            <Border Grid.Row="1" CornerRadius="6"
+                    BorderBrush="{DynamicResource AppFieldBorderBrush}" BorderThickness="1"
+                    Background="{DynamicResource AppSurfaceBrush}"
+                    Padding="6,4">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Stretch">
+                    <TextBox x:Name="RpmInputBox"
+                             Text="{Binding SpindleRpmTarget, StringFormat={}{0:F0}, UpdateSourceTrigger=Explicit}"
+                             FontFamily="Consolas" FontWeight="Bold" FontSize="26"
+                             TextAlignment="Center" VerticalContentAlignment="Center"
+                             Background="Transparent" BorderThickness="0" Padding="0"
+                             Foreground="{DynamicResource AppTextPrimaryBrush}"
+                             IsEnabled="{Binding HasSpindleRange}"
+                             LostFocus="OnRpmLostFocus"
+                             AutomationProperties.AutomationId="spindle.input.rpm">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter"
+                                        Command="{Binding CommitSpindleSpeedTextCommand}"
+                                        CommandParameter="{Binding Text, ElementName=RpmInputBox}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <TextBlock Text="{DynamicResource Grbl_RpmLabel}"
+                               FontSize="12" FontWeight="SemiBold" Margin="0,-2,0,0"
+                               HorizontalAlignment="Center"
+                               Foreground="{DynamicResource AppTextMutedBrush}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Row 2: [-] / [+] -->
+            <Grid Grid.Row="3">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="42" />
-                    <ColumnDefinition Width="4" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="4" />
-                    <ColumnDefinition Width="42" />
+                    <ColumnDefinition Width="6" />
+                    <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <TextBlock Grid.Column="0" Text="{DynamicResource Grbl_SpindleSection}"
-                           VerticalAlignment="Center" FontWeight="Bold" FontSize="15.5" Margin="0,0,8,0"
-                           Foreground="{DynamicResource AppTextSecondaryBrush}" />
-
-                <Button Grid.Column="1" Content="−" FontSize="20" FontWeight="Bold"
-                        MinHeight="38" Padding="0"
-                        HorizontalAlignment="Stretch"
+                <Button Grid.Column="0" Content="−" FontSize="24" FontWeight="Bold"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        Padding="0"
                         Command="{Binding StepSpindleSpeedCommand}" CommandParameter="-500"
                         IsEnabled="{Binding HasSpindleRange}"
                         AutomationProperties.AutomationId="spindle.button.rpm.down" />
 
-                <Border Grid.Column="3" CornerRadius="4"
-                        BorderBrush="{DynamicResource AppFieldBorderBrush}" BorderThickness="1"
-                        Background="{DynamicResource AppPanelBrush}"
-                        MinHeight="38" Padding="6,0">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox x:Name="RpmInputBox" Grid.Column="0"
-                                 Text="{Binding SpindleRpmTarget, StringFormat={}{0:F0}, UpdateSourceTrigger=Explicit}"
-                                 FontFamily="Consolas" FontWeight="Bold" FontSize="17.5"
-                                 TextAlignment="Right" VerticalContentAlignment="Center"
-                                 Background="Transparent" BorderThickness="0"
-                                 Foreground="{DynamicResource AppTextPrimaryBrush}"
-                                 IsEnabled="{Binding HasSpindleRange}"
-                                 LostFocus="OnRpmLostFocus"
-                                 AutomationProperties.AutomationId="spindle.input.rpm">
-                            <TextBox.InputBindings>
-                                <KeyBinding Key="Enter"
-                                            Command="{Binding CommitSpindleSpeedTextCommand}"
-                                            CommandParameter="{Binding Text, ElementName=RpmInputBox}" />
-                            </TextBox.InputBindings>
-                        </TextBox>
-                        <TextBlock Grid.Column="1" Text="{DynamicResource Grbl_RpmLabel}"
-                                   FontSize="14" FontWeight="SemiBold" Margin="4,0,0,0"
-                                   VerticalAlignment="Center"
-                                   Foreground="{DynamicResource AppTextSecondaryBrush}" />
-                    </Grid>
-                </Border>
-
-                <Button Grid.Column="5" Content="+" FontSize="20" FontWeight="Bold"
-                        MinHeight="38" Padding="0"
-                        HorizontalAlignment="Stretch"
+                <Button Grid.Column="2" Content="+" FontSize="24" FontWeight="Bold"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        Padding="0"
                         Command="{Binding StepSpindleSpeedCommand}" CommandParameter="500"
                         IsEnabled="{Binding HasSpindleRange}"
                         AutomationProperties.AutomationId="spindle.button.rpm.up" />
             </Grid>
 
-            <!-- Row 2: Simplified STOP / RUN 2-button bar -->
-            <Grid Grid.Row="1">
+            <!-- Row 3: Tall STOP / RUN 2-button bar -->
+            <Grid Grid.Row="5">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="6" />
@@ -85,27 +85,29 @@
 
                 <Button Grid.Column="0"
                         Style="{StaticResource SpindleDirOffStyle}"
-                        Width="Auto" Height="Auto" MinHeight="42"
-                        HorizontalAlignment="Stretch"
-                        FontSize="16.5" FontWeight="Bold"
+                        Width="Auto" Height="Auto"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        Padding="4,6"
                         Command="{Binding SpindleOffCommand}"
                         AutomationProperties.AutomationId="spindle.button.off">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <TextBlock Text="■ " FontSize="15" VerticalAlignment="Center" />
-                        <TextBlock Text="{DynamicResource Grbl_SpindleStop}" VerticalAlignment="Center" />
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock Text="■" FontSize="15" HorizontalAlignment="Center" Margin="0,0,0,3" />
+                        <TextBlock Text="{DynamicResource Grbl_SpindleStop}"
+                                   FontSize="15.5" FontWeight="Bold" HorizontalAlignment="Center" />
                     </StackPanel>
                 </Button>
 
                 <Button Grid.Column="2"
                         Style="{StaticResource SpindleDirCwStyle}"
-                        Width="Auto" Height="Auto" MinHeight="42"
-                        HorizontalAlignment="Stretch"
-                        FontSize="16.5" FontWeight="Bold"
+                        Width="Auto" Height="Auto"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        Padding="4,6"
                         Command="{Binding SpindleCWCommand}"
                         AutomationProperties.AutomationId="spindle.button.cw">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <TextBlock Text="▶ " FontSize="14" VerticalAlignment="Center" />
-                        <TextBlock Text="{DynamicResource Grbl_SpindleRun}" VerticalAlignment="Center" />
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock Text="▶" FontSize="14" HorizontalAlignment="Center" Margin="0,0,0,3" />
+                        <TextBlock Text="{DynamicResource Grbl_SpindleRun}"
+                                   FontSize="15.5" FontWeight="Bold" HorizontalAlignment="Center" />
                     </StackPanel>
                 </Button>
             </Grid>

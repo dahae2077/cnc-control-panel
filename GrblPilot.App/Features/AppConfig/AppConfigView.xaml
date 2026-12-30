@@ -478,6 +478,14 @@
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
 
                                     <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource FieldLabel}"
@@ -516,11 +524,83 @@
                                     </ComboBox>
 
                                     <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource FieldLabel}"
-                                               Text="{DynamicResource App_DefaultCustomStep}" Margin="0,0,16,0" />
+                                               Text="{DynamicResource App_DefaultCustomStep}" Margin="0,0,16,12" />
                                     <TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource TouchField}"
-                                             HorizontalAlignment="Left" MinWidth="200"
+                                             Margin="0,0,0,12" HorizontalAlignment="Left" MinWidth="200"
                                              Text="{Binding DefaultJogCustomStep, UpdateSourceTrigger=PropertyChanged}"
                                              AutomationProperties.AutomationId="appconfig.box.jogCustomStep" />
+
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                               Text="{DynamicResource App_JogStepSlot1}" Margin="0,0,16,12" />
+                                    <ComboBox Grid.Row="4" Grid.Column="1" Style="{StaticResource TouchCombo}"
+                                              MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                                              IsEditable="True"
+                                              ItemsSource="{Binding JogStepSlotChoices}"
+                                              Text="{Binding JogStepSlot1, UpdateSourceTrigger=LostFocus}"
+                                              AutomationProperties.AutomationId="appconfig.combo.jogStepSlot1" />
+
+                                    <TextBlock Grid.Row="5" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                               Text="{DynamicResource App_JogStepSlot2}" Margin="0,0,16,12" />
+                                    <ComboBox Grid.Row="5" Grid.Column="1" Style="{StaticResource TouchCombo}"
+                                              MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                                              IsEditable="True"
+                                              ItemsSource="{Binding JogStepSlotChoices}"
+                                              Text="{Binding JogStepSlot2, UpdateSourceTrigger=LostFocus}"
+                                              AutomationProperties.AutomationId="appconfig.combo.jogStepSlot2" />
+
+                                    <TextBlock Grid.Row="6" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                               Text="{DynamicResource App_JogStepSlot3}" Margin="0,0,16,12" />
+                                    <ComboBox Grid.Row="6" Grid.Column="1" Style="{StaticResource TouchCombo}"
+                                              MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                                              IsEditable="True"
+                                              ItemsSource="{Binding JogStepSlotChoices}"
+                                              Text="{Binding JogStepSlot3, UpdateSourceTrigger=LostFocus}"
+                                              AutomationProperties.AutomationId="appconfig.combo.jogStepSlot3" />
+
+                                    <TextBlock Grid.Row="7" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                               Text="{DynamicResource App_JogStepSlot4}" Margin="0,0,16,12" />
+                                    <ComboBox Grid.Row="7" Grid.Column="1" Style="{StaticResource TouchCombo}"
+                                              MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                                              IsEditable="True"
+                                              ItemsSource="{Binding JogStepSlotChoices}"
+                                              Text="{Binding JogStepSlot4, UpdateSourceTrigger=LostFocus}"
+                                              AutomationProperties.AutomationId="appconfig.combo.jogStepSlot4" />
+
+                                    <TextBlock Grid.Row="8" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                               Text="{DynamicResource App_JogFeedSlot1}" Margin="0,0,16,12" />
+                                    <ComboBox Grid.Row="8" Grid.Column="1" Style="{StaticResource TouchCombo}"
+                                              MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                                              IsEditable="True"
+                                              ItemsSource="{Binding JogFeedSlotChoices}"
+                                              Text="{Binding JogFeedSlot1, UpdateSourceTrigger=LostFocus}"
+                                              AutomationProperties.AutomationId="appconfig.combo.jogFeedSlot1" />
+
+                                    <TextBlock Grid.Row="9" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                               Text="{DynamicResource App_JogFeedSlot2}" Margin="0,0,16,12" />
+                                    <ComboBox Grid.Row="9" Grid.Column="1" Style="{StaticResource TouchCombo}"
+                                              MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                                              IsEditable="True"
+                                              ItemsSource="{Binding JogFeedSlotChoices}"
+                                              Text="{Binding JogFeedSlot2, UpdateSourceTrigger=LostFocus}"
+                                              AutomationProperties.AutomationId="appconfig.combo.jogFeedSlot2" />
+
+                                    <TextBlock Grid.Row="10" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                               Text="{DynamicResource App_JogFeedSlot3}" Margin="0,0,16,12" />
+                                    <ComboBox Grid.Row="10" Grid.Column="1" Style="{StaticResource TouchCombo}"
+                                              MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
+                                              IsEditable="True"
+                                              ItemsSource="{Binding JogFeedSlotChoices}"
+                                              Text="{Binding JogFeedSlot3, UpdateSourceTrigger=LostFocus}"
+                                              AutomationProperties.AutomationId="appconfig.combo.jogFeedSlot3" />
+
+                                    <TextBlock Grid.Row="11" Grid.Column="0" Style="{StaticResource FieldLabel}"
+                                               Text="{DynamicResource App_JogFeedSlot4}" Margin="0,0,16,0" />
+                                    <ComboBox Grid.Row="11" Grid.Column="1" Style="{StaticResource TouchCombo}"
+                                              MinWidth="200" HorizontalAlignment="Left"
+                                              IsEditable="True"
+                                              ItemsSource="{Binding JogFeedSlotChoices}"
+                                              Text="{Binding JogFeedSlot4, UpdateSourceTrigger=LostFocus}"
+                                              AutomationProperties.AutomationId="appconfig.combo.jogFeedSlot4" />
                                 </Grid>
                             </StackPanel>
 
