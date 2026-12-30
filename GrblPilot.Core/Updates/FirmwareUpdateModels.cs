@@ -458,6 +458,8 @@ public sealed class FirmwareUpdaterOptions
     public bool CheckOnStartup { get; set; }
     public string GitHubOwner { get; set; } = "dahae2077";
     public string GitHubRepo { get; set; } = "cnc-controller-6x";
+    /// <summary>When set, loads <c>manifest.json</c> and firmware binaries from this local directory instead of GitHub Releases.</summary>
+    public string? LocalSourceDirectory { get; set; }
     public string ExpectedBoardId { get; set; } = FirmwareBoardIdentity.ExpectedBoardId;
     public string ExpectedMcu { get; set; } = FirmwareBoardIdentity.ExpectedMcu;
     public int MinSupportedProto { get; set; } = 1;

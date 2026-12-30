@@ -81,6 +81,9 @@ public sealed class GitHubFirmwareUpdateService : IFirmwareUpdateService, IDispo
             }
         }
 
+        if (!string.IsNullOrWhiteSpace(_options.LocalSourceDirectory))
+            return await CheckFromLocalDirectoryAsync(_options.LocalSourceDirectory!, identity, compat, includeBlocked, ct).ConfigureAwait(false);
+
         string url = $"https://api.github.com/repos/{_options.GitHubOwner}/{_options.GitHubRepo}/releases/latest";
         try
         {
@@ -584,8 +587,101 @@ public sealed class GitHubFirmwareUpdateService : IFirmwareUpdateService, IDispo
         return new FirmwareNvsRestoreResult(ok, restored, failed, msg);
     }
 
+    private async Task<FirmwareCheckResult> CheckFromLocalDirectoryAsync(
+        string directory,
+        FirmwareBoardIdentity? identity,
+        FirmwareCompatibilityResult? compat,
+        bool includeBlocked,
+        CancellationToken ct)
+    {
+        try
+        {
+            if (!Directory.Exists(directory))
+                return new FirmwareCheckResult(FirmwareCheckStatus.Failed, identity?.FirmwareVersion, Compatibility: compat, ErrorMessage: $"로컬 펌웨어 폴더를 찾을 수 없습니다: {directory}");
+
+            string manifestPath = Path.Combine(directory, "manifest.json");
+            if (!File.Exists(manifestPath))
+                return new FirmwareCheckResult(FirmwareCheckStatus.Failed, identity?.FirmwareVersion, Compatibility: compat, ErrorMessage: $"로컬 manifest.json이 없습니다: {manifestPath}");
+
+            string manifestJson = await File.ReadAllTextAsync(manifestPath, ct).ConfigureAwait(false);
+            string manifestShaPath = Path.Combine(directory, "manifest.json.sha256");
+            if (File.Exists(manifestShaPath))
+            {
+                string shaText = await File.ReadAllTextAsync(manifestShaPath, ct).ConfigureAwait(false);
+                string? expectedManifestSha = GitHubUpdateService.ParseSha256Text(shaText);
+                if (!string.IsNullOrWhiteSpace(expectedManifestSha))
+                {
+                    string actualManifestSha = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(manifestJson))).ToLowerInvariant();
+                    if (!string.Equals(actualManifestSha, expectedManifestSha, StringComparison.OrdinalIgnoreCase))
+                        return new FirmwareCheckResult(FirmwareCheckStatus.Failed, identity?.FirmwareVersion, Compatibility: compat, ErrorMessage: "로컬 manifest.json SHA-256 검증에 실패했습니다.");
+                }
+            }
+
+            var parsed = JsonSerializer.Deserialize<FirmwareReleaseManifest>(manifestJson, JsonOptions);
+            if (parsed is null)
+                return new FirmwareCheckResult(FirmwareCheckStatus.Failed, identity?.FirmwareVersion, Compatibility: compat, ErrorMessage: "로컬 manifest.json 파싱에 실패했습니다.");
+
+            string appBinPath = Path.Combine(directory, parsed.AppBin.Name);
+            if (!File.Exists(appBinPath))
+                return new FirmwareCheckResult(FirmwareCheckStatus.Failed, identity?.FirmwareVersion, Compatibility: compat, ErrorMessage: $"로컬 펌웨어 바이너리가 없습니다: {appBinPath}");
+
+            string? factoryBinUri = null;
+            if (parsed.FactoryBin is not null)
+            {
+                string factoryBinPath = Path.Combine(directory, parsed.FactoryBin.Name);
+                if (File.Exists(factoryBinPath))
+                    factoryBinUri = new Uri(Path.GetFullPath(factoryBinPath)).AbsoluteUri;
+            }
+
+            var manifest = parsed with
+            {
+                AppBinDownloadUrl = new Uri(Path.GetFullPath(appBinPath)).AbsoluteUri,
+                FactoryBinDownloadUrl = factoryBinUri,
+                ManifestDownloadUrl = new Uri(Path.GetFullPath(manifestPath)).AbsoluteUri,
+                ManifestSha256DownloadUrl = File.Exists(manifestShaPath) ? new Uri(Path.GetFullPath(manifestShaPath)).AbsoluteUri : null
+            };
+
+            var state = _backupStore.LoadState();
+            state.LastCheckedUtc = DateTimeOffset.UtcNow;
+            _backupStore.SaveState(state);
+
+            var status = FirmwareCompatibilityEvaluator.EvaluateRelease(
+                identity,
+                manifest,
+                _appVersionProvider.CurrentVersion,
+                state.BlockedVersions,
+                _options,
+                includeBlocked);
+
+            return new FirmwareCheckResult(status, identity?.FirmwareVersion, manifest, compat);
+        }
+        catch (Exception ex)
+        {
+            return new FirmwareCheckResult(FirmwareCheckStatus.Failed, identity?.FirmwareVersion, Compatibility: compat, ErrorMessage: $"로컬 펌웨어 확인 실패: {ex.Message}");
+        }
+    }
+
     private async Task DownloadFileWithProgressAsync(string url, string destinationPath, IProgress<double>? progress, CancellationToken ct)
     {
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.IsFile)
+        {
+            string sourcePath = uri.LocalPath;
+            await using var srcStream = File.OpenRead(sourcePath);
+            await using var dstStream = File.Create(destinationPath);
+            long totalLen = srcStream.Length;
+            byte[] copyBuf = new byte[32768];
+            long copied = 0;
+            int n;
+            while ((n = await srcStream.ReadAsync(copyBuf, ct).ConfigureAwait(false)) > 0)
+            {
+                await dstStream.WriteAsync(copyBuf.AsMemory(0, n), ct).ConfigureAwait(false);
+                copied += n;
+                if (totalLen > 0)
+                    progress?.Report((double)copied / totalLen);
+            }
+            return;
+        }
+
         using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         long? totalLength = response.Content.Headers.ContentLength;

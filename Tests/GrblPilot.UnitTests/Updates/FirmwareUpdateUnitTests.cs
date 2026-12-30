@@ -198,4 +198,69 @@ public class FirmwareUpdateUnitTests : IDisposable
         guard.Evaluate(true, "Idle", id, ota with { State = FirmwareOtaState.TrialBoot }, pkg, bkp).CanProceed.Should().BeFalse();
         guard.Evaluate(true, "Idle", id, ota, pkg, null).CanProceed.Should().BeFalse();
     }
+
+    [Fact]
+    public async Task LocalSourceDirectory_CheckAndStage_VerifiesManifestAndBinary()
+    {
+        string localDir = Path.Combine(_tempDir, "local-fw-pkg");
+        Directory.CreateDirectory(localDir);
+        byte[] binData = System.Text.Encoding.ASCII.GetBytes("123456789");
+        string appPath = Path.Combine(localDir, "firmware-app.bin");
+        await File.WriteAllBytesAsync(appPath, binData);
+        string appSha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(binData)).ToLowerInvariant();
+
+        string manifestJson = $$"""
+            {
+              "schemaVersion": 1,
+              "version": "1.0.1",
+              "boardId": "cnc-controller-6x",
+              "mcu": "stm32h743",
+              "minHwRevision": 1,
+              "minAppVersion": "0.2.0",
+              "minOtaProtocolVersion": 1,
+              "breakingNvsChange": false,
+              "appBin": {
+                "name": "firmware-app.bin",
+                "sizeBytes": {{binData.Length}},
+                "sha256": "{{appSha}}"
+              },
+              "notes": "local test"
+            }
+            """;
+        string manifestPath = Path.Combine(localDir, "manifest.json");
+        await File.WriteAllTextAsync(manifestPath, manifestJson);
+        string manifestSha = Convert.ToHexString(
+            System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(manifestJson))).ToLowerInvariant();
+        await File.WriteAllTextAsync(Path.Combine(localDir, "manifest.json.sha256"), $"{manifestSha}  manifest.json\n");
+
+        var opts = new FirmwareUpdaterOptions { LocalSourceDirectory = localDir };
+        var backupStore = Substitute.For<IFirmwareNvsBackupStore>();
+        backupStore.DownloadsDirectory.Returns(Path.Combine(_tempDir, "downloads"));
+        backupStore.LoadState().Returns(new FirmwareUpdateState());
+
+        var transport = Substitute.For<IFirmwareOtaTransport>();
+        transport.IsConnected.Returns(true);
+        transport.QueryIdentityLinesAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<string>>(
+                ["[FW:1.0.0|BOARD:cnc-controller-6x|MCU:stm32h743|HW:1|PROTO:1|OTA:1|SLOT:524288|CAPS:OTA,NVS_BKP]"]));
+
+        var job = Substitute.For<IJobRunner>();
+        var machine = Substitute.For<IMachineState>();
+        var ver = Substitute.For<IUpdateVersionProvider>();
+        ver.CurrentVersion.Returns("0.2.0");
+        var guard = new FirmwareUpdateGuard(job, machine, opts, ver);
+
+        using var svc = new GrblPilot.Infrastructure.Updates.GitHubFirmwareUpdateService(opts, backupStore, transport, guard, ver);
+
+        var check = await svc.CheckForUpdatesAsync();
+        check.Status.Should().Be(FirmwareCheckStatus.UpdateAvailable);
+        check.Latest.Should().NotBeNull();
+        check.Latest!.Version.Should().Be("1.0.1");
+        check.Latest.AppBinDownloadUrl.Should().StartWith("file:///");
+
+        var staged = await svc.DownloadAndVerifyAsync(check.Latest);
+        staged.AppBinSha256.Should().Be(appSha);
+        staged.AppBinSizeBytes.Should().Be(binData.Length);
+        File.Exists(staged.AppBinPath).Should().BeTrue();
+    }
 }
