@@ -20,7 +20,7 @@ namespace GrblPilot.Core.Protocol;
 public static class RealMachineEndpoint
 {
     /// <summary>Fixed IPv4 address of the machine.</summary>
-    public const string Host = "192.168.0.30";
+    public const string Host = "192.168.0.2";
 
     /// <summary>Fixed TCP port the controller listens on (raw TCP Ethernet).</summary>
     public const int Port = 8887;
