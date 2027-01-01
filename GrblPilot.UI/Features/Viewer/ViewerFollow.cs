@@ -264,8 +264,9 @@ internal sealed partial class ViewerFollow : ObservableObject, IDisposable
         UpdateMachineLine();
 
         // The marker follows the machine with or without a program loaded: it is where the tool is, and a
-        // jog moves it just as a program does.
-        if (moved && !IsToolMoving)
+        // jog moves it just as a program does. A report that lands while the marker is still travelling
+        // re-aims it: the machine may have stopped there, and then no later report would.
+        if (moved)
             StartFollow();
     }
 

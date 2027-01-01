@@ -390,7 +390,7 @@ dotnet stack report -p <pid>                 # 전체 스레드 스택. CPU_TIME
 - `agent/specs/grbl-protocol.md` — Grbl/grblHAL 프로토콜 명세(GrblPilot 기준). `agent/tools/verify-grbl-protocol.ps1` 이 원문과 대조한다
 - `agent/specs/grblhal-protocol.md` — grblHAL 프로토콜 정본(송신기·시뮬레이터 공통)
 - `agent/specs/grblhal-gcode.md` — grblHAL 지원 G코드 목록과 드라이버·설정 조건
-- `agent/specs/real-machine.md` — 실기 grblHAL(`192.168.0.17:8887`)의 접속·모션 안전·공중 주행 계약. `RealMachineSession`·`MotionSafetyGuard`·`GrblPilot.RealMachineTests` 가 구현하고, 주소·게이트·심볼은 그 문서와 코드가 함께 움직인다
+- `agent/specs/real-machine.md` — 실기 grblHAL(`192.168.0.2:8887`)의 접속·모션 안전·공중 주행 계약. `RealMachineSession`·`MotionSafetyGuard`·`GrblPilot.RealMachineTests` 가 구현하고, 주소·게이트·심볼은 그 문서와 코드가 함께 움직인다
 - **이력·회고 문서는 두지 않는다** — 무엇을 왜 바꿨는지는 git 이력(커밋 메시지)에 있다
 
 ## 2. 공통규칙 (이하 절대 수정금지)

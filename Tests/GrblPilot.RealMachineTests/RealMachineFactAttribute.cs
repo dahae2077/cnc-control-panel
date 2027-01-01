@@ -18,7 +18,7 @@ public sealed class RealMachineFactAttribute : FactAttribute
     public RealMachineFactAttribute()
     {
         if (!IsOptedIn)
-            Skip = $"Real-hardware test: set {EnvironmentVariable}=1 to run it against 192.168.0.30:8887.";
+            Skip = $"Real-hardware test: set {EnvironmentVariable}=1 to run it against 192.168.0.2:8887.";
     }
 
     /// <summary>True when the operator explicitly enabled real-hardware tests.</summary>
