@@ -40,6 +40,7 @@ public sealed partial class DiagnosticReportBundle
     public bool ControllerConnected { get; set; }
     public string? FirmwareBuildInfo { get; set; }
     public string? FirmwareDiag { get; set; }
+    public byte[]? FirmwareBlackboxBin { get; set; }
     public string? FirmwareSnapshot { get; set; }
     public string? FirmwareSettings { get; set; }
     public string? FirmwareCollectError { get; set; }
@@ -79,17 +80,12 @@ public sealed partial class DiagnosticReportBundle
     public IReadOnlyList<DiagnosticPackageEntry> GetPackageEntries()
     {
         var items = new List<DiagnosticPackageEntry>();
-        foreach ((string path, string label, string? content, string emptyStatus) in EnumerateFiles())
+        foreach ((string path, string label, byte[]? content, string emptyStatus) in EnumerateFiles())
         {
             if (content is null)
-            {
                 items.Add(new DiagnosticPackageEntry(path, label, emptyStatus, 0));
-            }
             else
-            {
-                int bytes = Encoding.UTF8.GetByteCount(content);
-                items.Add(new DiagnosticPackageEntry(path, label, "포함됨", bytes));
-            }
+                items.Add(new DiagnosticPackageEntry(path, label, "포함됨", content.Length));
         }
         return items;
     }
@@ -104,11 +100,11 @@ public sealed partial class DiagnosticReportBundle
         using var fs = new FileStream(zipPath, FileMode.Create, FileAccess.Write, FileShare.None);
         using var zip = new ZipArchive(fs, ZipArchiveMode.Create, leaveOpen: false);
 
-        foreach ((string path, _, string? content, _) in EnumerateFiles())
+        foreach ((string path, _, byte[]? content, _) in EnumerateFiles())
         {
             if (content is null)
                 continue;
-            WriteZipTextEntry(zip, path, content);
+            WriteZipBytesEntry(zip, path, content);
             includedFiles.Add(path);
         }
 
@@ -129,14 +125,14 @@ public sealed partial class DiagnosticReportBundle
             files = includedFiles
         };
         string manifestJson = JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true });
-        WriteZipTextEntry(zip, "manifest.json", manifestJson);
+        WriteZipBytesEntry(zip, "manifest.json", Encoding.UTF8.GetBytes(manifestJson));
 
         return zipPath;
     }
 
-    public string? GetEntryContent(string relativePath)
+    public byte[]? GetEntryBytes(string relativePath)
     {
-        foreach ((string path, _, string? content, _) in EnumerateFiles())
+        foreach ((string path, _, byte[]? content, _) in EnumerateFiles())
         {
             if (string.Equals(path, relativePath, StringComparison.OrdinalIgnoreCase))
                 return content;
@@ -144,22 +140,33 @@ public sealed partial class DiagnosticReportBundle
         return null;
     }
 
-    private IEnumerable<(string Path, string Label, string? Content, string EmptyStatus)> EnumerateFiles()
+    public string? GetEntryContent(string relativePath)
     {
-        yield return ("manifest.json", "메타데이터 (버전/OS/메모/동의)", BuildManifestPreview(), "생성됨");
-        yield return ("app/exception.txt", "제어 프로그램 예외 (StackTrace)", UnhandledExceptionText, "없음");
+        byte[]? bytes = GetEntryBytes(relativePath);
+        return bytes is null ? null : Encoding.UTF8.GetString(bytes);
+    }
+
+    private IEnumerable<(string Path, string Label, byte[]? Content, string EmptyStatus)> EnumerateFiles()
+    {
+        var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        byte[]? ToBytes(string? s) => s is null ? null : utf8.GetBytes(s);
+
+        yield return ("manifest.json", "메타데이터 (버전/OS/메모/동의)", ToBytes(BuildManifestPreview()), "생성됨");
+        yield return ("app/exception.txt", "제어 프로그램 예외 (StackTrace)", ToBytes(UnhandledExceptionText), "없음");
         yield return ("app/app_log.txt", $"제어 프로그램 로그 ({AppLogEntries.Count}줄)",
-            AppLogEntries.Count > 0 ? string.Join(Environment.NewLine, AppLogEntries) : null, "없음");
+            AppLogEntries.Count > 0 ? ToBytes(string.Join(Environment.NewLine, AppLogEntries)) : null, "없음");
+        yield return ("firmware/blackbox.bin", "펌웨어 내부 블랙박스 바이너리 ($DIAG=BIN)",
+            ControllerConnected ? FirmwareBlackboxBin : null, ControllerConnected ? "수집 안됨" : "미연결");
+        yield return ("firmware/diag.txt", "펌웨어 블랙박스 요약 ($DIAG)",
+            ControllerConnected ? ToBytes(FirmwareDiag) : null, ControllerConnected ? "수집 안됨" : "미연결");
         yield return ("firmware/info.txt", "펌웨어 빌드 정보 ($I)",
-            ControllerConnected ? FirmwareBuildInfo : null, ControllerConnected ? "수집 안됨" : "미연결");
-        yield return ("firmware/diag.txt", "펌웨어 블랙박스 ($DIAG)",
-            ControllerConnected ? FirmwareDiag : null, ControllerConnected ? "수집 안됨" : "미연결");
+            ControllerConnected ? ToBytes(FirmwareBuildInfo) : null, ControllerConnected ? "수집 안됨" : "미연결");
         yield return ("firmware/snapshot.txt", "펌웨어 상태 스냅샷 (?/$G/$#)",
-            ControllerConnected ? FirmwareSnapshot : null, ControllerConnected ? "수집 안됨" : "미연결");
+            ControllerConnected ? ToBytes(FirmwareSnapshot) : null, ControllerConnected ? "수집 안됨" : "미연결");
         yield return ("firmware/settings.txt", "펌웨어 설정 ($$)",
-            ControllerConnected ? FirmwareSettings : null, ControllerConnected ? "수집 안됨" : "미연결");
+            ControllerConnected ? ToBytes(FirmwareSettings) : null, ControllerConnected ? "수집 안됨" : "미연결");
         if (!string.IsNullOrWhiteSpace(FirmwareCollectError))
-            yield return ("firmware/collect_error.txt", "펌웨어 수집 오류", FirmwareCollectError, "없음");
+            yield return ("firmware/collect_error.txt", "펌웨어 수집 오류", ToBytes(FirmwareCollectError), "없음");
     }
 
     private string BuildManifestPreview() =>
@@ -172,16 +179,16 @@ public sealed partial class DiagnosticReportBundle
             osVersion = OsVersion,
             controllerConnected = ControllerConnected,
             abnormalFirmwareReset = HasAbnormalFirmwareReset(),
+            hasBlackboxBinary = FirmwareBlackboxBin is { Length: > 0 },
             userConsent = UserConsent,
             userNote = UserNote
         }, new JsonSerializerOptions { WriteIndented = true });
 
-    private static void WriteZipTextEntry(ZipArchive zip, string entryPath, string content)
+    private static void WriteZipBytesEntry(ZipArchive zip, string entryPath, byte[] content)
     {
         ZipArchiveEntry entry = zip.CreateEntry(entryPath, CompressionLevel.Optimal);
         using Stream stream = entry.Open();
-        using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-        writer.Write(content);
+        stream.Write(content, 0, content.Length);
     }
 
     public string BuildTextReport()

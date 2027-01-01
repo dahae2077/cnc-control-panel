@@ -38,6 +38,7 @@ public class DiagnosticReportBundleTests
             ControllerConnected = true,
             FirmwareBuildInfo = "[VER:1.1f]",
             FirmwareDiag = "[DIAG:VER=1|UP=123|BOOT=1|RST=POR|IWDG=0|FAULT=0|PREV_UP=0]",
+            FirmwareBlackboxBin = new byte[] { 0x07, 0x4B, 0xAC, 0xB1, 0x01, 0x00 },
             FirmwareSnapshot = "--- ? ---\n<Idle|MPos:0,0,0>\n--- $G ---\n[GC:G0 G54]",
             FirmwareSettings = "$0=10",
             UnhandledExceptionText = "System.InvalidOperationException: boom",
@@ -58,14 +59,16 @@ public class DiagnosticReportBundleTests
                 "manifest.json",
                 "app/exception.txt",
                 "app/app_log.txt",
+                "firmware/blackbox.bin",
                 "firmware/info.txt",
                 "firmware/diag.txt",
                 "firmware/snapshot.txt",
                 "firmware/settings.txt"
             });
 
+            bundle.GetEntryBytes("firmware/blackbox.bin").Should().Equal(0x07, 0x4B, 0xAC, 0xB1, 0x01, 0x00);
             bundle.GetEntryContent("firmware/snapshot.txt").Should().Contain("[GC:G0 G54]");
-            bundle.GetPackageEntries().Should().Contain(e => e.RelativePath == "firmware/snapshot.txt" && e.Status == "포함됨");
+            bundle.GetPackageEntries().Should().Contain(e => e.RelativePath == "firmware/blackbox.bin" && e.Status == "포함됨" && e.ByteCount == 6);
         }
         finally
         {

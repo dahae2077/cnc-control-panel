@@ -64,6 +64,7 @@ public sealed class DiagnosticReportService
             var errors = new List<string>();
             bundle.FirmwareBuildInfo = await TryCollectCommandAsync("$I", errors, ct);
             bundle.FirmwareDiag = await TryCollectCommandAsync("$DIAG", errors, ct);
+            bundle.FirmwareBlackboxBin = await TryCollectBlackboxBinAsync(errors, ct);
             bundle.FirmwareSnapshot = await TryCollectSnapshotAsync(errors, ct);
             bundle.FirmwareSettings = await TryCollectCommandAsync("$$", errors, ct);
             if (errors.Count > 0)
@@ -71,6 +72,48 @@ public sealed class DiagnosticReportService
         }
 
         return bundle;
+    }
+
+    private async Task<byte[]?> TryCollectBlackboxBinAsync(List<string> errors, CancellationToken ct)
+    {
+        string? raw = await TryCollectCommandAsync("$DIAG=BIN", errors, ct);
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+
+        try
+        {
+            bool inBlock = false;
+            var b64 = new StringBuilder();
+            foreach (string line in raw.Replace("\r\n", "\n").Split('\n'))
+            {
+                string trimmed = line.Trim();
+                if (trimmed.StartsWith("[DIAGBIN:BEGIN", StringComparison.Ordinal))
+                {
+                    inBlock = true;
+                    continue;
+                }
+                if (trimmed.Equals("[DIAGBIN:END]", StringComparison.Ordinal))
+                {
+                    break;
+                }
+                if (inBlock && trimmed.Length > 0 && !trimmed.StartsWith("[", StringComparison.Ordinal) && trimmed != "ok")
+                {
+                    b64.Append(trimmed);
+                }
+            }
+
+            if (b64.Length == 0)
+            {
+                errors.Add("$DIAG=BIN: empty payload");
+                return null;
+            }
+            return Convert.FromBase64String(b64.ToString());
+        }
+        catch (Exception ex)
+        {
+            errors.Add($"$DIAG=BIN decode: {ex.Message}");
+            return null;
+        }
     }
 
     private async Task<string?> TryCollectSnapshotAsync(List<string> errors, CancellationToken ct)

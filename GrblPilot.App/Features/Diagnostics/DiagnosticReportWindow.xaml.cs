@@ -64,8 +64,8 @@ public partial class DiagnosticReportWindow : Window
         if (EntriesList.SelectedItem is not DiagnosticPackageEntry entry)
             return;
 
-        string? content = _bundle.GetEntryContent(entry.RelativePath);
-        if (content is null)
+        byte[]? bytes = _bundle.GetEntryBytes(entry.RelativePath);
+        if (bytes is null)
         {
             StatusText.Text = $"열 수 있는 내용이 없습니다: {entry.RelativePath} ({entry.Status})";
             return;
@@ -78,7 +78,7 @@ public partial class DiagnosticReportWindow : Window
             if (!string.IsNullOrEmpty(dir))
                 Directory.CreateDirectory(dir);
 
-            File.WriteAllText(previewPath, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.WriteAllBytes(previewPath, bytes);
             Process.Start(new ProcessStartInfo(previewPath) { UseShellExecute = true });
             StatusText.Text = $"파일을 열었습니다: {entry.RelativePath}";
         }
