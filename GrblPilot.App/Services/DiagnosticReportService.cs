@@ -64,12 +64,39 @@ public sealed class DiagnosticReportService
             var errors = new List<string>();
             bundle.FirmwareBuildInfo = await TryCollectCommandAsync("$I", errors, ct);
             bundle.FirmwareDiag = await TryCollectCommandAsync("$DIAG", errors, ct);
+            bundle.FirmwareSnapshot = await TryCollectSnapshotAsync(errors, ct);
             bundle.FirmwareSettings = await TryCollectCommandAsync("$$", errors, ct);
             if (errors.Count > 0)
                 bundle.FirmwareCollectError = string.Join("; ", errors);
         }
 
         return bundle;
+    }
+
+    private async Task<string?> TryCollectSnapshotAsync(List<string> errors, CancellationToken ct)
+    {
+        string? status = await TryCollectCommandAsync("?", errors, ct);
+        string? modal = await TryCollectCommandAsync("$G", errors, ct);
+        string? offsets = await TryCollectCommandAsync("$#", errors, ct);
+
+        var sb = new StringBuilder();
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            sb.AppendLine("--- ? ---");
+            sb.AppendLine(status.Trim());
+        }
+        if (!string.IsNullOrWhiteSpace(modal))
+        {
+            sb.AppendLine("--- $G ---");
+            sb.AppendLine(modal.Trim());
+        }
+        if (!string.IsNullOrWhiteSpace(offsets))
+        {
+            sb.AppendLine("--- $# ---");
+            sb.AppendLine(offsets.Trim());
+        }
+
+        return sb.Length > 0 ? sb.ToString().TrimEnd() : null;
     }
 
     private async Task<string?> TryCollectCommandAsync(string command, List<string> errors, CancellationToken ct)

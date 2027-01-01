@@ -39,8 +39,9 @@ public sealed partial class DiagnosticReportBundle
 
     public bool ControllerConnected { get; set; }
     public string? FirmwareBuildInfo { get; set; }
-    public string? FirmwareSettings { get; set; }
     public string? FirmwareDiag { get; set; }
+    public string? FirmwareSnapshot { get; set; }
+    public string? FirmwareSettings { get; set; }
     public string? FirmwareCollectError { get; set; }
 
     public string UserNote { get; set; } = string.Empty;
@@ -133,6 +134,16 @@ public sealed partial class DiagnosticReportBundle
         return zipPath;
     }
 
+    public string? GetEntryContent(string relativePath)
+    {
+        foreach ((string path, _, string? content, _) in EnumerateFiles())
+        {
+            if (string.Equals(path, relativePath, StringComparison.OrdinalIgnoreCase))
+                return content;
+        }
+        return null;
+    }
+
     private IEnumerable<(string Path, string Label, string? Content, string EmptyStatus)> EnumerateFiles()
     {
         yield return ("manifest.json", "메타데이터 (버전/OS/메모/동의)", BuildManifestPreview(), "생성됨");
@@ -143,6 +154,8 @@ public sealed partial class DiagnosticReportBundle
             ControllerConnected ? FirmwareBuildInfo : null, ControllerConnected ? "수집 안됨" : "미연결");
         yield return ("firmware/diag.txt", "펌웨어 블랙박스 ($DIAG)",
             ControllerConnected ? FirmwareDiag : null, ControllerConnected ? "수집 안됨" : "미연결");
+        yield return ("firmware/snapshot.txt", "펌웨어 상태 스냅샷 (?/$G/$#)",
+            ControllerConnected ? FirmwareSnapshot : null, ControllerConnected ? "수집 안됨" : "미연결");
         yield return ("firmware/settings.txt", "펌웨어 설정 ($$)",
             ControllerConnected ? FirmwareSettings : null, ControllerConnected ? "수집 안됨" : "미연결");
         if (!string.IsNullOrWhiteSpace(FirmwareCollectError))

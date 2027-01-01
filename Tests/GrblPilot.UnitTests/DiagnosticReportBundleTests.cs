@@ -38,6 +38,7 @@ public class DiagnosticReportBundleTests
             ControllerConnected = true,
             FirmwareBuildInfo = "[VER:1.1f]",
             FirmwareDiag = "[DIAG:VER=1|UP=123|BOOT=1|RST=POR|IWDG=0|FAULT=0|PREV_UP=0]",
+            FirmwareSnapshot = "--- ? ---\n<Idle|MPos:0,0,0>\n--- $G ---\n[GC:G0 G54]",
             FirmwareSettings = "$0=10",
             UnhandledExceptionText = "System.InvalidOperationException: boom",
             AppLogEntries = new[] { "[10:00:00.000] [WARN] test" },
@@ -59,10 +60,12 @@ public class DiagnosticReportBundleTests
                 "app/app_log.txt",
                 "firmware/info.txt",
                 "firmware/diag.txt",
+                "firmware/snapshot.txt",
                 "firmware/settings.txt"
             });
 
-            bundle.GetPackageEntries().Should().Contain(e => e.RelativePath == "firmware/diag.txt" && e.Status == "포함됨");
+            bundle.GetEntryContent("firmware/snapshot.txt").Should().Contain("[GC:G0 G54]");
+            bundle.GetPackageEntries().Should().Contain(e => e.RelativePath == "firmware/snapshot.txt" && e.Status == "포함됨");
         }
         finally
         {

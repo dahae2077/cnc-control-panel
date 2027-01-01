@@ -59,10 +59,10 @@
                      TextChanged="OnNoteChanged" />
         </StackPanel>
 
-        <!-- Package entry list (summary only; exported as individual files in ZIP) -->
+        <!-- Package entry list (double-click to open individual file) -->
         <DockPanel Grid.Row="2" Margin="0,12,0,0">
             <TextBlock DockPanel.Dock="Top"
-                       Text="ZIP 압축에 포함될 진단 항목"
+                       Text="ZIP 압축에 포함될 진단 항목 (항목을 더블클릭하면 파일을 엽니다)"
                        Foreground="{DynamicResource AppTextSecondaryBrush}"
                        FontSize="12.5"
                        Margin="0,0,0,4" />
@@ -70,7 +70,8 @@
                       Background="{DynamicResource AppSurfaceBrush}"
                       Foreground="{DynamicResource AppTextPrimaryBrush}"
                       BorderBrush="{DynamicResource AppBorderBrush}"
-                      BorderThickness="1">
+                      BorderThickness="1"
+                      MouseDoubleClick="OnEntryDoubleClick">
                 <ListView.View>
                     <GridView>
                         <GridViewColumn Header="항목" Width="280" DisplayMemberBinding="{Binding Label}" />
@@ -124,16 +125,8 @@
                     Content="ZIP으로 저장..."
                     Height="34"
                     Padding="14,0"
-                    Margin="8,0,0,0"
                     IsEnabled="False"
                     Click="OnSaveClick" />
-            <Button x:Name="CopyButton"
-                    DockPanel.Dock="Right"
-                    Content="요약 복사"
-                    Height="34"
-                    Padding="14,0"
-                    IsEnabled="False"
-                    Click="OnCopyClick" />
         </DockPanel>
     </Grid>
 </Window>

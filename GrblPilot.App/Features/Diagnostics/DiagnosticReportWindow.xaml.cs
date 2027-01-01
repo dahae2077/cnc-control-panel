@@ -2,11 +2,15 @@
  * DiagnosticReportWindow.xaml.cs - part of GrblPilot App (WPF)
  *
  * Shared dialog for both manual firmware $DIAG exports and unhandled
- * control-panel exceptions. Shows package entries and saves them as a ZIP archive.
+ * control-panel exceptions. Shows package entries, opens individual files
+ * on double-click, and exports the bundle as a ZIP archive.
  */
 
+using System.Diagnostics;
 using System.IO;
+using System.Text;
 using System.Windows;
+using System.Windows.Input;
 using GrblPilot.App.Services;
 using GrblPilot.Core.Diagnostics;
 using Microsoft.Win32;
@@ -50,16 +54,44 @@ public partial class DiagnosticReportWindow : Window
     {
         bool consented = ConsentCheck.IsChecked == true;
         _bundle.UserConsent = consented;
-        CopyButton.IsEnabled = consented;
         SaveButton.IsEnabled = consented;
         SendButton.IsEnabled = false;
         EntriesList.ItemsSource = _bundle.GetPackageEntries();
     }
 
+    private void OnEntryDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (EntriesList.SelectedItem is not DiagnosticPackageEntry entry)
+            return;
+
+        string? content = _bundle.GetEntryContent(entry.RelativePath);
+        if (content is null)
+        {
+            StatusText.Text = $"열 수 있는 내용이 없습니다: {entry.RelativePath} ({entry.Status})";
+            return;
+        }
+
+        try
+        {
+            string previewPath = Path.Combine(_defaultLogDir, "preview", entry.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+            string? dir = Path.GetDirectoryName(previewPath);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
+
+            File.WriteAllText(previewPath, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            Process.Start(new ProcessStartInfo(previewPath) { UseShellExecute = true });
+            StatusText.Text = $"파일을 열었습니다: {entry.RelativePath}";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"파일 열기 실패: {ex.Message}";
+        }
+    }
+
     private async void OnRefreshFirmwareClick(object sender, RoutedEventArgs e)
     {
         RefreshButton.IsEnabled = false;
-        StatusText.Text = "펌웨어 진단 데이터($I, $DIAG, $$) 수집 중...";
+        StatusText.Text = "펌웨어 진단 데이터($I, $DIAG, ?/$G/$#, $$) 수집 중...";
         try
         {
             var refreshed = await _service.CollectAsync(
@@ -86,19 +118,6 @@ public partial class DiagnosticReportWindow : Window
         finally
         {
             RefreshButton.IsEnabled = _service.IsControllerConnected;
-        }
-    }
-
-    private void OnCopyClick(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            Clipboard.SetText(_bundle.BuildTextReport());
-            StatusText.Text = "요약 텍스트를 클립보드에 복사했습니다.";
-        }
-        catch (Exception ex)
-        {
-            StatusText.Text = $"복사 실패: {ex.Message}";
         }
     }
 
