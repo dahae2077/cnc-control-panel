@@ -146,6 +146,7 @@ public partial class MainViewModel : ObservableObject
 
         FollowTheMachineLine();
         FollowJogDefaults();
+        FollowDroDecimalPlaces();
         FollowJobLock();
         ShowTheLinkInTheTitle();
     }
@@ -221,6 +222,22 @@ public partial class MainViewModel : ObservableObject
                     ApplyJogDefaults();
                     break;
             }
+        };
+    }
+
+    /// <summary>
+    /// The DRO draws as many decimals as the application settings say, from the moment they change.
+    /// </summary>
+    private void FollowDroDecimalPlaces()
+    {
+        if (AppConfig is null)
+            return;
+
+        Status.Dro.DecimalPlaces = AppConfig.DroDecimalPlaces;
+        AppConfig.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AppConfigViewModel.DroDecimalPlaces))
+                Status.Dro.DecimalPlaces = AppConfig.DroDecimalPlaces;
         };
     }
 

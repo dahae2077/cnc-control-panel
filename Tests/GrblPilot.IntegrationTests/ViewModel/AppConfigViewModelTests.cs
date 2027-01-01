@@ -114,6 +114,7 @@ public class AppConfigViewModelTests
         vm.IsJogStepMode.Should().BeFalse();
         vm.DefaultStreamType.Should().Be(StreamType.Serial);
         vm.StartMaximized.Should().BeFalse();
+        vm.DroDecimalPlaces.Should().Be(3);
     }
 
     [Fact]
@@ -127,6 +128,7 @@ public class AppConfigViewModelTests
         vm.IsJogStepMode = false;
         vm.IsDarkTheme = true;
         vm.StartMaximized = true;
+        vm.DroDecimalPlaces = 2;
 
         vm.SaveConfigCommand.Execute(null);
 
@@ -137,6 +139,7 @@ public class AppConfigViewModelTests
         _config.Received(1).SetBool("AppConfig", "IsJogStepMode", false);
         _config.Received(1).SetBool("AppConfig", "IsDarkTheme", true);
         _config.Received(1).SetBool("AppConfig", "StartMaximized", true);
+        _config.Received(1).SetInt("AppConfig", "DroDecimalPlaces", 2);
         _config.Received(1).Save();
     }
 
@@ -176,6 +179,36 @@ public class AppConfigViewModelTests
         vm.DefaultJogStepIndex.Should().Be(4);
         vm.IsJogContinuousMode.Should().BeTrue();
         vm.StartMaximized.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(1, 1)]
+    [InlineData(99, 4)]
+    public void LoadConfig_KeepsTheDroDecimalPlacesInRange(int stored, int expected)
+    {
+        _config.GetInt("AppConfig", "DroDecimalPlaces", Arg.Any<int>()).Returns(stored);
+
+        Create().DroDecimalPlaces.Should().Be(expected);
+    }
+
+    [Fact]
+    public void DroDecimalChoices_AreIndexedByDecimalPlaces()
+    {
+        Create().DroDecimalChoices.Should().Equal("0", "0.0", "0.00", "0.000", "0.0000");
+    }
+
+    [Fact]
+    public void DiscardChanges_RestoresTheDroDecimalPlaces()
+    {
+        var vm = Create();
+        vm.DroDecimalPlaces = 1;
+        vm.HasUnsavedChanges.Should().BeTrue();
+
+        vm.DiscardChanges();
+
+        vm.DroDecimalPlaces.Should().Be(3);
+        vm.HasUnsavedChanges.Should().BeFalse();
     }
 
     // ── Language selection ──────────────────────────────

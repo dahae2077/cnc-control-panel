@@ -311,6 +311,7 @@
     <sys:String x:Key="App_ThemeLight">Light</sys:String>
     <sys:String x:Key="App_ThemeDark">Dark</sys:String>
     <sys:String x:Key="App_StartMaximized">Start maximized</sys:String>
+    <sys:String x:Key="App_DroDecimalPlaces">DRO decimal places</sys:String>
     <sys:String x:Key="App_JogModeStep">Step</sys:String>
     <sys:String x:Key="App_JogModeContinuous">Continuous</sys:String>
     <sys:String x:Key="App_Baud">Baud:</sys:String>

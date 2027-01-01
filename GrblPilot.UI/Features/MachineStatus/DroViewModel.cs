@@ -113,6 +113,20 @@ public sealed partial class DroViewModel : ObservableObject
         _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
     }
 
+    // ── How many decimals the DRO draws ─────────────────
+
+    /// <summary>
+    /// Decimal places of every DRO coordinate (application settings). Display only: the coordinates
+    /// themselves keep the full value the controller reported.
+    /// </summary>
+    public int DecimalPlaces
+    {
+        get => _decimalPlaces;
+        set => SetProperty(ref _decimalPlaces, DroCoordinateFormat.ClampDecimalPlaces(value));
+    }
+
+    private int _decimalPlaces = DroCoordinateFormat.DefaultDecimalPlaces;
+
     // ── Work coordinates as the DRO draws them ──────────
 
     [ObservableProperty]
