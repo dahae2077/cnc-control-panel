@@ -10,6 +10,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
+using GrblPilot.UI.Features.MachineStatus;
 
 namespace GrblPilot.App.Converters;
 
@@ -161,50 +162,40 @@ public sealed class StringToPointCollectionConverter : IValueConverter
 }
 
 /// <summary>
-/// Formats a DRO coordinate with 3 fixed decimal places and a space-padded integer part so
-/// monospaced digits and decimal points never shift.
+/// Formats a DRO coordinate: the first value is the coordinate, the second the number of decimal
+/// places the operator chose (<c>DroViewModel.DecimalPlaces</c>). The text itself is
+/// <see cref="DroCoordinateFormat"/>'s.
 /// <list type="bullet">
 /// <item><description>Default (linear axes): sign plus 4 integer digits (5 chars, e.g. <c>"-1234.567"</c>).</description></item>
 /// <item><description><c>ConverterParameter="rotary"</c>: sign plus 3 integer digits (4 chars, e.g. <c>"-360.000"</c>).</description></item>
-/// <item><description><c>ConverterParameter="°"</c>: sign plus 3 integer digits with a trailing <c>°</c> suffix.</description></item>
+/// <item><description><c>ConverterParameter="plain"</c>: no padding (the small machine position line).</description></item>
 /// </list>
 /// </summary>
-public sealed class DroCoordinateConverter : IValueConverter
+public sealed class DroCoordinateConverter : IMultiValueConverter
 {
     private const int LinearMinIntegerWidth = 5;
     private const int RotaryMinIntegerWidth = 4;
 
     /// <inheritdoc />
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    public object Convert(object[] values, Type targetType, object? parameter, CultureInfo culture)
     {
-        double number = value switch
+        // Either value is UnsetValue while the view has no DataContext yet: draw nothing.
+        if (values is not [double number, int decimalPlaces])
+            return DependencyProperty.UnsetValue;
+
+        int minIntegerWidth = (parameter as string) switch
         {
-            double d => d,
-            float f => f,
-            decimal m => (double)m,
-            int i => i,
-            long l => l,
-            _ => 0d
+            "plain" => 0,
+            "rotary" => RotaryMinIntegerWidth,
+            _ => LinearMinIntegerWidth
         };
 
-        string param = parameter as string ?? string.Empty;
-        bool isRotary = param is "rotary" or "°";
-        int minIntegerWidth = isRotary ? RotaryMinIntegerWidth : LinearMinIntegerWidth;
-
-        string formatted = number.ToString("F3", culture);
-        string decimalSeparator = culture.NumberFormat.NumberDecimalSeparator;
-        int separatorIndex = formatted.IndexOf(decimalSeparator, StringComparison.Ordinal);
-        int integerLength = separatorIndex >= 0 ? separatorIndex : formatted.Length;
-
-        if (integerLength < minIntegerWidth)
-            formatted = formatted.PadLeft(formatted.Length + (minIntegerWidth - integerLength), ' ');
-
-        return param == "°" ? formatted + "°" : formatted;
+        return DroCoordinateFormat.Format(number, decimalPlaces, minIntegerWidth, culture);
     }
 
     /// <inheritdoc />
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
-        => DependencyProperty.UnsetValue;
+    public object[] ConvertBack(object? value, Type[] targetTypes, object? parameter, CultureInfo culture)
+        => throw new NotSupportedException("The DRO is display only.");
 }
 
 /// <summary>

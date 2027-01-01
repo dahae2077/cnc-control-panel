@@ -103,18 +103,30 @@
                                            Foreground="{DynamicResource AxisXBrush}" />
                             </Viewbox>
                             <Viewbox Grid.Row="0" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Status.Dro.PosX, Converter={StaticResource DroCoordinate}}"
-                                           FontFamily="Consolas" FontSize="52" FontWeight="Bold"
+                                <TextBlock FontFamily="Consolas" FontSize="52" FontWeight="Bold"
                                            Foreground="{DynamicResource AppTextPrimaryBrush}"
                                            TextAlignment="Right"
-                                           AutomationProperties.AutomationId="jogdro.strip.text.x" />
+                                           AutomationProperties.AutomationId="jogdro.strip.text.x">
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource DroCoordinate}">
+                                            <Binding Path="Status.Dro.PosX" />
+                                            <Binding Path="Status.Dro.DecimalPlaces" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
                             </Viewbox>
                             <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
-                                       Text="{Binding Status.Dro.MposX, StringFormat='M {0:F3}'}"
                                        FontFamily="Consolas" FontSize="15"
                                        Foreground="{DynamicResource AppTextDimBrush}"
                                        TextAlignment="Right" Margin="0,-4,0,0"
-                                       AutomationProperties.AutomationId="jogdro.strip.mpos.x" />
+                                       AutomationProperties.AutomationId="jogdro.strip.mpos.x">
+                                <TextBlock.Text>
+                                    <MultiBinding Converter="{StaticResource DroCoordinate}" ConverterParameter="plain" StringFormat="M {0}">
+                                        <Binding Path="Status.Dro.MposX" />
+                                        <Binding Path="Status.Dro.DecimalPlaces" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
                         </Grid>
                     </Button>
                     <controls:JogButton Grid.Column="3" Content="+X" Margin="3,2,4,2"
@@ -160,18 +172,30 @@
                                            Foreground="{DynamicResource AxisYBrush}" />
                             </Viewbox>
                             <Viewbox Grid.Row="0" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Status.Dro.PosY, Converter={StaticResource DroCoordinate}}"
-                                           FontFamily="Consolas" FontSize="52" FontWeight="Bold"
+                                <TextBlock FontFamily="Consolas" FontSize="52" FontWeight="Bold"
                                            Foreground="{DynamicResource AppTextPrimaryBrush}"
                                            TextAlignment="Right"
-                                           AutomationProperties.AutomationId="jogdro.strip.text.y" />
+                                           AutomationProperties.AutomationId="jogdro.strip.text.y">
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource DroCoordinate}">
+                                            <Binding Path="Status.Dro.PosY" />
+                                            <Binding Path="Status.Dro.DecimalPlaces" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
                             </Viewbox>
                             <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
-                                       Text="{Binding Status.Dro.MposY, StringFormat='M {0:F3}'}"
                                        FontFamily="Consolas" FontSize="15"
                                        Foreground="{DynamicResource AppTextDimBrush}"
                                        TextAlignment="Right" Margin="0,-4,0,0"
-                                       AutomationProperties.AutomationId="jogdro.strip.mpos.y" />
+                                       AutomationProperties.AutomationId="jogdro.strip.mpos.y">
+                                <TextBlock.Text>
+                                    <MultiBinding Converter="{StaticResource DroCoordinate}" ConverterParameter="plain" StringFormat="M {0}">
+                                        <Binding Path="Status.Dro.MposY" />
+                                        <Binding Path="Status.Dro.DecimalPlaces" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
                         </Grid>
                     </Button>
                     <controls:JogButton Grid.Column="3" Content="+Y" Margin="3,2,4,2"
@@ -217,18 +241,30 @@
                                            Foreground="{DynamicResource AxisZBrush}" />
                             </Viewbox>
                             <Viewbox Grid.Row="0" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Status.Dro.PosZ, Converter={StaticResource DroCoordinate}}"
-                                           FontFamily="Consolas" FontSize="52" FontWeight="Bold"
+                                <TextBlock FontFamily="Consolas" FontSize="52" FontWeight="Bold"
                                            Foreground="{DynamicResource AppTextPrimaryBrush}"
                                            TextAlignment="Right"
-                                           AutomationProperties.AutomationId="jogdro.strip.text.z" />
+                                           AutomationProperties.AutomationId="jogdro.strip.text.z">
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource DroCoordinate}">
+                                            <Binding Path="Status.Dro.PosZ" />
+                                            <Binding Path="Status.Dro.DecimalPlaces" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
                             </Viewbox>
                             <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
-                                       Text="{Binding Status.Dro.MposZ, StringFormat='M {0:F3}'}"
                                        FontFamily="Consolas" FontSize="15"
                                        Foreground="{DynamicResource AppTextDimBrush}"
                                        TextAlignment="Right" Margin="0,-4,0,0"
-                                       AutomationProperties.AutomationId="jogdro.strip.mpos.z" />
+                                       AutomationProperties.AutomationId="jogdro.strip.mpos.z">
+                                <TextBlock.Text>
+                                    <MultiBinding Converter="{StaticResource DroCoordinate}" ConverterParameter="plain" StringFormat="M {0}">
+                                        <Binding Path="Status.Dro.MposZ" />
+                                        <Binding Path="Status.Dro.DecimalPlaces" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
                         </Grid>
                     </Button>
                     <controls:JogButton Grid.Column="3" Content="+Z" Margin="3,2,4,2"
@@ -287,22 +323,34 @@
                                 </Viewbox>
                                 <Viewbox Grid.Row="0" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding Status.Dro.PosA, Converter={StaticResource DroCoordinate}, ConverterParameter=rotary}"
-                                                   FontFamily="Consolas" FontSize="52" FontWeight="Bold"
+                                        <TextBlock FontFamily="Consolas" FontSize="52" FontWeight="Bold"
                                                    Foreground="{DynamicResource AppTextPrimaryBrush}"
                                                    TextAlignment="Right"
-                                                   AutomationProperties.AutomationId="jogdro.strip.text.a" />
+                                                   AutomationProperties.AutomationId="jogdro.strip.text.a">
+                                            <TextBlock.Text>
+                                                <MultiBinding Converter="{StaticResource DroCoordinate}" ConverterParameter="rotary">
+                                                    <Binding Path="Status.Dro.PosA" />
+                                                    <Binding Path="Status.Dro.DecimalPlaces" />
+                                                </MultiBinding>
+                                            </TextBlock.Text>
+                                        </TextBlock>
                                         <TextBlock Text="°" FontFamily="Consolas" FontSize="26" FontWeight="Bold"
                                                    Foreground="{DynamicResource AppTextMutedBrush}"
                                                    VerticalAlignment="Top" Margin="1,6,0,0" />
                                     </StackPanel>
                                 </Viewbox>
                                 <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
-                                           Text="{Binding Status.Dro.MposA, StringFormat='M {0:F3}'}"
                                            FontFamily="Consolas" FontSize="15"
                                            Foreground="{DynamicResource AppTextDimBrush}"
                                            TextAlignment="Right" Margin="0,-4,0,0"
-                                           AutomationProperties.AutomationId="jogdro.strip.mpos.a" />
+                                           AutomationProperties.AutomationId="jogdro.strip.mpos.a">
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource DroCoordinate}" ConverterParameter="plain" StringFormat="M {0}">
+                                            <Binding Path="Status.Dro.MposA" />
+                                            <Binding Path="Status.Dro.DecimalPlaces" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
                             </Grid>
                         </Button>
                         <controls:JogButton Grid.Column="3" Content="+A" Margin="3,2,4,2"
@@ -350,22 +398,34 @@
                                 </Viewbox>
                                 <Viewbox Grid.Row="0" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding Status.Dro.PosB, Converter={StaticResource DroCoordinate}, ConverterParameter=rotary}"
-                                                   FontFamily="Consolas" FontSize="52" FontWeight="Bold"
+                                        <TextBlock FontFamily="Consolas" FontSize="52" FontWeight="Bold"
                                                    Foreground="{DynamicResource AppTextPrimaryBrush}"
                                                    TextAlignment="Right"
-                                                   AutomationProperties.AutomationId="jogdro.strip.text.b" />
+                                                   AutomationProperties.AutomationId="jogdro.strip.text.b">
+                                            <TextBlock.Text>
+                                                <MultiBinding Converter="{StaticResource DroCoordinate}" ConverterParameter="rotary">
+                                                    <Binding Path="Status.Dro.PosB" />
+                                                    <Binding Path="Status.Dro.DecimalPlaces" />
+                                                </MultiBinding>
+                                            </TextBlock.Text>
+                                        </TextBlock>
                                         <TextBlock Text="°" FontFamily="Consolas" FontSize="26" FontWeight="Bold"
                                                    Foreground="{DynamicResource AppTextMutedBrush}"
                                                    VerticalAlignment="Top" Margin="1,6,0,0" />
                                     </StackPanel>
                                 </Viewbox>
                                 <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
-                                           Text="{Binding Status.Dro.MposB, StringFormat='M {0:F3}'}"
                                            FontFamily="Consolas" FontSize="15"
                                            Foreground="{DynamicResource AppTextDimBrush}"
                                            TextAlignment="Right" Margin="0,-4,0,0"
-                                           AutomationProperties.AutomationId="jogdro.strip.mpos.b" />
+                                           AutomationProperties.AutomationId="jogdro.strip.mpos.b">
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource DroCoordinate}" ConverterParameter="plain" StringFormat="M {0}">
+                                            <Binding Path="Status.Dro.MposB" />
+                                            <Binding Path="Status.Dro.DecimalPlaces" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
                             </Grid>
                         </Button>
                         <controls:JogButton Grid.Column="3" Content="+B" Margin="3,2,4,2"
@@ -413,22 +473,34 @@
                                 </Viewbox>
                                 <Viewbox Grid.Row="0" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding Status.Dro.PosC, Converter={StaticResource DroCoordinate}, ConverterParameter=rotary}"
-                                                   FontFamily="Consolas" FontSize="52" FontWeight="Bold"
+                                        <TextBlock FontFamily="Consolas" FontSize="52" FontWeight="Bold"
                                                    Foreground="{DynamicResource AppTextPrimaryBrush}"
                                                    TextAlignment="Right"
-                                                   AutomationProperties.AutomationId="jogdro.strip.text.c" />
+                                                   AutomationProperties.AutomationId="jogdro.strip.text.c">
+                                            <TextBlock.Text>
+                                                <MultiBinding Converter="{StaticResource DroCoordinate}" ConverterParameter="rotary">
+                                                    <Binding Path="Status.Dro.PosC" />
+                                                    <Binding Path="Status.Dro.DecimalPlaces" />
+                                                </MultiBinding>
+                                            </TextBlock.Text>
+                                        </TextBlock>
                                         <TextBlock Text="°" FontFamily="Consolas" FontSize="26" FontWeight="Bold"
                                                    Foreground="{DynamicResource AppTextMutedBrush}"
                                                    VerticalAlignment="Top" Margin="1,6,0,0" />
                                     </StackPanel>
                                 </Viewbox>
                                 <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
-                                           Text="{Binding Status.Dro.MposC, StringFormat='M {0:F3}'}"
                                            FontFamily="Consolas" FontSize="15"
                                            Foreground="{DynamicResource AppTextDimBrush}"
                                            TextAlignment="Right" Margin="0,-4,0,0"
-                                           AutomationProperties.AutomationId="jogdro.strip.mpos.c" />
+                                           AutomationProperties.AutomationId="jogdro.strip.mpos.c">
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource DroCoordinate}" ConverterParameter="plain" StringFormat="M {0}">
+                                            <Binding Path="Status.Dro.MposC" />
+                                            <Binding Path="Status.Dro.DecimalPlaces" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
                             </Grid>
                         </Button>
                         <controls:JogButton Grid.Column="3" Content="+C" Margin="3,2,4,2"

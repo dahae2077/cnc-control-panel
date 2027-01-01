@@ -22,7 +22,7 @@
     <converters:StepSelectorTrackConverter x:Key="StepSelectorTrack" />
     <!-- Parses invariant-culture point strings from framework-independent graph ViewModels. -->
     <converters:StringToPointCollectionConverter x:Key="StringToPoints" />
-    <!-- Formats DRO coordinates with 3 decimals and a space-padded 4-char integer part. -->
+    <!-- Formats DRO coordinates with the operator's decimal places and a space-padded integer part. -->
     <converters:DroCoordinateConverter x:Key="DroCoordinate" />
     <!-- Scales font size proportionally to a container's ActualHeight (parameter: "ratio,min,max"). -->
     <converters:HeightToFontSizeConverter x:Key="HeightToFontSize" />

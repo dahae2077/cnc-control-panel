@@ -29,11 +29,17 @@
                            Foreground="{DynamicResource AxisXBrush}" VerticalAlignment="Center" />
                 <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource DroValueWell}" Margin="4,0">
                     <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Right">
-                        <TextBlock Text="{Binding Dro.PosX, Converter={StaticResource DroCoordinate}}"
-                                   FontFamily="Consolas" FontSize="48" FontWeight="Bold"
+                        <TextBlock FontFamily="Consolas" FontSize="48" FontWeight="Bold"
                                    Foreground="{DynamicResource AppTextPrimaryBrush}"
                                    TextAlignment="Right" VerticalAlignment="Center"
-                                   AutomationProperties.AutomationId="dro.text.x" />
+                                   AutomationProperties.AutomationId="dro.text.x">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource DroCoordinate}">
+                                    <Binding Path="Dro.PosX" />
+                                    <Binding Path="Dro.DecimalPlaces" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
                     </Viewbox>
                 </Border>
                 <Button Grid.Row="0" Grid.Column="2" Content="0" Style="{StaticResource DroZeroButton}"
@@ -41,10 +47,17 @@
                         ToolTip="{DynamicResource DRO_ZeroX}"
                         AutomationProperties.AutomationId="dro.button.zero.x" />
 
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposX, StringFormat='M  {0:F3}'}"
+                <TextBlock Grid.Row="1" Grid.Column="1"
                            FontFamily="Consolas" FontSize="15" Foreground="{DynamicResource AppTextDimBrush}"
                            TextAlignment="Right" Margin="4,1,4,0"
-                           AutomationProperties.AutomationId="dro.text.mpos.x" />
+                           AutomationProperties.AutomationId="dro.text.mpos.x">
+                    <TextBlock.Text>
+                        <MultiBinding Converter="{StaticResource DroCoordinate}" ConverterParameter="plain" StringFormat="M  {0}">
+                            <Binding Path="Dro.MposX" />
+                            <Binding Path="Dro.DecimalPlaces" />
+                        </MultiBinding>
+                    </TextBlock.Text>
+                </TextBlock>
             </Grid>
 
             <!-- ── Y ── -->
@@ -63,11 +76,17 @@
                            Foreground="{DynamicResource AxisYBrush}" VerticalAlignment="Center" />
                 <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource DroValueWell}" Margin="4,0">
                     <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Right">
-                        <TextBlock Text="{Binding Dro.PosY, Converter={StaticResource DroCoordinate}}"
-                                   FontFamily="Consolas" FontSize="48" FontWeight="Bold"
+                        <TextBlock FontFamily="Consolas" FontSize="48" FontWeight="Bold"
                                    Foreground="{DynamicResource AppTextPrimaryBrush}"
                                    TextAlignment="Right" VerticalAlignment="Center"
-                                   AutomationProperties.AutomationId="dro.text.y" />
+                                   AutomationProperties.AutomationId="dro.text.y">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource DroCoordinate}">
+                                    <Binding Path="Dro.PosY" />
+                                    <Binding Path="Dro.DecimalPlaces" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
                     </Viewbox>
                 </Border>
                 <Button Grid.Row="0" Grid.Column="2" Content="0" Style="{StaticResource DroZeroButton}"
@@ -75,10 +94,17 @@
                         ToolTip="{DynamicResource DRO_ZeroY}"
                         AutomationProperties.AutomationId="dro.button.zero.y" />
 
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposY, StringFormat='M  {0:F3}'}"
+                <TextBlock Grid.Row="1" Grid.Column="1"
                            FontFamily="Consolas" FontSize="15" Foreground="{DynamicResource AppTextDimBrush}"
                            TextAlignment="Right" Margin="4,1,4,0"
-                           AutomationProperties.AutomationId="dro.text.mpos.y" />
+                           AutomationProperties.AutomationId="dro.text.mpos.y">
+                    <TextBlock.Text>
+                        <MultiBinding Converter="{StaticResource DroCoordinate}" ConverterParameter="plain" StringFormat="M  {0}">
+                            <Binding Path="Dro.MposY" />
+                            <Binding Path="Dro.DecimalPlaces" />
+                        </MultiBinding>
+                    </TextBlock.Text>
+                </TextBlock>
             </Grid>
 
             <!-- ── Z ── -->
@@ -97,11 +123,17 @@
                            Foreground="{DynamicResource AxisZBrush}" VerticalAlignment="Center" />
                 <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource DroValueWell}" Margin="4,0">
                     <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Right">
-                        <TextBlock Text="{Binding Dro.PosZ, Converter={StaticResource DroCoordinate}}"
-                                   FontFamily="Consolas" FontSize="48" FontWeight="Bold"
+                        <TextBlock FontFamily="Consolas" FontSize="48" FontWeight="Bold"
                                    Foreground="{DynamicResource AppTextPrimaryBrush}"
                                    TextAlignment="Right" VerticalAlignment="Center"
-                                   AutomationProperties.AutomationId="dro.text.z" />
+                                   AutomationProperties.AutomationId="dro.text.z">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource DroCoordinate}">
+                                    <Binding Path="Dro.PosZ" />
+                                    <Binding Path="Dro.DecimalPlaces" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
                     </Viewbox>
                 </Border>
                 <Button Grid.Row="0" Grid.Column="2" Content="0" Style="{StaticResource DroZeroButton}"
@@ -109,10 +141,17 @@
                         ToolTip="{DynamicResource DRO_ZeroZ}"
                         AutomationProperties.AutomationId="dro.button.zero.z" />
 
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposZ, StringFormat='M  {0:F3}'}"
+                <TextBlock Grid.Row="1" Grid.Column="1"
                            FontFamily="Consolas" FontSize="15" Foreground="{DynamicResource AppTextDimBrush}"
                            TextAlignment="Right" Margin="4,1,4,0"
-                           AutomationProperties.AutomationId="dro.text.mpos.z" />
+                           AutomationProperties.AutomationId="dro.text.mpos.z">
+                    <TextBlock.Text>
+                        <MultiBinding Converter="{StaticResource DroCoordinate}" ConverterParameter="plain" StringFormat="M  {0}">
+                            <Binding Path="Dro.MposZ" />
+                            <Binding Path="Dro.DecimalPlaces" />
+                        </MultiBinding>
+                    </TextBlock.Text>
+                </TextBlock>
             </Grid>
 
             <!-- ── A (rotary) — only on a machine that has one ── -->
@@ -132,11 +171,17 @@
                            Foreground="{DynamicResource AxisABrush}" VerticalAlignment="Center" />
                 <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource DroValueWell}" Margin="4,0">
                     <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Right">
-                        <TextBlock Text="{Binding Dro.PosA, Converter={StaticResource DroCoordinate}}"
-                                   FontFamily="Consolas" FontSize="48" FontWeight="Bold"
+                        <TextBlock FontFamily="Consolas" FontSize="48" FontWeight="Bold"
                                    Foreground="{DynamicResource AppTextPrimaryBrush}"
                                    TextAlignment="Right" VerticalAlignment="Center"
-                                   AutomationProperties.AutomationId="dro.text.a" />
+                                   AutomationProperties.AutomationId="dro.text.a">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource DroCoordinate}">
+                                    <Binding Path="Dro.PosA" />
+                                    <Binding Path="Dro.DecimalPlaces" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
                     </Viewbox>
                 </Border>
                 <Button Grid.Row="0" Grid.Column="2" Content="0" Style="{StaticResource DroZeroButton}"
@@ -145,10 +190,17 @@
                         ToolTip="{DynamicResource DRO_ZeroA}"
                         AutomationProperties.AutomationId="dro.button.zero.a" />
 
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposA, StringFormat='M  {0:F3}'}"
+                <TextBlock Grid.Row="1" Grid.Column="1"
                            FontFamily="Consolas" FontSize="15" Foreground="{DynamicResource AppTextDimBrush}"
                            TextAlignment="Right" Margin="4,1,4,0"
-                           AutomationProperties.AutomationId="dro.text.mpos.a" />
+                           AutomationProperties.AutomationId="dro.text.mpos.a">
+                    <TextBlock.Text>
+                        <MultiBinding Converter="{StaticResource DroCoordinate}" ConverterParameter="plain" StringFormat="M  {0}">
+                            <Binding Path="Dro.MposA" />
+                            <Binding Path="Dro.DecimalPlaces" />
+                        </MultiBinding>
+                    </TextBlock.Text>
+                </TextBlock>
             </Grid>
 
             <!-- ── B (rotary) — only on a machine that has one ── -->
@@ -168,11 +220,17 @@
                            Foreground="{DynamicResource AxisBBrush}" VerticalAlignment="Center" />
                 <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource DroValueWell}" Margin="4,0">
                     <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Right">
-                        <TextBlock Text="{Binding Dro.PosB, Converter={StaticResource DroCoordinate}}"
-                                   FontFamily="Consolas" FontSize="48" FontWeight="Bold"
+                        <TextBlock FontFamily="Consolas" FontSize="48" FontWeight="Bold"
                                    Foreground="{DynamicResource AppTextPrimaryBrush}"
                                    TextAlignment="Right" VerticalAlignment="Center"
-                                   AutomationProperties.AutomationId="dro.text.b" />
+                                   AutomationProperties.AutomationId="dro.text.b">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource DroCoordinate}">
+                                    <Binding Path="Dro.PosB" />
+                                    <Binding Path="Dro.DecimalPlaces" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
                     </Viewbox>
                 </Border>
                 <Button Grid.Row="0" Grid.Column="2" Content="0" Style="{StaticResource DroZeroButton}"
@@ -181,10 +239,17 @@
                         ToolTip="{DynamicResource DRO_ZeroB}"
                         AutomationProperties.AutomationId="dro.button.zero.b" />
 
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposB, StringFormat='M  {0:F3}'}"
+                <TextBlock Grid.Row="1" Grid.Column="1"
                            FontFamily="Consolas" FontSize="15" Foreground="{DynamicResource AppTextDimBrush}"
                            TextAlignment="Right" Margin="4,1,4,0"
-                           AutomationProperties.AutomationId="dro.text.mpos.b" />
+                           AutomationProperties.AutomationId="dro.text.mpos.b">
+                    <TextBlock.Text>
+                        <MultiBinding Converter="{StaticResource DroCoordinate}" ConverterParameter="plain" StringFormat="M  {0}">
+                            <Binding Path="Dro.MposB" />
+                            <Binding Path="Dro.DecimalPlaces" />
+                        </MultiBinding>
+                    </TextBlock.Text>
+                </TextBlock>
             </Grid>
 
             <!-- ── C (rotary) — only on a machine that has one ── -->
@@ -204,11 +269,17 @@
                            Foreground="{DynamicResource AxisCBrush}" VerticalAlignment="Center" />
                 <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource DroValueWell}" Margin="4,0">
                     <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Right">
-                        <TextBlock Text="{Binding Dro.PosC, Converter={StaticResource DroCoordinate}}"
-                                   FontFamily="Consolas" FontSize="48" FontWeight="Bold"
+                        <TextBlock FontFamily="Consolas" FontSize="48" FontWeight="Bold"
                                    Foreground="{DynamicResource AppTextPrimaryBrush}"
                                    TextAlignment="Right" VerticalAlignment="Center"
-                                   AutomationProperties.AutomationId="dro.text.c" />
+                                   AutomationProperties.AutomationId="dro.text.c">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource DroCoordinate}">
+                                    <Binding Path="Dro.PosC" />
+                                    <Binding Path="Dro.DecimalPlaces" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
                     </Viewbox>
                 </Border>
                 <Button Grid.Row="0" Grid.Column="2" Content="0" Style="{StaticResource DroZeroButton}"
@@ -217,10 +288,17 @@
                         ToolTip="{DynamicResource DRO_ZeroC}"
                         AutomationProperties.AutomationId="dro.button.zero.c" />
 
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposC, StringFormat='M  {0:F3}'}"
+                <TextBlock Grid.Row="1" Grid.Column="1"
                            FontFamily="Consolas" FontSize="15" Foreground="{DynamicResource AppTextDimBrush}"
                            TextAlignment="Right" Margin="4,1,4,0"
-                           AutomationProperties.AutomationId="dro.text.mpos.c" />
+                           AutomationProperties.AutomationId="dro.text.mpos.c">
+                    <TextBlock.Text>
+                        <MultiBinding Converter="{StaticResource DroCoordinate}" ConverterParameter="plain" StringFormat="M  {0}">
+                            <Binding Path="Dro.MposC" />
+                            <Binding Path="Dro.DecimalPlaces" />
+                        </MultiBinding>
+                    </TextBlock.Text>
+                </TextBlock>
             </Grid>
         </StackPanel>
     </Border>

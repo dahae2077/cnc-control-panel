@@ -47,6 +47,18 @@ public class ShellFeaturesTests
         features.Require<ConnectionViewModel>().Should().NotBeNull();
     }
 
+    [Fact]
+    public void TheDroDecimalPlaces_FollowTheApplicationSettings()
+    {
+        using ServiceProvider provider = SharedComposition.Create().BuildServiceProvider();
+        var main = provider.GetRequiredService<MainViewModel>();
+        main.Status.Dro.DecimalPlaces.Should().Be(main.AppConfig!.DroDecimalPlaces);
+
+        main.AppConfig.DroDecimalPlaces = 1;
+
+        main.Status.Dro.DecimalPlaces.Should().Be(1, "the DRO redraws at once, not after a restart");
+    }
+
     /// <summary>
     /// Every ViewModel the shell exposes is composed from a registered feature. A property added
     /// without its feature module — or a feature dropped from <c>FeatureModules.All</c> — fails here

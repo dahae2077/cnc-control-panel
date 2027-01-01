@@ -7,11 +7,14 @@
  */
 
 using System.Globalization;
+using System.IO;
 using System.Text.RegularExpressions;
 using System.Windows.Controls;
 using GrblPilot.App.Controls;
+using GrblPilot.App.Services;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Protocol;
+using GrblPilot.UI.Features.AppConfig;
 using GrblPilot.UI.Features.Jog;
 using Xunit.Abstractions;
 
@@ -97,6 +100,55 @@ public sealed class JogDroUiTests(ITestOutputHelper output) : UiTestBase(output)
             AssertDroText(session, "jogdro.strip.mpos.x", 0.0);
             AssertDroText(session, "jogdro.strip.text.x", 0.0);
         });
+
+    [Fact]
+    public void Dro_DrawsTheDecimalPlacesChosenInTheApplicationSettings()
+    {
+        // Saving must not touch the operator's own settings file on this computer.
+        string configPath = Path.Combine(Path.GetTempPath(), $"grblpilot-dro-{Guid.NewGuid():N}.json");
+
+        RunScenario("dro-decimal-places", (session, artifacts) =>
+        {
+            if (session.Main.MainTabIndex != 0)
+                session.Ui.SelectTab("shell.tab.grbl");
+
+            session.Status.OnStatusReportReceived(GrblStateParser.ParseStatus(
+                "<Idle|MPos:12.345,-0.004,3.210|WCO:2.000,0.000,0.500|Bf:100,1023|FS:0,0>"));
+
+            session.Ui.RunModal(
+                () =>
+                {
+                    session.Ui.Invoke("shell.menu.settings");
+                    session.Ui.Invoke("shell.menu.settings.app");
+                },
+                window =>
+                {
+                    session.Ui.Pump();
+                    var dialogUi = new Ui(window);
+                    dialogUi.Require<ComboBox>("appconfig.combo.droDecimals").SelectedIndex = 1;
+                    session.Ui.Pump();
+                    dialogUi.Invoke("appconfig.button.save");
+                    session.Ui.Pump();
+                    dialogUi.CaptureElement("appconfig.view",
+                        artifacts.ScreenPath.Replace(".png", "-settings.png", StringComparison.Ordinal));
+                });
+            session.Ui.Pump();
+
+            session.Ui.Text("jogdro.strip.text.x")!.Trim().Should().Be("10.3");
+            session.Ui.Text("jogdro.strip.mpos.x").Should().Be("M 12.3");
+            session.Ui.Text("jogdro.strip.text.y")!.Trim().Should().Be("0.0", "a rounded zero has no sign");
+            session.Ui.Capture(artifacts.ScreenPath);
+
+            new AppConfigService(filePath: configPath).GetInt("AppConfig", "DroDecimalPlaces")
+                .Should().Be(1, "the choice survives a restart");
+
+            session.Main.AppConfig!.DroDecimalPlaces = 3;
+            session.Ui.Pump();
+            session.Ui.Text("jogdro.strip.text.x")!.Trim().Should().Be("10.345", "only the text was shortened");
+        }, services => services.AddSingleton<IAppConfigService>(_ => new AppConfigService(filePath: configPath)));
+
+        File.Delete(configPath);
+    }
 
     [Fact]
     public void RapidRepeatedJogClicks_AllReachFirmwareAndUpdateDro() =>
