@@ -2,11 +2,10 @@
  * DiagnosticReportWindow.xaml.cs - part of GrblPilot App (WPF)
  *
  * Shared dialog for both manual firmware $DIAG exports and unhandled
- * control-panel exceptions.
+ * control-panel exceptions. Shows package entries and saves them as a ZIP archive.
  */
 
 using System.IO;
-using System.Text;
 using System.Windows;
 using GrblPilot.App.Services;
 using GrblPilot.Core.Diagnostics;
@@ -38,13 +37,13 @@ public partial class DiagnosticReportWindow : Window
         TitleText.Text = _bundle.Title;
         SummaryText.Text = _bundle.Summary;
         RefreshButton.IsEnabled = _service.IsControllerConnected;
-        PreviewBox.Text = _bundle.BuildTextReport();
+        EntriesList.ItemsSource = _bundle.GetPackageEntries();
     }
 
     private void OnNoteChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
         _bundle.UserNote = NoteBox.Text ?? string.Empty;
-        PreviewBox.Text = _bundle.BuildTextReport();
+        EntriesList.ItemsSource = _bundle.GetPackageEntries();
     }
 
     private void OnConsentChanged(object sender, RoutedEventArgs e)
@@ -53,9 +52,8 @@ public partial class DiagnosticReportWindow : Window
         _bundle.UserConsent = consented;
         CopyButton.IsEnabled = consented;
         SaveButton.IsEnabled = consented;
-        // Send button stays disabled until a transport endpoint is wired.
         SendButton.IsEnabled = false;
-        PreviewBox.Text = _bundle.BuildTextReport();
+        EntriesList.ItemsSource = _bundle.GetPackageEntries();
     }
 
     private async void OnRefreshFirmwareClick(object sender, RoutedEventArgs e)
@@ -96,7 +94,7 @@ public partial class DiagnosticReportWindow : Window
         try
         {
             Clipboard.SetText(_bundle.BuildTextReport());
-            StatusText.Text = "클립보드에 복사했습니다.";
+            StatusText.Text = "요약 텍스트를 클립보드에 복사했습니다.";
         }
         catch (Exception ex)
         {
@@ -109,10 +107,10 @@ public partial class DiagnosticReportWindow : Window
         Directory.CreateDirectory(_defaultLogDir);
         var dlg = new SaveFileDialog
         {
-            Title = "진단 리포트 저장",
+            Title = "진단 패키지 저장",
             InitialDirectory = _defaultLogDir,
-            FileName = $"diag_{DateTime.Now:yyyyMMdd_HHmmss}.txt",
-            Filter = "텍스트 파일 (*.txt)|*.txt|모든 파일 (*.*)|*.*"
+            FileName = $"diag_{DateTime.Now:yyyyMMdd_HHmmss}.zip",
+            Filter = "ZIP 아카이브 (*.zip)|*.zip|모든 파일 (*.*)|*.*"
         };
 
         if (dlg.ShowDialog(this) != true)
@@ -120,8 +118,8 @@ public partial class DiagnosticReportWindow : Window
 
         try
         {
-            File.WriteAllText(dlg.FileName, _bundle.BuildTextReport(), Encoding.UTF8);
-            StatusText.Text = $"저장 완료: {dlg.FileName}";
+            _bundle.WriteZipArchive(dlg.FileName);
+            StatusText.Text = $"ZIP 저장 완료: {dlg.FileName}";
         }
         catch (Exception ex)
         {

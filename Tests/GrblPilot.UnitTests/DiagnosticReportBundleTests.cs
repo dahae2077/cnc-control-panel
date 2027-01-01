@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using FluentAssertions;
 using GrblPilot.Core.Diagnostics;
 using Xunit;
@@ -25,7 +26,7 @@ public class DiagnosticReportBundleTests
     }
 
     [Fact]
-    public void BuildTextReport_IncludesFirmwareAndAppExceptionSections()
+    public void WriteZipArchive_CreatesIndividualFilesAndManifest()
     {
         var bundle = new DiagnosticReportBundle
         {
@@ -44,13 +45,29 @@ public class DiagnosticReportBundleTests
             UserConsent = true
         };
 
-        string text = bundle.BuildTextReport();
-        text.Should().Contain("[USER NOTE]");
-        text.Should().Contain("[APP UNHANDLED EXCEPTION]");
-        text.Should().Contain("--- $I ---");
-        text.Should().Contain("--- $DIAG ---");
-        text.Should().Contain("--- $$ ---");
-        text.Should().Contain("[APP LOG] (1 entries)");
-        text.Should().Contain("Consent   : True");
+        string zipPath = Path.Combine(Path.GetTempPath(), $"diag_test_{Guid.NewGuid():N}.zip");
+        try
+        {
+            bundle.WriteZipArchive(zipPath);
+            File.Exists(zipPath).Should().BeTrue();
+
+            using ZipArchive zip = ZipFile.OpenRead(zipPath);
+            zip.Entries.Select(e => e.FullName).Should().Contain(new[]
+            {
+                "manifest.json",
+                "app/exception.txt",
+                "app/app_log.txt",
+                "firmware/info.txt",
+                "firmware/diag.txt",
+                "firmware/settings.txt"
+            });
+
+            bundle.GetPackageEntries().Should().Contain(e => e.RelativePath == "firmware/diag.txt" && e.Status == "포함됨");
+        }
+        finally
+        {
+            if (File.Exists(zipPath))
+                File.Delete(zipPath);
+        }
     }
 }

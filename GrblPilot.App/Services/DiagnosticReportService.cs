@@ -96,10 +96,9 @@ public sealed class DiagnosticReportService
         try
         {
             Directory.CreateDirectory(_logDir);
-            string fileName = $"{prefix}-{DateTime.Now:yyyyMMdd-HHmmss}.txt";
+            string fileName = $"{prefix}-{DateTime.Now:yyyyMMdd-HHmmss}.zip";
             string path = Path.Combine(_logDir, fileName);
-            File.WriteAllText(path, bundle.BuildTextReport(), Encoding.UTF8);
-            return path;
+            return bundle.WriteZipArchive(path);
         }
         catch (Exception ex)
         {

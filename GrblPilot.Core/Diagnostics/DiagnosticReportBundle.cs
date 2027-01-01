@@ -5,10 +5,18 @@
  * $DIAG exports and unhandled application exception reporting.
  */
 
+using System.IO.Compression;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace GrblPilot.Core.Diagnostics;
+
+public sealed record DiagnosticPackageEntry(
+    string RelativePath,
+    string Label,
+    string Status,
+    int ByteCount);
 
 public enum DiagnosticReportSource
 {
@@ -65,6 +73,102 @@ public sealed partial class DiagnosticReportBundle
             || fault > 0
             || rst.Contains("IWDG", StringComparison.OrdinalIgnoreCase)
             || rst.Contains("WWDG", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public IReadOnlyList<DiagnosticPackageEntry> GetPackageEntries()
+    {
+        var items = new List<DiagnosticPackageEntry>();
+        foreach ((string path, string label, string? content, string emptyStatus) in EnumerateFiles())
+        {
+            if (content is null)
+            {
+                items.Add(new DiagnosticPackageEntry(path, label, emptyStatus, 0));
+            }
+            else
+            {
+                int bytes = Encoding.UTF8.GetByteCount(content);
+                items.Add(new DiagnosticPackageEntry(path, label, "포함됨", bytes));
+            }
+        }
+        return items;
+    }
+
+    public string WriteZipArchive(string zipPath)
+    {
+        string? dir = Path.GetDirectoryName(zipPath);
+        if (!string.IsNullOrEmpty(dir))
+            Directory.CreateDirectory(dir);
+
+        var includedFiles = new List<string>();
+        using var fs = new FileStream(zipPath, FileMode.Create, FileAccess.Write, FileShare.None);
+        using var zip = new ZipArchive(fs, ZipArchiveMode.Create, leaveOpen: false);
+
+        foreach ((string path, _, string? content, _) in EnumerateFiles())
+        {
+            if (content is null)
+                continue;
+            WriteZipTextEntry(zip, path, content);
+            includedFiles.Add(path);
+        }
+
+        var manifest = new
+        {
+            createdAt = CreatedAt.ToString("O"),
+            source = Source.ToString(),
+            sourceLabel = SourceLabel,
+            title = Title,
+            summary = Summary,
+            appVersion = AppVersion,
+            osVersion = OsVersion,
+            controllerConnected = ControllerConnected,
+            abnormalFirmwareReset = HasAbnormalFirmwareReset(),
+            userConsent = UserConsent,
+            userNote = UserNote,
+            firmwareCollectError = FirmwareCollectError,
+            files = includedFiles
+        };
+        string manifestJson = JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true });
+        WriteZipTextEntry(zip, "manifest.json", manifestJson);
+
+        return zipPath;
+    }
+
+    private IEnumerable<(string Path, string Label, string? Content, string EmptyStatus)> EnumerateFiles()
+    {
+        yield return ("manifest.json", "메타데이터 (버전/OS/메모/동의)", BuildManifestPreview(), "생성됨");
+        yield return ("app/exception.txt", "제어 프로그램 예외 (StackTrace)", UnhandledExceptionText, "없음");
+        yield return ("app/app_log.txt", $"제어 프로그램 로그 ({AppLogEntries.Count}줄)",
+            AppLogEntries.Count > 0 ? string.Join(Environment.NewLine, AppLogEntries) : null, "없음");
+        yield return ("firmware/info.txt", "펌웨어 빌드 정보 ($I)",
+            ControllerConnected ? FirmwareBuildInfo : null, ControllerConnected ? "수집 안됨" : "미연결");
+        yield return ("firmware/diag.txt", "펌웨어 블랙박스 ($DIAG)",
+            ControllerConnected ? FirmwareDiag : null, ControllerConnected ? "수집 안됨" : "미연결");
+        yield return ("firmware/settings.txt", "펌웨어 설정 ($$)",
+            ControllerConnected ? FirmwareSettings : null, ControllerConnected ? "수집 안됨" : "미연결");
+        if (!string.IsNullOrWhiteSpace(FirmwareCollectError))
+            yield return ("firmware/collect_error.txt", "펌웨어 수집 오류", FirmwareCollectError, "없음");
+    }
+
+    private string BuildManifestPreview() =>
+        JsonSerializer.Serialize(new
+        {
+            createdAt = CreatedAt.ToString("O"),
+            source = Source.ToString(),
+            title = Title,
+            appVersion = AppVersion,
+            osVersion = OsVersion,
+            controllerConnected = ControllerConnected,
+            abnormalFirmwareReset = HasAbnormalFirmwareReset(),
+            userConsent = UserConsent,
+            userNote = UserNote
+        }, new JsonSerializerOptions { WriteIndented = true });
+
+    private static void WriteZipTextEntry(ZipArchive zip, string entryPath, string content)
+    {
+        ZipArchiveEntry entry = zip.CreateEntry(entryPath, CompressionLevel.Optimal);
+        using Stream stream = entry.Open();
+        using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        writer.Write(content);
     }
 
     public string BuildTextReport()
