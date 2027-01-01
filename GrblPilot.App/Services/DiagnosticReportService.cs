@@ -1,0 +1,130 @@
+/*
+ * DiagnosticReportService.cs - part of GrblPilot App (WPF)
+ *
+ * Collects unified firmware ($I, $$, $DIAG) + control-panel logs/exceptions,
+ * writes portable crash snapshots under <AppBaseDirectory>/logs/, and opens
+ * the shared DiagnosticReportWindow.
+ */
+
+using System.IO;
+using System.Reflection;
+using System.Text;
+using System.Windows;
+using GrblPilot.App.Features.Diagnostics;
+using GrblPilot.Core.Diagnostics;
+using GrblPilot.Core.Protocol;
+using GrblPilot.Infrastructure;
+
+namespace GrblPilot.App.Services;
+
+public sealed class DiagnosticReportService
+{
+    private readonly IDiagnosticsService? _diagnostics;
+    private readonly ICommunicationService? _communication;
+    private readonly IControllerProtocol? _protocol;
+    private readonly string _logDir;
+    private int _isShowing;
+
+    public DiagnosticReportService(
+        IDiagnosticsService? diagnostics,
+        ICommunicationService? communication,
+        IControllerProtocol? protocol,
+        string? logDirectory = null)
+    {
+        _diagnostics = diagnostics;
+        _communication = communication;
+        _protocol = protocol;
+        _logDir = logDirectory ?? Path.Combine(AppContext.BaseDirectory, "logs");
+    }
+
+    public bool IsControllerConnected => _communication?.ActiveStream?.IsOpen == true;
+
+    public async Task<DiagnosticReportBundle> CollectAsync(
+        DiagnosticReportSource source,
+        string title,
+        string summary,
+        Exception? exception = null,
+        CancellationToken ct = default)
+    {
+        var bundle = new DiagnosticReportBundle
+        {
+            Source = source,
+            CreatedAt = DateTime.Now,
+            Title = title,
+            Summary = summary,
+            AppVersion = Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "0.1.0",
+            OsVersion = Environment.OSVersion.VersionString,
+            UnhandledExceptionText = exception?.ToString(),
+            AppLogEntries = _diagnostics?.GetEntries() ?? Array.Empty<string>(),
+            ControllerConnected = IsControllerConnected
+        };
+
+        if (bundle.ControllerConnected && _protocol is not null)
+        {
+            var errors = new List<string>();
+            bundle.FirmwareBuildInfo = await TryCollectCommandAsync("$I", errors, ct);
+            bundle.FirmwareDiag = await TryCollectCommandAsync("$DIAG", errors, ct);
+            bundle.FirmwareSettings = await TryCollectCommandAsync("$$", errors, ct);
+            if (errors.Count > 0)
+                bundle.FirmwareCollectError = string.Join("; ", errors);
+        }
+
+        return bundle;
+    }
+
+    private async Task<string?> TryCollectCommandAsync(string command, List<string> errors, CancellationToken ct)
+    {
+        if (_protocol is null)
+            return null;
+
+        try
+        {
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromMilliseconds(2500));
+            IReadOnlyList<string> lines = await _protocol.SendAndCollectAsync(command, timeoutCts.Token).ConfigureAwait(false);
+            return lines.Count > 0 ? string.Join(Environment.NewLine, lines) : null;
+        }
+        catch (Exception ex)
+        {
+            errors.Add($"{command}: {ex.Message}");
+            return null;
+        }
+    }
+
+    public string? WriteSnapshotToLogs(DiagnosticReportBundle bundle, string prefix = "diag")
+    {
+        try
+        {
+            Directory.CreateDirectory(_logDir);
+            string fileName = $"{prefix}-{DateTime.Now:yyyyMMdd-HHmmss}.txt";
+            string path = Path.Combine(_logDir, fileName);
+            File.WriteAllText(path, bundle.BuildTextReport(), Encoding.UTF8);
+            return path;
+        }
+        catch (Exception ex)
+        {
+            _diagnostics?.LogWarning($"Failed to write diagnostic snapshot: {ex.Message}");
+            return null;
+        }
+    }
+
+    public void ShowWindow(DiagnosticReportBundle bundle, Window? owner = null)
+    {
+        if (Interlocked.Exchange(ref _isShowing, 1) != 0)
+            return;
+
+        try
+        {
+            var win = new DiagnosticReportWindow(bundle, this, _logDir);
+            if (owner is not null && owner.IsLoaded)
+                win.Owner = owner;
+            win.Closed += (_, _) => Interlocked.Exchange(ref _isShowing, 0);
+            win.ShowDialog();
+        }
+        catch
+        {
+            Interlocked.Exchange(ref _isShowing, 0);
+            throw;
+        }
+    }
+}

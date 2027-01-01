@@ -41,6 +41,11 @@ public partial class ToolWindowsViewModel : ObservableObject
     private readonly IUrlService? _urls;
     private readonly ConnectionViewModel? _connection;
 
+    /// <summary>
+    /// Host hook that opens the unified firmware + control-panel diagnostic report dialog.
+    /// </summary>
+    public Action? DiagnosticReportRequested { get; set; }
+
     public ToolWindowsViewModel(IWindowService windows, IShellFeatures features, IUrlService? urls = null)
     {
         _windows = windows;
@@ -98,6 +103,11 @@ public partial class ToolWindowsViewModel : ObservableObject
     [RelayCommand]
     private void OpenDebugWindow() =>
         _windows.Show(_features.Require<DebugWindowViewModel>());
+
+    /// <summary>Open the unified firmware ($I/$$/$DIAG) + control-panel diagnostic report dialog.</summary>
+    [RelayCommand]
+    private void OpenDiagnosticReport() =>
+        DiagnosticReportRequested?.Invoke();
 
     /// <summary>Open the probing dialog — the machine action the jog panel's own button reaches for.</summary>
     /// <remarks>

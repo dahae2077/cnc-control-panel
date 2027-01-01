@@ -34,6 +34,7 @@ public partial class App : Application
     private IHost? _host;
     private Task? _hostStartup;
     private PortableFileLog? _fileLog;
+    private DiagnosticReportService? _diagnosticReportService;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -48,6 +49,10 @@ public partial class App : Application
             _host = BuildHost(e.Args);
             ProductionServiceGuard.Verify(_host.Services);
             _fileLog = PortableFileLog.Attach(_host.Services.GetRequiredService<IDiagnosticsService>());
+            _diagnosticReportService = new DiagnosticReportService(
+                _host.Services.GetRequiredService<IDiagnosticsService>(),
+                _host.Services.GetService<Infrastructure.ICommunicationService>(),
+                _host.Services.GetService<Core.Protocol.IControllerProtocol>());
             BindingTraceListener.Install(Diagnostics);
             _hostStartup = StartHostAsync(_host);
 
@@ -194,9 +199,11 @@ public partial class App : Application
         // 'Shell.MainWindow' is qualified because Application.MainWindow is a property of this class.
         var window = _host!.Services.GetRequiredService<Shell.MainWindow>();
         var mainVm = _host.Services.GetRequiredService<MainViewModel>();
-        var appConfig = _host!.Services.GetRequiredService<AppConfigViewModel>();
+        mainVm.ToolWindows.DiagnosticReportRequested = () => _ = OpenDiagnosticReportAsync(
+            DiagnosticReportSource.Combined,
+            "통합 진단 리포트",
+            "현재 연결된 펌웨어($I, $DIAG, $$)와 제어 프로그램 로그를 수집했습니다.");
         window.DataContext = mainVm;
-        window.WindowState = appConfig.StartMaximized ? WindowState.Maximized : WindowState.Normal;
 
         // Global Esc stops any active motion (jog, NC job, MDI/run, homing) anywhere in the shell,
         // without closing the main window.
@@ -258,22 +265,80 @@ public partial class App : Application
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        Diagnostics()?.FatalError("UI thread exception", e.Exception, "The exception was not handled.");
+        Diagnostics()?.LogWarning($"UI thread unhandled exception: {e.Exception}");
         e.Handled = true;
+        _ = OpenDiagnosticReportAsync(
+            DiagnosticReportSource.Combined,
+            "제어 프로그램 예외 발생 (UI)",
+            "처리되지 않은 예외가 발생했습니다. 아래 진단 데이터를 저장하거나 추후 전송할 수 있습니다.",
+            e.Exception,
+            saveCrashSnapshot: true);
     }
 
     private void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
     {
         var ex = e.ExceptionObject as Exception;
-        Diagnostics()?.FatalError("AppDomain Unhandled Exception", ex,
-            e.IsTerminating ? "Application will terminate." : "Non-terminal.");
+        Diagnostics()?.LogWarning($"AppDomain unhandled exception (terminating={e.IsTerminating}): {ex}");
+
+        if (_diagnosticReportService is not null)
+        {
+            var bundle = new DiagnosticReportBundle
+            {
+                Source = DiagnosticReportSource.App,
+                Title = "제어 프로그램 치명적 예외 (AppDomain)",
+                Summary = e.IsTerminating ? "응용 프로그램이 종료됩니다." : "비종료 예외가 발생했습니다.",
+                AppVersion = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "0.1.0",
+                OsVersion = Environment.OSVersion.VersionString,
+                UnhandledExceptionText = ex?.ToString(),
+                AppLogEntries = Diagnostics()?.GetEntries() ?? Array.Empty<string>(),
+                ControllerConnected = _diagnosticReportService.IsControllerConnected
+            };
+            _diagnosticReportService.WriteSnapshotToLogs(bundle, "crash");
+        }
     }
 
     private void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
     {
-        Diagnostics()?.FatalError("Unobserved Task Exception", e.Exception,
-            "A task threw an exception that was never observed.");
+        Diagnostics()?.LogWarning($"Unobserved task exception: {e.Exception}");
+        if (_diagnosticReportService is not null)
+        {
+            var bundle = new DiagnosticReportBundle
+            {
+                Source = DiagnosticReportSource.App,
+                Title = "백그라운드 작업 예외 (Task)",
+                Summary = "관찰되지 않은 비동기 작업 예외가 발생했습니다.",
+                AppVersion = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "0.1.0",
+                OsVersion = Environment.OSVersion.VersionString,
+                UnhandledExceptionText = e.Exception.ToString(),
+                AppLogEntries = Diagnostics()?.GetEntries() ?? Array.Empty<string>(),
+                ControllerConnected = _diagnosticReportService.IsControllerConnected
+            };
+            _diagnosticReportService.WriteSnapshotToLogs(bundle, "crash");
+        }
         e.SetObserved();
+    }
+
+    private async Task OpenDiagnosticReportAsync(
+        DiagnosticReportSource source,
+        string title,
+        string summary,
+        Exception? exception = null,
+        bool saveCrashSnapshot = false)
+    {
+        if (_diagnosticReportService is null)
+            return;
+
+        DiagnosticReportSource effectiveSource = exception is not null && !_diagnosticReportService.IsControllerConnected
+            ? DiagnosticReportSource.App
+            : source;
+
+        DiagnosticReportBundle bundle = await _diagnosticReportService.CollectAsync(
+            effectiveSource, title, summary, exception);
+
+        if (saveCrashSnapshot)
+            _diagnosticReportService.WriteSnapshotToLogs(bundle, "crash");
+
+        await Dispatcher.InvokeAsync(() => _diagnosticReportService.ShowWindow(bundle, MainWindow));
     }
 
     private IDiagnosticsService? Diagnostics() => _host?.Services.GetService<IDiagnosticsService>();
