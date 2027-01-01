@@ -36,6 +36,8 @@ public sealed partial class DiagnosticReportBundle
     public string OsVersion { get; set; } = string.Empty;
     public string? UnhandledExceptionText { get; set; }
     public IReadOnlyList<string> AppLogEntries { get; set; } = Array.Empty<string>();
+    public IReadOnlyList<string> CommTraceEntries { get; set; } = Array.Empty<string>();
+    public string? ActiveJobInfo { get; set; }
 
     public bool ControllerConnected { get; set; }
     public string? FirmwareBuildInfo { get; set; }
@@ -155,6 +157,10 @@ public sealed partial class DiagnosticReportBundle
         yield return ("app/exception.txt", "제어 프로그램 예외 (StackTrace)", ToBytes(UnhandledExceptionText), "없음");
         yield return ("app/app_log.txt", $"제어 프로그램 로그 ({AppLogEntries.Count}줄)",
             AppLogEntries.Count > 0 ? ToBytes(string.Join(Environment.NewLine, AppLogEntries)) : null, "없음");
+        yield return ("app/comm_trace.txt", $"송수신 통신 로그 ({CommTraceEntries.Count}줄)",
+            CommTraceEntries.Count > 0 ? ToBytes(string.Join(Environment.NewLine, CommTraceEntries)) : null, "없음");
+        yield return ("app/active_job.txt", "현재 로드된 G-code / 라인 정보",
+            ToBytes(ActiveJobInfo), "없음");
         yield return ("firmware/blackbox.bin", "펌웨어 내부 블랙박스 바이너리 ($DIAG=BIN)",
             ControllerConnected ? FirmwareBlackboxBin : null, ControllerConnected ? "수집 안됨" : "미연결");
         yield return ("firmware/diag.txt", "펌웨어 블랙박스 요약 ($DIAG)",

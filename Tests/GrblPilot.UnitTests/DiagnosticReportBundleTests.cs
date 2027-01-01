@@ -43,6 +43,8 @@ public class DiagnosticReportBundleTests
             FirmwareSettings = "$0=10",
             UnhandledExceptionText = "System.InvalidOperationException: boom",
             AppLogEntries = new[] { "[10:00:00.000] [WARN] test" },
+            CommTraceEntries = new[] { "[10:00:00.001] TX > G0 X10", "[10:00:00.002] RX ok" },
+            ActiveJobInfo = "File=test.nc\nLine=5 / 100\nState=Idle",
             UserNote = "가공 대기 중 발생",
             UserConsent = true
         };
@@ -59,6 +61,8 @@ public class DiagnosticReportBundleTests
                 "manifest.json",
                 "app/exception.txt",
                 "app/app_log.txt",
+                "app/comm_trace.txt",
+                "app/active_job.txt",
                 "firmware/blackbox.bin",
                 "firmware/info.txt",
                 "firmware/diag.txt",

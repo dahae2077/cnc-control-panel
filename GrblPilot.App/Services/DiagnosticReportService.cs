@@ -23,6 +23,10 @@ public sealed class DiagnosticReportService
     private readonly ICommunicationService? _communication;
     private readonly IControllerProtocol? _protocol;
     private readonly string _logDir;
+    private readonly object _traceLock = new();
+    private readonly Queue<string> _commTrace = new();
+    private const int MaxCommTraceEntries = 1000;
+    private Func<string?>? _activeJobProvider;
     private int _isShowing;
 
     public DiagnosticReportService(
@@ -35,6 +39,47 @@ public sealed class DiagnosticReportService
         _communication = communication;
         _protocol = protocol;
         _logDir = logDirectory ?? Path.Combine(AppContext.BaseDirectory, "logs");
+
+        if (_protocol is not null)
+        {
+            _protocol.CommandSent += OnCommandSent;
+            _protocol.ResponseReceived += OnResponseReceived;
+        }
+    }
+
+    public void SetActiveJobProvider(Func<string?> provider) => _activeJobProvider = provider;
+
+    private void OnCommandSent(object? sender, string line)
+    {
+        AppendCommTrace("TX", line);
+    }
+
+    private void OnResponseReceived(object? sender, string line)
+    {
+        AppendCommTrace("RX", line);
+    }
+
+    private void AppendCommTrace(string dir, string line)
+    {
+        string stamped = $"[{DateTime.Now:HH:mm:ss.fff}] {dir} {line}";
+        lock (_traceLock)
+        {
+            if (_commTrace.Count >= MaxCommTraceEntries)
+                _commTrace.Dequeue();
+            _commTrace.Enqueue(stamped);
+        }
+    }
+
+    public IReadOnlyList<string> GetCommTraceSnapshot()
+    {
+        lock (_traceLock)
+            return _commTrace.ToArray();
+    }
+
+    public string? GetActiveJobSnapshot()
+    {
+        try { return _activeJobProvider?.Invoke(); }
+        catch { return null; }
     }
 
     public bool IsControllerConnected => _communication?.ActiveStream?.IsOpen == true;
@@ -56,6 +101,8 @@ public sealed class DiagnosticReportService
             OsVersion = Environment.OSVersion.VersionString,
             UnhandledExceptionText = exception?.ToString(),
             AppLogEntries = _diagnostics?.GetEntries() ?? Array.Empty<string>(),
+            CommTraceEntries = GetCommTraceSnapshot(),
+            ActiveJobInfo = GetActiveJobSnapshot(),
             ControllerConnected = IsControllerConnected
         };
 

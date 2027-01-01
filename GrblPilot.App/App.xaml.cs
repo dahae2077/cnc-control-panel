@@ -199,6 +199,11 @@ public partial class App : Application
         // 'Shell.MainWindow' is qualified because Application.MainWindow is a property of this class.
         var window = _host!.Services.GetRequiredService<Shell.MainWindow>();
         var mainVm = _host.Services.GetRequiredService<MainViewModel>();
+        if (_diagnosticReportService is not null)
+        {
+            _diagnosticReportService.SetActiveJobProvider(() =>
+                $"File={(string.IsNullOrEmpty(mainVm.Job.FileName) ? "(none)" : mainVm.Job.FileName)}\nPath={(string.IsNullOrEmpty(mainVm.Job.FilePath) ? "(none)" : mainVm.Job.FilePath)}\nLine={mainVm.Job.CurrentLine} / {mainVm.Job.TotalLines}\nState={mainVm.Job.State}");
+        }
         mainVm.ToolWindows.DiagnosticReportRequested = () => _ = OpenDiagnosticReportAsync(
             DiagnosticReportSource.Combined,
             "통합 진단 리포트",
@@ -291,6 +296,8 @@ public partial class App : Application
                 OsVersion = Environment.OSVersion.VersionString,
                 UnhandledExceptionText = ex?.ToString(),
                 AppLogEntries = Diagnostics()?.GetEntries() ?? Array.Empty<string>(),
+                CommTraceEntries = _diagnosticReportService.GetCommTraceSnapshot(),
+                ActiveJobInfo = _diagnosticReportService.GetActiveJobSnapshot(),
                 ControllerConnected = _diagnosticReportService.IsControllerConnected
             };
             _diagnosticReportService.WriteSnapshotToLogs(bundle, "crash");
@@ -311,6 +318,8 @@ public partial class App : Application
                 OsVersion = Environment.OSVersion.VersionString,
                 UnhandledExceptionText = e.Exception.ToString(),
                 AppLogEntries = Diagnostics()?.GetEntries() ?? Array.Empty<string>(),
+                CommTraceEntries = _diagnosticReportService.GetCommTraceSnapshot(),
+                ActiveJobInfo = _diagnosticReportService.GetActiveJobSnapshot(),
                 ControllerConnected = _diagnosticReportService.IsControllerConnected
             };
             _diagnosticReportService.WriteSnapshotToLogs(bundle, "crash");
