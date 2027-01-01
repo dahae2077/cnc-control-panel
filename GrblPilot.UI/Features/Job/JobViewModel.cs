@@ -40,6 +40,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GrblPilot.Core.Diagnostics;
 using GrblPilot.Core.GCode;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Protocol;
@@ -60,6 +61,8 @@ public partial class JobViewModel : ObservableObject, IDisposable
     private readonly ILocalizationService? _localization;
     private readonly IWindowService _windowService;
     private readonly IFileDialogService _fileDialogs;
+    private readonly IMessageBoxService? _messageBox;
+    private readonly IMachineOperationState? _operationState;
     private readonly ToolChangePromptViewModel _toolChangePrompt;
     private readonly Stopwatch _elapsed = new();
     private bool _disposed;
@@ -70,17 +73,21 @@ public partial class JobViewModel : ObservableObject, IDisposable
                         IWindowService? windowService = null,
                         ToolChangePromptViewModel? toolChangePrompt = null,
                         JobEtaViewModel? eta = null,
-                        IFileDialogService? fileDialogs = null)
+                        IFileDialogService? fileDialogs = null,
+                        IMessageBoxService? messageBox = null,
+                        IMachineOperationState? operationState = null)
     {
         _runner = runner;
         _controller = controller;
         _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
         _localization = localization;
+        _operationState = operationState;
 
         // Applied straight away where no UI framework registered a host (unit tests, headless
         // services): the prompt is skipped, and the job bar still says what is happening.
         _windowService = windowService ?? new NullWindowService();
         _fileDialogs = fileDialogs ?? new NullFileDialogService();
+        _messageBox = messageBox;
         _toolChangePrompt = toolChangePrompt ?? new ToolChangePromptViewModel(localization);
 
         // With no estimator registered there is nothing to predict from, and the read-out stays quiet —
@@ -106,6 +113,27 @@ public partial class JobViewModel : ObservableObject, IDisposable
             commService.Connected += (_, _) => _dispatcher.Post(() => IsControllerConnected = true);
             commService.Disconnected += (_, _) => _dispatcher.Post(() => IsControllerConnected = false);
         }
+
+        if (_operationState is not null)
+        {
+            _operationState.SetJobState(_runner.State, _runner.IsAdHocRun);
+            _operationState.PropertyChanged += OnOperationStateChanged;
+        }
+    }
+
+    private void OnOperationStateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(IMachineOperationState.CanStartJob)
+            or nameof(IMachineOperationState.CanLoadFile)
+            or nameof(IMachineOperationState.Current))
+        {
+            OnPropertyChanged(nameof(CanCycleStart));
+            OnPropertyChanged(nameof(CanLoad));
+            OnPropertyChanged(nameof(CanSeek));
+            StartJobCommand.NotifyCanExecuteChanged();
+            LoadFileCommand.NotifyCanExecuteChanged();
+            UnloadFileCommand.NotifyCanExecuteChanged();
+        }
     }
 
     // ── Job state ───────────────────────────────────────
@@ -117,7 +145,12 @@ public partial class JobViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(CanStop))]
     [NotifyPropertyChangedFor(nameof(CanLoad))]
     [NotifyPropertyChangedFor(nameof(IsNotRunning))]
+    [NotifyPropertyChangedFor(nameof(CanSeek))]
     [NotifyPropertyChangedFor(nameof(IsAwaitingToolChange))]
+    [NotifyPropertyChangedFor(nameof(IsRunning))]
+    [NotifyPropertyChangedFor(nameof(IsPaused))]
+    [NotifyPropertyChangedFor(nameof(CanRewindFromCurrent))]
+    [NotifyPropertyChangedFor(nameof(PrimaryActionText))]
     [NotifyCanExecuteChangedFor(nameof(StartJobCommand))]
     private JobState _state = JobState.Idle;
 
@@ -158,12 +191,94 @@ public partial class JobViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ProgressPercent))]
     [NotifyPropertyChangedFor(nameof(Title))]
+    [NotifyPropertyChangedFor(nameof(LineProgressBadge))]
+    [NotifyPropertyChangedFor(nameof(CanSeek))]
+    [NotifyPropertyChangedFor(nameof(SliderMaximum))]
     private int _totalLines;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ProgressPercent))]
     [NotifyPropertyChangedFor(nameof(Title))]
+    [NotifyPropertyChangedFor(nameof(LineProgressBadge))]
+    [NotifyPropertyChangedFor(nameof(CanRewindFromCurrent))]
+    [NotifyPropertyChangedFor(nameof(SeekLine))]
     private int _currentLine;
+
+    public string LineProgressBadge => TotalLines > 0 ? $"{CurrentLine} / {TotalLines}" : "0 / 0";
+
+    public bool IsRunning => State == JobState.Running;
+    public bool IsPaused => State == JobState.Paused;
+    public bool CanSeek => IsNotRunning && TotalLines > 0 && (_operationState?.CanLoadFile ?? true);
+    public double SliderMaximum => TotalLines > 0 ? TotalLines : 1;
+    public bool CanRewindFromCurrent =>
+        State is JobState.Idle or JobState.Paused or JobState.Completed or JobState.Error && CurrentLine > 1;
+
+    /// <summary>
+    /// Raised when the operator seeks via the progress slider or rewinds, asking the NC viewer
+    /// to select and scroll to the given 1-based line number.
+    /// </summary>
+    public event EventHandler<int>? SeekRequested;
+
+    /// <summary>
+    /// Slider position bound to the job progress control. Interactive only when <see cref="CanSeek"/> is true.
+    /// </summary>
+    public double SeekLine
+    {
+        get => CurrentLine;
+        set => SeekToLine((int)Math.Round(value));
+    }
+
+    /// <summary>
+    /// Move the start position to <paramref name="line"/> (0..TotalLines) from the progress slider
+    /// and notify listeners (the NC code view) to follow.
+    /// </summary>
+    public void SeekToLine(int line)
+    {
+        if (!CanSeek)
+            return;
+
+        int clamped = Math.Clamp(line, 0, TotalLines);
+        if (clamped == CurrentLine)
+            return;
+
+        CurrentLine = clamped;
+        SeekRequested?.Invoke(this, clamped == 0 ? 1 : clamped);
+    }
+
+    /// <summary>
+    /// Update the slider position to match the line selected in the NC code view while the job is
+    /// not running, without raising <see cref="SeekRequested"/> back.
+    /// </summary>
+    public void SyncLineFromEditor(int line)
+    {
+        if (!IsNotRunning || TotalLines <= 0)
+            return;
+
+        int clamped = Math.Clamp(line, 0, TotalLines);
+        if (clamped == CurrentLine)
+            return;
+
+        CurrentLine = clamped;
+    }
+
+    /// <summary>Forwards the active executing line to the job runner for dynamic breakpoints.</summary>
+    public void NotifyExecutingLine(int line) => _runner.NotifyExecutingLine(line);
+
+    public string PrimaryActionText => State switch
+    {
+        JobState.Running => "⏸ 일시정지",
+        JobState.Paused => "▶ 재개",
+        JobState.AwaitingToolChange => "▶ 공구 교체 확인",
+        _ => "▶ 시작",
+    };
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task ToggleStartPauseResumeAsync()
+    {
+        if (State == JobState.Running)
+            return PauseJobCommand.ExecuteAsync(null);
+        return StartJobCommand.ExecuteAsync(null);
+    }
 
     [ObservableProperty]
     private int _toolIndex;
@@ -216,11 +331,14 @@ public partial class JobViewModel : ObservableObject, IDisposable
     /// pressing it there is what tells the controller that the tool has been changed.
     /// </summary>
     public bool CanStart =>
-        (State is JobState.Idle or JobState.AwaitingToolChange) && !string.IsNullOrEmpty(FilePath);
+        (State is JobState.Idle or JobState.AwaitingToolChange or JobState.Completed or JobState.Error)
+        && !string.IsNullOrEmpty(FilePath);
 
     public bool CanResume => State == JobState.Paused;
     public bool CanStop => State is JobState.Running or JobState.Paused or JobState.AwaitingToolChange;
-    public bool CanLoad => State == JobState.Idle;
+    public bool CanLoad =>
+        (State is JobState.Idle or JobState.Completed or JobState.Error)
+        && (_operationState?.CanLoadFile ?? true);
 
     /// <summary>
     /// The link is open, so a realtime command can reach the controller. Maintained from
@@ -253,14 +371,17 @@ public partial class JobViewModel : ObservableObject, IDisposable
     /// (<c>StartJobAsync</c>); only the gate was wrong. With the link down there is nothing to start
     /// or resume, so the link is the last part of the gate.
     /// </remarks>
-    public bool CanCycleStart => IsControllerConnected && State != JobState.Running;
+    public bool CanCycleStart =>
+        IsControllerConnected
+        && State != JobState.Running
+        && (_operationState?.CanStartJob ?? true);
 
     // ── Commands ────────────────────────────────────────
 
     /// <summary>
     /// Load a GCode file into the job runner.
     /// </summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanLoad))]
     private async Task LoadFileAsync(string? filePath, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(filePath))
@@ -320,12 +441,25 @@ public partial class JobViewModel : ObservableObject, IDisposable
         }
         else if (CanStart)
         {
+            int startLine = CurrentLine > 1 && CurrentLine <= TotalLines ? CurrentLine : 1;
+            if (startLine > 1 && _messageBox is not null)
+            {
+                bool confirmed = await _messageBox.ConfirmAsync(
+                    "여기서부터 실행",
+                    $"{startLine}번 라인부터 작업을 실행하시겠습니까?");
+                if (!confirmed)
+                    return;
+            }
+
             _elapsed.Restart();
 
-            // The program runs from its first line, so the previous run's measured rate is not this run's.
+            // The program runs from its chosen line, so the previous run's measured rate is not this run's.
             Eta.Restart();
 
-            await _runner.StartAsync(CancellationToken.None);
+            if (startLine > 1)
+                await _runner.StartAsync(startLine, CancellationToken.None);
+            else
+                await _runner.StartAsync(CancellationToken.None);
         }
         else
         {
@@ -371,7 +505,7 @@ public partial class JobViewModel : ObservableObject, IDisposable
     /// raises <see cref="IJobRunner.FileChanged"/> so the progress display and the program
     /// listing drop the file together.
     /// </summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanLoad))]
     private void UnloadFile()
     {
         FileName = string.Empty;
@@ -404,6 +538,8 @@ public partial class JobViewModel : ObservableObject, IDisposable
         _elapsed.Reset();
         OnPropertyChanged(nameof(ProgressPercent));
         OnPropertyChanged(nameof(Title));
+        if (TotalLines > 0)
+            SeekRequested?.Invoke(this, 1);
     }
 
     // ── Event handlers ──────────────────────────────────
@@ -435,6 +571,11 @@ public partial class JobViewModel : ObservableObject, IDisposable
                 FilePath = program;
                 FileName = System.IO.Path.GetFileName(program);
             }
+            else
+            {
+                FilePath = string.Empty;
+                FileName = string.Empty;
+            }
 
             _elapsed.Reset();
             ElapsedTime = TimeSpan.Zero;
@@ -452,6 +593,7 @@ public partial class JobViewModel : ObservableObject, IDisposable
             bool parked = newState == JobState.AwaitingToolChange && State != newState;
 
             State = newState;
+            _operationState?.SetJobState(newState, _runner.IsAdHocRun);
 
             // The prediction only means something while the job is in flight; the read-out follows the
             // state rather than being left on screen after a stop or a finish.
@@ -503,7 +645,13 @@ public partial class JobViewModel : ObservableObject, IDisposable
     /// runner's event so the read-out is derived from bound state: the elapsed time is assigned before
     /// the count (<see cref="OnLineCompleted"/>), which makes one observation per line enough.
     /// </summary>
-    partial void OnCurrentLineChanged(int value) => Eta.Update(ElapsedTime, value);
+    partial void OnCurrentLineChanged(int value)
+    {
+        if (Eta.IsActive)
+            Eta.Update(ElapsedTime, value);
+        else
+            Eta.SetPreviewLine(value);
+    }
 
     private void OnLineCompleted(object? sender, int line) =>
         _dispatcher.Post(() =>
@@ -537,5 +685,7 @@ public partial class JobViewModel : ObservableObject, IDisposable
         _runner.LineCompleted -= OnLineCompleted;
         _runner.FileChanged -= OnRunnerFileChanged;
         _runner.ControllerSilence -= OnControllerSilence;
+        if (_operationState is not null)
+            _operationState.PropertyChanged -= OnOperationStateChanged;
     }
 }

@@ -40,10 +40,30 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Communication;
+using GrblPilot.Core.Machine;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.Connection;
+
+/// <summary>
+/// Connection dialog state exposed for MVVM bindings.
+/// </summary>
+public enum ConnectionDialogState
+{
+    Disconnected,
+    Connecting,
+    Connected,
+}
+
+/// <summary>
+/// Connection modes offered by the manual connection dropdown.
+/// </summary>
+public enum ManualConnectionMode
+{
+    Serial,
+    Tcp,
+}
 
 /// <summary>
 /// Manages communication connect / disconnect with Grbl controller.
@@ -64,16 +84,44 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
     /// <summary>Host offered when a network connection is first selected.</summary>
     private const string DefaultHost = "192.168.1.1";
 
+    /// <summary>Synthetic discovered-list entry representing the bundled firmware simulator.</summary>
+    public static readonly DiscoveredController BuiltInSimulatorItem = new(
+        Type: DiscoveredController.SimulatorType,
+        Ip: "127.0.0.1",
+        Mask: string.Empty,
+        Gateway: string.Empty,
+        Mac: "built-in-simulator",
+        Host: "내장 시뮬레이터",
+        IsDhcp: false,
+        TelnetPort: 0,
+        HttpPort: 0,
+        WebSocketPort: 0,
+        FtpPort: 0);
+
     private readonly ICommunicationService _commService;
     private readonly IGrblHalDiscoveryService? _discoveryService;
+    private readonly ISerialPortService? _serialPortService;
+    private readonly IConnectionHealthMonitor? _healthMonitor;
+    private readonly INicPowerManagementService? _nicPowerService;
+    private readonly ILastConnectionStore? _lastConnectionStore;
+    private readonly IFirmwareSimulatorRunner? _simulatorRunner;
+    private readonly IMachineState? _machineState;
     private readonly IUiDispatcher _dispatcher;
     private CancellationTokenSource? _pollingCts;
     private Task? _pollingTask;
+    private CancellationTokenSource? _portProbeCts;
+    private Task? _portProbeTask;
     private bool _hasCompletedInitialDiscovery;
-    private bool _hasAttemptedSingleAutoConnect;
+    private bool _isApplyingDiscoveredEndpoint;
+    private bool _isDiscoveryPollingDesired;
+    private TimeSpan _discoveryPollInterval = DefaultPollInterval;
 
     /// <inheritdoc />
     public Action? OnClose { get; set; }
+
+    /// <summary>Closes the connection dialog.</summary>
+    [RelayCommand]
+    private void Close() => OnClose?.Invoke();
 
     /// <summary>
     /// Baud rates offered by the connection settings dialog. Items are integers so the
@@ -87,27 +135,141 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
     public IReadOnlyList<StreamType> StreamTypes { get; } =
         [StreamType.Serial, StreamType.Tcp];
 
+    /// <summary>
+    /// Modes offered by the manual connection dropdown.
+    /// </summary>
+    public IReadOnlyList<ManualConnectionMode> ManualConnectionModes { get; } =
+        [ManualConnectionMode.Serial, ManualConnectionMode.Tcp];
+
     public ConnectionViewModel(
         ICommunicationService commService,
         IGrblHalDiscoveryService? discoveryService = null,
-        IUiDispatcher? dispatcher = null)
+        IUiDispatcher? dispatcher = null,
+        IConnectionHealthMonitor? healthMonitor = null,
+        INicPowerManagementService? nicPowerService = null,
+        ISerialPortService? serialPortService = null,
+        ILastConnectionStore? lastConnectionStore = null,
+        IFirmwareSimulatorRunner? simulatorRunner = null,
+        IMachineState? machineState = null)
     {
         _commService = commService;
         _discoveryService = discoveryService;
+        _serialPortService = serialPortService;
+        _healthMonitor = healthMonitor;
+        _nicPowerService = nicPowerService;
+        _lastConnectionStore = lastConnectionStore;
+        _simulatorRunner = simulatorRunner;
+        _machineState = machineState;
         _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
 
-        // The service is the source of truth for the link: it raises Connected when a stream opens
-        // and Disconnected when one fails to or the operator closes it. Everything that only means
-        // something at the controller (Home, Unlock, Reset, Cycle Start, Feed Hold) keys off this.
-        // Marshal onto the UI thread because CanExecuteChanged (e.g. DisconnectCommand on a MenuItem)
-        // is not auto-marshaled by WPF.
-        IsConnected = commService.ActiveStream?.IsOpen == true;
-        commService.Connected += (_, _) => _dispatcher.Post(() => IsConnected = true);
-        commService.Disconnected += (_, _) => _dispatcher.Post(() => IsConnected = false);
+        EnsureSimulatorInDiscoveredList();
+
+        if (_lastConnectionStore?.Load() is { } saved)
+            ApplyLastConnection(saved);
+
+        // The service is the source of truth for the link: it raises Connecting when an attempt
+        // starts, Connected when a stream opens, and Disconnected when one fails or the operator
+        // closes it. Marshal onto the UI thread because CanExecuteChanged (e.g. DisconnectCommand
+        // on a MenuItem) is not auto-marshaled by WPF.
+        ConnectionState = ResolveConnectionState(commService);
+        commService.Connecting += (_, _) => _dispatcher.Post(() => ConnectionState = ConnectionDialogState.Connecting);
+        commService.Connected += (_, _) => _dispatcher.Post(() => ConnectionState = ConnectionDialogState.Connected);
+        commService.Disconnected += (_, _) =>
+        {
+            _simulatorRunner?.Stop();
+            _dispatcher.Post(() => ConnectionState = ConnectionDialogState.Disconnected);
+        };
+
+        if (_healthMonitor is not null)
+        {
+            ApplyHealthSnapshot(_healthMonitor.Current);
+            _healthMonitor.StatusChanged += (_, snapshot) => _dispatcher.Post(() => ApplyHealthSnapshot(snapshot));
+        }
+    }
+
+    [ObservableProperty]
+    private bool _hasLinkAlert;
+
+    [ObservableProperty]
+    private bool _isRunDisconnectAlert;
+
+    [ObservableProperty]
+    private bool _showPowerSavingGuidance;
+
+    [ObservableProperty]
+    private string _linkAlertMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _powerSavingGuidanceMessage = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ReconnectCommand))]
+    private bool _canManualReconnect;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanDisableNicPowerSaving))]
+    [NotifyCanExecuteChangedFor(nameof(DisableNicPowerSavingCommand))]
+    private bool _isDisablingNicPowerSaving;
+
+    public bool CanDisableNicPowerSaving => !IsDisablingNicPowerSaving && _nicPowerService is not null;
+
+    [RelayCommand(CanExecute = nameof(CanDisableNicPowerSaving))]
+    private async Task DisableNicPowerSavingAsync(CancellationToken ct)
+    {
+        if (_nicPowerService is null)
+            return;
+
+        IsDisablingNicPowerSaving = true;
+        try
+        {
+            string? targetHost = IsNetwork ? Host : null;
+            NicPowerDisableResult result = await _nicPowerService.DisablePowerSavingAsync(targetHost, ct);
+            _dispatcher.Post(() =>
+            {
+                HasLinkAlert = true;
+                ShowPowerSavingGuidance = true;
+                PowerSavingGuidanceMessage = result.Message;
+            });
+        }
+        finally
+        {
+            _dispatcher.Post(() => IsDisablingNicPowerSaving = false);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanManualReconnect))]
+    private async Task ReconnectAsync(CancellationToken ct)
+    {
+        if (_healthMonitor is null)
+            return;
+
+        await _healthMonitor.ReconnectNowAsync(ct);
+    }
+
+    [RelayCommand]
+    private void DismissLinkAlert()
+    {
+        _healthMonitor?.DismissAlert();
+    }
+
+    private void ApplyHealthSnapshot(ConnectionHealthSnapshot snapshot)
+    {
+        HasLinkAlert = snapshot.HasAlert;
+        IsRunDisconnectAlert = snapshot.IsRunDisconnect;
+        ShowPowerSavingGuidance = snapshot.ShowPowerSavingGuidance;
+        LinkAlertMessage = snapshot.Message;
+        PowerSavingGuidanceMessage = snapshot.GuidanceMessage;
+        CanManualReconnect = snapshot.CanReconnect;
     }
 
     /// <summary>Controllers found by the most recent UDP discovery scan.</summary>
     public ObservableCollection<DiscoveredController> DiscoveredControllers { get; } = [];
+
+    /// <summary>Available serial ports populated when the COM port dropdown is opened.</summary>
+    public ObservableCollection<SerialPortOption> AvailablePorts { get; } = [];
+
+    [ObservableProperty]
+    private SerialPortOption? _selectedSerialPort;
 
     [ObservableProperty]
     private DiscoveredController? _selectedDiscoveredController;
@@ -122,12 +284,23 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
     [ObservableProperty]
     private string _discoveryStatus = string.Empty;
 
+    /// <summary>Single source of truth for the connection dialog link state.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsConnected))]
     [NotifyPropertyChangedFor(nameof(IsNotConnected))]
+    [NotifyPropertyChangedFor(nameof(IsConnecting))]
+    [NotifyPropertyChangedFor(nameof(IsDiscoveredListEnabled))]
+    [NotifyPropertyChangedFor(nameof(CanConnect))]
     [NotifyPropertyChangedFor(nameof(CanDiscover))]
+    [NotifyPropertyChangedFor(nameof(CanConnectSimulator))]
     [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ConnectSimulatorCommand))]
     [NotifyCanExecuteChangedFor(nameof(DisconnectCommand))]
-    private bool _isConnected;
+    private ConnectionDialogState _connectionState;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDiscoveredListEnabled))]
+    private bool _isManualConnectionExpanded;
 
     [ObservableProperty]
     private string _portName = "COM1";
@@ -138,7 +311,14 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSerial))]
     [NotifyPropertyChangedFor(nameof(IsNetwork))]
+    private ManualConnectionMode _manualConnectionMode = ManualConnectionMode.Serial;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSerial))]
+    [NotifyPropertyChangedFor(nameof(IsNetwork))]
     private StreamType _streamType = StreamType.Serial;
+
+    private bool _syncingConnectionMode;
 
     [ObservableProperty]
     private string _connectionString = "COM1";
@@ -146,17 +326,40 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
     [ObservableProperty]
     private string _lastError = string.Empty;
 
+    /// <summary>True when a communication stream is currently open.</summary>
+    public bool IsConnected => ConnectionState == ConnectionDialogState.Connected;
+
+    /// <summary>True when a connection attempt is currently in progress.</summary>
+    public bool IsConnecting => ConnectionState == ConnectionDialogState.Connecting;
+
     /// <summary>Inverse of IsConnected for UI bindings that need a "can connect" guard.</summary>
     public bool IsNotConnected => !IsConnected;
 
+    /// <summary>
+    /// True when the discovered controller list can be interacted with. Disabled while the manual
+    /// connection expander is open so the primary Connect button unambiguously targets manual settings.
+    /// </summary>
+    public bool IsDiscoveredListEnabled => IsNotConnected && !IsManualConnectionExpanded;
+
+    /// <summary>True when a new connection attempt can be started.</summary>
+    public bool CanConnect => ConnectionState == ConnectionDialogState.Disconnected;
+
     /// <summary>True when a UDP controller scan can be started.</summary>
-    public bool CanDiscover => IsNotConnected && !IsDiscovering && _discoveryService is not null;
+    public bool CanDiscover => ConnectionState == ConnectionDialogState.Disconnected && !IsDiscovering && _discoveryService is not null;
+
+    /// <summary>True when background UDP discovery polling is currently active (e.g. while the connection dialog is open).</summary>
+    public bool IsDiscoveryPollingActive => _isDiscoveryPollingDesired && _pollingTask is not null;
+
+    private static ConnectionDialogState ResolveConnectionState(ICommunicationService commService) =>
+        commService.ActiveStream?.IsOpen == true ? ConnectionDialogState.Connected :
+        commService.IsConnecting ? ConnectionDialogState.Connecting :
+        ConnectionDialogState.Disconnected;
 
     /// <summary>True when the selected stream is a serial port (the dialog shows port name + baud).</summary>
     public bool IsSerial => StreamType == StreamType.Serial;
 
     /// <summary>Inverse of <see cref="IsSerial"/>: telnet, raw TCP or WebSocket (host + port are shown).</summary>
-    public bool IsNetwork => !IsSerial;
+    public bool IsNetwork => StreamType != StreamType.Serial;
 
     /// <summary>
     /// Host / IP of the network link, read and written through <see cref="ConnectionString"/>.
@@ -164,7 +367,11 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
     public string Host
     {
         get => SplitEndpoint(ConnectionString).Host;
-        set => ConnectionString = ComposeEndpoint(StreamType, value, Port);
+        set
+        {
+            ClearDiscoveredSelectionIfManual();
+            ConnectionString = ComposeEndpoint(StreamType, value, Port);
+        }
     }
 
     /// <summary>
@@ -178,7 +385,11 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
             int port = SplitEndpoint(ConnectionString).Port;
             return port > 0 ? port : DefaultPort(StreamType);
         }
-        set => ConnectionString = ComposeEndpoint(StreamType, Host, value);
+        set
+        {
+            ClearDiscoveredSelectionIfManual();
+            ConnectionString = ComposeEndpoint(StreamType, Host, value);
+        }
     }
 
     /// <summary>
@@ -190,22 +401,36 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
     {
         StopDiscoveryPolling();
 
+        // Resync with the service whenever the dialog opens so the button reflects reality
+        // even if a connect/disconnect transitioned before the dialog finished loading.
+        ConnectionState = ResolveConnectionState(_commService);
+
         if (_discoveryService is null || IsConnected)
             return;
 
+        _discoveryPollInterval = pollInterval is { } p && p >= TimeSpan.Zero ? p : DefaultPollInterval;
+        _isDiscoveryPollingDesired = true;
         _hasCompletedInitialDiscovery = false;
-        _hasAttemptedSingleAutoConnect = false;
-        _pollingCts = new CancellationTokenSource();
-        CancellationToken ct = _pollingCts.Token;
-        TimeSpan interval = pollInterval is { } p && p >= TimeSpan.Zero ? p : DefaultPollInterval;
 
-        _pollingTask = PollDiscoveryLoopAsync(interval, ct);
+        if (IsManualConnectionExpanded)
+            return;
+
+        BeginDiscoveryLoop();
     }
 
-    /// <summary>
-    /// Stops background discovery polling when the connection dialog closes.
-    /// </summary>
-    public void StopDiscoveryPolling()
+    private void BeginDiscoveryLoop()
+    {
+        CancelDiscoveryLoop();
+
+        if (_discoveryService is null || IsConnected || IsManualConnectionExpanded)
+            return;
+
+        _pollingCts = new CancellationTokenSource();
+        CancellationToken ct = _pollingCts.Token;
+        _pollingTask = PollDiscoveryLoopAsync(_discoveryPollInterval, ct);
+    }
+
+    private void CancelDiscoveryLoop()
     {
         CancellationTokenSource? cts = _pollingCts;
         _pollingCts = null;
@@ -216,6 +441,133 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
         {
             cts.Cancel();
             cts.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Stops background discovery polling when the connection dialog closes.
+    /// </summary>
+    public void StopDiscoveryPolling()
+    {
+        _isDiscoveryPollingDesired = false;
+        StopSerialPortProbing();
+        CancelDiscoveryLoop();
+    }
+
+    /// <summary>
+    /// Refreshes the list of currently available serial ports and probes each port in the
+    /// background for a GrblHAL <c>$300</c> controller name.
+    /// </summary>
+    [RelayCommand]
+    public void RefreshSerialPorts()
+    {
+        StopSerialPortProbing();
+
+        IReadOnlyList<string> portNames = _serialPortService?.GetAvailablePortNames() ?? [];
+
+        string currentPort = PortName;
+        AvailablePorts.Clear();
+
+        SerialPortOption? match = null;
+        foreach (string name in portNames)
+        {
+            var option = new SerialPortOption(name);
+            AvailablePorts.Add(option);
+            if (match is null && name.Equals(currentPort, StringComparison.OrdinalIgnoreCase))
+                match = option;
+        }
+
+        if (match is not null)
+        {
+            SelectedSerialPort = match;
+        }
+        else if (AvailablePorts.Count > 0)
+        {
+            SelectedSerialPort = AvailablePorts[0];
+        }
+        else
+        {
+            SelectedSerialPort = null;
+        }
+
+        if (_serialPortService is null || IsConnected || portNames.Count == 0)
+            return;
+
+        _portProbeCts = new CancellationTokenSource();
+        CancellationToken ct = _portProbeCts.Token;
+        int baudRate = BaudRate;
+        _portProbeTask = ProbeSerialControllerNamesAsync(portNames, baudRate, ct);
+    }
+
+    private void StopSerialPortProbing()
+    {
+        CancellationTokenSource? cts = _portProbeCts;
+        _portProbeCts = null;
+        _portProbeTask = null;
+
+        if (cts is not null)
+        {
+            cts.Cancel();
+            cts.Dispose();
+        }
+    }
+
+    private async Task ProbeSerialControllerNamesAsync(
+        IReadOnlyList<string> portNames,
+        int baudRate,
+        CancellationToken ct)
+    {
+        if (_serialPortService is null)
+            return;
+
+        Task[] tasks = portNames.Select(async portName =>
+        {
+            string? controllerName;
+            try
+            {
+                controllerName = await _serialPortService
+                    .TryReadControllerNameAsync(portName, baudRate, ct)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch
+            {
+                return;
+            }
+
+            if (ct.IsCancellationRequested || string.IsNullOrWhiteSpace(controllerName))
+                return;
+
+            _dispatcher.Post(() =>
+            {
+                if (ct.IsCancellationRequested)
+                    return;
+
+                for (int i = 0; i < AvailablePorts.Count; i++)
+                {
+                    if (!AvailablePorts[i].PortName.Equals(portName, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    var updated = new SerialPortOption(AvailablePorts[i].PortName, controllerName);
+                    bool wasSelected = SelectedSerialPort?.PortName.Equals(portName, StringComparison.OrdinalIgnoreCase) == true;
+                    AvailablePorts[i] = updated;
+                    if (wasSelected)
+                        SelectedSerialPort = updated;
+                    break;
+                }
+            });
+        }).ToArray();
+
+        try
+        {
+            await Task.WhenAll(tasks).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancelled when the dropdown reopened, closed, or Connect was pressed.
         }
     }
 
@@ -257,7 +609,7 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
     {
         if (_discoveryService is null)
         {
-            DiscoveryStatus = "Discovery service unavailable.";
+            DiscoveryStatus = "탐색 서비스를 사용할 수 없습니다.";
             return;
         }
 
@@ -269,7 +621,7 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
         if (!isPoll)
         {
             LastError = string.Empty;
-            DiscoveryStatus = "Scanning...";
+            DiscoveryStatus = "탐색 중...";
         }
 
         try
@@ -279,22 +631,11 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
 
             ApplyDiscoveredControllers(found, preserveSelection: isPoll);
             _hasCompletedInitialDiscovery = true;
-
-            if (ShouldAutoConnectSingle(found, isPoll))
-            {
-                if (isPoll)
-                    _hasAttemptedSingleAutoConnect = true;
-
-                DiscoveredController single = found[0];
-                SelectedDiscoveredController = single;
-                if (TryApplyEndpoint(single))
-                    await ConnectAsync(ct);
-            }
         }
         catch (OperationCanceledException)
         {
             if (!isPoll)
-                DiscoveryStatus = "Scan canceled.";
+                DiscoveryStatus = "탐색이 취소되었습니다.";
         }
         catch (Exception ex)
         {
@@ -312,12 +653,6 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
             IsDiscovering = false;
         }
     }
-
-    private bool ShouldAutoConnectSingle(IReadOnlyList<DiscoveredController> found, bool isPoll) =>
-        IsNotConnected
-        && found.Count == 1
-        && found[0].HasConnectablePort
-        && (!isPoll || !_hasAttemptedSingleAutoConnect);
 
     /// <summary>
     /// Scans the local network for a GrblHAL controller and opens a Raw TCP connection to the first
@@ -356,29 +691,39 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
         }
     }
 
+    private void EnsureSimulatorInDiscoveredList()
+    {
+        if (!IsSimulatorAvailable)
+            return;
+
+        if (!DiscoveredControllers.Contains(BuiltInSimulatorItem))
+            DiscoveredControllers.Add(BuiltInSimulatorItem);
+    }
+
     private void ApplyDiscoveredControllers(IReadOnlyList<DiscoveredController> found, bool preserveSelection)
     {
         if (preserveSelection)
         {
             SyncDiscoveredControllers(found);
             DiscoveryStatus = found.Count == 0
-                ? "No GrblHAL controllers found."
-                : $"{found.Count} controller(s) found.";
+                ? "발견된 제어기(컨트롤러)가 없습니다."
+                : $"{found.Count}개의 제어기(컨트롤러) 발견됨";
             return;
         }
 
         DiscoveredControllers.Clear();
         foreach (DiscoveredController controller in found)
             DiscoveredControllers.Add(controller);
+        EnsureSimulatorInDiscoveredList();
 
         if (found.Count == 0)
         {
             SelectedDiscoveredController = null;
-            DiscoveryStatus = "No GrblHAL controllers found.";
+            DiscoveryStatus = "발견된 제어기(컨트롤러)가 없습니다.";
             return;
         }
 
-        DiscoveryStatus = $"{found.Count} controller(s) found.";
+        DiscoveryStatus = $"{found.Count}개의 제어기(컨트롤러) 발견됨";
         DiscoveredController preferred = found.FirstOrDefault(c => c.HasConnectablePort) ?? found[0];
         SelectedDiscoveredController = preferred;
         TryApplyEndpoint(preferred);
@@ -390,7 +735,10 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
 
         for (int i = DiscoveredControllers.Count - 1; i >= 0; i--)
         {
-            if (!found.Contains(DiscoveredControllers[i]))
+            DiscoveredController existing = DiscoveredControllers[i];
+            if (existing.IsSimulator && IsSimulatorAvailable)
+                continue;
+            if (!found.Contains(existing))
                 DiscoveredControllers.RemoveAt(i);
         }
 
@@ -403,6 +751,8 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
             else if (existingIndex != i)
                 DiscoveredControllers.Move(existingIndex, i);
         }
+
+        EnsureSimulatorInDiscoveredList();
 
         if (previous is not null && !DiscoveredControllers.Contains(previous))
             SelectedDiscoveredController = null;
@@ -427,24 +777,160 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
         if (!controller.TryGetPreferredEndpoint(out StreamType type, out string endpoint, out _))
             return false;
 
-        StreamType = type;
-        ConnectionString = endpoint;
+        _isApplyingDiscoveredEndpoint = true;
+        try
+        {
+            StreamType = type;
+            ConnectionString = endpoint;
+        }
+        finally
+        {
+            _isApplyingDiscoveredEndpoint = false;
+        }
         return true;
+    }
+
+    partial void OnIsManualConnectionExpandedChanged(bool value)
+    {
+        if (value)
+        {
+            CancelDiscoveryLoop();
+            return;
+        }
+
+        if (SelectedDiscoveredController is not null)
+            TryApplyEndpoint(SelectedDiscoveredController);
+
+        if (_isDiscoveryPollingDesired)
+            BeginDiscoveryLoop();
+    }
+
+    private void ClearDiscoveredSelectionIfManual()
+    {
+        if (!_isApplyingDiscoveredEndpoint && !IsManualConnectionExpanded && SelectedDiscoveredController is not null)
+            SelectedDiscoveredController = null;
     }
 
     partial void OnSelectedDiscoveredControllerChanged(DiscoveredController? value)
     {
-        if (value is not null)
+        if (value is not null && !value.IsSimulator && !IsManualConnectionExpanded)
             TryApplyEndpoint(value);
+    }
+
+    /// <summary>True when the bundled firmware simulator binary is available on disk.</summary>
+    public bool IsSimulatorAvailable => _simulatorRunner?.IsAvailable == true;
+
+    /// <summary>True when the bundled firmware simulator can be started and connected.</summary>
+    public bool CanConnectSimulator => ConnectionState == ConnectionDialogState.Disconnected && IsSimulatorAvailable;
+
+    /// <summary>
+    /// Starts the bundled firmware simulator (<c>grblHAL_sim.exe</c>) on a free loopback port and
+    /// connects to it over TCP. Stops the simulator if the connection attempt fails.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanConnectSimulator))]
+    private async Task ConnectSimulatorAsync(CancellationToken ct)
+    {
+        if (_simulatorRunner is null || IsConnecting)
+            return;
+
+        LastError = string.Empty;
+        StopSerialPortProbing();
+        CancelDiscoveryLoop();
+
+        try
+        {
+            string endpoint = await _simulatorRunner.StartAsync(ct);
+            IsManualConnectionExpanded = false;
+            EnsureSimulatorInDiscoveredList();
+            SelectedDiscoveredController = BuiltInSimulatorItem;
+            _isApplyingDiscoveredEndpoint = true;
+            try
+            {
+                StreamType = StreamType.Tcp;
+                ConnectionString = endpoint;
+            }
+            finally
+            {
+                _isApplyingDiscoveredEndpoint = false;
+            }
+
+            await _commService.ConnectAsync(StreamType.Tcp, endpoint, ct);
+
+            if (!string.IsNullOrEmpty(_commService.LastError))
+            {
+                _simulatorRunner.Stop();
+                LastError = _commService.LastError;
+            }
+            else if (!IsConnected && _commService.ActiveStream?.IsOpen != true)
+            {
+                _simulatorRunner.Stop();
+                LastError = "Connection failed — stream not open.";
+            }
+            else
+            {
+                // Ensure the bundled simulator exposes a usable spindle range (0–24,000 RPM)
+                // and max feed rate (15,000 mm/min) for console testing without modifying real firmware sources.
+                _machineState?.SetSpindleRange(0, 24000);
+                _machineState?.SetMaxFeedRate(15000);
+                _ = Task.Run(async () =>
+                {
+                    await Task.Delay(500).ConfigureAwait(false);
+                    if (_commService.ActiveStream?.IsOpen != true)
+                        return;
+
+                    _commService.WriteCommand("$30=24000");
+                    _commService.WriteCommand("$110=15000");
+                    _commService.WriteCommand("$111=15000");
+                    _commService.WriteCommand("$112=15000");
+                });
+
+                _lastConnectionStore?.Save(new LastConnectionProfile(
+                    IsManual: false,
+                    StreamType: StreamType.Tcp,
+                    ConnectionString: endpoint,
+                    BaudRate: BaudRate,
+                    IsSimulator: true));
+                _dispatcher.Post(() => OnClose?.Invoke());
+            }
+        }
+        catch (Exception ex)
+        {
+            _simulatorRunner.Stop();
+            LastError = ex.Message;
+        }
     }
 
     /// <summary>
     /// Open a communication stream to the controller.
     /// </summary>
-    [RelayCommand(CanExecute = nameof(IsNotConnected))]
+    [RelayCommand(CanExecute = nameof(CanConnect))]
     private async Task ConnectAsync(CancellationToken ct)
     {
+        if (IsConnecting)
+            return;
+
+        if (!IsManualConnectionExpanded && SelectedDiscoveredController?.IsSimulator == true)
+        {
+            await ConnectSimulatorAsync(ct);
+            return;
+        }
+
         LastError = string.Empty;
+
+        // Release any in-flight $300 serial port probe before opening the real link.
+        Task? pendingProbe = _portProbeTask;
+        StopSerialPortProbing();
+        if (StreamType == StreamType.Serial && pendingProbe is not null)
+        {
+            try
+            {
+                await pendingProbe.WaitAsync(TimeSpan.FromMilliseconds(400), ct);
+            }
+            catch
+            {
+                // Cancellation or probe timeout; proceed to open the link.
+            }
+        }
 
         try
         {
@@ -462,17 +948,17 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
             }
             else
             {
-                _dispatcher.Post(() =>
-                {
-                    IsConnected = true;
-                    OnClose?.Invoke();
-                });
+                _lastConnectionStore?.Save(new LastConnectionProfile(
+                    IsManual: IsManualConnectionExpanded,
+                    StreamType: StreamType,
+                    ConnectionString: ConnectionString,
+                    BaudRate: BaudRate));
+                _dispatcher.Post(() => OnClose?.Invoke());
             }
         }
         catch (Exception ex)
         {
             LastError = ex.Message;
-            _dispatcher.Post(() => IsConnected = false);
         }
     }
 
@@ -494,13 +980,76 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
         }
     }
 
+    private void ApplyLastConnection(LastConnectionProfile profile)
+    {
+        if (profile.BaudRate > 0)
+            BaudRate = profile.BaudRate;
+
+        if (profile.IsSimulator && _simulatorRunner?.IsAvailable == true)
+        {
+            EnsureSimulatorInDiscoveredList();
+            IsManualConnectionExpanded = false;
+            SelectedDiscoveredController = BuiltInSimulatorItem;
+            return;
+        }
+
+        StreamType = profile.StreamType;
+
+        if (!string.IsNullOrWhiteSpace(profile.ConnectionString))
+        {
+            if (profile.StreamType == StreamType.Serial)
+                PortName = profile.ConnectionString;
+            ConnectionString = profile.ConnectionString;
+        }
+
+        IsManualConnectionExpanded = profile.IsManual;
+    }
+
+    partial void OnManualConnectionModeChanged(ManualConnectionMode value)
+    {
+        if (_syncingConnectionMode)
+            return;
+
+        ClearDiscoveredSelectionIfManual();
+
+        _syncingConnectionMode = true;
+        try
+        {
+            StreamType = value switch
+            {
+                ManualConnectionMode.Serial => StreamType.Serial,
+                _ => StreamType.Tcp,
+            };
+        }
+        finally
+        {
+            _syncingConnectionMode = false;
+        }
+    }
+
+    /// <summary>
+    /// Update connection string when serial port selection changes.
+    /// </summary>
+    partial void OnSelectedSerialPortChanged(SerialPortOption? value)
+    {
+        if (value is not null && !PortName.Equals(value.PortName, StringComparison.OrdinalIgnoreCase))
+            PortName = value.PortName;
+    }
+
     /// <summary>
     /// Update connection string when serial port name changes.
     /// </summary>
     partial void OnPortNameChanged(string value)
     {
+        ClearDiscoveredSelectionIfManual();
+
         if (StreamType == StreamType.Serial)
             ConnectionString = value;
+
+        SerialPortOption? matching = AvailablePorts.FirstOrDefault(
+            p => p.PortName.Equals(value, StringComparison.OrdinalIgnoreCase));
+        if (matching is not null && !ReferenceEquals(SelectedSerialPort, matching))
+            SelectedSerialPort = matching;
     }
 
     /// <summary>
@@ -508,6 +1057,23 @@ public partial class ConnectionViewModel : ObservableObject, IClosableDialog
     /// </summary>
     partial void OnStreamTypeChanged(StreamType value)
     {
+        ClearDiscoveredSelectionIfManual();
+
+        if (!_syncingConnectionMode)
+        {
+            _syncingConnectionMode = true;
+            try
+            {
+                ManualConnectionMode = value == StreamType.Serial
+                    ? ManualConnectionMode.Serial
+                    : ManualConnectionMode.Tcp;
+            }
+            finally
+            {
+                _syncingConnectionMode = false;
+            }
+        }
+
         ConnectionString = value switch
         {
             StreamType.Serial => PortName,

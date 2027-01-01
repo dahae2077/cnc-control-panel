@@ -94,6 +94,29 @@ public sealed class LinkWatchdog : ILinkWatchdog, IDisposable
         timer?.Dispose();
     }
 
+    /// <summary>
+    /// Immediately raises <see cref="LinkLost"/> when the transport itself reports a hard drop
+    /// (EOF, socket reset, or heartbeat timeout), ending an active run without waiting for the
+    /// silence timer to expire.
+    /// </summary>
+    public void ForceLinkLost()
+    {
+        bool shouldRaise;
+        lock (_gate)
+        {
+            shouldRaise = !_lost;
+            _lost = true;
+            _watching = false;
+        }
+
+        Timer? timer = _timer;
+        _timer = null;
+        timer?.Dispose();
+
+        if (shouldRaise)
+            LinkLost?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>Any word from the controller means the link is alive.</summary>
     private void OnStatusReport(object? sender, ControllerState report) => Touch();
 

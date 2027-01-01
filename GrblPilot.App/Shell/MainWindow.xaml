@@ -68,15 +68,15 @@
 
         <!-- WCS 3x2 grid option button -->
         <Style x:Key="WcsOptionButton" TargetType="Button">
-            <Setter Property="Height" Value="48" />
-            <Setter Property="Margin" Value="3" />
+            <Setter Property="Height" Value="64" />
+            <Setter Property="Margin" Value="4" />
             <Setter Property="FontFamily" Value="Consolas" />
-            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontSize" Value="22" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Background" Value="{DynamicResource AppCardBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderThickness" Value="1.5" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -85,7 +85,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8">
+                                CornerRadius="10">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -107,421 +107,18 @@
         <Rectangle Fill="{DynamicResource AuroraGlowBottom}" IsHitTestVisible="False" />
 
         <DockPanel>
-            <!-- ── 1. Aurora Focus Single-Row Header Bar (exact mockup: 50px) ── -->
-            <Border DockPanel.Dock="Top"
-                    Panel.ZIndex="20"
-                    Height="50"
-                    Padding="14,0"
-                    Background="{DynamicResource AppSurfaceBrush}"
-                    BorderBrush="{DynamicResource AppCardBorderBrush}"
-                    BorderThickness="0,0,0,1"
-                    AutomationProperties.AutomationId="shell.header">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+            <DockPanel.Style>
+                <Style TargetType="DockPanel">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsBackgroundBlurred}" Value="True">
+                            <Setter Property="Effect" Value="{StaticResource AuroraBackdropBlur}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DockPanel.Style>
 
-                    <!-- Left group: [✦ machine name] · Menu · | · 호밍 · 소프트 리셋 -->
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <!-- Sparkle emblem badge + connected machine name -->
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,18,0"
-                                    AutomationProperties.AutomationId="shell.brand">
-                            <Border Width="28" Height="28" CornerRadius="8" Margin="0,0,8,0"
-                                    BorderBrush="#66818CF8" BorderThickness="1"
-                                    VerticalAlignment="Center">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#3860A5FA" Offset="0.0" />
-                                        <GradientStop Color="#38C084FC" Offset="1.0" />
-                                    </LinearGradientBrush>
-                                </Border.Background>
-                                <Path Width="14" Height="14" Stretch="Uniform"
-                                      HorizontalAlignment="Center" VerticalAlignment="Center"
-                                      Fill="{DynamicResource AuroraAccentGradient}"
-                                      Data="M12,2 L14.4,9.6 L22,12 L14.4,14.4 L12,22 L9.6,14.4 L2,12 L9.6,9.6 Z" />
-                            </Border>
-                            <TextBlock Text="{Binding ConnectedMachineName}"
-                                       FontFamily="Consolas"
-                                       FontSize="16" FontWeight="ExtraBold"
-                                       VerticalAlignment="Center"
-                                       Foreground="{DynamicResource AuroraAccentGradient}"
-                                       MaxWidth="220" TextTrimming="CharacterEllipsis"
-                                       AutomationProperties.AutomationId="shell.text.machineName" />
-                        </StackPanel>
-
-                        <!-- Single-row menu (exact mockup: 15px) -->
-                        <Menu Background="Transparent" VerticalAlignment="Center"
-                              FontSize="15" FontWeight="SemiBold"
-                              TextElement.Foreground="{DynamicResource AppTextPrimaryBrush}"
-                              AutomationProperties.AutomationId="shell.menu">
-                            <Menu.Resources>
-                                <Style TargetType="MenuItem">
-                                    <Setter Property="Height" Value="38" />
-                                    <Setter Property="Padding" Value="12,0" />
-                                    <Setter Property="VerticalContentAlignment" Value="Center" />
-                                    <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="MenuItem">
-                                                <Grid>
-                                                    <Border x:Name="Bd"
-                                                            Background="Transparent"
-                                                            CornerRadius="8"
-                                                            Padding="{TemplateBinding Padding}">
-                                                        <ContentPresenter ContentSource="Header"
-                                                                          RecognizesAccessKey="True"
-                                                                          HorizontalAlignment="Center"
-                                                                          VerticalAlignment="Center" />
-                                                    </Border>
-                                                    <Popup x:Name="PART_Popup"
-                                                           IsOpen="{TemplateBinding IsSubmenuOpen}"
-                                                           Placement="Bottom"
-                                                           AllowsTransparency="True"
-                                                           Focusable="False"
-                                                           PopupAnimation="Fade">
-                                                        <Border Background="{DynamicResource AppPanelBrush}"
-                                                                BorderBrush="{DynamicResource AppBorderStrongBrush}"
-                                                                BorderThickness="1"
-                                                                CornerRadius="10"
-                                                                Padding="4"
-                                                                Margin="0,4,0,0">
-                                                            <Border.Effect>
-                                                                <DropShadowEffect Color="#000000" BlurRadius="18" ShadowDepth="4" Opacity="0.45" />
-                                                            </Border.Effect>
-                                                            <StackPanel IsItemsHost="True"
-                                                                        KeyboardNavigation.DirectionalNavigation="Cycle" />
-                                                        </Border>
-                                                    </Popup>
-                                                </Grid>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsHighlighted" Value="True">
-                                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppElevatedBrush}" />
-                                                    </Trigger>
-                                                    <Trigger Property="IsSubmenuOpen" Value="True">
-                                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppElevatedBrush}" />
-                                                    </Trigger>
-                                                    <Trigger Property="IsEnabled" Value="False">
-                                                        <Setter Property="Opacity" Value="0.4" />
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
-                            </Menu.Resources>
-                            <MenuItem Header="파일"
-                                      IsEnabled="{Binding Job.IsNotRunning}"
-                                      AutomationProperties.AutomationId="shell.menu.file">
-                                <MenuItem Header="{DynamicResource Menu_Open}"
-                                          Command="{Binding Job.LoadFileCommand}"
-                                          AutomationProperties.AutomationId="shell.menu.file.open" />
-                                <MenuItem Header="{DynamicResource Menu_Close}"
-                                          Command="{Binding Job.UnloadFileCommand}"
-                                          AutomationProperties.AutomationId="shell.menu.file.close" />
-                                <Separator />
-                                <MenuItem Header="{DynamicResource Menu_DryRun}"
-                                          IsCheckable="True"
-                                          IsChecked="{Binding Status.IsCheckMode, Mode=OneWay}"
-                                          Command="{Binding Status.CheckModeToggleCommand}"
-                                          AutomationProperties.AutomationId="shell.menu.file.dryRun" />
-                                <Separator />
-                                <MenuItem Header="{DynamicResource Menu_Exit}"
-                                          Command="{Binding ToolWindows.ExitCommand}"
-                                          AutomationProperties.AutomationId="shell.menu.file.exit" />
-                            </MenuItem>
-                            <MenuItem Header="연결"
-                                      AutomationProperties.AutomationId="shell.menu.connect">
-                                <MenuItem Header="{DynamicResource Menu_Connect}"
-                                          Command="{Binding ToolWindows.OpenConnectionSettingsCommand}"
-                                          AutomationProperties.AutomationId="shell.menu.connect.connect" />
-                                <MenuItem Header="{DynamicResource Menu_Disconnect}"
-                                          Command="{Binding Connection.DisconnectCommand}"
-                                          AutomationProperties.AutomationId="shell.menu.connect.disconnect" />
-                            </MenuItem>
-                            <MenuItem Header="매크로"
-                                      Command="{Binding ToggleMacrosCommand}"
-                                      AutomationProperties.AutomationId="shell.menu.macros" />
-                            <MenuItem Header="설정"
-                                      AutomationProperties.AutomationId="shell.menu.settings">
-                                <MenuItem Header="{DynamicResource Menu_SettingsApp}"
-                                          Command="{Binding ToolWindows.OpenAppConfigCommand}"
-                                          AutomationProperties.AutomationId="shell.menu.settings.app" />
-                                <MenuItem Header="{DynamicResource Menu_SettingsController}"
-                                          Command="{Binding ToolWindows.OpenSettingsCommand}"
-                                          AutomationProperties.AutomationId="shell.menu.settings.controller" />
-                            </MenuItem>
-                            <MenuItem Header="도움말"
-                                      AutomationProperties.AutomationId="shell.menu.help">
-                                <MenuItem Header="{DynamicResource Menu_Wiki}"
-                                          Command="{Binding ToolWindows.OpenWikiCommand}"
-                                          AutomationProperties.AutomationId="shell.menu.help.wiki" />
-                                <MenuItem Header="{DynamicResource Menu_DebugWindow}"
-                                          Command="{Binding ToolWindows.OpenDebugWindowCommand}"
-                                          AutomationProperties.AutomationId="shell.menu.help.debug" />
-                                <MenuItem Header="진단 리포트..."
-                                          Command="{Binding ToolWindows.OpenDiagnosticReportCommand}"
-                                          AutomationProperties.AutomationId="shell.menu.help.diagnosticReport" />
-                                <Separator />
-                                <MenuItem Header="{DynamicResource Menu_About}"
-                                          Command="{Binding ToolWindows.OpenAboutCommand}"
-                                          AutomationProperties.AutomationId="shell.menu.help.about" />
-                            </MenuItem>
-                        </Menu>
-
-                        <!-- Divider -->
-                        <Border Width="1" Height="22" Margin="14,0" Background="{DynamicResource AppBorderBrush}" />
-
-                        <!-- Recovery buttons: full pill 호밍 / 소프트 리셋 (exact mockup: 32px, 13.5px) -->
-                        <Button Content="호밍"
-                                Margin="0,0,6,0"
-                                Command="{Binding RequestHomeConfirmCommand}"
-                                IsEnabled="{Binding Status.CanControl}"
-                                ToolTip="{DynamicResource Grbl_HomeTip}"
-                                AutomationProperties.AutomationId="shell.button.home">
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                    <Border x:Name="Bd" Height="32" CornerRadius="16" Padding="14,0"
-                                            Background="Transparent"
-                                            BorderBrush="{DynamicResource AppBorderBrush}"
-                                            BorderThickness="1">
-                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppElevatedBrush}" />
-                                        </Trigger>
-                                        <Trigger Property="IsEnabled" Value="False">
-                                            <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Button.Template>
-                            <Button.Style>
-                                <Style TargetType="Button">
-                                    <Setter Property="FontSize" Value="13.5" />
-                                    <Setter Property="FontWeight" Value="SemiBold" />
-                                    <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
-                                    <Setter Property="Cursor" Value="Hand" />
-                                </Style>
-                            </Button.Style>
-                        </Button>
-                        <Button Content="소프트 리셋"
-                                Margin="0,0,6,0"
-                                Command="{Binding RequestSoftResetConfirmCommand}"
-                                IsEnabled="{Binding Status.CanControl}"
-                                ToolTip="{DynamicResource Grbl_SoftResetTip}"
-                                AutomationProperties.AutomationId="shell.button.softReset">
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                    <Border x:Name="Bd" Height="32" CornerRadius="16" Padding="14,0"
-                                            Background="{DynamicResource AppElevatedBrush}"
-                                            BorderBrush="{DynamicResource AppBorderStrongBrush}"
-                                            BorderThickness="1">
-                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppButtonHoverBrush}" />
-                                        </Trigger>
-                                        <Trigger Property="IsEnabled" Value="False">
-                                            <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Button.Template>
-                            <Button.Style>
-                                <Style TargetType="Button">
-                                    <Setter Property="FontSize" Value="13.5" />
-                                    <Setter Property="FontWeight" Value="SemiBold" />
-                                    <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
-                                    <Setter Property="Cursor" Value="Hand" />
-                                </Style>
-                            </Button.Style>
-                        </Button>
-                    </StackPanel>
-
-                    <!-- Right group: G54▾ WCS selector + Pure Korean Status Badge + Diagnostics chip -->
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <!-- Diagnostics badge (only visible when warnings/errors exist) -->
-                        <Button Style="{StaticResource DiagnosticsBadgeButton}"
-                                Content="{Binding DiagnosticBadgeText}"
-                                Command="{Binding ToolWindows.OpenDebugWindowCommand}"
-                                Visibility="{Binding HasDiagnosticIssues, Converter={StaticResource BoolToVisibility}}"
-                                Margin="0,0,10,0"
-                                ToolTip="{DynamicResource Status_DiagnosticsTip}"
-                                AutomationProperties.AutomationId="status.button.diagnostics" />
-
-                        <!-- G54 ~ G59 WCS selector pill button + popover (exact mockup: 32px) -->
-                        <Grid Margin="0,0,10,0">
-                            <Button x:Name="WcsHeaderButton"
-                                    Height="32" MinWidth="78" Padding="14,0"
-                                    Command="{Binding ToggleWcsPopupCommand}"
-                                    AutomationProperties.AutomationId="shell.button.wcs">
-                                <Button.Style>
-                                    <Style TargetType="Button">
-                                        <Setter Property="Background" Value="{DynamicResource AppWarningSurfaceBrush}" />
-                                        <Setter Property="BorderBrush" Value="{DynamicResource AppWarningAccentBrush}" />
-                                        <Setter Property="Foreground" Value="{DynamicResource AppWarningTextBrush}" />
-                                        <Setter Property="BorderThickness" Value="1.5" />
-                                        <Setter Property="Cursor" Value="Hand" />
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="Button">
-                                                    <Border x:Name="Bd"
-                                                            Background="{TemplateBinding Background}"
-                                                            BorderBrush="{TemplateBinding BorderBrush}"
-                                                            BorderThickness="{TemplateBinding BorderThickness}"
-                                                            CornerRadius="19"
-                                                            Padding="{TemplateBinding Padding}">
-                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                    </Border>
-                                                    <ControlTemplate.Triggers>
-                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="Bd" Property="Opacity" Value="0.88" />
-                                                        </Trigger>
-                                                    </ControlTemplate.Triggers>
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Status.IsWcsDefault}" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource AppAccentSubtleBrush}" />
-                                                <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBorderBrush}" />
-                                                <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Status.WcsDisplayText}"
-                                           FontFamily="Consolas" FontSize="15" FontWeight="ExtraBold"
-                                           VerticalAlignment="Center"
-                                           AutomationProperties.AutomationId="status.text.wcs" />
-                                    <TextBlock Text=" ▾" FontSize="11" VerticalAlignment="Center" Margin="2,0,0,0" />
-                                </StackPanel>
-                            </Button>
-
-                            <Popup PlacementTarget="{Binding ElementName=WcsHeaderButton}"
-                                   Placement="Bottom"
-                                   HorizontalOffset="-70"
-                                   VerticalOffset="6"
-                                   StaysOpen="False"
-                                   AllowsTransparency="True"
-                                   IsOpen="{Binding IsWcsPopupOpen, Mode=TwoWay}">
-                                <Border Background="{DynamicResource AppPanelBrush}"
-                                        BorderBrush="{DynamicResource AuroraAccentGradient}"
-                                        BorderThickness="1.5"
-                                        CornerRadius="12"
-                                        Padding="8"
-                                        Width="248"
-                                        AutomationProperties.AutomationId="shell.popup.wcs">
-                                    <Border.Effect>
-                                        <DropShadowEffect Color="#000000" BlurRadius="22" ShadowDepth="6" Opacity="0.48" />
-                                    </Border.Effect>
-                                    <StackPanel>
-                                        <TextBlock Text="작업 좌표계 선택"
-                                                   FontSize="13.5" FontWeight="Bold"
-                                                   Foreground="{DynamicResource AppTextMutedBrush}"
-                                                   Margin="4,2,4,6" />
-                                        <UniformGrid Columns="3" Rows="2">
-                                            <Button Content="G54" Style="{StaticResource WcsOptionButton}"
-                                                    Foreground="{DynamicResource AppAccentTextBrush}"
-                                                    BorderBrush="{DynamicResource AppAccentBorderBrush}"
-                                                    Command="{Binding SelectWcsCommand}" CommandParameter="G54"
-                                                    AutomationProperties.AutomationId="shell.wcs.g54" />
-                                            <Button Content="G55" Style="{StaticResource WcsOptionButton}"
-                                                    Foreground="{DynamicResource AppWarningTextBrush}"
-                                                    Command="{Binding SelectWcsCommand}" CommandParameter="G55"
-                                                    AutomationProperties.AutomationId="shell.wcs.g55" />
-                                            <Button Content="G56" Style="{StaticResource WcsOptionButton}"
-                                                    Foreground="{DynamicResource AppWarningTextBrush}"
-                                                    Command="{Binding SelectWcsCommand}" CommandParameter="G56"
-                                                    AutomationProperties.AutomationId="shell.wcs.g56" />
-                                            <Button Content="G57" Style="{StaticResource WcsOptionButton}"
-                                                    Foreground="{DynamicResource AppWarningTextBrush}"
-                                                    Command="{Binding SelectWcsCommand}" CommandParameter="G57"
-                                                    AutomationProperties.AutomationId="shell.wcs.g57" />
-                                            <Button Content="G58" Style="{StaticResource WcsOptionButton}"
-                                                    Foreground="{DynamicResource AppWarningTextBrush}"
-                                                    Command="{Binding SelectWcsCommand}" CommandParameter="G58"
-                                                    AutomationProperties.AutomationId="shell.wcs.g58" />
-                                            <Button Content="G59" Style="{StaticResource WcsOptionButton}"
-                                                    Foreground="{DynamicResource AppWarningTextBrush}"
-                                                    Command="{Binding SelectWcsCommand}" CommandParameter="G59"
-                                                    AutomationProperties.AutomationId="shell.wcs.g59" />
-                                        </UniformGrid>
-                                    </StackPanel>
-                                </Border>
-                            </Popup>
-                        </Grid>
-
-                        <!-- Pure Korean status badge pill (exact mockup: 32px, 14px) -->
-                        <Border Height="32" CornerRadius="16" Padding="16,0"
-                                BorderThickness="1.5"
-                                AutomationProperties.AutomationId="shell.badge.status">
-                            <Border.Style>
-                                <Style TargetType="Border">
-                                    <Setter Property="Background" Value="{DynamicResource AppElevatedBrush}" />
-                                    <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Status.StatusDisplayText}" Value="대기 중">
-                                            <Setter Property="Background" Value="#2016A34A" />
-                                            <Setter Property="BorderBrush" Value="#884ADE80" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding Status.StatusDisplayText}" Value="가동 중">
-                                            <Setter Property="Background" Value="#243B82F6" />
-                                            <Setter Property="BorderBrush" Value="#8860A5FA" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding Status.StatusDisplayText}" Value="일시정지">
-                                            <Setter Property="Background" Value="#28D97706" />
-                                            <Setter Property="BorderBrush" Value="#99FBBF24" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding Status.StatusDisplayText}" Value="조그">
-                                            <Setter Property="Background" Value="#240891B2" />
-                                            <Setter Property="BorderBrush" Value="#8822D3EE" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding Status.StatusDisplayText}" Value="호밍 중">
-                                            <Setter Property="Background" Value="#246366F1" />
-                                            <Setter Property="BorderBrush" Value="#88818CF8" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding Status.StatusDisplayText}" Value="알람">
-                                            <Setter Property="Background" Value="#33DC2626" />
-                                            <Setter Property="BorderBrush" Value="#CCF87171" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding Status.StatusDisplayText}" Value="사전 검사">
-                                            <Setter Property="Background" Value="#247C3AED" />
-                                            <Setter Property="BorderBrush" Value="#88C084FC" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding Status.StatusDisplayText}" Value="도어 열림">
-                                            <Setter Property="Background" Value="#2CEB5E28" />
-                                            <Setter Property="BorderBrush" Value="#CCFB923C" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding Status.StatusDisplayText}" Value="공구 교환">
-                                            <Setter Property="Background" Value="#28D97706" />
-                                            <Setter Property="BorderBrush" Value="#99FBBF24" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Border.Style>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Ellipse Width="10" Height="10" Margin="0,0,8,0"
-                                         Fill="{Binding Status.State, Converter={StaticResource ControllerStatusToLedConverter}}"
-                                         AutomationProperties.AutomationId="status.lamp.state" />
-                                <TextBlock Text="{Binding Status.StatusDisplayText}"
-                                           FontSize="14" FontWeight="Bold"
-                                           Foreground="{DynamicResource AppTextPrimaryBrush}"
-                                           VerticalAlignment="Center"
-                                           AutomationProperties.AutomationId="status.text.state" />
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <!-- ── 2. Left Tab Rail (6 tabs: 메인 · 선반 · 밀링 · 프로빙 · 옵셋 · 공구) ── -->
-            <TabControl TabStripPlacement="Left"
+            <!-- ── 1. Unified Header Bar (Menu + Main Tabs) & Tab Content Host ── -->
+            <TabControl TabStripPlacement="Top"
                         Background="Transparent"
                         BorderThickness="0"
                         Padding="0"
@@ -531,51 +128,481 @@
                         AutomationProperties.AutomationId="shell.tabs.main">
                 <TabControl.Template>
                     <ControlTemplate TargetType="TabControl">
-                        <Grid SnapsToDevicePixels="True" KeyboardNavigation.TabNavigation="Local">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TabPanel Grid.Column="0"
-                                      IsItemsHost="True"
-                                      Margin="12,12,0,12"
-                                      Panel.ZIndex="1"
-                                      Background="Transparent" />
-                            <Border Grid.Column="1"
-                                    Background="Transparent"
-                                    BorderThickness="0">
+                        <DockPanel SnapsToDevicePixels="True" KeyboardNavigation.TabNavigation="Local">
+                            <!-- 1a. Aurora Focus Single-Row Header Bar (64px) -->
+                            <Border DockPanel.Dock="Top"
+                                    Panel.ZIndex="20"
+                                    Height="64"
+                                    Padding="14,0"
+                                    Background="{DynamicResource AppSurfaceBrush}"
+                                    BorderBrush="{DynamicResource AppCardBorderBrush}"
+                                    BorderThickness="0,0,0,1"
+                                    AutomationProperties.AutomationId="shell.header">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Left group: [machine name] · [6 Tabs] · | · Menu · | · 호밍 · 소프트 리셋 -->
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <!-- Connected machine name -->
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0"
+                                                    AutomationProperties.AutomationId="shell.brand">
+                                            <TextBlock Text="{Binding ConnectedMachineName}"
+                                                       FontFamily="Consolas"
+                                                       FontSize="18" FontWeight="ExtraBold"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource AuroraAccentGradient}"
+                                                       MaxWidth="180" TextTrimming="CharacterEllipsis"
+                                                       AutomationProperties.AutomationId="shell.text.machineName" />
+                                        </StackPanel>
+
+                                        <!-- Integrated main tab strip (6 tabs: 메인 · 선반 · 밀링 · 프로빙 · 옵셋 · 공구) -->
+                                        <Border Background="Transparent"
+                                                BorderBrush="{DynamicResource AppCardBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="10"
+                                                Padding="3,2"
+                                                Margin="0,2"
+                                                VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal"
+                                                        IsItemsHost="True"
+                                                        Background="Transparent" />
+                                        </Border>
+
+                                        <!-- Divider -->
+                                        <Border Width="1" Height="28" Margin="10,0" Background="{DynamicResource AppBorderBrush}" />
+
+                                        <!-- Single-row menu (17px) -->
+                                        <Menu Background="Transparent" VerticalAlignment="Center"
+                                              FontSize="17" FontWeight="SemiBold"
+                                              TextElement.Foreground="{DynamicResource AppTextPrimaryBrush}"
+                                              AutomationProperties.AutomationId="shell.menu">
+                                            <Menu.Resources>
+                                                <Style TargetType="MenuItem">
+                                                    <Setter Property="Height" Value="44" />
+                                                    <Setter Property="Padding" Value="10,0" />
+                                                    <Setter Property="VerticalContentAlignment" Value="Center" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="MenuItem">
+                                                                <Grid>
+                                                                    <Border x:Name="Bd"
+                                                                            Background="Transparent"
+                                                                            CornerRadius="8"
+                                                                            Padding="{TemplateBinding Padding}">
+                                                                        <ContentPresenter ContentSource="Header"
+                                                                                          RecognizesAccessKey="True"
+                                                                                          HorizontalAlignment="Left"
+                                                                                          VerticalAlignment="Center" />
+                                                                    </Border>
+                                                                    <Popup x:Name="PART_Popup"
+                                                                           IsOpen="{TemplateBinding IsSubmenuOpen}"
+                                                                           Placement="Bottom"
+                                                                           AllowsTransparency="True"
+                                                                           Focusable="False"
+                                                                           PopupAnimation="Fade">
+                                                                        <Border Background="{DynamicResource AppPanelBrush}"
+                                                                                BorderBrush="{DynamicResource AppBorderStrongBrush}"
+                                                                                BorderThickness="1"
+                                                                                CornerRadius="10"
+                                                                                Padding="4"
+                                                                                Margin="0,4,0,0">
+                                                                            <Border.Effect>
+                                                                                <DropShadowEffect Color="#000000" BlurRadius="18" ShadowDepth="4" Opacity="0.45" />
+                                                                            </Border.Effect>
+                                                                            <StackPanel IsItemsHost="True"
+                                                                                        KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                                                        </Border>
+                                                                    </Popup>
+                                                                </Grid>
+                                                                <ControlTemplate.Triggers>
+                                                                    <Trigger Property="IsHighlighted" Value="True">
+                                                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppElevatedBrush}" />
+                                                                    </Trigger>
+                                                                    <Trigger Property="IsSubmenuOpen" Value="True">
+                                                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppElevatedBrush}" />
+                                                                    </Trigger>
+                                                                    <Trigger Property="IsEnabled" Value="False">
+                                                                        <Setter Property="Opacity" Value="0.4" />
+                                                                    </Trigger>
+                                                                </ControlTemplate.Triggers>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </Style>
+                                            </Menu.Resources>
+                                            <MenuItem Header="{DynamicResource Nav_Connection}"
+                                                      AutomationProperties.AutomationId="shell.menu.connect">
+                                                <MenuItem Header="{DynamicResource Menu_Connect}"
+                                                          Command="{Binding ToolWindows.OpenConnectionSettingsCommand}"
+                                                          AutomationProperties.AutomationId="shell.menu.connect.connect" />
+                                                <MenuItem Header="{DynamicResource Menu_Disconnect}"
+                                                          Command="{Binding Connection.DisconnectCommand}"
+                                                          AutomationProperties.AutomationId="shell.menu.connect.disconnect" />
+                                            </MenuItem>
+                                            <MenuItem Header="{DynamicResource Nav_Macros}"
+                                                      Command="{Binding ToggleMacrosCommand}"
+                                                      AutomationProperties.AutomationId="shell.menu.macros" />
+                                            <MenuItem Header="{DynamicResource Nav_Settings}"
+                                                      AutomationProperties.AutomationId="shell.menu.settings">
+                                                <MenuItem Header="{DynamicResource Menu_SettingsApp}"
+                                                          Command="{Binding ToolWindows.OpenAppConfigCommand}"
+                                                          AutomationProperties.AutomationId="shell.menu.settings.app" />
+                                                <MenuItem Header="{DynamicResource Menu_SettingsController}"
+                                                          Command="{Binding ToolWindows.OpenSettingsCommand}"
+                                                          AutomationProperties.AutomationId="shell.menu.settings.controller" />
+                                            </MenuItem>
+                                            <MenuItem Header="{DynamicResource Nav_Help}"
+                                                      AutomationProperties.AutomationId="shell.menu.help">
+                                                <MenuItem Header="{DynamicResource Menu_UserManual}"
+                                                          Command="{Binding ToolWindows.OpenUserManualCommand}"
+                                                          AutomationProperties.AutomationId="shell.menu.help.userManual" />
+                                                <MenuItem Header="{DynamicResource Nav_DiagnosticReport}"
+                                                          Command="{Binding ToolWindows.OpenDiagnosticReportCommand}"
+                                                          AutomationProperties.AutomationId="shell.menu.help.diagnosticReport" />
+                                                <Separator />
+                                                <MenuItem Header="{DynamicResource Menu_About}"
+                                                          Command="{Binding ToolWindows.OpenAboutCommand}"
+                                                          AutomationProperties.AutomationId="shell.menu.help.about" />
+                                            </MenuItem>
+                                        </Menu>
+
+                                        <!-- Divider -->
+                                        <Border Width="1" Height="28" Margin="10,0" Background="{DynamicResource AppBorderBrush}" />
+
+                                        <!-- Recovery buttons: full pill 호밍 / 소프트 리셋 (40px, 15.5px) -->
+                                        <Button Content="{DynamicResource Shell_Homing}"
+                                                Margin="0,0,6,0"
+                                                Command="{Binding RequestHomeConfirmCommand}"
+                                                AutomationProperties.AutomationId="shell.button.home">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="Bd" Height="40" CornerRadius="20" Padding="14,0"
+                                                            Background="Transparent"
+                                                            BorderBrush="{DynamicResource AppBorderBrush}"
+                                                            BorderThickness="1">
+                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppElevatedBrush}" />
+                                                        </Trigger>
+                                                        <Trigger Property="IsEnabled" Value="False">
+                                                            <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Setter Property="FontSize" Value="15.5" />
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
+                                                    <Setter Property="Cursor" Value="Hand" />
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                        <Button Content="{DynamicResource Alarm_SoftReset}"
+                                                Command="{Binding RequestSoftResetConfirmCommand}"
+                                                AutomationProperties.AutomationId="shell.button.softReset">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="Bd" Height="40" CornerRadius="20" Padding="14,0"
+                                                            Background="{DynamicResource AppElevatedBrush}"
+                                                            BorderBrush="{DynamicResource AppBorderStrongBrush}"
+                                                            BorderThickness="1">
+                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppButtonHoverBrush}" />
+                                                        </Trigger>
+                                                        <Trigger Property="IsEnabled" Value="False">
+                                                            <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Setter Property="FontSize" Value="15.5" />
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
+                                                    <Setter Property="Cursor" Value="Hand" />
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </StackPanel>
+
+                                    <!-- Right group: G54▾ WCS selector · Status Badge -->
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <!-- G54 ~ G59 WCS selector pill button + popover (40px) -->
+                                        <Grid Margin="0,0,8,0">
+                                            <Button x:Name="WcsHeaderButton"
+                                                    Height="40" MinWidth="82" Padding="13,0"
+                                                    Command="{Binding ToggleWcsPopupCommand}"
+                                                    AutomationProperties.AutomationId="shell.button.wcs">
+                                                <Button.Style>
+                                                    <Style TargetType="Button">
+                                                        <Setter Property="Background" Value="{DynamicResource AppWarningSurfaceBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource AppWarningAccentBrush}" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource AppWarningTextBrush}" />
+                                                        <Setter Property="BorderThickness" Value="1.5" />
+                                                        <Setter Property="Cursor" Value="Hand" />
+                                                        <Setter Property="Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate TargetType="Button">
+                                                                    <Border x:Name="Bd"
+                                                                            Background="{TemplateBinding Background}"
+                                                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                                                            CornerRadius="20"
+                                                                            Padding="{TemplateBinding Padding}">
+                                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                    </Border>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter TargetName="Bd" Property="Opacity" Value="0.88" />
+                                                                        </Trigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Status.IsWcsDefault}" Value="True">
+                                                                <Setter Property="Background" Value="{DynamicResource AppAccentSubtleBrush}" />
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBorderBrush}" />
+                                                                <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Status.WcsDisplayText}"
+                                                               FontFamily="Consolas" FontSize="17" FontWeight="ExtraBold"
+                                                               VerticalAlignment="Center"
+                                                               AutomationProperties.AutomationId="status.text.wcs" />
+                                                    <TextBlock Text=" ▾" FontSize="12.5" VerticalAlignment="Center" Margin="2,0,0,0" />
+                                                </StackPanel>
+                                            </Button>
+
+                                            <Popup PlacementTarget="{Binding ElementName=WcsHeaderButton}"
+                                                   Placement="Bottom"
+                                                   HorizontalOffset="-140"
+                                                   VerticalOffset="8"
+                                                   StaysOpen="False"
+                                                   AllowsTransparency="True"
+                                                   IsOpen="{Binding IsWcsPopupOpen, Mode=TwoWay}">
+                                                <Border Background="{DynamicResource AppPanelBrush}"
+                                                        BorderBrush="{DynamicResource AuroraAccentGradient}"
+                                                        BorderThickness="1.5"
+                                                        CornerRadius="14"
+                                                        Padding="14"
+                                                        Width="340"
+                                                        AutomationProperties.AutomationId="shell.popup.wcs">
+                                                    <Border.Effect>
+                                                        <DropShadowEffect Color="#000000" BlurRadius="22" ShadowDepth="6" Opacity="0.48" />
+                                                    </Border.Effect>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{DynamicResource Shell_SelectWcs}"
+                                                                   FontSize="20" FontWeight="Bold"
+                                                                   Foreground="{DynamicResource AppTextPrimaryBrush}"
+                                                                   Margin="4,2,4,10" />
+                                                        <UniformGrid Columns="3" Rows="2">
+                                                            <Button Content="G54" Style="{StaticResource WcsOptionButton}"
+                                                                    Foreground="{DynamicResource AppAccentTextBrush}"
+                                                                    BorderBrush="{DynamicResource AppAccentBorderBrush}"
+                                                                    Command="{Binding SelectWcsCommand}" CommandParameter="G54"
+                                                                    AutomationProperties.AutomationId="shell.wcs.g54" />
+                                                            <Button Content="G55" Style="{StaticResource WcsOptionButton}"
+                                                                    Foreground="{DynamicResource AppWarningTextBrush}"
+                                                                    Command="{Binding SelectWcsCommand}" CommandParameter="G55"
+                                                                    AutomationProperties.AutomationId="shell.wcs.g55" />
+                                                            <Button Content="G56" Style="{StaticResource WcsOptionButton}"
+                                                                    Foreground="{DynamicResource AppWarningTextBrush}"
+                                                                    Command="{Binding SelectWcsCommand}" CommandParameter="G56"
+                                                                    AutomationProperties.AutomationId="shell.wcs.g56" />
+                                                            <Button Content="G57" Style="{StaticResource WcsOptionButton}"
+                                                                    Foreground="{DynamicResource AppWarningTextBrush}"
+                                                                    Command="{Binding SelectWcsCommand}" CommandParameter="G57"
+                                                                    AutomationProperties.AutomationId="shell.wcs.g57" />
+                                                            <Button Content="G58" Style="{StaticResource WcsOptionButton}"
+                                                                    Foreground="{DynamicResource AppWarningTextBrush}"
+                                                                    Command="{Binding SelectWcsCommand}" CommandParameter="G58"
+                                                                    AutomationProperties.AutomationId="shell.wcs.g58" />
+                                                            <Button Content="G59" Style="{StaticResource WcsOptionButton}"
+                                                                    Foreground="{DynamicResource AppWarningTextBrush}"
+                                                                    Command="{Binding SelectWcsCommand}" CommandParameter="G59"
+                                                                    AutomationProperties.AutomationId="shell.wcs.g59" />
+                                                        </UniformGrid>
+                                                    </StackPanel>
+                                                </Border>
+                                            </Popup>
+                                        </Grid>
+
+                                        <!-- Pure Korean status badge pill (40px, 16px) -->
+                                        <Border Height="40" CornerRadius="20" Padding="15,0"
+                                                BorderThickness="1.5"
+                                                AutomationProperties.AutomationId="shell.badge.status">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{DynamicResource AppElevatedBrush}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Status.State}" Value="Idle">
+                                                            <Setter Property="Background" Value="#2016A34A" />
+                                                            <Setter Property="BorderBrush" Value="#884ADE80" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status.State}" Value="Run">
+                                                            <Setter Property="Background" Value="#243B82F6" />
+                                                            <Setter Property="BorderBrush" Value="#8860A5FA" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status.State}" Value="Hold">
+                                                            <Setter Property="Background" Value="#28D97706" />
+                                                            <Setter Property="BorderBrush" Value="#99FBBF24" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status.State}" Value="Jog">
+                                                            <Setter Property="Background" Value="#240891B2" />
+                                                            <Setter Property="BorderBrush" Value="#8822D3EE" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status.State}" Value="Home">
+                                                            <Setter Property="Background" Value="#246366F1" />
+                                                            <Setter Property="BorderBrush" Value="#88818CF8" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status.State}" Value="Alarm">
+                                                            <Setter Property="Background" Value="#33DC2626" />
+                                                            <Setter Property="BorderBrush" Value="#CCF87171" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status.State}" Value="Check">
+                                                            <Setter Property="Background" Value="#247C3AED" />
+                                                            <Setter Property="BorderBrush" Value="#88C084FC" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status.State}" Value="Door">
+                                                            <Setter Property="Background" Value="#2CEB5E28" />
+                                                            <Setter Property="BorderBrush" Value="#CCFB923C" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status.State}" Value="Tool">
+                                                            <Setter Property="Background" Value="#28D97706" />
+                                                            <Setter Property="BorderBrush" Value="#99FBBF24" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Ellipse Width="11" Height="11" Margin="0,0,8,0"
+                                                         Fill="{Binding Status.State, Converter={StaticResource ControllerStatusToLedConverter}}"
+                                                         AutomationProperties.AutomationId="status.lamp.state" />
+                                                <TextBlock Text="{Binding Status.StatusDisplayText}"
+                                                           FontSize="16" FontWeight="Bold"
+                                                           Foreground="{DynamicResource AppTextPrimaryBrush}"
+                                                           VerticalAlignment="Center"
+                                                           AutomationProperties.AutomationId="status.text.state" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- 1b. Connection health / disconnect warning & NIC power-saving guidance banner -->
+                            <Border DockPanel.Dock="Top"
+                                    Panel.ZIndex="19"
+                                    Padding="14,8"
+                                    BorderThickness="0,0,0,1"
+                                    Visibility="{Binding Connection.HasLinkAlert, Converter={StaticResource BoolToVisibility}}"
+                                    AutomationProperties.AutomationId="shell.banner.linkAlert">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{DynamicResource AppWarningSurfaceBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AppWarningAccentBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Connection.IsRunDisconnectAlert}" Value="True">
+                                                <Setter Property="Background" Value="#33DC2626" />
+                                                <Setter Property="BorderBrush" Value="#CCF87171" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Connection.LinkAlertMessage}"
+                                                   FontSize="14.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource AppTextPrimaryBrush}"
+                                                   TextWrapping="Wrap"
+                                                   AutomationProperties.AutomationId="shell.text.linkAlertMessage" />
+                                        <TextBlock Text="{Binding Connection.PowerSavingGuidanceMessage}"
+                                                   FontSize="13"
+                                                   Foreground="{DynamicResource AppWarningTextBrush}"
+                                                   Margin="0,2,0,0"
+                                                   Visibility="{Binding Connection.ShowPowerSavingGuidance, Converter={StaticResource BoolToVisibility}}"
+                                                   AutomationProperties.AutomationId="shell.text.linkAlertGuidance" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                        <Button Content="{DynamicResource Shell_DisablePowerSaving}"
+                                                Style="{StaticResource AuroraHeaderButton}"
+                                                Height="30" Padding="12,0" FontSize="13.5"
+                                                Margin="0,0,6,0"
+                                                IsEnabled="{Binding Job.IsNotRunning}"
+                                                Command="{Binding Connection.DisableNicPowerSavingCommand}"
+                                                Visibility="{Binding Connection.ShowPowerSavingGuidance, Converter={StaticResource BoolToVisibility}}"
+                                                AutomationProperties.AutomationId="shell.button.disableNicPowerSaving" />
+                                        <Button Content="{DynamicResource Shell_Reconnect}"
+                                                Style="{StaticResource AuroraHeaderButton}"
+                                                Height="30" Padding="12,0" FontSize="13.5"
+                                                Margin="0,0,6,0"
+                                                Command="{Binding Connection.ReconnectCommand}"
+                                                Visibility="{Binding Connection.CanManualReconnect, Converter={StaticResource BoolToVisibility}}"
+                                                AutomationProperties.AutomationId="shell.button.reconnect" />
+                                        <Button Content="{DynamicResource Shell_Close}"
+                                                Style="{StaticResource AuroraHeaderButton}"
+                                                Height="30" Padding="10,0" FontSize="13"
+                                                Command="{Binding Connection.DismissLinkAlertCommand}"
+                                                AutomationProperties.AutomationId="shell.button.dismissLinkAlert" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- 2. Full-width selected tab content -->
+                            <Border Background="Transparent" BorderThickness="0">
                                 <ContentPresenter ContentSource="SelectedContent" />
                             </Border>
-                        </Grid>
+                        </DockPanel>
                     </ControlTemplate>
                 </TabControl.Template>
 
-                <TabItem Header="메인" Tag="&#xE80F;"
+                <TabItem Header="{DynamicResource Tab_Main}" Tag="&#xE80F;"
                          AutomationProperties.AutomationId="shell.tab.grbl">
                     <shell:GrblTabView />
                 </TabItem>
 
-                <TabItem Header="선반" Tag="&#xE90F;"
+                <TabItem Header="{DynamicResource Tab_Lathe}" Tag="&#xE90F;"
                          AutomationProperties.AutomationId="shell.tab.lathe">
                     <lathe:LatheWizardView />
                 </TabItem>
 
-                <TabItem Header="밀링" Tag="&#xEC7A;"
+                <TabItem Header="{DynamicResource Tab_Milling}" Tag="&#xEC7A;"
                          AutomationProperties.AutomationId="shell.tab.milling">
                     <milling:MillingWizardView DataContext="{Binding Milling}" />
                 </TabItem>
 
-                <TabItem Header="프로빙" Tag="&#xE81D;"
+                <TabItem Header="{DynamicResource Tab_Probing}" Tag="&#xE81D;"
                          AutomationProperties.AutomationId="shell.tab.probing">
                     <probing:ProbingPanelView DataContext="{Binding Probing}" />
                 </TabItem>
 
-                <TabItem Header="옵셋" Tag="&#xE8AB;"
+                <TabItem Header="{DynamicResource Tab_Offset}" Tag="&#xE8AB;"
                          AutomationProperties.AutomationId="shell.tab.offsets">
                     <offsets:OffsetView DataContext="{Binding Offsets}" />
                 </TabItem>
 
-                <TabItem Header="공구" Tag="&#xE90E;"
+                <TabItem Header="{DynamicResource Tab_Tool}" Tag="&#xE90E;"
                          AutomationProperties.AutomationId="shell.tab.tools">
                     <tools:ToolView DataContext="{Binding Tools}" />
                 </TabItem>
@@ -584,7 +611,7 @@
 
         <!-- ── Macro flyout drawer (opened from header 매크로 menu) ── -->
         <Border HorizontalAlignment="Right" VerticalAlignment="Stretch"
-                Width="340" Margin="0,62,12,12"
+                Width="340" Margin="0,76,12,12"
                 Panel.ZIndex="40"
                 Background="{DynamicResource AppPanelBrush}"
                 BorderBrush="{DynamicResource AuroraAccentRingSoftBrush}"
@@ -597,7 +624,7 @@
             </Border.Effect>
             <DockPanel Margin="10">
                 <Grid DockPanel.Dock="Top" Margin="2,0,0,8">
-                    <TextBlock Text="매크로"
+                    <TextBlock Text="{DynamicResource Nav_Macros}"
                                FontWeight="ExtraBold" FontSize="17"
                                Foreground="{DynamicResource AppTextPrimaryBrush}"
                                VerticalAlignment="Center" />
@@ -614,11 +641,11 @@
             </DockPanel>
         </Border>
 
-        <!-- ── Modal window dimming veil ── -->
+        <!-- ── Modal window dimming veil (skipped for self-dimming Aurora overlays) ── -->
         <Border Panel.ZIndex="50"
                 AutomationProperties.AutomationId="shell.modalOverlay"
                 Background="{DynamicResource AppModalOverlayBrush}"
-                Visibility="{Binding IsModalOpen, Converter={StaticResource BoolToVisibility}}" />
+                Visibility="{Binding IsModalVeilVisible, Converter={StaticResource BoolToVisibility}}" />
 
         <!-- ── Shared Confirm Overlay (호밍 / 소프트 리셋 / 종료) ── -->
         <shell:ConfirmOverlayView Panel.ZIndex="80"

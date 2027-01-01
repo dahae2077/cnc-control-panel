@@ -25,7 +25,6 @@ public sealed class ToolWindowsFeature : IFeatureModule
     public void Register(IServiceCollection services)
     {
         services.AddSingleton<AboutViewModel>();
-        services.AddSingleton<DebugWindowViewModel>();
         services.AddTransient<PortDialogViewModel>();
     }
 }

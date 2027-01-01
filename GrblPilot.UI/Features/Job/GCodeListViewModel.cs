@@ -40,6 +40,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Diagnostics;
+using GrblPilot.Core.GCode.Editing;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Protocol;
 using GrblPilot.UI.Services;
@@ -91,7 +92,7 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Rebuild the listing from the runner's loaded program.</summary>
-    private void OnRunnerFileChanged(object? sender, EventArgs e) => RebuildFromRunner();
+    private void OnRunnerFileChanged(object? sender, EventArgs e) => _dispatcher.Post(RebuildFromRunner);
 
     /// <summary>
     /// The controller is working through the program: the view uses the rising edge to start
@@ -176,9 +177,17 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
         LoadBlocks(blocks);
         OnPropertyChanged(nameof(Blocks));
 
+        string joined = lines.Count == 0 ? string.Empty : string.Join("\n", lines);
+        ProgramText = joined;
+        HasUnsavedChanges = false;
+        IsEditing = false;
+        UpdateDiagnostics(joined);
+
         // A freshly loaded program has nothing behind it yet: the listing must not look half-executed.
         ExecutedLine = 0;
         ExecutingBlock = null;
+        SelectedBlock = null;
+        BreakpointsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <inheritdoc />
@@ -189,17 +198,6 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
     }
 
     // ── Callbacks (set by host to decouple from other ViewModels) ──
-
-    /// <summary>
-    /// Optional callback for confirmation dialogs (title, message) → true if confirmed.
-    /// When not set, <see cref="IMessageBoxService.ConfirmAsync"/> asks the user instead.
-    /// </summary>
-    private Func<string, string, bool>? ConfirmCallback { get; set; }
-
-    /// <summary>
-    /// Optional callback to copy text to the MDI input.
-    /// </summary>
-    private Action<string>? CopyToMDICallback { get; set; }
 
     // ── Observable properties ───────────────────────────
 
@@ -233,7 +231,90 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
     /// executing line again on the rising edge — pressing cycle start is what asks for it.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEnterEditMode))]
     private bool _isJobRunning;
+
+    // ── Editor state ────────────────────────────────────
+
+    /// <summary>Full GCode document text displayed in the AvalonEdit control.</summary>
+    [ObservableProperty]
+    private string _programText = string.Empty;
+
+    /// <summary>True when the operator unlocked editing mode (always false while running).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEnterEditMode))]
+    private bool _isEditing;
+
+    /// <summary>True when the editor buffer differs from the program loaded in the runner.</summary>
+    [ObservableProperty]
+    private bool _hasUnsavedChanges;
+
+    /// <summary>Latest syntax/semantic diagnostics for the document.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DiagnosticCount))]
+    [NotifyPropertyChangedFor(nameof(HasDiagnostics))]
+    private IReadOnlyList<GCodeDiagnostic> _diagnostics = [];
+
+    /// <summary>0-based index of the currently focused diagnostic.</summary>
+    [ObservableProperty]
+    private int _currentDiagnosticIndex = -1;
+
+    /// <summary>Plain-language Korean summary shown directly in the footer bar (no tooltips).</summary>
+    [ObservableProperty]
+    private string _diagnosticSummary = string.Empty;
+
+    /// <summary>True when the operator is allowed to enter edit mode.</summary>
+    public bool CanEnterEditMode => !IsJobRunning && !IsEditing;
+
+    /// <summary>Number of diagnostics detected in the current document.</summary>
+    public int DiagnosticCount => Diagnostics.Count;
+
+    /// <summary>True when one or more diagnostics exist.</summary>
+    public bool HasDiagnostics => Diagnostics.Count > 0;
+
+    /// <summary>Raised when the view should jump the caret to a specific 1-based line and 0-based column.</summary>
+    public event EventHandler<(int Line, int Column)>? NavigateToPositionRequested;
+
+    /// <summary>Raised when the view should pull the latest text from the editor buffer before apply.</summary>
+    public event EventHandler? SyncEditorTextRequested;
+
+    /// <summary>Updates diagnostics from the given document text.</summary>
+    public void UpdateDiagnostics(string? text)
+    {
+        IReadOnlyList<GCodeDiagnostic> found = GCodeDocumentValidator.Validate(text);
+        Diagnostics = found;
+
+        if (found.Count == 0)
+        {
+            CurrentDiagnosticIndex = -1;
+            DiagnosticSummary = string.Empty;
+            return;
+        }
+
+        if (CurrentDiagnosticIndex < 0 || CurrentDiagnosticIndex >= found.Count)
+            CurrentDiagnosticIndex = 0;
+
+        GCodeDiagnostic active = found[CurrentDiagnosticIndex];
+        DiagnosticSummary = $"{active.Line}줄: {active.Message}";
+    }
+
+    /// <summary>Marks the editor buffer dirty and notifies the ViewModel of the new text.</summary>
+    public void NotifyEditorTextChanged(string text)
+    {
+        if (!IsEditing)
+            return;
+
+        HasUnsavedChanges = true;
+        ProgramText = text;
+    }
+
+    /// <summary>Updates <see cref="SelectedBlock"/> when the operator clicks a line in the editor.</summary>
+    public void SelectBlockByLine(int lineNumber)
+    {
+        int index = lineNumber - 1;
+        if (index >= 0 && index < Blocks.Count)
+            SelectedBlock = Blocks[index];
+    }
 
     /// <summary>The single selected block (DataGrid selected item).</summary>
     [ObservableProperty]
@@ -302,152 +383,40 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
 
     // ── Commands ────────────────────────────────────────
 
-    /// <summary>
-    /// Send selected blocks to the controller, ordered by line number.
-    /// </summary>
+    /// <summary>Toggle breakpoints on every line in the program (single-block via breakpoints).</summary>
     [RelayCommand]
-    private async Task SendToControllerAsync(CancellationToken ct)
+    private void ToggleSingleBlock()
     {
-        var toSend = GetSelectedBlocksOrdered();
-        if (toSend.Count == 0)
-        {
-            _messageBox.ShowError("No Selection", "Select one or more GCode blocks to send.");
+        if (Blocks.Count == 0)
             return;
-        }
 
-        if (_jobRunner.State != JobState.Idle)
+        bool enableAll = !Blocks.All(b => b.BreakAt);
+        foreach (GCodeBlock block in Blocks)
         {
-            _messageBox.ShowError("Job Running",
-                "A job is running. Stop it before sending lines manually.");
-            return;
+            block.BreakAt = enableAll;
+            _jobRunner.SetBreakpoint((int)block.LineNum, enableAll);
         }
 
-        try
-        {
-            // Use the shared streamer so these lines obey the same stop-and-wait
-            // flow control as a job; writing them straight to the port would risk
-            // overrunning the controller buffers.
-            _streamer.Attach();
-            try
-            {
-                foreach (var block in toSend)
-                {
-                    ct.ThrowIfCancellationRequested();
-
-                    if (string.IsNullOrWhiteSpace(block.Data) || block.IsComment)
-                        continue;
-
-                    var ack = await _streamer.SendAndAwaitAckAsync(block.Data, ct);
-                    block.Sent = ack == GCodeStreamer.LineAck.Acknowledged ? "✓" : "✗";
-
-                    if (ack != GCodeStreamer.LineAck.Acknowledged)
-                    {
-                        _messageBox.ShowError("Send Failed",
-                            $"The controller did not accept line {block.LineNum}.");
-                        break;
-                    }
-                }
-            }
-            finally
-            {
-                _streamer.Detach();
-            }
-
-            // Refresh the UI (ObservableCollection doesn't auto-detect property changes on items)
-            OnPropertyChanged(nameof(Blocks));
-        }
-        catch (OperationCanceledException)
-        {
-            // Send was cancelled
-        }
-        catch (Exception ex)
-        {
-            _messageBox.ShowError("Send Failed", $"Failed to send to controller:\n{ex.Message}");
-        }
+        BreakpointsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>
-    /// Start job execution from the first selected line.
-    /// Requires confirmation via <see cref="ConfirmCallback"/> or <see cref="IMessageBoxService"/>.
-    /// </summary>
-    [RelayCommand]
-    private async Task StartFromHereAsync(CancellationToken ct)
+    /// <summary>Raised when the set of breakpoint lines changes.</summary>
+    public event EventHandler? BreakpointsChanged;
+
+    /// <summary>Current 1-based line numbers marked as breakpoints.</summary>
+    public IReadOnlyCollection<int> BreakpointLines => _jobRunner.Breakpoints;
+
+    /// <summary>Toggle a breakpoint directly by 1-based line number (e.g. gutter tap).</summary>
+    public void ToggleBreakAtLine(int lineNumber)
     {
-        var toSend = GetSelectedBlocksOrdered();
-        if (toSend.Count == 0)
-        {
-            _messageBox.ShowError("No Selection", "Select a starting line first.");
-            return;
-        }
-
-        uint firstLine = toSend[0].LineNum;
-        string title = "여기서부터 실행";
-        string message = $"{firstLine}번 라인부터 작업을 실행하시겠습니까?";
-
-        // A host-provided callback wins (used by tests/embedding); otherwise the injected
-        // message box asks the user. Never proceed without an answer.
-        bool confirmed = ConfirmCallback is not null
-            ? ConfirmCallback(title, message)
-            : await _messageBox.ConfirmAsync(title, message);
-
-        if (!confirmed)
+        int index = lineNumber - 1;
+        if (index < 0 || index >= Blocks.Count)
             return;
 
-        try
-        {
-            // Delegate to the job runner so the program is streamed with the same
-            // acknowledgement-based flow control used by the main job control.
-            // Sending the lines directly here would bypass that and risk
-            // overrunning the controller buffers.
-            void OnLineCompleted(object? sender, int line)
-            {
-                int index = line - 1;
-                if (index >= 0 && index < Blocks.Count)
-                    Blocks[index].Sent = "✓";
-            }
-
-            _jobRunner.LineCompleted += OnLineCompleted;
-            try
-            {
-                await _jobRunner.StartAsync((int)firstLine, ct);
-            }
-            finally
-            {
-                _jobRunner.LineCompleted -= OnLineCompleted;
-            }
-
-            OnPropertyChanged(nameof(Blocks));
-        }
-        catch (OperationCanceledException)
-        {
-            // Cancelled
-        }
-        catch (Exception ex)
-        {
-            _messageBox.ShowError("Job Failed", $"Failed to start job from line {firstLine}:\n{ex.Message}");
-        }
-    }
-
-    /// <summary>
-    /// Copy the selected block's data to the MDI input via <see cref="CopyToMDICallback"/>.
-    /// </summary>
-    [RelayCommand]
-    private void CopyToMDI()
-    {
-        if (SelectedBlock == null || string.IsNullOrWhiteSpace(SelectedBlock.Data))
-        {
-            _messageBox.ShowError("No Selection", "Select a GCode block to copy to MDI.");
-            return;
-        }
-
-        if (CopyToMDICallback != null)
-        {
-            CopyToMDICallback(SelectedBlock.Data);
-        }
-        else
-        {
-            _messageBox.ShowError("Not Available", "MDI copy callback is not configured.");
-        }
+        GCodeBlock block = Blocks[index];
+        block.BreakAt = !block.BreakAt;
+        _jobRunner.SetBreakpoint((int)block.LineNum, block.BreakAt);
+        BreakpointsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -463,27 +432,96 @@ public partial class GCodeListViewModel : ObservableObject, IDisposable
         }
 
         SelectedBlock.BreakAt = !SelectedBlock.BreakAt;
-
-        // Notify the UI that the item changed
-        OnPropertyChanged(nameof(Blocks));
+        _jobRunner.SetBreakpoint((int)SelectedBlock.LineNum, SelectedBlock.BreakAt);
+        BreakpointsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    // ── Helpers ─────────────────────────────────────────
+    // ── Editor commands ─────────────────────────────────
 
-    /// <summary>
-    /// Returns selected blocks ordered by <see cref="GCodeBlock.LineNum"/>.
-    /// Falls back to the single <see cref="SelectedBlock"/> if multi-select is empty.
-    /// </summary>
-    private List<GCodeBlock> GetSelectedBlocksOrdered()
+    [RelayCommand]
+    private void EnterEditMode()
     {
-        var selected = SelectedBlocks?.OfType<GCodeBlock>().ToList() ?? [];
+        if (IsJobRunning)
+            return;
 
-        if (selected.Count > 0)
-            return selected.OrderBy(b => b.LineNum).ToList();
+        IsEditing = true;
+        HasUnsavedChanges = false;
+        UpdateDiagnostics(ProgramText);
+    }
 
-        if (SelectedBlock != null)
-            return new List<GCodeBlock> { SelectedBlock };
+    [RelayCommand]
+    private void CancelEdit()
+    {
+        if (!IsEditing)
+            return;
 
-        return new List<GCodeBlock>();
+        string original = _jobRunner.Lines.Count == 0
+            ? string.Empty
+            : string.Join("\n", _jobRunner.Lines);
+
+        ProgramText = original;
+        HasUnsavedChanges = false;
+        IsEditing = false;
+        UpdateDiagnostics(original);
+    }
+
+    [RelayCommand]
+    private async Task ApplyEditAsync()
+    {
+        if (!IsEditing)
+            return;
+
+        SyncEditorTextRequested?.Invoke(this, EventArgs.Empty);
+
+        string text = GCodeFormatter.Format(ProgramText ?? string.Empty);
+        if (!string.Equals(text, ProgramText, StringComparison.Ordinal))
+            ProgramText = text;
+        UpdateDiagnostics(text);
+
+        if (Diagnostics.Count > 0)
+        {
+            GCodeDiagnostic first = Diagnostics[0];
+            bool proceed = await _messageBox.ConfirmAsync(
+                "문법 오류 확인",
+                $"문법 오류 {Diagnostics.Count}건이 있습니다.\n예: {first.Line}줄 - {first.Message}\n\n그래도 적용하시겠습니까?");
+            if (!proceed)
+            {
+                NavigateToPositionRequested?.Invoke(this, (first.Line, first.StartColumn));
+                return;
+            }
+        }
+
+        string[] lines = string.IsNullOrEmpty(text)
+            ? []
+            : text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+
+        string name = _jobRunner.ProgramName ?? "편집된 프로그램.nc";
+        _jobRunner.LoadProgram(lines, name);
+    }
+
+    [RelayCommand]
+    private void NextDiagnostic()
+    {
+        if (Diagnostics.Count == 0)
+            return;
+
+        int next = (CurrentDiagnosticIndex + 1) % Diagnostics.Count;
+        CurrentDiagnosticIndex = next;
+        GCodeDiagnostic target = Diagnostics[next];
+        DiagnosticSummary = $"{target.Line}줄: {target.Message}";
+        NavigateToPositionRequested?.Invoke(this, (target.Line, target.StartColumn));
+    }
+
+    [RelayCommand]
+    private void PreviousDiagnostic()
+    {
+        if (Diagnostics.Count == 0)
+            return;
+
+        int prev = CurrentDiagnosticIndex <= 0 ? Diagnostics.Count - 1 : CurrentDiagnosticIndex - 1;
+        CurrentDiagnosticIndex = prev;
+        GCodeDiagnostic target = Diagnostics[prev];
+        DiagnosticSummary = $"{target.Line}줄: {target.Message}";
+        NavigateToPositionRequested?.Invoke(this, (target.Line, target.StartColumn));
     }
 }

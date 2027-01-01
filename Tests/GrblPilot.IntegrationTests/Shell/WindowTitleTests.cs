@@ -7,6 +7,7 @@
  * v0.01 / 2026-11-13 / Io Engineering (Terje Io)
  */
 
+using GrblPilot.UI.Features.Connection;
 using GrblPilot.UI.Shell;
 
 namespace GrblPilot.IntegrationTests.Shell;
@@ -51,7 +52,7 @@ public class WindowTitleTests
         {
             main.Connection.ConnectionString = link;
 
-            main.Connection.IsConnected = true;
+            main.Connection.ConnectionState = ConnectionDialogState.Connected;
 
             main.WindowTitle.Should().Be($"GrblPilot — {link}");
         }
@@ -64,9 +65,9 @@ public class WindowTitleTests
         using (provider)
         {
             main.Connection.ConnectionString = "COM7";
-            main.Connection.IsConnected = true;
+            main.Connection.ConnectionState = ConnectionDialogState.Connected;
 
-            main.Connection.IsConnected = false;
+            main.Connection.ConnectionState = ConnectionDialogState.Disconnected;
 
             main.WindowTitle.Should().Be("GrblPilot");
         }
@@ -79,7 +80,7 @@ public class WindowTitleTests
         using (provider)
         {
             main.Connection.ConnectionString = "COM3";
-            main.Connection.IsConnected = true;
+            main.Connection.ConnectionState = ConnectionDialogState.Connected;
 
             // The operator reconnects to a different machine without passing through "disconnected"
             // (the service raises it, the next connect raises Connected) — the title must follow.
@@ -96,7 +97,7 @@ public class WindowTitleTests
         using (provider)
         {
             main.Connection.ConnectionString = " ";
-            main.Connection.IsConnected = true;
+            main.Connection.ConnectionState = ConnectionDialogState.Connected;
 
             main.WindowTitle.Should().Be("GrblPilot");
         }

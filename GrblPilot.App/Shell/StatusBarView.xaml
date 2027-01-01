@@ -12,7 +12,7 @@
       They are read-only booleans — "is it touched right now" — so a lamp next to the state lamp is
       the right shape, and it is a value the operator has to be able to see without scrolling: in the
       right-hand column it sat below the DRO, out of the viewport. A lamp each, labelled with the
-      letter it reports, and a tooltip for the ones whose letter is not enough (Hold/Start/Probe).
+      letter it reports (tooltips are disabled for touch-first operation).
 
       The jog step that used to sit here is gone: the jog panel's own selector is on screen with the
       jog buttons, and a second readout of the same value in the bar earned nothing.
@@ -20,7 +20,7 @@
     <Border Padding="6,3"
             BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,1,0,0"
             Background="{DynamicResource AppBackgroundBrush}">
-        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
             <!-- Machine state and active status/alarm message stay together so the operator sees
                  why the machine stopped right next to the state word. -->
             <Grid Grid.Column="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,4,0">
@@ -39,7 +39,6 @@
                 <TextBlock Grid.Column="1" Text="{Binding Status.Message}"
                            TextTrimming="CharacterEllipsis" Margin="10,0,10,0"
                            FontSize="17" VerticalAlignment="Center"
-                           ToolTip="{Binding Status.Message}"
                            AutomationProperties.AutomationId="status.text.message">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
@@ -71,25 +70,20 @@
                            Margin="0,0,2,0" VerticalAlignment="Center" />
                 <Border Width="14" Height="14" CornerRadius="3" Margin="0,0,6,0" VerticalAlignment="Center"
                         Background="{Binding Status.IsLimitX, Converter={StaticResource BoolToLedConverter}}"
-                        ToolTip="{DynamicResource Signals_LimitTip}"
                         AutomationProperties.AutomationId="status.lamp.limitX" />
                 <TextBlock Text="Y" FontWeight="Bold" Foreground="{DynamicResource AxisYBrush}" FontSize="15"
                            Margin="0,0,2,0" VerticalAlignment="Center" />
                 <Border Width="14" Height="14" CornerRadius="3" Margin="0,0,6,0" VerticalAlignment="Center"
                         Background="{Binding Status.IsLimitY, Converter={StaticResource BoolToLedConverter}}"
-                        ToolTip="{DynamicResource Signals_LimitTip}"
                         AutomationProperties.AutomationId="status.lamp.limitY" />
                 <TextBlock Text="Z" FontWeight="Bold" Foreground="{DynamicResource AxisZBrush}" FontSize="15"
                            Margin="0,0,2,0" VerticalAlignment="Center" />
                 <Border Width="14" Height="14" CornerRadius="3" VerticalAlignment="Center"
                         Background="{Binding Status.IsLimitZ, Converter={StaticResource BoolToLedConverter}}"
-                        ToolTip="{DynamicResource Signals_LimitTip}"
                         AutomationProperties.AutomationId="status.lamp.limitZ" />
             </StackPanel>
             <Border Grid.Column="3" Width="1" Background="{DynamicResource AppBorderBrush}" Margin="4,2" />
-            <!-- Control signals. A letter each, with the meaning in the tooltip: the bar has no room for
-                 "Cycle start", and H/S/P/E alone would not say what they are to an operator who has
-                 not met the four yet. -->
+            <!-- Control signals: H (Hold), S (Cycle start), P (Probe), E (E-Stop). -->
             <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="6,0">
                 <TextBlock Text="{DynamicResource Status_SignalLabel}" FontWeight="Bold" Foreground="{DynamicResource AppTextMutedBrush}"
                            Margin="0,0,4,0" FontSize="16" VerticalAlignment="Center" />
@@ -97,25 +91,21 @@
                            Margin="0,0,2,0" VerticalAlignment="Center" />
                 <Border Width="14" Height="14" CornerRadius="3" Margin="0,0,6,0" VerticalAlignment="Center"
                         Background="{Binding Status.IsHold, Converter={StaticResource BoolToLedConverter}}"
-                        ToolTip="{DynamicResource Signals_HoldTip}"
                         AutomationProperties.AutomationId="status.lamp.hold" />
                 <TextBlock Text="S" FontWeight="Bold" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="15"
                            Margin="0,0,2,0" VerticalAlignment="Center" />
                 <Border Width="14" Height="14" CornerRadius="3" Margin="0,0,6,0" VerticalAlignment="Center"
                         Background="{Binding Status.IsCycleStart, Converter={StaticResource BoolToLedConverter}}"
-                        ToolTip="{DynamicResource Signals_CycleStartTip}"
                         AutomationProperties.AutomationId="status.lamp.cycleStart" />
                 <TextBlock Text="P" FontWeight="Bold" Foreground="{DynamicResource AppTextMutedBrush}" FontSize="15"
                            Margin="0,0,2,0" VerticalAlignment="Center" />
                 <Border Width="14" Height="14" CornerRadius="3" Margin="0,0,6,0" VerticalAlignment="Center"
                         Background="{Binding Status.IsProbe, Converter={StaticResource BoolToLedConverter}}"
-                        ToolTip="{DynamicResource Signals_ProbeTip}"
                         AutomationProperties.AutomationId="status.lamp.probe" />
                 <TextBlock Text="E" FontWeight="Bold" Foreground="{DynamicResource AppErrorTextBrush}" FontSize="15"
                            Margin="0,0,2,0" VerticalAlignment="Center" />
                 <Border Width="14" Height="14" CornerRadius="3" VerticalAlignment="Center"
                         Background="{Binding Status.IsEStop, Converter={StaticResource BoolToLedConverter}}"
-                        ToolTip="{DynamicResource Signals_EStopTip}"
                         AutomationProperties.AutomationId="status.lamp.eStop" />
             </StackPanel>
             <Border Grid.Column="5" Width="1" Background="{DynamicResource AppBorderBrush}" Margin="4,2" />
@@ -131,11 +121,9 @@
                      prediction yet" wording (JobEtaViewModel), so a stopped job leaves nothing behind. -->
                 <TextBlock Text="{Binding Job.Eta.RemainingText}"
                            Foreground="{DynamicResource AppTextDimBrush}" FontSize="17" Margin="10,0,0,0"
-                           ToolTip="{DynamicResource Job_EtaTip}"
                            AutomationProperties.AutomationId="status.text.remaining" />
                 <TextBlock Text="{DynamicResource Job_EstimatedTotal}" FontWeight="Bold"
                            Foreground="{DynamicResource AppTextMutedBrush}" Margin="10,0,4,0" FontSize="17"
-                           ToolTip="{DynamicResource Job_EtaTip}"
                            Visibility="{Binding Job.Eta.HasEstimatedTotalTime,
                                Converter={StaticResource BoolToVisibility}}" />
                 <TextBlock Text="{Binding Job.Eta.EstimatedTotalTime, StringFormat='{}{0:hh\\:mm\\:ss}'}"
@@ -165,15 +153,6 @@
                            FontSize="17"
                            AutomationProperties.AutomationId="status.text.wcs" />
             </StackPanel>
-            <Border Grid.Column="11" Width="1" Background="{DynamicResource AppBorderBrush}" Margin="4,2"
-                    Visibility="{Binding HasDiagnosticIssues, Converter={StaticResource BoolToVisibility}}" />
-            <Button Grid.Column="12"
-                    Style="{StaticResource DiagnosticsBadgeButton}"
-                    Content="{Binding DiagnosticBadgeText}"
-                    Command="{Binding ToolWindows.OpenDebugWindowCommand}"
-                    Visibility="{Binding HasDiagnosticIssues, Converter={StaticResource BoolToVisibility}}"
-                    ToolTip="{DynamicResource Status_DiagnosticsTip}"
-                    AutomationProperties.AutomationId="status.button.diagnostics" />
         </Grid>
     </Border>
 </UserControl>

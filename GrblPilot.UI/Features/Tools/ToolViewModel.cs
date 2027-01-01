@@ -90,6 +90,7 @@ public partial class ToolViewModel : ObservableObject, IToolLengthSource
     /// the connect ran on.
     /// </summary>
     private readonly IUiDispatcher _dispatcher;
+    private readonly IMachineOperationState? _operationState;
 
     /// <param name="diagnostics">Where a load or save problem is recorded.</param>
     /// <param name="messageBox">How a failed load the operator asked for is told to them.</param>
@@ -99,11 +100,29 @@ public partial class ToolViewModel : ObservableObject, IToolLengthSource
     /// <param name="filePath">Optional path override (used by tests); the table's own file otherwise.</param>
     public ToolViewModel(IDiagnosticsService diagnostics, IMessageBoxService messageBox,
                          IControllerProtocol controller, ICommunicationService? commService = null,
-                         IUiDispatcher? dispatcher = null, string? filePath = null)
+                         IUiDispatcher? dispatcher = null, string? filePath = null,
+                         IMachineOperationState? operationState = null)
     {
         _diagnostics = diagnostics;
         _messageBox = messageBox;
         _controller = controller;
+        _operationState = operationState;
+
+        if (_operationState is not null)
+        {
+            _operationState.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(IMachineOperationState.CanWriteSettings)
+                    or nameof(IMachineOperationState.Current))
+                {
+                    OnPropertyChanged(nameof(CanWrite));
+                    OnPropertyChanged(nameof(CanCancelLength));
+                    WriteLengthCommand.NotifyCanExecuteChanged();
+                    ApplyLengthCommand.NotifyCanExecuteChanged();
+                    CancelLengthCommand.NotifyCanExecuteChanged();
+                }
+            };
+        }
 
         // Applied straight away when no UI framework registered one (unit tests, headless services).
         _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
@@ -178,8 +197,15 @@ public partial class ToolViewModel : ObservableObject, IToolLengthSource
     /// <summary>Whether the commands that need a link have anywhere to go.</summary>
     public bool CanControl => IsControllerConnected;
 
-    /// <summary>Whether a tool is selected to write or apply a length for, on an open link.</summary>
-    public bool CanWrite => IsControllerConnected && SelectedTool is { ToolNumber: > 0 };
+    /// <summary>Whether a tool is selected to write or apply a length for, on an open link while idle.</summary>
+    public bool CanWrite =>
+        IsControllerConnected
+        && SelectedTool is { ToolNumber: > 0 }
+        && (_operationState?.CanWriteSettings ?? true);
+
+    /// <summary>Whether the active tool length offset may be cancelled (G49).</summary>
+    public bool CanCancelLength =>
+        IsControllerConnected && (_operationState?.CanWriteSettings ?? true);
 
     /// <summary>
     /// Read the table the controller keeps back into the panel — what the machine holds once a length
@@ -287,7 +313,7 @@ public partial class ToolViewModel : ObservableObject, IToolLengthSource
     /// Take the tool length offset off again (<c>G49</c>). Any tool will do — what is being
     /// cancelled is the offset in force, whatever put it there.
     /// </summary>
-    [RelayCommand(CanExecute = nameof(CanControl))]
+    [RelayCommand(CanExecute = nameof(CanCancelLength))]
     private async Task CancelLengthAsync(CancellationToken ct)
     {
         try

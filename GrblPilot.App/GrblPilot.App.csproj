@@ -21,6 +21,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
   </ItemGroup>
@@ -43,15 +44,18 @@
 
   <ItemGroup>
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Assets\Simulator\grblHAL_sim.exe" Link="simulator\grblHAL_sim.exe" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Assets\Simulator\libwinpthread-1.dll" Link="simulator\libwinpthread-1.dll" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(Configuration)' == 'Debug'">
     <!-- GCode fixtures loaded by DebugAutoConnect (Simulator:AutoLoadFile). test_gcode.nc is the
-         small one the tests use; the facing sample is what a DEBUG run opens with, so the viewer has
-         something of a real size to draw. Both live in the repository's agent/assets/ folder — the Link
-         keeps the deployed name, so Simulator:AutoLoadFile is unchanged. -->
+         small one the tests use; sample_editor_test.nc is what a DEBUG run opens with to exercise
+         the NC editor (syntax highlighting, auto-spacing, block skip, expressions, diagnostics). -->
     <None Include="..\agent\assets\test_gcode.nc" Link="test_gcode.nc" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\agent\assets\sample_face_100x100.nc" Link="sample_face_100x100.nc" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\agent\assets\sample_editor_test.nc" Link="sample_editor_test.nc" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\agent\assets\sample_debug_1000.nc" Link="sample_debug_1000.nc" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

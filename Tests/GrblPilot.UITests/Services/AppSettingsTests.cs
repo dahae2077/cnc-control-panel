@@ -25,8 +25,8 @@ public class AppSettingsTests
         config.GetValue<int>("Simulator:Port").Should().Be(2324,
             "DebugAutoConnect uses Simulator:Host/Port instead of a hard coded value");
         config.GetValue<bool>("Simulator:Enabled").Should().BeTrue();
-        config.GetValue<string>("Simulator:AutoLoadFile").Should().Be("sample_face_100x100.nc",
-            "a DEBUG run opens the facing sample: the small test_gcode.nc leaves the viewer with nothing much to draw");
+        config.GetValue<string>("Simulator:AutoLoadFile").Should().Be("sample_editor_test.nc",
+            "a DEBUG run opens the NC editor test sample (syntax highlighting, auto-spacing, block skip, expressions, and diagnostics)");
 
         config.GetValue<string>("RealMachine:Host").Should().Be(RealMachineEndpoint.Host,
             "the fixed real-machine address lives in code; the deployed setting must not drift from it");

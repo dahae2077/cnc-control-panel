@@ -45,7 +45,6 @@ public sealed class WindowService : IWindowService
     private readonly ILocalizationService? _localization;
     private readonly IModalState? _modalState;
     private readonly IServiceProvider? _services;
-    private Window? _debugWindow;
 
     public WindowService(
         IDiagnosticsService? diagnostics = null,
@@ -88,6 +87,18 @@ public sealed class WindowService : IWindowService
         window.Owner = owner;
         window.ShowActivated = MayActivate(owner);
 
+        // Aurora overlay windows draw their own full-screen dimmed backdrop, so skip the shell's
+        // separate modal veil to avoid stacking two dark layers — while still enabling the shared
+        // background blur via BeginBlurOnly().
+        bool isSelfDimmingOverlay = window.AllowsTransparency && window.WindowStyle == WindowStyle.None;
+        if (isSelfDimmingOverlay)
+        {
+            AlignOverlayToOwner(window, owner);
+            using (_modalState?.BeginBlurOnly())
+                window.ShowDialog();
+            return Task.CompletedTask;
+        }
+
         // The token leaves the state when the dialog closes — the modal contract is ShowDialog
         // blocking here — including if the show throws.
         using (_modalState?.Begin())
@@ -99,22 +110,8 @@ public sealed class WindowService : IWindowService
     /// <summary>Show the view in a modeless window.</summary>
     public void Show(object viewModel)
     {
-        if (viewModel is DebugWindowViewModel && _debugWindow is not null)
-        {
-            if (_debugWindow.WindowState == WindowState.Minimized)
-                _debugWindow.WindowState = WindowState.Normal;
-            _debugWindow.Activate();
-            return;
-        }
-
         if (!TryCreateWindow(viewModel, out var window))
             return;
-
-        if (viewModel is DebugWindowViewModel)
-        {
-            _debugWindow = window;
-            window.Closed += (_, _) => _debugWindow = null;
-        }
 
         Window? owner = GetMainWindow();
         if (owner is not null && !ReferenceEquals(owner, window))
@@ -150,59 +147,9 @@ public sealed class WindowService : IWindowService
             case AboutViewModel:
                 window = new AboutView();
                 break;
-            case DebugWindowViewModel debugVm:
-                debugVm.CopyRequested = text =>
-                {
-                    try { Clipboard.SetText(text); }
-                    catch (Exception ex) { _diagnostics?.LogWarning($"Clipboard copy failed: {ex.Message}"); }
-                };
-                debugVm.OpenLogFolderRequested = () =>
-                {
-                    try
-                    {
-                        string dir = System.IO.Path.Combine(AppContext.BaseDirectory, "logs");
-                        System.IO.Directory.CreateDirectory(dir);
-                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                        {
-                            FileName = dir,
-                            UseShellExecute = true,
-                        });
-                    }
-                    catch (Exception ex) { _diagnostics?.LogWarning($"Open log folder failed: {ex.Message}"); }
-                };
-                debugVm.SaveLogRequested = text =>
-                {
-                    try
-                    {
-                        var dialog = new Microsoft.Win32.SaveFileDialog
-                        {
-                            Filter = "Log files (*.log;*.txt)|*.log;*.txt|All files (*.*)|*.*",
-                            FileName = $"grblpilot-diagnostics-{DateTime.Now:yyyyMMdd-HHmmss}.log",
-                            InitialDirectory = System.IO.Path.Combine(AppContext.BaseDirectory, "logs"),
-                        };
-                        if (dialog.ShowDialog() != true)
-                            return false;
-
-                        System.IO.File.WriteAllText(dialog.FileName, text, System.Text.Encoding.UTF8);
-                        return true;
-                    }
-                    catch (Exception ex)
-                    {
-                        _diagnostics?.LogWarning($"Save log failed: {ex.Message}");
-                        return false;
-                    }
-                };
-                window = Host(new DebugWindowView(), "dialog.debug",
-                    Text("Window_DebugWindow", "Debug Window"), 900, 560);
-                window.MinWidth = 600;
-                window.MinHeight = 360;
-                break;
             case ConnectionViewModel connectionVm:
-                window = Host(new ConnectionView(), "dialog.connection",
-                    Text("Window_ConnectionSettings", "Connection settings"), 460, 480);
-                window.SizeToContent = SizeToContent.Height;
-                window.MinHeight = 360;
-                window.MaxHeight = SystemParameters.WorkArea.Height * 0.9;
+                window = HostOverlay(new ConnectionView(), "dialog.connection",
+                    Text("Window_ConnectionSettings", "Connection settings"));
                 window.Loaded += (_, _) => connectionVm.StartDiscoveryPolling();
                 window.Closed += (_, _) => connectionVm.StopDiscoveryPolling();
                 break;
@@ -265,7 +212,27 @@ public sealed class WindowService : IWindowService
         if (viewModel is IClosableDialog closable)
         {
             var dialogWindow = window;
-            closable.OnClose = () => dialogWindow.Close();
+            Action closeAction = () =>
+            {
+                if (!dialogWindow.IsVisible && !dialogWindow.IsLoaded)
+                    return;
+
+                try
+                {
+                    dialogWindow.Close();
+                    _diagnostics?.LogTrace($"[Window] Closed dialog '{dialogWindow.Title}'.");
+                }
+                catch (Exception ex)
+                {
+                    _diagnostics?.LogWarning($"[Window] Failed to close dialog '{dialogWindow.Title}': {ex.Message}");
+                }
+            };
+            closable.OnClose = closeAction;
+            dialogWindow.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(closable.OnClose, closeAction))
+                    closable.OnClose = null;
+            };
         }
 
         if (viewModel is IConfirmClose confirmClose)
@@ -441,6 +408,74 @@ public sealed class WindowService : IWindowService
         window.SetResourceReference(System.Windows.Documents.TextElement.FontSizeProperty, "AppFontSizeBody");
         AutomationProperties.SetAutomationId(window, automationId);
         return window;
+    }
+
+    /// <summary>
+    /// Wraps an <see cref="Controls.AuroraDialogOverlay"/>-based panel in a frameless, transparent
+    /// window so it renders as an in-app Aurora Focus popup box with no OS chrome.
+    /// </summary>
+    private static Window HostOverlay(UIElement content, string automationId, string title)
+    {
+        var window = new Window
+        {
+            Content = content,
+            Title = title,
+            WindowStyle = WindowStyle.None,
+            AllowsTransparency = true,
+            Background = System.Windows.Media.Brushes.Transparent,
+            ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+
+        window.SetResourceReference(System.Windows.Documents.TextElement.FontSizeProperty, "AppFontSizeBody");
+        AutomationProperties.SetAutomationId(window, automationId);
+        return window;
+    }
+
+    /// <summary>
+    /// Positions and sizes a transparent overlay window to cover the owner's client area so its
+    /// dimmed backdrop lines up with the shell frame (including DPI scaling and maximized state).
+    /// </summary>
+    private static void AlignOverlayToOwner(Window overlay, Window owner)
+    {
+        if (!owner.IsLoaded || !owner.IsVisible || owner.WindowState == WindowState.Minimized)
+        {
+            overlay.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            overlay.Width = Math.Min(1280, SystemParameters.WorkArea.Width * 0.9);
+            overlay.Height = Math.Min(820, SystemParameters.WorkArea.Height * 0.9);
+            return;
+        }
+
+        overlay.WindowStartupLocation = WindowStartupLocation.Manual;
+        var source = PresentationSource.FromVisual(owner);
+        if (source?.CompositionTarget is not null
+            && owner.Content is FrameworkElement clientRoot
+            && clientRoot.ActualWidth > 0
+            && clientRoot.ActualHeight > 0)
+        {
+            Point topLeftDevice = clientRoot.PointToScreen(new Point(0, 0));
+            Point topLeft = source.CompositionTarget.TransformFromDevice.Transform(topLeftDevice);
+            overlay.Left = topLeft.X;
+            overlay.Top = topLeft.Y;
+            overlay.Width = clientRoot.ActualWidth;
+            overlay.Height = clientRoot.ActualHeight;
+        }
+        else if (owner.WindowState == WindowState.Maximized)
+        {
+            Rect area = SystemParameters.WorkArea;
+            overlay.Left = area.Left;
+            overlay.Top = area.Top;
+            overlay.Width = area.Width;
+            overlay.Height = area.Height;
+        }
+        else
+        {
+            overlay.Left = owner.Left;
+            overlay.Top = owner.Top;
+            overlay.Width = owner.ActualWidth > 0 ? owner.ActualWidth : owner.Width;
+            overlay.Height = owner.ActualHeight > 0 ? owner.ActualHeight : owner.Height;
+        }
     }
 
     /// <summary>Localised text for a key; the fallback keeps the dialog usable without DI.</summary>

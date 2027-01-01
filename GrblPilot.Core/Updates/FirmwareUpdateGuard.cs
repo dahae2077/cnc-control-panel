@@ -121,7 +121,7 @@ public sealed class FirmwareUpdateGuard
                 : status switch
                 {
                     FirmwareCheckStatus.OtaNotSupported => "OTA 미지원 펌웨어 (USB/SWD 복구 필요)",
-                    FirmwareCheckStatus.RequiresAppUpdate => $"제어기 앱 v{package.Manifest.MinAppVersion} 이상 필요",
+                    FirmwareCheckStatus.RequiresAppUpdate => $"조작반 v{package.Manifest.MinAppVersion} 이상 필요",
                     _ => "하드웨어/슬롯 크기 호환성 불일치"
                 };
         }

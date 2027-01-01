@@ -105,4 +105,59 @@ public class CommunicationServiceTests
         service.ActiveStream.Should().BeNull("nothing listens on port 1");
         service.LastError.Should().NotBeNullOrEmpty();
     }
+
+    [Fact]
+    public async Task ConnectAsync_FromDisconnected_RaisesConnectingThenConnectedWithoutSpuriousDisconnected()
+    {
+        var stream = Substitute.For<ICommunicationStream>();
+        stream.IsOpen.Returns(true);
+
+        var connector = Substitute.For<IStreamConnector>();
+        connector.Type.Returns(StreamType.Tcp);
+        connector.ConnectAsync(Arg.Any<string>(), Arg.Any<Action<ICommunicationStream>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new StreamConnection(stream, null)));
+
+        var service = new CommunicationService([connector], _controller);
+        var events = new List<string>();
+        service.Connecting += (_, _) =>
+        {
+            service.IsConnecting.Should().BeTrue();
+            events.Add("Connecting");
+        };
+        service.Connected += (_, _) =>
+        {
+            service.IsConnecting.Should().BeFalse();
+            events.Add("Connected");
+        };
+        service.Disconnected += (_, _) => events.Add("Disconnected");
+
+        await service.ConnectAsync(StreamType.Tcp, "127.0.0.1:23");
+
+        events.Should().Equal("Connecting", "Connected");
+        service.IsConnecting.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ConnectAsync_FailedFromDisconnected_RaisesConnectingThenDisconnectedOnce()
+    {
+        var connector = Substitute.For<IStreamConnector>();
+        connector.Type.Returns(StreamType.Tcp);
+        connector.ConnectAsync(Arg.Any<string>(), Arg.Any<Action<ICommunicationStream>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new StreamConnection(null, "refused")));
+
+        var service = new CommunicationService([connector], _controller);
+        var events = new List<string>();
+        service.Connecting += (_, _) => events.Add("Connecting");
+        service.Connected += (_, _) => events.Add("Connected");
+        service.Disconnected += (_, _) =>
+        {
+            service.IsConnecting.Should().BeFalse();
+            events.Add("Disconnected");
+        };
+
+        await service.ConnectAsync(StreamType.Tcp, "127.0.0.1:23");
+
+        events.Should().Equal("Connecting", "Disconnected");
+        service.IsConnecting.Should().BeFalse();
+    }
 }

@@ -56,6 +56,7 @@ public partial class ProbingViewModel : ObservableObject, IClosableDialog
     private readonly IProbeRunner _probe;
     private readonly IControllerProtocol _controller;
     private readonly ILocalizationService? _localization;
+    private readonly IMachineOperationState? _operationState;
 
     /// <summary>The probe in flight, so <see cref="CancelProbeCommand"/> can end its wait.</summary>
     private CancellationTokenSource? _running;
@@ -65,11 +66,25 @@ public partial class ProbingViewModel : ObservableObject, IClosableDialog
     private ProbeResult? _lastResult;
 
     public ProbingViewModel(IProbeRunner probe, IControllerProtocol controller,
-                            ILocalizationService? localization = null)
+                            ILocalizationService? localization = null,
+                            IMachineOperationState? operationState = null)
     {
         _probe = probe;
         _controller = controller;
         _localization = localization;
+        _operationState = operationState;
+
+        if (_operationState is not null)
+        {
+            _operationState.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(IMachineOperationState.CanProbe)
+                    or nameof(IMachineOperationState.Current))
+                {
+                    StartProbeCommand.NotifyCanExecuteChanged();
+                }
+            };
+        }
     }
 
     /// <summary>
@@ -171,6 +186,11 @@ public partial class ProbingViewModel : ObservableObject, IClosableDialog
     [NotifyCanExecuteChangedFor(nameof(CancelProbeCommand))]
     private bool _isProbing;
 
+    partial void OnIsProbingChanged(bool value)
+    {
+        _operationState?.SetProbing(value);
+    }
+
     /// <summary>The sentence under the buttons: where the probe touched, or why it did not.</summary>
     [ObservableProperty]
     private string _resultText = string.Empty;
@@ -188,7 +208,7 @@ public partial class ProbingViewModel : ObservableObject, IClosableDialog
     [NotifyCanExecuteChangedFor(nameof(SetZeroCommand))]
     private bool _canSetZero;
 
-    private bool CanStart => !IsProbing;
+    private bool CanStart => !IsProbing && (_operationState?.CanProbe ?? true);
 
     private bool CanCancel => IsProbing;
 

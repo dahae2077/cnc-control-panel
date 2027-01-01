@@ -77,6 +77,12 @@ public static class MdiInput
     private static readonly KeyEventHandler KeyDownHandler = OnKeyDown;
 
     /// <summary>Stored so <c>RemoveHandler</c> can find the same instance again.</summary>
+    private static readonly TextCompositionEventHandler PreviewTextInputHandler = OnPreviewTextInput;
+
+    /// <summary>Stored so <c>RemoveHandler</c> can find the same instance again.</summary>
+    private static readonly DataObjectPastingEventHandler PastingHandler = OnPasting;
+
+    /// <summary>Stored so <c>RemoveHandler</c> can find the same instance again.</summary>
     private static readonly KeyboardFocusChangedEventHandler GotFocusHandler = OnGotKeyboardFocus;
 
     /// <summary>Stored so <c>RemoveHandler</c> can find the same instance again.</summary>
@@ -179,6 +185,8 @@ public static class MdiInput
             return;
 
         input.RemoveHandler(UIElement.PreviewKeyDownEvent, KeyDownHandler);
+        input.RemoveHandler(UIElement.PreviewTextInputEvent, PreviewTextInputHandler);
+        DataObject.RemovePastingHandler(input, PastingHandler);
         input.RemoveHandler(Keyboard.GotKeyboardFocusEvent, GotFocusHandler);
         input.RemoveHandler(TextBox.TextChangedEvent, TextChangedHandler);
         input.RemoveHandler(ScrollViewer.ScrollChangedEvent, ScrollChangedHandler);
@@ -188,6 +196,8 @@ public static class MdiInput
             InputMethod.SetPreferredImeState(input, InputMethodState.On);
             InputMethod.SetPreferredImeConversionMode(input, ImeConversionModeValues.Alphanumeric);
             input.AddHandler(UIElement.PreviewKeyDownEvent, KeyDownHandler);
+            input.AddHandler(UIElement.PreviewTextInputEvent, PreviewTextInputHandler);
+            DataObject.AddPastingHandler(input, PastingHandler);
             input.AddHandler(Keyboard.GotKeyboardFocusEvent, GotFocusHandler);
             input.AddHandler(TextBox.TextChangedEvent, TextChangedHandler);
             input.AddHandler(ScrollViewer.ScrollChangedEvent, ScrollChangedHandler);
@@ -233,7 +243,7 @@ public static class MdiInput
         string? raw = args.NewValue as string;
         string formatted = string.IsNullOrEmpty(raw)
             ? string.Empty
-            : GCodeAutoSpacer.Format(raw, raw.Length).Text;
+            : GCodeFormatter.Format(raw);
         RenderSyntax(block, formatted);
     }
 
@@ -305,10 +315,17 @@ public static class MdiInput
         if (modifiers != ModifierKeys.None)
             return;
 
+        if (e.Key == Key.Space)
+        {
+            if (!GCodeMdiInputValidator.CanInsert(input.Text, input.SelectionStart, input.SelectionLength, " "))
+                e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Enter)
         {
             e.Handled = true;
-            if (!string.IsNullOrWhiteSpace(input.Text))
+            if (!mdi.IsSending && !string.IsNullOrWhiteSpace(input.Text))
                 mdi.SendMDICommand.Execute(null);
             return;
         }
@@ -319,6 +336,43 @@ public static class MdiInput
             command.Execute(null);
             MoveCaretToEnd(input);
         }
+    }
+
+    private static void OnPreviewTextInput(object sender, TextCompositionEventArgs e)
+    {
+        if (sender is not TextBox input || e.Handled)
+            return;
+
+        if (!GCodeMdiInputValidator.CanInsert(input.Text, input.SelectionStart, input.SelectionLength, e.Text))
+            e.Handled = true;
+    }
+
+    private static void OnPasting(object sender, DataObjectPastingEventArgs e)
+    {
+        if (sender is not TextBox input)
+            return;
+
+        if (!e.DataObject.GetDataPresent(DataFormats.UnicodeText) && !e.DataObject.GetDataPresent(DataFormats.Text))
+        {
+            e.CancelCommand();
+            return;
+        }
+
+        string pasted = (e.DataObject.GetData(DataFormats.UnicodeText) as string)
+                        ?? (e.DataObject.GetData(DataFormats.Text) as string)
+                        ?? string.Empty;
+
+        string normalized = GCodeFormatter.Format(pasted);
+        if (!GCodeMdiInputValidator.CanInsert(input.Text, input.SelectionStart, input.SelectionLength, normalized))
+        {
+            e.CancelCommand();
+            return;
+        }
+
+        var dataObject = new DataObject();
+        dataObject.SetData(DataFormats.UnicodeText, normalized);
+        dataObject.SetData(DataFormats.Text, normalized);
+        e.DataObject = dataObject;
     }
 
     private static void OnTextChanged(object sender, TextChangedEventArgs e)
@@ -334,7 +388,7 @@ public static class MdiInput
         if (GetAutoSpace(input) && hasInsertion && !state.SuppressAutoSpace)
         {
             string current = input.Text ?? string.Empty;
-            AutoSpaceResult formatted = GCodeAutoSpacer.Format(current, input.CaretIndex);
+            GCodeFormatResult formatted = GCodeFormatter.FormatWithCaret(current, input.CaretIndex, preserveWhitespace: true);
             if (!string.Equals(formatted.Text, current, StringComparison.Ordinal))
             {
                 state.IsFormatting = true;

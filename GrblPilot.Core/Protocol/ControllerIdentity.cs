@@ -37,6 +37,9 @@ public class ControllerIdentity
     /// <summary>Receive buffer size, in bytes.</summary>
     public int SerialBufferSize { get; set; } = 128;
 
+    /// <summary>True when the controller supports <c>N&lt;line&gt;</c> / <c>Ln:</c> line-number reporting.</summary>
+    public bool SupportsLineNumbers { get; set; }
+
     /// <summary>Variable spindle speed supported.</summary>
     public bool HasVariableSpindle { get; set; }
 

@@ -5,20 +5,31 @@
              xmlns:controls="clr-namespace:GrblPilot.App.Controls"
              AutomationProperties.AutomationId="mdi.view">
 
-    <Border Style="{StaticResource WidgetSurfaceCard}" Padding="8,6" Margin="0,4,0,0">
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="6" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+    <Border Style="{StaticResource AuroraCardRingOuter}"
+            Background="{DynamicResource AuroraAccentRingSoftBrush}">
+        <Border Style="{StaticResource AuroraCardRingInner}" Padding="12">
+            <Grid VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-            <!-- MDI input. Enter sends, Tab accepts the inline ghost completion, and ↑/↓ walk the
-                 successful command history, all handled by the MdiInput behaviour. -->
-            <Border x:Name="MdiInputBorder" Grid.Column="0" CornerRadius="6"
-                    BorderBrush="{DynamicResource AppFieldBorderBrush}" BorderThickness="1"
-                    Background="{DynamicResource AppSurfaceDeepBrush}"
-                    MinHeight="36" Padding="8,0,2,0">
+                    <!-- MDI pill input -->
+                    <Border x:Name="MdiInputBorder" Grid.Column="0" CornerRadius="48"
+                            BorderThickness="1"
+                            Background="{DynamicResource AppSurfaceDeepBrush}"
+                            Height="96" Padding="32,0,12,0">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="BorderBrush" Value="{DynamicResource AppCardBorderBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasError}" Value="True">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AppErrorTextBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -60,6 +71,7 @@
                         </TextBlock>
 
                         <TextBox x:Name="MdiBox"
+                                 IsEnabled="{Binding CanSendMdi}"
                                  controls:MdiInput.Target="{Binding}"
                                  controls:MdiInput.SyntaxOverlay="{Binding ElementName=MdiSyntaxLayer}"
                                  controls:MdiInput.GhostOverlay="{Binding ElementName=MdiGhostLayer}"
@@ -68,7 +80,7 @@
                                  Text="{Binding MdiText, UpdateSourceTrigger=PropertyChanged}"
                                  CharacterCasing="Upper"
                                  FontFamily="Consolas"
-                                 FontSize="{Binding ActualHeight, ElementName=MdiInputBorder, Converter={StaticResource HeightToFontSize}, ConverterParameter='0.48,16.5,72'}"
+                                 FontSize="56"
                                  FontWeight="Bold"
                                  Padding="0"
                                  VerticalContentAlignment="Center"
@@ -77,8 +89,7 @@
                                  CaretBrush="{DynamicResource AppTextPrimaryBrush}"
                                  SelectionBrush="{DynamicResource AppAccentBrush}"
                                  SelectionOpacity="0.35"
-                                 ToolTip="{DynamicResource MDI_InputWatermark}"
-                                 IsEnabled="{Binding IsSending, Converter={StaticResource InvertBoolConverter}}"
+                                 IsReadOnly="{Binding IsSending}"
                                  AutomationProperties.AutomationId="mdi.box.command">
                             <TextBox.Template>
                                 <ControlTemplate TargetType="TextBox">
@@ -97,18 +108,17 @@
                     <!-- History dropdown toggle button on the right edge of the MDI input -->
                     <Button x:Name="MdiHistoryButton"
                             Grid.Column="1"
-                            Width="30" Margin="4,3,2,3" Padding="0"
+                            Width="52" Margin="6,8,6,8" Padding="0"
                             VerticalAlignment="Stretch"
                             FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                            FontSize="12"
+                            FontSize="20"
                             Content="&#xE70E;"
                             Background="Transparent"
                             BorderThickness="0"
                             Foreground="{DynamicResource AppTextSecondaryBrush}"
-                            ToolTip="{DynamicResource MDI_HistoryTip}"
                             AutomationProperties.Name="{DynamicResource MDI_HistoryTip}"
                             Command="{Binding ToggleHistoryCommand}"
-                            IsEnabled="{Binding IsSending, Converter={StaticResource InvertBoolConverter}}"
+                            IsEnabled="{Binding CanSendMdi}"
                             AutomationProperties.AutomationId="mdi.button.history">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
@@ -199,21 +209,136 @@
                 </Border>
             </Popup>
 
-            <!-- Send button stretched vertically across the full MDI input area -->
+            <!-- Floating error balloon above the MDI input (keeps card layout and pill height intact) -->
+            <Popup x:Name="MdiErrorPopup"
+                   PlacementTarget="{Binding ElementName=MdiInputBorder}"
+                   Placement="Top"
+                   HorizontalOffset="28"
+                   VerticalOffset="-6"
+                   StaysOpen="True"
+                   AllowsTransparency="True"
+                   PopupAnimation="Fade">
+                <Popup.Style>
+                    <Style TargetType="Popup">
+                        <Setter Property="IsOpen" Value="False" />
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding HasError}" Value="True" />
+                                    <Condition Binding="{Binding IsHistoryOpen}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="IsOpen" Value="True" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Popup.Style>
+                <StackPanel Margin="6,6,6,2">
+                    <Border CornerRadius="10"
+                            Background="{DynamicResource AppCardBrush}"
+                            BorderBrush="{DynamicResource AppErrorTextBrush}"
+                            BorderThickness="1.5"
+                            Padding="14,9"
+                            MaxWidth="720">
+                        <Border.Effect>
+                            <DropShadowEffect Color="#000000" BlurRadius="14" ShadowDepth="4" Opacity="0.45" />
+                        </Border.Effect>
+                        <TextBlock FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AppErrorTextBrush}"
+                                   Text="{Binding LastErrorMessage}"
+                                   TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="mdi.text.error" />
+                    </Border>
+                    <Polygon Points="0,0 16,0 8,8"
+                             Margin="22,-1,0,0"
+                             Fill="{DynamicResource AppErrorTextBrush}"
+                             HorizontalAlignment="Left" />
+                </StackPanel>
+            </Popup>
+
+            <!-- Circular Aurora send / stop toggle button (96×96): ➤ 전송 ↔ ■ 정지 -->
             <Button Grid.Column="2"
-                    Width="44" MinHeight="36" Padding="0"
-                    VerticalAlignment="Stretch"
-                    FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                    FontSize="17"
-                    Content="&#xE724;"
-                    Background="{DynamicResource AppButtonSurfaceBrush}"
-                    BorderBrush="{DynamicResource AppButtonBorderBrush}"
-                    Foreground="{DynamicResource AppTextPrimaryBrush}"
-                    ToolTip="{DynamicResource Common_SendButton}"
-                    AutomationProperties.Name="{DynamicResource Common_SendButton}"
-                    Command="{Binding SendMDICommand}"
-                    IsEnabled="{Binding IsSending, Converter={StaticResource InvertBoolConverter}}"
-                    AutomationProperties.AutomationId="mdi.button.send" />
+                    Width="96" Height="96" Padding="0"
+                    FontSize="38" FontWeight="Bold"
+                    Foreground="#FFFFFF"
+                    BorderThickness="0"
+                    Cursor="Hand"
+                    Command="{Binding SendOrStopMDICommand}"
+                    AutomationProperties.AutomationId="mdi.button.send">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Setter Property="Content" Value="&#x27A4;" />
+                        <Setter Property="Background" Value="{DynamicResource AuroraButtonGradient}" />
+                        <Setter Property="AutomationProperties.Name" Value="{DynamicResource Common_SendButton}" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Bd"
+                                            Background="{TemplateBinding Background}"
+                                            CornerRadius="48">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="#6366F1" BlurRadius="14" ShadowDepth="2" Opacity="0.45" />
+                                        </Border.Effect>
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,0,0,0" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
+                                        </Trigger>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter TargetName="Bd" Property="Opacity" Value="0.82" />
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter TargetName="Bd" Property="Opacity" Value="0.35" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding CanStop}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource ActionStopBgBrush}" />
+                                <Setter Property="AutomationProperties.Name" Value="{DynamicResource Spindle_Stopped}" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Bd"
+                                                    Background="{TemplateBinding Background}"
+                                                    CornerRadius="48">
+                                                <Border.Effect>
+                                                    <DropShadowEffect Color="#EF4444" BlurRadius="14" ShadowDepth="2" Opacity="0.45" />
+                                                </Border.Effect>
+                                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <TextBlock Text="■"
+                                                               FontSize="28"
+                                                               LineHeight="28"
+                                                               HorizontalAlignment="Center" />
+                                                    <TextBlock Text="ESC"
+                                                               FontFamily="Consolas"
+                                                               FontSize="16"
+                                                               FontWeight="ExtraBold"
+                                                               Opacity="0.92"
+                                                               Margin="0,2,0,0"
+                                                               HorizontalAlignment="Center" />
+                                                </StackPanel>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
+                                                </Trigger>
+                                                <Trigger Property="IsPressed" Value="True">
+                                                    <Setter TargetName="Bd" Property="Opacity" Value="0.82" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
         </Grid>
+        </Border>
     </Border>
 </UserControl>

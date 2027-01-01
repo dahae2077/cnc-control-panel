@@ -71,17 +71,25 @@ public partial class StatusViewModel : ObservableObject
     /// <summary>Localizes alarm descriptions so operators see plain messages rather than code numbers.</summary>
     private readonly ILocalizationService? _localization;
 
+    /// <summary>Unified machine operation state used to gate manual controls.</summary>
+    private readonly IMachineOperationState? _operationState;
+
     /// <summary>Active alarm code while the controller remains alarmed, for live language refreshes.</summary>
-    private int? _activeAlarmCode;
+    [ObservableProperty]
+    private int _activeAlarmCode;
+
+    private bool _hasActiveAlarmCode;
 
     public StatusViewModel(IControllerProtocol controller, IMachineState machine, OverrideViewModel overrides,
                            ICommunicationService commService, IUiDispatcher? dispatcher = null,
-                           DroViewModel? dro = null, ILocalizationService? localization = null)
+                           DroViewModel? dro = null, ILocalizationService? localization = null,
+                           IMachineOperationState? operationState = null)
     {
         _controller = controller;
         _machine = machine;
         Overrides = overrides;
         _localization = localization;
+        _operationState = operationState;
 
         // Applied straight away when no UI framework registered one (unit tests, headless services).
         _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
@@ -101,12 +109,21 @@ public partial class StatusViewModel : ObservableObject
         // Home / Unlock / Reset only mean something at the controller. They follow the link so they
         // read dead instead of looking alive while no command can reach the machine.
         IsControllerConnected = commService.ActiveStream?.IsOpen == true;
-        commService.Connected += (_, _) => _dispatcher.Post(() => IsControllerConnected = true);
+        _operationState?.SetConnected(IsControllerConnected);
+        commService.Connected += (_, _) => _dispatcher.Post(() =>
+        {
+            IsControllerConnected = true;
+            _operationState?.SetConnected(true);
+        });
         commService.Disconnected += (_, _) => _dispatcher.Post(() =>
         {
             IsControllerConnected = false;
+            _operationState?.SetConnected(false);
             Dro.ClearAllOptimisticZero();
         });
+
+        if (_operationState is not null)
+            _operationState.PropertyChanged += (_, _) => NotifyOperationGatesChanged();
 
         // The ALARM line is the only place the controller says *why* it locked itself. The state
         // alone ("Alarm") tells an operator nothing they can act on, so the human-readable alarm
@@ -120,8 +137,8 @@ public partial class StatusViewModel : ObservableObject
             _localization.CultureChanged += (_, _) =>
                 _dispatcher.Post(() =>
                 {
-                    if (_activeAlarmCode is int code && Message == _alarmMessage)
-                        SetAlarmMessage(code);
+                    if (_hasActiveAlarmCode && Message == _alarmMessage)
+                        SetAlarmMessage(ActiveAlarmCode);
                 });
         }
     }
@@ -148,6 +165,7 @@ public partial class StatusViewModel : ObservableObject
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanControl))]
+    [NotifyPropertyChangedFor(nameof(StatusDisplayText))]
     [NotifyCanExecuteChangedFor(nameof(SoftResetCommand))]
     private bool _isControllerConnected;
 
@@ -162,7 +180,41 @@ public partial class StatusViewModel : ObservableObject
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCheckMode))]
+    [NotifyPropertyChangedFor(nameof(IsAlarmActive))]
+    [NotifyPropertyChangedFor(nameof(IsJogging))]
+    [NotifyPropertyChangedFor(nameof(StatusDisplayText))]
     private ControllerStatus _state = ControllerStatus.Unknown;
+
+    /// <summary>Whether the controller is currently in Alarm state.</summary>
+    public bool IsAlarmActive => State == ControllerStatus.Alarm;
+
+    /// <summary>Whether the controller is currently executing a jog move.</summary>
+    public bool IsJogging => State == ControllerStatus.Jog;
+
+    /// <summary>Pure Korean operator-facing status badge text (Aurora Focus Section 2.1).</summary>
+    public string StatusDisplayText
+    {
+        get
+        {
+            if (!IsControllerConnected)
+                return "연결 안 됨";
+
+            return State switch
+            {
+                ControllerStatus.Idle => "대기 중",
+                ControllerStatus.Run => "가동 중",
+                ControllerStatus.Hold => "일시정지",
+                ControllerStatus.Jog => "조그",
+                ControllerStatus.Home => "호밍 중",
+                ControllerStatus.Alarm => "알람",
+                ControllerStatus.Check => "사전 검사",
+                ControllerStatus.Door => "도어 열림",
+                ControllerStatus.Sleep => "절전",
+                ControllerStatus.Tool => "공구 교환",
+                _ => "연결 안 됨",
+            };
+        }
+    }
 
     /// <summary>
     /// The last thing the controller said that the operator has to see in the bar — today the
@@ -264,6 +316,8 @@ public partial class StatusViewModel : ObservableObject
     /// read them on connect.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SpindleMinRpmText))]
+    [NotifyPropertyChangedFor(nameof(SpindleMidRpmText))]
     private double _spindleMinRpm;
 
     /// <summary>
@@ -272,10 +326,75 @@ public partial class StatusViewModel : ObservableObject
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSpindleRange))]
+    [NotifyPropertyChangedFor(nameof(SpindleMidRpmText))]
+    [NotifyPropertyChangedFor(nameof(SpindleMaxRpmText))]
     private double _spindleMaxRpm;
+
+    /// <summary>
+    /// Maximum axis feed rate reported by the controller (<c>$110</c>–<c>$112</c>), in mm/min.
+    /// Zero until settings have been read.
+    /// </summary>
+    [ObservableProperty]
+    private double _maxFeedRate;
+
+    /// <summary>
+    /// Maximum linear axis travel reported by the controller (<c>$130</c>–<c>$132</c>), in mm.
+    /// Zero until settings have been read.
+    /// </summary>
+    [ObservableProperty]
+    private double _maxTravelMm;
+
+    /// <summary>True when the controller's active units mode is imperial (G20, inches).</summary>
+    [ObservableProperty]
+    private bool _isInchMode;
 
     /// <summary>True once the controller has told us its spindle speed range.</summary>
     public bool HasSpindleRange => SpindleMaxRpm > 0d;
+
+    /// <summary>Compact tick label for the minimum spindle RPM (e.g. "0", "1.5k").</summary>
+    public string SpindleMinRpmText => FormatCompactRpm(SpindleMinRpm);
+
+    /// <summary>Compact tick label for the midpoint spindle RPM (e.g. "6k", "12k").</summary>
+    public string SpindleMidRpmText => FormatCompactRpm((SpindleMinRpm + SpindleMaxRpm) * 0.5d);
+
+    /// <summary>Compact tick label for the maximum spindle RPM (e.g. "12k", "24k").</summary>
+    public string SpindleMaxRpmText => FormatCompactRpm(SpindleMaxRpm);
+
+    private static string FormatCompactRpm(double rpm)
+    {
+        if (rpm >= 1000d)
+            return $"{rpm / 1000d:0.#}k";
+        return $"{rpm:0}";
+    }
+
+    [ObservableProperty]
+    private bool _isEditingCustomSpindleRpm;
+
+    [ObservableProperty]
+    private string _editingCustomSpindleRpmText = string.Empty;
+
+    [RelayCommand]
+    private void BeginEditCustomSpindleRpm()
+    {
+        if (!HasSpindleRange)
+            return;
+        EditingCustomSpindleRpmText = $"{Math.Round(SpindleRpmTarget):0}";
+        IsEditingCustomSpindleRpm = true;
+    }
+
+    [RelayCommand]
+    private async Task CommitEditCustomSpindleRpmAsync()
+    {
+        var raw = EditingCustomSpindleRpmText;
+        IsEditingCustomSpindleRpm = false;
+        await CommitSpindleSpeedTextAsync(raw);
+    }
+
+    [RelayCommand]
+    private void CancelEditCustomSpindleRpm()
+    {
+        IsEditingCustomSpindleRpm = false;
+    }
 
     /// <summary>
     /// The speed the operator dialled in, in RPM — what the slider shows and what the direction
@@ -298,7 +417,7 @@ public partial class StatusViewModel : ObservableObject
     /// speed between two positions the operator never meant to stop at. One speed word on the drop
     /// says the same thing.
     /// </remarks>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanControlSpindle))]
     private async Task CommitSpindleSpeedAsync()
     {
         if (HasSpindleRange)
@@ -307,7 +426,7 @@ public partial class StatusViewModel : ObservableObject
     }
 
     /// <summary>Commits a custom RPM typed into the touch text box (clamped to controller range).</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanControlSpindle))]
     private async Task CommitSpindleSpeedTextAsync(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw) ||
@@ -318,9 +437,10 @@ public partial class StatusViewModel : ObservableObject
             return;
         }
 
+        double absParsed = Math.Abs(parsed);
         double target = HasSpindleRange
-            ? Math.Clamp(parsed, SpindleMinRpm, SpindleMaxRpm)
-            : Math.Max(0d, parsed);
+            ? Math.Clamp(absParsed, SpindleMinRpm, SpindleMaxRpm)
+            : absParsed;
 
         SpindleRpmTarget = target;
         OnPropertyChanged(nameof(SpindleRpmTarget));
@@ -328,7 +448,7 @@ public partial class StatusViewModel : ObservableObject
     }
 
     /// <summary>Steps the target spindle RPM by the specified delta and sends it to the controller.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanControlSpindle))]
     private async Task StepSpindleSpeedAsync(string? delta)
     {
         if (!double.TryParse(delta, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double step))
@@ -368,6 +488,8 @@ public partial class StatusViewModel : ObservableObject
     private bool _isLimitX, _isLimitY, _isLimitZ;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanUnlock))]
+    [NotifyCanExecuteChangedFor(nameof(UnlockCommand))]
     private bool _isEStop;
 
     [ObservableProperty]
@@ -402,9 +524,16 @@ public partial class StatusViewModel : ObservableObject
     private bool _isFlood;
 
     [ObservableProperty]
+    private bool _isRelay3;
+
+    [ObservableProperty]
+    private bool _isRelay4;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSpindleOff))]
     [NotifyPropertyChangedFor(nameof(IsSpindleCW))]
     [NotifyPropertyChangedFor(nameof(IsSpindleCCW))]
+    [NotifyPropertyChangedFor(nameof(IsSpindleRunning))]
     private char _spindleDirection = ' ';
 
     [ObservableProperty]
@@ -413,7 +542,16 @@ public partial class StatusViewModel : ObservableObject
     // ── Work coordinate system ──────────────────────────
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWcsDefault))]
+    [NotifyPropertyChangedFor(nameof(WcsDisplayText))]
     private string _workCoordinateSystem = string.Empty;
+
+    /// <summary>Display text for the WCS header pill (defaults to G54 when empty).</summary>
+    public string WcsDisplayText => string.IsNullOrWhiteSpace(WorkCoordinateSystem) ? "G54" : WorkCoordinateSystem.Trim();
+
+    /// <summary>True when active WCS is G54 (blue tone); false for G55~G59 (amber warning tone).</summary>
+    public bool IsWcsDefault => string.IsNullOrWhiteSpace(WorkCoordinateSystem)
+                                || string.Equals(WorkCoordinateSystem.Trim(), "G54", StringComparison.OrdinalIgnoreCase);
 
     // ── Check mode ─────────────────────────────────────
 
@@ -438,6 +576,7 @@ public partial class StatusViewModel : ObservableObject
     private void ApplyStatusReport(ControllerState report)
     {
         State = report.State;
+        _operationState?.SetControllerStatus(report.State);
         Substate = report.Substate;
         HomedState = report.HomedState;
 
@@ -447,7 +586,7 @@ public partial class StatusViewModel : ObservableObject
         // when the controller omits the code).
         if (report.State == ControllerStatus.Alarm)
         {
-            if (report.Substate > 0 && (_activeAlarmCode != report.Substate || _alarmMessage.Length == 0))
+            if (report.Substate > 0 && (!_hasActiveAlarmCode || ActiveAlarmCode != report.Substate || _alarmMessage.Length == 0))
             {
                 SetAlarmMessage(report.Substate);
             }
@@ -462,7 +601,8 @@ public partial class StatusViewModel : ObservableObject
                 Message = string.Empty;
 
             _alarmMessage = string.Empty;
-            _activeAlarmCode = null;
+            _hasActiveAlarmCode = false;
+            ActiveAlarmCode = 0;
         }
 
         // Work position (individual axes for XAML)
@@ -514,6 +654,9 @@ public partial class StatusViewModel : ObservableObject
         // zero until MachineModelUpdater has read the speed settings after a connect.
         SpindleMinRpm = _machine.SpindleMinRPM;
         SpindleMaxRpm = _machine.SpindleMaxRPM;
+        MaxFeedRate = _machine.MaxFeedRate;
+        MaxTravelMm = Math.Max(Math.Max(_machine.MaxTravel.X, _machine.MaxTravel.Y), _machine.MaxTravel.Z);
+        IsInchMode = _machine.Units == Units.Imperial;
 
         LineNumber = report.LineNumber;
 
@@ -538,23 +681,62 @@ public partial class StatusViewModel : ObservableObject
     /// directly, and a shortcut that resets a machine with no link is a press the operator would
     /// never be told about.
     /// </remarks>
-    [RelayCommand(CanExecute = nameof(CanControl))]
+    [RelayCommand(CanExecute = nameof(CanSoftReset))]
     private async Task SoftResetAsync(CancellationToken ct)
     {
         await _controller.SoftResetAsync(ct);
     }
 
+    // ── Operation interlock gates ───────────────────────
+
+    public bool CanZeroDro => _operationState?.CanZeroDro ?? IsControllerConnected;
+    public bool CanZeroDroZ => _operationState?.CanZeroDroZ ?? IsControllerConnected;
+    public bool CanChangeWcs => _operationState?.CanChangeWcs ?? IsControllerConnected;
+    public bool CanHome => _operationState?.CanHome ?? IsControllerConnected;
+    public bool CanUnlock => (_operationState?.CanUnlock ?? IsControllerConnected) && !IsEStop;
+    public bool CanSoftReset => _operationState?.CanSoftReset ?? IsControllerConnected;
+    public bool CanControlSpindle => _operationState?.CanControlSpindle ?? IsControllerConnected;
+    public bool CanControlCoolant => _operationState?.CanControlCoolant ?? IsControllerConnected;
+
+    private void NotifyOperationGatesChanged()
+    {
+        OnPropertyChanged(nameof(CanZeroDro));
+        OnPropertyChanged(nameof(CanZeroDroZ));
+        OnPropertyChanged(nameof(CanChangeWcs));
+        OnPropertyChanged(nameof(CanHome));
+        OnPropertyChanged(nameof(CanUnlock));
+        OnPropertyChanged(nameof(CanSoftReset));
+        OnPropertyChanged(nameof(CanControlSpindle));
+        OnPropertyChanged(nameof(CanControlCoolant));
+
+        SetWcsCommand.NotifyCanExecuteChanged();
+        HomeCommand.NotifyCanExecuteChanged();
+        UnlockCommand.NotifyCanExecuteChanged();
+        SoftResetCommand.NotifyCanExecuteChanged();
+        SpindleOffCommand.NotifyCanExecuteChanged();
+        SpindleCWCommand.NotifyCanExecuteChanged();
+        SpindleCCWCommand.NotifyCanExecuteChanged();
+        ToggleSpindleRunCommand.NotifyCanExecuteChanged();
+        CommitSpindleSpeedCommand.NotifyCanExecuteChanged();
+        CommitSpindleSpeedTextCommand.NotifyCanExecuteChanged();
+        StepSpindleSpeedCommand.NotifyCanExecuteChanged();
+        CoolantFloodToggleCommand.NotifyCanExecuteChanged();
+        CoolantMistToggleCommand.NotifyCanExecuteChanged();
+        Relay3ToggleCommand.NotifyCanExecuteChanged();
+        Relay4ToggleCommand.NotifyCanExecuteChanged();
+    }
+
     // ── Home / Unlock ──────────────────────────────────
 
     /// <summary>원점 복귀</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanHome))]
     private async Task HomeAsync(CancellationToken ct)
     {
         await _controller.HomeAsync(ct);
     }
 
     /// <summary>알람 잠금 해제</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanUnlock))]
     private async Task UnlockAsync(CancellationToken ct)
     {
         await _controller.UnlockAsync(ct);
@@ -592,6 +774,10 @@ public partial class StatusViewModel : ObservableObject
 
     private async Task ZeroAxisAsync(AxisFlags axis, CancellationToken ct)
     {
+        bool canZero = axis == AxisFlags.Z ? CanZeroDroZ : CanZeroDro;
+        if (!canZero)
+            return;
+
         bool optimistic = IsControllerConnected && State is ControllerStatus.Idle or ControllerStatus.Check;
         if (optimistic)
             Dro.BeginOptimisticZero(axis);
@@ -622,21 +808,21 @@ public partial class StatusViewModel : ObservableObject
     // ── Spindle direction ──────────────────────────────
 
     /// <summary>스핀들 정지</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanControlSpindle))]
     private async Task SpindleOffAsync(CancellationToken ct)
     {
         await _controller.SetSpindleAsync(GrblPilot.Core.Protocol.SpindleDirection.Off, ct);
     }
 
     /// <summary>스핀들 정회전 (CW)</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanControlSpindle))]
     private async Task SpindleCWAsync(CancellationToken ct)
     {
         await _controller.SetSpindleAsync(GrblPilot.Core.Protocol.SpindleDirection.Clockwise, ct);
     }
 
     /// <summary>스핀들 역회전 (CCW)</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanControlSpindle))]
     private async Task SpindleCCWAsync(CancellationToken ct)
     {
         await _controller.SetSpindleAsync(GrblPilot.Core.Protocol.SpindleDirection.CounterClockwise, ct);
@@ -645,17 +831,31 @@ public partial class StatusViewModel : ObservableObject
     // ── Coolant ────────────────────────────────────────
 
     /// <summary>Flood 절삭유 토글</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanControlCoolant))]
     private async Task CoolantFloodToggleAsync(CancellationToken ct)
     {
         await _controller.ToggleCoolantAsync(CoolantKind.Flood, ct);
     }
 
     /// <summary>Mist 절삭유 토글</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanControlCoolant))]
     private async Task CoolantMistToggleAsync(CancellationToken ct)
     {
         await _controller.ToggleCoolantAsync(CoolantKind.Mist, ct);
+    }
+
+    /// <summary>보조 릴레이 3 토글 (M64 P0 / M65 P0)</summary>
+    [RelayCommand(CanExecute = nameof(CanControlCoolant))]
+    private async Task Relay3ToggleAsync(CancellationToken ct)
+    {
+        await _controller.SendLineAsync(IsRelay3 ? "M64 P0" : "M65 P0", ct);
+    }
+
+    /// <summary>보조 릴레이 4 토글 (M64 P1 / M65 P1)</summary>
+    [RelayCommand(CanExecute = nameof(CanControlCoolant))]
+    private async Task Relay4ToggleAsync(CancellationToken ct)
+    {
+        await _controller.SendLineAsync(IsRelay4 ? "M64 P1" : "M65 P1", ct);
     }
 
     // ── Check mode ─────────────────────────────────────
@@ -675,9 +875,33 @@ public partial class StatusViewModel : ObservableObject
 
     // ── Spindle direction computed properties ──────────
 
+    /// <summary>Selects a work coordinate system (G54~G59).</summary>
+    [RelayCommand(CanExecute = nameof(CanChangeWcs))]
+    private async Task SetWcsAsync(string? wcs, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(wcs) || !IsControllerConnected)
+            return;
+
+        string target = wcs.Trim().ToUpperInvariant();
+        string response = await _controller.SendAndWaitAsync(target, ct);
+        if (!string.IsNullOrEmpty(response) && !response.StartsWith("error", StringComparison.OrdinalIgnoreCase))
+            WorkCoordinateSystem = target;
+    }
+
+    /// <summary>Toggles spindle between running (CW) and stopped (Off).</summary>
+    [RelayCommand(CanExecute = nameof(CanControlSpindle))]
+    private async Task ToggleSpindleRunAsync(CancellationToken ct)
+    {
+        if (IsSpindleCW || IsSpindleCCW)
+            await _controller.SetSpindleAsync(GrblPilot.Core.Protocol.SpindleDirection.Off, ct);
+        else
+            await _controller.SetSpindleAsync(GrblPilot.Core.Protocol.SpindleDirection.Clockwise, ct);
+    }
+
     private void SetAlarmMessage(int code)
     {
-        _activeAlarmCode = code;
+        _hasActiveAlarmCode = true;
+        ActiveAlarmCode = code;
         Message = _alarmMessage = DescribeAlarm(code);
     }
 
@@ -694,4 +918,6 @@ public partial class StatusViewModel : ObservableObject
     public bool IsSpindleCW => SpindleDirection == 'S';
     /// <summary>스핀들이 역회전(CCW) 상태인가?</summary>
     public bool IsSpindleCCW => SpindleDirection == 'C';
+    /// <summary>스핀들이 가동 중인가 (CW 또는 CCW)?</summary>
+    public bool IsSpindleRunning => IsSpindleCW || IsSpindleCCW;
 }

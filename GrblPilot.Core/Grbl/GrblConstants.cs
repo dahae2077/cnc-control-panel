@@ -76,6 +76,21 @@ public static class GrblConstants
     public const string CMD_GETSPINDLES = "$SPINDLESH";     // §9 — 스핀들 목록(grblHAL)
     public const string CMD_PROGRAM_DEMARCATION = "%";
 
+    /// <summary>
+    /// True only when <paramref name="command"/> is a single-byte Grbl real-time command
+    /// (legacy <c>?</c>/<c>~</c>/<c>!</c> or a control/extended byte). Ordinary 1-character
+    /// line inputs such as <c>X</c>, <c>G</c>, or <c>$</c> must keep their line terminator so
+    /// the controller does not hold the fragment in its RX buffer and merge it with the next line.
+    /// </summary>
+    public static bool IsRealTimeSingleChar(string command)
+    {
+        if (command.Length != 1)
+            return false;
+
+        char c = command[0];
+        return c is '?' or '~' or '!' or (char)CMD_EXIT or (char)CMD_RESET || c >= 0x80;
+    }
+
     #endregion
 
     #region Constants

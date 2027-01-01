@@ -111,7 +111,6 @@
                                                           RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                 CommandParameter="{Binding Index}"
                                                 IsEnabled="{Binding CanMoveUp}"
-                                                ToolTip="{DynamicResource Milling_MoveUpTip}"
                                                 AutomationProperties.AutomationId="{Binding UpId}" />
                                         <Button Content="↓" Width="30" Padding="0"
                                                 Style="{StaticResource TouchButtonCompact}"
@@ -120,7 +119,6 @@
                                                           RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                 CommandParameter="{Binding Index}"
                                                 IsEnabled="{Binding CanMoveDown}"
-                                                ToolTip="{DynamicResource Milling_MoveDownTip}"
                                                 AutomationProperties.AutomationId="{Binding DownId}" />
                                         <Button Content="{DynamicResource Milling_Open}"
                                                 Style="{StaticResource TouchButtonCompact}"
@@ -128,7 +126,6 @@
                                                 Command="{Binding DataContext.EditOperationCommand,
                                                           RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                 CommandParameter="{Binding Index}"
-                                                ToolTip="{DynamicResource Milling_OpenTip}"
                                                 AutomationProperties.AutomationId="{Binding OpenId}" />
                                         <Button Content="{DynamicResource Milling_Inline}"
                                                 Style="{StaticResource TouchButtonCompact}"
@@ -136,14 +133,12 @@
                                                 Command="{Binding DataContext.EditRowCommand,
                                                           RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                 CommandParameter="{Binding Index}"
-                                                ToolTip="{DynamicResource Milling_InlineTip}"
                                                 AutomationProperties.AutomationId="{Binding InlineId}" />
                                         <Button Content="{DynamicResource Milling_Remove}"
                                                 Style="{StaticResource TouchButtonCompact}"
                                                 Command="{Binding DataContext.RemoveOperationCommand,
                                                           RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                 CommandParameter="{Binding Index}"
-                                                ToolTip="{DynamicResource Milling_RemoveTip}"
                                                 AutomationProperties.AutomationId="{Binding RemoveId}" />
                                     </WrapPanel>
                                 </Grid>

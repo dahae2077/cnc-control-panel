@@ -11,6 +11,7 @@ using GrblPilot.Core.Extensions;
 using GrblPilot.Infrastructure;
 using GrblPilot.UI.Extensions;
 using GrblPilot.UI.Features.AppConfig;
+using GrblPilot.UI.Features.Connection;
 using GrblPilot.UI.Features.Workspace;
 using GrblPilot.UI.Services;
 using GrblPilot.App.Controls.Docking;
@@ -75,6 +76,8 @@ public static class ServiceCollectionExtensions
             return options;
         });
         services.AddSingleton<IAppConfigService, AppConfigService>();
+        services.AddSingleton<ILastConnectionStore, PortableLastConnectionStore>();
+        services.AddSingleton<IFirmwareSimulatorRunner, BundledFirmwareSimulatorRunner>();
         services.AddSingleton<ILayoutStore, PortableLayoutStore>();
         services.AddSingleton<IWidgetViewFactory, MainWidgetViewFactory>();
         services.AddSingleton<IMessageBoxService, MessageBoxService>();
@@ -102,7 +105,22 @@ public static class ServiceCollectionExtensions
 
         // Background work: keeps the DRO / signals / buffer readouts live while a controller is
         // connected (it polls nothing when there is no open stream).
+        services.AddSingleton(provider =>
+        {
+            var options = new ConnectionHealthOptions();
+            var configuration = provider.GetService<Microsoft.Extensions.Configuration.IConfiguration>();
+            if (configuration is not null)
+                Microsoft.Extensions.Configuration.ConfigurationBinder.Bind(configuration.GetSection("ConnectionHealth"), options);
+            return options;
+        });
+        services.AddSingleton<Core.Communication.ISleepPreventionService, WindowsSleepPreventionService>();
+        services.AddSingleton<Core.Communication.INicPowerManagementService, WindowsNicPowerManagementService>();
+        services.AddSingleton<ConnectionHealthService>();
+        services.AddSingleton<Core.Communication.IConnectionHealthMonitor>(provider =>
+            provider.GetRequiredService<ConnectionHealthService>());
+
         services.AddHostedService<StatusPollingService>();
+        services.AddHostedService(provider => provider.GetRequiredService<ConnectionHealthService>());
 
         // Start-up work: builds the machine model mirror so it follows the controller from the first
         // status report on (it subscribes in its constructor).

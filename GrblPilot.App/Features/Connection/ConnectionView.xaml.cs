@@ -20,6 +20,12 @@ public partial class ConnectionView : UserControl
 {
     public ConnectionView() => InitializeComponent();
 
+    private void SerialPortComboBox_DropDownOpened(object? sender, EventArgs e)
+    {
+        if (DataContext is ConnectionViewModel vm)
+            vm.RefreshSerialPorts();
+    }
+
     private void DiscoveredControllers_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (DataContext is not ConnectionViewModel vm || sender is not ListBox listBox)

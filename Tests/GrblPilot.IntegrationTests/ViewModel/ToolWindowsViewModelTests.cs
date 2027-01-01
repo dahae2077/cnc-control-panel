@@ -54,13 +54,13 @@ public class ToolWindowsViewModelTests
 
         _vm.OpenConnectionSettingsCommand.CanExecute(null).Should().BeTrue();
 
-        _connection.IsConnected = true;
+        _connection.ConnectionState = ConnectionDialogState.Connected;
         _vm.OpenConnectionSettingsCommand.CanExecute(null).Should().BeFalse();
         _connection.DisconnectCommand.CanExecute(null).Should().BeTrue();
         _connection.ConnectCommand.CanExecute(null).Should().BeFalse();
         notifications.Should().BeGreaterThan(0);
 
-        _connection.IsConnected = false;
+        _connection.ConnectionState = ConnectionDialogState.Disconnected;
         _vm.OpenConnectionSettingsCommand.CanExecute(null).Should().BeTrue();
         _connection.DisconnectCommand.CanExecute(null).Should().BeFalse();
         _connection.ConnectCommand.CanExecute(null).Should().BeTrue();
@@ -115,21 +115,21 @@ public class ToolWindowsViewModelTests
     }
 
     [Fact]
-    public void OpenWikiCommand_OpensProjectWiki()
+    public void OpenUserManualCommand_OpensUserManual()
     {
         var urls = Substitute.For<IUrlService>();
         var vm = new ToolWindowsViewModel(_windows, _features, urls);
 
-        vm.OpenWikiCommand.Execute(null);
+        vm.OpenUserManualCommand.Execute(null);
 
-        urls.Received(1).Open(ToolWindowsViewModel.WikiUrl);
+        urls.Received(1).Open(ToolWindowsViewModel.UserManualUrl);
     }
 
     [Fact]
-    public void OpenWikiCommand_WithoutUrlService_DoesNotThrow()
+    public void OpenUserManualCommand_WithoutUrlService_DoesNotThrow()
     {
         // _vm was built without an IUrlService (it is an optional dependency).
-        _vm.Invoking(v => v.OpenWikiCommand.Execute(null)).Should().NotThrow();
+        _vm.Invoking(v => v.OpenUserManualCommand.Execute(null)).Should().NotThrow();
     }
 
     [Fact]

@@ -89,6 +89,9 @@ public static class ServiceCollectionExtensions
         // the shell can bind to it without knowing how a modal is shown).
         services.TryAddSingleton<IModalState, ModalState>();
 
+        // Unified machine operation state and interlock gates (Job / MDI / Jog / DRO / Probe / Home).
+        services.TryAddSingleton<IMachineOperationState, MachineOperationState>();
+
         // The shell — the window chrome and navigation. Not a feature. It reads the feature
         // ViewModels back out of the container (IShellFeatures) instead of taking them one by one.
         services.AddSingleton<IShellFeatures, ShellFeatures>();

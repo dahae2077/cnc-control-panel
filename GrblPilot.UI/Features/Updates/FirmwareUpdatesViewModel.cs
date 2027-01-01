@@ -220,7 +220,7 @@ public partial class FirmwareUpdatesViewModel : ObservableObject
                     break;
                 case FirmwareCheckStatus.RequiresAppUpdate:
                     HasUpdateAvailable = false;
-                    StatusMessage = $"이 펌웨어는 제어기 앱 v{result.Latest?.MinAppVersion} 이상이 필요합니다.";
+                    StatusMessage = $"이 펌웨어는 조작반 v{result.Latest?.MinAppVersion} 이상이 필요합니다.";
                     break;
                 case FirmwareCheckStatus.OtaNotSupported:
                     HasUpdateAvailable = false;

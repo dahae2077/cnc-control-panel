@@ -1,4 +1,4 @@
-# 제어기(GrblPilot) 펌웨어 업데이트 설계서 (Fail-Safe)
+# 조작반(GrblPilot) 펌웨어 업데이트 설계서 (Fail-Safe)
 
 > 대상 저장소: `GrblPilot` (`cnc-control-panel`)  
 > 연계 문서(펌웨어 측): [`firmware-ota-update-design.md`](file:///C:/Work/%5BCNC_Project%5D/GrblHAL%20Board%20Project/docs/firmware/firmware-ota-update-design.md)  
@@ -6,9 +6,9 @@
 
 ---
 
-## 1. 설계 원칙 — 제어기 앱보다 훨씬 보수적인 Fail-Safe 구조
+## 1. 설계 원칙 — 조작반 앱보다 훨씬 보수적인 Fail-Safe 구조
 
-펌웨어 오류는 제어기 앱 재시작과 달리 **기계 정지·파손·설정 유실·보드 벽돌**로 직결된다. 따라서 제어기 측 펌웨어 업데이터는 다음 5대 불변 원칙을 강제한다.
+펌웨어 오류는 조작반 앱 재시작과 달리 **기계 정지·파손·설정 유실·보드 벽돌**로 직결된다. 따라서 조작반 측 펌웨어 업데이터는 다음 5대 불변 원칙을 강제한다.
 
 1. **이중 NVS 백업 (PC + 컨트롤러 플래시)**: 플래싱 전 `$$`·`$#`·`$N`·`$I+` 스냅샷을 PC에 의무 저장·검증하고, 컨트롤러 내부에서도 부트로더가 전환 직전 NVS 32 KB 전체를 별도 백업 슬롯에 복제·해시 검증한다.
 2. **검증 전 확정 금지 (`TRIAL_BOOT` 게이트)**: 재연결만 되었다고 `$OTA:CONFIRM`을 보내지 않는다. 버전 일치·보드 ID·`Idle` 상태·설정 무결성 점검을 모두 통과한 뒤에만 확정한다.
@@ -18,7 +18,7 @@
 
 ---
 
-## 2. 현황 요약 (기존 제어기 앱 업데이터 재사용 범위)
+## 2. 현황 요약 (기존 조작반 앱 업데이터 재사용 범위)
 
 | 계층 | 기존 구성요소 | 펌웨어 업데이트 시 방침 |
 |------|---------------|-------------------------|
@@ -145,13 +145,13 @@ public interface IFirmwareUpdateService
 
 1. **`Incompatible` (비호환 — 모션/가공 전면 차단, 유지보수 모드)**:
    - `BOARD`/`MCU` 불일치, `PROTO`가 앱의 지원 범위(`minSupportedProto`..`maxSupportedProto`) 밖, 또는 슬롯 크기 초과.
-   - 펌웨어가 구형이면 `[지금 펌웨어 업데이트]`, 앱이 구형이면 `[제어기 앱 업데이트]` 단일 버튼을 노출.
+   - 펌웨어가 구형이면 `[지금 펌웨어 업데이트]`, 앱이 구형이면 `[조작반 업데이트]` 단일 버튼을 노출.
 2. **`Degraded` (부분 호환 — 기본 가공 허용, 미지원 기능만 개별 잠금)**:
    - `PROTO`는 호환되지만 선택 `CAPS` 플래그가 없거나 `OTA` 버전이 낮음.
    - 상단 배너에 `[지금 펌웨어 업데이트]` 버튼을 두고, 잠긴 기능 버튼 자체에 자물쇠 아이콘 + *"펌웨어 vX.Y 이상 필요 — 업데이트하면 열림"* 툴팁/클릭 이동을 제공.
 3. **`Compatible` (완전 호환)**: 모든 기능 정상 활성, 경고 없음.
 
-**업데이트 시 사전 경고**: 제어기 앱 업데이트 적용 전에, 새 앱의 `minCompatibleFirmwareVersion`이 현재 연결된 펌웨어보다 높으면 *"앱 업데이트 후 펌웨어도 함께 올려야 합니다"* 경고를 먼저 표시한다.
+**업데이트 시 사전 경고**: 조작반 앱 업데이트 적용 전에, 새 앱의 `minCompatibleFirmwareVersion`이 현재 연결된 펌웨어보다 높으면 *"앱 업데이트 후 펌웨어도 함께 올려야 합니다"* 경고를 먼저 표시한다.
 
 **OTA 업데이트 가능 여부 추가 규칙**:
 - `OtaProtocolVersion == 0` → `OtaNotSupported` (USB/SWD 복구 안내)
@@ -246,7 +246,7 @@ sequenceDiagram
 
 ## 7. NVS Diff 및 수동 복원 UX
 
-업데이트 성공(또는 롤백) 직후 제어기는 PC 백업(`settings.txt`, `offsets.txt`, `startup.txt`)과 현재 컨트롤러 값을 비교한다.
+업데이트 성공(또는 롤백) 직후 조작반은 PC 백업(`settings.txt`, `offsets.txt`, `startup.txt`)과 현재 제어기(컨트롤러) 값을 비교한다.
 
 - 변경된 파라미터가 있으면 **`NVS Diff` 표**(`파라미터 | 이전 값 | 현재 값`)로 강조 표시한다.
 - **`PC 백업에서 선택 복원`** 기능을 제공해 `$$`(기계 설정), `$#`(좌표계/오프셋), `$N`(시작 블록)을 개별 체크해 복원할 수 있게 한다.
@@ -292,11 +292,11 @@ sequenceDiagram
 1. **단일 원본 명세서 SHA-256 대조**: `cnc-controller-6x/docs/firmware/ota_protocol_spec.md`를 원본으로 두고 `GrblPilot/agent/specs/ota_protocol_spec.md`와 해시 일치 확인.
 2. **공통 골든 계약 테스트**: `ota_protocol_spec.md` 6절의 골든 벡터(`"1234"` CRC32 `9be3e0a3`, `"123456789"` CRC32/SHA-256, `$I+`, `$OTA:STATUS`, `manifest.json`)를 양쪽 단위 테스트(`ctest` / `xUnit`)에 고정.
 3. **시뮬레이터 역할 분리 + 교차 스모크 테스트**: 평소 UI/E2E/장애 주입은 `GrblPilot.Simulator`, 릴리즈 전 프로토콜 계약 확인은 `cnc-controller-6x/simulator` 실제 바이너리(TCP `:8887`) 연동.
-4. **런타임·CI 하드 게이트**: 펌웨어 `release.yml`(512 KB 크기·`manifest.json` 검증) + 제어기 `$I+` `PROTO`/`OTA`/`CAPS` 3단계 판정(`Compatible` / `Degraded` / `Incompatible`).
+4. **런타임·CI 하드 게이트**: 펌웨어 `release.yml`(512 KB 크기·`manifest.json` 검증) + 조작반 `$I+` `PROTO`/`OTA`/`CAPS` 3단계 판정(`Compatible` / `Degraded` / `Incompatible`).
 
 ---
 
-## 11. 다음 세션 구현 착수 체크리스트 (제어기 측)
+## 11. 다음 세션 구현 착수 체크리스트 (조작반 측)
 
 다음 세션 시작 시 아래 파일만 읽고 바로 **1단계부터** 구현한다.
 

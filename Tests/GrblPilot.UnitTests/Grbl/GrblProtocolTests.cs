@@ -315,6 +315,48 @@ public class GrblProtocolTests
     }
 
     [Fact]
+    public async Task SendAndCollectAsync_IncludeBracketed_CapturesDiagAndWizDiagLines()
+    {
+        var stream = CreateMockStream();
+
+        stream.When(x => x.WriteCommand(Arg.Any<string>()))
+              .Do(callInfo =>
+              {
+                  string cmd = callInfo.Arg<string>();
+                  if (cmd == "$DIAG")
+                  {
+                      stream.DataReceived += Raise.Event<EventHandler<string>>(stream, "[DIAG:VER=1|UP=100|BOOT=1|RST=POR|IWDG=0|FAULT=0|PREV_UP=0]");
+                      stream.DataReceived += Raise.Event<EventHandler<string>>(stream, "[WIZDIAG:STATE=IDLE|LAST=OK]");
+                      stream.DataReceived += Raise.Event<EventHandler<string>>(stream, "[WIZDIAG2:STEPS=0]");
+                      stream.DataReceived += Raise.Event<EventHandler<string>>(stream, "ok");
+                  }
+                  else if (cmd == "$DIAG=BIN")
+                  {
+                      stream.DataReceived += Raise.Event<EventHandler<string>>(stream, "[DIAGBIN:BEGIN len=4]");
+                      stream.DataReceived += Raise.Event<EventHandler<string>>(stream, "AQIDBA==");
+                      stream.DataReceived += Raise.Event<EventHandler<string>>(stream, "[DIAGBIN:END]");
+                      stream.DataReceived += Raise.Event<EventHandler<string>>(stream, "ok");
+                  }
+              });
+
+        var protocol = new GrblProtocol(stream);
+
+        IReadOnlyList<string> diagLines = await protocol.SendAndCollectAsync("$DIAG", includeBracketed: true);
+        diagLines.Should().Equal(
+            "[DIAG:VER=1|UP=100|BOOT=1|RST=POR|IWDG=0|FAULT=0|PREV_UP=0]",
+            "[WIZDIAG:STATE=IDLE|LAST=OK]",
+            "[WIZDIAG2:STEPS=0]");
+
+        IReadOnlyList<string> binLines = await protocol.SendAndCollectAsync("$DIAG=BIN", includeBracketed: true);
+        binLines.Should().Equal(
+            "[DIAGBIN:BEGIN len=4]",
+            "AQIDBA==",
+            "[DIAGBIN:END]");
+
+        protocol.Dispose();
+    }
+
+    [Fact]
     public async Task ACommandThatWasAbandoned_DoesNotSwallowTheNextAnswer()
     {
         // A command whose wait times out stays in the pending queue unless it is taken out: the next
@@ -340,6 +382,44 @@ public class GrblProtocolTests
         string answer = await protocol.SendAndWaitAsync(GrblConstants.CMD_GETSETTINGS, cts.Token);
 
         answer.Should().Be("ok", "the abandoned waiter must not eat this answer");
+
+        protocol.Dispose();
+    }
+
+    [Fact]
+    public async Task SendAndWaitAsync_IgnoresAdvisoryBracketLines_AndReturnsErrorResponse()
+    {
+        var stream = CreateMockStream();
+        int step = 0;
+
+        stream.When(x => x.WriteCommand(Arg.Any<string>()))
+              .Do(_ =>
+              {
+                  if (step++ == 0)
+                  {
+                      stream.DataReceived += Raise.Event<EventHandler<string>>(stream, "[MSG:Check syntax]");
+                      stream.DataReceived += Raise.Event<EventHandler<string>>(stream, "[GC:G0 G54]");
+                      stream.DataReceived += Raise.Event<EventHandler<string>>(stream, "error:2");
+                  }
+                  else
+                  {
+                      stream.DataReceived += Raise.Event<EventHandler<string>>(stream, "ok");
+                  }
+              });
+
+        var protocol = new GrblProtocol(stream);
+        string? observedMsg = null;
+        int observedError = -1;
+        protocol.MessageReceived += (_, m) => observedMsg = m;
+        protocol.ErrorReceived += (_, code) => observedError = code;
+
+        string first = await protocol.SendAndWaitAsync("G0 X10+10");
+        string second = await protocol.SendAndWaitAsync("G0 X0");
+
+        first.Should().Be("error:2", "[MSG:...] / [GC:...] must not terminate SendAndWaitAsync early");
+        second.Should().Be("ok", "the exchange after an error must remain in sync");
+        observedMsg.Should().Be("[MSG:Check syntax]");
+        observedError.Should().Be(2);
 
         protocol.Dispose();
     }

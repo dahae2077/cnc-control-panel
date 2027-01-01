@@ -238,6 +238,90 @@ public class MDIViewModelTests : IDisposable
         vm.IsHistoryOpen.Should().BeFalse();
     }
 
+    [Fact]
+    public async Task MDIViewModel_SyntaxError_ShowsError_KeepsInput_AndClearsOnEdit()
+    {
+        var controller = NSubstitute.Substitute.For<IControllerProtocol>();
+        controller.SendAndWaitAsync("G0 X10+10", Arg.Any<CancellationToken>()).Returns("error:2");
+
+        var vm = new MDIViewModel(controller);
+        await Send(vm, "G0 X10+10");
+
+        vm.IsSending.Should().BeFalse();
+        vm.HasError.Should().BeTrue();
+        vm.LastErrorMessage.Should().Contain("error:2").And.Contain("Bad number format");
+        vm.MdiText.Should().Be("G0 X10+10", "failed input stays in the box so the operator can fix it");
+        vm.CommandHistory.Should().BeEmpty();
+
+        vm.MdiText = "G0 X20";
+        vm.HasError.Should().BeFalse("editing the command clears the previous error");
+    }
+
+    [Fact]
+    public async Task MDIViewModel_NoResponse_ShowsError_AndKeepsInput()
+    {
+        var controller = NSubstitute.Substitute.For<IControllerProtocol>();
+        controller.SendAndWaitAsync("G0 X10+10", Arg.Any<CancellationToken>()).Returns(string.Empty);
+
+        var vm = new MDIViewModel(controller);
+        await Send(vm, "G0 X10+10");
+
+        vm.IsSending.Should().BeFalse();
+        vm.HasError.Should().BeTrue();
+        vm.LastErrorMessage.Should().NotBeNullOrWhiteSpace();
+        vm.MdiText.Should().Be("G0 X10+10");
+        vm.CommandHistory.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task MDIViewModel_MultiLine_StopsOnFirstError()
+    {
+        var controller = NSubstitute.Substitute.For<IControllerProtocol>();
+        controller.SendAndWaitAsync("G0 X10+10", Arg.Any<CancellationToken>()).Returns("error:2");
+        controller.SendAndWaitAsync("G0 Y10", Arg.Any<CancellationToken>()).Returns("ok");
+
+        var vm = new MDIViewModel(controller);
+        await Send(vm, "G0 X10+10\nG0 Y10");
+
+        await controller.Received(1).SendAndWaitAsync("G0 X10+10", Arg.Any<CancellationToken>());
+        await controller.DidNotReceive().SendAndWaitAsync("G0 Y10", Arg.Any<CancellationToken>());
+        vm.HasError.Should().BeTrue();
+        vm.IsSending.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task StopMDI_WhileRunning_DeceleratesWithFeedHoldBeforeSoftReset()
+    {
+        var controller = Substitute.For<IControllerProtocol>();
+        var vm = new MDIViewModel(controller);
+
+        controller.StateChanged += Raise.Event<EventHandler<ControllerState>>(
+            controller, new ControllerState { State = ControllerStatus.Run });
+
+        Task stopTask = vm.StopMDICommand.ExecuteAsync(null);
+
+        // Must send Feed Hold first, never an immediate Soft Reset while moving.
+        await controller.Received(1).FeedHoldAsync(Arg.Any<CancellationToken>());
+        await controller.DidNotReceive().SoftResetAsync(Arg.Any<CancellationToken>());
+
+        // Hold:1 means still decelerating — still must NOT soft-reset.
+        controller.StateChanged += Raise.Event<EventHandler<ControllerState>>(
+            controller, new ControllerState { State = ControllerStatus.Hold, Substate = 1 });
+        await Task.Delay(20);
+        await controller.DidNotReceive().SoftResetAsync(Arg.Any<CancellationToken>());
+
+        // A duplicate ESC/stop press during deceleration must be ignored.
+        await vm.StopMDICommand.ExecuteAsync(null);
+        await controller.DidNotReceive().SoftResetAsync(Arg.Any<CancellationToken>());
+
+        // Hold:0 means completely stopped — now soft-resetting to Idle is safe (no ALARM:3).
+        controller.StateChanged += Raise.Event<EventHandler<ControllerState>>(
+            controller, new ControllerState { State = ControllerStatus.Hold, Substate = 0 });
+        await stopTask;
+
+        await controller.Received(1).SoftResetAsync(Arg.Any<CancellationToken>());
+    }
+
     public void Dispose()
     {
         _services.Dispose();

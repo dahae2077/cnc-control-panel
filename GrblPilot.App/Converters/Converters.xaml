@@ -26,5 +26,7 @@
     <converters:DroCoordinateConverter x:Key="DroCoordinate" />
     <!-- Scales font size proportionally to a container's ActualHeight (parameter: "ratio,min,max"). -->
     <converters:HeightToFontSizeConverter x:Key="HeightToFontSize" />
+    <!-- Converts ActualWidth to a right Thickness fraction (e.g. "0.1" for 1/10 degree-symbol slot). -->
+    <converters:RightMarginFractionConverter x:Key="RightMarginFraction" />
 
 </ResourceDictionary>

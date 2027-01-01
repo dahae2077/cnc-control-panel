@@ -154,6 +154,19 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
     /// <summary>Bounds of the loaded toolpath, in millimetres. Zeroed when no program is loaded.</summary>
     public GcodeBoundingBox Bounds => _program.Bounds;
 
+    /// <summary>Single-line dimensions readout without unit label (e.g. "100 × 100 × 20").</summary>
+    public string DimensionsText
+    {
+        get
+        {
+            if (!HasToolpath)
+                return string.Empty;
+            var b = _program.Bounds;
+            var size = b.Size;
+            return $"{size[0]:0.#} × {size[1]:0.#} × {size[2]:0.#}";
+        }
+    }
+
     /// <summary>True when the loaded program has at least one drawable move.</summary>
     public bool HasToolpath => _program.HasToolpath;
 
@@ -438,7 +451,10 @@ public partial class GCodeViewerViewModel : ObservableObject, IDisposable
         // The plane moves over the loaded part, so its range belongs to the program that is loaded: a new
         // one carries the slider's ends with it (and the slider then clamps the value it holds).
         if (e.PropertyName is nameof(Bounds) or nameof(HasToolpath))
+        {
             _slice.RefreshRange();
+            OnPropertyChanged(nameof(DimensionsText));
+        }
 
         // A new program, and the machine's travel, are both things the last walk was made against — the
         // walk itself does nothing when neither has moved.

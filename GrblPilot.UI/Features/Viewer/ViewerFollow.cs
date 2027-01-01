@@ -101,6 +101,9 @@ internal sealed partial class ViewerFollow : ObservableObject, IDisposable
     /// <summary>Bumped whenever the follow in flight must stop (new target, new file, dispose).</summary>
     private int _motionGeneration;
 
+    /// <summary>Last executing line reported directly by the controller (<c>Ln:</c>), or 0 if absent.</summary>
+    private int _reportedLineNumber;
+
     public ViewerFollow(IJobRunner runner, IControllerProtocol controller, IUiDispatcher dispatcher)
     {
         _runner = runner ?? throw new ArgumentNullException(nameof(runner));
@@ -192,6 +195,7 @@ internal sealed partial class ViewerFollow : ObservableObject, IDisposable
 
         _geometry = geometry;
         _progress = new ToolpathProgress(geometry);
+        _reportedLineNumber = 0;
         ExecutedSegmentCount = 0;
         MachineLine = 0;
     }
@@ -212,7 +216,12 @@ internal sealed partial class ViewerFollow : ObservableObject, IDisposable
 
             if (running && !IsJobRunning)
             {
-                _progress.Reset();
+                _reportedLineNumber = 0;
+                int startLine = _runner.CurrentLine + 1;
+                if (startLine > 1)
+                    _progress.JumpToSegment(FindFirstSegmentAtOrAfterLine(startLine));
+                else
+                    _progress.Reset();
                 UpdateMachineLine();
             }
 
@@ -231,11 +240,13 @@ internal sealed partial class ViewerFollow : ObservableObject, IDisposable
     {
         Point6D position = report.MachinePosition;
         var reported = new Point3D(position.X, position.Y, position.Z);
+        int lineNumber = report.LineNumber;
 
         _dispatcher.Post(() =>
         {
             try
             {
+                _reportedLineNumber = lineNumber > 0 ? lineNumber : 0;
                 FollowMachine(reported);
             }
             catch (Exception ex)
@@ -272,6 +283,12 @@ internal sealed partial class ViewerFollow : ObservableObject, IDisposable
     /// <summary>Work the machine's line out of where it is along the path.</summary>
     private void UpdateMachineLine()
     {
+        if (IsJobRunning && _reportedLineNumber > 0)
+        {
+            MachineLine = _reportedLineNumber;
+            return;
+        }
+
         if (_geometry.IsEmpty)
         {
             MachineLine = 0;
@@ -296,6 +313,17 @@ internal sealed partial class ViewerFollow : ObservableObject, IDisposable
         MachineLine = count >= _geometry.SegmentCount
             ? (int)_geometry.LineNumbers[^1] + 1
             : (int)_geometry.LineNumbers[count];
+    }
+
+    private int FindFirstSegmentAtOrAfterLine(int line)
+    {
+        for (int i = 0; i < _geometry.SegmentCount; i++)
+        {
+            if (_geometry.LineNumbers[i] >= line)
+                return i;
+        }
+
+        return _geometry.SegmentCount;
     }
 
     /// <summary>True when two positions are the same point (Point3D has no equality operator).</summary>

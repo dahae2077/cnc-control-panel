@@ -13,20 +13,113 @@
         <Setter Property="Background" Value="{DynamicResource AppPanelBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource AppCardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="10" />
-        <Setter Property="Padding" Value="8,6" />
+        <Setter Property="CornerRadius" Value="{DynamicResource AppCardCornerRadius}" />
+        <Setter Property="Padding" Value="{DynamicResource AppCardPadding}" />
+    </Style>
+
+    <!-- ── Aurora Focus Card (solid border) ── -->
+    <Style x:Key="AuroraCardBorder" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource AppCardBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppCardBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1.5" />
+        <Setter Property="CornerRadius" Value="{DynamicResource AppCardCornerRadius}" />
+        <Setter Property="Padding" Value="{DynamicResource AppCardPadding}" />
+    </Style>
+
+    <!-- ── Aurora Focus Card (gradient-capable 1.5px ring wrapper) ── -->
+    <Style x:Key="AuroraCardRingOuter" TargetType="Border">
+        <Setter Property="Padding" Value="1.5" />
+        <Setter Property="CornerRadius" Value="{DynamicResource AppCardCornerRadius}" />
+        <Setter Property="Background" Value="{DynamicResource AppCardBorderBrush}" />
+    </Style>
+
+    <Style x:Key="AuroraCardRingInner" TargetType="Border">
+        <Setter Property="CornerRadius" Value="{DynamicResource AppCardInnerCornerRadius}" />
+        <Setter Property="Background" Value="{DynamicResource AppCardBrush}" />
+        <Setter Property="Padding" Value="{DynamicResource AppCardPadding}" />
+    </Style>
+
+    <!-- ── Aurora Focus Splitter (highlights with aurora gradient on hover/drag) ── -->
+    <Style x:Key="AuroraGridSplitter" TargetType="GridSplitter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Cursor" Value="SizeWE" />
+        <Setter Property="ShowsPreview" Value="False" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="GridSplitter">
+                    <Grid Background="Transparent">
+                        <Border x:Name="Handle"
+                                Width="2"
+                                Margin="0,12"
+                                CornerRadius="1"
+                                HorizontalAlignment="Center"
+                                Background="{DynamicResource AppBorderBrush}"
+                                Opacity="0" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Handle" Property="Width" Value="4" />
+                            <Setter TargetName="Handle" Property="Background" Value="{DynamicResource AuroraAccentGradient}" />
+                            <Setter TargetName="Handle" Property="Opacity" Value="1.0" />
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="Handle" Property="Width" Value="4" />
+                            <Setter TargetName="Handle" Property="Background" Value="{DynamicResource AuroraAccentGradient}" />
+                            <Setter TargetName="Handle" Property="Opacity" Value="1.0" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ── Aurora Focus Primary Pill Button ── -->
+    <Style x:Key="AuroraPrimaryButton" TargetType="Button">
+        <Setter Property="Background" Value="{DynamicResource AuroraButtonGradient}" />
+        <Setter Property="Foreground" Value="#FFFFFF" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{DynamicResource AppControlCornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AuroraButtonHoverGradient}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.86" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="WidgetFocusFrameStyle" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource AppBackgroundBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource AppCardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="CornerRadius" Value="{DynamicResource AppCardCornerRadius}" />
         <Style.Triggers>
             <DataTrigger Value="True"
                          Binding="{Binding IsKeyboardFocused,
                              RelativeSource={RelativeSource AncestorType=UserControl}}">
-                <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource AuroraAccentGradient}" />
+                <Setter Property="BorderThickness" Value="1.5" />
             </DataTrigger>
         </Style.Triggers>
     </Style>
@@ -64,8 +157,8 @@
         <Setter Property="Background" Value="{DynamicResource AppCardBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource AppCardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="8" />
-        <Setter Property="Margin" Value="0,1.5" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Margin" Value="0,3" />
         <Setter Property="ClipToBounds" Value="True" />
     </Style>
 
@@ -73,8 +166,8 @@
         <Setter Property="Background" Value="{DynamicResource AppSurfaceDeepBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource AppCardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="6" />
-        <Setter Property="Margin" Value="0,1.5" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Margin" Value="0,3" />
         <Setter Property="ClipToBounds" Value="True" />
     </Style>
 
@@ -86,28 +179,51 @@
         <Setter Property="Padding" Value="8,2" />
     </Style>
 
-    <Style x:Key="StripJogBtn" TargetType="{x:Type controls:JogButton}"
-           BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Width" Value="42" />
-        <Setter Property="Height" Value="Auto" />
-        <Setter Property="MinHeight" Value="44" />
+    <Style x:Key="StripJogBtn" TargetType="{x:Type controls:JogButton}">
+        <Setter Property="Width" Value="44" />
+        <Setter Property="MinWidth" Value="44" />
         <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="Margin" Value="0" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="FontSize" Value="19" />
+        <Setter Property="FontSize" Value="20" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Background" Value="{DynamicResource AppButtonSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource AppButtonBorderBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type controls:JogButton}">
+                    <Border x:Name="Bd"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppButtonHoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppButtonPressedBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="DroValueZeroButton" TargetType="Button">
         <Setter Property="Background" Value="{DynamicResource AppSurfaceDeepBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource AppCardBorderBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Padding" Value="5,0" />
-        <Setter Property="Margin" Value="1,2" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1,0,1,0" />
+        <Setter Property="Padding" Value="10,2" />
+        <Setter Property="Margin" Value="0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -119,7 +235,6 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="6"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
@@ -127,11 +242,9 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="WellBorder" Property="Background" Value="{DynamicResource AppElevatedBrush}" />
-                            <Setter TargetName="WellBorder" Property="BorderBrush" Value="{DynamicResource AppAccentBorderBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="WellBorder" Property="Background" Value="{DynamicResource AppAccentSubtleBrush}" />
-                            <Setter TargetName="WellBorder" Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="WellBorder" Property="Opacity" Value="0.55" />
@@ -604,24 +717,6 @@
         <Setter Property="Background" Value="{DynamicResource AppWarningSurfaceBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource AppWarningAccentBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-    </Style>
-
-    <Style x:Key="DiagnosticsBadgeButton" TargetType="Button">
-        <Setter Property="Foreground" Value="{DynamicResource AppWarningTextBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource AppWarningTextBrush}" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Padding" Value="8,1" />
-        <Setter Property="Margin" Value="2,0" />
-        <Setter Property="FontSize" Value="15" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Cursor" Value="Hand" />
-        <Style.Triggers>
-            <DataTrigger Binding="{Binding HasDiagnosticErrors}" Value="True">
-                <Setter Property="Foreground" Value="{DynamicResource AppErrorTextBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource AppErrorTextBrush}" />
-            </DataTrigger>
-        </Style.Triggers>
     </Style>
 
 </ResourceDictionary>

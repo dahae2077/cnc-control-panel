@@ -63,7 +63,6 @@
                 <Button Grid.Column="2" Content="{DynamicResource Lathe_Undo}"
                         Command="{Binding UndoCommand}"
                         Style="{StaticResource TouchButtonCompact}" Margin="6,0,0,0"
-                        ToolTip="{DynamicResource Lathe_UndoTip}"
                         AutomationProperties.AutomationId="lathe.button.undo" />
             </Grid>
 

@@ -245,3 +245,28 @@ public sealed class HeightToFontSizeConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => DependencyProperty.UnsetValue;
 }
+
+
+/// <summary>
+/// Converts a container's <c>ActualWidth</c> into a right <see cref="Thickness"/> equal to a fraction
+/// of that width (e.g. parameter <c>"0.1"</c> for 1/10 of a 10-character monospace DRO readout).
+/// </summary>
+public sealed class RightMarginFractionConverter : IValueConverter
+{
+    /// <inheritdoc />
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is not double width || double.IsNaN(width) || double.IsInfinity(width) || width <= 0)
+            return new Thickness(0);
+
+        double fraction = 0.0;
+        if (parameter is string spec)
+            double.TryParse(spec, NumberStyles.Float, CultureInfo.InvariantCulture, out fraction);
+
+        return new Thickness(0, 0, Math.Max(0, width * fraction), 0);
+    }
+
+    /// <inheritdoc />
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => DependencyProperty.UnsetValue;
+}

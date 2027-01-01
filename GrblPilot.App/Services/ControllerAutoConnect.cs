@@ -32,8 +32,6 @@ internal static class ControllerAutoConnect
         if (!section.GetValue("Enabled", false) || !section.GetValue("AutoConnect", false))
             return;
 
-        int port = section.GetValue("Port", GrblHalDiscoveryProtocol.DefaultPort);
-        int timeoutMs = section.GetValue("TimeoutMs", 2000);
         int delayMs = section.GetValue("StartupDelayMs", 3000);
 
         _ = Task.Run(async () =>
@@ -43,14 +41,7 @@ internal static class ControllerAutoConnect
 
             try
             {
-                if (Application.Current is null)
-                    return;
-
-                Task connectTask = await Application.Current.Dispatcher.InvokeAsync(
-                    (Func<Task>)(() => DiscoverAndConnectAsync(
-                        mainVm, services, diagnostics, TimeSpan.FromMilliseconds(timeoutMs), port)));
-
-                await connectTask;
+                await RunAsync(config, mainVm, services, diagnostics);
             }
             catch (Exception ex)
             {
@@ -59,7 +50,30 @@ internal static class ControllerAutoConnect
         });
     }
 
-    private static async Task DiscoverAndConnectAsync(
+    public static async Task<bool> RunAsync(
+        IConfiguration config,
+        MainViewModel mainVm,
+        IServiceProvider services,
+        IDiagnosticsService diagnostics)
+    {
+        var section = config.GetSection("Discovery");
+        if (!section.GetValue("Enabled", false) || !section.GetValue("AutoConnect", false))
+            return false;
+
+        int port = section.GetValue("Port", GrblHalDiscoveryProtocol.DefaultPort);
+        int timeoutMs = section.GetValue("TimeoutMs", 2000);
+
+        if (Application.Current is null)
+            return false;
+
+        Task<bool> connectTask = await Application.Current.Dispatcher.InvokeAsync(
+            (Func<Task<bool>>)(() => DiscoverAndConnectAsync(
+                mainVm, services, diagnostics, TimeSpan.FromMilliseconds(timeoutMs), port)));
+
+        return await connectTask;
+    }
+
+    private static async Task<bool> DiscoverAndConnectAsync(
         MainViewModel mainVm,
         IServiceProvider services,
         IDiagnosticsService diagnostics,
@@ -67,10 +81,22 @@ internal static class ControllerAutoConnect
         int port)
     {
         var connection = mainVm.Connection;
-        if (connection.IsConnected)
+        if (connection.IsConnected || connection.IsConnecting)
         {
-            diagnostics.LogTrace("[Discovery] Already connected; skipping UDP auto-discovery.");
-            return;
+            diagnostics.LogTrace("[Discovery] Already connected or connecting; skipping UDP auto-discovery.");
+            return connection.IsConnected;
+        }
+
+        if (connection.IsDiscoveryPollingActive)
+        {
+            diagnostics.LogTrace("[Discovery] Connection dialog is already polling UDP discovery; skipping duplicate startup scan.");
+            return false;
+        }
+
+        if (connection.IsManualConnectionExpanded)
+        {
+            diagnostics.LogTrace("[Discovery] Last successful connection was manual; skipping UDP auto-discovery.");
+            return false;
         }
 
         diagnostics.LogTrace($"[Discovery] Scanning LAN for GrblHAL controllers (UDP :{port}, timeout {timeout.TotalMilliseconds:F0} ms)...");
@@ -80,12 +106,13 @@ internal static class ControllerAutoConnect
         {
             diagnostics.LogTrace(
                 $"[Discovery] No connectable GrblHAL controller auto-connected (found={connection.DiscoveredControllers.Count}, status='{connection.DiscoveryStatus}', lastError='{connection.LastError}', endpoint='{connection.StreamType} {connection.ConnectionString}').");
-            return;
+            return false;
         }
 
         diagnostics.LogTrace($"[Discovery] Auto-connected to {connection.StreamType} {connection.ConnectionString}");
 
         var controller = services.GetRequiredService<IControllerProtocol>();
         await controller.StatusReportAsync(CancellationToken.None);
+        return true;
     }
 }

@@ -43,6 +43,14 @@ public static class AppThemes
     private const string TypographyUri =
         "pack://application:,,,/GrblPilot.App;component/Themes/Typography.xaml";
 
+    /// <summary>Application-wide spacing and corner radius tokens (Aurora Focus).</summary>
+    private const string SpacingUri =
+        "pack://application:,,,/GrblPilot.App;component/Themes/Spacing.xaml";
+
+    /// <summary>Shared Aurora Focus control styles (cards, dialogs, buttons, inputs).</summary>
+    private const string AuroraControlsUri =
+        "pack://application:,,,/GrblPilot.App;component/Themes/AuroraControls.xaml";
+
     /// <summary>Shared widget styles (DRO, Jog, Job bar, Spindle, Coolant, AppConfig, charts).</summary>
     private const string WidgetStylesUri =
         "pack://application:,,,/GrblPilot.App;component/Themes/WidgetStyles.xaml";
@@ -71,7 +79,9 @@ public static class AppThemes
 
         _activePalette = Include(DarkPaletteUri);
         app.Resources.MergedDictionaries.Add(_activePalette);
+        app.Resources.MergedDictionaries.Add(Include(SpacingUri));
         app.Resources.MergedDictionaries.Add(Include(TypographyUri));
+        app.Resources.MergedDictionaries.Add(Include(AuroraControlsUri));
         app.Resources.MergedDictionaries.Add(Include(ConvertersUri));
         app.Resources.MergedDictionaries.Add(Include(ControlsUri));
         app.Resources.MergedDictionaries.Add(Include(TouchTabsUri));

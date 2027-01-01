@@ -810,6 +810,105 @@ public class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Network_ControllerName_UsesPlainName_AndSavesAsText()
+    {
+        SettingsViewModel panel = await LoadedAsync(Setting(300, "grblHAL"));
+
+        panel.Settings[0].Name.Should().Be("Controller name");
+        panel.Settings[0].Description.Should().NotContainEquivalentOf("hostname");
+
+        panel.Settings[0].Value = "  lathe-01  ";
+        await panel.SaveAllCommand.ExecuteAsync(null);
+
+        await _controller.Received(1).SaveSettingAsync(300, "lathe-01", Arg.Any<CancellationToken>());
+        await _controller.DidNotReceive()
+            .SaveSettingAsync(300, Arg.Any<double>(), Arg.Any<CancellationToken>());
+        panel.Settings[0].IsDirty.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Network_ControllerName_RefusesEmptyValue()
+    {
+        SettingsViewModel panel = await LoadedAsync(Setting(300, "grblHAL"));
+
+        panel.Settings[0].Value = "   ";
+        await panel.SaveAllCommand.ExecuteAsync(null);
+
+        await _controller.DidNotReceive()
+            .SaveSettingAsync(300, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        panel.Settings[0].IsDirty.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("선반1")]
+    [InlineData("lathe 01")]
+    [InlineData("lathe_01")]
+    [InlineData("cnc-한글")]
+    public async Task Network_ControllerName_RefusesNonAsciiOrInvalidCharacters(string invalidName)
+    {
+        SettingsViewModel panel = await LoadedAsync(Setting(300, "grblHAL"));
+
+        panel.Settings[0].Value = invalidName;
+        await panel.SaveAllCommand.ExecuteAsync(null);
+
+        await _controller.DidNotReceive()
+            .SaveSettingAsync(300, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        panel.Settings[0].IsDirty.Should().BeTrue();
+        panel.StatusMessage.Should().Contain("$300");
+        panel.StatusMessage.Should().Contain("letters, digits, and hyphens");
+    }
+
+    [Fact]
+    public async Task Network_ControllerName_RefusesValueLongerThan63Characters()
+    {
+        SettingsViewModel panel = await LoadedAsync(Setting(300, "grblHAL"));
+
+        panel.Settings[0].Value = new string('a', 64);
+        await panel.SaveAllCommand.ExecuteAsync(null);
+
+        await _controller.DidNotReceive()
+            .SaveSettingAsync(300, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        panel.Settings[0].IsDirty.Should().BeTrue();
+        panel.StatusMessage.Should().Contain("$300");
+        panel.StatusMessage.Should().Contain("63");
+    }
+
+    [Fact]
+    public async Task Network_Settings301To305_AreFoldedIntoDetailGroup_AndExpandedOnSearch()
+    {
+        SettingsViewModel panel = await LoadedAsync(
+            Setting(300, "grblHAL"),
+            Setting(301, "1"),
+            Setting(302, "192.168.0.17"),
+            Setting(303, "192.168.0.1"),
+            Setting(304, "255.255.255.0"),
+            Setting(305, "23"));
+
+        panel.CategoryTree.Single(c => c.Key == "System")
+            .Children.Single(c => c.Key == "Network").IsSelected = true;
+
+        panel.SettingGroups.Should().HaveCount(2);
+
+        ControllerSettingGroup mainGroup = panel.SettingGroups[0];
+        mainGroup.IsCollapsible.Should().BeFalse();
+        mainGroup.IsExpanded.Should().BeTrue();
+        mainGroup.Rows.Select(r => r.Id).Should().Equal(300);
+
+        ControllerSettingGroup detailGroup = panel.SettingGroups[1];
+        detailGroup.GroupName.Should().Be("Detail settings");
+        detailGroup.IsCollapsible.Should().BeTrue();
+        detailGroup.IsExpanded.Should().BeFalse();
+        detailGroup.Rows.Select(r => r.Id).Should().Equal(301, 302, 303, 304, 305);
+
+        // Searching expands the Detail group so matches are immediately visible.
+        panel.Filter = "$305";
+        ControllerSettingGroup searchDetail = panel.SettingGroups.Single();
+        searchDetail.IsCollapsible.Should().BeTrue();
+        searchDetail.IsExpanded.Should().BeTrue();
+        searchDetail.Rows.Select(r => r.Id).Should().Equal(305);
+    }
+
+    [Fact]
     public async Task CoreSettings_ParkingPulloutAndOffsetLock_AreCatalogedCorrectly()
     {
         SettingsViewModel panel = await LoadedAsync(

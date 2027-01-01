@@ -70,7 +70,8 @@ public sealed class ProgramTimeEstimator : IProgramTimeEstimator
         // as often as it runs, which is what the machine will spend its time on.
         GCodeProgram program = _compiler.Compile(lines);
 
-        var seconds = new double[lines.Count];
+        var feedSeconds = new double[lines.Count];
+        var rapidSeconds = new double[lines.Count];
         IGCodeEmulator emulator = _emulatorFactory();
         int lineOfLastMove = 0;
 
@@ -82,9 +83,13 @@ public sealed class ProgramTimeEstimator : IProgramTimeEstimator
             if (program.TryGetSourceLine(action.LineNumber, out int line))
                 lineOfLastMove = line;
 
-            seconds[lineOfLastMove] += MoveTiming.Seconds(action, _rapidRate);
+            double duration = MoveTiming.Seconds(action, _rapidRate);
+            if (action.Token.Command == Commands.G0)
+                rapidSeconds[lineOfLastMove] += duration;
+            else
+                feedSeconds[lineOfLastMove] += duration;
         }
 
-        return new JobTimeEstimate(seconds);
+        return new JobTimeEstimate(feedSeconds, rapidSeconds);
     }
 }

@@ -55,8 +55,35 @@ public class JobEtaViewModelTests
 
         job.Eta.EstimatedTotalTime.TotalSeconds.Should().BeApproximately(120d, 1e-3,
             "two sixty-second moves at the feed they programmed");
+        job.Eta.RemainingText.Should().Contain("00:02:00",
+            "the background estimate is shown right after loading, before the job starts");
         job.Eta.HasRemainingTime.Should().BeFalse("nothing has run yet");
         job.Eta.IsPending.Should().BeFalse("no job is in flight, so there is nothing to predict");
+    }
+
+    [Fact]
+    public void Seek_BeforeStart_UpdatesRemainingTextFromBackgroundEstimate()
+    {
+        var (job, _) = JobWithTwoMinuteProgram();
+        WaitFor(() => job.Eta.HasEstimatedTotalTime);
+
+        job.SeekToLine(2); // after G21 and the first 60s move
+
+        job.Eta.RemainingText.Should().Contain("00:01:00",
+            "the pre-calculated estimate adjusts immediately to the chosen start line");
+    }
+
+    [Fact]
+    public void Overrides_BeforeStart_ScaleRemainingTextImmediately()
+    {
+        var (job, _) = JobWithTwoMinuteProgram();
+        WaitFor(() => job.Eta.HasEstimatedTotalTime);
+
+        job.Eta.SetOverrides(feedOverridePercent: 50, rapidOverridePercent: 100);
+
+        job.Eta.EstimatedTotalTime.TotalSeconds.Should().BeApproximately(240d, 1e-3);
+        job.Eta.RemainingText.Should().Contain("00:04:00",
+            "50% feed override doubles the cutting time immediately without re-parsing");
     }
 
     /// <summary>

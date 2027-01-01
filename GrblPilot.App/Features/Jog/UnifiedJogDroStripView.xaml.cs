@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using GrblPilot.UI.Shell;
 
 namespace GrblPilot.App.Features.Jog;
@@ -11,7 +12,60 @@ namespace GrblPilot.App.Features.Jog;
 /// </summary>
 public partial class UnifiedJogDroStripView : UserControl
 {
+    private const double DroNaturalWidth = 207.0;
+    private const double DroMinScale = 0.55;
+    private const double DroMaxScale = 2.2;
+
     public UnifiedJogDroStripView() => InitializeComponent();
+
+    private void DroWell_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is not Button button || button.Content is not FrameworkElement content)
+            return;
+
+        double availableWidth = button.ActualWidth - 4.0;
+        if (availableWidth <= 0 || double.IsNaN(availableWidth))
+            return;
+
+        double scale = Math.Clamp(availableWidth / DroNaturalWidth, DroMinScale, DroMaxScale);
+
+        if (content.LayoutTransform is ScaleTransform existing)
+        {
+            if (Math.Abs(existing.ScaleX - scale) > 0.005 || Math.Abs(existing.ScaleY - scale) > 0.005)
+            {
+                existing.ScaleX = scale;
+                existing.ScaleY = scale;
+            }
+        }
+        else
+        {
+            content.LayoutTransform = new ScaleTransform(scale, scale);
+        }
+    }
+
+    private void StepSlider_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (DataContext is MainViewModel vm && vm.Jog.IsEditingCustomStep)
+            vm.Jog.CancelEditCustomStepCommand.Execute(null);
+    }
+
+    private void StepSlider_PreviewTouchDown(object? sender, TouchEventArgs e)
+    {
+        if (DataContext is MainViewModel vm && vm.Jog.IsEditingCustomStep)
+            vm.Jog.CancelEditCustomStepCommand.Execute(null);
+    }
+
+    private void FeedSlider_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (DataContext is MainViewModel vm && vm.Jog.IsEditingCustomFeed)
+            vm.Jog.CancelEditCustomFeedCommand.Execute(null);
+    }
+
+    private void FeedSlider_PreviewTouchDown(object? sender, TouchEventArgs e)
+    {
+        if (DataContext is MainViewModel vm && vm.Jog.IsEditingCustomFeed)
+            vm.Jog.CancelEditCustomFeedCommand.Execute(null);
+    }
 
     private void CustomStepInlineBox_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {

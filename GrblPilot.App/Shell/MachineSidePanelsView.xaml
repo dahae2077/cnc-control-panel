@@ -2,24 +2,19 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:jog="clr-namespace:GrblPilot.App.Features.Jog"
+             xmlns:controls="clr-namespace:GrblPilot.App.Controls"
              xmlns:machineStatus="clr-namespace:GrblPilot.App.Features.MachineStatus"
              xmlns:mdi="clr-namespace:GrblPilot.App.Features.Mdi"
              AutomationProperties.AutomationId="shell.machinePanels">
 
-    <!--
-      The operator's columns, to the right of a screen's own content.
-      Uses a vertically responsive Grid from the unified 6-axis DRO/Jog strip down through MDI.
-      Outer Grid puts the optional THC monitor in an Auto column so the main Jog~MDI column (*)
-      always stretches to fill whatever width the splitter gives it.
-    -->
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- ── Widget column: THC monitor (only takes space while THC signals are reported) ── -->
-        <Border Grid.Column="0" Width="320" Margin="0,0,6,0"
+        <!-- Optional THC monitor -->
+        <Border Grid.Column="0" Width="320" Margin="0,0,10,0"
                 BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1,0,0,0"
                 Visibility="{Binding THCMonitor.IsVisible, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
             <Grid Margin="4">
@@ -28,34 +23,52 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Column="1" Margin="4,0,0,0"
+        <!-- 3열: 제어패널 (그룹박스 간 마진 12 DIP 고정; 스핀들 75 · MDI 123 DIP 고정, DRO·릴레이·빈 카드만 가변) -->
+        <Grid Grid.Column="1"
+              controls:VerticalScale.PublishDesignHeight="599"
+              controls:VerticalScale.PublishFixedHeight="36"
+              ClipToBounds="True"
               AutomationProperties.AutomationId="grbl.column.right">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="38*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="62*" />
+            </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
-                <RowDefinition Height="3.9*" MinHeight="340" />
-                <RowDefinition Height="2.65*" MinHeight="224" />
-                <RowDefinition Height="0.78*" MinHeight="54" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="12" />
+                <RowDefinition Height="Auto" MinHeight="75" />
+                <RowDefinition Height="12" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="12" />
+                <RowDefinition Height="123" />
             </Grid.RowDefinitions>
 
-            <!-- Unified 6-Axis Inline Strip widget -->
-            <jog:UnifiedJogDroStripView Grid.Row="0" />
+            <!-- Unified 6-Axis DRO / Jog strip (fills right to top) -->
+            <jog:UnifiedJogDroStripView Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" />
 
-            <!-- Machine controls: Option D slim 3-column matrix (Coolant 19% | Spindle 28% | Overrides 53%) -->
-            <Grid Grid.Row="1" Margin="0,6,0,6">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="19*" MinWidth="104" />
-                    <ColumnDefinition Width="6" />
-                    <ColumnDefinition Width="28*" MinWidth="160" />
-                    <ColumnDefinition Width="6" />
-                    <ColumnDefinition Width="53*" MinWidth="280" />
-                </Grid.ColumnDefinitions>
+            <!-- 2x2 Relay card: 절삭유(M8) / 미스트(M7) / 릴레이 3(M64 P0) / 릴레이 4(M64 P1) -->
+            <machineStatus:CoolantPanelView Grid.Column="0"
+                                            Grid.Row="2"
+                                            Grid.RowSpan="3"
+                                            DataContext="{Binding Status}" />
 
-                <machineStatus:CoolantPanelView Grid.Column="0" DataContext="{Binding Status}" />
-                <machineStatus:SpindlePanelView Grid.Column="2" DataContext="{Binding Status}" />
-                <machineStatus:OverrideView Grid.Column="4" DataContext="{Binding Status.Overrides}" />
-            </Grid>
+            <!-- Slim 1-row Spindle card (고정 높이 75 = 1.5 border + 12 padding + 48 content + 12 padding + 1.5 border) -->
+            <Border Grid.Column="2"
+                    Grid.Row="2"
+                    Padding="12"
+                    Style="{StaticResource AuroraCardBorder}">
+                <machineStatus:SpindlePanelView DataContext="{Binding Status}" />
+            </Border>
 
-            <!-- MDI input — bottom of the rightmost column. -->
-            <mdi:MDIView Grid.Row="2" DataContext="{Binding MDI}" />
+            <!-- Empty placeholder group box between Spindle and MDI (가변 높이) -->
+            <Border Grid.Column="2"
+                    Grid.Row="4"
+                    Style="{StaticResource AuroraCardBorder}"
+                    AutomationProperties.AutomationId="grbl.panel.placeholder" />
+
+            <!-- MDI input (고정 높이 123 = 1.5 ring + 12 padding + 96 content + 12 padding + 1.5 ring) -->
+            <mdi:MDIView Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="3" DataContext="{Binding MDI}" />
         </Grid>
     </Grid>
 </UserControl>

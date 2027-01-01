@@ -150,6 +150,7 @@ public class GrblSessionIntegrationTests : IAsyncLifetime
         await ReadLineAsync(conn.Reader); // OPT
         await ReadLineAsync(conn.Reader); // NEWOPT
         await ReadLineAsync(conn.Reader); // FIRMWARE
+        await ReadLineAsync(conn.Reader); // FW / BOARD / MCU
         var ok = await ReadLineAsync(conn.Reader);
         Assert.Equal("ok", ok);
     }

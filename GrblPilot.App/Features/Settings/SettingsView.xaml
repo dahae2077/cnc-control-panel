@@ -370,15 +370,65 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <StackPanel Margin="0,0,0,12">
-                                                    <Border Style="{StaticResource GroupSectionHeaderStyle}">
+                                                    <Border Style="{StaticResource GroupSectionHeaderStyle}"
+                                                            Visibility="{Binding IsCollapsible, Converter={StaticResource InverseBoolToVisibility}}">
                                                         <TextBlock Text="{Binding GroupName}"
                                                                    FontSize="16" FontWeight="SemiBold"
                                                                    Foreground="{StaticResource PanelTextPrimaryBrush}" />
                                                     </Border>
+                                                    <ToggleButton IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                                                  Visibility="{Binding IsCollapsible, Converter={StaticResource BoolToVisibility}}"
+                                                                  Cursor="Hand"
+                                                                  FocusVisualStyle="{x:Null}"
+                                                                  AutomationProperties.AutomationId="settings.button.detailToggle">
+                                                        <ToggleButton.Template>
+                                                            <ControlTemplate TargetType="ToggleButton">
+                                                                <Border x:Name="Hdr"
+                                                                        Background="{DynamicResource AppElevatedBrush}"
+                                                                        BorderBrush="{StaticResource PanelCardBorderBrush}"
+                                                                        BorderThickness="1"
+                                                                        CornerRadius="4"
+                                                                        Padding="10,8">
+                                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                        <Path x:Name="Chevron"
+                                                                              Data="M 0 0 L 5 5 L 0 10 Z"
+                                                                              Fill="{StaticResource PanelTextSecondaryBrush}"
+                                                                              Margin="0,0,8,0"
+                                                                              VerticalAlignment="Center" />
+                                                                        <TextBlock Text="{Binding GroupName}"
+                                                                                   FontSize="16" FontWeight="SemiBold"
+                                                                                   Foreground="{StaticResource PanelTextPrimaryBrush}"
+                                                                                   VerticalAlignment="Center" />
+                                                                        <Border Background="{DynamicResource AppButtonPressedBrush}"
+                                                                                CornerRadius="8"
+                                                                                Padding="6,1"
+                                                                                Margin="8,0,0,0"
+                                                                                VerticalAlignment="Center">
+                                                                            <TextBlock Text="{Binding Rows.Count}"
+                                                                                       FontSize="14"
+                                                                                       Foreground="{StaticResource PanelTextMutedBrush}"
+                                                                                       FontFamily="Consolas" />
+                                                                        </Border>
+                                                                    </StackPanel>
+                                                                </Border>
+                                                                <ControlTemplate.Triggers>
+                                                                    <Trigger Property="IsChecked" Value="True">
+                                                                        <Setter TargetName="Chevron" Property="Data" Value="M 0 2 L 10 2 L 5 7 Z" />
+                                                                        <Setter TargetName="Hdr" Property="CornerRadius" Value="4,4,0,0" />
+                                                                        <Setter TargetName="Hdr" Property="BorderThickness" Value="0,0,0,1" />
+                                                                    </Trigger>
+                                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                                        <Setter TargetName="Hdr" Property="Background" Value="{DynamicResource SettingRowBgBrush}" />
+                                                                    </Trigger>
+                                                                </ControlTemplate.Triggers>
+                                                            </ControlTemplate>
+                                                        </ToggleButton.Template>
+                                                    </ToggleButton>
+                                                    <StackPanel Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}">
                                                     <Grid Margin="8,6,8,4">
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="52" />
-                                                            <ColumnDefinition Width="155" />
+                                                            <ColumnDefinition Width="190" />
                                                             <ColumnDefinition Width="220" />
                                                             <ColumnDefinition Width="*" />
                                                         </Grid.ColumnDefinitions>
@@ -424,7 +474,7 @@
                                                                     <Grid>
                                                                         <Grid.ColumnDefinitions>
                                                                             <ColumnDefinition Width="52" />
-                                                                            <ColumnDefinition Width="155" />
+                                                                            <ColumnDefinition Width="190" />
                                                                             <ColumnDefinition Width="220" />
                                                                             <ColumnDefinition Width="*" />
                                                                         </Grid.ColumnDefinitions>
@@ -438,8 +488,7 @@
                                                                                    FontSize="16" FontWeight="SemiBold"
                                                                                    Foreground="{StaticResource PanelTextPrimaryBrush}"
                                                                                    VerticalAlignment="Center"
-                                                                                   TextTrimming="CharacterEllipsis"
-                                                                                   ToolTip="{Binding Name}" />
+                                                                                   TextTrimming="CharacterEllipsis" />
 
                                                                         <!-- Editor cell: TextBox (+ inline unit label), CheckBox, or reusable BitmaskField -->
                                                                         <Grid Grid.Column="2" VerticalAlignment="Center" Margin="0,0,6,0"
@@ -489,13 +538,13 @@
                                                                                    TextAlignment="Left"
                                                                                    TextWrapping="Wrap"
                                                                                    Margin="6,0,0,0" FontSize="15"
-                                                                                   Foreground="{StaticResource PanelTextMutedBrush}"
-                                                                                   ToolTip="{Binding Description}" />
+                                                                                   Foreground="{StaticResource PanelTextMutedBrush}" />
                                                                     </Grid>
                                                                 </Border>
                                                             </DataTemplate>
                                                         </ItemsControl.ItemTemplate>
                                                     </ItemsControl>
+                                                    </StackPanel>
                                                 </StackPanel>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>

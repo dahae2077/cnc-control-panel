@@ -9,8 +9,10 @@ Grbl/GrblHAL CNC 컨트롤러로 GCode를 전송하는 C# / .NET 10 데스크톱
 
 ### 1.1 프로젝트·스택
 
-- **제품 정체성·배포 원칙**: `ioSender` 기반으로 수정한 **산업용 컨트롤러(https://github.com/dahae2077/cnc-controller-6x.git) 전용 제어 프로그램**. 전문·비전문가 모두 쉽게 사용할 수 있도록 설계하며, `grblHAL` 프로토콜을 지원하고 **전용 기능은 추후 커스텀 프로토콜**로 동작할 예정이다. **순수 포터블** 배포가 원칙 — 무설치로 동작하며 **레지스트리·`%APPDATA%` 등을 참조하지 않는다**. 또한 로컬 네트워크에서만 컨트롤러에 접속하는 환경을 전제로 하며, 방화벽 수동 설정이나 관리자 권한에 의존하지 않는다 (2026-12-26 사용자 지시)
+- **제품 정체성·배포 원칙**: `ioSender` 기반으로 수정한 **산업용 제어기(컨트롤러, https://github.com/dahae2077/cnc-controller-6x.git) 전용 조작반(콘솔)**. 전문·비전문가 모두 쉽게 사용할 수 있도록 설계하며, `grblHAL` 프로토콜을 지원하고 **전용 기능은 추후 커스텀 프로토콜**로 동작할 예정이다. **순수 포터블** 배포가 원칙 — 무설치로 동작하며 **레지스트리·`%APPDATA%` 등을 참조하지 않는다**. 또한 로컬 네트워크에서만 제어기에 접속하는 환경을 전제로 하며, 방화벽 수동 설정이나 관리자 권한에 의존하지 않는다 (2026-12-26 사용자 지시)
 - **특장점 — 선반 마법사**: 수동 선반을 CNC로 개조한 운용자가 **G코드를 직접 입력하는 대신 한글로 대화하며** 가공을 쌓아 가는 반자동 선반 콘솔(`GrblPilot.Core/Lathe` + `Features/Lathe`). 이 앱의 존재 이유이므로, 선반 화면의 흐름·문구·그림은 "G코드를 아는 사람"이 아니라 **현장 터너**를 기준으로 판단한다 (2026-10-17 사용자 지시)
+- **주 고객층·용어 및 디자인 원칙 (일반인·노령 기계공 기준)**: 옵션·설정 화면은 필수 과정이지만, 주 고객층은 **일반인과 노령 기계공**이다. 모든 UI 문구·라벨·설명·가이드라인·디자인 패턴은 개발자·네트워크 전문 용어(예: `호스트명` 등) 대신 **현장에서 직관적으로 이해되는 쉬운 한글 표현**(예: `제어기 이름`, `제어기(컨트롤러)`)과 큰 글씨·명확한 대비·단순한 조작 흐름을 유지한다. **"고급" / "Advanced"** 라는 표현은 **"상세" / "Detail"** 로 통일한다(예: `상세 설정` / `Detail settings`). 새 설정 항목이나 화면을 만들 때도 같은 기준을 적용한다 (2027-01-01 사용자 지시)
+- **터치모니터 전제 디자인 원칙 (키보드·마우스는 옵션)**: 콘솔 앱은 **터치모니터를 전제로 개발**한다. 키보드·마우스 입력은 보조 수단(옵션)일 뿐이며, **키보드나 마우스로만 조작하거나 접근할 수 있는 기능은 배제**한다(예: 호버 전용 툴팁, 우클릭 전용 메뉴, 단축키 전용 기능, 마우스 드래그 전용 필수 조작). **툴팁(`ToolTip`)은 사용하지 않는다** — 터치 환경에서는 호버가 없으므로 필요한 안내는 화면에 직접 표시한다 (2027-01-01 사용자 지시)
 - **스택**: C# / .NET 10, **WPF 단일 UI 헤드**. FlaUI 기반 자동화는 채택하지 않았다
 - **솔루션**: `GrblPilot.slnx` (9개 프로젝트 — 제품 5개: Core · Infrastructure · UI · App · ViewerHarness / **`Tests/` 아래 4개**: UnitTests · IntegrationTests · RealMachineTests · UITests). `GrblPilot.Simulator` 와 그 테스트는 slnx 밖에 있고 테스트만 `Tests/GrblPilot.Simulator.Tests/` 에 있다
 - **테스트 스택**: xUnit + NSubstitute + FluentAssertions
@@ -65,11 +67,11 @@ pwsh agent/tools/verify-grbl-protocol.ps1
 | 규칙 | 내용 |
 |------|------|
 | **절차는 스크립트 하나로 한다** | `pwsh agent/tools/build-and-run.ps1` — ① `GrblPilot.App`·`GrblPilot.ViewerHarness` 중 떠 있는 것을 강제 종료(파일 핸들이 풀릴 때까지 기다린다) → ② `dotnet build GrblPilot.slnx` (**실패하면 아무것도 시작하지 않는다**) → ③ 새로 빌드한 앱 실행(시작 직후 죽으면 그대로 실패로 보고한다) |
-| **에이전트 기본 시퀀스: 종료 → 빌드·테스트 → 재구동 (암묵적 자동 수행)** | 빌드·테스트 중 `GrblPilot.App` 이 실행 중이라 파일이 잠겨 있으면 사용자에게 종료·재실행을 부탁하지 않고 **① 실행 중 앱 자동 종료 (`build-and-run.ps1 -Stop`, 샌드박스에서 안 보이면 `BypassSandbox`) → ② 빌드 및 테스트 완료 → ③ 마지막에 새 앱 자동 재구동 (`build-and-run.ps1 -Detached`)** 시퀀스를 기본으로 자동 수행한다 (2026-12-26 사용자 지시) |
+| **에이전트 기본 시퀀스: 종료 → 빌드 → 앱 즉시 실행 → 테스트(`--no-build`) 백그라운드 (암묵적 자동 수행)** | 빌드 중 `GrblPilot.App` 이 실행 중이라 파일이 잠겨 있으면 사용자에게 종료·재실행을 부탁하지 않고 **① 실행 중 앱 자동 종료 + 빌드 + 새 앱 즉시 자동 실행 (`pwsh agent/tools/build-and-run.ps1 -Detached`) → ② `dotnet test --no-build` 를 백그라운드로 실행** 시퀀스를 기본으로 자동 수행한다. `--no-build` 를 쓰면 앱이 떠 있는 상태에서도 exe 파일 잠금(`MSB3027`)에 걸리지 않으며, 테스트가 실패해 수정 후 다시 빌드할 때는 `build-and-run.ps1` 이 실행 중인 앱을 먼저 종료하고 빌드한다 (2026-12-26, 2027-01-01 사용자 지시) |
 | **시뮬레이터도 exe 를 잠근다 — 빌드 전에는 떠 있으면 안 된다** | `GrblPilot.Simulator` 는 `GrblPilot.slnx` 밖이지만 **`GrblPilot.UITests` 가 `GrblPilot.Simulator.csproj` 를 참조**하므로 이 빌드가 `GrblPilot.Simulator.exe` 를 쓴다 — 떠 있으면 같은 `MSB3027` 로 **솔루션 전체 빌드가 실패한다**(실측 2026-10-05, 당시 이름 `GrblSimulator`: `파일이 "GrblSimulator (25780)"에 의해 잠겨 있습니다` → exit 1). 그래서 순서는 **빌드 → 시뮬레이터 → 앱**이다(`run-app-with-simulator.ps1` 도 먼저 떠 있는 것을 정리하고 빌드한 뒤 띄운다). 종료 목록(`build-and-run.ps1`)에는 넣지 않는다 — 넣으면 아래 "샘플 G코드" 자동 로드가 함께 사라지고, 빌드는 시뮬레이터가 **떠 있을 때만** 막힌다 |
 | **샘플 G코드(`sample_face_100x100.nc`)는 시뮬레이터가 있어야 붙는다** | DEBUG 앱은 시작 **2초 뒤** `appsettings.json` 의 `Simulator` 절로 자동 접속하고, 성공하면 `Simulator:AutoLoadFile`(기본 `sample_face_100x100.nc` — 100×100 지그재그 면치기, 깊이 20 mm, 2,968줄. 밀링 마법사의 생성기로 만든 파일이고 출력 폴더에 복사돼 있다)을 로드한다. 작은 픽스처 `test_gcode.nc` 는 **테스트용**으로 남아 있다(`AppSettingsTests` 가 배포를 고정). 시뮬레이터가 없으면 **접속도 로드도 없이 조용히 지나간다**(로그: `GrblPilot.Simulator is not listening; skipping auto-connect.`) — 뷰어·프로그램 목록이 빈 채로 뜨는 "샘플이 사라졌다" 상태의 정체다. 되돌리려면 시뮬레이터를 먼저 띄운 뒤 앱을 띄운다(자동 접속은 **한 번만** 시도하므로 순서가 중요하다) |
 | **앱은 자기 폴더에서 띄운다** | 호스트는 `ContentRoot`(=**작업 디렉터리**)에서 `appsettings.json` 을 읽는다 — 다른 디렉터리에서 띄우면 `Simulator` 설정 자체가 없어져 **아무 오류 없이** 자동 접속·샘플 로드가 꺼진다(실측: 작업 디렉터리를 주지 않고 띄운 앱의 로그에 `Content root path: c:\Windows\System32\spool\drivers\x64\3` 가 찍혔고, 그 인스턴스는 접속도 로드도 하지 않았다). `build-and-run.ps1` 이 작업 디렉터리를 앱의 출력 폴더로 맞춘다 |
-| **테스트까지 돌릴 때는 `-NoStart`** | 앱을 띄워 둔 채 `dotnet test` 를 돌리면 그 빌드가 다시 exe 에 막힌다. 빌드만 필요하면 `pwsh agent/tools/build-and-run.ps1 -NoStart` |
+| **빌드만 하거나 `--no-build` 없이 테스트할 때는 `-NoStart`** | 앱을 띄워 둔 채 `--no-build` 없이 `dotnet test` 를 돌리면 그 빌드가 다시 exe 에 막힌다. 일반 시퀀스는 위 기본 규칙(`build-and-run.ps1 -Detached` 후 `dotnet test --no-build`)을 따르고, 빌드만 필요할 때 `pwsh agent/tools/build-and-run.ps1 -NoStart` 를 쓴다 |
 | **정리만 할 때는 `-Stop`** | 종료만 하고 끝낸다(`run-app-with-simulator.ps1 -Stop` 과 같은 목적) |
 | **수동 디버깅 창과 겹치지 않는다** | `run-app-with-simulator.ps1` 도 앱을 띄운다 — 이미 떠 있으면 먼저 `build-and-run.ps1 -Stop` 으로 정리한다(창 두 개가 서로 다른 빌드를 보여주면 어느 쪽을 보고 있는지 알 수 없다) |
 | **옛 인스턴스를 남기지 않는다** | 수정을 넘길 때는 새 앱을 띄운다 — 화면에 있는 것이 옛 빌드면 고친 것이 아무것도 보이지 않는다 |
@@ -211,7 +213,7 @@ GrblPilot.App ──── GrblPilot.UI ──── GrblPilot.Core
 | **패널은 자기 `AutomationId` 접두사를 가진 별도 뷰** | 셸 XAML에 마크업을 인라인하지 않는다 (`GrblTabView`의 냉각수·스핀들·피드 패널을 분해한 이유) |
 | **셸은 `IShellFeatures`로 기능을 합성** (`Require<T>`/`Optional<T>`) | `MainViewModel` 생성자에 기능 ViewModel을 나열하지 않는다 — 없는 기능은 빈 패널이 아니라 이름을 대는 실패가 되게 |
 | **테마/리소스는 `AppThemes.Install()` 한 곳에서만** | 누락 시 컨트롤(예: DataGrid)이 아무것도 그리지 않음 |
-| **FHD (1920×1080) · 터치모니터 최적화** | 제품 UI는 FHD 해상도와 터치모니터 운용을 기준으로 설계한다(터치 타깃 최소 높이 44px 이상, `Touch*` 공용 스타일 우선 사용, 마우스 전용 작은 버튼·글리프 지양). 2K 등 고해상도 개발 모니터에서 왜곡 없이 확인하기 위해 앱 기본 시작 상태는 `Normal`(1920×1080, 작업 영역 초과 시 `WindowFitting`으로 축소)로 두고, 현장 최대화 실행은 앱 설정의 `시작 시 최대화`(`StartMaximized`) 옵션으로 전환한다 |
+| **FHD (1920×1080) · 터치모니터 최적화** | 제품 UI는 FHD 해상도와 **터치모니터 운용을 전제**로 설계한다(터치 타깃 최소 높이 44px 이상, `Touch*` 공용 스타일 우선 사용, 키보드·마우스는 옵션이며 전용 기능·우클릭 전용 메뉴·호버 전용 `ToolTip` 배제). 2K 등 고해상도 개발 모니터에서 왜곡 없이 확인하기 위해 앱 기본 시작 상태는 `Normal`(1920×1080, 작업 영역 초과 시 `WindowFitting`으로 축소)로 두고, 현장 최대화 실행은 앱 설정의 `시작 시 최대화`(`StartMaximized`) 옵션으로 전환한다 |
 | **기능이 만든 프로그램은 잡 러너에 적재한다** (`IJobRunner.LoadProgram`) | **전송(스트리밍) 경로는 앱에 하나만** 둔다 — 마법사·생성기가 자기 방식으로 라인을 보내면 흐름제어·진행률·뷰어·정지가 전부 우회된다. 실행은 메인 화면의 사이클 시작 (밀링 마법사가 그 예) |
 
 ### 1.9 테스트

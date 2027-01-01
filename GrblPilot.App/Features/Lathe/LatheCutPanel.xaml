@@ -77,12 +77,10 @@
                                         <Button Content="{DynamicResource Lathe_AddStock}"
                                                 Command="{Binding Machine.AddStockCommand}"
                                                 Style="{StaticResource TouchButton}" Margin="10,0,6,6"
-                                                ToolTip="{DynamicResource Lathe_AddStockTip}"
                                                 AutomationProperties.AutomationId="lathe.button.addStock" />
                                         <Button Content="{DynamicResource Lathe_RemoveStock}"
                                                 Command="{Binding Machine.RemoveStockCommand}"
                                                 Style="{StaticResource TouchButton}" Margin="0,0,6,6"
-                                                ToolTip="{DynamicResource Lathe_RemoveStockTip}"
                                                 Visibility="{Binding Machine.HasStock,
                                                              Converter={StaticResource BoolToVisibility}}"
                                                 AutomationProperties.AutomationId="lathe.button.removeStock" />
@@ -371,17 +369,14 @@
                         <Button Content="{DynamicResource Lathe_RunNow}"
                                 Command="{Binding Run.RunNowCommand}"
                                 Style="{StaticResource TouchButton}" Margin="0,0,8,6"
-                                ToolTip="{DynamicResource Lathe_RunNowTip}"
                                 AutomationProperties.AutomationId="lathe.button.runNow" />
                         <Button Content="{DynamicResource Lathe_ExportMain}"
                                 Command="{Binding Run.ExportToMainCommand}"
                                 Style="{StaticResource TouchButton}" Margin="0,0,8,6"
-                                ToolTip="{DynamicResource Lathe_ExportMainTip}"
                                 AutomationProperties.AutomationId="lathe.button.exportMain" />
                         <Button Content="{DynamicResource Lathe_AddStep}"
                                 Command="{Binding Palette.AddStepCommand}"
                                 Style="{StaticResource TouchButton}" Margin="0,0,8,6"
-                                ToolTip="{DynamicResource Lathe_AddStepTip}"
                                 Visibility="{Binding Palette.IsEditing,
                                              Converter={StaticResource InverseBoolToVisibility}}"
                                 AutomationProperties.AutomationId="lathe.button.addStep" />

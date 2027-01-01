@@ -57,12 +57,10 @@
                                 <Button Content="{DynamicResource Milling_Recommend}"
                                         Command="{Binding RecommendCommand}"
                                         Style="{StaticResource TouchButton}"
-                                        ToolTip="{DynamicResource Milling_RecommendTip}"
                                         AutomationProperties.AutomationId="milling.button.recommend" />
                                 <Button Content="{DynamicResource Milling_Slower}"
                                         Command="{Binding SlowerCommand}"
                                         Style="{StaticResource TouchButton}" Margin="8,0,0,0"
-                                        ToolTip="{DynamicResource Milling_SlowerTip}"
                                         AutomationProperties.AutomationId="milling.button.slower" />
                             </StackPanel>
 
@@ -177,7 +175,6 @@
                                 <Button Content="{DynamicResource Milling_Repeat}"
                                         Command="{Binding RepeatOperationCommand}"
                                         Style="{StaticResource TouchButton}" Margin="0,0,8,8"
-                                        ToolTip="{DynamicResource Milling_RepeatTip}"
                                         AutomationProperties.AutomationId="milling.button.repeat" />
                                 <Button Content="{DynamicResource Milling_ClearJob}"
                                         Command="{Binding ClearJobCommand}"

@@ -68,6 +68,7 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<IStreamFactory>()));
 
         services.AddSingleton<ICommunicationService, CommunicationService>();
+        services.AddSingleton<ISerialPortService, SerialPortService>();
         services.AddSingleton<IGrblHalDiscoveryService>(provider =>
             new GrblHalDiscoveryService(provider.GetService<ILogger<GrblHalDiscoveryService>>()));
 

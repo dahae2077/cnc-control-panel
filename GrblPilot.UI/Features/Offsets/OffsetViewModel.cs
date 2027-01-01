@@ -93,6 +93,8 @@ public partial class OffsetViewModel : ObservableObject
     /// </summary>
     private readonly IUiDispatcher _dispatcher;
 
+    private readonly IMachineOperationState? _operationState;
+
     /// <param name="controller">What reads and writes the offsets.</param>
     /// <param name="workOffsets">Where the origins go once they are read: the viewer and the
     /// evaluator's NGC parameters read them.</param>
@@ -105,12 +107,26 @@ public partial class OffsetViewModel : ObservableObject
     /// the table by itself. Optional for the same reason as <paramref name="commService"/>.</param>
     public OffsetViewModel(IControllerProtocol controller, WorkOffsetSource workOffsets, IMachineState machine,
                            IUiDispatcher? dispatcher = null, ICommunicationService? commService = null,
-                           IJobRunner? jobs = null)
+                           IJobRunner? jobs = null, IMachineOperationState? operationState = null)
     {
         _controller = controller;
         _workOffsets = workOffsets;
         _machine = machine;
         _jobs = jobs;
+        _operationState = operationState;
+
+        if (_operationState is not null)
+        {
+            _operationState.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(IMachineOperationState.CanWriteSettings)
+                    or nameof(IMachineOperationState.Current))
+                {
+                    OnPropertyChanged(nameof(CanWrite));
+                    SaveOffsetCommand.NotifyCanExecuteChanged();
+                }
+            };
+        }
 
         // Applied straight away when no UI framework registered one (unit tests, headless services).
         _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
@@ -223,12 +239,16 @@ public partial class OffsetViewModel : ObservableObject
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanControl))]
+    [NotifyPropertyChangedFor(nameof(CanWrite))]
     [NotifyCanExecuteChangedFor(nameof(LoadOffsetCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveOffsetCommand))]
     private bool _isControllerConnected;
 
-    /// <summary>Gate for the commands that reach the controller: 불러오기 and 저장.</summary>
+    /// <summary>Gate for the commands that reach the controller: 불러오기.</summary>
     public bool CanControl => IsControllerConnected;
+
+    /// <summary>Gate for saving offsets to the controller: connected and idle.</summary>
+    public bool CanWrite => IsControllerConnected && (_operationState?.CanWriteSettings ?? true);
 
     /// <summary>
     /// A link came up: unlock the controller commands, and read the table once so the panel, the
@@ -341,7 +361,7 @@ public partial class OffsetViewModel : ObservableObject
     /// Save the current OffsetX/Y/Z/A values to the controller for the selected coordinate system.
     /// The protocol knows how each system is written (G10 L2, G10 L20, G92).
     /// </summary>
-    [RelayCommand(CanExecute = nameof(CanControl))]
+    [RelayCommand(CanExecute = nameof(CanWrite))]
     private async Task SaveOffsetAsync(CancellationToken ct)
     {
         string cs = SelectedCoordinateSystem;

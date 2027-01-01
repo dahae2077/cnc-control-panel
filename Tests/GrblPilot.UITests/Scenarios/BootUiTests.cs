@@ -26,15 +26,15 @@ namespace GrblPilot.UITests.Scenarios;
 public sealed class BootUiTests(ITestOutputHelper output) : UiTestBase(output)
 {
     /// <summary>
-    /// The rail's main tab <c>AutomationId</c>s, in the order <c>MainViewModel</c> numbers them.
-    /// The settings screens are not here: they are modal dialogs from the "설정" menu. Probing is not
-    /// here either: it is a widget on the main screen.
+    /// The header's main tab <c>AutomationId</c>s, in the order <c>MainWindow.xaml</c> declares them.
+    /// The settings screens are not here: they are modal dialogs from the "설정" menu.
     /// </summary>
     private static readonly string[] MainTabIds =
     [
         "shell.tab.grbl",
         "shell.tab.lathe",
         "shell.tab.milling",
+        "shell.tab.probing",
         "shell.tab.offsets",
         "shell.tab.tools",
     ];

@@ -95,12 +95,14 @@ public partial class SettingsViewModel : ObservableObject, IConfirmClose
     private readonly IFileDialogService? _fileDialog;
     private readonly ILocalizationService? _localization;
     private readonly IUiDispatcher _dispatcher;
+    private readonly IMachineOperationState? _operationState;
 
     public SettingsViewModel(IControllerSettings settings, ICommunicationService commService,
                              IFileDialogService? fileDialog = null,
                              ILocalizationService? localization = null,
                              StepperCalibrationViewModel? stepperCalibration = null,
-                             IUiDispatcher? dispatcher = null)
+                             IUiDispatcher? dispatcher = null,
+                             IMachineOperationState? operationState = null)
     {
         _settings = settings;
         _commService = commService;
@@ -108,7 +110,21 @@ public partial class SettingsViewModel : ObservableObject, IConfirmClose
         _localization = localization;
         StepperCalibration = stepperCalibration;
         _dispatcher = dispatcher ?? new ImmediateUiDispatcher();
+        _operationState = operationState;
         MotionProfile = new AxisMotionProfileViewModel(Text);
+
+        if (_operationState is not null)
+        {
+            _operationState.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(IMachineOperationState.CanWriteSettings)
+                    or nameof(IMachineOperationState.Current))
+                {
+                    OnPropertyChanged(nameof(CanSaveSettings));
+                    SaveAllCommand.NotifyCanExecuteChanged();
+                }
+            };
+        }
 
         // Auto-load settings when connection is established
         _commService.Connected += OnConnected;
@@ -376,7 +392,7 @@ public partial class SettingsViewModel : ObservableObject, IConfirmClose
         });
 
         foreach (ControllerSetting row in ordered)
-            AddToGroup(row, commonStepperLabel: showAxisTabs);
+            AddToGroup(row, commonStepperLabel: showAxisTabs, expandDetailGroups: hasFilter);
 
         // Append decomposed single-axis Stepper bitmask rows to the active axis group.
         if (showAxisTabs && SelectedAxisTab is not null && activeAxisBitmaskSettings.Count > 0)
@@ -397,6 +413,14 @@ public partial class SettingsViewModel : ObservableObject, IConfirmClose
             int groupIndex = SettingGroups.IndexOf(axisGroup);
             if (groupIndex > 0)
                 SettingGroups.Move(groupIndex, 0);
+        }
+
+        // Keep collapsible Detail groups after normal groups for predictable reading order.
+        List<ControllerSettingGroup> detailGroups = SettingGroups.Where(g => g.IsCollapsible).ToList();
+        foreach (ControllerSettingGroup detailGroup in detailGroups)
+        {
+            SettingGroups.Remove(detailGroup);
+            SettingGroups.Add(detailGroup);
         }
 
         HasMatches = SettingGroups.Count > 0;
@@ -540,8 +564,18 @@ public partial class SettingsViewModel : ObservableObject, IConfirmClose
         return vm;
     }
 
-    private void AddToGroup(ControllerSetting row, bool commonStepperLabel = false)
+    private void AddToGroup(ControllerSetting row, bool commonStepperLabel = false, bool expandDetailGroups = false)
     {
+        if (GrblSettingCatalog.IsDetailSetting(row.Id))
+        {
+            string detailName = Text("Settings_Group_Detail", "Detail settings");
+            ControllerSettingGroup detailGroup = GroupFor(detailName, isCollapsible: true, isExpanded: expandDetailGroups);
+            detailGroup.Settings.Add(row);
+            if (_rowViewModels.TryGetValue(row.Id, out ControllerSettingRowViewModel? detailRowVm))
+                detailGroup.Rows.Add(detailRowVm);
+            return;
+        }
+
         string displayGroup = row.GroupName;
         if (IsAxisSetting(row.Id) &&
             GrblSettingCatalog.TryGetAxisGroup(row.Id, out _, out string axisKey, out string axisFallback))
@@ -758,17 +792,23 @@ public partial class SettingsViewModel : ObservableObject, IConfirmClose
     }
 
     /// <summary>The group a row belongs in, made when the panel has not seen that name yet.</summary>
-    private ControllerSettingGroup GroupFor(string? groupName)
+    private ControllerSettingGroup GroupFor(string? groupName, bool isCollapsible = false, bool isExpanded = true)
     {
         string name = string.IsNullOrEmpty(groupName)
             ? Text(GrblSettingCatalog.GetGroupResourceKey(GrblSettingCatalog.DefaultGroupKey), UngroupedName)
             : groupName;
 
-        ControllerSettingGroup? group = SettingGroups.FirstOrDefault(g => g.GroupName == name);
+        ControllerSettingGroup? group = SettingGroups.FirstOrDefault(
+            g => g.GroupName == name && g.IsCollapsible == isCollapsible);
 
         if (group is null)
         {
-            group = new ControllerSettingGroup { GroupName = name };
+            group = new ControllerSettingGroup
+            {
+                GroupName = name,
+                IsCollapsible = isCollapsible,
+                IsExpanded = isExpanded,
+            };
             SettingGroups.Add(group);
         }
 
@@ -925,7 +965,10 @@ public partial class SettingsViewModel : ObservableObject, IConfirmClose
     /// and the value falls outside is refused without being sent; it stays changed, so the operator
     /// can fix it and save again.
     /// </summary>
-    [RelayCommand]
+    /// <summary>True when saving controller settings is allowed in the current operation state.</summary>
+    public bool CanSaveSettings => _operationState?.CanWriteSettings ?? true;
+
+    [RelayCommand(CanExecute = nameof(CanSaveSettings))]
     private async Task SaveAllAsync(CancellationToken ct)
     {
         List<ControllerSetting> changed = Settings.Where(setting => setting.IsDirty).ToList();
@@ -942,9 +985,33 @@ public partial class SettingsViewModel : ObservableObject, IConfirmClose
 
         foreach (ControllerSetting setting in changed)
         {
-            if (!TryValue(setting, out double value, out string why))
+            GrblSettingValueKind kind = GrblSettingCatalog.GetValueKind(setting.Id, setting.DataType);
+
+            if (kind == GrblSettingValueKind.Text)
             {
-                refused.Add($"${setting.Id} {why}");
+                if (!TryTextValue(setting, out string textValue, out string why))
+                {
+                    refused.Add($"${setting.Id} {why}");
+                    continue;
+                }
+
+                try
+                {
+                    await _settings.SaveSettingAsync(setting.Id, textValue, ct);
+                    setting.AcceptChanges();
+                    saved++;
+                }
+                catch (Exception ex)
+                {
+                    refused.Add($"${setting.Id} ({ex.Message})");
+                }
+
+                continue;
+            }
+
+            if (!TryValue(setting, out double value, out string numWhy))
+            {
+                refused.Add($"${setting.Id} {numWhy}");
                 continue;
             }
 
@@ -1009,6 +1076,54 @@ public partial class SettingsViewModel : ObservableObject, IConfirmClose
                 "is above the controller's maximum of {0}",
                 setting.Max.ToString(CultureInfo.InvariantCulture));
             return false;
+        }
+
+        return true;
+    }
+
+    private bool TryTextValue(ControllerSetting setting, out string value, out string why)
+    {
+        why = string.Empty;
+        value = setting.Value?.Trim() ?? string.Empty;
+
+        if (value.Length == 0)
+        {
+            why = Text("Settings_Error_EmptyText", "cannot be empty");
+            return false;
+        }
+
+        if (value.IndexOfAny(['\r', '\n']) >= 0)
+        {
+            why = Text("Settings_Error_InvalidText", "cannot contain line breaks");
+            return false;
+        }
+
+        if (setting.Id == 300)
+        {
+            if (value.Length > 63)
+            {
+                why = Text("Settings_Error_ControllerNameTooLong", "must be 63 characters or fewer");
+                return false;
+            }
+
+            if (!IsValidControllerName(value))
+            {
+                why = Text(
+                    "Settings_Error_InvalidControllerName",
+                    "can only contain letters, digits, and hyphens (-)");
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsValidControllerName(string value)
+    {
+        foreach (char ch in value)
+        {
+            if (!char.IsAsciiLetterOrDigit(ch) && ch != '-')
+                return false;
         }
 
         return true;

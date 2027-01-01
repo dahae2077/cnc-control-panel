@@ -1,140 +1,479 @@
 <UserControl x:Class="GrblPilot.App.Features.Job.GCodeListView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:GrblPilot.UI.Features.Job;assembly=GrblPilot.UI"
+             xmlns:avalonedit="http://icsharpcode.net/sharpdevelop/avalonedit"
              VerticalContentAlignment="Stretch"
              AutomationProperties.AutomationId="gcode.list.view">
 
-    <!-- A Grid, not a Panel: WPF has no usable Panel element, and this container overlays the drop
-         hint on the grid. -->
+    <!--
+      Aurora Focus NC Program Viewer & Editor (AvalonEdit):
+      - Full-width rounded header bar with aurora document icon + filename (18px ExtraBold)
+      - Touch-friendly toolbar switching between Viewer mode (Load / Edit) and Editor mode (Undo / Redo / Format / Errors / Cancel / Apply)
+      - Virtualized AvalonEdit editor with lossless Core syntax highlighting, line numbers, executing-line highlight, and live squiggly diagnostics
+      - Dedicated non-overlapping bottom footer bar shown only when inline diagnostics exist (no tooltips)
+    -->
+    <UserControl.Resources>
+        <Style x:Key="ToolbarButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="44" />
+            <Setter Property="MinWidth" Value="48" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                CornerRadius="7"
+                                Background="{DynamicResource AppElevatedBrush}"
+                                BorderBrush="{DynamicResource AppBorderBrush}"
+                                BorderThickness="1"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppCardBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.82" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.38" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="AccentToolbarButtonStyle" TargetType="Button" BasedOn="{StaticResource ToolbarButtonStyle}">
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                CornerRadius="7"
+                                Background="#4F46E5"
+                                BorderBrush="#818CF8"
+                                BorderThickness="1"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#6366F1" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.85" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.38" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
     <Grid>
-        <!--
-          The surface colours are spelled out because the DataGrid's own defaults are the light ones
-          here: the theme styles the standard controls for dark, but a grid came out with a grey
-          background and black text, which is unreadable in this window (reported by the operator, and
-          measured: the not-yet-executed lines had no contrast against the listing). Every other panel in
-          this head sets its surface the same way, so the listing now matches them.
-        -->
-        <DataGrid x:Name="BlocksGrid"
-                  ItemsSource="{Binding Blocks}"
-                  SelectedItem="{Binding SelectedBlock, Mode=TwoWay}"
-                  IsReadOnly="True"
-                  AutoGenerateColumns="False"
-                  SelectionMode="Extended"
-                  CanUserResizeColumns="True"
-                  CanUserReorderColumns="False"
-                  CanUserSortColumns="False"
-                  GridLinesVisibility="Horizontal"
-                  HeadersVisibility="Column"
-                  Background="{DynamicResource AppSurfaceBrush}"
-                  Foreground="{DynamicResource GCodeForegroundBrush}"
-                  RowBackground="{DynamicResource AppSurfaceBrush}"
-                  HorizontalGridLinesBrush="{DynamicResource GCodeGridLineBrush}"
-                  BorderBrush="{DynamicResource AppBorderBrush}"
-                  AutomationProperties.AutomationId="gcode.list">
-            <DataGrid.ColumnHeaderStyle>
-                <Style TargetType="DataGridColumnHeader">
-                    <Setter Property="Background" Value="{DynamicResource GCodeHeaderBackgroundBrush}" />
-                    <Setter Property="Foreground" Value="{DynamicResource GCodeForegroundBrush}" />
-                    <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
-                    <Setter Property="Padding" Value="6,4" />
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Full-width rounded filename header bar with edit icon and NC close button on the right -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource AppElevatedBrush}"
+                BorderBrush="{DynamicResource AppBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                MinHeight="52"
+                Padding="12,6,6,6"
+                Margin="0,0,0,8">
+            <Grid VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0"
+                           Text="&#xE8A5;"
+                           FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                           FontSize="18"
+                           Margin="0,0,10,0"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource AuroraAccentGradient}" />
+                <TextBlock Grid.Column="1"
+                           Text="{Binding DataContext.Job.FileName, RelativeSource={RelativeSource AncestorType=Window}, TargetNullValue=''}"
+                           FontSize="18" FontWeight="ExtraBold"
+                           FontFamily="Consolas"
+                           Foreground="{DynamicResource AppTextPrimaryBrush}"
+                           TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center"
+                           Margin="0,0,8,0"
+                           AutomationProperties.AutomationId="job.text.file" />
+                <Button Grid.Column="2"
+                        Command="{Binding EnterEditModeCommand}"
+                        IsEnabled="{Binding CanEnterEditMode}"
+                        Width="38" Height="38"
+                        Margin="0,0,2,0"
+                        Cursor="Hand"
+                        Foreground="{DynamicResource AppTextSecondaryBrush}"
+                        AutomationProperties.Name="{DynamicResource GCode_Edit}"
+                        AutomationProperties.AutomationId="gcode.button.edit">
+                    <Button.Style>
+                        <Style TargetType="Button">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Bd"
+                                    CornerRadius="6"
+                                    Background="Transparent"
+                                    BorderBrush="Transparent"
+                                    BorderThickness="1">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppCardBrush}" />
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Bd" Property="Opacity" Value="0.85" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Bd" Property="Opacity" Value="0.35" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                    <TextBlock Text="&#xE70F;"
+                               FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                               FontSize="16"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                </Button>
+                <Button Grid.Column="3"
+                        Command="{Binding ApplyEditCommand}"
+                        Width="38" Height="38"
+                        Margin="0,0,6,0"
+                        Cursor="Hand"
+                        Foreground="#FCD34D"
+                        Visibility="{Binding HasUnsavedChanges, Converter={StaticResource BoolToVisibility}}"
+                        AutomationProperties.Name="{DynamicResource GCode_SaveChanges}"
+                        AutomationProperties.AutomationId="gcode.button.saveIcon">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Bd"
+                                    CornerRadius="6"
+                                    Background="#33F59E0B"
+                                    BorderBrush="#F59E0B"
+                                    BorderThickness="1">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="#55F59E0B" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Bd" Property="Opacity" Value="0.85" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                    <TextBlock Text="&#xE74E;"
+                               FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                               FontSize="16"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                </Button>
+                <Button Grid.Column="4"
+                        Width="38" Height="38"
+                        Cursor="Hand"
+                        AutomationProperties.AutomationId="gcode.button.closeNc">
+                    <Button.Style>
+                        <Style TargetType="Button">
+                            <Setter Property="Command" Value="{Binding DataContext.Job.UnloadFileCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                            <Setter Property="IsEnabled" Value="{Binding DataContext.Job.IsNotRunning, RelativeSource={RelativeSource AncestorType=Window}}" />
+                            <Setter Property="AutomationProperties.Name" Value="{DynamicResource GCode_CloseNc}" />
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Setter Property="Foreground" Value="{DynamicResource AppTextMutedBrush}" />
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="BorderBrush" Value="Transparent" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DataContext.Job.FileName, RelativeSource={RelativeSource AncestorType=Window}}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding DataContext.Job.FileName, RelativeSource={RelativeSource AncestorType=Window}}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                    <Setter Property="Command" Value="{Binding DataContext.RequestCancelEditConfirmCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                    <Setter Property="IsEnabled" Value="True" />
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Setter Property="AutomationProperties.Name" Value="{DynamicResource GCode_ExitEdit}" />
+                                    <Setter Property="Foreground" Value="#FCD34D" />
+                                    <Setter Property="Background" Value="#33F59E0B" />
+                                    <Setter Property="BorderBrush" Value="#F59E0B" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Bd"
+                                    CornerRadius="6"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="1">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AppCardBrush}" />
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+                                </Trigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsEditing}" Value="True" />
+                                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter TargetName="Bd" Property="Background" Value="#55F59E0B" />
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="#F59E0B" />
+                                </MultiDataTrigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Bd" Property="Opacity" Value="0.85" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Bd" Property="Opacity" Value="0.35" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                    <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                               FontSize="16"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="&#xE711;" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                        <Setter Property="Text" Value="&#xE72B;" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Touch-friendly toolbar (bottom): viewer actions or editor actions -->
+        <Border Grid.Row="2"
+                Background="{DynamicResource AppSurfaceDeepBrush}"
+                BorderBrush="{DynamicResource AppCardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="6,5"
+                Margin="0,8,0,0">
+            <Grid>
+                <!-- Viewer mode bar -->
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <WrapPanel.Style>
+                        <Style TargetType="WrapPanel">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </WrapPanel.Style>
+
+                    <Button Command="{Binding ToggleBreakCommand}"
+                            Style="{StaticResource ToolbarButtonStyle}"
+                            Margin="0,2,6,2"
+                            AutomationProperties.Name="{DynamicResource GCode_ToggleBreak}"
+                            AutomationProperties.AutomationId="gcode.button.toggleBreak">
+                        <TextBlock Text="{DynamicResource GCode_ToggleBreak}" VerticalAlignment="Center" />
+                    </Button>
+
+                    <Button Command="{Binding ToggleSingleBlockCommand}"
+                            Style="{StaticResource ToolbarButtonStyle}"
+                            Margin="0,2,0,2"
+                            AutomationProperties.Name="{DynamicResource GCode_SingleBlock}"
+                            AutomationProperties.AutomationId="gcode.button.singleBlock">
+                        <TextBlock Text="{DynamicResource GCode_SingleBlock}" VerticalAlignment="Center" />
+                    </Button>
+                </WrapPanel>
+
+                <!-- Editor mode bar -->
+                <DockPanel LastChildFill="False"
+                           Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Click="OnUndoClick"
+                                Style="{StaticResource ToolbarButtonStyle}"
+                                Width="44" MinWidth="44" Padding="0"
+                                AutomationProperties.Name="{DynamicResource GCode_Undo}"
+                                AutomationProperties.AutomationId="gcode.button.undo">
+                            <TextBlock Text="&#xE7A7;"
+                                       FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                       FontSize="17"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Button>
+                        <Button Click="OnRedoClick"
+                                Style="{StaticResource ToolbarButtonStyle}"
+                                Width="44" MinWidth="44" Padding="0"
+                                AutomationProperties.Name="{DynamicResource GCode_Redo}"
+                                AutomationProperties.AutomationId="gcode.button.redo">
+                            <TextBlock Text="&#xE7A6;"
+                                       FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                       FontSize="17"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Button>
+                    </StackPanel>
+
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Command="{Binding CancelEditCommand}"
+                                Style="{StaticResource ToolbarButtonStyle}"
+                                AutomationProperties.Name="{DynamicResource GCode_CancelEdit}"
+                                AutomationProperties.AutomationId="gcode.button.cancelEdit">
+                            <TextBlock Text="{DynamicResource GCode_Cancel}" VerticalAlignment="Center" />
+                        </Button>
+                        <Button Command="{Binding ApplyEditCommand}"
+                                Style="{StaticResource AccentToolbarButtonStyle}"
+                                Margin="0"
+                                AutomationProperties.Name="{DynamicResource GCode_ApplyEdit}"
+                                AutomationProperties.AutomationId="gcode.button.applyEdit">
+                            <TextBlock Text="{DynamicResource GCode_Apply}" VerticalAlignment="Center" />
+                        </Button>
+                    </StackPanel>
+                </DockPanel>
+            </Grid>
+        </Border>
+
+        <!-- AvalonEdit editor + clean non-overlapping bottom footer -->
+        <Border Grid.Row="1"
+                CornerRadius="8"
+                BorderThickness="1"
+                ClipToBounds="True">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Background" Value="{DynamicResource AppSurfaceDeepBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource AppCardBorderBrush}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                            <Setter Property="Background" Value="{DynamicResource AppEditorEditBackgroundBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource AppWarningAccentBrush}" />
+                        </DataTrigger>
+                    </Style.Triggers>
                 </Style>
-            </DataGrid.ColumnHeaderStyle>
+            </Border.Style>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-            <DataGrid.CellStyle>
-                <Style TargetType="DataGridCell">
-                    <!-- The cell itself stays transparent so the row's surface shows through, and the
-                         selection highlight keeps being the theme's own blue. -->
-                    <Setter Property="Background" Value="Transparent" />
-                    <Setter Property="BorderThickness" Value="0" />
-                    <Setter Property="Padding" Value="6,2" />
-                </Style>
-            </DataGrid.CellStyle>
+                <avalonedit:TextEditor x:Name="Editor"
+                                       Grid.Row="0"
+                                       IsReadOnly="True"
+                                       ShowLineNumbers="True"
+                                       WordWrap="False"
+                                       FontFamily="Consolas, Malgun Gothic"
+                                       FontSize="20"
+                                       Padding="4,8,8,8"
+                                       Foreground="{DynamicResource AppTextPrimaryBrush}"
+                                       LineNumbersForeground="{DynamicResource AppTextMutedBrush}"
+                                       HorizontalScrollBarVisibility="Auto"
+                                       VerticalScrollBarVisibility="Auto"
+                                       BorderThickness="0"
+                                       AutomationProperties.AutomationId="gcode.list">
+                    <avalonedit:TextEditor.Style>
+                        <Style TargetType="avalonedit:TextEditor">
+                            <Setter Property="Background" Value="{DynamicResource AppSurfaceDeepBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource AppEditorEditBackgroundBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </avalonedit:TextEditor.Style>
+                </avalonedit:TextEditor>
 
-            <DataGrid.ContextMenu>
-                <!-- A context menu lives in a popup of its own, so it neither inherits the grid's
-                     DataContext nor resolves an ElementName pointing at it (measured: WPF logs
-                     "Cannot find source for binding with reference 'ElementName=BlocksGrid'" and every
-                     command in the menu is null — the right-click menu was dead). PlacementTarget is
-                     the grid the menu was opened on, which is the one reference that works here. -->
-                <ContextMenu DataContext="{Binding PlacementTarget.DataContext,
-                                                  RelativeSource={RelativeSource Self}}">
-                    <MenuItem Header="{DynamicResource GCode_SendSelected}"
-                              Command="{Binding SendToControllerCommand}"
-                              AutomationProperties.AutomationId="gcode.menu.sendSelected" />
-                    <MenuItem Header="{DynamicResource GCode_StartFromHere}"
-                              Command="{Binding StartFromHereCommand}"
-                              AutomationProperties.AutomationId="gcode.menu.startFromHere" />
-                    <Separator />
-                    <MenuItem Header="{DynamicResource GCode_CopyToMdi}"
-                              Command="{Binding CopyToMDICommand}"
-                              AutomationProperties.AutomationId="gcode.menu.copyToMdi" />
-                    <MenuItem Header="{DynamicResource GCode_ToggleBreak}"
-                              Command="{Binding ToggleBreakCommand}"
-                              AutomationProperties.AutomationId="gcode.menu.toggleBreak" />
-                </ContextMenu>
-            </DataGrid.ContextMenu>
+                <!-- Non-overlapping bottom bar: inline diagnostic bar (hidden when no errors) -->
+                <Border Grid.Row="1"
+                        Background="{DynamicResource AppCardBrush}"
+                        BorderBrush="{DynamicResource AppCardBorderBrush}"
+                        BorderThickness="0,1,0,0"
+                        Padding="10,7"
+                        Visibility="{Binding HasDiagnostics, Converter={StaticResource BoolToVisibility}}">
+                    <!-- Direct on-screen syntax error indicator (no hover tooltips) -->
+                    <Button HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            Cursor="Hand"
+                            Command="{Binding NextDiagnosticCommand}"
+                            AutomationProperties.Name="{DynamicResource GCode_NextDiagnostic}"
+                            AutomationProperties.AutomationId="gcode.button.nextDiagnostic">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="#2CEF4444"
+                                        BorderBrush="#99F87171"
+                                        BorderThickness="1"
+                                        CornerRadius="12"
+                                        Padding="10,4">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding DiagnosticCount}"
+                                                   FontSize="13" FontWeight="Bold"
+                                                   Foreground="#FCA5A5"
+                                                   Margin="0,0,8,0"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding DiagnosticSummary}"
+                                                   FontSize="13"
+                                                   Foreground="{DynamicResource AppTextPrimaryBrush}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   MaxWidth="420"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Border>
 
-            <!--
-              The executed part of the program is dimmed and the line the controller is on is green, so
-              the operator reads progress from the listing itself. Both are deliberately different from
-              the *selection* highlight (the system's blue), which stays untouched: a selected row keeps
-              its blue background and only its text colour follows the run. The colour is computed per
-              row from the block's line number and the view model's executed line — one shared value —
-              instead of a flag per block, which would fire a change notification for every line of a
-              50,000-line program.
-            -->
-            <DataGrid.RowStyle>
-                <Style TargetType="DataGridRow">
-                    <Setter Property="Foreground">
-                        <Setter.Value>
-                            <MultiBinding Converter="{StaticResource ExecutedLineToForeground}">
-                                <Binding Path="LineNum" />
-                                <Binding Path="DataContext.ExecutedLine"
-                                         RelativeSource="{RelativeSource AncestorType=DataGrid}" />
-                                <Binding Path="DataContext.IsJobRunning"
-                                         RelativeSource="{RelativeSource AncestorType=DataGrid}" />
-                            </MultiBinding>
-                        </Setter.Value>
-                    </Setter>
-                </Style>
-            </DataGrid.RowStyle>
-
-            <DataGrid.Columns>
-                <!-- Line number -->
-                <DataGridTextColumn Header="{DynamicResource GCode_ColumnLine}"
-                                    Binding="{Binding LineNum}"
-                                    Width="60"
-                                    IsReadOnly="True" />
-
-                <!-- Sent marker -->
-                <DataGridTextColumn Header="{DynamicResource GCode_ColumnSent}"
-                                    Binding="{Binding Sent}"
-                                    Width="50"
-                                    IsReadOnly="True" />
-
-                <!-- The program text -->
-                <DataGridTextColumn Header="{DynamicResource GCode_ColumnGCode}"
-                                    Binding="{Binding Data}"
-                                    Width="*"
-                                    IsReadOnly="True" />
-            </DataGrid.Columns>
-        </DataGrid>
-
-        <!-- Drop target overlay (declared here instead of being injected at runtime).
-             Avalonia's IsVisible is a Visibility here, which is what the code-behind sets. -->
-        <Border x:Name="DropOverlay"
-                Visibility="Collapsed"
-                IsHitTestVisible="False"
-                Background="{DynamicResource AppSelectionSurfaceBrush}"
-                BorderBrush="{DynamicResource AppSelectionBorderBrush}"
-                BorderThickness="2">
-            <TextBlock Text="{DynamicResource GCode_DropHint}"
-                       FontSize="21"
-                       FontWeight="Bold"
-                       Foreground="{DynamicResource AppSelectionTextBrush}"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center" />
+                <!-- Drop target overlay -->
+                <Border x:Name="DropOverlay"
+                        Grid.Row="0" Grid.RowSpan="2"
+                        Visibility="Collapsed"
+                        IsHitTestVisible="False"
+                        Background="{DynamicResource AppSelectionSurfaceBrush}"
+                        BorderBrush="{DynamicResource AppSelectionBorderBrush}"
+                        BorderThickness="2">
+                    <TextBlock Text="{DynamicResource GCode_DropHint}"
+                               FontSize="21" FontWeight="Bold"
+                               Foreground="{DynamicResource AppSelectionTextBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+            </Grid>
         </Border>
     </Grid>
 </UserControl>

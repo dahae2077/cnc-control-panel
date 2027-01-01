@@ -107,4 +107,37 @@ public sealed class ConnectionUiTests(ITestOutputHelper output) : UiTestBase(out
             session.Main.Connection.DisconnectCommand.Execute(null);
             session.Ui.Pump();
         });
+
+    [Fact]
+    public void ConnectButton_ReflectsConnectionStateTransitions() =>
+        RunScenario("connect-button-state", (session, _) =>
+        {
+            var commService = NSubstitute.Substitute.For<GrblPilot.Infrastructure.ICommunicationService>();
+            var vm = new GrblPilot.UI.Features.Connection.ConnectionViewModel(commService);
+            var expectedConnect = System.Windows.Application.Current.TryFindResource("Connection_ConnectButton") as string;
+            var expectedConnecting = System.Windows.Application.Current.TryFindResource("Connection_Connecting") as string;
+            var expectedConnected = System.Windows.Application.Current.TryFindResource("Connection_Connected") as string;
+
+            UiViewHost.OnInactiveWindow(session, new GrblPilot.App.Features.Connection.ConnectionView(), vm, ui =>
+            {
+                var btn = ui.Require<System.Windows.Controls.Button>("connection.button.connect");
+                btn.Content.Should().Be(expectedConnect);
+                btn.IsEnabled.Should().BeTrue();
+
+                commService.Connecting += NSubstitute.Raise.Event();
+                ui.Pump();
+                btn.Content.Should().Be(expectedConnecting);
+                btn.IsEnabled.Should().BeFalse();
+
+                commService.Connected += NSubstitute.Raise.Event();
+                ui.Pump();
+                btn.Content.Should().Be(expectedConnected);
+                btn.IsEnabled.Should().BeFalse();
+
+                commService.Disconnected += NSubstitute.Raise.Event();
+                ui.Pump();
+                btn.Content.Should().Be(expectedConnect);
+                btn.IsEnabled.Should().BeTrue();
+            });
+        });
 }

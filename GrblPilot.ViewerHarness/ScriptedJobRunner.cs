@@ -21,9 +21,13 @@ namespace GrblPilot.ViewerHarness;
 public sealed class ScriptedJobRunner : IJobRunner
 {
     private readonly List<string> _lines = new();
+    private readonly HashSet<int> _breakpoints = new();
 
     /// <inheritdoc />
     public JobState State { get; private set; } = JobState.Idle;
+
+    /// <inheritdoc />
+    public bool IsAdHocRun => false;
 
     /// <inheritdoc />
     public int CurrentLine { get; private set; }
@@ -33,6 +37,26 @@ public sealed class ScriptedJobRunner : IJobRunner
 
     /// <inheritdoc />
     public IReadOnlyList<string> Lines => _lines;
+
+    /// <inheritdoc />
+    public IReadOnlyCollection<int> Breakpoints => _breakpoints;
+
+    /// <inheritdoc />
+    public void SetBreakpoint(int line, bool enabled)
+    {
+        if (line < 1)
+            return;
+
+        if (enabled)
+            _breakpoints.Add(line);
+        else
+            _breakpoints.Remove(line);
+    }
+
+    /// <inheritdoc />
+    public void NotifyExecutingLine(int line)
+    {
+    }
 
     /// <inheritdoc />
     public event EventHandler<JobState>? StateChanged;
@@ -113,9 +137,19 @@ public sealed class ScriptedJobRunner : IJobRunner
     public Task StartAsync(CancellationToken ct = default) => StartAsync(1, ct);
 
     /// <inheritdoc />
-    public Task StartAsync(int fromLine, CancellationToken ct = default)
+    public Task StartAsync(int fromLine, CancellationToken ct = default) => StartAsync(fromLine, _lines.Count, ct);
+
+    /// <inheritdoc />
+    public Task StartAsync(int fromLine, int toLine, CancellationToken ct = default)
     {
         CurrentLine = Math.Max(1, fromLine) - 1;
+        SetState(JobState.Running);
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task RunAdHocAsync(IReadOnlyList<string> lines, CancellationToken ct = default)
+    {
         SetState(JobState.Running);
         return Task.CompletedTask;
     }

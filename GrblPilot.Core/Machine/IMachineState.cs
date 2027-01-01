@@ -44,6 +44,12 @@ public interface IMachineState
     double SpindleMaxRPM { get; }
 
     /// <summary>
+    /// Maximum axis feed rate read from the controller's settings (<c>$110</c>–<c>$112</c>), in
+    /// mm/min. Zero until it has been read.
+    /// </summary>
+    double MaxFeedRate { get; }
+
+    /// <summary>
     /// Live feed rate the controller reports, in program units per minute. Zero until a report
     /// carries one; read by <c>#&lt;_feed&gt;</c>.
     /// </summary>
@@ -139,6 +145,9 @@ public interface IMachineState
 
     /// <summary>Record the spindle speed range read from the controller's settings.</summary>
     void SetSpindleRange(double minRPM, double maxRPM);
+
+    /// <summary>Record the maximum feed rate read from the controller's settings.</summary>
+    void SetMaxFeedRate(double maxFeedRate);
 
     /// <summary>Record the live feed rate a status report shows.</summary>
     void SetFeedRate(double feedRate);

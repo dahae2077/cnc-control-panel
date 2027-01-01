@@ -147,6 +147,13 @@ public interface IControllerProtocol : IControllerSettings
     /// </summary>
     Task<IReadOnlyList<string>> SendAndCollectAsync(string command, CancellationToken ct = default);
 
+    /// <summary>
+    /// Send a command and collect all response lines until <c>ok</c>/<c>error:</c> or the bus
+    /// goes idle. Pass <paramref name="includeBracketed"/> = <see langword="true"/> for commands
+    /// whose answers are <c>[...]</c> lines (such as <c>$I</c>, <c>$G</c>, <c>$#</c>, <c>$DIAG</c>).
+    /// </summary>
+    Task<IReadOnlyList<string>> SendAndCollectAsync(string command, bool includeBracketed, CancellationToken ct = default);
+
     // --- Flow-control questions (protocol knows its own wire) ---
 
     /// <summary>What an incoming line means: an acknowledgement, a rejection, or chatter.</summary>

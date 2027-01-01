@@ -1,0 +1,113 @@
+<UserControl x:Class="GrblPilot.App.Shell.AlarmOverlayView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GrblPilot.App.Controls"
+             AutomationProperties.AutomationId="overlay.alarm">
+
+    <!--
+      Aurora Focus Alarm Overlay:
+      - Built on the shared AuroraDialogOverlay control with Danger tone
+      - Red-orange 2.5px gradient ring, NO × close button (closes only when alarm clears)
+      - Noun-form title sized beside 64px warning icon
+      - Primary recommended action (★) full-width 64px on top row
+      - Secondary options (○) 44px muted buttons on bottom row
+    -->
+    <controls:AuroraDialogOverlay Tone="Danger"
+                                  DialogWidth="680"
+                                  IconGlyph="&#xE7BA;"
+                                  Title="{Binding AlarmTitle}"
+                                  TitleFontSize="40"
+                                  Description="{Binding AlarmDescription}"
+                                  ShowCloseButton="False"
+                                  TitleAutomationId="overlay.alarm.title"
+                                  DescriptionAutomationId="overlay.alarm.description">
+        <controls:AuroraDialogOverlay.ActionsContent>
+            <StackPanel>
+                <!-- Primary Action Row (★ full-width 64px) -->
+                <Button Content="{Binding AlarmUnlockLabel}"
+                        Style="{DynamicResource AuroraDialogPrimaryButtonDanger}"
+                        Margin="0,0,0,12"
+                        Command="{Binding Status.UnlockCommand}"
+                        Visibility="{Binding IsAlarmUnlockPrimary, Converter={StaticResource BoolToVisibility}}"
+                        AutomationProperties.AutomationId="overlay.alarm.primary.unlock" />
+
+                <Button Content="{DynamicResource Alarm_Home}"
+                        Style="{DynamicResource AuroraDialogPrimaryButtonDanger}"
+                        Margin="0,0,0,12"
+                        Command="{Binding Status.HomeCommand}"
+                        Visibility="{Binding IsAlarmHomePrimary, Converter={StaticResource BoolToVisibility}}"
+                        AutomationProperties.AutomationId="overlay.alarm.primary.home" />
+
+                <Button Content="{DynamicResource Alarm_SoftReset}"
+                        Style="{DynamicResource AuroraDialogPrimaryButtonDanger}"
+                        Margin="0,0,0,12"
+                        Command="{Binding Status.SoftResetCommand}"
+                        Visibility="{Binding IsAlarmSoftResetPrimary, Converter={StaticResource BoolToVisibility}}"
+                        AutomationProperties.AutomationId="overlay.alarm.primary.reset" />
+
+                <!-- Secondary Actions Row (○ 44px muted buttons) -->
+                <UniformGrid Rows="1" Margin="-4,0">
+                    <Button Content="{DynamicResource Alarm_SoftReset}"
+                            Margin="4,0"
+                            Command="{Binding Status.SoftResetCommand}"
+                            AutomationProperties.AutomationId="overlay.alarm.secondary.reset">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource AuroraDialogSecondaryButton}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding ShowAlarmSoftReset}" Value="True" />
+                                            <Condition Binding="{Binding IsAlarmSoftResetPrimary}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <Button Content="{Binding AlarmUnlockLabel}"
+                            Margin="4,0"
+                            Command="{Binding Status.UnlockCommand}"
+                            AutomationProperties.AutomationId="overlay.alarm.secondary.unlock">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource AuroraDialogSecondaryButton}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding ShowAlarmUnlock}" Value="True" />
+                                            <Condition Binding="{Binding IsAlarmUnlockPrimary}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <Button Content="{DynamicResource Alarm_Home}"
+                            Margin="4,0"
+                            Command="{Binding Status.HomeCommand}"
+                            AutomationProperties.AutomationId="overlay.alarm.secondary.home">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource AuroraDialogSecondaryButton}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding ShowAlarmHome}" Value="True" />
+                                            <Condition Binding="{Binding IsAlarmHomePrimary}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </UniformGrid>
+            </StackPanel>
+        </controls:AuroraDialogOverlay.ActionsContent>
+    </controls:AuroraDialogOverlay>
+</UserControl>

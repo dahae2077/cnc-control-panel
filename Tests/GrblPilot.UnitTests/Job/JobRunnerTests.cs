@@ -41,7 +41,10 @@ public class JobRunnerTests
 
     private async Task<JobRunner> LoadedRunnerAsync(params string[] lines)
     {
-        var runner = new JobRunner(_controller, new GCodeStreamer(_controller));
+        var runner = new JobRunner(_controller, new GCodeStreamer(_controller))
+        {
+            SendLineNumbers = false,
+        };
         await File.WriteAllLinesAsync(_file, lines);
         await runner.LoadFileAsync(_file);
         return runner;
@@ -125,7 +128,10 @@ public class JobRunnerTests
     [Fact]
     public async Task StartAsync_OnEmptyProgram_CompletesWithoutSending()
     {
-        var runner = new JobRunner(_controller, new GCodeStreamer(_controller));
+        var runner = new JobRunner(_controller, new GCodeStreamer(_controller))
+        {
+            SendLineNumbers = false,
+        };
         await File.WriteAllLinesAsync(_file, Array.Empty<string>());
         await runner.LoadFileAsync(_file);
 
@@ -144,7 +150,7 @@ public class JobRunnerTests
     [Fact]
     public async Task StartAsync_BlankLines_DoNotStallTheJob()
     {
-        var runner = new JobRunner(_controller, new GCodeStreamer(_controller, TimeSpan.FromMilliseconds(60)));
+        var runner = new JobRunner(_controller, new GCodeStreamer(_controller, TimeSpan.FromMilliseconds(60))) { SendLineNumbers = false };
         await File.WriteAllLinesAsync(_file, ["G21", "", "G0 Z10", "", "G1 X10"]);
         await runner.LoadFileAsync(_file);
 
@@ -166,7 +172,7 @@ public class JobRunnerTests
     [Fact]
     public async Task ManualToolChange_ParksTheJob_AndResumesAfterTheOperatorAcknowledges()
     {
-        var runner = new JobRunner(_controller, new GCodeStreamer(_controller, TimeSpan.FromMilliseconds(60)));
+        var runner = new JobRunner(_controller, new GCodeStreamer(_controller, TimeSpan.FromMilliseconds(60))) { SendLineNumbers = false };
         await File.WriteAllLinesAsync(_file, ["G21", "T1 M6", "G0 X10"]);
         await runner.LoadFileAsync(_file);
 
@@ -210,7 +216,7 @@ public class JobRunnerTests
     [Fact]
     public async Task StopAsync_WhileAwaitingToolChange_AbortsTheJob()
     {
-        var runner = new JobRunner(_controller, new GCodeStreamer(_controller, TimeSpan.FromMilliseconds(60)));
+        var runner = new JobRunner(_controller, new GCodeStreamer(_controller, TimeSpan.FromMilliseconds(60))) { SendLineNumbers = false };
         await File.WriteAllLinesAsync(_file, ["G21", "T1 M6", "G0 X10"]);
         await runner.LoadFileAsync(_file);
         _responder = line => line.Contains("M6") ? Array.Empty<string>() : new[] { "ok" };
@@ -230,7 +236,7 @@ public class JobRunnerTests
     [Fact]
     public async Task StatusReport_OtherStates_DoNotChangeTheJobState()
     {
-        var runner = new JobRunner(_controller, new GCodeStreamer(_controller, TimeSpan.FromMilliseconds(60)));
+        var runner = new JobRunner(_controller, new GCodeStreamer(_controller, TimeSpan.FromMilliseconds(60))) { SendLineNumbers = false };
         await File.WriteAllLinesAsync(_file, ["G21", "G0 X10"]);
         await runner.LoadFileAsync(_file);
 
@@ -260,7 +266,7 @@ public class JobRunnerTests
         // app's Pause. The controller stops and withholds acknowledgements until a cycle start, so
         // a job that kept saying "running" described neither the machine nor what the app was
         // waiting for, and it would only give up after the acknowledgement timeout.
-        var runner = new JobRunner(_controller, new GCodeStreamer(_controller, TimeSpan.FromMilliseconds(60)));
+        var runner = new JobRunner(_controller, new GCodeStreamer(_controller, TimeSpan.FromMilliseconds(60))) { SendLineNumbers = false };
         await File.WriteAllLinesAsync(_file, ["G21", "G0 X10"]);
         await runner.LoadFileAsync(_file);
         _responder = _ => Array.Empty<string>();   // the controller is holding the line
@@ -290,7 +296,7 @@ public class JobRunnerTests
         // last line only when the machine reaches it. On the real machine a 47-line air run was
         // buffered into a 100-block planner at once and its final M30 was answered 95 s later — the
         // 30 s acknowledgement timeout then failed a run that had gone perfectly (2026-11-14).
-        var runner = new JobRunner(_controller, new GCodeStreamer(_controller, TimeSpan.FromMilliseconds(60)));
+        var runner = new JobRunner(_controller, new GCodeStreamer(_controller, TimeSpan.FromMilliseconds(60))) { SendLineNumbers = false };
         await File.WriteAllLinesAsync(_file, ["G21", "G0 X10"]);
         await runner.LoadFileAsync(_file);
         _responder = _ => Array.Empty<string>();   // the whole program sits in the queue, unanswered
@@ -386,6 +392,38 @@ public class JobRunnerTests
     }
 
     [Fact]
+    public async Task StopAsync_WhileMoving_DeceleratesWithFeedHoldBeforeSoftReset()
+    {
+        var runner = await LoadedRunnerAsync("G21", "G0 X100");
+        _responder = _ => Array.Empty<string>();
+
+        Task run = runner.StartAsync();
+        _controller.StateChanged += Raise.Event<EventHandler<ControllerState>>(
+            _controller, new ControllerState { State = ControllerStatus.Run });
+
+        Task stop = runner.StopAsync();
+
+        await _controller.Received(1).FeedHoldAsync(Arg.Any<CancellationToken>());
+        await _controller.DidNotReceive().SoftResetAsync(Arg.Any<CancellationToken>());
+
+        // Still decelerating (Hold:1) — must not soft-reset yet.
+        _controller.StateChanged += Raise.Event<EventHandler<ControllerState>>(
+            _controller, new ControllerState { State = ControllerStatus.Hold, Substate = 1 });
+        await Task.Delay(20);
+        await _controller.DidNotReceive().SoftResetAsync(Arg.Any<CancellationToken>());
+
+        // Fully stopped (Hold:0) — now soft-resetting to Idle is safe.
+        _controller.StateChanged += Raise.Event<EventHandler<ControllerState>>(
+            _controller, new ControllerState { State = ControllerStatus.Hold, Substate = 0 });
+
+        await stop;
+        await run;
+
+        await _controller.Received(1).SoftResetAsync(Arg.Any<CancellationToken>());
+        runner.State.Should().Be(JobState.Idle);
+    }
+
+    [Fact]
     public async Task Stop_AfterCompletion_AllowsRunningAgain()
     {
         var runner = await LoadedRunnerAsync("G21", "G0 X0");
@@ -437,5 +475,72 @@ public class JobRunnerTests
 
         runner.State.Should().Be(JobState.Idle);
         states.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Breakpoint_BeforeSend_PausesSenderWithoutImmediateFeedHold()
+    {
+        var runner = await LoadedRunnerAsync("G21", "G0 X0", "G1 X10");
+        runner.SetBreakpoint(2, true);
+
+        Task run = runner.StartAsync();
+
+        var deadline = DateTime.UtcNow.AddSeconds(2);
+        while (runner.State != JobState.Paused && DateTime.UtcNow < deadline)
+            await Task.Delay(10);
+
+        runner.State.Should().Be(JobState.Paused);
+        _sent.Should().Equal("G21");
+        await _controller.DidNotReceive().FeedHoldAsync(Arg.Any<CancellationToken>());
+
+        await runner.ResumeAsync();
+        await run.WaitAsync(TimeSpan.FromSeconds(2));
+
+        _sent.Should().Equal("G21", "G0 X0", "G1 X10");
+        runner.State.Should().Be(JobState.Completed);
+    }
+
+    [Fact]
+    public async Task DynamicBreakpoint_ForAlreadyBufferedLine_SendsFeedHoldWhenExecutingLineReachesIt()
+    {
+        var runner = await LoadedRunnerAsync("G21", "G0 X0", "G1 X10", "G1 X20");
+
+        int answered = 0;
+        _responder = _ => answered++ < 3 ? new[] { "ok" } : Array.Empty<string>();
+
+        Task run = runner.StartAsync();
+
+        var deadline = DateTime.UtcNow.AddSeconds(2);
+        while (_sent.Count < 4 && DateTime.UtcNow < deadline)
+            await Task.Delay(10);
+
+        runner.State.Should().Be(JobState.Running);
+        runner.SetBreakpoint(2, true);
+        runner.NotifyExecutingLine(2);
+
+        deadline = DateTime.UtcNow.AddSeconds(2);
+        while (runner.State != JobState.Paused && DateTime.UtcNow < deadline)
+            await Task.Delay(10);
+
+        runner.State.Should().Be(JobState.Paused);
+        await _controller.Received(1).FeedHoldAsync(Arg.Any<CancellationToken>());
+
+        _controller.ResponseReceived += Raise.Event<EventHandler<string>>(_controller, "ok");
+        await runner.ResumeAsync();
+        await run.WaitAsync(TimeSpan.FromSeconds(2));
+        runner.State.Should().Be(JobState.Completed);
+    }
+
+    [Fact]
+    public async Task StartAsync_PrefixesLineNumbersByDefault()
+    {
+        var runner = new JobRunner(_controller, new GCodeStreamer(_controller));
+        await File.WriteAllLinesAsync(_file, new[] { "(comment)", "G21", "G0 X0", "N10 G1 X5" });
+        await runner.LoadFileAsync(_file);
+
+        await runner.StartAsync();
+
+        _sent.Should().Equal("(comment)", "N2 G21", "N3 G0 X0", "N10 G1 X5");
+        runner.State.Should().Be(JobState.Completed);
     }
 }

@@ -64,7 +64,10 @@ param(
     [switch]$NoStart,
 
     # Start the app outside this shell's process tree (see the description).
-    [switch]$Detached
+    [switch]$Detached,
+
+    # Optional command-line arguments passed through to GrblPilot.App (e.g. --no-auto-connect).
+    [string[]]$AppArgs = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -146,7 +149,7 @@ function Start-App {
     $appDir = Split-Path -Parent $appExe
 
     if (-not $Detached) {
-        Start-Process -FilePath $appExe -WorkingDirectory $appDir
+        if ($AppArgs.Count -gt 0) { Start-Process -FilePath $appExe -WorkingDirectory $appDir -ArgumentList $AppArgs } else { Start-Process -FilePath $appExe -WorkingDirectory $appDir }
         return
     }
 
@@ -155,8 +158,15 @@ function Start-App {
     # crash in the event log. Win32_Process.Create (through cmd, so the diagnostics have somewhere to
     # go) leaves it running for whoever asked for it.
 
+    $argSuffix = ''
+    if ($AppArgs.Count -gt 0) {
+        $quoted = foreach ($arg in $AppArgs) { if ($arg -match '\s') { "`"$arg`"" } else { $arg } }
+        $argSuffix = ' ' + ($quoted -join ' ')
+    }
+    $commandLine = "`"$appExe`"$argSuffix"
+
     $created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
-        CommandLine      = "`"$appExe`""
+        CommandLine      = $commandLine
 
         # The app must start in its own folder: the host reads appsettings.json from its content
         # root, which is the working directory, so launched from anywhere else it comes up without

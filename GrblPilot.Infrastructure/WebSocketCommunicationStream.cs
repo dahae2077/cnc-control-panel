@@ -46,6 +46,7 @@ public class WebSocketCommunicationStream : ICommunicationStream
 {
     private ClientWebSocket? _webSocket;
     private readonly StringBuilder _input = new(1024);
+    private readonly SemaphoreSlim _sendLock = new(1, 1);
     private volatile CommandState _state = CommandState.ACK;
     private volatile bool _isOpen;
     private CancellationTokenSource? _readCts;
@@ -76,27 +77,53 @@ public class WebSocketCommunicationStream : ICommunicationStream
         }
     }
 
-    public void WriteByte(byte data)
-    {
-        if (_webSocket?.State == WebSocketState.Open)
-            try { _webSocket.SendAsync(new ArraySegment<byte>(new[] { data }), WebSocketMessageType.Binary, true, CancellationToken.None); } catch { }
-    }
+    public void WriteByte(byte data) => SendFrame(new[] { data }, 1, WebSocketMessageType.Binary);
 
     public void WriteBytes(byte[] bytes, int length)
     {
-        if (_webSocket?.State == WebSocketState.Open)
-            try { _webSocket.SendAsync(new ArraySegment<byte>(bytes, 0, length), WebSocketMessageType.Binary, true, CancellationToken.None); } catch { }
+        if (length <= 0)
+            return;
+
+        byte[] copy = new byte[length];
+        Array.Copy(bytes, 0, copy, 0, length);
+        SendFrame(copy, length, WebSocketMessageType.Binary);
     }
 
     public void WriteCommand(string command)
     {
         _state = CommandState.AwaitAck;
-        if (command.Length == 1 && command != GrblConstants.CMD_PROGRAM_DEMARCATION)
+        if (GrblConstants.IsRealTimeSingleChar(command))
             WriteByte((byte)command[0]);
-        else if (_webSocket?.State == WebSocketState.Open)
+        else
         {
             byte[] bytes = Encoding.UTF8.GetBytes(command + "\r");
-            try { _webSocket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None); } catch { }
+            SendFrame(bytes, bytes.Length, WebSocketMessageType.Text);
+        }
+    }
+
+    private void SendFrame(byte[] payload, int length, WebSocketMessageType messageType)
+    {
+        ClientWebSocket? ws = _webSocket;
+        if (ws is null || ws.State != WebSocketState.Open)
+            return;
+
+        _sendLock.Wait();
+        try
+        {
+            if (ws.State == WebSocketState.Open)
+            {
+                ws.SendAsync(new ArraySegment<byte>(payload, 0, length), messageType, true, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+            }
+        }
+        catch (Exception ex)
+        {
+            LastError = ex.Message;
+        }
+        finally
+        {
+            _sendLock.Release();
         }
     }
 

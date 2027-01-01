@@ -64,7 +64,6 @@ public partial class AppConfigViewModel : ObservableObject, IConfirmClose
     private sealed record ConfigSnapshot(
         int SelectedLanguageIndex,
         bool IsDarkTheme,
-        bool StartMaximized,
         StreamType DefaultStreamType,
         string DefaultPort,
         int DefaultBaudRate,
@@ -261,10 +260,6 @@ public partial class AppConfigViewModel : ObservableObject, IConfirmClose
         set => IsDarkTheme = !value;
     }
 
-    /// <summary>True when the main window should open maximized instead of FHD-sized.</summary>
-    [ObservableProperty]
-    private bool _startMaximized;
-
     /// <summary>Default connection stream type for new connections.</summary>
     [ObservableProperty]
     private StreamType _defaultStreamType = StreamType.Serial;
@@ -400,7 +395,6 @@ public partial class AppConfigViewModel : ObservableObject, IConfirmClose
     private ConfigSnapshot CaptureSnapshot() => new(
         SelectedLanguageIndex,
         IsDarkTheme,
-        StartMaximized,
         DefaultStreamType,
         DefaultPort,
         DefaultBaudRate,
@@ -451,7 +445,6 @@ public partial class AppConfigViewModel : ObservableObject, IConfirmClose
     {
         _config.SetInt("AppConfig", "SelectedLanguageIndex", SelectedLanguageIndex);
         _config.SetBool("AppConfig", "IsDarkTheme", IsDarkTheme);
-        _config.SetBool("AppConfig", "StartMaximized", StartMaximized);
         _config.SetString("AppConfig", "DefaultStreamType", DefaultStreamType.ToString());
         _config.SetString("AppConfig", "DefaultPort", DefaultPort);
         _config.SetInt("AppConfig", "DefaultBaudRate", DefaultBaudRate);
@@ -536,7 +529,6 @@ public partial class AppConfigViewModel : ObservableObject, IConfirmClose
         {
             SelectedLanguageIndex = _savedSnapshot.SelectedLanguageIndex;
             IsDarkTheme = _savedSnapshot.IsDarkTheme;
-            StartMaximized = _savedSnapshot.StartMaximized;
             DefaultStreamType = _savedSnapshot.DefaultStreamType;
             DefaultPort = _savedSnapshot.DefaultPort;
             DefaultBaudRate = _savedSnapshot.DefaultBaudRate;
@@ -572,7 +564,6 @@ public partial class AppConfigViewModel : ObservableObject, IConfirmClose
     {
         SelectedLanguageIndex = _config.GetInt("AppConfig", "SelectedLanguageIndex", 0);
         IsDarkTheme = _config.GetBool("AppConfig", "IsDarkTheme", true);
-        StartMaximized = _config.GetBool("AppConfig", "StartMaximized", false);
 
         string streamTypeStr = _config.GetString("AppConfig", "DefaultStreamType",
             nameof(StreamType.Serial));
@@ -658,14 +649,14 @@ public partial class AppConfigViewModel : ObservableObject, IConfirmClose
     {
         if (value >= 0 && value < JogFeedPresets.Count)
             DefaultJogFeedRate = JogFeedPresets[value];
-        else if (value == JogFeedPresets.Count && double.TryParse(DefaultJogCustomFeed, out double custom) && custom > 0)
-            DefaultJogFeedRate = custom;
+        else if (value == JogFeedPresets.Count && double.TryParse(DefaultJogCustomFeed, out double custom) && custom != 0)
+            DefaultJogFeedRate = Math.Abs(custom);
     }
 
     partial void OnDefaultJogCustomFeedChanged(string value)
     {
-        if (DefaultJogFeedIndex == JogFeedPresets.Count && double.TryParse(value, out double custom) && custom > 0)
-            DefaultJogFeedRate = custom;
+        if (DefaultJogFeedIndex == JogFeedPresets.Count && double.TryParse(value, out double custom) && custom != 0)
+            DefaultJogFeedRate = Math.Abs(custom);
     }
 
     private int FeedIndexForRate(double rate)

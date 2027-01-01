@@ -32,6 +32,8 @@ public partial class ProgramTextView : UserControl
     /// <summary>The follow rule, shared with the main screen's listing.</summary>
     private readonly LineFollowController _follow = new();
 
+    private readonly DragScrollHelper _dragScroll;
+
     /// <summary>True while this control is the one moving the selection, so it is not read back as a pick.</summary>
     private bool _settingLine;
 
@@ -47,7 +49,18 @@ public partial class ProgramTextView : UserControl
         Body.AddHandler(PreviewMouseWheelEvent, new MouseWheelEventHandler(OnOperatorTookHold));
         Body.AddHandler(PreviewKeyDownEvent, new KeyEventHandler(OnOperatorKey));
 
+        _dragScroll = new DragScrollHelper(
+            Body,
+            isEnabled: () => IsReadOnly,
+            getHorizontalOffset: () => Body.HorizontalOffset,
+            getVerticalOffset: () => Body.VerticalOffset,
+            setHorizontalOffset: offset => Body.ScrollToHorizontalOffset(offset),
+            setVerticalOffset: offset => Body.ScrollToVerticalOffset(offset),
+            onUserTookHold: () => _follow.OperatorTookHold(),
+            updateIdleCursor: UpdateReadOnlyCursor);
+
         Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
     }
 
     /// <summary>
@@ -57,6 +70,8 @@ public partial class ProgramTextView : UserControl
     /// </summary>
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        UpdateReadOnlyCursor();
+
         string id = AutomationProperties.GetAutomationId(this);
 
         if (id.Length == 0)
@@ -65,6 +80,8 @@ public partial class ProgramTextView : UserControl
         AutomationProperties.SetAutomationId(this, string.Empty);
         AutomationProperties.SetAutomationId(Body, id);
     }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e) => _dragScroll.Cancel();
 
     // ── What the pane shows ─────────────────────────────
 
@@ -76,7 +93,7 @@ public partial class ProgramTextView : UserControl
 
     /// <summary>Whether the operator may type into the pane (the script) or only read it (the GCode).</summary>
     public static readonly DependencyProperty IsReadOnlyProperty = DependencyProperty.Register(
-        nameof(IsReadOnly), typeof(bool), typeof(ProgramTextView), new PropertyMetadata(false));
+        nameof(IsReadOnly), typeof(bool), typeof(ProgramTextView), new PropertyMetadata(false, OnIsReadOnlyChanged));
 
     /// <summary>
     /// The line shown as the current one, counted from one (0 when there is none). The machine's line is
@@ -134,6 +151,13 @@ public partial class ProgramTextView : UserControl
 
     private static void OnTextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
         ((ProgramTextView)d)._follow.ProgramChanged();
+
+    private static void OnIsReadOnlyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var pane = (ProgramTextView)d;
+        pane._dragScroll.Cancel();
+        pane.UpdateReadOnlyCursor();
+    }
 
     private static void OnLineChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
         ((ProgramTextView)d).ShowLine((int)e.NewValue);
@@ -212,4 +236,6 @@ public partial class ProgramTextView : UserControl
     /// so any key at all lets the follow go, which is what the main screen's listing does.
     /// </summary>
     private void OnOperatorKey(object sender, KeyEventArgs e) => _follow.OperatorTookHold();
+
+    private void UpdateReadOnlyCursor() => Body.Cursor = IsReadOnly ? Cursors.Hand : Cursors.IBeam;
 }

@@ -80,7 +80,7 @@ public class FeatureModuleTests
         ["Workspace"] = [typeof(WorkspaceHostViewModel)],
         ["ToolWindows"] =
         [
-            typeof(AboutViewModel), typeof(DebugWindowViewModel), typeof(PortDialogViewModel),
+            typeof(AboutViewModel), typeof(PortDialogViewModel),
         ],
     };
 

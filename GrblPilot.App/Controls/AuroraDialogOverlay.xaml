@@ -1,0 +1,144 @@
+<UserControl x:Class="GrblPilot.App.Controls.AuroraDialogOverlay"
+             x:Name="Root"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GrblPilot.App.Controls">
+
+    <!--
+      Reusable Aurora Focus modal overlay dialog shell.
+      - Full-screen dimmed backdrop blocking accidental background clicks
+      - 2.5px gradient ring driven by Tone (Aurora / Amber / Danger)
+      - Optional 64×64 icon badge beside the large noun-form title
+      - Optional × close button (omitted for mandatory alarms)
+      - Description well (or custom BodyContent)
+      - ActionsContent slot inheriting the host's DataContext
+    -->
+    <Grid Style="{DynamicResource AuroraOverlayBackdrop}">
+        <Border Width="{Binding DialogWidth, ElementName=Root}">
+            <Border.Style>
+                <Style TargetType="Border" BasedOn="{StaticResource AuroraDialogRing}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Tone, ElementName=Root}" Value="{x:Static controls:AuroraDialogTone.Amber}">
+                            <Setter Property="Background" Value="{DynamicResource AuroraRingAmberGradient}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Tone, ElementName=Root}" Value="{x:Static controls:AuroraDialogTone.Danger}">
+                            <Setter Property="Background" Value="{DynamicResource AuroraRingDangerGradient}" />
+                            <Setter Property="Effect">
+                                <Setter.Value>
+                                    <DropShadowEffect Color="#EF4444" BlurRadius="38" ShadowDepth="0" Opacity="0.32" />
+                                </Setter.Value>
+                            </Setter>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+
+            <Border Style="{DynamicResource AuroraDialogSurface}">
+                <StackPanel>
+                    <!-- Header: optional icon + title + optional close button -->
+                    <Grid Margin="0,0,0,22">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0"
+                                Margin="0,0,20,0">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource AuroraDialogIconBadge}">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IconGlyph, ElementName=Root}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IconGlyph, ElementName=Root}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Tone, ElementName=Root}" Value="{x:Static controls:AuroraDialogTone.Amber}">
+                                            <Setter Property="Background" Value="{DynamicResource AuroraAmberIconBgBrush}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource AuroraAmberIconBorderBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Tone, ElementName=Root}" Value="{x:Static controls:AuroraDialogTone.Danger}">
+                                            <Setter Property="Background" Value="{DynamicResource AuroraDangerIconBgBrush}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource AuroraDangerIconBorderBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+
+                            <TextBlock Text="{Binding IconGlyph, ElementName=Root}"
+                                       FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                       FontSize="34"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource AuroraInfoIconFgBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Tone, ElementName=Root}" Value="{x:Static controls:AuroraDialogTone.Amber}">
+                                                <Setter Property="Foreground" Value="{DynamicResource AuroraAmberIconFgBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Tone, ElementName=Root}" Value="{x:Static controls:AuroraDialogTone.Danger}">
+                                                <Setter Property="Foreground" Value="{DynamicResource AuroraDangerIconFgBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
+
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding Title, ElementName=Root}"
+                                   FontSize="{Binding TitleFontSize, ElementName=Root}"
+                                   Style="{DynamicResource AuroraDialogTitleText}"
+                                   AutomationProperties.AutomationId="{Binding TitleAutomationId, ElementName=Root}" />
+
+                        <Button Grid.Column="2"
+                                Content="&#xE711;"
+                                FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                Style="{DynamicResource AuroraDialogCloseButton}"
+                                VerticalAlignment="Top"
+                                Margin="12,0,0,0"
+                                Command="{Binding CloseCommand, ElementName=Root}"
+                                Visibility="{Binding ShowCloseButton, ElementName=Root, Converter={StaticResource BoolToVisibility}}"
+                                AutomationProperties.AutomationId="{Binding CloseAutomationId, ElementName=Root}" />
+                    </Grid>
+
+                    <!-- Body: default description well -->
+                    <Border Style="{DynamicResource AuroraDialogWell}"
+                            Margin="0,0,0,24">
+                        <Border.Visibility>
+                            <Binding Path="Description" ElementName="Root">
+                                <Binding.Converter>
+                                    <controls:EmptyStringToCollapsedConverter />
+                                </Binding.Converter>
+                            </Binding>
+                        </Border.Visibility>
+                        <TextBlock Text="{Binding Description, ElementName=Root}"
+                                   Style="{DynamicResource AuroraDialogBodyText}"
+                                   AutomationProperties.AutomationId="{Binding DescriptionAutomationId, ElementName=Root}" />
+                    </Border>
+
+                    <!-- Optional custom body content -->
+                    <ContentPresenter Content="{Binding BodyContent, ElementName=Root}"
+                                      Margin="0,0,0,24">
+                        <ContentPresenter.Style>
+                            <Style TargetType="ContentPresenter">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding BodyContent, ElementName=Root}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ContentPresenter.Style>
+                    </ContentPresenter>
+
+                    <!-- Actions slot (inherits host DataContext) -->
+                    <ContentPresenter Content="{Binding ActionsContent, ElementName=Root}" />
+                </StackPanel>
+            </Border>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,4 +1,5 @@
 using GrblPilot.Core.Communication;
+using GrblPilot.Core.Diagnostics;
 using GrblPilot.Core.Grbl;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Machine;
@@ -516,6 +517,115 @@ public class JobViewModelTests : IDisposable
 
         files.DidNotReceive().OpenFile(Arg.Any<string>(), Arg.Any<string>());
         await runner.Received(1).LoadFileAsync("/tmp/part.nc", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void JobViewModel_SeekToLine_UpdatesCurrentLineAndRaisesSeekRequested_WhenIdle()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var vm = new JobViewModel(runner, Substitute.For<IControllerProtocol>(), ConnectedLink())
+        {
+            FilePath = "part.nc",
+            TotalLines = 100
+        };
+
+        int? requested = null;
+        vm.SeekRequested += (_, line) => requested = line;
+
+        vm.CanSeek.Should().BeTrue();
+        vm.SeekLine = 42;
+
+        vm.CurrentLine.Should().Be(42);
+        vm.ProgressPercent.Should().BeApproximately(42.0, 0.01);
+        requested.Should().Be(42);
+
+        // Moving to 0 scrolls NC view to line 1 without clamping CurrentLine away from 0.
+        vm.SeekLine = 0;
+        vm.CurrentLine.Should().Be(0);
+        requested.Should().Be(1);
+    }
+
+    [Fact]
+    public void JobViewModel_SeekToLine_IgnoredWhileRunning()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var vm = new JobViewModel(runner, Substitute.For<IControllerProtocol>(), ConnectedLink())
+        {
+            FilePath = "part.nc",
+            TotalLines = 100,
+            CurrentLine = 10,
+            State = JobState.Running
+        };
+
+        int? requested = null;
+        vm.SeekRequested += (_, line) => requested = line;
+
+        vm.CanSeek.Should().BeFalse();
+        vm.SeekLine = 80;
+
+        vm.CurrentLine.Should().Be(10);
+        requested.Should().BeNull();
+    }
+
+    [Fact]
+    public void JobViewModel_SyncLineFromEditor_UpdatesSliderWithoutRaisingSeekRequested()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var vm = new JobViewModel(runner, Substitute.For<IControllerProtocol>(), ConnectedLink())
+        {
+            FilePath = "part.nc",
+            TotalLines = 100
+        };
+
+        bool seekRaised = false;
+        vm.SeekRequested += (_, _) => seekRaised = true;
+
+        vm.SyncLineFromEditor(55);
+
+        vm.CurrentLine.Should().Be(55);
+        vm.SeekLine.Should().Be(55);
+        seekRaised.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task JobViewModel_StartJob_FromSeekedLine_AsksConfirmationAndStartsThere()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var messageBox = Substitute.For<IMessageBoxService>();
+        messageBox.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+
+        var vm = new JobViewModel(runner, Substitute.For<IControllerProtocol>(), ConnectedLink(), messageBox: messageBox)
+        {
+            FilePath = "part.nc",
+            TotalLines = 100
+        };
+        vm.SeekToLine(25);
+
+        await vm.StartJobCommand.ExecuteAsync(null);
+
+        await messageBox.Received(1).ConfirmAsync(Arg.Any<string>(), Arg.Any<string>());
+        await runner.Received(1).StartAsync(25, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task JobViewModel_StartJob_FromSeekedLine_Declined_DoesNotStart()
+    {
+        var runner = Substitute.For<IJobRunner>();
+        var messageBox = Substitute.For<IMessageBoxService>();
+        messageBox.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
+
+        var vm = new JobViewModel(runner, Substitute.For<IControllerProtocol>(), ConnectedLink(), messageBox: messageBox)
+        {
+            FilePath = "part.nc",
+            TotalLines = 100
+        };
+        vm.SeekToLine(25);
+
+        await vm.StartJobCommand.ExecuteAsync(null);
+
+        await messageBox.Received(1).ConfirmAsync(Arg.Any<string>(), Arg.Any<string>());
+        await runner.DidNotReceive().StartAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await runner.DidNotReceive().StartAsync(Arg.Any<CancellationToken>());
     }
 
     public void Dispose()

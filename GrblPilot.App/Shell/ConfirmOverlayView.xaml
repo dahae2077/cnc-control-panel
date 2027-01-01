@@ -1,0 +1,67 @@
+<UserControl x:Class="GrblPilot.App.Shell.ConfirmOverlayView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GrblPilot.App.Controls"
+             AutomationProperties.AutomationId="overlay.confirm">
+
+    <!--
+      Aurora Focus Confirm Overlay:
+      - Built on the shared AuroraDialogOverlay control
+      - Switches Tone (Aurora / Amber / Danger) based on ConfirmRingTone
+      - Korean/Windows button order: Left [확인/실행] | Right [취소]
+    -->
+    <controls:AuroraDialogOverlay DialogWidth="640"
+                                  Title="{Binding ConfirmTitle}"
+                                  Description="{Binding ConfirmDescription}"
+                                  ShowCloseButton="False"
+                                  TitleAutomationId="overlay.confirm.title"
+                                  DescriptionAutomationId="overlay.confirm.description">
+        <controls:AuroraDialogOverlay.Style>
+            <Style TargetType="controls:AuroraDialogOverlay">
+                <Setter Property="Tone" Value="Aurora" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding ConfirmRingTone}" Value="amber">
+                        <Setter Property="Tone" Value="Amber" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding ConfirmRingTone}" Value="danger">
+                        <Setter Property="Tone" Value="Danger" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </controls:AuroraDialogOverlay.Style>
+
+        <controls:AuroraDialogOverlay.ActionsContent>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Button Grid.Column="0"
+                        Content="{Binding ConfirmPrimaryText}"
+                        Command="{Binding ExecuteConfirmCommand}"
+                        AutomationProperties.AutomationId="overlay.confirm.ok">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource AuroraDialogPrimaryButtonPill}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ConfirmRingTone}" Value="amber">
+                                    <Setter Property="Background" Value="{DynamicResource ActionHoldBgBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ConfirmRingTone}" Value="danger">
+                                    <Setter Property="Background" Value="{DynamicResource ActionStopBgBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+
+                <Button Grid.Column="2"
+                        Content="{Binding ConfirmCancelText}"
+                        Style="{DynamicResource AuroraDialogSecondaryButtonPill}"
+                        Command="{Binding CancelConfirmCommand}"
+                        AutomationProperties.AutomationId="overlay.confirm.cancel" />
+            </Grid>
+        </controls:AuroraDialogOverlay.ActionsContent>
+    </controls:AuroraDialogOverlay>
+</UserControl>

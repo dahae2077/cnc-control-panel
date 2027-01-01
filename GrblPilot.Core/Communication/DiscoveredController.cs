@@ -27,6 +27,16 @@ public sealed record DiscoveredController(
     int FtpPort)
 {
     /// <summary>
+    /// Controller <see cref="Type"/> marker used for the bundled firmware simulator entry.
+    /// </summary>
+    public const string SimulatorType = "Simulator";
+
+    /// <summary>
+    /// True when this entry represents the bundled firmware simulator rather than a LAN board.
+    /// </summary>
+    public bool IsSimulator => string.Equals(Type, SimulatorType, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Deduplication key per spec section 5.3: lowercase <see cref="Mac"/> when non-empty,
     /// otherwise <see cref="Ip"/>.
     /// </summary>
@@ -64,10 +74,17 @@ public sealed record DiscoveredController(
     {
         get
         {
-            string label = string.IsNullOrWhiteSpace(Host) ? Ip : $"{Host} ({Ip})";
-            if (TryGetPreferredEndpoint(out StreamType type, out _, out int port))
-                return $"{label} - {type}:{port}";
-            return label;
+            if (IsSimulator)
+                return string.IsNullOrWhiteSpace(Host) ? "내장 시뮬레이터" : Host.Trim();
+
+            string name = string.IsNullOrWhiteSpace(Host)
+                ? GrblHalDiscoveryProtocol.ExpectedType
+                : Host.Trim();
+
+            if (TryGetPreferredEndpoint(out _, out string endpoint, out _))
+                return $"{name} - {endpoint}";
+
+            return string.IsNullOrWhiteSpace(Ip) ? name : $"{name} - {Ip}";
         }
     }
 

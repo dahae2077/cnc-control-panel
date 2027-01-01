@@ -177,7 +177,7 @@ public class SerialCommunicationStream : ICommunicationStream
     {
         _state = CommandState.AwaitAck;
 
-        if (command.Length == 1 && command != GrblConstants.CMD_PROGRAM_DEMARCATION)
+        if (GrblConstants.IsRealTimeSingleChar(command))
         {
             WriteByte((byte)command[0]);
         }
@@ -217,23 +217,28 @@ public class SerialCommunicationStream : ICommunicationStream
 
     public void Close()
     {
-        if (_serialPort == null || !_serialPort.IsOpen)
+        SerialPort? port = _serialPort;
+        if (port == null)
             return;
 
+        _serialPort = null;
         try
         {
-            _serialPort.DataReceived -= SerialPort_DataReceived;
-            _serialPort.DtrEnable = false;
-            _serialPort.RtsEnable = false;
-            _serialPort.DiscardInBuffer();
-            _serialPort.DiscardOutBuffer();
-            Thread.Sleep(100);
-            _serialPort.Close();
+            port.DataReceived -= SerialPort_DataReceived;
+            if (port.IsOpen)
+            {
+                port.DtrEnable = false;
+                port.RtsEnable = false;
+                port.DiscardInBuffer();
+                port.DiscardOutBuffer();
+                Thread.Sleep(100);
+                port.Close();
+            }
         }
         catch { }
         finally
         {
-            _serialPort = null;
+            try { port.Dispose(); } catch { }
         }
     }
 
@@ -271,6 +276,7 @@ public class SerialCommunicationStream : ICommunicationStream
             return;
         }
 
+        List<string>? lines = null;
         lock (_input)
         {
             _input.Append(data);
@@ -292,9 +298,15 @@ public class SerialCommunicationStream : ICommunicationStream
                             ? CommandState.NAK
                             : CommandState.DataReceived;
 
-                    DataReceived?.Invoke(this, line);
+                    (lines ??= []).Add(line);
                 }
             }
+        }
+
+        if (lines is not null)
+        {
+            foreach (string line in lines)
+                DataReceived?.Invoke(this, line);
         }
     }
 }

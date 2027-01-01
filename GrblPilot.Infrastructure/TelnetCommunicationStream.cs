@@ -42,8 +42,12 @@ using GrblPilot.Core.Grbl;
 namespace GrblPilot.Infrastructure;
 
 /// <summary>Telnet (raw TCP) communication stream implementing <see cref="ICommunicationStream"/>.</summary>
-public class TelnetCommunicationStream : ICommunicationStream
+public class TelnetCommunicationStream : ICommunicationStream, IConnectionLostNotifier
 {
+    private const int KeepAliveTimeSeconds = 15;
+    private const int KeepAliveIntervalSeconds = 5;
+    private const int KeepAliveRetryCount = 3;
+
     private TcpClient? _tcpClient;
     private NetworkStream? _networkStream;
     private readonly byte[] _buffer = new byte[512];
@@ -51,10 +55,13 @@ public class TelnetCommunicationStream : ICommunicationStream
     private readonly object _writeLock = new();
     private volatile CommandState _state = CommandState.ACK;
     private volatile bool _closed;
+    private volatile bool _intentionalClose;
+    private int _lostNotified;
     private CancellationTokenSource? _readCts;
     private Task? _readTask;
 
     public event EventHandler<string>? DataReceived;
+    public event EventHandler<string>? ConnectionLost;
 
     public TelnetCommunicationStream(string host, int port = 23)
     {
@@ -84,6 +91,7 @@ public class TelnetCommunicationStream : ICommunicationStream
 
     public void WriteByte(byte data)
     {
+        string? lostReason = null;
         lock (_writeLock)
         {
             if (_closed || _networkStream is null)
@@ -93,12 +101,16 @@ public class TelnetCommunicationStream : ICommunicationStream
             {
                 LastError = ex.Message;
                 _closed = true;
+                lostReason = $"Socket write error: {ex.Message}";
             }
         }
+        if (lostReason is not null)
+            NotifyConnectionLost(lostReason);
     }
 
     public void WriteBytes(byte[] bytes, int length)
     {
+        string? lostReason = null;
         lock (_writeLock)
         {
             if (_closed || _networkStream is null)
@@ -108,18 +120,24 @@ public class TelnetCommunicationStream : ICommunicationStream
             {
                 LastError = ex.Message;
                 _closed = true;
+                lostReason = $"Socket write error: {ex.Message}";
             }
         }
+        if (lostReason is not null)
+            NotifyConnectionLost(lostReason);
     }
 
     public void WriteCommand(string command)
     {
         _state = CommandState.AwaitAck;
-        if (command.Length == 1 && command != GrblConstants.CMD_PROGRAM_DEMARCATION)
+        if (GrblConstants.IsRealTimeSingleChar(command))
             WriteByte((byte)command[0]);
         else
         {
-            byte[] bytes = Encoding.UTF8.GetBytes(command + "\r\n");
+            // Send a single CR terminator (matching Serial/WebSocket) so firmware that treats
+            // stray LF bytes as an empty line cannot emit an extra "ok" after a command response.
+            byte[] bytes = Encoding.UTF8.GetBytes(command + "\r");
+            string? lostReason = null;
             lock (_writeLock)
             {
                 if (_closed || _networkStream is null)
@@ -129,8 +147,11 @@ public class TelnetCommunicationStream : ICommunicationStream
                 {
                     LastError = ex.Message;
                     _closed = true;
+                    lostReason = $"Socket write error: {ex.Message}";
                 }
             }
+            if (lostReason is not null)
+                NotifyConnectionLost(lostReason);
         }
     }
 
@@ -151,7 +172,10 @@ public class TelnetCommunicationStream : ICommunicationStream
             timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
             await _tcpClient.ConnectAsync(Host, Port, timeoutCts.Token);
             _tcpClient.NoDelay = true;
+            ConfigureTcpKeepAlive(_tcpClient.Client);
             _networkStream = _tcpClient.GetStream();
+            _intentionalClose = false;
+            _lostNotified = 0;
             _closed = false;
             _readCts = new CancellationTokenSource();
             _readTask = Task.Run(() => ReadLoopAsync(_readCts.Token));
@@ -172,6 +196,7 @@ public class TelnetCommunicationStream : ICommunicationStream
 
     public void Close()
     {
+        _intentionalClose = true;
         _closed = true;
         _readCts?.Cancel();
         try { _readTask?.Wait(TimeSpan.FromSeconds(2)); } catch { }
@@ -185,6 +210,30 @@ public class TelnetCommunicationStream : ICommunicationStream
             try { _tcpClient.Close(); } catch { }
             _tcpClient = null;
         }
+    }
+
+    private static void ConfigureTcpKeepAlive(Socket socket)
+    {
+        try
+        {
+            socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
+            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, KeepAliveTimeSeconds);
+            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, KeepAliveIntervalSeconds);
+            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount, KeepAliveRetryCount);
+        }
+        catch (Exception ex) when (ex is PlatformNotSupportedException or SocketException or NotSupportedException)
+        {
+            // Older platforms may not expose granular TCP keep-alive options; app-level polling covers them.
+        }
+    }
+
+    private void NotifyConnectionLost(string reason)
+    {
+        if (_intentionalClose)
+            return;
+
+        if (Interlocked.Exchange(ref _lostNotified, 1) == 0)
+            ConnectionLost?.Invoke(this, reason);
     }
 
     public void Dispose()
@@ -209,13 +258,22 @@ public class TelnetCommunicationStream : ICommunicationStream
             catch (Exception ex)
             {
                 if (!ct.IsCancellationRequested)
+                {
                     LastError = ex.Message;
-                _closed = true;
+                    _closed = true;
+                    NotifyConnectionLost($"Socket read error: {ex.Message}");
+                }
+                else
+                {
+                    _closed = true;
+                }
                 break;
             }
             if (bytesRead == 0)
             {
                 _closed = true;
+                LastError = "Remote host closed the connection (EOF).";
+                NotifyConnectionLost(LastError);
                 break;
             }
 

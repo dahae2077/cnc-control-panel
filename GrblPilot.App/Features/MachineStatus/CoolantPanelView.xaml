@@ -1,110 +1,256 @@
 <UserControl x:Class="GrblPilot.App.Features.MachineStatus.CoolantPanelView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GrblPilot.App.Controls"
              AutomationProperties.AutomationId="coolant.view">
 
-    <!-- Coolant panel — slim vertical 2-tile card (Option D). Styles live in Themes/WidgetStyles.xaml. -->
-    <Border Style="{StaticResource WidgetSurfaceCard}" Padding="6,6">
+    <!-- Aurora Focus 2x2 Relay panel: label + M-code underneath -->
+    <Border Style="{StaticResource AuroraCardBorder}">
+        <Grid controls:VerticalScale.FitToScale="True">
         <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" MinHeight="64" />
-                <RowDefinition Height="6" />
-                <RowDefinition Height="*" MinHeight="64" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="8" />
+                <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <TextBlock Grid.Row="0" Text="{DynamicResource Grbl_CoolantSection}"
-                       FontWeight="Bold" FontSize="14.5" Margin="0,0,0,6"
-                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                       Foreground="{DynamicResource AppTextSecondaryBrush}" />
-
-            <ToggleButton Grid.Row="1" IsChecked="{Binding IsFlood}"
-                          Style="{StaticResource CoolantFloodToggleStyle}"
+            <!-- Relay 1: 절삭유 (M8) -->
+            <ToggleButton Grid.Column="0"
+                          Grid.Row="0"
+                          IsChecked="{Binding IsFlood}"
                           Command="{Binding CoolantFloodToggleCommand}"
                           HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                          Padding="6,6"
+                          Cursor="Hand"
                           AutomationProperties.AutomationId="coolant.toggle.flood">
+                <ToggleButton.Style>
+                    <Style TargetType="ToggleButton">
+                        <Setter Property="Background" Value="{DynamicResource AppElevatedBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+                        <Setter Property="BorderThickness" Value="1" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Bd"
+                                            Background="{TemplateBinding Background}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                            CornerRadius="10"
+                                            Padding="4,0">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CoolantFloodOnBgBrush}" />
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#2DD4BF" />
+                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ToggleButton.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Ellipse Width="9" Height="9" Margin="0,0,0,5" HorizontalAlignment="Center">
-                        <Ellipse.Style>
-                            <Style TargetType="Ellipse">
-                                <Setter Property="Fill" Value="{DynamicResource AppTextDimBrush}" />
-                                <Style.Triggers>
-                                    <DataTrigger Value="True"
-                                                 Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}">
-                                        <Setter Property="Fill" Value="{DynamicResource CoolantFloodOnFgBrush}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Ellipse.Style>
-                    </Ellipse>
-                    <TextBlock Text="{DynamicResource Grbl_CoolantFlood}"
-                               FontSize="16" FontWeight="Bold"
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Ellipse Width="7" Height="7" Margin="0,0,5,0" VerticalAlignment="Center"
+                                 Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                        <TextBlock Text="{DynamicResource Coolant_Flood}"
+                                   TextWrapping="NoWrap"
+                                   FontSize="14" FontWeight="Bold"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="M8"
+                               FontFamily="Consolas"
+                               FontSize="10.5" FontWeight="SemiBold"
+                               Opacity="0.72"
                                HorizontalAlignment="Center"
-                               Foreground="{DynamicResource AppTextPrimaryBrush}" />
-                    <TextBlock FontSize="13.5" FontWeight="SemiBold" Margin="0,2,0,0"
-                               HorizontalAlignment="Center">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Text" Value="{DynamicResource Common_Off}" />
-                                <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
-                                <Style.Triggers>
-                                    <DataTrigger Value="True"
-                                                 Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}">
-                                        <Setter Property="Text" Value="{DynamicResource Common_On}" />
-                                        <Setter Property="Foreground" Value="{DynamicResource CoolantFloodOnFgBrush}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                               Margin="0,2,0,0" />
                 </StackPanel>
             </ToggleButton>
 
-            <ToggleButton Grid.Row="3" IsChecked="{Binding IsMist}"
-                          Style="{StaticResource CoolantMistToggleStyle}"
+            <!-- Relay 2: 미스트 (M7) -->
+            <ToggleButton Grid.Column="2"
+                          Grid.Row="0"
+                          IsChecked="{Binding IsMist}"
                           Command="{Binding CoolantMistToggleCommand}"
                           HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                          Padding="6,6"
+                          Cursor="Hand"
                           AutomationProperties.AutomationId="coolant.toggle.mist">
+                <ToggleButton.Style>
+                    <Style TargetType="ToggleButton">
+                        <Setter Property="Background" Value="{DynamicResource AppElevatedBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+                        <Setter Property="BorderThickness" Value="1" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Bd"
+                                            Background="{TemplateBinding Background}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                            CornerRadius="10"
+                                            Padding="4,0">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CoolantMistOnBgBrush}" />
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#60A5FA" />
+                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ToggleButton.Style>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Ellipse Width="9" Height="9" Margin="0,0,0,5" HorizontalAlignment="Center">
-                        <Ellipse.Style>
-                            <Style TargetType="Ellipse">
-                                <Setter Property="Fill" Value="{DynamicResource AppTextDimBrush}" />
-                                <Style.Triggers>
-                                    <DataTrigger Value="True"
-                                                 Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}">
-                                        <Setter Property="Fill" Value="{DynamicResource CoolantMistOnFgBrush}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Ellipse.Style>
-                    </Ellipse>
-                    <TextBlock Text="{DynamicResource Grbl_CoolantMist}"
-                               FontSize="16" FontWeight="Bold"
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Ellipse Width="7" Height="7" Margin="0,0,5,0" VerticalAlignment="Center"
+                                 Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                        <TextBlock Text="{DynamicResource Coolant_Mist}"
+                                   TextWrapping="NoWrap"
+                                   FontSize="14" FontWeight="Bold"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="M7"
+                               FontFamily="Consolas"
+                               FontSize="10.5" FontWeight="SemiBold"
+                               Opacity="0.72"
                                HorizontalAlignment="Center"
-                               Foreground="{DynamicResource AppTextPrimaryBrush}" />
-                    <TextBlock FontSize="13.5" FontWeight="SemiBold" Margin="0,2,0,0"
-                               HorizontalAlignment="Center">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Text" Value="{DynamicResource Common_Off}" />
-                                <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
-                                <Style.Triggers>
-                                    <DataTrigger Value="True"
-                                                 Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}">
-                                        <Setter Property="Text" Value="{DynamicResource Common_On}" />
-                                        <Setter Property="Foreground" Value="{DynamicResource CoolantMistOnFgBrush}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                               Margin="0,2,0,0" />
                 </StackPanel>
             </ToggleButton>
+
+            <!-- Relay 3: 보조 릴레이 3 (M64 P0) -->
+            <ToggleButton Grid.Column="0"
+                          Grid.Row="2"
+                          IsChecked="{Binding IsRelay3}"
+                          Command="{Binding Relay3ToggleCommand}"
+                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                          Cursor="Hand"
+                          AutomationProperties.AutomationId="coolant.toggle.relay3">
+                <ToggleButton.Style>
+                    <Style TargetType="ToggleButton">
+                        <Setter Property="Background" Value="{DynamicResource AppElevatedBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+                        <Setter Property="BorderThickness" Value="1" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Bd"
+                                            Background="{TemplateBinding Background}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                            CornerRadius="10"
+                                            Padding="4,0">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#4F46E5" />
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#818CF8" />
+                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ToggleButton.Style>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Ellipse Width="7" Height="7" Margin="0,0,5,0" VerticalAlignment="Center"
+                                 Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                        <TextBlock Text="{DynamicResource Coolant_Relay3}"
+                                   TextWrapping="NoWrap"
+                                   FontSize="14" FontWeight="Bold"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="M64 P0"
+                               FontFamily="Consolas"
+                               FontSize="10.5" FontWeight="SemiBold"
+                               Opacity="0.72"
+                               HorizontalAlignment="Center"
+                               Margin="0,2,0,0" />
+                </StackPanel>
+            </ToggleButton>
+
+            <!-- Relay 4: 보조 릴레이 4 (M64 P1) -->
+            <ToggleButton Grid.Column="2"
+                          Grid.Row="2"
+                          IsChecked="{Binding IsRelay4}"
+                          Command="{Binding Relay4ToggleCommand}"
+                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                          Cursor="Hand"
+                          AutomationProperties.AutomationId="coolant.toggle.relay4">
+                <ToggleButton.Style>
+                    <Style TargetType="ToggleButton">
+                        <Setter Property="Background" Value="{DynamicResource AppElevatedBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+                        <Setter Property="BorderThickness" Value="1" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="Bd"
+                                            Background="{TemplateBinding Background}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                            CornerRadius="10"
+                                            Padding="4,0">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#7C3AED" />
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#A78BFA" />
+                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ToggleButton.Style>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Ellipse Width="7" Height="7" Margin="0,0,5,0" VerticalAlignment="Center"
+                                 Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                        <TextBlock Text="{DynamicResource Coolant_Relay4}"
+                                   TextWrapping="NoWrap"
+                                   FontSize="14" FontWeight="Bold"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="M64 P1"
+                               FontFamily="Consolas"
+                               FontSize="10.5" FontWeight="SemiBold"
+                               Opacity="0.72"
+                               HorizontalAlignment="Center"
+                               Margin="0,2,0,0" />
+                </StackPanel>
+            </ToggleButton>
+        </Grid>
         </Grid>
     </Border>
 </UserControl>

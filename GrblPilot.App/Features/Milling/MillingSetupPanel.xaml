@@ -32,7 +32,6 @@
                     <RadioButton GroupName="millingOperation" Style="{StaticResource MillingTile}"
                                  Command="{Binding SelectOperationCommand}" CommandParameter="Face"
                                  IsChecked="{Binding IsFace, Mode=OneWay}"
-                                 ToolTip="{DynamicResource Milling_OpFaceDesc}"
                                  AutomationProperties.AutomationId="milling.radio.face">
                         <StackPanel Orientation="Horizontal" Margin="0,3">
                             <Image Source="{StaticResource Milling_IconFace}" Width="26" Height="26"
@@ -49,7 +48,6 @@
                                  Command="{Binding SelectOperationCommand}"
                                  CommandParameter="RectangularPocket"
                                  IsChecked="{Binding IsRectangularPocket, Mode=OneWay}"
-                                 ToolTip="{DynamicResource Milling_OpRectPocketDesc}"
                                  AutomationProperties.AutomationId="milling.radio.rect">
                         <StackPanel Orientation="Horizontal" Margin="0,3">
                             <Image Source="{StaticResource Milling_IconRectangularPocket}"
@@ -66,7 +64,6 @@
                                  Command="{Binding SelectOperationCommand}"
                                  CommandParameter="CircularPocket"
                                  IsChecked="{Binding IsCircularPocket, Mode=OneWay}"
-                                 ToolTip="{DynamicResource Milling_OpCircularPocketDesc}"
                                  AutomationProperties.AutomationId="milling.radio.round">
                         <StackPanel Orientation="Horizontal" Margin="0,3">
                             <Image Source="{StaticResource Milling_IconCircularPocket}"
@@ -82,7 +79,6 @@
                     <RadioButton GroupName="millingOperation" Style="{StaticResource MillingTile}"
                                  Command="{Binding SelectOperationCommand}" CommandParameter="Slot"
                                  IsChecked="{Binding IsSlot, Mode=OneWay}"
-                                 ToolTip="{DynamicResource Milling_OpSlotDesc}"
                                  AutomationProperties.AutomationId="milling.radio.slot">
                         <StackPanel Orientation="Horizontal" Margin="0,3">
                             <Image Source="{StaticResource Milling_IconSlot}" Width="26" Height="26"
@@ -98,7 +94,6 @@
                     <RadioButton GroupName="millingOperation" Style="{StaticResource MillingTile}"
                                  Command="{Binding SelectOperationCommand}" CommandParameter="Contour"
                                  IsChecked="{Binding IsContour, Mode=OneWay}"
-                                 ToolTip="{DynamicResource Milling_OpContourDesc}"
                                  AutomationProperties.AutomationId="milling.radio.contour">
                         <StackPanel Orientation="Horizontal" Margin="0,3">
                             <Image Source="{StaticResource Milling_IconContour}" Width="26" Height="26"
@@ -114,7 +109,6 @@
                     <RadioButton GroupName="millingOperation" Style="{StaticResource MillingTile}"
                                  Command="{Binding SelectOperationCommand}" CommandParameter="Drill"
                                  IsChecked="{Binding IsDrill, Mode=OneWay}"
-                                 ToolTip="{DynamicResource Milling_OpDrillDesc}"
                                  AutomationProperties.AutomationId="milling.radio.drill">
                         <StackPanel Orientation="Horizontal" Margin="0,3">
                             <Image Source="{StaticResource Milling_IconDrill}" Width="26" Height="26"

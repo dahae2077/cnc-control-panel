@@ -54,8 +54,8 @@ public sealed class JsonMacroStore : IMacroStore
     {
         _diagnostics = diagnostics;
         _filePath = filePath ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "GrblPilot",
+            AppContext.BaseDirectory,
+            "config",
             "macros.json");
     }
 

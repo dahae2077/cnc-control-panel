@@ -52,7 +52,7 @@ public class ManualToolChangeScenarioTests : IDisposable
 
         Task run = _runner.StartAsync();
         await WaitForAsync(() => _runner.CurrentLine == 2, "the M6 line must be in flight");
-        _stream.SentCommands.Should().EndWith("T1 M6");
+        _stream.SentCommands.Should().EndWith("N3 T1 M6");
 
         // What the controller reports while the change is pending.
         _stream.SimulateStatusReport("<Tool|MPos:0.000,0.000,0.000|Bf:15,128|FS:0.0,0>");
@@ -72,7 +72,7 @@ public class ManualToolChangeScenarioTests : IDisposable
         await resuming;
         await run;
 
-        _stream.SentCommands.Should().Contain("G0 X5").And.Contain("M2");
+        _stream.SentCommands.Should().Contain("N4 G0 X5").And.Contain("N5 M2");
         _runner.CurrentLine.Should().Be(5);
     }
 

@@ -8,9 +8,11 @@
  */
 
 using System.IO;
+using System.Net.Sockets;
 using System.Windows;
 using GrblPilot.Core.Communication;
 using GrblPilot.Core.Diagnostics;
+using GrblPilot.Core.GCode.Data;
 using GrblPilot.Core.Job;
 using GrblPilot.Core.Protocol;
 using GrblPilot.Infrastructure;
@@ -42,9 +44,6 @@ internal static class DebugAutoConnect
         if (!simulator.GetValue("Enabled", false) || !simulator.GetValue("AutoConnect", false))
             return;
 
-        string host = simulator.GetValue("Host", "localhost");
-        int port = simulator.GetValue("Port", 2324);
-        string fixture = simulator.GetValue("AutoLoadFile", "test_gcode.nc");
         int delayMs = simulator.GetValue("StartupDelayMs", 2000);
 
         _ = Task.Run(async () =>
@@ -54,13 +53,7 @@ internal static class DebugAutoConnect
 
             try
             {
-                // ViewModel state must be mutated on the UI thread. The lambda is cast to Func<Task>
-                // so the InvokeAsync overload that keeps the result is chosen: the Action overload
-                // would silently drop the task and with it any connect failure.
-                Task connected = await Application.Current.Dispatcher.InvokeAsync(
-                    (Func<Task>)(() => ConnectAndLoadAsync(mainVm, services, diagnostics, host, port, fixture)));
-
-                await connected;
+                await RunAsync(config, mainVm, services, diagnostics);
             }
             catch (Exception ex)
             {
@@ -69,22 +62,79 @@ internal static class DebugAutoConnect
         });
     }
 
-    private static async Task ConnectAndLoadAsync(
+    /// <summary>
+    /// Attempts to connect to the configured simulator (if reachable) and returns true when a link
+    /// was established; otherwise injects debug sample data and returns false.
+    /// </summary>
+    public static async Task<bool> RunAsync(
+        IConfiguration config,
+        MainViewModel mainVm,
+        IServiceProvider services,
+        IDiagnosticsService diagnostics)
+    {
+        var simulator = config.GetSection("Simulator");
+        if (!simulator.GetValue("Enabled", false) || !simulator.GetValue("AutoConnect", false))
+            return false;
+
+        string host = simulator.GetValue("Host", "localhost");
+        int port = simulator.GetValue("Port", 2324);
+        string fixture = simulator.GetValue("AutoLoadFile", "test_gcode.nc");
+
+        // Probe off the UI thread first so an absent simulator does not transition the open
+        // connection dialog through Connecting -> Disconnected or stall for a full connect timeout.
+        bool isListening = await IsTcpEndpointListeningAsync(host, port, TimeSpan.FromMilliseconds(250));
+
+        if (Application.Current is null)
+            return false;
+
+        // ViewModel state must be mutated on the UI thread. The lambda is cast to Func<Task<bool>>
+        // so the InvokeAsync overload that keeps the result is chosen: the Action overload
+        // would silently drop the task and with it any connect failure.
+        Task<bool> connected = await Application.Current.Dispatcher.InvokeAsync(
+            (Func<Task<bool>>)(() => ConnectAndLoadAsync(mainVm, services, diagnostics, host, port, fixture, isListening)));
+
+        return await connected;
+    }
+
+    private static async Task<bool> IsTcpEndpointListeningAsync(string host, int port, TimeSpan timeout)
+    {
+        try
+        {
+            using var client = new TcpClient();
+            using var cts = new CancellationTokenSource(timeout);
+            await client.ConnectAsync(host, port, cts.Token).ConfigureAwait(false);
+            return client.Connected;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static async Task<bool> ConnectAndLoadAsync(
         MainViewModel mainVm,
         IServiceProvider services,
         IDiagnosticsService diagnostics,
         string host,
         int port,
-        string fixture)
+        string fixture,
+        bool isListening)
     {
         var connection = mainVm.Connection;
         var comms = services.GetRequiredService<ICommunicationService>();
 
-        // Do not tear down an active connection (e.g. from UDP discovery or the startup dialog).
-        if (connection.IsConnected || comms.ActiveStream?.IsOpen == true)
+        // Do not tear down an active connection or race with an in-progress attempt.
+        if (connection.IsConnected || connection.IsConnecting || comms.ActiveStream?.IsOpen == true)
         {
-            diagnostics.LogTrace("[DEBUG] Already connected; skipping simulator auto-connect.");
-            return;
+            diagnostics.LogTrace("[DEBUG] Already connected or connecting; skipping simulator auto-connect.");
+            return connection.IsConnected || comms.ActiveStream?.IsOpen == true;
+        }
+
+        if (!isListening)
+        {
+            diagnostics.LogWarning("[DEBUG] GrblPilot.Simulator is not listening; injecting debug sample data.");
+            await InjectDebugSampleDataAsync(mainVm, services, diagnostics);
+            return false;
         }
 
         string endpoint = $"{host}:{port}";
@@ -96,8 +146,15 @@ internal static class DebugAutoConnect
         // subscribes to them), so nothing has to be copied across here.
         if (comms.ActiveStream?.IsOpen != true)
         {
-            diagnostics.LogWarning("[DEBUG] GrblPilot.Simulator is not listening; skipping auto-connect.");
-            return;
+            if (connection.IsConnected)
+            {
+                diagnostics.LogTrace("[DEBUG] Already connected; skipping debug sample data injection.");
+                return true;
+            }
+
+            diagnostics.LogWarning("[DEBUG] GrblPilot.Simulator is not listening; injecting debug sample data.");
+            await InjectDebugSampleDataAsync(mainVm, services, diagnostics);
+            return false;
         }
 
         connection.StreamType = StreamType.Tcp;
@@ -107,7 +164,7 @@ internal static class DebugAutoConnect
         await controller.StatusReportAsync(CancellationToken.None);
 
         if (string.IsNullOrWhiteSpace(fixture))
-            return;
+            return true;
 
         string path = Path.IsPathRooted(fixture)
             ? fixture
@@ -116,7 +173,7 @@ internal static class DebugAutoConnect
         if (!File.Exists(path))
         {
             diagnostics.LogWarning($"[DEBUG] Fixture not found: {path} (Simulator:AutoLoadFile)");
-            return;
+            return true;
         }
 
         await mainVm.Job.LoadFileCommand.ExecuteAsync(path);
@@ -127,6 +184,53 @@ internal static class DebugAutoConnect
         // full of the program).
         diagnostics.LogTrace(
             $"[DEBUG] GCode loaded: {services.GetRequiredService<IJobRunner>().TotalLines} lines");
+        return true;
+    }
+
+    private static async Task InjectDebugSampleDataAsync(
+        MainViewModel mainVm,
+        IServiceProvider services,
+        IDiagnosticsService diagnostics)
+    {
+        mainVm.Status.ReportedAxes = "XYZABC";
+
+        var sampleState = new ControllerState
+        {
+            State = ControllerStatus.Idle,
+            IsMachinePosition = false,
+            WorkPosition = new Point6D
+            {
+                X = -1234.123,
+                Y = 1234.123,
+                Z = -1024.125,
+                A = -259.987,
+                B = 259.987,
+                C = 180.5
+            },
+            MachinePosition = new Point6D
+            {
+                X = 1234.123,
+                Y = -1234.123,
+                Z = 1024.125,
+                A = 259.987,
+                B = -259.987,
+                C = -180.5
+            }
+        };
+
+        mainVm.Status.Dro.ApplyReport(sampleState);
+
+        string samplePath = Path.Combine(AppContext.BaseDirectory, "sample_debug_1000.nc");
+        if (File.Exists(samplePath))
+        {
+            await mainVm.Job.LoadFileCommand.ExecuteAsync(samplePath);
+            diagnostics.LogTrace(
+                $"[DEBUG] Sample data injected (XYZABC ±4-digit/±259.987°) + GCode loaded: {services.GetRequiredService<IJobRunner>().TotalLines} lines");
+        }
+        else
+        {
+            diagnostics.LogWarning($"[DEBUG] Sample GCode not found: {samplePath}");
+        }
     }
 #else
     /// <summary>No-op in Release builds.</summary>
@@ -137,5 +241,12 @@ internal static class DebugAutoConnect
         IDiagnosticsService diagnostics)
     {
     }
+
+    /// <summary>No-op in Release builds.</summary>
+    public static Task<bool> RunAsync(
+        IConfiguration config,
+        MainViewModel mainVm,
+        IServiceProvider services,
+        IDiagnosticsService diagnostics) => Task.FromResult(false);
 #endif
 }

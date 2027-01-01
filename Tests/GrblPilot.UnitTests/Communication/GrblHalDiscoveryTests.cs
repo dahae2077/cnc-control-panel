@@ -99,6 +99,25 @@ public class GrblHalDiscoveryTests
         httpOnly.HasConnectablePort.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData("", "192.168.0.32", 23, "grblHAL - 192.168.0.32:23")]
+    [InlineData("   ", "192.168.0.32", 23, "grblHAL - 192.168.0.32:23")]
+    [InlineData("lathe-1", "192.168.0.32", 23, "lathe-1 - 192.168.0.32:23")]
+    [InlineData(" lathe-1 ", "192.168.0.32", 23, "lathe-1 - 192.168.0.32:23")]
+    [InlineData("", "192.168.0.32", 0, "grblHAL - 192.168.0.32")]
+    [InlineData("lathe-1", "192.168.0.32", 0, "lathe-1 - 192.168.0.32")]
+    public void DisplayName_UsesHostOrFallbackAndFormatsIpPort(
+        string host,
+        string ip,
+        int telnetPort,
+        string expected)
+    {
+        var controller = new DiscoveredController(
+            "grblHAL", ip, "", "", "aa:bb:cc:dd:ee:01", host, true, telnetPort, 0, 0, 0);
+
+        controller.DisplayName.Should().Be(expected);
+    }
+
     [Fact]
     public void DeduplicateAndSort_DeduplicatesByMacOrIpAndSortsNumerically()
     {

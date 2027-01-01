@@ -66,6 +66,9 @@ public partial class JogViewModel : ObservableObject
     /// </summary>
     private readonly StatusViewModel _status;
 
+    /// <summary>Unified machine operation state used to gate jogging and probing.</summary>
+    private readonly IMachineOperationState? _operationState;
+
     /// <summary>Predefined jog step distances in mm, in the order the step selector shows them.</summary>
     public static readonly double[] JogSteps = [0.001, 0.01, 0.1, 1.0, 10.0];
 
@@ -101,7 +104,7 @@ public partial class JogViewModel : ObservableObject
 
     /// <summary>
     /// Step selector index that means "move while held". The selector lists it first, so the
-    /// index is the item order declared by <c>JogView.axaml</c> — see <see cref="JogStepIndex"/>.
+    /// index is the item order declared by <c>JogView.xaml</c> — see <see cref="JogStepIndex"/>.
     /// </summary>
     public const int ContinuousIndex = 0;
 
@@ -137,10 +140,30 @@ public partial class JogViewModel : ObservableObject
     /// <paramref name="status"/> owns the machine's axis list, which decides which rotary pairs the
     /// panel lays out.
     /// </summary>
-    public JogViewModel(IControllerProtocol controller, StatusViewModel status)
+    public JogViewModel(IControllerProtocol controller, StatusViewModel status,
+                        IMachineOperationState? operationState = null)
     {
         _controller = controller;
         _status = status;
+        _operationState = operationState;
+
+        if (_operationState is not null)
+        {
+            _operationState.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(IMachineOperationState.CanJog)
+                    or nameof(IMachineOperationState.CanProbe)
+                    or nameof(IMachineOperationState.Current))
+                {
+                    OnPropertyChanged(nameof(IsJogAllowed));
+                    OnPropertyChanged(nameof(IsStepUsable));
+                    OnPropertyChanged(nameof(IsCenterUsable));
+                    OnPropertyChanged(nameof(CanOpenProbing));
+                    JogCenterCommand.NotifyCanExecuteChanged();
+                    OpenProbingCommand.NotifyCanExecuteChanged();
+                }
+            };
+        }
 
         // Which axes a machine has belongs to the machine, not to this panel: StatusViewModel reads
         // it out of the handshake. Re-publish its changes so the A/B/C rows follow (AxisAVisible).
@@ -159,6 +182,18 @@ public partial class JogViewModel : ObservableObject
                 case nameof(StatusViewModel.IsControllerConnected):
                     // The center press moves the machine, so it reads dead while no link can carry it.
                     OnPropertyChanged(nameof(IsCenterUsable));
+                    break;
+                case nameof(StatusViewModel.MaxFeedRate):
+                    OnPropertyChanged(nameof(FeedSliderMaxValue));
+                    OnPropertyChanged(nameof(FeedSliderCustomStopValue));
+                    OnPropertyChanged(nameof(FeedSliderMidLabelText));
+                    OnPropertyChanged(nameof(FeedSliderMaxLabelText));
+                    OnPropertyChanged(nameof(FeedSliderMidPosition));
+                    OnPropertyChanged(nameof(FeedSliderMaxPosition));
+                    OnPropertyChanged(nameof(JogFeedSliderValue));
+                    break;
+                case nameof(StatusViewModel.IsInchMode):
+                    OnPropertyChanged(nameof(StepUnitText));
                     break;
             }
         };
@@ -186,6 +221,8 @@ public partial class JogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsStep01))]
     [NotifyPropertyChangedFor(nameof(IsStep1))]
     [NotifyPropertyChangedFor(nameof(IsStep10))]
+    [NotifyPropertyChangedFor(nameof(JogStepSliderIndex))]
+    [NotifyPropertyChangedFor(nameof(StepDisplayText))]
     private int _jogStepIndex = 1;
 
     partial void OnJogStepIndexChanged(int value)
@@ -244,6 +281,129 @@ public partial class JogViewModel : ObservableObject
     /// <summary>True when the tabbed unified jog pad is showing linear axes (X/Y/Z).</summary>
     public bool IsLinearJogTab => !IsRotaryJogTab;
 
+    /// <summary>
+    /// Discrete slider position (0..5) ordered from finest step to continuous:
+    /// 0=0.001, 1=0.01, 2=0.1, 3=1, 4=10, 5=continuous.
+    /// Custom values entered via the value readout snap the thumb to the nearest preset step.
+    /// </summary>
+    public int JogStepSliderIndex
+    {
+        get
+        {
+            if (IsContinuous)
+                return JogSteps.Length;
+
+            double distance = CurrentStepDistance;
+            int nearest = 0;
+            double bestDiff = double.MaxValue;
+            for (int i = 0; i < JogSteps.Length; i++)
+            {
+                double diff = Math.Abs(JogSteps[i] - distance);
+                if (diff < bestDiff)
+                {
+                    bestDiff = diff;
+                    nearest = i;
+                }
+            }
+
+            return nearest;
+        }
+        set
+        {
+            if (IsEditingCustomStep)
+                IsEditingCustomStep = false;
+
+            int clamped = Math.Clamp(value, 0, JogSteps.Length);
+            JogStepIndex = clamped == JogSteps.Length
+                ? ContinuousIndex
+                : clamped + 1;
+        }
+    }
+
+    /// <summary>Display unit label for the current jog step distance ("mm" or "in").</summary>
+    public string StepUnitText => _status.IsInchMode ? "in" : "mm";
+
+    /// <summary>Formatted numeric step text for the current selection (empty when continuous).</summary>
+    public string StepDisplayText =>
+        IsContinuous ? string.Empty
+        : IsCustomStep ? CustomStepText
+        : CurrentStepDistance > 0 ? CurrentStepDistance.ToString("0.####", CultureInfo.InvariantCulture)
+        : "0";
+
+    /// <summary>Minimum selectable feed rate on the control panel slider (mm/min).</summary>
+    public const double FeedSliderMin = 100.0;
+
+    /// <summary>Maximum selectable feed rate on the control panel slider before the custom stop (mm/min).</summary>
+    public const double FeedSliderMax = 3000.0;
+
+    /// <summary>Step increment on the feed rate slider (mm/min).</summary>
+    public const double FeedSliderStep = 100.0;
+
+    /// <summary>Slider stop immediately after <see cref="FeedSliderMax"/> representing the custom feed rate.</summary>
+    public const double FeedSliderCustomValue = FeedSliderMax + FeedSliderStep;
+
+    /// <summary>
+    /// Effective maximum feed rate on the slider (mm/min). Uses the controller's <c>$110</c>–<c>$112</c>
+    /// maximum when known, falling back to <see cref="FeedSliderMax"/>.
+    /// </summary>
+    public double FeedSliderMaxValue =>
+        _status.MaxFeedRate >= FeedSliderMin ? _status.MaxFeedRate : FeedSliderMax;
+
+    /// <summary>Effective slider maximum including the trailing custom stop.</summary>
+    public double FeedSliderCustomStopValue => FeedSliderMaxValue + FeedSliderStep;
+
+    /// <summary>Compact tick label for the midpoint of the feed slider (e.g. "1.5k", "7.5k").</summary>
+    public string FeedSliderMidLabelText => FormatCompactFeed((FeedSliderMin + FeedSliderMaxValue) * 0.5d);
+
+    /// <summary>Compact tick label for the maximum direct feed rate (e.g. "3k", "15k").</summary>
+    public string FeedSliderMaxLabelText => FormatCompactFeed(FeedSliderMaxValue);
+
+    /// <summary>Normalized tick position (0..1) of the midpoint label along the slider track.</summary>
+    public double FeedSliderMidPosition => 0.5d;
+
+    /// <summary>Normalized tick position (0..1) of the maximum direct feed rate label along the slider track.</summary>
+    public double FeedSliderMaxPosition => 1.0d;
+
+    private static string FormatCompactFeed(double feed) =>
+        feed >= 1000d ? $"{feed / 1000d:0.#}k" : $"{feed:0}";
+
+    /// <summary>
+    /// Feed slider value clamped to <see cref="FeedSliderMin"/>..<see cref="FeedSliderMaxValue"/>.
+    /// Moving the slider never jumps to a separate custom value slot.
+    /// </summary>
+    public double JogFeedSliderValue
+    {
+        get => Math.Clamp(JogFeedRate, FeedSliderMin, FeedSliderMaxValue);
+        set
+        {
+            if (IsEditingCustomFeed)
+                IsEditingCustomFeed = false;
+
+            double snapped = Math.Clamp(
+                Math.Round(value / FeedSliderStep) * FeedSliderStep,
+                FeedSliderMin,
+                FeedSliderMaxValue);
+
+            int presetIdx = FindFeedPresetIndex(snapped);
+            _syncingFeedSlotFromIndex = true;
+            try
+            {
+                JogFeedIndex = presetIdx;
+                JogFeedRate = snapped;
+                ActiveFeedSlotIndex = FindMatchingFeedSlotIndex(snapped);
+            }
+            finally
+            {
+                _syncingFeedSlotFromIndex = false;
+            }
+
+            OnPropertyChanged(nameof(JogFeedSliderValue));
+            OnPropertyChanged(nameof(IsCustomFeed));
+            OnPropertyChanged(nameof(IsFeedSlotCustomSelected));
+            OnPropertyChanged(nameof(IsStepUsable));
+        }
+    }
+
     /// <summary>True when the segmented step selector has 0.01 mm active (index 2).</summary>
     public bool IsStep001 => JogStepIndex == 2;
 
@@ -299,7 +459,9 @@ public partial class JogViewModel : ObservableObject
     [RelayCommand]
     private void BeginEditCustomStep()
     {
-        EditingCustomStepText = CustomStepText;
+        EditingCustomStepText = !IsContinuous && CurrentStepDistance > 0
+            ? CurrentStepDistance.ToString("0.####", CultureInfo.InvariantCulture)
+            : CustomStepText;
         IsEditingCustomStep = true;
     }
 
@@ -316,6 +478,24 @@ public partial class JogViewModel : ObservableObject
         string candidate = EditingCustomStepText?.Trim() ?? string.Empty;
         if (TryParsePositiveStep(candidate, out double parsed))
         {
+            double maxTravel = _status.MaxTravelMm;
+            if (maxTravel > 0d)
+            {
+                double maxAllowed = _status.IsInchMode ? maxTravel / 25.4d : maxTravel;
+                if (parsed > maxAllowed)
+                    parsed = maxAllowed;
+            }
+
+            for (int i = 0; i < JogSteps.Length; i++)
+            {
+                if (Math.Abs(JogSteps[i] - parsed) < 1e-6)
+                {
+                    IsEditingCustomStep = false;
+                    JogStepIndex = i + 1;
+                    return;
+                }
+            }
+
             string normalized = parsed.ToString("0.####", CultureInfo.InvariantCulture);
             CustomStepText = normalized;
             CustomStepCommitted?.Invoke(normalized);
@@ -342,10 +522,13 @@ public partial class JogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CustomStep))]
     [NotifyPropertyChangedFor(nameof(CurrentStepDistance))]
     [NotifyPropertyChangedFor(nameof(IsStepUsable))]
+    [NotifyPropertyChangedFor(nameof(JogStepSliderIndex))]
+    [NotifyPropertyChangedFor(nameof(StepDisplayText))]
     private string _customStepText = DefaultCustomStepValue;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsStepUsable))]
+    [NotifyPropertyChangedFor(nameof(JogFeedSliderValue))]
     private double _jogFeedRate = 1000.0;
 
     private readonly string[] _feedSlotValues = [.. DefaultFeedSlots];
@@ -362,6 +545,7 @@ public partial class JogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsFeed2000))]
     [NotifyPropertyChangedFor(nameof(IsCustomFeed))]
     [NotifyPropertyChangedFor(nameof(IsFeedSlotCustomSelected))]
+    [NotifyPropertyChangedFor(nameof(JogFeedSliderValue))]
     private int _jogFeedIndex = 2;
 
     /// <summary>Active button index on the 5-button feed strip (0..3 configurable slots, 4 custom, -1 none).</summary>
@@ -461,7 +645,9 @@ public partial class JogViewModel : ObservableObject
     [RelayCommand]
     private void BeginEditCustomFeed()
     {
-        EditingCustomFeedText = CustomFeedText;
+        EditingCustomFeedText = JogFeedRate > 0
+            ? JogFeedRate.ToString("0.####", CultureInfo.InvariantCulture)
+            : CustomFeedText;
         IsEditingCustomFeed = true;
     }
 
@@ -478,13 +664,35 @@ public partial class JogViewModel : ObservableObject
         string candidate = EditingCustomFeedText?.Trim() ?? string.Empty;
         if (TryParsePositiveStep(candidate, out double parsed))
         {
-            string normalized = parsed.ToString("0.####", CultureInfo.InvariantCulture);
-            CustomFeedText = normalized;
+            // Clamp to the slider/controller feed rate range (same validation policy as spindle RPM).
+            double clamped = Math.Clamp(parsed, FeedSliderMin, FeedSliderMaxValue);
+            string normalized = clamped.ToString("0.####", CultureInfo.InvariantCulture);
+
+            int presetIdx = FindFeedPresetIndex(clamped);
+            _syncingFeedSlotFromIndex = true;
+            try
+            {
+                CustomFeedText = normalized;
+                JogFeedIndex = presetIdx;
+                JogFeedRate = clamped;
+                ActiveFeedSlotIndex = FindMatchingFeedSlotIndex(clamped);
+            }
+            finally
+            {
+                _syncingFeedSlotFromIndex = false;
+            }
+
             CustomFeedCommitted?.Invoke(normalized);
+            IsEditingCustomFeed = false;
+            OnPropertyChanged(nameof(JogFeedSliderValue));
+            OnPropertyChanged(nameof(IsCustomFeed));
+            OnPropertyChanged(nameof(IsFeedSlotCustomSelected));
+            OnPropertyChanged(nameof(IsStepUsable));
+            return;
         }
 
         IsEditingCustomFeed = false;
-        ActivateFeedSlot(CustomFeedSlotIndex);
+        OnPropertyChanged(nameof(JogFeedSliderValue));
     }
 
     /// <summary>Cancels inline custom feed editing without modifying the current value.</summary>
@@ -498,6 +706,11 @@ public partial class JogViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCenterUsable))]
     private bool _isJogging;
+
+    partial void OnIsJoggingChanged(bool value)
+    {
+        _operationState?.SetJogging(value);
+    }
 
     [ObservableProperty]
     private string _jogAxis = string.Empty;
@@ -525,18 +738,24 @@ public partial class JogViewModel : ObservableObject
     public double CustomStep =>
         TryParsePositiveStep(CustomStepText, out double mm) ? mm : 0.0;
 
-    /// <summary>
-    /// False while the selected step or feed rate cannot move the machine — an empty or non-positive
-    /// custom value, or a non-positive feed rate. The jog buttons are disabled with it, so nothing
-    /// is sent that would do nothing or be rejected by the controller.
-    /// </summary>
-    public bool IsStepUsable => JogFeedRate > 0 && (IsContinuous || CurrentStepDistance > 0);
+    /// <summary>True when jogging is permitted by the unified operation state.</summary>
+    public bool IsJogAllowed => _operationState?.CanJog ?? true;
+
+    /// <summary>True when opening the probing dialog is permitted by the unified operation state.</summary>
+    public bool CanOpenProbing => _operationState?.CanProbe ?? true;
 
     /// <summary>
-    /// Whether the center press can move the machine: a link is open and no jog is already running.
+    /// False while the selected step or feed rate cannot move the machine — an empty or non-positive
+    /// custom value, or a non-positive feed rate — or while the unified operation state forbids jogging.
+    /// The jog buttons are disabled with it, so nothing is sent that would do nothing or be rejected by the controller.
+    /// </summary>
+    public bool IsStepUsable => IsJogAllowed && JogFeedRate > 0 && (IsContinuous || CurrentStepDistance > 0);
+
+    /// <summary>
+    /// Whether the center press can move the machine: a link is open, jogging is allowed, and no jog is already running.
     /// The center move is a real move, so it must not look alive while nothing can carry it.
     /// </summary>
-    public bool IsCenterUsable => _status.IsControllerConnected && !IsJogging;
+    public bool IsCenterUsable => _status.IsControllerConnected && IsJogAllowed && !IsJogging;
 
     /// <summary>
     /// Applies the startup defaults from app configuration. The dialog lists the five preset steps
@@ -727,15 +946,15 @@ public partial class JogViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(text))
             return false;
 
-        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double inv) && inv > 0)
+        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double inv) && inv != 0)
         {
-            mm = inv;
+            mm = Math.Abs(inv);
             return true;
         }
 
-        if (double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out double cur) && cur > 0)
+        if (double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out double cur) && cur != 0)
         {
-            mm = cur;
+            mm = Math.Abs(cur);
             return true;
         }
 
@@ -791,6 +1010,8 @@ public partial class JogViewModel : ObservableObject
         OnPropertyChanged(nameof(IsCustomStep));
         OnPropertyChanged(nameof(IsStepUsable));
         OnPropertyChanged(nameof(IsStepSlotCustomSelected));
+        OnPropertyChanged(nameof(JogStepSliderIndex));
+        OnPropertyChanged(nameof(StepDisplayText));
     }
 
     private int FindMatchingSlotIndex(int jogStepIndex)
@@ -846,7 +1067,7 @@ public partial class JogViewModel : ObservableObject
     public Action? ProbingRequested { get; set; }
 
     /// <summary>The jog panel's probing button — one modal action beside the jog keys.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanOpenProbing))]
     private void OpenProbing() => ProbingRequested?.Invoke();
 
     // ── Which axes the machine has ──────────────────────
@@ -998,7 +1219,7 @@ public partial class JogViewModel : ObservableObject
     /// The distance is the work position the DRO shows, so the button returns to the origin the
     /// operator zeroed. Z is left alone: moving it down to zero would plunge the tool into the work.
     /// </remarks>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsCenterUsable))]
     private async Task JogCenterAsync(CancellationToken ct)
     {
         if (!IsCenterUsable)

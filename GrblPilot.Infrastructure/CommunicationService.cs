@@ -43,11 +43,22 @@ namespace GrblPilot.Infrastructure;
 public interface ICommunicationService
 {
     ICommunicationStream? ActiveStream { get; }
+    bool IsConnecting => false;
     string? LastError { get; }
+    StreamType? LastStreamType => null;
+    string? LastConnectionString => null;
     Task ConnectAsync(StreamType type, string connectionString, CancellationToken ct = default);
     Task DisconnectAsync();
+    Task ReportConnectionLostAsync(string reason) => DisconnectAsync();
     void WriteCommand(string command);
     void WriteByte(byte data);
+
+    /// <summary>Fired when a connection attempt begins.</summary>
+    event EventHandler? Connecting
+    {
+        add { }
+        remove { }
+    }
 
     /// <summary>Fired when a connection is successfully established.</summary>
     event EventHandler? Connected;
@@ -57,6 +68,15 @@ public interface ICommunicationService
     /// failed. Controls that only mean something at the controller key off this.
     /// </summary>
     event EventHandler? Disconnected;
+
+    /// <summary>
+    /// Fired when an active link drops unexpectedly (socket error, EOF, or heartbeat timeout).
+    /// </summary>
+    event EventHandler<string>? ConnectionLost
+    {
+        add { }
+        remove { }
+    }
 }
 
 /// <summary>
@@ -72,9 +92,16 @@ public class CommunicationService : ICommunicationService, IDisposable
     private readonly object _lock = new();
     private readonly SemaphoreSlim _connectGate = new(1, 1);
     private ICommunicationStream? _activeStream;
+    private IConnectionLostNotifier? _activeNotifier;
+    private int _reportingLoss;
+    private volatile bool _isConnecting;
 
+    public bool IsConnecting => _isConnecting;
+
+    public event EventHandler? Connecting;
     public event EventHandler? Connected;
     public event EventHandler? Disconnected;
+    public event EventHandler<string>? ConnectionLost;
 
     public CommunicationService(IEnumerable<IStreamConnector> connectors, IControllerProtocol controller)
     {
@@ -89,19 +116,27 @@ public class CommunicationService : ICommunicationService, IDisposable
     }
 
     public string? LastError { get; private set; }
+    public StreamType? LastStreamType { get; private set; }
+    public string? LastConnectionString { get; private set; }
 
     public async Task ConnectAsync(StreamType type, string connectionString, CancellationToken ct = default)
     {
         await _connectGate.WaitAsync(ct).ConfigureAwait(false);
+        bool connected = false;
         try
         {
             DisconnectCore();
             LastError = null;
+            _reportingLoss = 0;
+
+            _isConnecting = true;
+            Connecting?.Invoke(this, EventArgs.Empty);
 
             IStreamConnector? connector = _connectors.FirstOrDefault(c => c.Type == type);
             if (connector is null)
             {
                 LastError = $"No connector is registered for {type}.";
+                _isConnecting = false;
                 Disconnected?.Invoke(this, EventArgs.Empty);
                 return;
             }
@@ -117,15 +152,27 @@ public class CommunicationService : ICommunicationService, IDisposable
             {
                 ActiveStream?.Dispose();
                 ActiveStream = null;
+                _controller.SetStream(new NullCommunicationStream());
+                _isConnecting = false;
                 Disconnected?.Invoke(this, EventArgs.Empty);
             }
             else if (ActiveStream != null)
             {
+                LastStreamType = type;
+                LastConnectionString = connectionString;
+                AttachNotifier(ActiveStream);
+                _isConnecting = false;
+                connected = true;
                 Connected?.Invoke(this, EventArgs.Empty);
             }
         }
         finally
         {
+            if (!connected && _isConnecting)
+            {
+                _isConnecting = false;
+                Disconnected?.Invoke(this, EventArgs.Empty);
+            }
             _connectGate.Release();
         }
     }
@@ -143,15 +190,78 @@ public class CommunicationService : ICommunicationService, IDisposable
         }
     }
 
-    private void DisconnectCore()
+    public async Task ReportConnectionLostAsync(string reason)
     {
+        if (Interlocked.Exchange(ref _reportingLoss, 1) != 0)
+            return;
+
+        await _connectGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            bool hadActive;
+            lock (_lock)
+                hadActive = _activeStream is not null;
+
+            if (!hadActive)
+                return;
+
+            LastError = reason;
+            DisconnectCore(raiseDisconnected: false);
+            ConnectionLost?.Invoke(this, reason);
+            Disconnected?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            _connectGate.Release();
+        }
+    }
+
+    private void AttachNotifier(ICommunicationStream stream)
+    {
+        DetachNotifier();
+        if (stream is IConnectionLostNotifier notifier)
+        {
+            _activeNotifier = notifier;
+            notifier.ConnectionLost += OnStreamConnectionLost;
+        }
+    }
+
+    private void DetachNotifier()
+    {
+        IConnectionLostNotifier? notifier;
         lock (_lock)
         {
-            _activeStream?.Dispose();
+            notifier = _activeNotifier;
+            _activeNotifier = null;
+        }
+
+        if (notifier is not null)
+            notifier.ConnectionLost -= OnStreamConnectionLost;
+    }
+
+    private void OnStreamConnectionLost(object? sender, string reason)
+    {
+        _ = Task.Run(() => ReportConnectionLostAsync(reason));
+    }
+
+    private void DisconnectCore(bool raiseDisconnected = true)
+    {
+        ICommunicationStream? stream;
+        lock (_lock)
+        {
+            stream = _activeStream;
             _activeStream = null;
         }
 
-        Disconnected?.Invoke(this, EventArgs.Empty);
+        DetachNotifier();
+
+        // Detach the protocol from the dying stream and cancel any pending command waiters
+        // before disposing the socket so stale commands cannot leak into a future session.
+        _controller.SetStream(new NullCommunicationStream());
+        stream?.Dispose();
+
+        if (raiseDisconnected && stream is not null)
+            Disconnected?.Invoke(this, EventArgs.Empty);
     }
 
     public void WriteCommand(string command)

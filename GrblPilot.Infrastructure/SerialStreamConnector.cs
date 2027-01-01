@@ -23,7 +23,17 @@ public sealed class SerialStreamConnector : IStreamConnector
                                                Action<ICommunicationStream> subscribe,
                                                CancellationToken ct)
     {
-        var stream = (SerialCommunicationStream)_factory.CreateSerial(connectionString);
+        string portName = connectionString;
+        int baudRate = 115200;
+
+        int colon = connectionString.LastIndexOf(':');
+        if (colon > 0 && int.TryParse(connectionString[(colon + 1)..], out int parsedBaud) && parsedBaud > 0)
+        {
+            portName = connectionString[..colon];
+            baudRate = parsedBaud;
+        }
+
+        var stream = (SerialCommunicationStream)_factory.CreateSerial(portName, baudRate);
 
         // The port is already open and reading: subscribe before anything else can arrive.
         subscribe(stream);

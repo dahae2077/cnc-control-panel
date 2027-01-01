@@ -48,14 +48,16 @@ public class ResponseBuilder
         double wcoX = _machine.WorkOffsetX + _machine.G92OffsetX;
         double wcoY = _machine.WorkOffsetY + _machine.G92OffsetY;
         double wcoZ = _machine.WorkOffsetZ + _machine.G92OffsetZ + _machine.ToolLengthOffset;
+        int axes = Math.Clamp(_config.Axes, 3, 6);
+        string extraAxes = axes > 3 ? string.Concat(Enumerable.Repeat(",0.000", axes - 3)) : string.Empty;
 
         string acc = BuildAccessoryString();
 
         return string.Create(CultureInfo.InvariantCulture,
-            $"<{state}|MPos:{_machine.X:F3},{_machine.Y:F3},{_machine.Z:F3}" +
+            $"<{state}|MPos:{_machine.X:F3},{_machine.Y:F3},{_machine.Z:F3}{extraAxes}" +
             $"|Bf:{_machine.PlanBufferAvailable},{_machine.RxBufferAvailable}" +
             $"|FS:{_machine.FeedRate:F1},{_machine.SpindleRPM}" +
-            $"|WCO:{wcoX:F3},{wcoY:F3},{wcoZ:F3}" +
+            $"|WCO:{wcoX:F3},{wcoY:F3},{wcoZ:F3}{extraAxes}" +
             $"|Ov:{_machine.FeedOverride},{_machine.RapidOverride},{_machine.SpindleOverride}" +
             $"|A:{acc}>");
     }
@@ -78,11 +80,13 @@ public class ResponseBuilder
     {
         get
         {
+            int axes = Math.Clamp(_config.Axes, 3, 6);
+            string axisLetters = "XYZABC"[..axes];
             var lines = new List<string>
             {
                 $"[VER:{_config.FirmwareVersion}.{_config.FirmwareBuild}:{_config.Identity}]",
-                $"[AXS:{_config.Axes}:XYZ]",
-                $"[OPT:VZ,{_config.PlanBufferSize},{_config.RxBufferSize},{_config.Axes}]",
+                $"[AXS:{axes}:{axisLetters}]",
+                $"[OPT:VZ,{_config.PlanBufferSize},{_config.RxBufferSize},{axes}]",
                 "[NEWOPT:ENUMS,EXPR,TC,ES,RT-,HOME]",
                 $"[FIRMWARE:{_config.Identity}]"
             };

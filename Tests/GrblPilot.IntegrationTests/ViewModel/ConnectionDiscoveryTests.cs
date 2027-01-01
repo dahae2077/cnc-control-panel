@@ -229,16 +229,9 @@ public class ConnectionDiscoveryTests
     }
 
     [Fact]
-    public async Task DiscoverCommand_SingleConnectableBoard_ConnectsAndClosesDialog()
+    public async Task DiscoverCommand_SingleConnectableBoard_DoesNotAutoConnect()
     {
         var comm = Substitute.For<ICommunicationService>();
-        comm.ConnectAsync(StreamType.Tcp, "192.168.0.50:23", Arg.Any<CancellationToken>())
-            .Returns(_ =>
-            {
-                comm.Connected += Raise.Event();
-                return Task.CompletedTask;
-            });
-
         var discovery = Substitute.For<IGrblHalDiscoveryService>();
         discovery.DiscoverAsync(Arg.Any<TimeSpan?>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns([TelnetBoard]);
@@ -249,10 +242,11 @@ public class ConnectionDiscoveryTests
 
         await vm.DiscoverCommand.ExecuteAsync(null);
 
-        vm.IsConnected.Should().BeTrue();
-        closed.Should().BeTrue();
+        vm.IsConnected.Should().BeFalse();
+        closed.Should().BeFalse();
+        vm.DiscoveredControllers.Should().ContainSingle().Which.Should().Be(TelnetBoard);
         vm.SelectedDiscoveredController.Should().Be(TelnetBoard);
-        await comm.Received(1).ConnectAsync(StreamType.Tcp, "192.168.0.50:23", Arg.Any<CancellationToken>());
+        await comm.DidNotReceiveWithAnyArgs().ConnectAsync(default, default!, default);
     }
 
     [Fact]
@@ -272,11 +266,9 @@ public class ConnectionDiscoveryTests
     }
 
     [Fact]
-    public async Task Polling_SingleBoardFailure_AttemptsAutoConnectOnlyOncePerSession()
+    public async Task Polling_SingleBoard_NeverAutoConnects()
     {
         var comm = Substitute.For<ICommunicationService>();
-        comm.LastError.Returns("Connection refused");
-
         var discovery = Substitute.For<IGrblHalDiscoveryService>();
         int callCount = 0;
         var secondScanDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -303,6 +295,6 @@ public class ConnectionDiscoveryTests
         }
 
         vm.IsConnected.Should().BeFalse();
-        await comm.Received(1).ConnectAsync(StreamType.Tcp, "192.168.0.50:23", Arg.Any<CancellationToken>());
+        await comm.DidNotReceiveWithAnyArgs().ConnectAsync(default, default!, default);
     }
 }

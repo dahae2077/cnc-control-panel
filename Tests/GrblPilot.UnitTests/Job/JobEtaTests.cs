@@ -163,4 +163,24 @@ public class JobEtaTests
         sample.HasEstimate.Should().BeTrue("half of a two-second program is as much as the gate can ask");
         sample.Remaining.TotalSeconds.Should().BeApproximately(2d, 1e-6, "1 s of work left at the measured rate of 2");
     }
+
+    [Fact]
+    public void SetOverrides_ScalesFeedAndRapidSeparately_AndUpdatesImmediately()
+    {
+        // Line 0: 10s feed (already done), Line 1: 60s feed, Line 2: 20s rapid
+        var estimate = new JobTimeEstimate(feedSeconds: [10d, 60d, 0d], rapidSeconds: [0d, 0d, 20d]);
+        var eta = new JobEta(estimate);
+
+        JobEtaSample initial = eta.Update(10d, 1); // measured rate = 1.0
+        initial.Remaining.TotalSeconds.Should().BeApproximately(80d, 1e-6);
+
+        // 50% feed override doubles the remaining 60s feed (120s), leaving the 20s rapid unchanged -> 140s
+        eta.SetOverrides(feedOverridePercent: 50, rapidOverridePercent: 100);
+        eta.Sample.Remaining.TotalSeconds.Should().BeApproximately(140d, 1e-6);
+
+        // 25% rapid override quadruples the remaining 20s rapid (80s) -> 120 + 80 = 200s
+        eta.SetOverrides(feedOverridePercent: 50, rapidOverridePercent: 25);
+        eta.Sample.Remaining.TotalSeconds.Should().BeApproximately(200d, 1e-6);
+        eta.Sample.Total.TotalSeconds.Should().BeApproximately(210d, 1e-6);
+    }
 }

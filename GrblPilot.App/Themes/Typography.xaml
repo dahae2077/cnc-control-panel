@@ -13,13 +13,15 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
-    <!-- ── Semantic font-size tokens ── -->
-    <sys:Double x:Key="AppFontSizeCaption">14</sys:Double>
-    <sys:Double x:Key="AppFontSizeSmall">15</sys:Double>
-    <sys:Double x:Key="AppFontSizeBody">17</sys:Double>
-    <sys:Double x:Key="AppFontSizeSubhead">18</sys:Double>
+    <!-- ── Semantic font-size tokens (70+ senior FHD touch panel) ── -->
+    <sys:Double x:Key="AppFontSizeCaption">13.5</sys:Double>
+    <sys:Double x:Key="AppFontSizeSmall">14.5</sys:Double>
+    <sys:Double x:Key="AppFontSizeBody">15.5</sys:Double>
+    <sys:Double x:Key="AppFontSizeSubhead">17</sys:Double>
     <sys:Double x:Key="AppFontSizeTitle">20</sys:Double>
-    <sys:Double x:Key="AppFontSizeDisplay">23</sys:Double>
-    <sys:Double x:Key="AppFontSizeDro">28</sys:Double>
+    <sys:Double x:Key="AppFontSizeDisplay">24</sys:Double>
+    <sys:Double x:Key="AppFontSizeDro">34</sys:Double>
+    <sys:Double x:Key="AppFontSizeModalTitle">38</sys:Double>
+    <sys:Double x:Key="AppFontSizeModalButton">22</sys:Double>
 
 </ResourceDictionary>

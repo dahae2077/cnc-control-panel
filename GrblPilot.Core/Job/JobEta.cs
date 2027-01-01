@@ -57,6 +57,8 @@ public sealed class JobEta
     private double _rate;               // real seconds per estimated second; 0 until measured
     private double _lastElapsed = -1d;
     private int _lastLines = -1;
+    private int _feedOverridePercent = 100;
+    private int _rapidOverridePercent = 100;
     private JobEtaSample _sample = JobEtaSample.Pending;
 
     public JobEta(JobTimeEstimate estimate) =>
@@ -75,6 +77,28 @@ public sealed class JobEta
         _lastElapsed = -1d;
         _lastLines = -1;
         _sample = JobEtaSample.Pending;
+    }
+
+    /// <summary>
+    /// Apply active feed and rapid override percentages immediately to the remaining-time prediction.
+    /// </summary>
+    public void SetOverrides(int feedOverridePercent, int rapidOverridePercent)
+    {
+        int feed = feedOverridePercent > 0 ? feedOverridePercent : 100;
+        int rapid = rapidOverridePercent > 0 ? rapidOverridePercent : 100;
+        if (feed == _feedOverridePercent && rapid == _rapidOverridePercent)
+            return;
+
+        _feedOverridePercent = feed;
+        _rapidOverridePercent = rapid;
+
+        if (_sample.HasEstimate && _lastLines >= 0 && _lastElapsed >= 0d)
+        {
+            double remaining = _estimate.RemainingSeconds(_lastLines, _feedOverridePercent, _rapidOverridePercent) * _rate;
+            _sample = new JobEtaSample(true,
+                TimeSpan.FromSeconds(remaining),
+                TimeSpan.FromSeconds(_lastElapsed + remaining));
+        }
     }
 
     /// <summary>
@@ -108,7 +132,7 @@ public sealed class JobEta
             : _rate + (ObservationWeight *
                        (Math.Clamp(observed, _rate / RateChangeLimit, _rate * RateChangeLimit) - _rate));
 
-        double remaining = Math.Max(0d, _estimate.TotalSeconds - done) * _rate;
+        double remaining = _estimate.RemainingSeconds(completedLines, _feedOverridePercent, _rapidOverridePercent) * _rate;
 
         return _sample = new JobEtaSample(true,
             TimeSpan.FromSeconds(remaining),

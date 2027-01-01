@@ -53,8 +53,8 @@ public sealed partial class DiagnosticReportBundle
     public string SourceLabel => Source switch
     {
         DiagnosticReportSource.Firmware => "펌웨어 진단",
-        DiagnosticReportSource.App => "제어 프로그램 오류",
-        _ => "펌웨어 + 제어 프로그램 통합"
+        DiagnosticReportSource.App => "조작반 오류",
+        _ => "제어기 + 조작반 통합"
     };
 
     public bool HasAbnormalFirmwareReset() => HasAbnormalFirmwareReset(FirmwareDiag);
@@ -154,8 +154,8 @@ public sealed partial class DiagnosticReportBundle
         byte[]? ToBytes(string? s) => s is null ? null : utf8.GetBytes(s);
 
         yield return ("manifest.json", "메타데이터 (버전/OS/메모/동의)", ToBytes(BuildManifestPreview()), "생성됨");
-        yield return ("app/exception.txt", "제어 프로그램 예외 (StackTrace)", ToBytes(UnhandledExceptionText), "없음");
-        yield return ("app/app_log.txt", $"제어 프로그램 로그 ({AppLogEntries.Count}줄)",
+        yield return ("app/exception.txt", "조작반 예외 (StackTrace)", ToBytes(UnhandledExceptionText), "없음");
+        yield return ("app/app_log.txt", $"조작반 로그 ({AppLogEntries.Count}줄)",
             AppLogEntries.Count > 0 ? ToBytes(string.Join(Environment.NewLine, AppLogEntries)) : null, "없음");
         yield return ("app/comm_trace.txt", $"송수신 통신 로그 ({CommTraceEntries.Count}줄)",
             CommTraceEntries.Count > 0 ? ToBytes(string.Join(Environment.NewLine, CommTraceEntries)) : null, "없음");

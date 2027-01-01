@@ -1,13 +1,13 @@
 {
   "GrblPilot.Simulator": {
     "Port": 2323,
-    "Axes": 3,
+    "Axes": 6,
     "MaxTravelX": 300.0,
     "MaxTravelY": 200.0,
     "MaxTravelZ": 100.0,
     "MaxFeedRate": 2000.0,
     "RapidFeedRate": 5000.0,
-    "SpindleMaxRPM": 12000,
+    "SpindleMaxRPM": 24000,
     "PlanBufferSize": 15,
     "RxBufferSize": 128,
     "FirmwareVersion": "1.1f",

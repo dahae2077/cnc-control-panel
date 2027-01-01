@@ -9,6 +9,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GrblPilot.Core.Protocol;
+using GrblPilot.UI.Services;
 
 namespace GrblPilot.UI.Features.MachineStatus;
 
@@ -54,14 +55,38 @@ public partial class OverrideViewModel : ObservableObject
     private static readonly int[] RapidStops = [25, 50, 100];
 
     private readonly IControllerProtocol _controller;
+    private readonly IMachineOperationState? _operationState;
 
     private OverridePending _feedPending, _rapidPending, _spindlePending;
     private bool _mirroring;
 
     private int _feedOverride = 100, _rapidOverride = 100, _spindleOverride = 100;
 
-    public OverrideViewModel(IControllerProtocol controller) =>
+    public OverrideViewModel(IControllerProtocol controller, IMachineOperationState? operationState = null)
+    {
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
+        _operationState = operationState;
+
+        if (_operationState is not null)
+        {
+            _operationState.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(IMachineOperationState.CanAdjustOverrides)
+                    or nameof(IMachineOperationState.Current))
+                {
+                    OnPropertyChanged(nameof(CanAdjustOverrides));
+                    StepFeedOverrideCommand.NotifyCanExecuteChanged();
+                    ResetFeedOverrideCommand.NotifyCanExecuteChanged();
+                    SetRapidOverrideCommand.NotifyCanExecuteChanged();
+                    StepSpindleOverrideCommand.NotifyCanExecuteChanged();
+                    ResetSpindleOverrideCommand.NotifyCanExecuteChanged();
+                }
+            };
+        }
+    }
+
+    /// <summary>True when feed/rapid/spindle overrides may be adjusted in the current operation state.</summary>
+    public bool CanAdjustOverrides => _operationState?.CanAdjustOverrides ?? true;
 
     /// <summary>Feed rate the controller reports: mm/min, or in/min while it is in G20.</summary>
     [ObservableProperty]
@@ -77,7 +102,11 @@ public partial class OverrideViewModel : ObservableObject
             int previous = _feedOverride;
 
             if (!SetProperty(ref _feedOverride, dialled, nameof(FeedOverride)))
+            {
+                if (dialled != value)
+                    OnPropertyChanged(nameof(FeedOverride));
                 return;
+            }
 
             OnPropertyChanged(nameof(IsFeedOverridden));
 
@@ -141,7 +170,11 @@ public partial class OverrideViewModel : ObservableObject
             int previous = _spindleOverride;
 
             if (!SetProperty(ref _spindleOverride, dialled, nameof(SpindleOverride)))
+            {
+                if (dialled != value)
+                    OnPropertyChanged(nameof(SpindleOverride));
                 return;
+            }
 
             OnPropertyChanged(nameof(IsSpindleOverridden));
 
@@ -158,31 +191,31 @@ public partial class OverrideViewModel : ObservableObject
     /// <summary>True when spindle override is not at the default 100%.</summary>
     public bool IsSpindleOverridden => _spindleOverride != FullPercent;
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanAdjustOverrides))]
     private void StepFeedOverride(string? delta)
     {
         if (int.TryParse(delta, out int step))
             FeedOverride += step;
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanAdjustOverrides))]
     private void ResetFeedOverride() => FeedOverride = FullPercent;
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanAdjustOverrides))]
     private void SetRapidOverride(string? value)
     {
         if (int.TryParse(value, out int target))
             RapidOverride = target;
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanAdjustOverrides))]
     private void StepSpindleOverride(string? delta)
     {
         if (int.TryParse(delta, out int step))
             SpindleOverride += step;
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanAdjustOverrides))]
     private void ResetSpindleOverride() => SpindleOverride = FullPercent;
 
     /// <summary>

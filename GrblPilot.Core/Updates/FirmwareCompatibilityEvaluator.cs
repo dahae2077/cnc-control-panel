@@ -58,7 +58,7 @@ public static class FirmwareCompatibilityEvaluator
                 FirmwareCompatibilityLevel.Incompatible,
                 $"펌웨어 제어 프로토콜이 현재 앱보다 신형입니다 (PROTO:{identity.ControlProtocolVersion}, 최대 지원: {options.MaxSupportedProto}).",
                 [],
-                "제어기 앱 업데이트",
+                "조작반 업데이트",
                 RequiresAppUpdate: true);
         }
 

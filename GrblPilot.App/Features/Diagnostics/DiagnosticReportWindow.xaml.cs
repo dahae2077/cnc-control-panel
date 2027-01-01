@@ -59,7 +59,11 @@ public partial class DiagnosticReportWindow : Window
         EntriesList.ItemsSource = _bundle.GetPackageEntries();
     }
 
-    private void OnEntryDoubleClick(object sender, MouseButtonEventArgs e)
+    private void OnEntryDoubleClick(object sender, MouseButtonEventArgs e) => OpenSelectedEntry();
+
+    private void OnOpenSelectedClick(object sender, RoutedEventArgs e) => OpenSelectedEntry();
+
+    private void OpenSelectedEntry()
     {
         if (EntriesList.SelectedItem is not DiagnosticPackageEntry entry)
             return;

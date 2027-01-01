@@ -69,7 +69,6 @@
                         <RadioButton GroupName="latheAction" Style="{StaticResource TouchRadio}"
                                      Command="{Binding Palette.SelectActionCommand}" CommandParameter="Facing"
                                      IsChecked="{Binding Palette.IsFacing, Mode=OneWay}"
-                                     ToolTip="{DynamicResource Lathe_OpFacingDesc}"
                                      AutomationProperties.AutomationId="lathe.radio.facing">
                             <StackPanel Orientation="Horizontal" Margin="0,4">
                                 <Image Source="{StaticResource Lathe_IconFacing}" Width="34" Height="34"
@@ -84,7 +83,6 @@
                         <RadioButton GroupName="latheAction" Style="{StaticResource TouchRadio}"
                                      Command="{Binding Palette.SelectActionCommand}" CommandParameter="Turning"
                                      IsChecked="{Binding Palette.IsTurning, Mode=OneWay}"
-                                     ToolTip="{DynamicResource Lathe_OpTurningDesc}"
                                      AutomationProperties.AutomationId="lathe.radio.turning">
                             <StackPanel Orientation="Horizontal" Margin="0,4">
                                 <Image Source="{StaticResource Lathe_IconTurning}" Width="34" Height="34"
@@ -99,7 +97,6 @@
                         <RadioButton GroupName="latheAction" Style="{StaticResource TouchRadio}"
                                      Command="{Binding Palette.SelectActionCommand}" CommandParameter="Profiling"
                                      IsChecked="{Binding Palette.IsProfiling, Mode=OneWay}"
-                                     ToolTip="{DynamicResource Lathe_OpProfilingDesc}"
                                      AutomationProperties.AutomationId="lathe.radio.profiling">
                             <StackPanel Orientation="Horizontal" Margin="0,4">
                                 <Image Source="{StaticResource Lathe_IconProfiling}" Width="34" Height="34"
@@ -114,7 +111,6 @@
                         <RadioButton GroupName="latheAction" Style="{StaticResource TouchRadio}"
                                      Command="{Binding Palette.SelectActionCommand}" CommandParameter="Grooving"
                                      IsChecked="{Binding Palette.IsGrooving, Mode=OneWay}"
-                                     ToolTip="{DynamicResource Lathe_OpGroovingDesc}"
                                      AutomationProperties.AutomationId="lathe.radio.grooving">
                             <StackPanel Orientation="Horizontal" Margin="0,4">
                                 <Image Source="{StaticResource Lathe_IconGrooving}" Width="34" Height="34"
@@ -129,7 +125,6 @@
                         <RadioButton GroupName="latheAction" Style="{StaticResource TouchRadio}"
                                      Command="{Binding Palette.SelectActionCommand}" CommandParameter="Boring"
                                      IsChecked="{Binding Palette.IsBoring, Mode=OneWay}"
-                                     ToolTip="{DynamicResource Lathe_OpBoringDesc}"
                                      AutomationProperties.AutomationId="lathe.radio.boring">
                             <StackPanel Orientation="Horizontal" Margin="0,4">
                                 <Image Source="{StaticResource Lathe_IconBoring}" Width="34" Height="34"
@@ -144,7 +139,6 @@
                         <RadioButton GroupName="latheAction" Style="{StaticResource TouchRadio}"
                                      Command="{Binding Palette.SelectActionCommand}" CommandParameter="Threading"
                                      IsChecked="{Binding Palette.IsThreading, Mode=OneWay}"
-                                     ToolTip="{DynamicResource Lathe_OpThreadingDesc}"
                                      AutomationProperties.AutomationId="lathe.radio.threading">
                             <StackPanel Orientation="Horizontal" Margin="0,4">
                                 <Image Source="{StaticResource Lathe_IconThreading}" Width="34" Height="34"
@@ -225,13 +219,11 @@
                         <Button Content="{DynamicResource Lathe_RunAll}"
                                 Command="{Binding Run.RunAllCommand}"
                                 Style="{StaticResource TouchButton}"
-                                ToolTip="{DynamicResource Lathe_RunAllTip}"
                                 HorizontalAlignment="Left"
                                 AutomationProperties.AutomationId="lathe.button.runAll" />
                         <Button Content="{DynamicResource Lathe_Load}"
                                 Command="{Binding Run.LoadIntoJobCommand}"
                                 Style="{StaticResource TouchButton}" Margin="0,6,0,0"
-                                ToolTip="{DynamicResource Lathe_LoadTip}"
                                 HorizontalAlignment="Left"
                                 AutomationProperties.AutomationId="lathe.button.load" />
                         <Button Content="{DynamicResource Lathe_ClearSteps}"

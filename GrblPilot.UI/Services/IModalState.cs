@@ -21,14 +21,30 @@ namespace GrblPilot.UI.Services;
 /// </remarks>
 public interface IModalState
 {
-    /// <summary>Whether at least one modal window is currently open.</summary>
+    /// <summary>
+    /// Whether at least one modal window is currently open (including self-dimming overlays).
+    /// Drives the shell's shared background blur.
+    /// </summary>
     bool IsModalOpen { get; }
 
-    /// <summary>Raised when <see cref="IsModalOpen"/> may have changed.</summary>
+    /// <summary>
+    /// Whether at least one modal window requiring the shell's dimming veil is currently open.
+    /// False when only self-dimming overlays (e.g. Aurora popups) are up, avoiding double dimming.
+    /// </summary>
+    bool IsModalVeilVisible { get; }
+
+    /// <summary>Raised when <see cref="IsModalOpen"/> or <see cref="IsModalVeilVisible"/> may have changed.</summary>
     event EventHandler? Changed;
 
     /// <summary>
-    /// Marks a modal window as open. Dispose the returned token when it closes.
+    /// Marks a modal window as open with both background blur and the shell dimming veil.
+    /// Dispose the returned token when it closes.
     /// </summary>
     IDisposable Begin();
+
+    /// <summary>
+    /// Marks a self-dimming modal overlay as open: requests the shell's shared background blur
+    /// without raising the separate shell dimming veil. Dispose the returned token when it closes.
+    /// </summary>
+    IDisposable BeginBlurOnly();
 }

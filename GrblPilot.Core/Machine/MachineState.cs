@@ -54,6 +54,7 @@ public class MachineState : IMachineState
     private Point6D _maxTravel;
     private double _spindleMinRPM;
     private double _spindleMaxRPM;
+    private double _maxFeedRate;
     private double _feedRate;
     private double _spindleRPM;
     private double _feedOverride = 100d;
@@ -90,6 +91,9 @@ public class MachineState : IMachineState
 
     /// <inheritdoc/>
     public double SpindleMaxRPM => _spindleMaxRPM;
+
+    /// <inheritdoc/>
+    public double MaxFeedRate => _maxFeedRate;
 
     /// <inheritdoc/>
     public double FeedRate => _feedRate;
@@ -185,6 +189,12 @@ public class MachineState : IMachineState
     {
         _spindleMinRPM = minRPM;
         _spindleMaxRPM = maxRPM;
+    }
+
+    /// <inheritdoc/>
+    public void SetMaxFeedRate(double maxFeedRate)
+    {
+        _maxFeedRate = maxFeedRate;
     }
 
     /// <inheritdoc/>

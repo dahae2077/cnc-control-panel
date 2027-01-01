@@ -150,13 +150,14 @@ internal sealed partial class ViewerProgram : ObservableObject, IDisposable
 
         if (lines.Count == 0)
         {
+            Interlocked.Increment(ref _loadGeneration);
             _dispatcher.Post(Clear);
             return;
         }
 
         // Two loads in flight must not race: the later file wins, and the earlier one is dropped when it
         // finishes.
-        int generation = ++_loadGeneration;
+        int generation = Interlocked.Increment(ref _loadGeneration);
 
         ToolpathGeometry geometry;
         try
@@ -170,7 +171,7 @@ internal sealed partial class ViewerProgram : ObservableObject, IDisposable
             return;
         }
 
-        if (generation != _loadGeneration)
+        if (generation != Volatile.Read(ref _loadGeneration))
             return;
 
         // This runs on the streaming thread: the snapshot is only published on the UI thread.

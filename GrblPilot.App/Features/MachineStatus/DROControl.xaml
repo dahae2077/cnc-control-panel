@@ -38,7 +38,6 @@
                 </Border>
                 <Button Grid.Row="0" Grid.Column="2" Content="0" Style="{StaticResource DroZeroButton}"
                         Command="{Binding ZeroXCommand}"
-                        ToolTip="{DynamicResource DRO_ZeroX}"
                         AutomationProperties.AutomationId="dro.button.zero.x" />
 
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposX, StringFormat='M  {0:F3}'}"
@@ -72,7 +71,6 @@
                 </Border>
                 <Button Grid.Row="0" Grid.Column="2" Content="0" Style="{StaticResource DroZeroButton}"
                         Command="{Binding ZeroYCommand}"
-                        ToolTip="{DynamicResource DRO_ZeroY}"
                         AutomationProperties.AutomationId="dro.button.zero.y" />
 
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposY, StringFormat='M  {0:F3}'}"
@@ -106,7 +104,6 @@
                 </Border>
                 <Button Grid.Row="0" Grid.Column="2" Content="0" Style="{StaticResource DroZeroButton}"
                         Command="{Binding ZeroZCommand}"
-                        ToolTip="{DynamicResource DRO_ZeroZ}"
                         AutomationProperties.AutomationId="dro.button.zero.z" />
 
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposZ, StringFormat='M  {0:F3}'}"
@@ -142,7 +139,6 @@
                 <Button Grid.Row="0" Grid.Column="2" Content="0" Style="{StaticResource DroZeroButton}"
                         Width="46" Height="46"
                         Command="{Binding ZeroACommand}"
-                        ToolTip="{DynamicResource DRO_ZeroA}"
                         AutomationProperties.AutomationId="dro.button.zero.a" />
 
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposA, StringFormat='M  {0:F3}'}"
@@ -178,7 +174,6 @@
                 <Button Grid.Row="0" Grid.Column="2" Content="0" Style="{StaticResource DroZeroButton}"
                         Width="46" Height="46"
                         Command="{Binding ZeroBCommand}"
-                        ToolTip="{DynamicResource DRO_ZeroB}"
                         AutomationProperties.AutomationId="dro.button.zero.b" />
 
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposB, StringFormat='M  {0:F3}'}"
@@ -214,7 +209,6 @@
                 <Button Grid.Row="0" Grid.Column="2" Content="0" Style="{StaticResource DroZeroButton}"
                         Width="46" Height="46"
                         Command="{Binding ZeroCCommand}"
-                        ToolTip="{DynamicResource DRO_ZeroC}"
                         AutomationProperties.AutomationId="dro.button.zero.c" />
 
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Dro.MposC, StringFormat='M  {0:F3}'}"

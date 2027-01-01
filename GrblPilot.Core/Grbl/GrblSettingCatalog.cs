@@ -204,6 +204,14 @@ public static class GrblSettingCatalog
     /// <summary>Returns true if a setting ID should be hidden from the controller settings UI.</summary>
     public static bool IsHidden(int id) => HiddenSettingIds.Contains(id);
 
+    private static readonly HashSet<int> DetailSettingIds =
+    [
+        301, 302, 303, 304, 305, // Network detail settings collapsed by default.
+    ];
+
+    /// <summary>Returns true if a setting ID belongs in the collapsible Detail settings section.</summary>
+    public static bool IsDetailSetting(int id) => DetailSettingIds.Contains(id);
+
     private static readonly HashSet<int> BooleanSettingIds =
     [
         6, 13, 19, 20, 39, 40, 62, 64, 384, 484, 485, 534,
@@ -740,8 +748,8 @@ public static class GrblSettingCatalog
                 "Bitmask locking coordinate systems against accidental changes (1=G59.1, 2=G59.2, 4=G59.3)."),
 
             // ── Network ──────────────────────────────────────────────────
-            new(300, "Network", "", "Network hostname",
-                "Hostname used by the controller on the local network."),
+            new(300, "Network", "", "Controller name",
+                "Name used to identify this controller on the local network (letters, digits, and hyphens only, up to 63 characters)."),
             new(301, "Network", "enum", "IP mode",
                 "Network address assignment mode (0=Static, 1=DHCP, 2=AutoIP)."),
             new(302, "Network", "", "IP address",

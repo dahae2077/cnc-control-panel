@@ -26,8 +26,11 @@ public interface IControllerSettings
     /// </summary>
     Task<IReadOnlyList<ControllerSetting>> LoadSettingsAsync(CancellationToken ct = default);
 
-    /// <summary>Write one setting back to the controller.</summary>
+    /// <summary>Write one numeric setting back to the controller.</summary>
     Task SaveSettingAsync(int index, double value, CancellationToken ct = default);
+
+    /// <summary>Write one text setting (such as controller name or IPv4 address) back to the controller.</summary>
+    Task SaveSettingAsync(int index, string value, CancellationToken ct = default);
 
     /// <summary>
     /// Render the settings as the controller's own text format for export (Grbl's <c>$N=V</c>

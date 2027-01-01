@@ -31,10 +31,13 @@ namespace GrblPilot.App;
 /// </remarks>
 public partial class App : Application
 {
+    private const string NoAutoConnectArg = "--no-auto-connect";
+
     private IHost? _host;
     private Task? _hostStartup;
     private PortableFileLog? _fileLog;
     private DiagnosticReportService? _diagnosticReportService;
+    private bool _skipControllerAutoConnect;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -46,7 +49,13 @@ public partial class App : Application
             // Resources first: the views are loaded while the window is created below.
             AppThemes.Install(this);
 
-            _host = BuildHost(e.Args);
+            _skipControllerAutoConnect = e.Args.Any(a =>
+                string.Equals(a, NoAutoConnectArg, StringComparison.OrdinalIgnoreCase));
+            string[] hostArgs = e.Args
+                .Where(a => !string.Equals(a, NoAutoConnectArg, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+
+            _host = BuildHost(hostArgs);
             ProductionServiceGuard.Verify(_host.Services);
             _fileLog = PortableFileLog.Attach(_host.Services.GetRequiredService<IDiagnosticsService>());
             _diagnosticReportService = new DiagnosticReportService(
@@ -61,9 +70,8 @@ public partial class App : Application
             ApplyConfiguredCulture();
             ShowMainWindow();
             MarkUpdateStartupVerified();
-            ScheduleDebugAutoConnect();
-            ScheduleControllerAutoConnect();
             ShowConnectionDialogOnStartup();
+            ScheduleStartupAutoConnect();
         }
         catch (Exception ex)
         {
@@ -116,6 +124,12 @@ public partial class App : Application
         if (_host is null)
             return;
 
+        if (_skipControllerAutoConnect)
+        {
+            Diagnostics()?.LogTrace($"[Discovery] Startup connection dialog skipped by command-line argument ({NoAutoConnectArg}).");
+            return;
+        }
+
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
             if (_host is null)
@@ -131,35 +145,79 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Debug builds only: attaches to the simulator configured in appsettings (and loads the test
-    /// fixture) so the UI can be exercised without a controller. No-op in Release builds.
+    /// Runs startup auto-connect as a single sequential pipeline so debug simulator connect and
+    /// LAN UDP auto-discovery never race with each other or with the open connection dialog.
     /// </summary>
-    private void ScheduleDebugAutoConnect()
+    private void ScheduleStartupAutoConnect()
     {
         if (_host is null)
             return;
 
-        DebugAutoConnect.Schedule(
-            _host.Services.GetRequiredService<IConfiguration>(),
-            _host.Services.GetRequiredService<MainViewModel>(),
-            _host.Services,
-            _host.Services.GetRequiredService<IDiagnosticsService>());
-    }
+        var config = _host.Services.GetRequiredService<IConfiguration>();
+        var mainVm = _host.Services.GetRequiredService<MainViewModel>();
+        var services = _host.Services;
+        var diagnostics = _host.Services.GetRequiredService<IDiagnosticsService>();
+        bool skipControllerAutoConnect = _skipControllerAutoConnect;
 
-    /// <summary>
-    /// Schedules UDP broadcast discovery to auto-connect to a GrblHAL Ethernet controller when
-    /// configured in appsettings (<c>Discovery</c> section).
-    /// </summary>
-    private void ScheduleControllerAutoConnect()
-    {
-        if (_host is null)
+        var simulator = config.GetSection("Simulator");
+        bool runSimulator = false;
+        int simDelayMs = 0;
+#if DEBUG
+        runSimulator = simulator.GetValue("Enabled", false) && simulator.GetValue("AutoConnect", false);
+        simDelayMs = simulator.GetValue("StartupDelayMs", 2000);
+#endif
+
+        var discovery = config.GetSection("Discovery");
+        bool runDiscovery = !skipControllerAutoConnect
+            && discovery.GetValue("Enabled", false)
+            && discovery.GetValue("AutoConnect", false);
+        int discoveryDelayMs = discovery.GetValue("StartupDelayMs", 3000);
+
+        if (skipControllerAutoConnect)
+            diagnostics.LogTrace($"[Discovery] Auto-connect bypassed by command-line argument ({NoAutoConnectArg}).");
+
+        if (!runSimulator && !runDiscovery)
             return;
 
-        ControllerAutoConnect.Schedule(
-            _host.Services.GetRequiredService<IConfiguration>(),
-            _host.Services.GetRequiredService<MainViewModel>(),
-            _host.Services,
-            _host.Services.GetRequiredService<IDiagnosticsService>());
+        _ = Task.Run(async () =>
+        {
+            int elapsedMs = 0;
+
+            if (runSimulator)
+            {
+                if (simDelayMs > 0)
+                {
+                    await Task.Delay(simDelayMs);
+                    elapsedMs += simDelayMs;
+                }
+
+                try
+                {
+                    if (await DebugAutoConnect.RunAsync(config, mainVm, services, diagnostics))
+                        return;
+                }
+                catch (Exception ex)
+                {
+                    diagnostics.LogWarning($"[DEBUG] Auto-connect failed: {ex.Message}");
+                }
+            }
+
+            if (!runDiscovery)
+                return;
+
+            int remainingDelayMs = discoveryDelayMs - elapsedMs;
+            if (remainingDelayMs > 0)
+                await Task.Delay(remainingDelayMs);
+
+            try
+            {
+                await ControllerAutoConnect.RunAsync(config, mainVm, services, diagnostics);
+            }
+            catch (Exception ex)
+            {
+                diagnostics.LogWarning($"[Discovery] Auto-connect failed: {ex.Message}");
+            }
+        });
     }
 
     /// <summary>
@@ -204,10 +262,13 @@ public partial class App : Application
             _diagnosticReportService.SetActiveJobProvider(() =>
                 $"File={(string.IsNullOrEmpty(mainVm.Job.FileName) ? "(none)" : mainVm.Job.FileName)}\nPath={(string.IsNullOrEmpty(mainVm.Job.FilePath) ? "(none)" : mainVm.Job.FilePath)}\nLine={mainVm.Job.CurrentLine} / {mainVm.Job.TotalLines}\nState={mainVm.Job.State}");
         }
-        mainVm.ToolWindows.DiagnosticReportRequested = () => _ = OpenDiagnosticReportAsync(
-            DiagnosticReportSource.Combined,
-            "통합 진단 리포트",
-            "현재 연결된 펌웨어($I, $DIAG, $$)와 제어 프로그램 로그를 수집했습니다.");
+        if (mainVm.ToolWindows is not null)
+        {
+            mainVm.ToolWindows.DiagnosticReportRequested = () => _ = OpenDiagnosticReportAsync(
+                DiagnosticReportSource.Combined,
+                "통합 진단 리포트",
+                "현재 연결된 펌웨어($I, $DIAG, $$)와 조작반 로그를 수집했습니다.");
+        }
         window.DataContext = mainVm;
 
         // Global Esc stops any active motion (jog, NC job, MDI/run, homing) anywhere in the shell,
@@ -216,8 +277,34 @@ public partial class App : Application
         GlobalEscapeShortcut.Attach(window, mainVm.Jog, mainVm.Status, allowClose: false, mainVm.Job, mainVm.MDI, controller);
 
         MainWindow = window;    // ShutdownMode = OnMainWindowClose
+#if DEBUG
+        PositionOnPrimaryMonitor(window);
+#endif
         window.Show();
     }
+
+#if DEBUG
+    /// <summary>
+    /// Centers the main window on the primary monitor in Debug builds so its startup location
+    /// stays predictable regardless of where the cursor or active window happens to be.
+    /// Release builds are intentionally untouched.
+    /// </summary>
+    private static void PositionOnPrimaryMonitor(Window window)
+    {
+        Rect workArea = SystemParameters.WorkArea;
+        if (workArea.Width <= 0 || workArea.Height <= 0)
+            return;
+
+        double width = Math.Min(window.Width, workArea.Width);
+        double height = Math.Min(window.Height, workArea.Height);
+
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        window.Width = width;
+        window.Height = height;
+        window.Left = workArea.Left + (workArea.Width - width) / 2.0;
+        window.Top = workArea.Top + (workArea.Height - height) / 2.0;
+    }
+#endif
 
     /// <summary>
     /// Tears the host down. This is the last point at which the host can be disposed, so teardown is
@@ -274,7 +361,7 @@ public partial class App : Application
         e.Handled = true;
         _ = OpenDiagnosticReportAsync(
             DiagnosticReportSource.Combined,
-            "제어 프로그램 예외 발생 (UI)",
+            "조작반 예외 발생 (UI)",
             "처리되지 않은 예외가 발생했습니다. 아래 진단 데이터를 저장하거나 추후 전송할 수 있습니다.",
             e.Exception,
             saveCrashSnapshot: true);
@@ -290,7 +377,7 @@ public partial class App : Application
             var bundle = new DiagnosticReportBundle
             {
                 Source = DiagnosticReportSource.App,
-                Title = "제어 프로그램 치명적 예외 (AppDomain)",
+                Title = "조작반 치명적 예외 (AppDomain)",
                 Summary = e.IsTerminating ? "응용 프로그램이 종료됩니다." : "비종료 예외가 발생했습니다.",
                 AppVersion = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "0.1.0",
                 OsVersion = Environment.OSVersion.VersionString,

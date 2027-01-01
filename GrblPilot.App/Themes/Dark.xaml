@@ -13,6 +13,7 @@
     <SolidColorBrush x:Key="AppSurfaceBrush" Color="#141A21" />
     <SolidColorBrush x:Key="AppSurfaceAltBrush" Color="#181F28" />
     <SolidColorBrush x:Key="AppSurfaceDeepBrush" Color="#0C1014" />
+    <SolidColorBrush x:Key="AppEditorEditBackgroundBrush" Color="#1F1D18" />
     <SolidColorBrush x:Key="AppCardBrush" Color="#1B222C" />
     <SolidColorBrush x:Key="AppPanelBrush" Color="#1E2631" />
     <SolidColorBrush x:Key="AppElevatedBrush" Color="#252F3D" />
@@ -179,6 +180,82 @@
     <SolidColorBrush x:Key="Milling_IconOutlineBrush" Color="#A9B7C7" />
     <SolidColorBrush x:Key="Milling_IconAreaBrush" Color="#7E8FA3" />
     <SolidColorBrush x:Key="Milling_IconPathBrush" Color="#60A5FA" />
+
+    <!-- ── Aurora Focus brand gradients & ambient glows ── -->
+    <LinearGradientBrush x:Key="AuroraAccentGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#60A5FA" Offset="0.0" />
+        <GradientStop Color="#818CF8" Offset="0.52" />
+        <GradientStop Color="#C084FC" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="AuroraAccentRingSoftBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#5560A5FA" Offset="0.0" />
+        <GradientStop Color="#44818CF8" Offset="0.52" />
+        <GradientStop Color="#55C084FC" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="AuroraButtonGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#3B82F6" Offset="0.0" />
+        <GradientStop Color="#6366F1" Offset="0.58" />
+        <GradientStop Color="#8B5CF6" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="AuroraButtonHoverGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#4F90F8" Offset="0.0" />
+        <GradientStop Color="#7376F5" Offset="0.58" />
+        <GradientStop Color="#9A72F8" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="AuroraTabSelectedBgBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#473B82F6" Offset="0.0" />
+        <GradientStop Color="#3D8B5CF6" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="AuroraActiveRowBgBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#3360A5FA" Offset="0.0" />
+        <GradientStop Color="#148B5CF6" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <RadialGradientBrush x:Key="AuroraGlowLeft" Center="0.12,0.0" GradientOrigin="0.12,0.0" RadiusX="0.58" RadiusY="0.50">
+        <GradientStop Color="#3860A5FA" Offset="0.0" />
+        <GradientStop Color="#0060A5FA" Offset="1.0" />
+    </RadialGradientBrush>
+
+    <RadialGradientBrush x:Key="AuroraGlowRight" Center="0.90,0.08" GradientOrigin="0.90,0.08" RadiusX="0.55" RadiusY="0.52">
+        <GradientStop Color="#32A78BFA" Offset="0.0" />
+        <GradientStop Color="#00A78BFA" Offset="1.0" />
+    </RadialGradientBrush>
+
+    <RadialGradientBrush x:Key="AuroraGlowBottom" Center="0.50,1.0" GradientOrigin="0.50,1.0" RadiusX="0.60" RadiusY="0.42">
+        <GradientStop Color="#2838BDF8" Offset="0.0" />
+        <GradientStop Color="#0038BDF8" Offset="1.0" />
+    </RadialGradientBrush>
+
+    <!-- ── Aurora Focus semantic dialog rings & overlays ── -->
+    <LinearGradientBrush x:Key="AuroraRingAmberGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FBBF24" Offset="0.0" />
+        <GradientStop Color="#F59E0B" Offset="0.5" />
+        <GradientStop Color="#EA580C" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="AuroraRingDangerGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#F87171" Offset="0.0" />
+        <GradientStop Color="#EF4444" Offset="0.52" />
+        <GradientStop Color="#F97316" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <SolidColorBrush x:Key="AuroraOverlayBackdropBrush" Color="#C4070B10" />
+    <SolidColorBrush x:Key="AuroraInfoIconBgBrush" Color="#2E60A5FA" />
+    <SolidColorBrush x:Key="AuroraInfoIconBorderBrush" Color="#80818CF8" />
+    <SolidColorBrush x:Key="AuroraInfoIconFgBrush" Color="#93C5FD" />
+    <SolidColorBrush x:Key="AuroraAmberIconBgBrush" Color="#33F59E0B" />
+    <SolidColorBrush x:Key="AuroraAmberIconBorderBrush" Color="#80FBBF24" />
+    <SolidColorBrush x:Key="AuroraAmberIconFgBrush" Color="#FBBF24" />
+    <SolidColorBrush x:Key="AuroraDangerIconBgBrush" Color="#33EF4444" />
+    <SolidColorBrush x:Key="AuroraDangerIconBorderBrush" Color="#80F87171" />
+    <SolidColorBrush x:Key="AuroraDangerIconFgBrush" Color="#F87171" />
+    <SolidColorBrush x:Key="AuroraProgressKnobFillBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="AuroraProgressKnobStrokeBrush" Color="#818CF8" />
 
     <!-- ── THC Monitor surface ── -->
     <SolidColorBrush x:Key="ThcMonitorBgBrush" Color="#1B222C" />

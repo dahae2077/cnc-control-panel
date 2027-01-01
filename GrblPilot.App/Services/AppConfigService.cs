@@ -36,8 +36,8 @@ public class AppConfigService : IAppConfigService
     {
         _diagnostics = diagnostics;
         _filePath = filePath ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "GrblPilot",
+            AppContext.BaseDirectory,
+            "config",
             "appconfig.json");
         _data = LoadFromFile();
     }

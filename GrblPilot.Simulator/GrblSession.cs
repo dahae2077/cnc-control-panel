@@ -21,6 +21,7 @@ public class GrblSession : IDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly byte[] _readBuffer = new byte[256];
     private readonly List<byte> _lineBuffer = new(256);
+    private bool _lastWasCr;
     private readonly ILogger _logger;
 
     /// <summary>
@@ -30,6 +31,7 @@ public class GrblSession : IDisposable
     private readonly Queue<string> _pendingLines = new();
     private readonly SemaphoreSlim _lineReady = new(0);
     private readonly object _lineGate = new();
+    private readonly object _writeLock = new();
 
     /// <summary>`M6` 줄의 `ok` 를 보류하고 있는 동안 켜진다. 사이클 시작이 풀어 준다(§8).</summary>
     private TaskCompletionSource<bool>? _toolChangeRelease;
@@ -103,28 +105,25 @@ public class GrblSession : IDisposable
                         continue;
                     }
 
-                    // Line data: buffer until \n
-                    if (b == '\n')
+                    // Line data: buffer until \r or \n (matching Grbl/grblHAL, which accepts CR, LF, or CRLF).
+                    // Collapse CRLF into a single line terminator while still acknowledging empty lines with ok.
+                    if (b == (byte)'\r')
                     {
-                        if (_lineBuffer.Count > 0)
+                        _lastWasCr = true;
+                        EnqueueLine();
+                    }
+                    else if (b == (byte)'\n')
+                    {
+                        if (_lastWasCr)
                         {
-                            // Remove trailing \r if present
-                            if (_lineBuffer[^1] == '\r')
-                                _lineBuffer.RemoveAt(_lineBuffer.Count - 1);
-
-                            string line = Encoding.ASCII.GetString(_lineBuffer.ToArray());
-                            _lineBuffer.Clear();
-
-                            // 실행이 아니라 **대기열에 넣는다**: 모션이 읽기 루프를 막으면
-                            // 그 동안 실시간 명령이 처리되지 않는다(§6.3).
-                            lock (_lineGate)
-                                _pendingLines.Enqueue(line);
-
-                            _lineReady.Release();
+                            _lastWasCr = false;
+                            continue;
                         }
+                        EnqueueLine();
                     }
                     else
                     {
+                        _lastWasCr = false;
                         _lineBuffer.Add(b);
                     }
                 }
@@ -136,6 +135,21 @@ public class GrblSession : IDisposable
             _logger.Log($"Client disconnected: {_client.Client.RemoteEndPoint}");
             Dispose();
         }
+    }
+
+    private void EnqueueLine()
+    {
+        string line = _lineBuffer.Count > 0
+            ? Encoding.ASCII.GetString(_lineBuffer.ToArray())
+            : string.Empty;
+        _lineBuffer.Clear();
+
+        // 실행이 아니라 **대기열에 넣는다**: 모션이 읽기 루프를 막으면
+        // 그 동안 실시간 명령이 처리되지 않는다(§6.3).
+        lock (_lineGate)
+            _pendingLines.Enqueue(line);
+
+        _lineReady.Release();
     }
 
     /// <summary>
@@ -393,15 +407,22 @@ public class GrblSession : IDisposable
 
         _autoReportTask = Task.Run(async () =>
         {
-            while (!_cts.IsCancellationRequested && _machine.AutoReportingEnabled)
+            try
             {
-                try
+                while (!_cts.IsCancellationRequested && _machine.AutoReportingEnabled)
                 {
-                    await Task.Delay(_config.AutoReportIntervalMs, _cts.Token);
-                }
-                catch (OperationCanceledException) { break; }
+                    try
+                    {
+                        await Task.Delay(_config.AutoReportIntervalMs, _cts.Token);
+                    }
+                    catch (OperationCanceledException) { break; }
 
-                SendLine(_responses.BuildStatusReport());
+                    SendLine(_responses.BuildStatusReport());
+                }
+            }
+            finally
+            {
+                _autoReportTask = null;
             }
         });
     }
@@ -417,7 +438,11 @@ public class GrblSession : IDisposable
         try
         {
             byte[] data = Encoding.ASCII.GetBytes(line + "\r\n");
-            _stream.Write(data, 0, data.Length);
+            lock (_writeLock)
+            {
+                if (!_disposed)
+                    _stream.Write(data, 0, data.Length);
+            }
         }
         catch (IOException) { Dispose(); }
         catch (ObjectDisposedException) { }
@@ -431,8 +456,11 @@ public class GrblSession : IDisposable
         _disposed = true;
 
         _cts.Cancel();
+        Interlocked.Exchange(ref _toolChangeRelease, null)?.TrySetCanceled();
         _planner.Dispose();
         _stream.Dispose();
         _client.Dispose();
+        _cts.Dispose();
+        _lineReady.Dispose();
     }
 }

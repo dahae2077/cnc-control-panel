@@ -71,7 +71,7 @@ public class GrblFirmwareInfo : ControllerIdentity
     private bool HasSettingDescriptions { get; set; }
     public bool HasSimpleProbeProtect { get; set; }         // §9.1 — 단순 프로브 보호(G38.x) 지원
     private bool ManualToolChange { get; set; }
-    public bool UseLinenumbers { get; set; }                // §2 — 줄 번호를 붙여 보내는 프로토콜 모드
+    public bool UseLinenumbers { get => SupportsLineNumbers; set => SupportsLineNumbers = value; } // §2 — 줄 번호를 붙여 보내는 프로토콜 모드
     private string IpAddress { get; set; } = string.Empty;
     public bool HasProbe => Probes.Count != 0;
     private bool HasRTC { get; set; } = false;

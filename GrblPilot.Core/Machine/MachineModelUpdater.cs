@@ -82,6 +82,9 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
     /// <summary>Setting ids of the X/Y/Z travel limits.</summary>
     private static readonly int[] TravelSettingIds = [130, 131, 132];
 
+    /// <summary>Setting ids of the X/Y/Z maximum feed rates (mm/min).</summary>
+    private static readonly int[] MaxRateSettingIds = [110, 111, 112];
+
     /// <summary>Setting id of the minimum spindle speed.</summary>
     private const int SpindleMinRpmSettingId = 31;
 
@@ -148,6 +151,7 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
 
         ApplyTravel(settings);
         ApplySpindle(settings);
+        ApplyMaxFeedRate(settings);
         return true;
     }
 
@@ -192,6 +196,20 @@ public sealed class MachineModelUpdater : IMachineModelUpdater, IDisposable
         TryReadSetting(settings, SpindleMinRpmSettingId, out double min);
 
         _state.SetSpindleRange(Math.Max(0d, min), max);
+    }
+
+    /// <summary>Record the maximum axis feed rate from a settings list.</summary>
+    private void ApplyMaxFeedRate(IReadOnlyList<ControllerSetting> settings)
+    {
+        double max = 0d;
+        foreach (int id in MaxRateSettingIds)
+        {
+            if (TryReadSetting(settings, id, out double rate) && rate > max)
+                max = rate;
+        }
+
+        if (max > 0d)
+            _state.SetMaxFeedRate(max);
     }
 
     /// <summary>Read a numeric setting, false when it is missing or not a number.</summary>

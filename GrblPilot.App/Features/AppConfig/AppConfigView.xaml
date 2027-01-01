@@ -216,7 +216,6 @@
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
 
                                     <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource FieldLabel}"
@@ -353,13 +352,6 @@
                                               SelectedIndex="{Binding SelectedLanguageIndex}"
                                               MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,14"
                                               AutomationProperties.AutomationId="appconfig.combo.language" />
-
-                                    <CheckBox Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
-                                              MinHeight="44" FontSize="18"
-                                              VerticalContentAlignment="Center"
-                                              IsChecked="{Binding StartMaximized}"
-                                              Content="{DynamicResource App_StartMaximized}"
-                                              AutomationProperties.AutomationId="appconfig.check.startMaximized" />
                                 </Grid>
                             </StackPanel>
 

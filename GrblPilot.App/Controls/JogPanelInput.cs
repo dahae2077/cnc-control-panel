@@ -129,7 +129,7 @@ public static class JogPanelInput
         for (DependencyObject? element = pressed; element is not null;
              element = VisualOrLogicalParent(element))
         {
-            if (element is TextBox or ComboBox or ComboBoxItem)
+            if (element is TextBox or ComboBox or ComboBoxItem or Slider)
                 return true;
         }
 

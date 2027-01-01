@@ -47,8 +47,8 @@ public sealed class GCodeStreamer : IDisposable
     private readonly TimeSpan _ackTimeout;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    private TaskCompletionSource<bool>? _ack;
-    private bool _disposed;
+    private volatile TaskCompletionSource<bool>? _ack;
+    private volatile bool _disposed;
 
     /// <summary>How many callers are listening. One streamer serves a job and a macro at once.</summary>
     private readonly object _listeners = new();

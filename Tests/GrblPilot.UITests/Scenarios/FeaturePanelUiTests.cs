@@ -168,10 +168,9 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
             {
                 foreach (string id in new[]
                          {
-                             "override.view", "override.text.rate",
-                             "override.button.feed.down", "override.button.feed.reset", "override.button.feed.up",
-                             "override.button.spindle.down", "override.button.spindle.reset", "override.button.spindle.up",
-                             "override.button.rapid.25", "override.button.rapid.50", "override.button.rapid.100",
+                             "override.view",
+                             "override.slider.feed", "override.button.feed.reset", "override.text.feed",
+                             "override.slider.spindle", "override.button.spindle.reset", "override.text.spindle",
                          })
                     ui.IsVisibleAndSized(id).Should().BeTrue($"'{id}' must be on screen");
 
@@ -244,11 +243,9 @@ public sealed class FeaturePanelUiTests(ITestOutputHelper output) : UiTestBase(o
             UiViewHost.OnInactiveWindow(session, new SpindlePanelView(), vm, ui =>
             {
                 ui.IsVisibleAndSized("spindle.view").Should().BeTrue("'spindle.view' must lay out");
-                ui.IsVisibleAndSized("spindle.button.rpm.down").Should().BeTrue("'spindle.button.rpm.down' must be on screen");
-                ui.IsVisibleAndSized("spindle.input.rpm").Should().BeTrue("'spindle.input.rpm' must be on screen");
-                ui.IsVisibleAndSized("spindle.button.rpm.up").Should().BeTrue("'spindle.button.rpm.up' must be on screen");
-                ui.IsVisibleAndSized("spindle.button.off").Should().BeTrue("'spindle.button.off' must be on screen");
-                ui.IsVisibleAndSized("spindle.button.cw").Should().BeTrue("'spindle.button.cw' must be on screen");
+                ui.IsVisibleAndSized("spindle.slider.rpm").Should().BeTrue("'spindle.slider.rpm' must be on screen");
+                ui.IsVisibleAndSized("spindle.value.rpm").Should().BeTrue("'spindle.value.rpm' must be on screen");
+                ui.IsVisibleAndSized("spindle.button.toggle").Should().BeTrue("'spindle.button.toggle' must be on screen");
             });
         });
 

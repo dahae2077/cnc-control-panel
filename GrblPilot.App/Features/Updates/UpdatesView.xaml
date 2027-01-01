@@ -31,7 +31,8 @@
                            Margin="0,0,0,8" Opacity="0.9"
                            AutomationProperties.AutomationId="updates.text.status" />
 
-                <ProgressBar Height="8" Minimum="0" Maximum="100" Margin="0,0,0,10"
+                <ProgressBar Style="{DynamicResource AuroraProgressBar}"
+                             Margin="0,0,0,10"
                              Value="{Binding DownloadProgress, Mode=OneWay}"
                              Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}"
                              AutomationProperties.AutomationId="updates.progress.download" />
@@ -114,7 +115,8 @@
                     <TextBlock FontWeight="Bold" Foreground="{DynamicResource AppWarningTextBrush}" Text="{DynamicResource FirmwareUpdates_PowerWarning}" />
                 </Border>
 
-                <ProgressBar Height="8" Minimum="0" Maximum="100" Margin="0,0,0,10"
+                <ProgressBar Style="{DynamicResource AuroraProgressBar}"
+                             Margin="0,0,0,10"
                              Value="{Binding TransferProgress, Mode=OneWay}"
                              Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}"
                              AutomationProperties.AutomationId="FirmwareUpdates_Progress" />

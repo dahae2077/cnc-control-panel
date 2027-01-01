@@ -8,13 +8,13 @@ namespace GrblPilot.Simulator;
 public class SimulatorConfig
 {
     public int Port { get; set; } = 2323;
-    public int Axes { get; set; } = 3;
+    public int Axes { get; set; } = 6;
     public double MaxTravelX { get; set; } = 300.0;
     public double MaxTravelY { get; set; } = 200.0;
     public double MaxTravelZ { get; set; } = 100.0;
     public double MaxFeedRate { get; set; } = 2000.0;
     public double RapidFeedRate { get; set; } = 5000.0;
-    public int SpindleMaxRPM { get; set; } = 12000;
+    public int SpindleMaxRPM { get; set; } = 24000;
     public int PlanBufferSize { get; set; } = 15;
     public int RxBufferSize { get; set; } = 128;
     public string FirmwareVersion { get; set; } = "1.1f";

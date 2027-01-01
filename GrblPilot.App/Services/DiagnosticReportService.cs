@@ -109,11 +109,11 @@ public sealed class DiagnosticReportService
         if (bundle.ControllerConnected && _protocol is not null)
         {
             var errors = new List<string>();
-            bundle.FirmwareBuildInfo = await TryCollectCommandAsync("$I", errors, ct);
-            bundle.FirmwareDiag = await TryCollectCommandAsync("$DIAG", errors, ct);
+            bundle.FirmwareBuildInfo = await TryCollectCommandAsync("$I", includeBracketed: true, errors, ct);
+            bundle.FirmwareDiag = await TryCollectCommandAsync("$DIAG", includeBracketed: true, errors, ct);
             bundle.FirmwareBlackboxBin = await TryCollectBlackboxBinAsync(errors, ct);
             bundle.FirmwareSnapshot = await TryCollectSnapshotAsync(errors, ct);
-            bundle.FirmwareSettings = await TryCollectCommandAsync("$$", errors, ct);
+            bundle.FirmwareSettings = await TryCollectCommandAsync("$$", includeBracketed: false, errors, ct);
             if (errors.Count > 0)
                 bundle.FirmwareCollectError = string.Join("; ", errors);
         }
@@ -123,7 +123,7 @@ public sealed class DiagnosticReportService
 
     private async Task<byte[]?> TryCollectBlackboxBinAsync(List<string> errors, CancellationToken ct)
     {
-        string? raw = await TryCollectCommandAsync("$DIAG=BIN", errors, ct);
+        string? raw = await TryCollectCommandAsync("$DIAG=BIN", includeBracketed: true, errors, ct);
         if (string.IsNullOrWhiteSpace(raw))
             return null;
 
@@ -165,9 +165,9 @@ public sealed class DiagnosticReportService
 
     private async Task<string?> TryCollectSnapshotAsync(List<string> errors, CancellationToken ct)
     {
-        string? status = await TryCollectCommandAsync("?", errors, ct);
-        string? modal = await TryCollectCommandAsync("$G", errors, ct);
-        string? offsets = await TryCollectCommandAsync("$#", errors, ct);
+        string? status = await TryCollectStatusLineAsync(errors, ct);
+        string? modal = await TryCollectCommandAsync("$G", includeBracketed: true, errors, ct);
+        string? offsets = await TryCollectCommandAsync("$#", includeBracketed: true, errors, ct);
 
         var sb = new StringBuilder();
         if (!string.IsNullOrWhiteSpace(status))
@@ -189,7 +189,39 @@ public sealed class DiagnosticReportService
         return sb.Length > 0 ? sb.ToString().TrimEnd() : null;
     }
 
-    private async Task<string?> TryCollectCommandAsync(string command, List<string> errors, CancellationToken ct)
+    private async Task<string?> TryCollectStatusLineAsync(List<string> errors, CancellationToken ct)
+    {
+        if (_protocol is null)
+            return null;
+
+        var tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Handler(object? _, string line)
+        {
+            string trimmed = line.Trim();
+            if (trimmed.StartsWith('<') && trimmed.EndsWith('>'))
+                tcs.TrySetResult(trimmed);
+        }
+
+        _protocol.ResponseReceived += Handler;
+        try
+        {
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromMilliseconds(1500));
+            await _protocol.StatusReportAsync(timeoutCts.Token).ConfigureAwait(false);
+            return await tcs.Task.WaitAsync(timeoutCts.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            errors.Add($"?: {ex.Message}");
+            return null;
+        }
+        finally
+        {
+            _protocol.ResponseReceived -= Handler;
+        }
+    }
+
+    private async Task<string?> TryCollectCommandAsync(string command, bool includeBracketed, List<string> errors, CancellationToken ct)
     {
         if (_protocol is null)
             return null;
@@ -198,7 +230,7 @@ public sealed class DiagnosticReportService
         {
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeoutCts.CancelAfter(TimeSpan.FromMilliseconds(2500));
-            IReadOnlyList<string> lines = await _protocol.SendAndCollectAsync(command, timeoutCts.Token).ConfigureAwait(false);
+            IReadOnlyList<string> lines = await _protocol.SendAndCollectAsync(command, includeBracketed, timeoutCts.Token).ConfigureAwait(false);
             return lines.Count > 0 ? string.Join(Environment.NewLine, lines) : null;
         }
         catch (Exception ex)

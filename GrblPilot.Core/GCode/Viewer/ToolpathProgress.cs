@@ -180,4 +180,14 @@ public sealed class ToolpathProgress
         _current = 0;
         IsOnPath = false;
     }
+
+    /// <summary>
+    /// Moves the search cursor to <paramref name="segmentIndex"/> (clamped to the path length),
+    /// e.g. when starting from the middle of a program.
+    /// </summary>
+    public void JumpToSegment(int segmentIndex)
+    {
+        _current = Math.Clamp(segmentIndex, 0, _geometry.SegmentCount);
+        IsOnPath = false;
+    }
 }

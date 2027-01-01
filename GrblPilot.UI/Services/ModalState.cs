@@ -18,33 +18,50 @@ namespace GrblPilot.UI.Services;
 public sealed class ModalState : IModalState
 {
     private int _open;
+    private int _veilOpen;
 
     /// <inheritdoc />
     public bool IsModalOpen => _open > 0;
 
     /// <inheritdoc />
+    public bool IsModalVeilVisible => _veilOpen > 0;
+
+    /// <inheritdoc />
     public event EventHandler? Changed;
 
     /// <inheritdoc />
-    public IDisposable Begin()
-    {
-        _open++;
+    public IDisposable Begin() => Enter(withVeil: true);
 
-        // Only the transition matters: the second of two nested modals is no more "open" than the
-        // first, and re-raising would just re-run the shell's binding work.
-        if (_open == 1)
+    /// <inheritdoc />
+    public IDisposable BeginBlurOnly() => Enter(withVeil: false);
+
+    private IDisposable Enter(bool withVeil)
+    {
+        bool changed = false;
+        if (++_open == 1)
+            changed = true;
+        if (withVeil && ++_veilOpen == 1)
+            changed = true;
+
+        if (changed)
             Changed?.Invoke(this, EventArgs.Empty);
 
-        return new Token(this);
+        return new Token(this, withVeil);
     }
 
-    private void End()
+    private void End(bool withVeil)
     {
+        bool changed = false;
         if (_open > 0 && --_open == 0)
+            changed = true;
+        if (withVeil && _veilOpen > 0 && --_veilOpen == 0)
+            changed = true;
+
+        if (changed)
             Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private sealed class Token(ModalState owner) : IDisposable
+    private sealed class Token(ModalState owner, bool withVeil) : IDisposable
     {
         private bool _disposed;
 
@@ -54,7 +71,7 @@ public sealed class ModalState : IModalState
                 return;
 
             _disposed = true;
-            owner.End();
+            owner.End(withVeil);
         }
     }
 }

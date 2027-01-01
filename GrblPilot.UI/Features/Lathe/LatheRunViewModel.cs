@@ -177,7 +177,7 @@ public partial class LatheRunViewModel : ObservableObject
     /// </summary>
     private bool Busy()
     {
-        if (_jobs.State != JobState.Running)
+        if (_jobs.State is not (JobState.Running or JobState.Paused or JobState.AwaitingToolChange))
             return false;
 
         Say(Text("Lathe_Busy", "A program is running — stop it before starting another."));

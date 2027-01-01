@@ -41,7 +41,7 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
             var ids = new[]
             {
                 // Menu bar (the top-level items themselves are always there)
-                "shell.menu", "shell.menu.file", "shell.menu.connect", "shell.menu.camera",
+                "shell.menu", "shell.menu.connect", "shell.menu.camera",
                 "shell.menu.settings", "shell.menu.help",
             };
 
@@ -50,9 +50,6 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
 
             // A submenu's items only exist while it is open, so each one is opened, inspected and closed
             // again — the way an operator finds out what is in it.
-            AssertMenu(session, "shell.menu.file",
-                "shell.menu.file.open", "shell.menu.file.close", "shell.menu.file.dryRun",
-                "shell.menu.file.exit");
             AssertMenu(session, "shell.menu.connect",
                 "shell.menu.connect.connect", "shell.menu.connect.disconnect");
             AssertMenu(session, "shell.menu.camera",
@@ -60,7 +57,7 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
             AssertMenu(session, "shell.menu.settings",
                 "shell.menu.settings.app", "shell.menu.settings.controller");
             AssertMenu(session, "shell.menu.help",
-                "shell.menu.help.wiki", "shell.menu.help.about");
+                "shell.menu.help.userManual", "shell.menu.help.about");
 
             // Theme, Language, and Layout were moved into the Application Options dialog.
             var settingsMenu = session.Ui.Require<MenuItem>("shell.menu.settings");
@@ -215,7 +212,7 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
             session.Ui.Pump();
 
             // Connected: Connect is disabled, Disconnect is enabled.
-            session.Main.Connection.IsConnected = true;
+            session.Main.Connection.ConnectionState = GrblPilot.UI.Features.Connection.ConnectionDialogState.Connected;
             session.Ui.Pump();
 
             session.Ui.Invoke("shell.menu.connect");
@@ -225,7 +222,7 @@ public sealed class ShellChromeUiTests(ITestOutputHelper output) : UiTestBase(ou
             session.Ui.Pump();
 
             // Disconnected again: reverts cleanly.
-            session.Main.Connection.IsConnected = false;
+            session.Main.Connection.ConnectionState = GrblPilot.UI.Features.Connection.ConnectionDialogState.Disconnected;
             session.Ui.Pump();
 
             session.Ui.Invoke("shell.menu.connect");

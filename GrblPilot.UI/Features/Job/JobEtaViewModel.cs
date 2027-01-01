@@ -35,6 +35,11 @@ public partial class JobEtaViewModel : ObservableObject
     private readonly ILocalizationService? _localization;
 
     private JobEta? _eta;
+    private JobTimeEstimate? _estimate;
+    private bool _isEstimating;
+    private int _previewLine;
+    private int _feedOverridePercent = 100;
+    private int _rapidOverridePercent = 100;
 
     /// <summary>Which load the running estimate belongs to, so a slow one cannot overwrite a newer one.</summary>
     private int _generation;
@@ -83,27 +88,81 @@ public partial class JobEtaViewModel : ObservableObject
     public bool IsPending => IsShowing && !HasRemainingTime;
 
     /// <summary>
-    /// The status bar's remaining-time read-out — the prediction, "working it out" while there is none yet,
-    /// and an empty string while no job is in flight.
+    /// The job bar's remaining-time read-out: shows the pre-calculated estimate as soon as the program is
+    /// loaded (updating from the seek slider position while idle), and switches to the measured prediction
+    /// once the run has gathered enough data.
     /// </summary>
-    /// <remarks>
-    /// One line of text rather than three elements with three visibilities: what is left is a sentence whose
-    /// middle is either a time or a word, like the silence warning beside it. It goes quiet with the job, so a
-    /// stopped or finished job leaves no stale number behind.
-    /// </remarks>
     public string RemainingText
     {
         get
         {
-            if (!IsShowing)
-                return string.Empty;
+            if (IsShowing && HasRemainingTime)
+            {
+                return string.Format(
+                    Localized("Job_RemainingTimeFormat", "Left {0}"),
+                    RemainingTime.ToString(@"hh\:mm\:ss"));
+            }
 
-            string value = HasRemainingTime
-                ? RemainingTime.ToString(@"hh\:mm\:ss")
-                : Localized("Job_EtaPending", "working it out…");
+            if (HasEstimatedTotalTime && _estimate is not null)
+            {
+                double seconds = _estimate.RemainingSeconds(_previewLine, _feedOverridePercent, _rapidOverridePercent);
+                return string.Format(
+                    Localized("Job_RemainingTimeFormat", "Left {0}"),
+                    TimeSpan.FromSeconds(seconds).ToString(@"hh\:mm\:ss"));
+            }
 
-            return string.Format(Localized("Job_RemainingTimeFormat", "Left {0}"), value);
+            if (IsShowing || _isEstimating)
+            {
+                return string.Format(
+                    Localized("Job_RemainingTimeFormat", "Left {0}"),
+                    Localized("Job_EtaPending", "working it out…"));
+            }
+
+            return string.Empty;
         }
+    }
+
+    /// <summary>
+    /// Apply active feed and rapid override percentages (O(1), no re-parsing required) so the remaining
+    /// time reflects override adjustments immediately both before and during a run.
+    /// </summary>
+    public void SetOverrides(int feedOverridePercent, int rapidOverridePercent)
+    {
+        int feed = feedOverridePercent > 0 ? feedOverridePercent : 100;
+        int rapid = rapidOverridePercent > 0 ? rapidOverridePercent : 100;
+        if (feed == _feedOverridePercent && rapid == _rapidOverridePercent)
+            return;
+
+        _feedOverridePercent = feed;
+        _rapidOverridePercent = rapid;
+        _eta?.SetOverrides(feed, rapid);
+
+        if (IsActive && _eta is { Sample.HasEstimate: true })
+        {
+            RemainingTime = _eta.Sample.Remaining;
+            EstimatedTotalTime = _eta.Sample.Total;
+            HasEstimatedTotalTime = true;
+        }
+        else if (!IsActive && HasEstimatedTotalTime && _estimate is not null)
+        {
+            EstimatedTotalTime = TimeSpan.FromSeconds(_estimate.RemainingSeconds(0, _feedOverridePercent, _rapidOverridePercent));
+        }
+
+        NotifyReadout();
+    }
+
+    /// <summary>
+    /// Update the preview start line while the job is not running so the pre-calculated remaining time
+    /// tracks the seek slider or selected NC line immediately.
+    /// </summary>
+    public void SetPreviewLine(int line)
+    {
+        if (_previewLine == line)
+            return;
+
+        _previewLine = line;
+        if (!IsActive && HasEstimatedTotalTime)
+            OnPropertyChanged(nameof(RemainingText));
     }
 
     /// <summary>
@@ -114,17 +173,21 @@ public partial class JobEtaViewModel : ObservableObject
         int generation = ++_generation;
 
         _eta = null;
+        _estimate = null;
+        _previewLine = 0;
         RemainingTime = TimeSpan.Zero;
         HasRemainingTime = false;
 
         if (_estimator is null || lines is null || lines.Count == 0)
         {
+            _isEstimating = false;
             EstimatedTotalTime = TimeSpan.Zero;
             HasEstimatedTotalTime = false;
             NotifyReadout();
             return;
         }
 
+        _isEstimating = true;
         string[] program = [.. lines];
         NotifyReadout();
         _ = EstimateAsync(generation, program);
@@ -167,6 +230,9 @@ public partial class JobEtaViewModel : ObservableObject
     {
         _generation++;
         _eta = null;
+        _estimate = null;
+        _isEstimating = false;
+        _previewLine = 0;
         EstimatedTotalTime = TimeSpan.Zero;
         HasEstimatedTotalTime = false;
         RemainingTime = TimeSpan.Zero;
@@ -195,11 +261,17 @@ public partial class JobEtaViewModel : ObservableObject
                 ? estimate
                 : JobTimeEstimate.Uniform(estimate.LineCount);
 
+            _isEstimating = false;
+            _estimate = estimate.TotalSeconds > 0d ? estimate : null;
             _eta = new JobEta(weighted);
+            _eta.SetOverrides(_feedOverridePercent, _rapidOverridePercent);
 
             // Only a modelled program has a total worth showing before the run: the fallback's "seconds" are
             // line counts, which would read as a run time and are not one.
-            EstimatedTotalTime = TimeSpan.FromSeconds(estimate.TotalSeconds);
+            EstimatedTotalTime = TimeSpan.FromSeconds(
+                estimate.TotalSeconds > 0d
+                    ? estimate.RemainingSeconds(0, _feedOverridePercent, _rapidOverridePercent)
+                    : 0d);
             HasEstimatedTotalTime = estimate.TotalSeconds > 0d;
 
             NotifyReadout();

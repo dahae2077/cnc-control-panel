@@ -43,8 +43,7 @@
     </UserControl.Resources>
 
     <Border x:Name="JogFrame" Style="{StaticResource JogFrameStyle}"
-            Padding="6,4" Margin="2" BorderThickness="1"
-            ToolTip="{DynamicResource Grbl_JogFocusTip}">
+            Padding="6,4" Margin="2" BorderThickness="1" >
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -72,7 +71,6 @@
                     <Button MinWidth="64" Height="30" Padding="10,0" Margin="0,0,6,0"
                             Content="{DynamicResource Menu_Probing}"
                             Command="{Binding OpenProbingCommand}"
-                            ToolTip="{DynamicResource Grbl_ProbingTip}"
                             Visibility="{Binding Path=(controls:JogPanelInput.Embedded),
                                 ElementName=JogRoot,
                                 Converter={StaticResource InverseBoolToVisibility}}"
@@ -81,7 +79,6 @@
                             Content="{DynamicResource Grbl_JogCenter}"
                             Command="{Binding JogCenterCommand}"
                             IsEnabled="{Binding IsCenterUsable}"
-                            ToolTip="{DynamicResource Grbl_JogCenterTip}"
                             AutomationProperties.AutomationId="jog.button.center" />
                 </StackPanel>
             </Grid>
@@ -122,7 +119,6 @@
                          VerticalContentAlignment="Center"
                          Text="{Binding CustomStepText, UpdateSourceTrigger=PropertyChanged}"
                          Visibility="{Binding IsCustomStep, Converter={StaticResource BoolToVisibility}}"
-                         ToolTip="{DynamicResource Grbl_JogStepCustomTip}"
                          AutomationProperties.AutomationId="jog.box.customStep" />
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal">

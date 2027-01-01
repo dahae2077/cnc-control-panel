@@ -89,8 +89,7 @@ public class GrblProtocol : IControllerProtocol, IDisposable
     public void Dispose()
     {
         _stream.DataReceived -= OnDataReceived;
-        while (_pendingResponses.TryDequeue(out var tcs))
-            tcs.TrySetCanceled();
+        DrainPendingResponses();
     }
 
     /// <inheritdoc />
@@ -100,9 +99,16 @@ public class GrblProtocol : IControllerProtocol, IDisposable
             throw new ArgumentNullException(nameof(stream));
 
         _stream.DataReceived -= OnDataReceived;
+        DrainPendingResponses();
         _stream = stream;
         _settings.Invalidate(); // a different link is a different controller's settings
         _stream.DataReceived += OnDataReceived;
+    }
+
+    private void DrainPendingResponses()
+    {
+        while (_pendingResponses.TryDequeue(out var tcs))
+            tcs.TrySetCanceled();
     }
 
     #region Push events
@@ -162,6 +168,16 @@ public class GrblProtocol : IControllerProtocol, IDisposable
     public async Task SaveSettingAsync(int index, double value, CancellationToken ct = default)
     {
         string cmd = $"${index}={value.ToString(CultureInfo.InvariantCulture)}";
+        await SendAndWaitAsync(cmd, ct).ConfigureAwait(false);
+
+        // The values just changed under the shared list: the next reader must ask again.
+        _settings.Invalidate();
+    }
+
+    /// <inheritdoc />
+    public async Task SaveSettingAsync(int index, string value, CancellationToken ct = default)
+    {
+        string cmd = $"${index}={value}";
         await SendAndWaitAsync(cmd, ct).ConfigureAwait(false);
 
         // The values just changed under the shared list: the next reader must ask again.
@@ -653,25 +669,25 @@ public class GrblProtocol : IControllerProtocol, IDisposable
             goto dispatch;
         }
 
-        // Probe result: [PRB:...]
+        // Probe result: [PRB:...] — the terminating ok/error follows on its own line.
         if (trimmed.StartsWith("[PRB:"))
         {
             ProbeCompleted?.Invoke(this, trimmed);
-            goto dispatch;
+            return;
         }
 
-        // Message: [MSG:...]
+        // Message: [MSG:...] — unsolicited or advisory push, never terminates a command.
         if (trimmed.StartsWith("[MSG:"))
         {
             MessageReceived?.Invoke(this, trimmed);
-            goto dispatch;
+            return;
         }
 
-        // Parser state: [GC:...]
+        // Parser state: [GC:...] — accompanied by ok, never terminates a command on its own.
         if (trimmed.StartsWith("[GC:"))
         {
             ParserStateReceived?.Invoke(this, trimmed);
-            goto dispatch;
+            return;
         }
 
     dispatch:

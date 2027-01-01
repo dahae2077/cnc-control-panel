@@ -1,109 +1,411 @@
 <UserControl x:Class="GrblPilot.App.Features.Connection.ConnectionView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GrblPilot.App.Controls"
+             xmlns:conn="clr-namespace:GrblPilot.UI.Features.Connection;assembly=GrblPilot.UI"
+             Background="Transparent"
              AutomationProperties.AutomationId="connection.view">
 
     <!--
-      Connection settings: choose the link to the controller and open it.
+      Connection settings popup (Aurora Focus — built on shared AuroraDialogOverlay).
 
-      Four transports share one dialog. Serial shows the port name and the baud rate; telnet, raw TCP
-      and WebSocket share a host/IP + port pair. The two groups are mutually exclusive (IsSerial /
-      IsNetwork), so exactly one is on screen at a time and the type switch rewrites the connection
-      string behind whichever one is showing (ConnectionViewModel).
-
-      The panel carries no background of its own: it inherits the dialog window's themed surface, the
-      same as the other auxiliary windows (stepper wizard, language). The Avalonia head used
-      {DynamicResource SystemControlBackgroundChromeMediumBrush}, an Avalonia theme key that does not
-      exist in WPF, which is why this panel used to paint itself with the system control colour.
+      All surface/text/border/aurora colours come from Themes/Dark.xaml or Themes/Light.xaml via
+      {DynamicResource} so runtime theme switching updates the popup immediately.
     -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                  HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="16">
+    <UserControl.Resources>
+        <!-- Spinning discovery indicator (isolated ControlTemplate namescope avoids MC3093) -->
+        <Style x:Key="DiscoverySpinnerStyle" TargetType="Control">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Control">
+                        <Path Data="M8,2 A6,6 0 1 1 2,8"
+                              Stroke="{DynamicResource AppAccentBrush}"
+                              StrokeThickness="2"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round"
+                              RenderTransformOrigin="0.5,0.5">
+                            <Path.RenderTransform>
+                                <RotateTransform Angle="0" />
+                            </Path.RenderTransform>
+                            <Path.Triggers>
+                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                    <BeginStoryboard>
+                                        <Storyboard RepeatBehavior="Forever">
+                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                             From="0"
+                                                             To="360"
+                                                             Duration="0:0:0.9" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                            </Path.Triggers>
+                        </Path>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsDiscovering}" Value="True">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
 
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-            <Button Content="{DynamicResource Connection_DiscoverButton}" MinWidth="100" Margin="0,0,8,0"
-                    Command="{Binding DiscoverCommand}"
-                    IsEnabled="{Binding CanDiscover}"
-                    AutomationProperties.AutomationId="connection.button.discover" />
-            <TextBlock Text="{Binding DiscoveryStatus}" VerticalAlignment="Center"
-                       AutomationProperties.AutomationId="connection.text.discoveryStatus" />
-        </StackPanel>
+        <!-- Primary full-width gradient pill CTA (Aurora Focus) -->
+        <Style x:Key="AuroraPrimaryPillButton" TargetType="Button" BasedOn="{StaticResource AuroraDialogPrimaryButtonPill}">
+            <Setter Property="Height" Value="54" />
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="ExtraBold" />
+            <Setter Property="Content" Value="{DynamicResource Connection_ConnectButton}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsManualConnectionExpanded}" Value="True">
+                    <Setter Property="Content" Value="{DynamicResource Connection_Advanced}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ConnectionState}" Value="{x:Static conn:ConnectionDialogState.Connecting}">
+                    <Setter Property="Content" Value="{DynamicResource Connection_Connecting}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ConnectionState}" Value="{x:Static conn:ConnectionDialogState.Connected}">
+                    <Setter Property="Content" Value="{DynamicResource Connection_Connected}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
 
-        <Grid MinHeight="180" Height="180" Margin="0,0,0,12">
-            <ListBox ItemsSource="{Binding DiscoveredControllers}"
-                     SelectedItem="{Binding SelectedDiscoveredController}"
-                     DisplayMemberPath="DisplayName"
-                     IsEnabled="{Binding IsNotConnected}"
-                     MinWidth="240"
-                     MouseDoubleClick="DiscoveredControllers_MouseDoubleClick"
-                     AutomationProperties.AutomationId="connection.list.discovered" />
+        <!-- Discovered controller card item -->
+        <Style x:Key="AuroraControllerCardItem" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="OuterRing"
+                                Background="{DynamicResource AppCardBorderBrush}"
+                                CornerRadius="13"
+                                Padding="1.5">
+                            <Border x:Name="CardSurface"
+                                    Background="{DynamicResource AppCardBrush}"
+                                    CornerRadius="11.5"
+                                    Padding="14,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
 
-            <TextBlock Text="{DynamicResource Connection_Discovering}"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       IsHitTestVisible="False"
-                       Visibility="{Binding IsInitialDiscovering, Converter={StaticResource BoolToVisibility}}"
-                       AutomationProperties.AutomationId="connection.text.discovering" />
-        </Grid>
+                                    <!-- Selection check circle -->
+                                    <Grid Grid.Column="0"
+                                          Width="20"
+                                          Height="20"
+                                          Margin="0,0,12,0"
+                                          VerticalAlignment="Center">
+                                        <Ellipse x:Name="CheckCircle"
+                                                 Fill="Transparent"
+                                                 Stroke="{DynamicResource AppFieldBorderBrush}"
+                                                 StrokeThickness="1.5" />
+                                        <Path x:Name="CheckMark"
+                                              Visibility="Collapsed"
+                                              Data="M5,10.2 L8.3,13.5 L15,6.5"
+                                              Stroke="#FFFFFF"
+                                              StrokeThickness="2.2"
+                                              StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round"
+                                              StrokeLineJoin="Round" />
+                                    </Grid>
 
-        <Expander Header="{DynamicResource Connection_Advanced}"
-                  IsExpanded="False"
-                  Margin="0,0,0,12"
-                  AutomationProperties.AutomationId="connection.expander.advanced">
-            <StackPanel Margin="0,8,0,0">
-                <TextBlock Text="{DynamicResource Connection_StreamType}"
-                           FontWeight="SemiBold" Margin="0,0,0,4" />
-                <ComboBox ItemsSource="{Binding StreamTypes}"
-                          SelectedItem="{Binding StreamType}"
-                          IsEnabled="{Binding IsNotConnected}"
-                          MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
-                          AutomationProperties.AutomationId="connection.combo.streamType" />
+                                    <!-- Name & endpoint details -->
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding DisplayName}"
+                                                   FontSize="15"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource AppTextPrimaryBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
 
-                <!-- Serial: port name and baud rate -->
-                <StackPanel Visibility="{Binding IsSerial, Converter={StaticResource BoolToVisibility}}">
-                    <TextBlock Text="{DynamicResource App_Port}"
-                               FontWeight="SemiBold" Margin="0,0,0,4" />
-                    <TextBox Text="{Binding PortName, UpdateSourceTrigger=PropertyChanged}"
-                             IsEnabled="{Binding IsNotConnected}"
-                             MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
-                             AutomationProperties.AutomationId="connection.box.portName" />
+                                    <!-- Protocol chip -->
+                                    <Border Grid.Column="2"
+                                            Background="{DynamicResource AppInfoSurfaceBrush}"
+                                            BorderBrush="{DynamicResource AppBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="10"
+                                            Padding="9,3"
+                                            Margin="10,0,0,0"
+                                            VerticalAlignment="Center">
+                                        <TextBlock FontSize="12.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource AppSuccessTextBrush}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="TCP" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSimulator}" Value="True">
+                                                            <Setter Property="Text" Value="SIM" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </Border>
 
-                    <TextBlock Text="{DynamicResource App_Baud}"
-                               FontWeight="SemiBold" Margin="0,0,0,4" />
-                    <ComboBox ItemsSource="{Binding BaudRates}"
-                              SelectedItem="{Binding BaudRate}"
-                              IsEnabled="{Binding IsNotConnected}"
-                              MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
-                              AutomationProperties.AutomationId="connection.combo.baud" />
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="OuterRing" Property="Background" Value="{DynamicResource AppBorderStrongBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="OuterRing" Property="Background" Value="{DynamicResource AuroraAccentGradient}" />
+                                <Setter TargetName="CheckCircle" Property="Fill" Value="{DynamicResource AppAccentBrush}" />
+                                <Setter TargetName="CheckCircle" Property="Stroke" Value="{DynamicResource AppAccentBrush}" />
+                                <Setter TargetName="CheckMark" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.55" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Error banner visibility (collapsed when LastError is empty) -->
+        <Style x:Key="AuroraErrorBannerStyle" TargetType="Border">
+            <Setter Property="Visibility" Value="Visible" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding LastError}" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding LastError}" Value="{x:Null}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <controls:AuroraDialogOverlay Tone="Aurora"
+                                  DialogWidth="560"
+                                  IconGlyph="&#xE8CE;"
+                                  Title="{DynamicResource Connection_HeroTitle}"
+                                  TitleFontSize="30"
+                                  ShowCloseButton="True"
+                                  CloseCommand="{Binding CloseCommand}"
+                                  TitleAutomationId="connection.text.title"
+                                  CloseAutomationId="connection.button.close">
+        <controls:AuroraDialogOverlay.BodyContent>
+            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          MaxHeight="520">
+                <StackPanel>
+                    <!-- ── Discovery status row (spinner while scanning, check when idle) ── -->
+                    <StackPanel Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Margin="2,0,0,12">
+                        <Grid Width="16"
+                              Height="16"
+                              Margin="0,0,8,0"
+                              VerticalAlignment="Center">
+                            <!-- Check icon (shown when not discovering) -->
+                            <Path Data="M3,8.5 L6.5,12 L13,4.5"
+                                  Stroke="{DynamicResource AppSuccessTextBrush}"
+                                  StrokeThickness="2"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round">
+                                <Path.Style>
+                                    <Style TargetType="Path">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsDiscovering}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Path.Style>
+                            </Path>
+
+                            <!-- Spinning ring icon (shown while discovering) -->
+                            <Control Style="{StaticResource DiscoverySpinnerStyle}" />
+                        </Grid>
+
+                        <TextBlock Text="{Binding DiscoveryStatus}"
+                                   FontSize="14.5"
+                                   Foreground="{DynamicResource AppTextMutedBrush}"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.AutomationId="connection.text.discoveryStatus" />
+                    </StackPanel>
+
+                    <!-- ── Discovered Controllers List ── -->
+                    <Border Padding="10,10"
+                            Margin="0,0,0,14">
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource AuroraDialogWell}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsManualConnectionExpanded}" Value="True">
+                                        <Setter Property="Opacity" Value="0.45" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <Grid MinHeight="176">
+                            <ListBox ItemsSource="{Binding DiscoveredControllers}"
+                                     SelectedItem="{Binding SelectedDiscoveredController}"
+                                     IsEnabled="{Binding IsDiscoveredListEnabled}"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Padding="0"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ItemContainerStyle="{StaticResource AuroraControllerCardItem}"
+                                     MouseDoubleClick="DiscoveredControllers_MouseDoubleClick"
+                                     AutomationProperties.AutomationId="connection.list.discovered" />
+                        </Grid>
+                    </Border>
+
+                    <!-- ── Advanced / Manual Connection Card ── -->
+                    <Border Background="{DynamicResource AppSurfaceDeepBrush}"
+                            BorderBrush="{DynamicResource AppCardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="12,6"
+                            Margin="0,0,0,4">
+                        <Expander Header="{DynamicResource Connection_Advanced}"
+                                  IsExpanded="{Binding IsManualConnectionExpanded, Mode=TwoWay}"
+                                  FontSize="14.5"
+                                  Foreground="{DynamicResource AppTextSecondaryBrush}"
+                                  BorderThickness="0"
+                                  Background="Transparent"
+                                  AutomationProperties.AutomationId="connection.expander.advanced">
+                            <StackPanel Margin="2,10,2,8">
+                                <TextBlock Text="{DynamicResource Connection_StreamType}"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AppTextMutedBrush}"
+                                           Margin="0,0,0,6" />
+                                <ComboBox ItemsSource="{Binding ManualConnectionModes}"
+                                          SelectedItem="{Binding ManualConnectionMode}"
+                                          IsEnabled="{Binding IsNotConnected}"
+                                          Style="{DynamicResource AuroraComboBox}"
+                                          Margin="0,0,0,12"
+                                          AutomationProperties.AutomationId="connection.combo.streamType">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock>
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="{Binding}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding}" Value="{x:Static conn:ManualConnectionMode.Tcp}">
+                                                                <Setter Property="Text" Value="TCP" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+
+                                <!-- Serial: port name and baud rate -->
+                                <Grid Visibility="{Binding IsSerial, Converter={StaticResource BoolToVisibility}}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="{DynamicResource App_Port}"
+                                                   FontSize="13.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource AppTextMutedBrush}"
+                                                   Margin="0,0,0,6" />
+                                        <ComboBox ItemsSource="{Binding AvailablePorts}"
+                                                  SelectedItem="{Binding SelectedSerialPort}"
+                                                  DisplayMemberPath="DisplayName"
+                                                  IsEnabled="{Binding IsNotConnected}"
+                                                  Style="{DynamicResource AuroraComboBox}"
+                                                  DropDownOpened="SerialPortComboBox_DropDownOpened"
+                                                  AutomationProperties.AutomationId="connection.box.portName" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="{DynamicResource App_Baud}"
+                                                   FontSize="13.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource AppTextMutedBrush}"
+                                                   Margin="0,0,0,6" />
+                                        <ComboBox ItemsSource="{Binding BaudRates}"
+                                                  SelectedItem="{Binding BaudRate}"
+                                                  IsEnabled="{Binding IsNotConnected}"
+                                                  Style="{DynamicResource AuroraComboBox}"
+                                                  AutomationProperties.AutomationId="connection.combo.baud" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Network: host / IP and port (raw TCP) -->
+                                <Grid Visibility="{Binding IsNetwork, Converter={StaticResource BoolToVisibility}}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="{DynamicResource Connection_Host}"
+                                                   FontSize="13.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource AppTextMutedBrush}"
+                                                   Margin="0,0,0,6" />
+                                        <TextBox Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}"
+                                                 IsEnabled="{Binding IsNotConnected}"
+                                                 Style="{DynamicResource AuroraTextBox}"
+                                                 AutomationProperties.AutomationId="connection.box.host" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="{DynamicResource App_Port}"
+                                                   FontSize="13.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource AppTextMutedBrush}"
+                                                   Margin="0,0,0,6" />
+                                        <TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}"
+                                                 IsEnabled="{Binding IsNotConnected}"
+                                                 Style="{DynamicResource AuroraTextBox}"
+                                                 AutomationProperties.AutomationId="connection.box.port" />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Expander>
+                    </Border>
+
+                    <!-- ── Error Banner (hidden when empty) ── -->
+                    <Border Style="{StaticResource AuroraErrorBannerStyle}"
+                            Background="#1CF87171"
+                            BorderBrush="#59F87171"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="12,9"
+                            Margin="0,12,0,0">
+                        <TextBlock Text="{Binding LastError}"
+                                   FontSize="13.5"
+                                   Foreground="{DynamicResource AppErrorTextBrush}"
+                                   TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="connection.text.error" />
+                    </Border>
                 </StackPanel>
+            </ScrollViewer>
+        </controls:AuroraDialogOverlay.BodyContent>
 
-                <!-- Network: host / IP and port (telnet, raw TCP, WebSocket) -->
-                <StackPanel Visibility="{Binding IsNetwork, Converter={StaticResource BoolToVisibility}}">
-                    <TextBlock Text="{DynamicResource Connection_Host}"
-                               FontWeight="SemiBold" Margin="0,0,0,4" />
-                    <TextBox Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}"
-                             IsEnabled="{Binding IsNotConnected}"
-                             MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
-                             AutomationProperties.AutomationId="connection.box.host" />
-
-                    <TextBlock Text="{DynamicResource App_Port}"
-                               FontWeight="SemiBold" Margin="0,0,0,4" />
-                    <TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}"
-                             IsEnabled="{Binding IsNotConnected}"
-                             MinWidth="200" HorizontalAlignment="Left" Margin="0,0,0,12"
-                             AutomationProperties.AutomationId="connection.box.port" />
-                </StackPanel>
-            </StackPanel>
-        </Expander>
-
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-            <Button Content="{DynamicResource Connection_ConnectButton}" MinWidth="90"
-                    Command="{Binding ConnectCommand}"
+        <controls:AuroraDialogOverlay.ActionsContent>
+            <!-- ── Primary Connect Pill Button (bound to ConnectionState enum) ── -->
+            <Button Command="{Binding ConnectCommand}"
+                    Style="{StaticResource AuroraPrimaryPillButton}"
                     AutomationProperties.AutomationId="connection.button.connect" />
-        </StackPanel>
-
-            <TextBlock Text="{Binding LastError}" Foreground="Red" TextWrapping="Wrap"
-                       AutomationProperties.AutomationId="connection.text.error" />
-        </StackPanel>
-    </ScrollViewer>
+        </controls:AuroraDialogOverlay.ActionsContent>
+    </controls:AuroraDialogOverlay>
 </UserControl>

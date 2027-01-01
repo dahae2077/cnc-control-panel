@@ -137,7 +137,6 @@ public class JogViewModelTests : IDisposable
     [InlineData("   ")]
     [InlineData("abc")]
     [InlineData("0")]
-    [InlineData("-1")]
     [InlineData("0.0")]
     public async Task JogViewModel_CustomStep_RejectsWhatTheMachineCannotUse(string typed)
     {
@@ -264,13 +263,23 @@ public class JogViewModelTests : IDisposable
         vm.IsStepSlotCustomSelected.Should().BeTrue();
         vm.CurrentStepDistance.Should().Be(2.5);
 
-        // Invalid edit keeps previous value and still exits edit mode into custom slot.
+        // Negative edit is silently converted to its absolute value.
         vm.BeginEditCustomStepCommand.Execute(null);
         vm.EditingCustomStepText = "-3";
         vm.CommitEditCustomStepCommand.Execute(null);
 
         vm.IsEditingCustomStep.Should().BeFalse();
-        vm.CustomStepText.Should().Be("2.5");
+        vm.CustomStepText.Should().Be("3");
+        persisted.Should().Be("3");
+        vm.IsStepSlotCustomSelected.Should().BeTrue();
+
+        // Invalid edit keeps previous value and still exits edit mode into custom slot.
+        vm.BeginEditCustomStepCommand.Execute(null);
+        vm.EditingCustomStepText = "abc";
+        vm.CommitEditCustomStepCommand.Execute(null);
+
+        vm.IsEditingCustomStep.Should().BeFalse();
+        vm.CustomStepText.Should().Be("3");
         vm.IsStepSlotCustomSelected.Should().BeTrue();
     }
 
@@ -322,20 +331,31 @@ public class JogViewModelTests : IDisposable
         vm.EditingCustomFeedText = "3200";
         vm.CommitEditCustomFeedCommand.Execute(null);
 
+        // Without a connected controller, FeedSliderMaxValue defaults to 3000 so out-of-range values clamp.
         vm.IsEditingCustomFeed.Should().BeFalse();
-        vm.CustomFeedText.Should().Be("3200");
-        persisted.Should().Be("3200");
-        vm.IsFeedSlotCustomSelected.Should().BeTrue();
-        vm.JogFeedRate.Should().Be(3200);
+        vm.CustomFeedText.Should().Be("3000");
+        persisted.Should().Be("3000");
+        vm.JogFeedRate.Should().Be(3000);
+        vm.JogFeedSliderValue.Should().Be(3000);
 
-        // Invalid edit keeps previous value and activates custom slot.
+        // Negative input is silently converted to its absolute value within range.
+        vm.BeginEditCustomFeedCommand.Execute(null);
+        vm.EditingCustomFeedText = "-1250";
+        vm.CommitEditCustomFeedCommand.Execute(null);
+
+        vm.IsEditingCustomFeed.Should().BeFalse();
+        vm.CustomFeedText.Should().Be("1250");
+        persisted.Should().Be("1250");
+        vm.JogFeedRate.Should().Be(1250);
+        vm.JogFeedSliderValue.Should().Be(1250);
+
+        // Invalid edit keeps previous value.
         vm.BeginEditCustomFeedCommand.Execute(null);
         vm.EditingCustomFeedText = "0";
         vm.CommitEditCustomFeedCommand.Execute(null);
 
         vm.IsEditingCustomFeed.Should().BeFalse();
-        vm.CustomFeedText.Should().Be("3200");
-        vm.IsFeedSlotCustomSelected.Should().BeTrue();
+        vm.CustomFeedText.Should().Be("1250");
     }
 
     [Fact]

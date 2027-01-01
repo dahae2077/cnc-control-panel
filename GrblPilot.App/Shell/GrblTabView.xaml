@@ -4,130 +4,104 @@
              xmlns:shell="clr-namespace:GrblPilot.App.Shell"
              xmlns:controls="clr-namespace:GrblPilot.App.Controls"
              xmlns:dock="clr-namespace:GrblPilot.App.Controls.Docking"
-             xmlns:console="clr-namespace:GrblPilot.App.Features.Console"
              xmlns:job="clr-namespace:GrblPilot.App.Features.Job"
-             xmlns:macros="clr-namespace:GrblPilot.App.Features.Macros"
+             xmlns:machineStatus="clr-namespace:GrblPilot.App.Features.MachineStatus"
              xmlns:viewer="clr-namespace:GrblPilot.App.Features.Viewer"
              AutomationProperties.AutomationId="grbl.tab">
-<Grid Margin="4">
-    <!-- Custom docking workspace (drag tabs to dock/split/tab/float) -->
-    <DockPanel Visibility="{Binding Workspace.IsDockWorkspaceEnabled,
-                   Converter={StaticResource BoolToVisibility},
-                   FallbackValue=Collapsed}">
-        <shell:JobControlBarView DockPanel.Dock="Bottom" />
-        <dock:DockHostControl x:Name="DockWorkspaceHost"
-                              WorkspaceHost="{Binding Workspace}" />
-    </DockPanel>
-
-    <!-- Default static layout (classic mode): resizable splitter between center (viewer/NC code)
-         and right-hand operator column (Jog through MDI). Both splitter positions persist via IAppConfigService. -->
-    <Grid Visibility="{Binding Workspace.IsDockWorkspaceEnabled,
-              Converter={StaticResource InverseBoolToVisibility},
-              FallbackValue=Visible}">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" MinWidth="400" />
-            <ColumnDefinition Width="6" />
-            <ColumnDefinition Width="760" MinWidth="320" MaxWidth="760" />
-        </Grid.ColumnDefinitions>
-
-        <DockPanel Grid.Column="0">
-            <!-- ── Bottom control bar ── -->
-            <shell:JobControlBarView DockPanel.Dock="Bottom" />
-
-            <Grid>
-                <!-- ── Centre: GCode sub-tabs + collapsible right-edge macro flyout ── -->
-                <!-- NOTE: no DataContext override here — the sub-tabs resolve GCodeList / Console / MacroExecute
-                     against MainViewModel. -->
-                <!-- Sub-tab order == MainViewModel.GcodeAreaTabIndex contract.
-                     0 = program (listing ‖ 3D view), 1 = console. -->
-                <TabControl TabStripPlacement="Bottom" Margin="0,4,0,0"
-                            SelectedIndex="{Binding GcodeAreaTabIndex}"
-                            AutomationProperties.AutomationId="grbl.subtabs">
-                    <TabItem Header="{DynamicResource Grbl_ProgramTab}"
-                             AutomationProperties.AutomationId="grbl.subtab.program">
-                        <!-- The toolpath and the NC code listing sit side by side, split with a
-                             persisted splitter between them: toolpath on the left, NC code listing on the right. -->
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" MinWidth="120" />
-                                <ColumnDefinition Width="6" />
-                                <ColumnDefinition Width="*" MinWidth="120" />
-                            </Grid.ColumnDefinitions>
-
-                            <viewer:ToolpathView Grid.Column="0" x:Name="Viewer3DPane" Margin="4"
-                                                 DataContext="{Binding GCodeViewer}" />
-
-                            <GridSplitter Grid.Column="1" x:Name="ProgramSplitter"
-                                          ResizeDirection="Columns"
-                                          ResizeBehavior="PreviousAndNext"
-                                          ShowsPreview="False"
-                                          Background="{DynamicResource AppBorderBrush}"
-                                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                          controls:SplitterPersist.SplitRatio="{Binding ProgramSplitRatio, Mode=TwoWay}"
-                                          AutomationProperties.AutomationId="grbl.splitter.program" />
-
-                            <job:GCodeListView Grid.Column="2" Margin="4"
-                                               DataContext="{Binding GCodeList}" />
-                        </Grid>
-                    </TabItem>
-                    <TabItem Header="{DynamicResource Grbl_ConsoleTab}"
-                             AutomationProperties.AutomationId="grbl.subtab.console">
-                        <console:ConsoleView DataContext="{Binding Console}" Margin="4" />
-                    </TabItem>
-                </TabControl>
-
-                <!-- Compact macro flyout toggle button tucked in the empty right end of the bottom tab strip. -->
-                <ToggleButton Content="{DynamicResource Macro_Editor_List}"
-                              IsChecked="{Binding IsMacrosOpen, Mode=TwoWay}"
-                              HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                              Height="30" Padding="10,0" Margin="0,0,4,2"
-                              FontSize="15" Focusable="False"
-                              ToolTip="{DynamicResource Macro_Flyout_Tip}"
-                              AutomationProperties.AutomationId="macro.button.toggle" />
-
-                <!-- Right-edge macro flyout drawer (overlaid on the main tab body so toggling does not reflow
-                     the viewer or GCode listing; bottom margin leaves the tab strip and toggle clickable). -->
-                <Border HorizontalAlignment="Right" VerticalAlignment="Stretch"
-                        Width="320" Margin="0,4,0,30"
-                        Background="{DynamicResource AppPanelBrush}"
-                        BorderBrush="{DynamicResource AppBorderStrongBrush}"
-                        BorderThickness="1" CornerRadius="3"
-                        Visibility="{Binding IsMacrosOpen, Converter={StaticResource BoolToVisibility}}"
-                        AutomationProperties.AutomationId="macro.flyout">
-                    <DockPanel Margin="4">
-                        <Grid DockPanel.Dock="Top" Margin="4,2,2,4">
-                            <TextBlock Text="{DynamicResource Macro_Editor_List}"
-                                       FontWeight="Bold" FontSize="16"
-                                       Foreground="{DynamicResource AppTextPrimaryBrush}"
-                                       VerticalAlignment="Center" />
-                            <Button Content="×"
-                                    Width="30" Height="30" Padding="0"
-                                    FontSize="17" Focusable="False"
-                                    HorizontalAlignment="Right" VerticalAlignment="Center"
-                                    Command="{Binding CloseMacrosCommand}"
-                                    ToolTip="{DynamicResource Macro_Flyout_CloseTip}"
-                                    AutomationProperties.AutomationId="macro.button.close" />
-                        </Grid>
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <macros:MacroExecuteView DataContext="{Binding MacroExecute}" />
-                        </ScrollViewer>
-                    </DockPanel>
-                </Border>
-            </Grid>
+    <Grid Margin="{DynamicResource AppShellMargin}">
+        <!-- Custom docking workspace -->
+        <DockPanel Visibility="{Binding Workspace.IsDockWorkspaceEnabled,
+                       Converter={StaticResource BoolToVisibility},
+                       FallbackValue=Collapsed}">
+            <shell:JobControlBarView DockPanel.Dock="Bottom" Margin="0,12,0,0" />
+            <dock:DockHostControl x:Name="DockWorkspaceHost"
+                                  WorkspaceHost="{Binding Workspace}" />
         </DockPanel>
 
-        <GridSplitter Grid.Column="1" x:Name="SidePanelSplitter"
-                      ResizeDirection="Columns"
-                      ResizeBehavior="PreviousAndNext"
-                      ShowsPreview="False"
-                      Background="{DynamicResource AppBorderBrush}"
-                      HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                      Margin="1,0"
-                      controls:SplitterPersist.RightColumnWidth="{Binding RightPanelWidth, Mode=TwoWay}"
-                      AutomationProperties.AutomationId="grbl.splitter.sidepanel" />
+        <!-- Default Aurora Focus static layout: 3열(제어패널) defaults to 50% of window width, horizontal width is user-resizable via splitter -->
+        <Grid controls:AspectRatioColumn.DefaultRightWidthFraction="0.5"
+              controls:AspectRatioColumn.RightDesignHeight="635"
+              controls:AspectRatioColumn.MinRightDesignWidth="472"
+              controls:VerticalScale.PublishDesignHeight="635"
+              Visibility="{Binding Workspace.IsDockWorkspaceEnabled,
+                  Converter={StaticResource InverseBoolToVisibility},
+                  FallbackValue=Visible}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="520" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" MinWidth="472" />
+            </Grid.ColumnDefinitions>
 
-        <!-- Right-hand operator column runs full height straight down to the status bar. -->
-        <shell:MachineSidePanelsView Grid.Column="2" />
+            <!-- 1열(툴패스뷰 + 작업 제어 바) + 2열(G코드/코드뷰) -->
+            <Grid Grid.Column="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="52*" MinWidth="220" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="48*" MinWidth="260" />
+                </Grid.ColumnDefinitions>
+
+                <!-- 1열: 상단 툴패스뷰 + 오버라이드 + 하단 작업 제어 바 -->
+                <Grid Grid.Column="0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="12" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="12" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 툴패스뷰 Card -->
+                    <Border Grid.Row="0"
+                            Style="{StaticResource AuroraCardRingOuter}">
+                        <Border Style="{StaticResource AuroraCardRingInner}"
+                                Background="{DynamicResource AppSurfaceDeepBrush}"
+                                ClipToBounds="True">
+                            <Border CornerRadius="8"
+                                    BorderBrush="{DynamicResource AppCardBorderBrush}"
+                                    BorderThickness="1"
+                                    ClipToBounds="True">
+                                <viewer:ToolpathView x:Name="Viewer3DPane"
+                                                     DataContext="{Binding GCodeViewer}" />
+                            </Border>
+                        </Border>
+                    </Border>
+
+                    <!-- 오버라이드 (이송 / 스핀들) -->
+                    <machineStatus:OverrideView Grid.Row="2"
+                                                DataContext="{Binding Status.Overrides}" />
+
+                    <!-- 작업 제어 바 (NC 시작 / 진행률 / 종료) -->
+                    <shell:JobControlBarView Grid.Row="4" IsStacked="True" />
+                </Grid>
+
+                <!-- Aurora GridSplitter -->
+                <GridSplitter Grid.Column="1" x:Name="ProgramSplitter"
+                              ResizeDirection="Columns"
+                              ResizeBehavior="PreviousAndNext"
+                              Style="{StaticResource AuroraGridSplitter}"
+                              controls:SplitterPersist.SplitRatio="{Binding ProgramSplitRatio, Mode=TwoWay}"
+                              AutomationProperties.AutomationId="grbl.splitter.program" />
+
+                <!-- 2열: G코드(코드뷰) Card -->
+                <Border Grid.Column="2"
+                        Style="{StaticResource AuroraCardRingOuter}">
+                    <Border Style="{StaticResource AuroraCardRingInner}"
+                            ClipToBounds="True">
+                        <job:GCodeListView DataContext="{Binding GCodeList}" />
+                    </Border>
+                </Border>
+            </Grid>
+
+            <!-- Aurora GridSplitter between 1열·2열 and 3열 -->
+            <GridSplitter Grid.Column="1" x:Name="SidePanelSplitter"
+                          ResizeDirection="Columns"
+                          ResizeBehavior="PreviousAndNext"
+                          Style="{StaticResource AuroraGridSplitter}"
+                          controls:SplitterPersist.RightColumnWidth="{Binding SidePanelWidth, Mode=TwoWay}"
+                          AutomationProperties.AutomationId="grbl.splitter.side" />
+
+            <!-- 3열: 제어패널 (vertical ratio locked to height, horizontal width resizable) -->
+            <shell:MachineSidePanelsView Grid.Column="2" />
+        </Grid>
     </Grid>
-</Grid>
 </UserControl>

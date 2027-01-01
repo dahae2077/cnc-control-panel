@@ -2,7 +2,7 @@
  * GlobalEscapeShortcut.cs - part of GrblPilot App (WPF)
  *
  * Shared Escape key handler: stops any active motion immediately (safety first) —
- * jog cancel, NC job stop, MDI/run feed hold, or homing soft reset —
+ * jog cancel, NC job feed hold, MDI/run feed hold, or homing soft reset —
  * otherwise closes secondary windows/dialogs when no child control handled the key.
  */
 
@@ -40,9 +40,9 @@ public static class GlobalEscapeShortcut
     {
         bool IsMotionActive() =>
             jog?.IsJogging == true
-            || status?.State is ControllerStatus.Jog or ControllerStatus.Run or ControllerStatus.Home
+            || status?.State is ControllerStatus.Jog or ControllerStatus.Run or ControllerStatus.Hold or ControllerStatus.Home
             || job?.CanStop == true
-            || mdi?.IsSending == true;
+            || mdi?.CanStop == true;
 
         window.PreviewKeyDown += (_, e) =>
         {
@@ -80,7 +80,17 @@ public static class GlobalEscapeShortcut
             return;
         }
 
-        // 2. Active NC file job: cancel streamer and halt the controller.
+        // 2. Active NC file job: feed hold (!) decelerates without alarm and remains resumable.
+        //    When already paused, keep waiting in Hold so repeated Escape never triggers ALARM:3.
+        if (job?.IsRunning == true)
+        {
+            job.PauseJobCommand.Execute(null);
+            return;
+        }
+
+        if (job?.IsPaused == true)
+            return;
+
         if (job?.CanStop == true)
         {
             job.StopJobCommand.Execute(null);
@@ -95,13 +105,20 @@ public static class GlobalEscapeShortcut
             return;
         }
 
-        // 4. MDI move / controller Run: feed hold (!) decelerates to an immediate stop without alarm.
-        if (mdi?.IsSending == true || status?.State == ControllerStatus.Run)
+        // 4. MDI move / controller Run or Hold: decelerate cleanly via StopMDIIfActiveCommand
+        //    (feed hold → wait Hold:0 → soft reset to Idle) so grblHAL never raises ALARM:3.
+        if (mdi?.CanStop == true || status?.State is ControllerStatus.Run or ControllerStatus.Hold)
         {
-            if (job is not null)
-                job.PauseJobCommand.Execute(null);
+            if (mdi is not null)
+                mdi.StopMDIIfActiveCommand.Execute(null);
             else if (controller is not null)
-                _ = controller.FeedHoldAsync(CancellationToken.None);
+            {
+                if (status?.State == ControllerStatus.Run
+                    || (status?.State == ControllerStatus.Hold && status.Substate != 0))
+                    _ = controller.FeedHoldAsync(CancellationToken.None);
+                else
+                    _ = controller.SoftResetAsync(CancellationToken.None);
+            }
         }
     }
 }

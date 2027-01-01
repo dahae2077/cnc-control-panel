@@ -29,6 +29,13 @@ public enum JobState
 public interface IJobRunner
 {
     JobState State { get; }
+
+    /// <summary>
+    /// True when the active run is an ad-hoc MDI execution (<see cref="RunAdHocAsync"/>)
+    /// rather than a loaded NC program.
+    /// </summary>
+    bool IsAdHocRun { get; }
+
     int CurrentLine { get; }
 
     /// <summary>Number of lines in the loaded program (0 when nothing is loaded).</summary>
@@ -67,6 +74,19 @@ public interface IJobRunner
     /// until it completes, errors, or is stopped. Awaits the whole run.
     /// </summary>
     Task StartAsync(int fromLine, CancellationToken ct = default);
+
+    /// <summary>
+    /// Run the loaded program from <paramref name="fromLine"/> through <paramref name="toLine"/>
+    /// (both 1-based, inclusive) until it completes, errors, or is stopped. Awaits the whole run.
+    /// </summary>
+    Task StartAsync(int fromLine, int toLine, CancellationToken ct = default);
+
+    /// <summary>
+    /// Run ad-hoc GCode lines (such as MDI commands) through the same state machine and
+    /// flow control as a job — enabling Pause (!), Resume (~), and Stop (Ctrl+X) — without
+    /// modifying or unloading the loaded program.
+    /// </summary>
+    Task RunAdHocAsync(IReadOnlyList<string> lines, CancellationToken ct = default);
     /// <summary>Feed-hold the running program and stop sending new lines.</summary>
     Task PauseAsync(CancellationToken ct = default);
 
@@ -76,6 +96,19 @@ public interface IJobRunner
     /// is holding back.
     /// </summary>
     Task ResumeAsync(CancellationToken ct = default);
+
+    /// <summary>1-based line numbers where streaming automatically pauses before sending.</summary>
+    IReadOnlyCollection<int> Breakpoints { get; }
+
+    /// <summary>Enable or disable a breakpoint at the given 1-based line number.</summary>
+    void SetBreakpoint(int line, bool enabled);
+
+    /// <summary>
+    /// Reports the 1-based line the machine is currently executing (e.g. from status <c>Ln:</c>
+    /// or viewer path progress) so dynamic breakpoints set for already-buffered lines can trigger
+    /// a feed hold as the machine reaches them.
+    /// </summary>
+    void NotifyExecutingLine(int line);
 
     /// <summary>Abort the program (soft reset) and return to <see cref="JobState.Idle"/>.</summary>
     Task StopAsync(CancellationToken ct = default);

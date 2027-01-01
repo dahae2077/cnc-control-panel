@@ -1,85 +1,73 @@
 <!--
-  TouchTabs.xaml - part of ioSender App (WPF)
+  TouchTabs.xaml - Aurora Focus header tab strip for GrblPilot.App.
 
-  The shell's main tab strip as it looks on an FHD touch panel: the tabs run down the left edge as
-  bookmark-shaped blocks — tall, narrow, square-cornered, with the label turned on its side — so a
-  finger can pick one without aiming at a thin label. Merged by AppThemes.Install, so the application
-  and the UI tests resolve exactly this style.
-
-  The sub-tab strips (GrblTabView's program/console) keep the ordinary look: they switch a view
-  inside one panel rather than the panel's whole purpose.
+  Horizontal icon + short Korean label pills hosted inside the top header bar
+  (to the right of the menu). Merged by AppThemes.Install().
 -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!--
-      One tab of the shell's main strip. 76x126 is a comfortable finger target — well past the ~44px
-      a fingertip needs — and the stack fits the rail without scrolling. The label is turned
-      -90° (reads bottom to top, the way a bookmark on a left edge does) and therefore has to fit the
-      block's *height*: at 15px the roomiest label either culture ships ("Lathe wizards", 96px) clears
-      the 114px of content area the border and padding leave. A longer label is clipped — that is one
-      reason the settings screens are modal dialogs from the menu rather than rail tabs.
-
-      HorizontalContentAlignment / VerticalContentAlignment are Stretch, and the turned label is
-      centred in the template instead. Those two properties are not the label's alone: the tab
-      control's content host follows the *selected tab item's* alignment, so centring them here also
-      centred each tab's whole panel — every tab was laid out at its own desired size in the middle
-      of the tab area and never filled it (measured: the probing panel came out 279x267 at 851,417
-      inside a 1904x930 rail, the Grbl panel 1827x656 with ~137px of dead band above and below).
-    -->
     <Style x:Key="ShellMainTab" TargetType="{x:Type TabItem}">
-        <Setter Property="Width" Value="84" />
-        <Setter Property="Height" Value="144" />
-        <Setter Property="Margin" Value="0,0,0,4" />
-        <Setter Property="FontSize" Value="18" />
+        <Setter Property="Height" Value="46" />
+        <Setter Property="Margin" Value="0,0,2,0" />
+        <Setter Property="Padding" Value="11,0" />
+        <Setter Property="FontSize" Value="17" />
         <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="Foreground" Value="{DynamicResource TabBlockForegroundBrush}" />
-        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type TabItem}">
-                    <!-- Square corners throughout: a bookmark is a plain strip, and the rounding only
-                         made the selected block read as a button. -->
                     <Border x:Name="Block"
-                            Background="{DynamicResource TabBlockBackgroundBrush}"
-                            BorderBrush="{DynamicResource TabBlockBorderBrush}"
+                            Background="Transparent"
+                            BorderBrush="Transparent"
                             BorderThickness="1"
-                            CornerRadius="0,8,8,0"
+                            CornerRadius="8"
                             SnapsToDevicePixels="True">
                         <Grid>
-                            <!-- The selected tab's accent bar down the outer edge. -->
+                            <StackPanel Orientation="Horizontal"
+                                        VerticalAlignment="Center"
+                                        HorizontalAlignment="Center"
+                                        Margin="{TemplateBinding Padding}">
+                                <TextBlock x:Name="IconGlyph"
+                                           Text="{TemplateBinding Tag}"
+                                           FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                           FontSize="16"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,6,0"
+                                           Foreground="{TemplateBinding Foreground}" />
+                                <ContentPresenter ContentSource="Header"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center" />
+                            </StackPanel>
+                            <!-- Bottom aurora accent bar on selected tab -->
                             <Border x:Name="Accent"
-                                    Width="4" HorizontalAlignment="Left"
-                                    CornerRadius="0,2,2,0"
-                                    Margin="0,12,0,12"
+                                    Height="2.5"
+                                    VerticalAlignment="Bottom"
+                                    CornerRadius="1.5"
+                                    Margin="10,0,10,0"
                                     Background="Transparent"
                                     SnapsToDevicePixels="True" />
-                            <!-- LayoutTransform, not RenderTransform: the turned label has to take part in
-                                 measuring, or the block would be sized for the upright text and clip it. -->
-                            <ContentPresenter ContentSource="Header"
-                                              Margin="4"
-                                              HorizontalAlignment="Center"
-                                              VerticalAlignment="Center">
-                                <ContentPresenter.LayoutTransform>
-                                    <RotateTransform Angle="-90" />
-                                </ContentPresenter.LayoutTransform>
-                            </ContentPresenter>
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <!-- Hover first: the selected rule below must win when both are true. -->
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Block" Property="Background" Value="{DynamicResource TabBlockHoverBrush}" />
+                            <Setter TargetName="Block" Property="Background" Value="{DynamicResource AppElevatedBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Block" Property="Background" Value="{DynamicResource TabBlockSelectedBackgroundBrush}" />
-                            <Setter TargetName="Block" Property="BorderBrush" Value="{DynamicResource TabBlockSelectedBorderBrush}" />
-                            <Setter TargetName="Accent" Property="Background" Value="{DynamicResource TabBlockSelectedAccentBrush}" />
-                            <Setter Property="Foreground" Value="White" />
+                            <Setter TargetName="Block" Property="Background" Value="{DynamicResource AuroraTabSelectedBgBrush}" />
+                            <Setter TargetName="Block" Property="BorderBrush" Value="#818CF8" />
+                            <Setter TargetName="Block" Property="BorderThickness" Value="1.2" />
+                            <Setter TargetName="Accent" Property="Background" Value="{DynamicResource AuroraAccentGradient}" />
+                            <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{DynamicResource TabBlockDisabledForegroundBrush}" />
+                            <Setter TargetName="Block" Property="Opacity" Value="0.45" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

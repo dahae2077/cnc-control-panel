@@ -37,6 +37,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using GrblPilot.Core.Protocol;
 
 namespace GrblPilot.UI.Features.Settings;
@@ -49,10 +50,17 @@ namespace GrblPilot.UI.Features.Settings;
 /// The name is the controller's own (<c>$EG</c>), which is what makes the grouping the machine's
 /// rather than one this panel invented.
 /// </remarks>
-public class ControllerSettingGroup
+public partial class ControllerSettingGroup : ObservableObject
 {
     /// <summary>The group's name, from the controller.</summary>
     public string GroupName { get; set; } = string.Empty;
+
+    /// <summary>Whether the group header renders as a collapsible Detail expander.</summary>
+    public bool IsCollapsible { get; set; }
+
+    /// <summary>Whether the group's rows are currently visible.</summary>
+    [ObservableProperty]
+    private bool _isExpanded = true;
 
     /// <summary>The settings in the group, in the order the controller listed them.</summary>
     public ObservableCollection<ControllerSetting> Settings { get; } = new();

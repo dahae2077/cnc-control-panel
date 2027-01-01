@@ -195,7 +195,7 @@ public sealed record FirmwareOtaStatus(
     public string LastRollbackReasonDescription => LastRollbackReason switch
     {
         FirmwareRollbackReason.None => "없음",
-        FirmwareRollbackReason.Manual => "운용자/제어기 수동 롤백 요청",
+        FirmwareRollbackReason.Manual => "운용자/조작반 수동 롤백 요청",
         FirmwareRollbackReason.BootLimit => "시험 부팅 3회 초과 (자동 롤백)",
         FirmwareRollbackReason.ActiveCorrupt => "Active 슬롯 손상/해시 불일치",
         FirmwareRollbackReason.StagingCorrupt => "Staging 슬롯 해시 불일치",
